@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 겉모습 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 의 겉모습을 고르는 시안 페이지. 같은 예시 아키텍처가 도면, 관제실, 선 그림 세 가지 모습으로 움직이고, 초당 요청 수를 올리면 어느 요소가 먼저 무너지는지 보인다. 마음에 드는 모습 하나를 고르고 의견을 적는다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것, 그 아래 붙어 다니는 조작 줄, 아래로 같은 장면 셋을 세로로 */
+  --page:#FFFFFF; --ink:#16181C; --muted:#5C636E; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:19px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:60ch}
+.top{display:flex;flex-direction:column;gap:8px}
+.ver{font-size:14px;color:var(--muted)}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--soft)}
+.pick h2{font-size:16px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.opt{position:relative;display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:48px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:focus-visible){outline:3px solid rgba(29,78,216,.45);outline-offset:2px}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt b{display:block;font-weight:600}
+.opt small{display:block;font-size:14px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+textarea{width:100%;min-height:64px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;font:inherit;color:inherit;background:#fff;resize:vertical}
+textarea:focus-visible,button:focus-visible,input[type=range]:focus-visible{outline:3px solid rgba(29,78,216,.45);outline-offset:2px}
+label.memo{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+#status{font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:#B42318}
+
+/* 조작 줄 */
+.ctl{position:sticky;top:0;z-index:5;margin:0 -16px;padding:10px 16px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.ctl label{font-size:14px;font-weight:600;white-space:nowrap}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:700;min-width:5ch;display:inline-block;text-align:right}
+.ctl input[type=range]{flex:1 1 220px;min-width:160px;accent-color:var(--ink);height:28px}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.presets button{font:inherit;font-size:14px;padding:7px 12px;min-height:40px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer}
+.presets button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* 안 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:14px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.frame{overflow-x:auto;background:var(--c-canvas);border-top:1px solid var(--rule)}
+.frame-in{min-width:900px}
+.bar{display:flex;align-items:center;gap:22px;padding:9px 16px;background:var(--c-bar);border-bottom:1px solid var(--c-line);color:var(--c-muted);font-size:13px;white-space:nowrap}
+.bar .app{color:var(--c-ink);font-weight:700;font-size:14px;letter-spacing:-.02em}
+.bar .ex{flex:1}
+.bar b[data-s]{color:var(--c-ink);font-weight:600;font-variant-numeric:tabular-nums;margin-left:4px}
+.bar .first b[data-on="1"]{color:var(--c-bad-ink)}
+svg.scene{display:block;width:100%;height:auto}
+
+/* 안마다 다른 색 */
+.look[data-look=ga]{--c-canvas:#F3F4F6;--c-grid:#D3D7DD;--c-bar:#FFFFFF;--c-block:#FFFFFF;--c-line:#CDD1D7;--c-ink:#1C1E21;--c-muted:#5F6670;--c-edge:#737A85;--c-dot:#1C1E21;--c-track:#E4E7EA;--c-fill:#1C1E21;
+  --c-warn:#C2570A;--c-warn-bg:#FFF4DE;--c-warn-ink:#8A3D06;--c-bad:#C81E1E;--c-bad-ink:#B01818;--c-on-bad:#FFFFFF}
+.look[data-look=na]{--c-canvas:#0E1116;--c-grid:#1D2430;--c-bar:#12161D;--c-block:#171C24;--c-line:#2C3542;--c-ink:#E7EBF1;--c-muted:#9AA5B4;--c-edge:#6B7789;--c-dot:#CFE3FF;--c-track:#283140;--c-fill:#CFE3FF;
+  --c-warn:#FFB020;--c-warn-bg:#2A2110;--c-warn-ink:#FFC65C;--c-bad:#FF6B63;--c-bad-ink:#FF8A83;--c-on-bad:#1A0B0A}
+.look[data-look=da]{--c-canvas:#FFFFFF;--c-grid:#E4EAF3;--c-bar:#FFFFFF;--c-block:#FFFFFF;--c-line:#D5DBE6;--c-ink:#1F2A44;--c-muted:#5A6478;--c-edge:#7C879B;--c-dot:#1F2A44;--c-track:#E4EAF3;--c-fill:#1F2A44;
+  --c-warn:#C2570A;--c-warn-bg:#FFF4DE;--c-warn-ink:#8A3D06;--c-bad:#C81E1E;--c-bad-ink:#B01818;--c-on-bad:#FFFFFF}
+
+.scene text{font-family:var(--font)}
+.blk{fill:var(--c-block);stroke:var(--c-line);stroke-width:1}
+.nm{fill:var(--c-ink);font-size:13px;font-weight:600}
+.pd{fill:var(--c-muted);font-size:11.5px}
+.num{fill:var(--c-ink);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.sub{fill:var(--c-muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.look[data-look=na] .num,.look[data-look=na] .sub,.look[data-look=na] .bar b[data-s]{font-family:var(--mono);letter-spacing:-.02em}
+.trk{fill:var(--c-track)}
+.gf{fill:var(--c-fill)}
+.cell{fill:var(--c-track)}
+.cell.on{fill:var(--c-fill)}
+.ico{fill:none;stroke:var(--c-ink);color:var(--c-ink);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.pic{fill:none;stroke:var(--c-ink);color:var(--c-ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pfill{fill:var(--c-fill);fill-opacity:.3;stroke:none}
+.qbox{fill:var(--c-fill);stroke:none}
+.edge{stroke:var(--c-edge);stroke-width:1.5;fill:none}
+.edge.put{stroke-dasharray:5 5}
+.arh{fill:var(--c-edge)}
+.dot{fill:var(--c-dot)}
+.dot.bad{fill:var(--c-bad)}
+.dot.ring{fill:var(--c-canvas);stroke:var(--c-dot);stroke-width:1.6}
+.dot.bad.ring{stroke:var(--c-bad)}
+.look[data-look=na] .dots{filter:drop-shadow(0 0 3px rgba(207,227,255,.8))}
+.el[data-st=warn] .blk{stroke:var(--c-warn);stroke-width:2}
+.el[data-st=warn] .gf,.el[data-st=warn] .cell.on,.el[data-st=warn] .qbox{fill:var(--c-warn)}
+.el[data-st=warn] .pfill{fill:var(--c-warn);fill-opacity:.4}
+.el[data-st=bad] .blk{stroke:var(--c-bad);stroke-width:3.5}
+.el[data-st=bad] .gf,.el[data-st=bad] .cell.on,.el[data-st=bad] .qbox{fill:var(--c-bad)}
+.el[data-st=bad] .pfill{fill:var(--c-bad);fill-opacity:.4}
+.el[data-st=bad] .pic{stroke:var(--c-bad);color:var(--c-bad);stroke-width:4.5}
+.el[data-st=follow] .blk{stroke:var(--c-bad);stroke-width:2;stroke-dasharray:6 4}
+.el[data-st=follow] .gf,.el[data-st=follow] .cell.on{fill:var(--c-bad);fill-opacity:.45}
+.el[data-st=follow] .qbox{fill:var(--c-bad)}
+.el[data-st=follow] .pfill{fill:var(--c-bad);fill-opacity:.2}
+.el[data-st=follow] .pic{stroke:var(--c-bad);color:var(--c-bad);stroke-dasharray:7 5}
+.bdg text{font-size:11.5px;font-weight:700}
+.bdg[data-k=""]{display:none}
+.bdg[data-k=warn] rect{fill:var(--c-warn-bg);stroke:var(--c-warn);stroke-width:1}
+.bdg[data-k=warn] text{fill:var(--c-warn-ink)}
+.bdg[data-k=bad] rect{fill:var(--c-bad)}
+.bdg[data-k=bad] text{fill:var(--c-on-bad)}
+.bdg[data-k=follow] rect{fill:var(--c-block);stroke:var(--c-bad);stroke-width:1.5;stroke-dasharray:4 3}
+.bdg[data-k=follow] text{fill:var(--c-bad-ink)}
+.hint{display:none;font-size:14px;color:var(--muted)}
+@media (max-width:940px){ .hint{display:block} }
+.foot{font-size:14px;color:var(--muted)}
+@media (max-width:520px){ h1{font-size:22px} .bar{gap:14px} }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-user" viewBox="0 0 120 100"><circle cx="60" cy="34" r="16"/><path d="M28 88c0-20 14-32 32-32s32 12 32 32"/></symbol>
+<symbol id="i-lb" viewBox="0 0 120 100"><circle cx="24" cy="50" r="10"/><path d="M34 50h18M52 50L84 22M52 50h32M52 50l32 28"/><circle cx="92" cy="20" r="7"/><circle cx="92" cy="50" r="7"/><circle cx="92" cy="80" r="7"/></symbol>
+<symbol id="i-server" viewBox="0 0 120 100"><rect x="20" y="12" width="80" height="22" rx="4"/><rect x="20" y="39" width="80" height="22" rx="4"/><rect x="20" y="66" width="80" height="22" rx="4"/><circle fill="currentColor" stroke="none" cx="32" cy="23" r="3"/><circle fill="currentColor" stroke="none" cx="32" cy="50" r="3"/><circle fill="currentColor" stroke="none" cx="32" cy="77" r="3"/><line x1="46" y1="23" x2="88" y2="23"/><line x1="46" y1="50" x2="88" y2="50"/><line x1="46" y1="77" x2="88" y2="77"/></symbol>
+<symbol id="i-queue" viewBox="0 0 120 100"><rect x="8" y="35" width="24" height="30" rx="3"/><rect x="38" y="35" width="24" height="30" rx="3"/><rect x="68" y="35" width="24" height="30" rx="3"/><path d="M98 50h14M106 43l7 7-7 7"/></symbol>
+<symbol id="i-cache" viewBox="0 0 120 100"><rect x="24" y="16" width="72" height="68" rx="8"/><path d="M66 26L44 54h14l-4 20 22-30H62z"/></symbol>
+<symbol id="i-db" viewBox="0 0 120 100"><ellipse cx="60" cy="24" rx="34" ry="11"/><path d="M26 24v52c0 6 15 11 34 11s34-5 34-11V24"/><path d="M26 50c0 6 15 11 34 11s34-5 34-11"/></symbol>
+<symbol id="i-ext" viewBox="0 0 120 100"><path d="M36 78a19 19 0 0 1-3-38 24 24 0 0 1 46-7 21 21 0 0 1 7 45z"/></symbol>
+<symbol id="f-user" viewBox="0 0 120 100"><circle cx="60" cy="34" r="16"/><path d="M28 88c0-20 14-32 32-32s32 12 32 32z"/></symbol>
+<symbol id="f-lb" viewBox="0 0 120 100"><circle cx="24" cy="50" r="10"/><circle cx="92" cy="20" r="7"/><circle cx="92" cy="50" r="7"/><circle cx="92" cy="80" r="7"/></symbol>
+<symbol id="f-server" viewBox="0 0 120 100"><rect x="20" y="12" width="80" height="22" rx="4"/><rect x="20" y="39" width="80" height="22" rx="4"/><rect x="20" y="66" width="80" height="22" rx="4"/></symbol>
+<symbol id="f-cache" viewBox="0 0 120 100"><rect x="24" y="16" width="72" height="68" rx="8"/></symbol>
+<symbol id="f-db" viewBox="0 0 120 100"><path d="M26 24c0-6 15-11 34-11s34 5 34 11v52c0 6-15 11-34 11s-34-5-34-11z"/></symbol>
+<symbol id="f-ext" viewBox="0 0 120 100"><path d="M36 78a19 19 0 0 1-3-38 24 24 0 0 1 46-7 21 21 0 0 1 7 45z"/></symbol>
+</defs></svg>
+
+<div class="wrap">
+  <header class="top">
+    <p class="ver">bottleneck · 시안 2판 · 2026-12-18</p>
+    <h1>겉모습을 하나 고릅니다</h1>
+    <p class="lead">같은 예시가 세 가지 모습으로 움직입니다. 초당 요청 수를 올려 무너지는 모습까지 보고 고르세요. 세부(글꼴, 조작 패널 자리, 어두운 판)는 만들면서 맞춥니다.</p>
+  </header>
+
+  <section class="pick" aria-labelledby="pick-h">
+    <h2 id="pick-h">어느 모습으로 만들까요</h2>
+    <div class="opts" role="radiogroup" aria-labelledby="pick-h">
+      <label class="opt"><input type="radio" name="g" id="g-ga" value="ga"><span><b>가 · 도면<span class="rec">추천</span></b><small>밝은 바닥, 숫자와 게이지가 블록 안에</small></span></label>
+      <label class="opt"><input type="radio" name="g" id="g-na" value="na"><span><b>나 · 관제실</b><small>어두운 바닥, 빛나는 점</small></span></label>
+      <label class="opt"><input type="radio" name="g" id="g-da" value="da"><span><b>다 · 선 그림</b><small>그림이 요소, 차오르는 것이 게이지</small></span></label>
+      <label class="opt"><input type="radio" name="g" id="g-x" value="x"><span><b>셋 다 아님</b><small>아래에 원하는 모습을 적어 주세요</small></span></label>
+    </div>
+    <label class="memo" for="memo">의견 (섞고 싶은 것, 거슬리는 것)
+      <textarea id="memo" placeholder="예: 가로 하되 요소는 다처럼 그림으로"></textarea>
+    </label>
+    <div id="status" role="status" aria-live="polite">저장소에 연결하는 중</div>
+  </section>
+
+  <div class="ctl">
+    <label for="rps">초당 요청 수 <output id="rps-out" for="rps">500</output></label>
+    <input type="range" id="rps" min="0" max="2000" step="10" value="500">
+    <div class="presets" role="group" aria-label="미리 정한 트래픽">
+      <button type="button" data-rps="500" aria-pressed="true">평소 500</button>
+      <button type="button" data-rps="1000" aria-pressed="false">큐가 쌓임 1,000</button>
+      <button type="button" data-rps="1500" aria-pressed="false">무너짐 1,500</button>
+    </div>
+  </div>
+
+  <p class="hint">장면은 옆으로 밀어서 봅니다. 넓은 화면에서 보면 한눈에 들어옵니다.</p>
+
+  <section class="look" data-look="ga" aria-labelledby="h-ga">
+    <div class="look-head">
+      <h2 id="h-ga">가 · 도면<span class="rec">추천</span></h2>
+      <ul class="chips"><li>숫자, 게이지, 파드 칸이 블록 안에 정돈됨</li><li>밝은 바탕이라 문서·영상에 그대로 씀</li><li class="minus">셋 중 가장 평범함</li><li class="minus">작게 줄여 보면 작은 글자에 기댐</li><li class="minus">상태가 테두리라 고른 요소 표시와 겹칠 수 있음</li></ul>
+    </div>
+    <div class="frame"><div class="frame-in"></div></div>
+  </section>
+
+  <section class="look" data-look="na" aria-labelledby="h-na">
+    <div class="look-head">
+      <h2 id="h-na">나 · 관제실</h2>
+      <ul class="chips"><li>어두운 바탕에서 흐르는 점이 가장 잘 보임</li><li>숫자는 고정폭 글자</li><li class="minus">흔한 모니터링 화면 인상</li><li class="minus">흰 바탕 문서·영상과 안 맞음</li><li class="minus">작게 줄여 보면 작은 글자에 기댐</li></ul>
+    </div>
+    <div class="frame"><div class="frame-in"></div></div>
+  </section>
+
+  <section class="look" data-look="da" aria-labelledby="h-da">
+    <div class="look-head">
+      <h2 id="h-da">다 · 선 그림</h2>
+      <ul class="chips"><li>모양으로 종류를 알아봄(작게 줄여도)</li><li>큐 칸, DB 통, 서버 줄이 차오름</li><li>설계 그림 부품과 같은 결, 문서·영상에 그대로 씀</li><li class="minus">요소마다 숫자는 한 줄뿐</li><li class="minus">종류마다 그림을 그려야 함</li></ul>
+    </div>
+    <div class="frame"><div class="frame-in"></div></div>
+  </section>
+
+  <p class="foot">값은 느낌을 보려고 정한 것입니다. 이 예시는 1,333 에서 DB 가 먼저 가득 차고, API 서버는 DB 를 기다리느라 따라 무너집니다. 큐 뒤의 작업 처리는 750 부터 밀리는데, 잃는 요청이 없어 무너짐으로 치지 않습니다(큐 대기가 60초를 넘으면 무너짐).</p>
+  <p class="foot">점검 뒤 고친 것: 원인은 꽉 찬 빨강, 따라 무너진 요소는 점선으로 구분 · 큐 뒤의 밀림을 무너짐과 분리 · 다에 파드 칸을 넣고 차오름을 진하게 · 넣기 선의 점은 빈 고리 · 선과 경고 색을 진하게.</p>
+</div>
+
+<script>
+/* ---------- 장면 ---------- */
+const W=980,H=400;
+const EL=[
+  {id:"user",name:"사용자",prod:"트래픽 발생원",ico:"user",x:80,y:110},
+  {id:"alb",name:"로드 밸런서",prod:"ALB",ico:"lb",x:270,y:110},
+  {id:"eks",name:"API 서버",prod:"EKS · 파드 16",ico:"server",x:470,y:110,cells:16},
+  {id:"cache",name:"캐시",prod:"ElastiCache",ico:"cache",x:680,y:110},
+  {id:"rds",name:"DB",prod:"RDS · 작게",ico:"db",x:890,y:110},
+  {id:"sqs",name:"큐",prod:"SQS",ico:"queue",x:470,y:300},
+  {id:"lam",name:"작업 처리",prod:"Lambda · 동시 30",ico:"server",x:680,y:300},
+  {id:"ext",name:"외부 AI API",prod:"AI 공급자",ico:"ext",x:890,y:300}
+];
+const BY=Object.fromEntries(EL.map(e=>[e.id,e]));
+const ED=[["user","alb","call"],["alb","eks","call"],["eks","cache","call"],["cache","rds","call"],["eks","sqs","put"],["sqs","lam","put"],["lam","ext","call"]];
+const CALLS={alb:["eks","cache","rds"],eks:["cache","rds"],lam:["ext"]};
+const LOOKS=[
+  {id:"ga",kind:"card",m:{hw:70,top:44,bot:44}},
+  {id:"na",kind:"card",m:{hw:70,top:44,bot:44}},
+  {id:"da",kind:"draw",m:{hw:54,top:44,bot:90}}
+];
+
+/* ---------- 계산 (느낌을 보기 위한 단순 대기열) ---------- */
+const P={alb:5000,pods:16,conc:8,own:.06,cacheLat:.002,cacheCap:20000,miss:.3,rdsCap:400,rdsBase:.02,eksTimeout:3,heavy:.02,lamConc:30,lamWork:2,ext:30};
+const S={rps:500,t:0,q:{eks:0,rds:0,sqs:0},first:{},flow:{},u:{},v:{}};
+function step(dt){
+  S.t+=dt;
+  const svc=P.own+P.cacheLat+P.miss*(P.rdsBase+S.q.rds/P.rdsCap);
+  const eksCap=P.pods*P.conc/svc;
+  const inAlb=S.rps,outAlb=Math.min(inAlb,P.alb);
+  const outEks=Math.min(outAlb+S.q.eks/dt,eksCap);
+  S.q.eks=Math.max(0,S.q.eks+(outAlb-outEks)*dt);
+  let timeout=0; const qmax=eksCap*P.eksTimeout;
+  if(S.q.eks>qmax){ timeout=(S.q.eks-qmax)/dt; S.q.eks=qmax; }
+  const inRds=outEks*P.miss,outRds=Math.min(inRds+S.q.rds/dt,P.rdsCap);
+  S.q.rds=Math.max(0,S.q.rds+(inRds-outRds)*dt);
+  const inSqs=outEks*P.heavy,lamCap=Math.min(P.lamConc/P.lamWork,P.ext);
+  const outLam=Math.min(inSqs+S.q.sqs/dt,lamCap);
+  S.q.sqs=Math.max(0,S.q.sqs+(inSqs-outLam)*dt);
+  S.flow={"user>alb":inAlb,"alb>eks":outAlb,"eks>cache":outEks,"cache>rds":inRds,"eks>sqs":inSqs,"sqs>lam":outLam,"lam>ext":outLam};
+  const uEks=S.q.eks>eksCap*.02?Math.max(1,outAlb/eksCap):outAlb/eksCap;
+  const uLam=S.q.sqs>1?Math.max(1,inSqs/lamCap):inSqs/lamCap;
+  S.u={user:0,alb:inAlb/P.alb,eks:uEks,cache:outEks/P.cacheCap,rds:S.q.rds>2?Math.max(1,inRds/P.rdsCap):inRds/P.rdsCap,sqs:Math.min(1,S.q.sqs/120),lam:uLam,ext:outLam/P.ext};
+  S.v={svc,eksCap,timeout,outEks,inRds,inSqs,outLam,rt:S.q.eks/eksCap+svc,err:inAlb>0?timeout/inAlb:0,growing:inSqs>outLam+.01};
+  for(const id of ["alb","eks","rds"]){
+    if(S.u[id]>=.995){ if(S.first[id]===undefined) S.first[id]=S.t; }
+    else if(S.u[id]<.9) delete S.first[id];
+  }
+  /* 큐 뒤의 요소는 잃는 요청이 없다. 큐 대기가 60초를 넘어야 무너짐 */
+  S.v.qwait=outLam>0?S.q.sqs/outLam:0;
+  if(S.v.qwait>60){ if(S.first.lam===undefined) S.first.lam=S.t; }
+  else if(S.v.qwait<45) delete S.first.lam;
+}
+function verdict(){
+  const bad=id=>S.first[id]!==undefined, out={};
+  const roots=Object.keys(S.first).filter(id=>!(CALLS[id]||[]).some(bad)).sort((a,b)=>S.first[a]-S.first[b]);
+  for(const e of EL){
+    const id=e.id; let st="",label="";
+    if(id==="sqs"){
+      if(bad("lam")){ st="follow"; label="따라 무너짐"; }
+      else if(S.q.sqs>20){ st="warn"; label=S.v.growing?"쌓이는 중":"밀려 있음"; } }
+    else if(bad(id)){
+      if(roots.includes(id)){ st="bad"; label=roots[0]===id?"먼저 무너짐":"무너짐"; }
+      else { st="follow"; label="따라 무너짐"; } }
+    else if(id==="lam"&&S.u.lam>=.995){ st="warn"; label="밀림"; }
+    else if(S.u[id]>=.7){ st="warn"; label="아슬아슬"; }
+    out[id]={st,label};
+  }
+  out.first=roots.length?BY[roots[0]].name:"";
+  return out;
+}
+const nf=n=>Math.round(n).toLocaleString("ko-KR");
+const pct=u=>Math.min(999,Math.round(u*100))+"%";
+const sec=s=>s<1?Math.round(s*1000)+"ms":(s<10?s.toFixed(1):Math.round(s))+"초";
+function numbers(id){
+  const v=S.v,q=S.q;
+  switch(id){
+    case "user": return ["초당 "+nf(S.rps),""];
+    case "alb": return [pct(S.u.alb),"초당 "+nf(S.flow["alb>eks"])];
+    case "eks": return [pct(S.u.eks),q.eks>1?"쌓임 "+nf(q.eks):"응답 "+sec(v.svc)];
+    case "cache": return [pct(S.u.cache),"적중 70%"];
+    case "rds": return [pct(S.u.rds),q.rds>1?"쌓임 "+nf(q.rds):"초당 "+nf(v.inRds)];
+    case "sqs": return ["쌓임 "+nf(q.sqs),v.outLam>0&&q.sqs>1?"대기 "+sec(q.sqs/v.outLam):"대기 없음"];
+    case "lam": return [pct(S.u.lam),"초당 "+nf(v.outLam)];
+    case "ext": return [pct(S.u.ext),"분당 "+nf(v.outLam*60)];
+  }
+  return ["",""];
+}
+
+/* ---------- 그리기 ---------- */
+function geom(look,a,b){
+  const A=BY[a],B=BY[b],m=look.m;
+  if(A.y===B.y) return [A.x+m.hw+6,A.y,B.x-m.hw-11,B.y];
+  return [A.x-28,A.y+m.bot+6,B.x-28,B.y-m.top-11];
+}
+function grid(look){
+  const id="pt-"+look.id;
+  if(look.id==="da") return `<pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--c-grid)" stroke-width="1"/></pattern>`;
+  return `<pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--c-grid)"/></pattern>`;
+}
+function cardEl(e){
+  const x=e.x-70,y=e.y-44; let g="";
+  g+=`<rect class="blk" x="${x}" y="${y}" width="140" height="88" rx="10"/>`;
+  g+=`<use href="#i-${e.ico}" class="ico" x="${x+10}" y="${y+9}" width="30" height="25"/>`;
+  g+=`<text class="nm" x="${x+48}" y="${y+22}">${e.name}</text><text class="pd" x="${x+48}" y="${y+38}">${e.prod}</text>`;
+  if(e.id==="user"){ g+=`<text class="num" data-r="num" x="${x+10}" y="${y+72}"></text>`; return g; }
+  if(e.cells){ for(let i=0;i<e.cells;i++) g+=`<rect class="cell" data-r="cell" x="${x+10+i*7.5}" y="${y+50}" width="5.5" height="8" rx="1.5"/>`; }
+  else g+=`<rect class="trk" x="${x+10}" y="${y+51}" width="120" height="6" rx="3"/><rect class="gf" data-r="gf" x="${x+10}" y="${y+51}" width="0" height="6" rx="3"/>`;
+  g+=`<text class="num" data-r="num" x="${x+10}" y="${y+76}"></text><text class="sub" data-r="sub" x="${x+130}" y="${y+76}" text-anchor="end"></text>`;
+  return g;
+}
+function drawEl(e,look){
+  const x=e.x-48,y=e.y-40,cid=`cl-${look.id}-${e.id}`; let g="";
+  if(e.ico==="queue"){ for(let i=0;i<3;i++) g+=`<rect class="qbox" data-r="qbox" x="${x+(8+30*i)*.8}" y="${y+28}" width="19.2" height="24" rx="2.4" fill-opacity="0"/>`; }
+  else if(e.id!=="user"){ g+=`<clipPath id="${cid}"><rect data-r="clip" x="${x}" y="${y+72}" width="96" height="90"/></clipPath><g clip-path="url(#${cid})"><use href="#f-${e.ico}" class="pfill" x="${x}" y="${y}" width="96" height="80"/></g>`; }
+  g+=`<use href="#i-${e.ico}" class="pic" x="${x}" y="${y}" width="96" height="80"/>`;
+  if(e.cells){ for(let i=0;i<e.cells;i++) g+=`<rect class="cell" data-r="cell" x="${e.x-47+i*6}" y="${e.y+43}" width="4.5" height="6" rx="1.2"/>`; }
+  g+=`<text class="nm" x="${e.x}" y="${e.y+66}" text-anchor="middle">${e.name} <tspan class="pd" font-weight="400">${e.prod}</tspan></text>`;
+  g+=`<text class="num" data-r="one" x="${e.x}" y="${e.y+84}" text-anchor="middle"></text>`;
+  return g;
+}
+function build(look){
+  const sec_=document.querySelector(`.look[data-look=${look.id}]`), host=sec_.querySelector(".frame-in");
+  host.innerHTML=`<div class="bar"><span class="app">bottleneck</span><span class="ex">예시 · API 서버 + DB, 무거운 일은 큐로</span><span>응답 시간<b data-s="rt"></b></span><span>오류율<b data-s="err"></b></span><span class="first">먼저 무너진 곳<b data-s="first"></b></span></div>`;
+  let h=`<defs>${grid(look)}<marker id="ar-${look.id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arh" d="M0 0L8 4L0 8z"/></marker></defs><rect width="${W}" height="${H}" fill="url(#pt-${look.id})"/>`;
+  for(const [a,b,k] of ED){ const [x1,y1,x2,y2]=geom(look,a,b); h+=`<line class="edge ${k}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ar-${look.id})"/>`; }
+  for(const e of EL){
+    const bx=look.kind==="card"?e.x+70:e.x+6, by=e.y-look.m.top-24;
+    h+=`<g class="el" data-id="${e.id}" data-st="">${look.kind==="card"?cardEl(e):drawEl(e,look)}<g class="bdg" data-k="" data-bx="${bx}" data-by="${by}"><rect height="19" rx="9.5" y="${by}"/><text y="${by+13.5}" text-anchor="middle"></text></g></g>`;
+  }
+  h+=`<g class="dots"></g>`;
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("class","scene"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("role","img");
+  svg.setAttribute("aria-label","예시 아키텍처: 사용자, 로드 밸런서, API 서버, 캐시, DB 가 호출로 이어지고, API 서버가 큐에 넣은 일을 작업 처리가 꺼내 외부 AI API 를 부른다");
+  svg.innerHTML=h; host.appendChild(svg);
+  look.svg=svg; look.sec=sec_; look.dotsG=svg.querySelector(".dots"); look.pool=[]; look.memo={};
+  look.els={};
+  for(const e of EL){ const g=svg.querySelector(`.el[data-id=${e.id}]`); const r={g,bdg:g.querySelector(".bdg")};
+    for(const k of ["num","sub","one","gf","clip"]) r[k]=g.querySelector(`[data-r=${k}]`);
+    r.cells=[...g.querySelectorAll("[data-r=cell]")]; r.qbox=[...g.querySelectorAll("[data-r=qbox]")]; look.els[e.id]=r; }
+  look.stat={}; host.querySelectorAll("[data-s]").forEach(b=>look.stat[b.dataset.s]=b);
+  look.geo=ED.map(([a,b])=>geom(look,a,b));
+}
+function setText(look,key,node,t){ if(node&&look.memo[key]!==t){ look.memo[key]=t; node.textContent=t; } }
+function setAttr(look,key,node,name,v){ if(node&&look.memo[key]!==v){ look.memo[key]=v; node.setAttribute(name,v); } }
+function render(){
+  const vd=verdict();
+  for(const look of LOOKS){
+    for(const e of EL){
+      const r=look.els[e.id],u=Math.max(0,Math.min(1,S.u[e.id]||0)),[n1,n2]=numbers(e.id),d=vd[e.id];
+      setAttr(look,e.id+"st",r.g,"data-st",d.st);
+      setText(look,e.id+"n",r.num,n1); setText(look,e.id+"s",r.sub,n2);
+      setText(look,e.id+"o",r.one,n2?n1+" · "+n2:n1);
+      if(r.gf) setAttr(look,e.id+"g",r.gf,"width",(120*u).toFixed(1));
+      if(r.cells.length){ const on=Math.round(u*r.cells.length); if(look.memo[e.id+"c"]!==on){ look.memo[e.id+"c"]=on; r.cells.forEach((c,i)=>c.classList.toggle("on",i<on)); } }
+      if(r.clip) setAttr(look,e.id+"y",r.clip,"y",(e.y-40+80*(.9-.8*u)).toFixed(1));
+      if(r.qbox.length){ const lv=Math.min(3,S.q.sqs/40); r.qbox.forEach((b,i)=>setAttr(look,e.id+"q"+i,b,"fill-opacity",(Math.max(0,Math.min(1,lv-i))*.45).toFixed(2))); }
+      if(look.memo[e.id+"b"]!==d.label){ look.memo[e.id+"b"]=d.label;
+        const t=r.bdg.querySelector("text"),rc=r.bdg.querySelector("rect"),w=d.label.replace(/ /g,"").length*11.5+(d.label.includes(" ")?4:0)+16;
+        const bx=+r.bdg.dataset.bx, left=look.kind==="card"?bx-w:bx;
+        r.bdg.dataset.k=d.label?d.st:""; t.textContent=d.label; rc.setAttribute("x",left); rc.setAttribute("width",w); t.setAttribute("x",left+w/2); }
+    }
+    setText(look,"rt",look.stat.rt,sec(S.v.rt)); setText(look,"err",look.stat.err,(S.v.err*100).toFixed(S.v.err>0&&S.v.err<.1?1:0)+"%");
+    setText(look,"first",look.stat.first,vd.first||"없음"); setAttr(look,"fo",look.stat.first,"data-on",vd.first?"1":"0");
+    drawDots(look,vd);
+  }
+}
+
+/* ---------- 흐르는 점 ---------- */
+const DOTS=[]; const carry=ED.map(()=>0);
+function moveDots(dt){
+  ED.forEach(([a,b],i)=>{ const f=S.flow[a+">"+b]||0; carry[i]+=Math.min(4.5,Math.sqrt(f)/7)*dt; while(carry[i]>=1){ carry[i]-=1; if(DOTS.length<90) DOTS.push({e:i,t:0}); } });
+  for(let i=DOTS.length-1;i>=0;i--){ DOTS[i].t+=dt/.9; if(DOTS[i].t>=1) DOTS.splice(i,1); }
+}
+function drawDots(look,vd){
+  while(look.pool.length<DOTS.length){ const c=document.createElementNS("http://www.w3.org/2000/svg","circle"); c.setAttribute("r","2.8"); c.setAttribute("class","dot"); look.dotsG.appendChild(c); look.pool.push(c); }
+  look.pool.forEach((c,i)=>{ const d=DOTS[i]; if(!d){ if(c.style.display!=="none") c.style.display="none"; return; }
+    const g=look.geo[d.e]; c.style.display=""; c.setAttribute("cx",(g[0]+(g[2]-g[0])*d.t).toFixed(1)); c.setAttribute("cy",(g[1]+(g[3]-g[1])*d.t).toFixed(1));
+    const st=vd[ED[d.e][1]].st, hot=st==="bad"||st==="follow";
+    c.setAttribute("class",(hot?"dot bad":"dot")+(ED[d.e][2]==="put"?" ring":"")); c.setAttribute("r",hot?"3.6":"2.8"); });
+}
+
+/* ---------- 돌리기 ---------- */
+const DT=.05,SPEED=2; let last=0,acc=0;
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+function settle(){ for(let i=0;i<1200;i++) step(DT); render(); }
+function frame(now){
+  if(still.matches) return;
+  const real=Math.min(.1,(now-(last||now))/1000); last=now; acc+=real*SPEED;
+  while(acc>=DT){ step(DT); acc-=DT; }
+  moveDots(real); render(); requestAnimationFrame(frame);
+}
+function start(){ if(still.matches){ DOTS.length=0; settle(); } else { last=0; requestAnimationFrame(frame); } }
+still.addEventListener("change",start);
+const rpsEl=document.getElementById("rps"),rpsOut=document.getElementById("rps-out");
+function setRps(v){ S.rps=+v; rpsEl.value=v; rpsOut.textContent=nf(S.rps);
+  document.querySelectorAll("[data-rps]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.rps===S.rps)));
+  if(still.matches) settle(); }
+rpsEl.addEventListener("input",()=>setRps(rpsEl.value));
+document.querySelectorAll("[data-rps]").forEach(b=>b.addEventListener("click",()=>setRps(b.dataset.rps)));
+LOOKS.forEach(build); step(DT); render(); setRps(location.hash==="#load"?1500:location.hash==="#queue"?1000:500); start();
+
+/* ---------- 고른 것 저장 ---------- */
+const DOC="picks/look-v2";
+const statusEl=document.getElementById("status"),memoEl=document.getElementById("memo");
+function setStatus(t,bad){ statusEl.textContent=t; statusEl.classList.toggle("bad",!!bad); }
+const picked=()=>{ const r=document.querySelector('input[name="g"]:checked'); return r?r.value:""; };
+let db=null,timer=null,chain=Promise.resolve(),loaded=false;
+function save(){
+  if(!db){ setStatus("저장소에 연결되지 않아 저장되지 않습니다",true); return; }
+  if(!loaded){ setStatus("저장된 것을 읽는 중입니다. 잠시 뒤 다시 골라 주세요",true); return; }
+  setStatus("저장하는 중"); clearTimeout(timer);
+  timer=setTimeout(()=>{ const d={g:picked(),note:memoEl.value,savedAt:new Date().toISOString()};
+    chain=chain.then(()=>db.doc(DOC).set(d)).then(()=>setStatus("저장됨")).catch(()=>setStatus("저장하지 못했습니다. 다시 골라 보세요",true)); },700);
+}
+function fill(d){
+  document.querySelectorAll('input[name="g"]').forEach(r=>{ r.checked=(r.value===d.g); });
+  if(memoEl!==document.activeElement) memoEl.value=typeof d.note==="string"?d.note:"";
+}
+document.addEventListener("input",e=>{ if(e.target.matches('input[name="g"],#memo')) save(); });
+(async()=>{
+  try{ db=window.claude?await window.claude.use("db"):null; }catch(e){ db=null; }
+  if(!db){ setStatus("저장소에 연결하지 못했습니다. 고른 것은 저장되지 않습니다",true); return; }
+  const giveUp=setTimeout(()=>{ if(!loaded) setStatus("저장소가 응답하지 않습니다",true); },10000);
+  try{ db.doc(DOC).onSnapshot(s=>{ clearTimeout(giveUp); const first=!loaded; loaded=true; const d=s.data(); if(d) fill(d); if(first) setStatus("고르면 바로 저장됩니다"); }); }
+  catch(e){ clearTimeout(giveUp); setStatus("저장소를 읽지 못했습니다",true); }
+})();
+</script>
+</body>
+</html>
