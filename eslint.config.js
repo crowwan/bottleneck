@@ -5,6 +5,12 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+// 계산 모듈(src/sim)은 화면도 브라우저도 모른다 (ADR 001)
+const SIM_RULE_MESSAGE = 'src/sim 은 화면과 떨어진 순수 TypeScript 다 (ADR 001). 화면 쪽에서 계산 결과를 받아 쓴다'
+
+// 브라우저에만 있는 전역(window, document, localStorage …). Math·Date 같은 언어 기본 전역은 뺀다
+const browserOnlyGlobals = Object.keys(globals.browser).filter((name) => !(name in globals.builtin))
+
 export default defineConfig([
   globalIgnores(['dist', 'playwright-report', 'test-results', 'blob-report']),
   {
@@ -26,6 +32,26 @@ export default defineConfig([
       '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       // `value!` 도 단언이다. 단언 금지가 `!` 로 새지 않게 막는다
       '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
+  {
+    // TS 파일은 no-undef 가 꺼져 있어 globals 설정으로는 브라우저 전역을 막지 못한다 → 이름으로 막는다
+    files: ['src/sim/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'react', message: SIM_RULE_MESSAGE },
+            { name: 'react-dom', message: SIM_RULE_MESSAGE },
+          ],
+          patterns: [{ group: ['react/*', 'react-dom/*', '@xyflow/*'], message: SIM_RULE_MESSAGE }],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...browserOnlyGlobals.map((name) => ({ name, message: SIM_RULE_MESSAGE })),
+      ],
     },
   },
   {
