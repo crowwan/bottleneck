@@ -18,7 +18,7 @@
 
 - 마일스톤: v0.1
 - 진행 중 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, 초안 — 스펙 리뷰함에서 승인 대기)
-- 겉모습: 시안 2판(https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv, 소스 `docs/sian/look-v2.html`, 고른 값은 db `picks/look-v2`)에서 고르는 중. `docs/design.md` 는 고른 뒤 채운다
+- 겉모습: 시안 2판(https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv, 소스 `docs/sian/look-v2.html`, 고른 값은 db `picks/look-v2`)에서 고르는 중. 2026-12-18 의견: 가 + 다 조합(라) — 요소는 그림, 이름 글자 없이, 지표는 블록 안에, 나머지는 올리면 포인터 옆에. `docs/design.md` 는 고른 뒤 채운다
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
 - 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다. 기능은 아직 없다
 
