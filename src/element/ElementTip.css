@@ -1,0 +1,50 @@
+/* 올리면 뜨는 정보: 떠 있는 종이. 캔버스 밖 글자라 14px 이상 */
+.element-tip {
+  box-sizing: border-box;
+  width: var(--tip-w);
+  padding: var(--space-gutter);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.element-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-stack);
+}
+
+.element-tip-name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.element-tip-description {
+  margin: 0;
+  color: var(--color-ink-sub);
+}
+
+.element-tip-values {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-stack-tight) var(--space-gutter);
+  margin: var(--space-stack) 0 0;
+  padding-top: var(--space-stack);
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
+.element-tip-values dt {
+  color: var(--color-ink-sub);
+}
+
+.element-tip-values dd {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

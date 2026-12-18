@@ -1,0 +1,68 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { Catalog } from './Catalog'
+
+describe('디자인 카탈로그', () => {
+  it('토큰, 종류 그림, 요소 블록, 배지, 올리면 뜨는 정보를 묶음마다 보인다', () => {
+    render(<Catalog />)
+
+    expect(screen.getByRole('heading', { level: 1, name: '디자인 카탈로그' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      '색',
+      '글자',
+      '종류 그림',
+      '요소 블록',
+      '상태 배지',
+      '올리면 뜨는 정보',
+    ])
+  })
+
+  it('색 견본마다 토큰 이름이 붙는다', () => {
+    render(<Catalog />)
+    const colors = screen.getByRole('region', { name: '색' })
+
+    expect(within(colors).getByText('--color-ring')).toBeInTheDocument()
+    expect(within(colors).getByText('--color-down-soft')).toBeInTheDocument()
+  })
+
+  it('종류 그림 일곱 개에 종류 이름이 붙는다', () => {
+    render(<Catalog />)
+    const kinds = screen.getByRole('region', { name: '종류 그림' })
+
+    for (const label of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']) {
+      expect(within(kinds).getByText(label)).toBeInTheDocument()
+    }
+  })
+
+  it('요소 블록을 막대·칸마다 네 상태로, 발생원은 하나로 보인다', () => {
+    render(<Catalog />)
+    const blocks = within(screen.getByRole('region', { name: '요소 블록' })).getAllByRole('group')
+
+    expect(blocks.map((block) => block.dataset.state)).toEqual([
+      'ok',
+      'warn',
+      'down',
+      'follow',
+      'ok',
+      'warn',
+      'down',
+      'follow',
+      'ok',
+    ])
+  })
+
+  it('배지 다섯 가지(아슬아슬, 밀림, 쌓이는 중, 먼저 무너짐·무너짐, 따라 무너짐)를 보인다', () => {
+    render(<Catalog />)
+    const badges = screen.getByRole('region', { name: '상태 배지' })
+
+    for (const label of ['아슬아슬', '밀림', '쌓이는 중', '먼저 무너짐', '무너짐', '따라 무너짐']) {
+      expect(within(badges).getByText(label)).toBeInTheDocument()
+    }
+  })
+
+  it('올리면 뜨는 정보를 세 가지 보인다', () => {
+    render(<Catalog />)
+
+    expect(within(screen.getByRole('region', { name: '올리면 뜨는 정보' })).getAllByRole('tooltip')).toHaveLength(3)
+  })
+})

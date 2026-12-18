@@ -1,0 +1,36 @@
+import { Fragment } from 'react'
+import { STATE_LABELS, type ElementState } from './kinds'
+import { StatusBadge } from './StatusBadge'
+import './ElementTip.css'
+
+interface ElementTipProps {
+  name: string
+  state: ElementState
+  // 배지 글자. 없으면 상태 이름
+  badge?: string
+  // 종류·제품·설정 한 줄
+  description: string
+  // 값 목록 [이름, 값]. 따라 무너졌으면 원인도 여기에 넣는다
+  rows: ReadonlyArray<readonly [string, string]>
+}
+
+// 요소에 올리면 뜨는 정보(모양만). 위치와 나타나는 때는 부모가 정한다(SPEC-002). 누를 것을 넣지 않는다
+export function ElementTip({ name, state, badge, description, rows }: ElementTipProps) {
+  return (
+    <div role="tooltip" className="element-tip">
+      <div className="element-tip-head">
+        <span className="element-tip-name">{name}</span>
+        {state !== 'ok' && <StatusBadge state={state} label={badge ?? STATE_LABELS[state]} />}
+      </div>
+      <p className="element-tip-description">{description}</p>
+      <dl className="element-tip-values">
+        {rows.map(([term, value]) => (
+          <Fragment key={term}>
+            <dt>{term}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </div>
+  )
+}

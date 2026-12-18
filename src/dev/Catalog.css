@@ -1,0 +1,135 @@
+/* 디자인 카탈로그의 배치. 개발 모드에서만 쓴다 */
+.catalog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gutter);
+  padding: var(--space-gutter);
+}
+
+.catalog h1,
+.catalog h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.catalog p {
+  margin: 0;
+}
+
+.catalog code {
+  font-size: var(--text-sm);
+}
+
+.catalog-note,
+.catalog-caption {
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+}
+
+.catalog-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
+  padding: var(--space-gutter);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+}
+
+.catalog-swatches,
+.catalog-texts,
+.catalog-kinds {
+  display: grid;
+  gap: var(--space-stack);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-swatches {
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--tip-w) + var(--space-gutter)), 1fr));
+}
+
+.catalog-swatches li {
+  display: grid;
+  grid-template-columns: var(--touch-min) 1fr;
+  column-gap: var(--space-stack);
+  align-items: center;
+}
+
+.catalog-swatch {
+  grid-row: span 2;
+  height: var(--touch-min);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.catalog-texts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-gutter);
+}
+
+.catalog-kinds {
+  grid-template-columns: repeat(auto-fill, var(--block-w));
+}
+
+.catalog-kinds li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  font-size: var(--text-sm);
+}
+
+.catalog-kind-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--block-w);
+  height: var(--block-h);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.catalog-kind-icon .kind-icon {
+  width: var(--icon-kind);
+}
+
+/* 바닥: 블록이 놓이는 곳. 블록 위 배지와 아래 이름표가 들어갈 자리를 둔다 */
+.catalog-floor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-gutter) calc(var(--space-gutter) * 3);
+  padding: calc(var(--space-gutter) * 3) var(--space-gutter) var(--space-gutter);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+}
+
+.catalog-floor figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--space-gutter) * 2);
+  margin: 0;
+}
+
+.catalog-floor figcaption {
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+}
+
+.catalog-badges {
+  align-items: center;
+  gap: var(--space-stack);
+  padding: var(--space-gutter);
+  font-size: var(--text-canvas-sub);
+}
+
+.catalog-tips {
+  gap: var(--space-gutter);
+  padding: var(--space-gutter);
+}

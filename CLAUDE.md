@@ -20,7 +20,8 @@
 - 진행 중 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, 초안 — 스펙 리뷰함에서 승인 대기)
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
-- 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다. 기능은 아직 없다
+- 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다
+- 디자인 바탕(#8): 토큰(`src/styles/tokens.css`), 종류 그림 일곱 개, 요소 블록, 상태 배지, 올리면 뜨는 정보(모양만), 디자인 카탈로그 `/dev/catalog`, 대비 테스트. 부품은 아직 앱 화면에 쓰이지 않고 카탈로그에서만 보인다. 캔버스·연결 선·흐르는 점·포인터 따라가기는 SPEC-002
 
 ## 스택
 
@@ -29,6 +30,7 @@
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
   - `src/sim/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+- 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
 
 ## 실행
@@ -37,7 +39,7 @@
 npm install
 npx playwright install --only-shell chromium   # 처음 한 번, E2E 용 브라우저
 
-npm run dev        # 개발 서버 http://localhost:7840
+npm run dev        # 개발 서버 http://localhost:7840 (디자인 카탈로그 http://localhost:7840/dev/catalog)
 npm run lint       # ESLint
 npm run typecheck  # tsc -b
 npm test           # Vitest (단위·컴포넌트)
@@ -46,17 +48,29 @@ npm run preview    # 빌드 결과 http://localhost:7841
 npm run test:e2e   # Playwright: 빌드 → 미리 보기 7841 을 띄워 확인
 ```
 
+디자인 카탈로그(`/dev/catalog`)는 개발 서버에서만 열린다. `src/main.tsx` 가 `import.meta.env.DEV` 일 때만 `src/dev/Catalog` 를 동적으로 불러와, 빌드 결과(`dist`)에는 카탈로그 코드가 없다(E2E 가 미리 보기에서 `/dev/catalog` 가 첫 화면인지 확인한다). 부품을 더하거나 상태가 늘면 카탈로그에도 넣는다.
+
 CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검사 → 테스트 → 빌드 → E2E 를 같은 명령으로 돌린다.
 
 ## 폴더 구조
 
 ```
 src/
-  main.tsx        진입점 (#root 에 App 을 그린다)
+  main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
   App.tsx         첫 화면
-  base.css        기본 스타일 (지금은 시스템 글꼴만, 겉모습은 디자인 바탕 이슈에서)
+  base.css        기본 스타일 (토큰만 쓴다)
+  styles/
+    tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
+    tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
+  element/        요소 부품. 화면용 값만 받고 src/sim 을 가져오지 않는다
+    kinds.ts      종류 일곱 개와 상태 이름
+    KindIcon      종류 그림 (장식, aria-hidden)
+    ElementBlock  요소 블록 (그림 + 게이지 + 숫자 둘 + 이름표 + 상태 배지)
+    StatusBadge   상태 배지
+    ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 위치는 부모가 정한다)
+  dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
-  test/setup.ts   Vitest 준비 (jest-dom 매처, 테스트마다 정리)
+  test/           Vitest 준비(setup.ts), 대비 계산·토큰 읽기 도우미
 e2e/              Playwright 테스트
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
 dev/              작업 계획 문서
