@@ -68,7 +68,7 @@ label.memo{font-size:14px;color:var(--muted);display:flex;flex-direction:column;
 svg.scene{display:block;width:100%;height:auto}
 
 /* 안마다 다른 색 */
-.look[data-look=ga]{--c-canvas:#F3F4F6;--c-grid:#D3D7DD;--c-bar:#FFFFFF;--c-block:#FFFFFF;--c-line:#CDD1D7;--c-ink:#1C1E21;--c-muted:#5F6670;--c-edge:#737A85;--c-dot:#1C1E21;--c-track:#E4E7EA;--c-fill:#1C1E21;
+.look[data-look=ga],.look[data-look=ra]{--c-canvas:#F3F4F6;--c-grid:#D3D7DD;--c-bar:#FFFFFF;--c-block:#FFFFFF;--c-line:#CDD1D7;--c-ink:#1C1E21;--c-muted:#5F6670;--c-edge:#737A85;--c-dot:#1C1E21;--c-track:#E4E7EA;--c-fill:#1C1E21;
   --c-warn:#C2570A;--c-warn-bg:#FFF4DE;--c-warn-ink:#8A3D06;--c-bad:#C81E1E;--c-bad-ink:#B01818;--c-on-bad:#FFFFFF}
 .look[data-look=na]{--c-canvas:#0E1116;--c-grid:#1D2430;--c-bar:#12161D;--c-block:#171C24;--c-line:#2C3542;--c-ink:#E7EBF1;--c-muted:#9AA5B4;--c-edge:#6B7789;--c-dot:#CFE3FF;--c-track:#283140;--c-fill:#CFE3FF;
   --c-warn:#FFB020;--c-warn-bg:#2A2110;--c-warn-ink:#FFC65C;--c-bad:#FF6B63;--c-bad-ink:#FF8A83;--c-on-bad:#1A0B0A}
@@ -118,6 +118,30 @@ svg.scene{display:block;width:100%;height:auto}
 .bdg[data-k=bad] text{fill:var(--c-on-bad)}
 .bdg[data-k=follow] rect{fill:var(--c-block);stroke:var(--c-bad);stroke-width:1.5;stroke-dasharray:4 3}
 .bdg[data-k=follow] text{fill:var(--c-bad-ink)}
+.mic{fill:none;stroke:var(--c-ink);color:var(--c-ink);stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round}
+.el[data-st=bad] .mic,.el[data-st=follow] .mic{stroke:var(--c-bad);color:var(--c-bad)}
+.tag{fill:var(--c-muted);font-size:11.5px;display:none}
+.look[data-names="1"] .tag{display:block}
+.hit{fill:transparent;stroke:none}
+.dots{pointer-events:none}
+.el:focus{outline:none}
+.el:focus-visible .blk{stroke:var(--accent);stroke-width:3;stroke-dasharray:none}
+.tgl{font:inherit;font-size:14px;padding:6px 14px;min-height:40px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer;margin-left:auto}
+.tgl[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+/* 올리면 뜨는 정보 */
+#tip{position:fixed;z-index:20;left:0;top:0;pointer-events:none;width:232px;padding:12px;border:1px solid #C9CED6;border-radius:10px;background:#fff;color:var(--ink);box-shadow:0 6px 20px rgba(22,24,28,.16);font-size:13px;line-height:1.45;display:none}
+#tip.on{display:block}
+#tip .t{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#tip .n{font-size:14px;font-weight:700}
+#tip .p{color:var(--muted)}
+#tip .s{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+#tip .s[data-k=warn]{background:#FFF4DE;color:#8A3D06;border:1px solid #C2570A}
+#tip .s[data-k=bad]{background:#C81E1E;color:#fff;border:1px solid #C81E1E}
+#tip .s[data-k=follow]{color:#B01818;border:1.5px dashed #C81E1E}
+#tip dl{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--rule);display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+#tip dt{color:var(--muted)}
+#tip dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
 .hint{display:none;font-size:14px;color:var(--muted)}
 @media (max-width:940px){ .hint{display:block} }
 .foot{font-size:14px;color:var(--muted)}
@@ -143,18 +167,19 @@ svg.scene{display:block;width:100%;height:auto}
 
 <div class="wrap">
   <header class="top">
-    <p class="ver">bottleneck · 시안 2판 · 2026-12-18</p>
+    <p class="ver">bottleneck · 시안 2판 · 2026-12-18 · 라 추가</p>
     <h1>겉모습을 하나 고릅니다</h1>
-    <p class="lead">같은 예시가 세 가지 모습으로 움직입니다. 초당 요청 수를 올려 무너지는 모습까지 보고 고르세요. 세부(글꼴, 조작 패널 자리, 어두운 판)는 만들면서 맞춥니다.</p>
+    <p class="lead">같은 예시가 네 가지 모습으로 움직입니다. 맨 위 라가 말씀하신 조합입니다. 요소에 포인터를 올리면 자세한 값이 옆에 뜹니다(터치는 누르기).</p>
   </header>
 
   <section class="pick" aria-labelledby="pick-h">
     <h2 id="pick-h">어느 모습으로 만들까요</h2>
     <div class="opts" role="radiogroup" aria-labelledby="pick-h">
-      <label class="opt"><input type="radio" name="g" id="g-ga" value="ga"><span><b>가 · 도면<span class="rec">추천</span></b><small>밝은 바닥, 숫자와 게이지가 블록 안에</small></span></label>
+      <label class="opt"><input type="radio" name="g" id="g-ra" value="ra"><span><b>라 · 가 + 다<span class="new">새로</span></b><small>그림이 요소, 지표는 블록 안에, 나머지는 올리면</small></span></label>
+      <label class="opt"><input type="radio" name="g" id="g-ga" value="ga"><span><b>가 · 도면</b><small>밝은 바닥, 숫자와 게이지가 블록 안에</small></span></label>
       <label class="opt"><input type="radio" name="g" id="g-na" value="na"><span><b>나 · 관제실</b><small>어두운 바닥, 빛나는 점</small></span></label>
       <label class="opt"><input type="radio" name="g" id="g-da" value="da"><span><b>다 · 선 그림</b><small>그림이 요소, 차오르는 것이 게이지</small></span></label>
-      <label class="opt"><input type="radio" name="g" id="g-x" value="x"><span><b>셋 다 아님</b><small>아래에 원하는 모습을 적어 주세요</small></span></label>
+      <label class="opt"><input type="radio" name="g" id="g-x" value="x"><span><b>다 아님</b><small>아래에 원하는 모습을 적어 주세요</small></span></label>
     </div>
     <label class="memo" for="memo">의견 (섞고 싶은 것, 거슬리는 것)
       <textarea id="memo" placeholder="예: 가로 하되 요소는 다처럼 그림으로"></textarea>
@@ -174,9 +199,18 @@ svg.scene{display:block;width:100%;height:auto}
 
   <p class="hint">장면은 옆으로 밀어서 봅니다. 넓은 화면에서 보면 한눈에 들어옵니다.</p>
 
+  <section class="look" data-look="ra" data-names="0" aria-labelledby="h-ra">
+    <div class="look-head">
+      <h2 id="h-ra">라 · 가 + 다<span class="new">새로</span></h2>
+      <ul class="chips"><li>이름 글자 없이 그림으로 종류를 알아봄</li><li>게이지와 숫자는 가처럼 블록 안에</li><li>이름, 설정, 나머지 값은 올리면 포인터 옆에</li><li class="minus">같은 종류 둘(API 서버와 작업 처리)은 그림이 같음</li></ul>
+      <button type="button" class="tgl" id="names" aria-pressed="false">이름표 보기</button>
+    </div>
+    <div class="frame"><div class="frame-in"></div></div>
+  </section>
+
   <section class="look" data-look="ga" aria-labelledby="h-ga">
     <div class="look-head">
-      <h2 id="h-ga">가 · 도면<span class="rec">추천</span></h2>
+      <h2 id="h-ga">가 · 도면</h2>
       <ul class="chips"><li>숫자, 게이지, 파드 칸이 블록 안에 정돈됨</li><li>밝은 바탕이라 문서·영상에 그대로 씀</li><li class="minus">셋 중 가장 평범함</li><li class="minus">작게 줄여 보면 작은 글자에 기댐</li><li class="minus">상태가 테두리라 고른 요소 표시와 겹칠 수 있음</li></ul>
     </div>
     <div class="frame"><div class="frame-in"></div></div>
@@ -199,8 +233,10 @@ svg.scene{display:block;width:100%;height:auto}
   </section>
 
   <p class="foot">값은 느낌을 보려고 정한 것입니다. 이 예시는 1,333 에서 DB 가 먼저 가득 차고, API 서버는 DB 를 기다리느라 따라 무너집니다. 큐 뒤의 작업 처리는 750 부터 밀리는데, 잃는 요청이 없어 무너짐으로 치지 않습니다(큐 대기가 60초를 넘으면 무너짐).</p>
+  <p class="foot">2026-12-18 의견으로 라를 넣었습니다: 가와 다를 합치고, 글자 대신 그림, 자세한 값은 올렸을 때. 올리면 뜨는 정보는 네 모습에 모두 달려 있습니다.</p>
   <p class="foot">점검 뒤 고친 것: 원인은 꽉 찬 빨강, 따라 무너진 요소는 점선으로 구분 · 큐 뒤의 밀림을 무너짐과 분리 · 다에 파드 칸을 넣고 차오름을 진하게 · 넣기 선의 점은 빈 고리 · 선과 경고 색을 진하게.</p>
 </div>
+<div id="tip" role="tooltip"></div>
 
 <script>
 /* ---------- 장면 ---------- */
@@ -219,6 +255,7 @@ const BY=Object.fromEntries(EL.map(e=>[e.id,e]));
 const ED=[["user","alb","call"],["alb","eks","call"],["eks","cache","call"],["cache","rds","call"],["eks","sqs","put"],["sqs","lam","put"],["lam","ext","call"]];
 const CALLS={alb:["eks","cache","rds"],eks:["cache","rds"],lam:["ext"]};
 const LOOKS=[
+  {id:"ra",kind:"mix",gw:96,m:{hw:58,top:48,bot:48,vx:40}},
   {id:"ga",kind:"card",m:{hw:70,top:44,bot:44}},
   {id:"na",kind:"card",m:{hw:70,top:44,bot:44}},
   {id:"da",kind:"draw",m:{hw:54,top:44,bot:90}}
@@ -295,7 +332,7 @@ function numbers(id){
 function geom(look,a,b){
   const A=BY[a],B=BY[b],m=look.m;
   if(A.y===B.y) return [A.x+m.hw+6,A.y,B.x-m.hw-11,B.y];
-  return [A.x-28,A.y+m.bot+6,B.x-28,B.y-m.top-11];
+  const vx=m.vx||28; return [A.x-vx,A.y+m.bot+6,B.x-vx,B.y-m.top-11];
 }
 function grid(look){
   const id="pt-"+look.id;
@@ -313,8 +350,19 @@ function cardEl(e){
   g+=`<text class="num" data-r="num" x="${x+10}" y="${y+76}"></text><text class="sub" data-r="sub" x="${x+130}" y="${y+76}" text-anchor="end"></text>`;
   return g;
 }
+function mixEl(e){
+  const x=e.x-58,y=e.y-48; let g="";
+  g+=`<rect class="blk" x="${x}" y="${y}" width="116" height="96" rx="10"/>`;
+  g+=`<use href="#i-${e.ico}" class="mic" x="${e.x-30}" y="${y+7}" width="60" height="50"/>`;
+  g+=`<text class="tag" x="${e.x}" y="${y+112}" text-anchor="middle">${e.name}</text>`;
+  if(e.id==="user"){ g+=`<text class="num" data-r="num" x="${e.x}" y="${y+82}" text-anchor="middle"></text>`; return g; }
+  if(e.cells){ for(let i=0;i<e.cells;i++) g+=`<rect class="cell" data-r="cell" x="${x+10+i*6.1}" y="${y+62}" width="4.5" height="8" rx="1.4"/>`; }
+  else g+=`<rect class="trk" x="${x+10}" y="${y+63}" width="96" height="6" rx="3"/><rect class="gf" data-r="gf" x="${x+10}" y="${y+63}" width="0" height="6" rx="3"/>`;
+  g+=`<text class="num" data-r="num" x="${x+10}" y="${y+87}"></text><text class="sub" data-r="sub" x="${x+106}" y="${y+87}" text-anchor="end"></text>`;
+  return g;
+}
 function drawEl(e,look){
-  const x=e.x-48,y=e.y-40,cid=`cl-${look.id}-${e.id}`; let g="";
+  const x=e.x-48,y=e.y-40,cid=`cl-${look.id}-${e.id}`; let g=`<rect class="hit" x="${e.x-56}" y="${e.y-44}" width="112" height="134"/>`;
   if(e.ico==="queue"){ for(let i=0;i<3;i++) g+=`<rect class="qbox" data-r="qbox" x="${x+(8+30*i)*.8}" y="${y+28}" width="19.2" height="24" rx="2.4" fill-opacity="0"/>`; }
   else if(e.id!=="user"){ g+=`<clipPath id="${cid}"><rect data-r="clip" x="${x}" y="${y+72}" width="96" height="90"/></clipPath><g clip-path="url(#${cid})"><use href="#f-${e.ico}" class="pfill" x="${x}" y="${y}" width="96" height="80"/></g>`; }
   g+=`<use href="#i-${e.ico}" class="pic" x="${x}" y="${y}" width="96" height="80"/>`;
@@ -329,12 +377,12 @@ function build(look){
   let h=`<defs>${grid(look)}<marker id="ar-${look.id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arh" d="M0 0L8 4L0 8z"/></marker></defs><rect width="${W}" height="${H}" fill="url(#pt-${look.id})"/>`;
   for(const [a,b,k] of ED){ const [x1,y1,x2,y2]=geom(look,a,b); h+=`<line class="edge ${k}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ar-${look.id})"/>`; }
   for(const e of EL){
-    const bx=look.kind==="card"?e.x+70:e.x+6, by=e.y-look.m.top-24;
-    h+=`<g class="el" data-id="${e.id}" data-st="">${look.kind==="card"?cardEl(e):drawEl(e,look)}<g class="bdg" data-k="" data-bx="${bx}" data-by="${by}"><rect height="19" rx="9.5" y="${by}"/><text y="${by+13.5}" text-anchor="middle"></text></g></g>`;
+    const bx=look.kind==="card"?e.x+70:look.kind==="mix"?e.x+58:e.x+6, by=e.y-look.m.top-24;
+    h+=`<g class="el" data-id="${e.id}" data-st="" tabindex="0" aria-label="${e.name}">${look.kind==="card"?cardEl(e):look.kind==="mix"?mixEl(e):drawEl(e,look)}<g class="bdg" data-k="" data-bx="${bx}" data-by="${by}"><rect height="19" rx="9.5" y="${by}"/><text y="${by+13.5}" text-anchor="middle"></text></g></g>`;
   }
   h+=`<g class="dots"></g>`;
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-  svg.setAttribute("class","scene"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("role","img");
+  svg.setAttribute("class","scene"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("role","group");
   svg.setAttribute("aria-label","예시 아키텍처: 사용자, 로드 밸런서, API 서버, 캐시, DB 가 호출로 이어지고, API 서버가 큐에 넣은 일을 작업 처리가 꺼내 외부 AI API 를 부른다");
   svg.innerHTML=h; host.appendChild(svg);
   look.svg=svg; look.sec=sec_; look.dotsG=svg.querySelector(".dots"); look.pool=[]; look.memo={};
@@ -353,22 +401,66 @@ function render(){
     for(const e of EL){
       const r=look.els[e.id],u=Math.max(0,Math.min(1,S.u[e.id]||0)),[n1,n2]=numbers(e.id),d=vd[e.id];
       setAttr(look,e.id+"st",r.g,"data-st",d.st);
-      setText(look,e.id+"n",r.num,n1); setText(look,e.id+"s",r.sub,n2);
+      setText(look,e.id+"n",r.num,n1); setText(look,e.id+"s",r.sub,look.kind==="mix"?n2.replace(/^대기 (?=\d)/,""):n2);
       setText(look,e.id+"o",r.one,n2?n1+" · "+n2:n1);
-      if(r.gf) setAttr(look,e.id+"g",r.gf,"width",(120*u).toFixed(1));
+      if(r.gf) setAttr(look,e.id+"g",r.gf,"width",((look.gw||120)*u).toFixed(1));
       if(r.cells.length){ const on=Math.round(u*r.cells.length); if(look.memo[e.id+"c"]!==on){ look.memo[e.id+"c"]=on; r.cells.forEach((c,i)=>c.classList.toggle("on",i<on)); } }
       if(r.clip) setAttr(look,e.id+"y",r.clip,"y",(e.y-40+80*(.9-.8*u)).toFixed(1));
       if(r.qbox.length){ const lv=Math.min(3,S.q.sqs/40); r.qbox.forEach((b,i)=>setAttr(look,e.id+"q"+i,b,"fill-opacity",(Math.max(0,Math.min(1,lv-i))*.45).toFixed(2))); }
       if(look.memo[e.id+"b"]!==d.label){ look.memo[e.id+"b"]=d.label;
         const t=r.bdg.querySelector("text"),rc=r.bdg.querySelector("rect"),w=d.label.replace(/ /g,"").length*11.5+(d.label.includes(" ")?4:0)+16;
-        const bx=+r.bdg.dataset.bx, left=look.kind==="card"?bx-w:bx;
+        const bx=+r.bdg.dataset.bx, left=look.kind==="draw"?bx:bx-w;
         r.bdg.dataset.k=d.label?d.st:""; t.textContent=d.label; rc.setAttribute("x",left); rc.setAttribute("width",w); t.setAttribute("x",left+w/2); }
     }
     setText(look,"rt",look.stat.rt,sec(S.v.rt)); setText(look,"err",look.stat.err,(S.v.err*100).toFixed(S.v.err>0&&S.v.err<.1?1:0)+"%");
     setText(look,"first",look.stat.first,vd.first||"없음"); setAttr(look,"fo",look.stat.first,"data-on",vd.first?"1":"0");
     drawDots(look,vd);
   }
+  tipRender(vd);
 }
+
+/* ---------- 올리면 뜨는 정보 ---------- */
+const tip=document.getElementById("tip"); let tipId="",tipHtml="";
+const f1=n=>n<100?(Math.round(n*10)/10).toLocaleString("ko-KR"):nf(n);
+function detail(id){
+  const v=S.v,q=S.q,u=pct(S.u[id]||0);
+  switch(id){
+    case "user": return [["보내는 양","초당 "+nf(S.rps)],["응답 시간",sec(v.rt)],["오류율",(v.err*100).toFixed(v.err>0&&v.err<.1?1:0)+"%"]];
+    case "alb": return [["들어오는 양","초당 "+nf(S.rps)],["처리 한도","초당 "+nf(P.alb)],["사용률",u]];
+    case "eks": return [["들어오는 양","초당 "+nf(S.flow["alb>eks"])],["처리 한도","초당 "+nf(v.eksCap)],["사용률",u],["쌓임",nf(q.eks)+"건"],["응답 시간",sec(v.rt)],["타임아웃","초당 "+f1(v.timeout)]];
+    case "cache": return [["들어오는 양","초당 "+nf(v.outEks)],["처리 한도","초당 "+nf(P.cacheCap)],["사용률",u],["적중률","70%"]];
+    case "rds": return [["들어오는 양","초당 "+nf(v.inRds)],["처리 한도","초당 "+nf(P.rdsCap)],["사용률",u],["쌓임",nf(q.rds)+"건"],["응답 시간",sec(P.rdsBase+q.rds/P.rdsCap)]];
+    case "sqs": return [["들어오는 양","초당 "+f1(v.inSqs)],["꺼내 가는 양","초당 "+f1(v.outLam)],["쌓임",nf(q.sqs)+"건"],["대기 시간",v.outLam>0&&q.sqs>1?sec(q.sqs/v.outLam):"없음"],["기다려도 되는 시간","60초"]];
+    case "lam": return [["꺼내는 양","초당 "+f1(v.outLam)],["처리 한도","초당 "+f1(Math.min(P.lamConc/P.lamWork,P.ext))],["사용률",u],["한 건에 걸리는 시간",sec(P.lamWork)]];
+    case "ext": return [["들어오는 양","분당 "+nf(v.outLam*60)],["한도","분당 "+nf(P.ext*60)],["사용률",u]];
+  }
+  return [];
+}
+function tipRender(vd){
+  if(!tipId) return;
+  const e=BY[tipId],d=vd[tipId],rows=detail(tipId);
+  if(d.st==="follow") rows.push(["원인",tipId==="sqs"?"작업 처리":vd.first]);
+  const h=`<div class="t"><span class="n">${e.name}</span>${d.label?`<span class="s" data-k="${d.st}">${d.label}</span>`:""}</div><div class="p">${e.prod}</div><dl>${rows.map(([k,x])=>`<dt>${k}</dt><dd>${x}</dd>`).join("")}</dl>`;
+  if(h!==tipHtml){ tipHtml=h; tip.innerHTML=h; }
+}
+function tipAt(x,y){
+  const w=tip.offsetWidth,h=tip.offsetHeight; let l=x+16,t=y+16;
+  if(l+w>innerWidth-8) l=x-16-w; if(l<8) l=8;
+  if(t+h>innerHeight-8) t=Math.max(8,y-16-h);
+  tip.style.transform=`translate(${Math.round(l)}px,${Math.round(t)}px)`;
+}
+function tipShow(id,x,y){ if(tipId!==id){ tipId=id; tipHtml=""; } tip.classList.add("on"); tipRender(verdict()); tipAt(x,y); }
+function tipHide(){ if(!tipId) return; tipId=""; tip.classList.remove("on"); }
+const elOf=t=>t&&t.closest?t.closest(".el"):null;
+document.addEventListener("pointermove",e=>{ const g=elOf(e.target); if(g) tipShow(g.dataset.id,e.clientX,e.clientY); else if(e.pointerType==="mouse") tipHide(); });
+document.addEventListener("pointerdown",e=>{ const g=elOf(e.target); if(g) tipShow(g.dataset.id,e.clientX,e.clientY); else tipHide(); });
+document.documentElement.addEventListener("pointerleave",tipHide);
+document.addEventListener("focusin",e=>{ const g=elOf(e.target); if(g&&g.matches(":focus-visible")){ const r=g.getBoundingClientRect(); tipShow(g.dataset.id,r.right-12,r.top+r.height/2-16); } });
+document.addEventListener("focusout",e=>{ if(elOf(e.target)) tipHide(); });
+addEventListener("scroll",tipHide,{passive:true,capture:true});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") tipHide(); });
+const namesBtn=document.getElementById("names");
+namesBtn.addEventListener("click",()=>{ const on=namesBtn.getAttribute("aria-pressed")!=="true"; namesBtn.setAttribute("aria-pressed",String(on)); document.querySelector(".look[data-look=ra]").dataset.names=on?"1":"0"; });
 
 /* ---------- 흐르는 점 ---------- */
 const DOTS=[]; const carry=ED.map(()=>0);
