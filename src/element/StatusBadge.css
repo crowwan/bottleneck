@@ -1,0 +1,31 @@
+/* 상태 배지: 주황(아슬아슬·밀림·쌓이는 중) / 빨간 면(먼저 무너짐·무너짐) / 빨간 점선(따라 무너짐).
+ * 색을 못 봐도 면과 점선, 글자로 갈린다 */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--badge-h);
+  padding-inline: var(--space-stack);
+  border: var(--border-w-thin) solid transparent;
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.status-badge[data-tone='warn'] {
+  border-color: var(--color-warn);
+  background: var(--color-warn-fill);
+  color: var(--color-warn-ink);
+}
+
+.status-badge[data-tone='down'] {
+  border-color: var(--color-down);
+  background: var(--color-down);
+  color: var(--color-on-down);
+}
+
+.status-badge[data-tone='follow'] {
+  border: var(--border-w-warn) dashed var(--color-down);
+  background: var(--color-block);
+  color: var(--color-down-ink);
+}

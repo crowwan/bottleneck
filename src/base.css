@@ -1,4 +1,38 @@
-/* 겉모습(글꼴·색·토큰)은 시안을 고른 뒤 디자인 바탕 이슈에서 넣는다. 그때까지는 시스템 글꼴만 쓴다 */
+/* 기본 스타일. 값은 styles/tokens.css 의 토큰만 쓴다 */
+
+:root {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
-  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-normal);
+  letter-spacing: var(--tracking);
+  /* 한국어는 낱말 단위로 줄을 바꾼다 (PATTERNS A4) */
+  word-break: keep-all;
+}
+
+/* 포커스 링: 키보드로 옮겼을 때만 보인다. 둘레 바깥에 띄워 그린다 */
+:focus-visible {
+  outline: var(--ring-w) solid var(--color-ring);
+  outline-offset: var(--ring-offset);
+}
+
+button,
+input {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
 }

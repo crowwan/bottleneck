@@ -1,0 +1,115 @@
+// @vitest-environment node
+// 화면 없이 파일만 읽는 테스트라 jsdom 대신 Node 에서 돈다 (import.meta.url 이 파일 주소가 된다)
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { contrast } from '../test/contrast'
+import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
+
+// Vitest 는 CSS import 를 빈 글자로 바꾸므로 토큰 파일을 그대로 읽는다
+const sheet = parseTokens(readFileSync(new URL('./tokens.css', import.meta.url), 'utf8'))
+const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
+
+// 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
+const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
+  // 블록·올리면 뜨는 정보: 숫자·이름(먹), 보조 숫자·설명(보조), 따라 무너짐 배지 글자(흰 면 위 빨강)
+  ['--color-block', ['--color-ink', '--color-ink-sub', '--color-down-ink']],
+  // 바닥: 블록 아래 이름표(보조), 카탈로그 글자
+  ['--color-canvas', ['--color-ink', '--color-ink-sub']],
+  // 주황 배지: 옅은 주황 면 위 진한 주황 글자
+  ['--color-warn-fill', ['--color-warn-ink']],
+  // 원인 배지: 빨간 면 위 흰 글자
+  ['--color-down', ['--color-on-down']],
+]
+const TEXT_PAIRS = TEXT_ON_SURFACE.flatMap(([surface, texts]) => texts.map((text) => [text, surface] as const))
+
+// 그림 요소(3:1)와 그것이 맞닿는 색. 상태를 나르는 테두리, 게이지 채움, 연결 선, 포커스 링
+const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  // 아슬아슬·무너짐·따라 무너짐의 블록 테두리: 안쪽은 블록, 바깥은 바닥
+  ['--color-warn', '--color-block'],
+  ['--color-warn', '--color-canvas'],
+  ['--color-down', '--color-block'],
+  ['--color-down', '--color-canvas'],
+  // 게이지 채움: 빈 자리(트랙)와 블록에 맞닿는다. 평소는 먹, 아슬아슬은 주황, 무너짐은 빨강, 따라 무너짐은 옅은 빨강
+  ['--color-ink', '--color-track'],
+  ['--color-ink', '--color-block'],
+  ['--color-warn', '--color-track'],
+  ['--color-down', '--color-track'],
+  ['--color-down-soft', '--color-track'],
+  ['--color-down-soft', '--color-block'],
+  // 연결 선과 화살촉: 바닥 위
+  ['--color-edge', '--color-canvas'],
+  // 포커스 링: 블록 둘레 바깥(바닥)과 블록
+  ['--color-ring', '--color-canvas'],
+  ['--color-ring', '--color-block'],
+]
+// 3:1 을 재지 않는 색과 이유는 docs/design.md "접근성 > 대비" 에 있다:
+// 평소 테두리(--color-line), 게이지 빈 자리(--color-track), 바닥 점(--color-grid), 면끼리(바닥·블록)
+
+function ratio(foreground: string, background: string): number {
+  return contrast(tokenValue(sheet, foreground), tokenValue(sheet, background))
+}
+
+function pixels(name: string): number {
+  const value = tokenValue(sheet, name)
+  const match = /^(\d+(?:\.\d+)?)(px|rem)$/.exec(value)
+  if (!match) throw new Error(`${name} 는 px 이나 rem 값이어야 한다: ${value}`)
+  // 브라우저 기본 글자 크기 16px 에서 1rem = 16px
+  return Number(match[1]) * (match[2] === 'rem' ? 16 : 1)
+}
+
+// src 아래 CSS 파일 중 토큰 파일이 아닌 것
+const styleFiles = readdirSync(new URL('..', import.meta.url), { recursive: true, encoding: 'utf8' })
+  .filter((path) => path.endsWith('.css') && !path.endsWith('tokens.css'))
+
+describe('디자인 토큰', () => {
+  it.each(TEXT_PAIRS)('글자 %s 는 %s 위에서 4.5:1 을 넘는다', (text, surface) => {
+    expect(ratio(text, surface)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(GRAPHIC_PAIRS)('그림 요소 %s 는 %s 와 맞닿아 3:1 을 넘는다', (graphic, next) => {
+    expect(ratio(graphic, next)).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each(['--text-sm', '--text-base'])('캔버스 밖 글자 크기 %s 는 14px 이상이다', (name) => {
+    expect(pixels(name)).toBeGreaterThanOrEqual(14)
+  })
+
+  it('상태 테두리는 평소 < 아슬아슬·따라 무너짐 < 원인 순서로 굵어진다', () => {
+    expect(pixels('--border-w-thin')).toBeLessThan(pixels('--border-w-warn'))
+    expect(pixels('--border-w-warn')).toBeLessThan(pixels('--border-w-down'))
+  })
+
+  it('조작 줄의 단추·슬라이더 높이(--control-h)는 손가락 하나(--touch-min, 44px) 이상이다', () => {
+    expect(pixels('--touch-min')).toBeGreaterThanOrEqual(44)
+    expect(pixels('--control-h')).toBeGreaterThanOrEqual(pixels('--touch-min'))
+  })
+
+  it('동작 줄이기를 켜면 올리면 뜨는 정보가 바로 나타나고 사라진다(--motion-fast 0)', () => {
+    expect(sheet.reducedMotion.get('--motion-fast')).toBe('0ms')
+  })
+
+  it('docs/design.md 에 적힌 이 앱의 토큰이 tokens.css 에 모두 있다', () => {
+    // 개인 디자인 시스템의 이름(--ds-)과 시안의 이름(--c-)은 이 앱 토큰이 아니다
+    const documented = [...new Set([...designDoc.matchAll(/`(--[a-z][\w-]*)`/g)].map(([, name]) => name))].filter(
+      (name) => !name.startsWith('--ds-') && !name.startsWith('--c-'),
+    )
+
+    expect(documented.length).toBeGreaterThan(0)
+    expect(documented.filter((name) => !sheet.base.has(name))).toEqual([])
+  })
+
+  describe('값은 토큰 파일에만 있다', () => {
+    it('src 아래에 토큰 파일 말고 CSS 가 있다(이 검사가 빈 검사가 아니다)', () => {
+      expect(styleFiles.length).toBeGreaterThan(0)
+    })
+
+    it.each(styleFiles)('%s 에 색·길이·글자 두께 값을 직접 쓰지 않는다', (path) => {
+      const code = withoutComments(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'))
+      const literals = [
+        ...code.matchAll(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b\d+(?:\.\d+)?(?:px|rem|em|ms|s)\b|font-weight:\s*\d/gi),
+      ].map(([found]) => found)
+
+      expect(literals).toEqual([])
+    })
+  })
+})
