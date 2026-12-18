@@ -32,3 +32,8 @@ jobs:
         run: npm test --if-present
       - name: 빌드
         run: npm run build
+      # 비공개 레포라 Actions 시간이 한정돼 있다. 브라우저는 chromium 헤드리스 셸 하나만 받는다
+      - name: Playwright 브라우저 설치
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: E2E
+        run: npm run test:e2e

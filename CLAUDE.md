@@ -20,19 +20,44 @@
 - 진행 중 스펙: SPEC-001 흐름 계산 (초안)
 - 겉모습: 시안 2판에서 고르는 중 (`docs/design.md` 는 고른 뒤 채운다)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
+- 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다. 기능은 아직 없다
 
 ## 스택
 
 - Vite + React + TypeScript, 서버 없음. 캔버스는 React Flow, 계산은 `src/sim` 의 순수 TypeScript (`docs/decisions/001-stack.md`)
-- Node 24, npm. 개발 서버 7840, 미리 보기 7841 (3000 은 쓰지 않는다)
+- Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
+- 린트(`eslint.config.js`)가 코드 규칙을 잡는다
+  - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
+  - `src/sim/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+- 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
 
 ## 실행
 
 ```bash
-# 빌드 / 테스트 / 실행 명령
+npm install
+npx playwright install --only-shell chromium   # 처음 한 번, E2E 용 브라우저
+
+npm run dev        # 개발 서버 http://localhost:7840
+npm run lint       # ESLint
+npm run typecheck  # tsc -b
+npm test           # Vitest (단위·컴포넌트)
+npm run build      # tsc -b && vite build → dist/
+npm run preview    # 빌드 결과 http://localhost:7841
+npm run test:e2e   # Playwright: 빌드 → 미리 보기 7841 을 띄워 확인
 ```
+
+CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검사 → 테스트 → 빌드 → E2E 를 같은 명령으로 돌린다.
 
 ## 폴더 구조
 
 ```
+src/
+  main.tsx        진입점 (#root 에 App 을 그린다)
+  App.tsx         첫 화면
+  base.css        기본 스타일 (지금은 시스템 글꼴만, 겉모습은 디자인 바탕 이슈에서)
+  sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
+  test/setup.ts   Vitest 준비 (jest-dom 매처, 테스트마다 정리)
+e2e/              Playwright 테스트
+docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
+dev/              작업 계획 문서
 ```
