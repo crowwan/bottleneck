@@ -24,3 +24,5 @@
 <!-- - [ ] SPEC-002 AC-4 보드가 펼쳐질 때 작업 중인 앱의 포커스를 뺏지 않는다 -->
 - [ ] SPEC-002 AC-24 실제 터치 기기(폰)에서 요소를 누르면 올리면 뜨는 정보가 뜨고, 캔버스를 밀거나 다른 곳을 누르면 사라진다 (#28 은 Playwright 의 터치 흉내로만 봄)
 - [ ] SPEC-002 AC-24 화면 읽기 프로그램(VoiceOver)으로 요소 블록에 포커스를 주면 블록 이름 뒤에 올리면 뜨는 정보가 설명으로 읽히고, Esc 로 닫힌다 (#28 은 접근성 트리의 aria-describedby 로만 봄)
+- [ ] SPEC-002 AC-27 요소 30개·점 300개에서 초당 60프레임에 가깝게 움직인다. 빌드(`npm run build && npm run preview`)를 실제 브라우저로 열고, 요소 30개 아키텍처(`src/test/architectures.ts` 의 `thirtyElements`. 앱에서 아직 고를 수 없어 `src/main.tsx` 의 `<App architecture={…}>` 에 임시로 넣어 연다)를 16배로 돌리며 DevTools Performance 로 10초 녹화해 프레임이 끊기지 않는지 본다(헤드리스로 잰 방법과 숫자는 `docs/decisions/002-flow-dots.md`). 밀고 확대하는 동안에도 본다
+- [ ] SPEC-002 흐르는 점이 실제 화면에서 연결 선을 따라 고르게 흐르고, 화살촉과 블록을 덮지 않는다. 운영체제의 동작 줄이기를 켜면 점이 사라지고 끄면 다시 흐른다(자동 테스트는 헤드리스 chromium 의 흉내로만 확인)

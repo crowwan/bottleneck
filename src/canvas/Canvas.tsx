@@ -11,6 +11,8 @@ import '@xyflow/react/dist/base.css'
 import { useId, useMemo, type ReactNode } from 'react'
 import type { Architecture } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
+import { DotContext } from '../dots/DotContext'
+import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
 import { ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
@@ -48,11 +50,14 @@ const ARIA_LABELS: Partial<AriaLabelConfig> = {
 type CanvasProps = {
   architecture: Architecture
   loop: SimLoop
+  // 흐르는 점의 프레임·동작 줄이기. 기본은 브라우저(테스트는 손으로 넘긴다)
+  dotSources?: DotSources
 }
 
 // 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대만 되고 옮기기·잇기·고르기·지우기는 꺼져 있다(SPEC-002)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
-export function Canvas({ architecture, loop }: CanvasProps) {
+// 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
+export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
   const { nodes, edges } = useMemo(() => architectureToFlow(architecture), [architecture])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
@@ -60,10 +65,12 @@ export function Canvas({ architecture, loop }: CanvasProps) {
   const tipValues = useMemo(() => createTipStore(loop, blocks), [loop, blocks])
   const tipId = useId()
   const tipLink = useMemo(() => ({ tips, tipId }), [tips, tipId])
+  const dots = useDotDriver(loop, dotSources)
 
   return (
     <section className="canvas" aria-label="캔버스">
       <ElementContexts blocks={blocks} tipLink={tipLink}>
+        <DotContext value={dots}>
         <ReactFlowProvider>
           <ConnectionArrow />
           <ReactFlow
@@ -92,6 +99,7 @@ export function Canvas({ architecture, loop }: CanvasProps) {
             </Panel>
           </ReactFlow>
         </ReactFlowProvider>
+        </DotContext>
       </ElementContexts>
       <TipLayer tips={tips} store={tipValues} id={tipId} />
     </section>

@@ -17,6 +17,7 @@ describe('디자인 카탈로그', () => {
       '올리면 뜨는 정보',
       '위 줄과 조작 줄',
       '연결 선',
+      '흐르는 점',
     ])
   })
 
@@ -126,5 +127,23 @@ describe('디자인 카탈로그', () => {
     const samples = within(lines).getAllByTestId('connection')
     expect(samples.map((line) => line.dataset.mode)).toEqual(['call', 'enqueue'])
     for (const line of samples) expect(line).toHaveAttribute('marker-end', 'url(#connection-arrow)')
+  })
+
+  it('SPEC-002 AC-11 흐르는 점 견본: 호출은 채운 점, 넣기·꺼내기는 빈 고리, 무너진 요소로 가는 점은 빨갛고 크다', () => {
+    render(<Catalog />)
+    const dots = screen.getByRole('region', { name: '흐르는 점' })
+
+    for (const caption of ['호출', '넣기·꺼내기', '무너진 요소로 가는 호출', '무너진 요소로 가는 넣기·꺼내기']) {
+      expect(within(dots).getByText(caption)).toBeInTheDocument()
+    }
+    // 점은 역할·글자가 없는 장식이라 무리의 모양 속성을 읽는다(PLAYBOOK "요소 찾기"의 예외)
+    const samples = [...dots.querySelectorAll('.connection-dots')]
+    expect(samples.map((group) => [group.getAttribute('data-shape'), group.getAttribute('data-hot')])).toEqual([
+      ['fill', 'false'],
+      ['ring', 'false'],
+      ['fill', 'true'],
+      ['ring', 'true'],
+    ])
+    for (const group of samples) expect(group.querySelectorAll('circle').length).toBeGreaterThan(0)
   })
 })

@@ -1,5 +1,6 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
+import { DotSample } from '../dots/ConnectionDots'
 import { TimeControls } from '../controls/TimeControls'
 import { TrafficControl } from '../controls/TrafficControl'
 import { blocksOf } from '../display/blocks'
@@ -49,6 +50,19 @@ const TEXTS: ReadonlyArray<readonly [string, string, string, string]> = [
 const CONNECTION_SAMPLES = [
   ['call', '호출'],
   ['enqueue', '넣기·꺼내기'],
+] as const
+
+// 흐르는 점 견본: 방식(채운 점·빈 고리)과 가는 요소가 무너졌는지(빨갛고 큼). 점은 선 위 세 자리에 멈춰 둔다
+const DOT_SAMPLES = [
+  ['call', 'fill', false, '호출'],
+  ['enqueue', 'ring', false, '넣기·꺼내기'],
+  ['call', 'fill', true, '무너진 요소로 가는 호출'],
+  ['enqueue', 'ring', true, '무너진 요소로 가는 넣기·꺼내기'],
+] as const
+const DOT_SAMPLE_POINTS = [
+  [20, 6],
+  [50, 6],
+  [80, 6],
 ] as const
 
 const STATES = ['ok', 'warn', 'down', 'follow'] as const
@@ -310,6 +324,21 @@ export function Catalog() {
               {/* 견본 그림의 좌표(가로 120). 화면 크기는 CSS 가 정한다 */}
               <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
                 <ConnectionLine path="M4 6H112" mode={mode} />
+              </svg>
+              <figcaption>{caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="흐르는 점">
+        <p className="catalog-caption">연결 선 위를 같은 빠르기로 지나고, 흐르는 양은 점의 수로 보인다. 동작 줄이기에서는 그리지 않는다</p>
+        <div className="catalog-floor catalog-edges">
+          {DOT_SAMPLES.map(([mode, shape, hot, caption]) => (
+            <figure key={caption}>
+              <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
+                <ConnectionLine path="M4 6H112" mode={mode} />
+                <DotSample shape={shape} hot={hot} points={DOT_SAMPLE_POINTS} />
               </svg>
               <figcaption>{caption}</figcaption>
             </figure>
