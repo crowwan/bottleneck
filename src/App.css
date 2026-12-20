@@ -1,0 +1,40 @@
+/* 화면 틀 세 줄: 위 줄, 캔버스(남는 높이 전부), 아래 조작 줄 */
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* 위 줄: 왼쪽에 앱 이름과 아키텍처 이름. 요약(응답 시간·오류율·먼저 무너진 곳)은 #26 이 오른쪽에 더한다 */
+.app-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-gutter);
+  min-height: var(--control-h);
+  padding: var(--space-stack) var(--space-gutter);
+  border-bottom: var(--border-w-thin) solid var(--color-line);
+  background: var(--color-block);
+}
+
+.app-top h1,
+.app-top p {
+  margin: 0;
+}
+
+.app-top h1 {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.app-top p {
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+}
+
+/* 아래 조작 줄의 자리: 높이만 잡아 둔다(내용은 #26) */
+.app-controls {
+  min-height: var(--control-h);
+  border-top: var(--border-w-thin) solid var(--color-line);
+  background: var(--color-block);
+}

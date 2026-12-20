@@ -21,21 +21,25 @@
   - #15: 값의 타입·연결 방식·제품 표·저장 형식(`src/sim`)
   - #16: 검사(`validateArchitecture`, 문제 코드 여덟 개 — 스펙의 짝·자기 자신·두 번째 연결·순환·범위 + 겹치는 id·없는 요소·자동 확장 최소>최대)와 기준 예시(`BASELINE_ARCHITECTURE`)
   - #17: 한 걸음의 틀(`createState`·`step`·`readResult`)과 요소 하나의 규칙(처리 한도, 대기열, 거절·타임아웃, 캐시·로드 밸런서 나누기). 호출에 걸리는 시간은 아직 뒤 요소의 한 건(대기열 없음)이고, 되먹임·넣기 뒤 쌓기·꺼내기·재시도는 #18
-- 다음 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 상위 이슈 #23, 하위 #24~#29 — #24 캔버스(#16 뒤에 시작) → #25 계산 고리(#21 뒤) → #26 위 줄·조작 줄, #27 흐르는 점, #28 올리면 뜨는 정보 → #29 마무리)
+- 함께 진행 중 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 상위 이슈 #23, 하위 #24~#29 — #24 캔버스(#16 뒤에 시작) → #25 계산 고리(#21 뒤) → #26 위 줄·조작 줄, #27 흐르는 점, #28 올리면 뜨는 정보 → #29 마무리)
+  - #24: 화면 틀 세 줄(위 줄·캔버스·아래 조작 줄 자리), 캔버스(React Flow)에 기준 예시의 요소 블록·연결 선, 밀기·확대(0.25~2배)·전체 보기, 옮기기·잇기·고르기·지우기 끔, 검사를 통과 못 하면 문제 목록. 블록 값은 아직 멈춘 값(`frozenBlock`) — #25 가 계산 결과로 바꿔 끼운다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
 - 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다
-- 디자인 바탕(#8): 토큰(`src/styles/tokens.css`), 종류 그림 일곱 개, 요소 블록, 상태 배지, 올리면 뜨는 정보(모양만), 디자인 카탈로그 `/dev/catalog`, 대비 테스트. 부품은 아직 앱 화면에 쓰이지 않고 카탈로그에서만 보인다. 캔버스·연결 선·흐르는 점·포인터 따라가기는 SPEC-002
+- 디자인 바탕(#8): 토큰(`src/styles/tokens.css`), 종류 그림 일곱 개, 요소 블록, 상태 배지, 올리면 뜨는 정보(모양만), 디자인 카탈로그 `/dev/catalog`, 대비 테스트. 요소 블록과 연결 선은 #24 부터 앱 화면(캔버스)에 쓰인다. 흐르는 점·포인터 따라가기는 #27·#28
 
 ## 스택
 
-- Vite + React + TypeScript, 서버 없음. 캔버스는 React Flow, 계산은 `src/sim` 의 순수 TypeScript (`docs/decisions/001-stack.md`)
+- Vite + React + TypeScript, 서버 없음. 캔버스는 React Flow(`@xyflow/react` 13), 계산은 `src/sim` 의 순수 TypeScript (`docs/decisions/001-stack.md`)
+  - 아키텍처 데이터가 기준이고 React Flow 는 그리는 쪽이다. `src/canvas/toFlow.ts` 가 아키텍처를 React Flow 의 요소·연결로 바꾸고, React Flow 에는 통제 모드(`nodes`·`edges` 만, 바뀜 처리기 없음)로 넘긴다
+  - React Flow 의 CSS 는 배치만 하는 `@xyflow/react/dist/base.css`(`@layer xyflow`) 하나를 쓰고, 모양은 우리 CSS 가 토큰으로 준다. React Flow 글자표시(attribution)는 그대로 둔다(MIT, 개인 프로젝트)
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
   - `src/sim/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`
 
 ## 실행
 
@@ -61,7 +65,7 @@ CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검
 ```
 src/
   main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
-  App.tsx         첫 화면
+  App.tsx         첫 화면: 위 줄, 캔버스(또는 문제 목록), 아래 조작 줄 자리. 아키텍처를 받는 자리가 있다(기본은 기준 예시)
   base.css        기본 스타일 (토큰만 쓴다)
   styles/
     tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
@@ -72,6 +76,13 @@ src/
     ElementBlock  요소 블록 (그림 + 게이지 + 숫자 둘 + 이름표 + 상태 배지)
     StatusBadge   상태 배지
     ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 위치는 부모가 정한다)
+  canvas/         캔버스. React Flow 와 우리 부품을 잇는 곳
+    toFlow.ts     아키텍처 → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름). 블록 값은 받은 함수(BlockOf)로 — 지금은 멈춘 값 frozenBlock
+    Canvas        React Flow 설정(옮기기·잇기·고르기·지우기 끔, 확대 끝, 전체 보기), 바닥 격자, 전체 보기 단추
+    ElementNode   React Flow 의 요소 모양: 요소 블록 + 보이지 않는 붙는 자리(면마다)
+    ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다
+    problemText.ts  검사 문제 코드 → 한글 문장
+    ProblemList   검사를 통과 못 했을 때 캔버스 대신 보이는 문제 목록
   dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값
@@ -82,7 +93,7 @@ src/
     step.ts          한 걸음: 처음 상태 만들기·한 걸음(아키텍처, 상태) → 상태·결과 꺼내기 셋만 밖에 낸다. 걸음 0.05초 상수, 상태는 새 값으로 돌려준다
     rules.ts         종류 규칙: 자기 일 시간, 처리 한도(없음은 null), 나가는 연결마다 몫, 대기열·거절
     topology.ts      연결 방향 순서와 들어오고 나가는 연결·방식. 아키텍처 객체마다 한 번만 구한다
-  test/           Vitest 준비(setup.ts), 대비 계산·토큰 읽기 도우미
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미
 e2e/              Playwright 테스트
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
 dev/              작업 계획 문서

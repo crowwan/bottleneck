@@ -1,0 +1,65 @@
+/* 캔버스. React Flow 의 기본 CSS(base.css, @layer xyflow)는 배치만 맡고 모양은 여기서 토큰으로 준다.
+ * 층(@layer) 밖의 규칙이라 React Flow 의 규칙보다 늘 앞선다 */
+.canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.canvas .react-flow {
+  /* React Flow 는 어두운 판을 따라가려 한다(light-dark). v0.1 은 밝은 판만 있다 */
+  color-scheme: light;
+  --xy-background-color: var(--color-canvas);
+  --xy-background-pattern-dots-color: var(--color-grid);
+}
+
+.canvas .react-flow__panel {
+  margin: var(--space-gutter);
+}
+
+/* 연결 선이 붙는 자리: 보이지 않는 점. 블록 테두리에서 틈만큼 떨어져 선이 블록에 닿지 않는다.
+ * 위·아래로 잇는 선은 가운데에서 비켜 나 블록 아래 이름표와 위 배지를 가로지르지 않는다 */
+.react-flow__node-element .react-flow__handle {
+  min-width: 0;
+  min-height: 0;
+  width: 0;
+  height: 0;
+  border: 0;
+  opacity: 0;
+}
+
+.react-flow__node-element .react-flow__handle-right {
+  right: calc(-1 * var(--edge-gap));
+}
+
+.react-flow__node-element .react-flow__handle-left {
+  left: calc(-1 * var(--edge-gap));
+}
+
+.react-flow__node-element .react-flow__handle-top {
+  top: calc(-1 * var(--edge-gap));
+  left: calc(50% - var(--edge-port-shift));
+}
+
+.react-flow__node-element .react-flow__handle-bottom {
+  bottom: calc(-1 * var(--edge-gap));
+  left: calc(50% - var(--edge-port-shift));
+}
+
+/* 캔버스 위 단추(전체 보기): 흰 면, 평소 테두리, 손가락 하나 크기 */
+.canvas-button {
+  min-width: var(--touch-min);
+  min-height: var(--control-h);
+  padding: 0 var(--space-gutter);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.canvas-button:hover {
+  border-color: var(--color-edge);
+}

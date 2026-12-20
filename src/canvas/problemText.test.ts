@@ -1,0 +1,26 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import type { Problem } from '../sim/validate'
+import { problemText } from './problemText'
+
+describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
+  it.each<[Problem, string]>([
+    [{ code: 'duplicateId', target: 'element', id: 'api', field: null }, '요소 api: 같은 id 가 앞에 이미 있다'],
+    [{ code: 'duplicateId', target: 'connection', id: 'c1', field: null }, '연결 c1: 같은 id 가 앞에 이미 있다'],
+    [{ code: 'unknownElement', target: 'connection', id: 'c2', field: 'to' }, '연결 c2 의 to: 없는 요소를 가리킨다'],
+    [{ code: 'selfConnection', target: 'connection', id: 'c3', field: null }, '연결 c3: 자기 자신으로 간다'],
+    [{ code: 'pairNotAllowed', target: 'connection', id: 'c4', field: null }, '연결 c4: 이을 수 없는 짝이다'],
+    [
+      { code: 'duplicateConnection', target: 'connection', id: 'c5', field: null },
+      '연결 c5: 같은 앞·뒤를 잇는 두 번째 연결이다',
+    ],
+    [{ code: 'cycle', target: 'connection', id: 'c6', field: null }, '연결 c6: 순환을 이룬다'],
+    [{ code: 'outOfRange', target: 'element', id: 'db', field: 'workTime' }, '요소 db 의 workTime: 범위를 벗어났다'],
+    [
+      { code: 'minAboveMax', target: 'element', id: 'api', field: 'autoscale.min' },
+      '요소 api 의 autoscale.min: 자동 확장의 최소가 최대보다 크다',
+    ],
+  ])('AC-25 문제 %o 는 "%s" 로 읽힌다', (problem, text) => {
+    expect(problemText(problem)).toBe(text)
+  })
+})
