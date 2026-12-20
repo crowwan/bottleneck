@@ -2,6 +2,7 @@
 //   createState(아키텍처) → 처음 상태, step(아키텍처, 상태) → 다음 상태, readResult(상태) → 결과
 // 상태는 바꾸지 않고 새 값을 돌려준다. 난수와 진짜 시계를 쓰지 않아 같은 입력이면 같은 출력이다
 import type { Architecture, Connection, ConnectionMode, SimElement } from './architecture'
+import { initialAutoscale, nextAutoscale, type AutoscaleState } from './autoscale'
 import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, type CallOutcome } from './calls'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
 import { judgeStatuses, NO_STATUSES, OK, type DownRole, type Statuses, type Status } from './status'
@@ -71,6 +72,8 @@ export type SimState = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult>
   readonly sources: ReadonlyMap<string, SourceResult>
+  // 자동 확장이 켜진 컴퓨트마다 지금 개수·뜨는 중인 것·마지막 확인(autoscale.ts). 결과에는 지금 개수만 나간다
+  readonly autoscale: ReadonlyMap<string, AutoscaleState>
   readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
 }
 
@@ -80,11 +83,14 @@ const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned
 export function createState(architecture: Architecture): SimState {
   const topology = topologyOf(architecture)
   const elements = new Map<string, ElementState>()
+  const autoscale = new Map<string, AutoscaleState>()
   for (const element of [...topology.order].reverse()) {
     // 뒤 요소는 이미 구했다(끝에서부터 오므로). 응답 시간은 한 건에 걸리는 시간, 실패는 0 이다
     const calls = callsOf(element, topology, (id) => elements.get(id))
     const serviceTime = serviceTimeOf(element, calls)
-    const count = countOf(element)
+    const scaling = initialAutoscale(element, 0)
+    if (scaling) autoscale.set(element.id, scaling)
+    const count = countOf(element, scaling)
     const capacity = capacityOf(element, serviceTime, count ?? 0)
     elements.set(element.id, {
       incoming: 0,
@@ -107,10 +113,13 @@ export function createState(architecture: Architecture): SimState {
     architecture.elements.filter((element) => element.kind === 'queue').map((element) => [element.id, EMPTY_QUEUE] as const),
   )
   const statuses = judgeStatuses(architecture, { elements, queues }, NO_STATUSES, 0)
-  return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), statuses }
+  return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), autoscale, statuses }
 }
 
-// 한 걸음: 스펙 "한 걸음"의 1~5·7 (6 자동 확장은 #19)
+// 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 앞 걸음의 사용률로 맞춘다(autoscale.ts)
+//
+// 도는 중에 아키텍처가 바뀌어도(새 객체) 상태는 요소·연결 id 로 이어진다. 새 요소는 처음 상태(대기열·쌓인 것 0)로
+// 시작하고, 빠진 요소의 상태는 이번 걸음의 상태에 넣지 않아 사라진다
 //
 // 큐는 이번 걸음 안에서 맞춘다. 연결 방향 순서에서 큐는 넣는 요소보다 뒤, 꺼내는 요소보다 앞에 온다
 //   - 큐 차례: 꺼낼 수 있는 것 = 앞 걸음의 쌓인 것 + 이번 걸음에 넣은 것
@@ -122,6 +131,8 @@ export function step(architecture: Architecture, previous: SimState): SimState {
   const flows = new Map<string, number>()
   const available = new Map<string, number>() // 큐마다 이번 걸음에 꺼낼 수 있는 것(건)
   const returned = new Map<string, number>() // 큐마다 꺼냈다가 실패해 되돌아온 양(초당)
+  const autoscale = new Map<string, AutoscaleState>()
+  const steps = previous.steps + 1
 
   // 2. 발생원에서 시작해 연결 방향 순서로
   for (const element of topology.order) {
@@ -139,7 +150,14 @@ export function step(architecture: Architecture, previous: SimState): SimState {
     // 1. 한 건에 걸리는 시간과 처리 한도. 뒤 요소는 앞 걸음의 값을 쓴다
     const calls = callsOf(element, topology, (id) => previous.elements.get(id))
     const serviceTime = serviceTimeOf(element, calls)
-    const count = countOf(element)
+    // 6. 자동 확장
+    const scaling = nextAutoscale(element, previous.autoscale.get(element.id), {
+      steps,
+      stepSeconds: STEP_SECONDS,
+      utilization: previous.elements.get(element.id)?.utilization ?? null,
+    })
+    if (scaling) autoscale.set(element.id, scaling)
+    const count = countOf(element, scaling)
     const capacity = capacityOf(element, serviceTime, count ?? 0)
 
     const handled = handleInflow(element, {
@@ -203,9 +221,8 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       (connection) => [connection.id, { mode: topology.modeOf(connection), flow: flows.get(connection.id) ?? 0 }] as const,
     ),
   )
-  const steps = previous.steps + 1
   const statuses = judgeStatuses(architecture, { elements, queues }, previous.statuses, steps * STEP_SECONDS)
-  return { steps, elements, connections, queues, sources: sourcesOf(architecture, elements), statuses }
+  return { steps, elements, connections, queues, sources: sourcesOf(architecture, elements), autoscale, statuses }
 }
 
 // 상태에서 화면이 읽을 결과를 꺼낸다
@@ -337,9 +354,10 @@ function sourcesOf(architecture: Architecture, elements: ReadonlyMap<string, Ele
   return sources
 }
 
-// 컴퓨트의 지금 개수. 지금은 설정값의 개수와 같다(#19 의 자동 확장이 상태에서 바꾼다)
-function countOf(element: SimElement): number | null {
-  return element.kind === 'compute' ? element.settings.count : null
+// 컴퓨트의 지금 개수. 자동 확장이 켜져 있으면 그 상태의 개수, 아니면 설정값의 개수
+function countOf(element: SimElement, scaling: AutoscaleState | undefined): number | null {
+  if (element.kind !== 'compute') return null
+  return scaling ? scaling.count : element.settings.count
 }
 
 // 기다림 한계 = 들어오는 호출의 타임아웃 가운데 가장 짧은 것
