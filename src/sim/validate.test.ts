@@ -1,0 +1,308 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { createConnection, KINDS, type Architecture, type Connection, type Kind, type SimElement } from './architecture'
+import { BASELINE_ARCHITECTURE } from './baseline'
+import { createElement, type ProductId } from './products'
+import { validateArchitecture, type Problem } from './validate'
+
+// 종류마다 아무 제품 하나. 짝 검사는 종류만 본다
+const PRODUCT_OF_KIND: Record<Kind, ProductId> = {
+  source: 'user',
+  loadBalancer: 'alb',
+  compute: 'eks',
+  queue: 'sqs',
+  cache: 'elasticache',
+  db: 'rdsSmall',
+  externalApi: 'externalAi',
+}
+
+// 스펙 "이을 수 있는 짝" 표 그대로
+const ALLOWED: Record<Kind, readonly Kind[]> = {
+  source: ['loadBalancer', 'compute'],
+  loadBalancer: ['loadBalancer', 'compute'],
+  compute: ['loadBalancer', 'compute', 'cache', 'db', 'externalApi', 'queue'],
+  cache: ['db'],
+  queue: ['compute'],
+  db: [],
+  externalApi: [],
+}
+
+function elementOf(kind: Kind, id: string): SimElement {
+  return createElement(PRODUCT_OF_KIND[kind], { id, name: id, x: 0, y: 0 })
+}
+
+function problem(code: Problem['code'], target: Problem['target'], id: string, field: string | null = null): Problem {
+  return { code, target, id, field }
+}
+
+// 기준 예시의 요소 하나를 고친다
+function withElement(id: string, change: (element: SimElement) => SimElement): Architecture {
+  return {
+    ...BASELINE_ARCHITECTURE,
+    elements: BASELINE_ARCHITECTURE.elements.map((element) => (element.id === id ? change(element) : element)),
+  }
+}
+
+// 기준 예시의 연결 하나를 고친다
+function withConnection(id: string, change: Partial<Connection>): Architecture {
+  return {
+    ...BASELINE_ARCHITECTURE,
+    connections: BASELINE_ARCHITECTURE.connections.map((connection) =>
+      connection.id === id ? { ...connection, ...change } : connection,
+    ),
+  }
+}
+
+// 기준 예시에 연결을 더한다
+function withExtraConnections(...connections: readonly Connection[]): Architecture {
+  return { ...BASELINE_ARCHITECTURE, connections: [...BASELINE_ARCHITECTURE.connections, ...connections] }
+}
+
+const PAIRS = KINDS.flatMap((from) => KINDS.map((to) => [from, to] as const))
+
+describe('SPEC-001 흐름 계산 — 검사', () => {
+  it('AC-1 기준 예시가 검사를 통과한다', () => {
+    expect(validateArchitecture(BASELINE_ARCHITECTURE)).toEqual([])
+  })
+
+  describe('이을 수 있는 짝', () => {
+    it.each(PAIRS)('AC-3 %s → %s 연결은 "이을 수 있는 짝" 표에 있을 때만 통과한다', (fromKind, toKind) => {
+      const architecture: Architecture = {
+        elements: [elementOf(fromKind, 'a'), elementOf(toKind, 'b')],
+        connections: [createConnection('c1', 'a', 'b')],
+      }
+      const expected = ALLOWED[fromKind].includes(toKind) ? [] : [problem('pairNotAllowed', 'connection', 'c1')]
+      expect(validateArchitecture(architecture)).toEqual(expected)
+    })
+
+    it('AC-3 자기 자신으로 가는 연결을 문제로 알려 준다', () => {
+      const architecture = withExtraConnections(createConnection('self', 'api', 'api'))
+      expect(validateArchitecture(architecture)).toEqual([problem('selfConnection', 'connection', 'self')])
+    })
+
+    it('AC-3 같은 앞·뒤 짝의 두 번째 연결을 문제로 알려 준다', () => {
+      const architecture = withExtraConnections(createConnection('again', 'api', 'cache'))
+      expect(validateArchitecture(architecture)).toEqual([problem('duplicateConnection', 'connection', 'again')])
+    })
+
+    it('AC-3 방향이 반대인 연결은 같은 짝이 아니다', () => {
+      const architecture: Architecture = {
+        elements: [elementOf('compute', 'a'), elementOf('compute', 'b')],
+        connections: [createConnection('c1', 'a', 'b'), createConnection('c2', 'b', 'a')],
+      }
+      expect(validateArchitecture(architecture).map((found) => found.code)).not.toContain('duplicateConnection')
+    })
+  })
+
+  describe('순환', () => {
+    it('AC-4 두 요소가 서로 부르면 순환을 이루는 연결 둘을 알려 준다', () => {
+      const architecture: Architecture = {
+        elements: [elementOf('source', 'user'), elementOf('compute', 'a'), elementOf('compute', 'b')],
+        connections: [
+          createConnection('in', 'user', 'a'),
+          createConnection('ab', 'a', 'b'),
+          createConnection('ba', 'b', 'a'),
+        ],
+      }
+      expect(validateArchitecture(architecture)).toEqual([
+        problem('cycle', 'connection', 'ab'),
+        problem('cycle', 'connection', 'ba'),
+      ])
+    })
+
+    it('AC-4 호출 셋이 도는 순환은 그 연결 셋만 알려 준다', () => {
+      // ALB → API 서버 → 다른 로드 밸런서 → ALB
+      const architecture: Architecture = {
+        ...withExtraConnections(createConnection('back', 'api', 'lb2'), createConnection('loop', 'lb2', 'alb')),
+        elements: [...BASELINE_ARCHITECTURE.elements, elementOf('loadBalancer', 'lb2')],
+      }
+      const problems = validateArchitecture(architecture)
+      expect(problems).toEqual([
+        problem('cycle', 'connection', 'c2'),
+        problem('cycle', 'connection', 'back'),
+        problem('cycle', 'connection', 'loop'),
+      ])
+    })
+
+    it('AC-4 넣기·꺼내기가 섞인 순환도 알려 준다', () => {
+      // API 서버 ┄▶ 큐 ┄▶ 작업 처리 ─▶ API 서버
+      const architecture = withExtraConnections(createConnection('back', 'worker', 'api'))
+      expect(validateArchitecture(architecture)).toEqual([
+        problem('cycle', 'connection', 'c5'),
+        problem('cycle', 'connection', 'c6'),
+        problem('cycle', 'connection', 'back'),
+      ])
+    })
+  })
+
+  describe('설정값의 범위', () => {
+    it.each([
+      ['share', -0.1],
+      ['share', 1.01],
+      ['timeout', 0.09],
+      ['timeout', 60.1],
+      ['retries', -1],
+      ['retries', 6],
+      ['retries', 1.5],
+      ['share', Number.NaN],
+      ['timeout', Number.POSITIVE_INFINITY],
+    ] as const)('AC-5 연결의 %s 가 %s 이면 그 연결과 값 이름을 알려 준다', (field, value) => {
+      const architecture = withConnection('c3', { [field]: value })
+      expect(validateArchitecture(architecture)).toEqual([problem('outOfRange', 'connection', 'c3', field)])
+    })
+
+    it.each([
+      ['share', 0],
+      ['share', 1],
+      ['timeout', 0.1],
+      ['timeout', 60],
+      ['retries', 0],
+      ['retries', 5],
+    ] as const)('AC-5 연결의 %s 가 경계값 %s 이면 통과한다', (field, value) => {
+      expect(validateArchitecture(withConnection('c3', { [field]: value }))).toEqual([])
+    })
+
+    it('AC-5 적중률이 1 을 넘으면 캐시와 값 이름을 알려 준다', () => {
+      const architecture = withElement('cache', (element) =>
+        element.kind === 'cache' ? { ...element, settings: { ...element.settings, hitRate: 1.2 } } : element,
+      )
+      expect(validateArchitecture(architecture)).toEqual([problem('outOfRange', 'element', 'cache', 'hitRate')])
+    })
+
+    it('AC-5 적중률 0 과 1 은 통과한다', () => {
+      for (const hitRate of [0, 1]) {
+        const architecture = withElement('cache', (element) =>
+          element.kind === 'cache' ? { ...element, settings: { ...element.settings, hitRate } } : element,
+        )
+        expect(validateArchitecture(architecture)).toEqual([])
+      }
+    })
+
+    // 종류마다 0 이상이어야 하는 값을 -1 로 바꾼다
+    it.each([
+      ['user', 'requestsPerSecond'],
+      ['alb', 'limit'],
+      ['api', 'count'],
+      ['api', 'concurrency'],
+      ['api', 'workTime'],
+      ['queue', 'maxWait'],
+      ['cache', 'limit'],
+      ['cache', 'workTime'],
+      ['db', 'concurrency'],
+      ['db', 'workTime'],
+      ['ai', 'limitPerMinute'],
+      ['ai', 'workTime'],
+    ] as const)('AC-5 요소 %s 의 %s 가 0 보다 작으면 그 요소와 값 이름을 알려 준다', (id, field) => {
+      const architecture = withElement(id, (element) => ({
+        ...element,
+        ...settingsChanged(element, field, -1),
+      }))
+      expect(validateArchitecture(architecture)).toEqual([problem('outOfRange', 'element', id, field)])
+    })
+
+    it('AC-5 설정값 0 은 통과한다', () => {
+      const architecture = withElement('user', (element) =>
+        element.kind === 'source' ? { ...element, settings: { requestsPerSecond: 0 } } : element,
+      )
+      expect(validateArchitecture(architecture)).toEqual([])
+    })
+
+    it.each([
+      ['targetUtilization', 1.5],
+      ['targetUtilization', -0.1],
+      ['min', -1],
+      ['max', -1],
+      ['interval', -1],
+      ['startupTime', -1],
+    ] as const)('AC-5 자동 확장의 %s 가 %s 이면 autoscale 아래 값 이름으로 알려 준다', (field, value) => {
+      // 최대가 -1 이면 최소보다 작다는 문제도 함께 나온다
+      const architecture = withAutoscale({ [field]: value })
+      expect(validateArchitecture(architecture)).toContainEqual(
+        problem('outOfRange', 'element', 'api', `autoscale.${field}`),
+      )
+    })
+
+    it('자동 확장의 최소가 최대보다 크면 알려 준다', () => {
+      const architecture = withAutoscale({ min: 10, max: 5 })
+      expect(validateArchitecture(architecture)).toEqual([problem('minAboveMax', 'element', 'api', 'autoscale.min')])
+    })
+
+    it('자동 확장의 최소와 최대가 같으면 통과한다', () => {
+      expect(validateArchitecture(withAutoscale({ min: 5, max: 5 }))).toEqual([])
+    })
+  })
+
+  describe('스펙이 문제로 보지 않는 것', () => {
+    it('아무 데도 이어지지 않은 요소는 문제가 아니다', () => {
+      const architecture: Architecture = {
+        ...BASELINE_ARCHITECTURE,
+        elements: [...BASELINE_ARCHITECTURE.elements, elementOf('db', 'alone')],
+      }
+      expect(validateArchitecture(architecture)).toEqual([])
+    })
+
+    it('발생원이 없는 아키텍처는 문제가 아니다', () => {
+      const architecture: Architecture = {
+        elements: [elementOf('compute', 'a'), elementOf('db', 'b')],
+        connections: [createConnection('c1', 'a', 'b')],
+      }
+      expect(validateArchitecture(architecture)).toEqual([])
+      expect(validateArchitecture({ elements: [], connections: [] })).toEqual([])
+    })
+  })
+
+  describe('계산이 믿고 돌기 위한 것', () => {
+    it('겹치는 요소 id 는 두 번째 요소를 문제로 알려 준다', () => {
+      const architecture: Architecture = {
+        ...BASELINE_ARCHITECTURE,
+        elements: [...BASELINE_ARCHITECTURE.elements, elementOf('db', 'db')],
+      }
+      expect(validateArchitecture(architecture)).toEqual([problem('duplicateId', 'element', 'db')])
+    })
+
+    it('겹치는 연결 id 는 두 번째 연결을 문제로 알려 준다', () => {
+      const architecture = withExtraConnections(createConnection('c1', 'worker', 'db'))
+      expect(validateArchitecture(architecture)).toEqual([problem('duplicateId', 'connection', 'c1')])
+    })
+
+    it('없는 요소를 가리키는 연결은 앞·뒤 값 이름과 함께 알려 준다', () => {
+      const architecture = withExtraConnections(
+        createConnection('toNowhere', 'api', 'ghost'),
+        createConnection('fromNowhere', 'ghost', 'api'),
+      )
+      expect(validateArchitecture(architecture)).toEqual([
+        problem('unknownElement', 'connection', 'toNowhere', 'to'),
+        problem('unknownElement', 'connection', 'fromNowhere', 'from'),
+      ])
+    })
+  })
+})
+
+// 요소의 설정값 하나를 바꾼다. 종류를 좁힌 뒤에만 바꿀 수 있어서 종류마다 나눈다
+function settingsChanged(element: SimElement, field: string, value: number): SimElement {
+  const change = { [field]: value }
+  switch (element.kind) {
+    case 'source':
+      return { ...element, settings: { ...element.settings, ...change } }
+    case 'loadBalancer':
+      return { ...element, settings: { ...element.settings, ...change } }
+    case 'compute':
+      return { ...element, settings: { ...element.settings, ...change } }
+    case 'queue':
+      return { ...element, settings: { ...element.settings, ...change } }
+    case 'cache':
+      return { ...element, settings: { ...element.settings, ...change } }
+    case 'db':
+      return { ...element, settings: { ...element.settings, ...change } }
+    case 'externalApi':
+      return { ...element, settings: { ...element.settings, ...change } }
+  }
+}
+
+// API 서버(EKS)의 자동 확장 값을 바꾼다
+function withAutoscale(change: Record<string, number>): Architecture {
+  return withElement('api', (element) => {
+    if (element.kind !== 'compute' || element.settings.autoscale === null) return element
+    return { ...element, settings: { ...element.settings, autoscale: { ...element.settings.autoscale, ...change } } }
+  })
+}

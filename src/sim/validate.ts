@@ -1,0 +1,197 @@
+// 검사 (SPEC-001 "이을 수 있는 짝", "예외와 경계 상황"). 계산은 검사를 통과한 아키텍처만 받는다
+// 문제의 종류는 코드로만 나눈다. 사람이 읽는 글자는 화면이 코드와 값 이름을 보고 붙인다
+import type { Architecture, AutoscaleSettings, Connection, Kind, SimElement } from './architecture'
+
+export type ProblemCode =
+  | 'duplicateId' // 같은 id 가 앞에 이미 있다 (요소끼리, 연결끼리 따로 본다)
+  | 'unknownElement' // 연결의 앞·뒤가 없는 요소를 가리킨다
+  | 'selfConnection' // 자기 자신으로 간다
+  | 'pairNotAllowed' // "이을 수 있는 짝" 표에 없다
+  | 'duplicateConnection' // 같은 앞·뒤 짝의 두 번째 연결이다
+  | 'cycle' // 순환을 이루는 연결이다
+  | 'outOfRange' // 설정값이 범위를 벗어났다
+  | 'minAboveMax' // 자동 확장의 최소가 최대보다 크다
+
+export type Problem = {
+  readonly code: ProblemCode
+  readonly target: 'element' | 'connection'
+  readonly id: string
+  // 값 이름. 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장 안은 autoscale.min 처럼)
+  readonly field: string | null
+}
+
+// 이을 수 있는 짝: 앞 종류 → 뒤 종류
+const ALLOWED_TARGETS: { readonly [K in Kind]: readonly Kind[] } = {
+  source: ['loadBalancer', 'compute'],
+  loadBalancer: ['loadBalancer', 'compute'],
+  compute: ['loadBalancer', 'compute', 'cache', 'db', 'externalApi', 'queue'],
+  cache: ['db'],
+  queue: ['compute'],
+  db: [],
+  externalApi: [],
+}
+
+type Range = { readonly min: number; readonly max: number; readonly integer: boolean }
+
+const RATIO: Range = { min: 0, max: 1, integer: false }
+const NON_NEGATIVE: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: false }
+const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
+const RETRIES: Range = { min: 0, max: 5, integer: true }
+
+type CheckedValue = readonly [field: string, value: number, range: Range]
+
+export function validateArchitecture(architecture: Architecture): readonly Problem[] {
+  const { elements, connections } = architecture
+  const kindOf = new Map<string, Kind>()
+  for (const element of elements) {
+    if (!kindOf.has(element.id)) kindOf.set(element.id, element.kind)
+  }
+  // 앞·뒤가 모두 있는 연결만 짝과 순환을 본다
+  const linked = connections.filter((connection) => kindOf.has(connection.from) && kindOf.has(connection.to))
+
+  return [
+    ...duplicateIds('element', elements),
+    ...elements.flatMap(elementProblems),
+    ...duplicateIds('connection', connections),
+    ...connections.flatMap((connection) => connectionProblems(connection, kindOf, connections)),
+    ...cycleConnections(linked).map((connection) => problemOf('cycle', 'connection', connection.id)),
+  ]
+}
+
+function problemOf(code: ProblemCode, target: Problem['target'], id: string, field: string | null = null): Problem {
+  return { code, target, id, field }
+}
+
+function duplicateIds(target: Problem['target'], items: readonly { readonly id: string }[]): Problem[] {
+  return items
+    .filter((item, index) => items.findIndex((other) => other.id === item.id) < index)
+    .map((item) => problemOf('duplicateId', target, item.id))
+}
+
+function elementProblems(element: SimElement): Problem[] {
+  const problems = settingValues(element)
+    .filter(([, value, range]) => !isInRange(value, range))
+    .map(([field]) => problemOf('outOfRange', 'element', element.id, field))
+  if (element.kind === 'compute' && element.settings.autoscale !== null) {
+    const { min, max } = element.settings.autoscale
+    if (min > max) problems.push(problemOf('minAboveMax', 'element', element.id, 'autoscale.min'))
+  }
+  return problems
+}
+
+// 종류마다 범위를 볼 설정값. 비율·적중률·기준 사용률은 0~1, 그 밖의 수는 0 이상
+function settingValues(element: SimElement): readonly CheckedValue[] {
+  switch (element.kind) {
+    case 'source':
+      return [['requestsPerSecond', element.settings.requestsPerSecond, NON_NEGATIVE]]
+    case 'loadBalancer':
+      return [['limit', element.settings.limit, NON_NEGATIVE]]
+    case 'compute': {
+      const { count, concurrency, workTime, autoscale } = element.settings
+      return [
+        ['count', count, NON_NEGATIVE],
+        ['concurrency', concurrency, NON_NEGATIVE],
+        ['workTime', workTime, NON_NEGATIVE],
+        ...(autoscale === null ? [] : autoscaleValues(autoscale)),
+      ]
+    }
+    case 'queue':
+      return [['maxWait', element.settings.maxWait, NON_NEGATIVE]]
+    case 'cache': {
+      const { limit, workTime, hitRate } = element.settings
+      return [
+        ['limit', limit, NON_NEGATIVE],
+        ['workTime', workTime, NON_NEGATIVE],
+        ['hitRate', hitRate, RATIO],
+      ]
+    }
+    case 'db': {
+      const { concurrency, workTime } = element.settings
+      return [
+        ['concurrency', concurrency, NON_NEGATIVE],
+        ['workTime', workTime, NON_NEGATIVE],
+      ]
+    }
+    case 'externalApi': {
+      const { limitPerMinute, workTime } = element.settings
+      return [
+        ['limitPerMinute', limitPerMinute, NON_NEGATIVE],
+        ['workTime', workTime, NON_NEGATIVE],
+      ]
+    }
+  }
+}
+
+function autoscaleValues(autoscale: AutoscaleSettings): readonly CheckedValue[] {
+  return [
+    ['autoscale.min', autoscale.min, NON_NEGATIVE],
+    ['autoscale.max', autoscale.max, NON_NEGATIVE],
+    ['autoscale.targetUtilization', autoscale.targetUtilization, RATIO],
+    ['autoscale.interval', autoscale.interval, NON_NEGATIVE],
+    ['autoscale.startupTime', autoscale.startupTime, NON_NEGATIVE],
+  ]
+}
+
+// NaN·무한대는 범위 밖이다
+function isInRange(value: number, range: Range): boolean {
+  if (!Number.isFinite(value) || value < range.min || value > range.max) return false
+  return !range.integer || Number.isInteger(value)
+}
+
+// 연결 하나의 짝 문제(가장 앞선 하나)와 범위 문제
+function connectionProblems(
+  connection: Connection,
+  kindOf: ReadonlyMap<string, Kind>,
+  connections: readonly Connection[],
+): Problem[] {
+  const pairProblem = pairProblemOf(connection, kindOf, connections)
+  const values: readonly CheckedValue[] = [
+    ['share', connection.share, RATIO],
+    ['timeout', connection.timeout, TIMEOUT],
+    ['retries', connection.retries, RETRIES],
+  ]
+  return [
+    ...(pairProblem === null ? [] : [pairProblem]),
+    ...values
+      .filter(([, value, range]) => !isInRange(value, range))
+      .map(([field]) => problemOf('outOfRange', 'connection', connection.id, field)),
+  ]
+}
+
+function pairProblemOf(
+  connection: Connection,
+  kindOf: ReadonlyMap<string, Kind>,
+  connections: readonly Connection[],
+): Problem | null {
+  const fromKind = kindOf.get(connection.from)
+  const toKind = kindOf.get(connection.to)
+  if (fromKind === undefined) return problemOf('unknownElement', 'connection', connection.id, 'from')
+  if (toKind === undefined) return problemOf('unknownElement', 'connection', connection.id, 'to')
+  if (connection.from === connection.to) return problemOf('selfConnection', 'connection', connection.id)
+  if (!ALLOWED_TARGETS[fromKind].includes(toKind)) return problemOf('pairNotAllowed', 'connection', connection.id)
+  const first = connections.find((other) => other.from === connection.from && other.to === connection.to)
+  if (first !== connection) return problemOf('duplicateConnection', 'connection', connection.id)
+  return null
+}
+
+// 순환을 이루는 연결: 뒤 요소에서 연결을 따라가 앞 요소로 돌아올 수 있는 연결
+// 호출·넣기·꺼내기를 가리지 않는다. 자기 자신으로 가는 연결은 selfConnection 으로 따로 알린다
+function cycleConnections(connections: readonly Connection[]): readonly Connection[] {
+  const others = connections.filter((connection) => connection.from !== connection.to)
+  return others.filter((connection) => canReach(connection.to, connection.from, others))
+}
+
+function canReach(start: string, goal: string, connections: readonly Connection[]): boolean {
+  const seen = new Set([start])
+  const stack = [start]
+  for (let current = stack.pop(); current !== undefined; current = stack.pop()) {
+    if (current === goal) return true
+    for (const connection of connections) {
+      if (connection.from === current && !seen.has(connection.to)) {
+        seen.add(connection.to)
+        stack.push(connection.to)
+      }
+    }
+  }
+  return false
+}
