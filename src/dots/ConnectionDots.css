@@ -1,0 +1,27 @@
+/* 흐르는 점: 호출은 채운 점, 넣기·꺼내기는 빈 고리(바닥 색으로 채워 선이 비치지 않게).
+ * 무너진 요소로 가는 점(data-hot)은 빨갛고 조금 크다. 크기와 색은 토큰만 쓴다.
+ * 반지름은 CSS 의 r 속성으로 준다(SVG2 기하 속성) */
+.connection-dots {
+  pointer-events: none;
+}
+
+.connection-dots circle {
+  r: var(--dot-r);
+  fill: var(--color-ink);
+}
+
+.connection-dots[data-shape='ring'] circle {
+  fill: var(--color-canvas);
+  stroke: var(--color-ink);
+  stroke-width: var(--dot-ring-w);
+}
+
+.connection-dots[data-hot='true'] circle {
+  r: var(--dot-r-hot);
+  fill: var(--color-down);
+}
+
+.connection-dots[data-shape='ring'][data-hot='true'] circle {
+  fill: var(--color-canvas);
+  stroke: var(--color-down);
+}
