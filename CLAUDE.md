@@ -32,7 +32,9 @@
   - #27: 흐르는 점(`src/dots`). 연결 위에 한꺼번에 √양÷6 개(하나 이상, 연결마다 12개까지), 호출은 채운 점·넣기/꺼내기는 빈 고리, 무너진 요소로 가는 점은 빨갛고 크다(`--dot-r-hot`). 늘 `--dot-travel` 동안 지나고(빠르기와 상관없음) 화살촉 앞 `--dot-stop` 에서 사라진다. 고리가 걸음을 알린 뒤 0.1초 안의 프레임만 움직여 멈춤·탭 가림에서 서고 따라잡지 않는다. 동작 줄이기면 그리지 않는다. 그리는 방법은 SVG(ADR 002, 요소 30개·점 319개 측정)
   - #28: 올리면 뜨는 정보(`src/tip`, `src/display/tips.ts`). 포인터 오른쪽 아래(`--tip-gap`), 키보드 포커스면 블록 옆, 터치는 누르기. 화면 끝(`--tip-edge`)을 넘는 축만 뒤집는다. 하나만 뜨고 Esc 로 닫히며(그 요소에 머무는 동안 다시 안 뜸) 떠 있는 동안 블록이 `aria-describedby` 로 가리킨다. 종류마다 스펙 "값 목록"의 줄, 따라 무너졌으면 마지막 줄 "원인". React Flow 확대 밖 화면 좌표에 그리고, 포인터가 움직이면 `transform` 만 바꾼다. 블록은 `pointer-events: auto`(React Flow 가 끈 것을 되살림, 밀기·확대는 그대로)
   - #29: 좁은 화면과 마무리. 처음 자리는 전체를 맞추되, 그러면 블록의 큰 숫자가 11px 아래가 되는 좁은 화면(폭 390)은 0.88배에서 발생원부터(`src/canvas/viewport.ts`, React Flow 의 `fitView` 대신 요소를 잰 뒤 한 번 놓는다). 슬라이더 눈금 1·화살표만 10, 슬라이더를 직접 그려 포커스 링은 손잡이에만, 캔버스가 움직이면 포인터로 뜬 정보도 닫힘, 오류율 표기를 `src/display/format.ts` 로. 16배 숫자·뜬 정보 자리·`nodes` 다시 만들기는 재 보고 그대로 둠(스펙 기술 메모)
-- 다음 스펙: SPEC-003 놓고 잇기 (`docs/specs/SPEC-003-edit.md`, 초안 2026-12-20, 승인 대기). 화면 틀은 시안(`docs/sian/edit-v1.html`, https://claude.ai/artifact/Srqyjzaf6wVypnHigCLiX1)에서 옆 패널·놓으면서 잇는 ＋·되돌리기로 고름
+- 진행 중인 스펙: SPEC-003 놓고 잇기 (`docs/specs/SPEC-003-edit.md`, 승인 2026-12-21, 상위 이슈 #54, 하위 #55~#64). 화면 틀은 시안(`docs/sian/edit-v1.html`, https://claude.ai/artifact/Srqyjzaf6wVypnHigCLiX1)에서 옆 패널·놓으면서 잇는 ＋·되돌리기로 고름
+  - 순서: #55 부품(design.md·카탈로그) · #56 고치는 명령과 되돌리기 기록(`src/edit`, 순수 함수) → #57 화면 틀과 고르기·옮기기 → #58 놓기 줄에서 놓기, #59 끌어 잇기 → #60 ＋, #61 설정 패널(요소) → #62 설정 패널(연결)·지우기 → #63 되돌리기 단축키·단추 → #64 마무리
+- 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
 - 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다
