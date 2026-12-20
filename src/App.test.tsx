@@ -263,6 +263,14 @@ describe('SPEC-002 흐름 보기 — 아래 조작 줄의 트래픽', () => {
     expect(slider()).toHaveValue('490')
   })
 
+  it('슬라이더 길의 채운 쪽은 값 ÷ 끝이다(표준 모양을 끄고 그리므로 직접 넣는다)', () => {
+    renderApp()
+    expect(slider().style.getPropertyValue('--slider-fill')).toBe('0.25')
+
+    slideTo(2000)
+    expect(slider().style.getPropertyValue('--slider-fill')).toBe('1')
+  })
+
   it('AC-15 숫자 칸에 10 의 배수가 아닌 값(1505)을 넣어도 슬라이더 값이 그대로 1505 다', () => {
     renderApp()
     typeTraffic('1505')
