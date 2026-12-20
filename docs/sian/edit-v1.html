@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 놓고 잇기 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 에서 요소를 놓고 잇고 설정을 바꾸는 화면을 어떻게 놓을지 고르는 시안 페이지. 같은 장면을 옆 패널, 블록 곁, 아래 서랍 세 가지 틀로 보여 주고, 블록을 누르면 설정이 어디에 나오는지 만져 볼 수 있다. 블록과 연결 선을 누르면 그 틀에서 설정이 나오는 자리를 볼 수 있다. 화면 틀, 놓으면서 잇는 단추, 되돌리기 세 가지를 고르고 의견을 적는다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 세 가지, 아래로 같은 장면을 세 가지 틀로 세로로. 앱 안은 앱의 토큰 그대로 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --track:#E4E7EA;
+  --warn:#C2570A; --warn-fill:#FFF4DE; --warn-ink:#8A3D06; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 안 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+
+/* 앱 흉내 */
+.app{display:grid;background:#fff;font-size:13px}
+.app[data-v=ga]{grid-template-columns:64px minmax(540px,1fr) 232px;min-width:836px}
+.app[data-v=na],.app[data-v=da]{grid-template-columns:minmax(560px,1fr)}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 14px;min-height:40px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bar b{font-size:15px}.bar .sub{color:var(--muted)}.bar .sum{margin-left:auto;color:var(--muted)}.bar .sum b{font-size:13px;color:var(--ink)}
+.ctl{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:6px 14px;min-height:44px;border-top:1px solid var(--line);white-space:nowrap;color:var(--muted)}
+.ctl .trk{width:120px;height:4px;border-radius:9px;background:linear-gradient(90deg,var(--ink) 50%,var(--track) 50%)}
+.ctl .box{padding:5px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:600}
+.ctl .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ctl .end{margin-left:auto}
+.rail{display:flex;flex-direction:column;gap:2px;padding:8px 6px;border-right:1px solid var(--line);background:#fff}
+.tool{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 3px;border:0;border-radius:8px;background:none;font-size:10.5px;color:var(--muted);cursor:grab}
+.tool:hover{background:var(--soft);color:var(--ink)}
+.tool svg{width:30px;height:25px}
+.cv{position:relative;min-height:330px;background:var(--canvas);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+.cv svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.line{fill:none;stroke:var(--edge);stroke-width:1.5}.line.on{stroke:var(--ink);stroke-width:3}
+.hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
+.ic{fill:none;stroke:currentColor;stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round}
+.blk{position:absolute;width:100px;height:78px;padding:6px 8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-variant-numeric:tabular-nums}
+.blk svg{width:46px;height:38px;flex:none}
+.blk[data-state=warn]{border:2px solid var(--warn)}
+.blk[data-state=down]{border:3px solid var(--down)}.blk[data-state=down] svg{color:var(--down)}
+.blk[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
+.g{display:flex;gap:1.5px;width:100%;height:6px;border-radius:9px;background:var(--track);overflow:hidden}
+.g i{flex:1;background:var(--track)}.g i.f{background:var(--ink)}.g.bar2{display:block}.g.bar2 i{display:block;height:100%;background:var(--ink)}
+.blk[data-state=warn] .g i.f,.blk[data-state=warn] .g.bar2 i{background:var(--warn)}
+.blk[data-state=down] .g i.f{background:var(--down)}
+.g.cells{background:none;border-radius:0}.g.cells i{border-radius:1px}
+.n{display:flex;justify-content:space-between;gap:4px;width:100%;font-size:11px;line-height:1.2;white-space:nowrap}
+.n b{font-weight:600}.n span{color:var(--muted)}
+.lbl{position:absolute;top:100%;left:0;right:0;margin-top:3px;text-align:center;font-size:10.5px;color:var(--muted)}
+.bdg{position:absolute;right:-2px;bottom:100%;margin-bottom:3px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:17px;white-space:nowrap}
+.bdg.warn{border:1px solid var(--warn);background:var(--warn-fill);color:var(--warn-ink)}
+.bdg.down{background:var(--down);color:#fff}
+.plus{position:absolute;z-index:1;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;font-weight:700;line-height:1;cursor:pointer;padding:0}
+.float{position:absolute;right:10px;top:10px;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.float .tool{width:40px}
+.fit{position:absolute;left:10px;bottom:10px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:600}
+.ghost{position:absolute;left:96px;bottom:10px;padding:5px 10px;border:1px dashed #9AA1AB;border-radius:10px;background:#fff;color:var(--muted)}
+/* 설정이 나오는 자리 셋 */
+.set{background:#fff;display:flex;flex-direction:column;gap:8px;padding:12px}
+.set h3{margin:0;font-size:14px}.set .kind{color:var(--muted);font-size:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+.row label,.row .k{color:var(--muted)}
+.row .v{padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:600;white-space:nowrap}
+button.v{cursor:pointer}button.v[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.rng{display:flex;align-items:center;gap:8px}
+.empty{color:var(--muted);font-size:12.5px;max-width:28ch}
+.row input[type=range]{width:96px;accent-color:var(--ink)}
+.row output{font-weight:700;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.del{align-self:flex-start;padding:3px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--muted);cursor:pointer}
+.app[data-v=ga] .set{border-left:1px solid var(--line)}
+.app[data-v=na] .set{position:absolute;width:214px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(22,24,28,.16);z-index:2}
+.app[data-v=da] .set{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 18px;border-top:1px solid var(--line);padding:8px 14px}
+.app[data-v=da] .set .row{gap:6px}.app[data-v=da] .set .del{align-self:center;margin-left:auto}
+.picker{position:absolute;display:grid;grid-template-columns:repeat(4,44px);gap:2px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 6px 20px rgba(22,24,28,.16);z-index:3}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.blk{transition:border-color .12s}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-source" viewBox="0 0 120 100"><circle cx="60" cy="34" r="16"/><path d="M28 88c0-20 14-32 32-32s32 12 32 32"/></symbol>
+  <symbol id="i-lb" viewBox="0 0 120 100"><circle cx="24" cy="50" r="10"/><path d="M34 50h18M52 50L84 22M52 50h32M52 50l32 28"/><circle cx="92" cy="20" r="7"/><circle cx="92" cy="50" r="7"/><circle cx="92" cy="80" r="7"/></symbol>
+  <symbol id="i-compute" viewBox="0 0 120 100"><rect x="20" y="12" width="80" height="22" rx="4"/><rect x="20" y="39" width="80" height="22" rx="4"/><rect x="20" y="66" width="80" height="22" rx="4"/><path d="M46 23h42M46 50h42M46 77h42M31 23h2M31 50h2M31 77h2"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 120 100"><rect x="8" y="35" width="24" height="30" rx="3"/><rect x="38" y="35" width="24" height="30" rx="3"/><rect x="68" y="35" width="24" height="30" rx="3"/><path d="M98 50h14M106 43l7 7-7 7"/></symbol>
+  <symbol id="i-cache" viewBox="0 0 120 100"><rect x="24" y="16" width="72" height="68" rx="8"/><path d="M66 26L44 54h14l-4 20 22-30H62z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 120 100"><ellipse cx="60" cy="24" rx="34" ry="11"/><path d="M26 24v52c0 6 15 11 34 11s34-5 34-11V24"/><path d="M26 50c0 6 15 11 34 11s34-5 34-11"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 120 100"><path d="M36 78a19 19 0 0 1-3-38 24 24 0 0 1 46-7 21 21 0 0 1 7 45z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="top">
+    <h1>놓고 잇기 시안</h1>
+    <p class="lead">예시를 내 아키텍처로 바꾸는 화면입니다. 요소를 꺼내는 곳과 설정이 나오는 곳을 세 가지로 놓아 봤습니다. 아래 세 화면에서 블록과 연결 선을 눌러 보고, 파드 수를 움직여 보세요.</p>
+    <ul class="chips" aria-label="이미 정해 둔 것"><li>고치는 동안에도 계산은 계속 돈다</li><li>이을 수 없는 연결은 붙지 않는다</li><li>초당 요청 수는 지금처럼 아래 조작 줄에서</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 화면 틀</legend>
+      <label class="opt"><input type="radio" name="frame" id="frame-ga" value="ga"><span>가 옆 패널<span class="rec">추천</span><small>설정이 늘 같은 자리, 많아도 다 들어간다</small></span></label>
+      <label class="opt"><input type="radio" name="frame" id="frame-na" value="na"><span>나 블록 곁<small>캔버스가 가장 넓고, 손이 덜 간다</small></span></label>
+      <label class="opt"><input type="radio" name="frame" id="frame-da" value="da"><span>다 아래 서랍<small>조작이 전부 아래에 모인다</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 놓으면서 잇는 ＋</legend>
+      <label class="opt"><input type="radio" name="plus" id="plus-yes" value="yes"><span>둔다<span class="rec">추천</span><small>고른 블록의 ＋를 누르면 다음 요소가 이어진 채로 놓인다</small></span></label>
+      <label class="opt"><input type="radio" name="plus" id="plus-no" value="no"><span>안 둔다<small>놓은 뒤 블록 가장자리에서 끌어서 잇는다</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 되돌리기 (⌘Z)</legend>
+      <label class="opt"><input type="radio" name="undo" id="undo-yes" value="yes"><span>v0.1 에 넣는다<span class="rec">추천</span><small>잘못 지운 요소·연결을 되살린다</small></span></label>
+      <label class="opt"><input type="radio" name="undo" id="undo-no" value="no"><span>나중에<small>먼저 놓고 잇기만</small></span></label>
+    </fieldset>
+    <label class="memo" for="note">의견 (고친 뒤 칸을 벗어나면 저장됩니다)
+      <textarea id="note" placeholder="예: 가로 하되 왼쪽 줄은 접을 수 있게"></textarea>
+    </label>
+    <div id="status" role="status">고른 것을 불러오는 중…</div>
+  </form>
+
+  <section class="look" aria-labelledby="h-ga">
+    <div class="look-head"><h2 id="h-ga">가 옆 패널</h2>
+      <ul class="chips"><li>왼쪽 줄에서 끌어다 놓기</li><li>고르면 오른쪽에 설정</li><li class="minus">캔버스가 늘 패널만큼 좁다</li><li class="minus">눈이 블록과 패널을 오간다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="ga"></div></div>
+    <p class="hint">패널은 늘 열려 있어 고를 때마다 캔버스 폭이 바뀌지 않습니다. 연결 선을 누르면 같은 자리에 연결의 값이 나옵니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-na">
+    <div class="look-head"><h2 id="h-na">나 블록 곁</h2>
+      <ul class="chips"><li>캔버스를 두 번 눌러 놓기</li><li>고르면 블록 옆에 설정</li><li class="minus">설정 창이 이웃 블록을 가린다</li><li class="minus">설정이 많으면 창 안에서 스크롤</li><li class="minus">올리면 뜨는 정보와 자리가 겹친다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="na"></div></div>
+    <p class="hint">처음 화면에서 API 서버의 설정 창이 아슬아슬한 DB 를 가립니다. 빈 곳을 누르면 창이 닫힙니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-da">
+    <div class="look-head"><h2 id="h-da">다 아래 서랍</h2>
+      <ul class="chips"><li>캔버스 위 작은 줄에서 놓기</li><li>고르면 조작 줄 위에 설정</li><li class="minus">설정이 많으면 서랍이 여러 줄로 커진다</li><li class="minus">발생원이 늘면 캔버스가 더 낮아진다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="da"></div></div>
+    <p class="hint">트래픽·멈춤과 요소 설정이 모두 아래에 모입니다. 캔버스의 가로 폭은 그대로입니다.</p>
+  </section>
+</div>
+
+<script>
+// 같은 장면을 세 가지 틀로 그린다. 장면: 사용자 → ALB → API 서버 → DB, API 서버 ┄ 큐
+const KINDS=[['source','발생원'],['lb','로드 밸런서'],['compute','컴퓨트'],['queue','큐'],['cache','캐시'],['db','DB'],['ext','외부 API']];
+const BLOCKS=[
+  {id:'user',kind:'source',name:'사용자',x:16,y:56,main:'초당 1,000',note:'초당 요청 수는 아래 조작 줄에서 바꿉니다.',set:[]},
+  {id:'alb',kind:'lb',name:'ALB',x:140,y:56,pct:20,sub:'초당 1,000',set:[['제품','ALB ▾'],['초당 한도','5,000']]},
+  {id:'api',kind:'compute',name:'API 서버',x:264,y:56,sub:'68ms'},
+  {id:'db',kind:'db',name:'DB',x:418,y:56,pct:75,sub:'초당 300',state:'warn',badge:'아슬아슬',set:[['제품','RDS 작게 ▾'],['동시 처리 수','8'],['자기 일 시간','20ms']]},
+  {id:'queue',kind:'queue',name:'큐',x:264,y:206,main:'쌓임 0',sub:'대기 없음',pct:0,set:[['제품','SQS ▾'],['기다려도 되는 시간','60초']]},
+];
+// 연결: 호출은 비율·타임아웃·재시도, 넣기는 비율만
+const EDGES=[
+  {id:'e1',d:'M120 95H136',mx:128,my:95,name:'사용자 → ALB',mode:'호출',set:[['비율','100%'],['타임아웃','3초'],['재시도','0번']]},
+  {id:'e2',d:'M244 95H260',mx:252,my:95,name:'ALB → API 서버',mode:'호출',set:[['비율','100%'],['타임아웃','3초'],['재시도','0번']]},
+  {id:'e3',d:'M368 95H414',mx:391,my:95,name:'API 서버 → DB',mode:'호출',set:[['비율','30%'],['타임아웃','3초'],['재시도','1번']]},
+  {id:'e4',d:'M314 156V202',mx:314,my:179,name:'API 서버 → 큐',mode:'넣기',dash:true,note:'넣기에는 타임아웃·재시도가 없습니다.',set:[['비율','2%']]},
+];
+const KIND_NAME=Object.fromEntries(KINDS);
+const icon=k=>`<svg class="ic" viewBox="0 0 120 100" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+const tools=(from,label)=>KINDS.slice(from).map(([k,n])=>`<button type="button" class="tool" title="${n}">${icon(k)}${label?`<span>${n}</span>`:''}</button>`).join('');
+const row=([k,val])=>`<div class="row"><span class="k">${k}</span><span class="v">${val}</span></div>`;
+
+function mock(app){
+  const v=app.dataset.v; let pods=16, auto=true, picked='api';
+  app.innerHTML=
+    `<div class="bar"><b>bottleneck</b><span class="sub">내 아키텍처</span><span class="sum">응답 시간 <b>68ms</b> · 오류율 <b>0%</b> · 먼저 무너진 곳 <b data-first>없음</b></span></div>`+
+    (v==='ga'?`<div class="rail" aria-label="요소 놓기">${tools(0,true)}</div>`:'')+
+    `<div class="cv"><svg class="edges"><defs><marker id="ah-${v}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#737A85"/></marker></defs>
+      ${EDGES.map(e=>`<path class="line" data-line="${e.id}" d="${e.d}" marker-end="url(#ah-${v})"${e.dash?' stroke-dasharray="5 5"':''}/><path class="hit" data-edge="${e.id}" d="${e.d}"><title>${e.name}</title></path>`).join('')}</svg>
+      ${BLOCKS.map(b=>`<button type="button" class="blk" data-id="${b.id}" style="left:${b.x}px;top:${b.y}px" aria-pressed="false">${icon(b.kind)}<span class="g${b.id==='api'?' cells':' bar2'}"></span><span class="n"></span><span class="lbl">${b.name}</span></button>`).join('')}
+      ${v==='da'?`<div class="float" aria-label="요소 놓기">${tools(0,false)}</div>`:''}
+      <button type="button" class="plus" aria-label="이어 놓기" title="이어 놓기">＋</button><div class="picker" hidden>${tools(1,false)}</div>
+      ${v==='na'?'<span class="ghost">빈 곳을 두 번 누르면 요소 놓기</span>':''}
+      <span class="fit">전체 보기</span>
+      ${v==='na'?'<div class="set"></div>':''}
+    </div>`+
+    (v==='na'?'':'<div class="set"></div>')+
+    `<div class="ctl"><span>사용자</span><span class="trk"></span><span>초당</span><span class="box">1000</span><span class="box">멈춤</span><span class="box">처음부터</span><span>빠르기</span><span class="box on">1배</span><span class="box">4배</span><span class="box">16배</span><span class="end">지난 시간 <b style="color:var(--ink)">0:42</b></span></div>`;
+  const cv=app.querySelector('.cv'), set=app.querySelector('.set'), plus=app.querySelector('.plus'), picker=app.querySelector('.picker');
+
+  function paint(){
+    for(const b of BLOCKS){
+      const el=app.querySelector(`[data-id="${b.id}"]`), g=el.querySelector('.g'), n=el.querySelector('.n');
+      let pct=b.pct, state=b.state||'ok', badge=b.badge||'';
+      if(b.id==='api'){
+        pct=Math.round(1000/(pods*117.6)*100); state=pct>=100?'down':pct>=70?'warn':'ok'; badge=pct>=100?'먼저 무너짐':pct>=70?'아슬아슬':'';
+        const on=Math.round(Math.min(pct,100)/100*pods);
+        g.className='g '+(pods<=24?'cells':'bar2');
+        g.innerHTML=pods<=24?Array.from({length:pods},(_,i)=>`<i class="${i<on?'f':''}"></i>`).join(''):`<i style="width:${Math.min(pct,100)}%"></i>`;
+        app.querySelector('[data-first]').textContent=pct>=100?'API 서버':'없음';
+      }else if(b.kind!=='source') g.innerHTML=`<i style="width:${pct}%"></i>`; else g.hidden=true;
+      n.innerHTML=b.kind==='source'?`<b style="margin:auto">${b.main}</b>`:`<b>${b.main||pct+'%'}</b><span>${b.sub}</span>`;
+      el.dataset.state=state;
+      el.querySelector('.bdg')?.remove();
+      if(badge) el.insertAdjacentHTML('beforeend',`<span class="bdg ${state}">${badge}</span>`);
+      el.setAttribute('aria-pressed',String(b.id===picked));
+    }
+    for(const e of EDGES) app.querySelector(`[data-line="${e.id}"]`).classList.toggle('on',e.id===picked);
+  }
+  function settings(){
+    const b=BLOCKS.find(x=>x.id===picked), e=EDGES.find(x=>x.id===picked);
+    plus.hidden=!b; picker.hidden=true;
+    if(b){plus.style.left=(b.x+88)+'px'; plus.style.top=(b.y+66)+'px'; picker.style.left=(b.x+88)+'px'; picker.style.top=Math.min(b.y+94,cv.clientHeight-106)+'px'}
+    if(!b&&!e){
+      set.hidden=v!=='ga';
+      set.innerHTML='<p class="empty">요소나 연결 선을 고르면 설정이 여기에 나옵니다.</p>';
+      return;
+    }
+    set.hidden=false;
+    const rows=e?e.set.map(row).join(''):b.id==='api'
+      ?row(['제품','EKS ▾'])+
+        `<div class="row"><label for="${v}-pods">파드 수</label><span class="rng"><input type="range" id="${v}-pods" min="4" max="40" value="${pods}"><output for="${v}-pods">${pods}</output></span></div>`+
+        row(['하나당 동시 처리 수','8'])+row(['자기 일 시간','60ms'])+
+        `<div class="row"><span class="k">자동 확장</span><button type="button" class="v" data-auto aria-pressed="${auto}">${auto?'켬':'끔'}</button></div>`+
+        (auto?[['최소','4'],['최대','40'],['기준 사용률','70%'],['확인 주기','15초'],['뜨는 시간','30초']].map(row).join(''):'')
+      :b.set.map(row).join('');
+    const note=(e||b).note;
+    set.innerHTML=`<div><h3>${e?e.name:b.name}</h3><span class="kind">${e?e.mode:KIND_NAME[b.kind]}</span></div>${rows}${note?`<p class="empty">${note}</p>`:''}<button type="button" class="del">지우기</button>`;
+    if(v==='na'){
+      // 설정 창은 고른 것의 오른쪽(자리가 없으면 왼쪽). 캔버스보다 길면 창 안에서 스크롤
+      const ax=b?b.x+124:e.mx+16, ay=b?b.y-8:e.my+14;
+      set.style.maxHeight=(cv.clientHeight-12)+'px';
+      set.style.left=Math.max(6,ax+214>cv.clientWidth?(b?b.x:e.mx)-222:ax)+'px';
+      set.style.top=Math.max(6,Math.min(ay,cv.clientHeight-set.offsetHeight-6))+'px';
+    }
+    set.querySelector('input')?.addEventListener('input',ev=>{pods=+ev.target.value; set.querySelector('output').textContent=pods; paint()});
+    set.querySelector('[data-auto]')?.addEventListener('click',()=>{auto=!auto; settings()});
+  }
+  cv.addEventListener('click',ev=>{
+    if(ev.target.closest('.plus')){picker.hidden=!picker.hidden;return}
+    if(ev.target.closest('.set,.picker,.float'))return;
+    const blk=ev.target.closest('.blk'), edge=ev.target.closest('[data-edge]');
+    picked=blk?blk.dataset.id:edge?edge.dataset.edge:null; settings(); paint();
+  });
+  paint(); settings();
+}
+document.querySelectorAll('.app').forEach(mock);
+
+// 고른 것: db 의 picks/edit-v1 한 문서. 읽기가 답한 뒤에만 저장한다
+const KEYS=['frame','plus','undo'];
+const form=document.getElementById('pick'), statusEl=document.getElementById('status'), note=document.getElementById('note');
+const state={frame:'',plus:'',undo:'',note:''};
+let doc=null, writing=Promise.resolve();
+const say=(text,bad)=>{statusEl.textContent=text; statusEl.classList.toggle('bad',!!bad)};
+const lock=on=>form.querySelectorAll('input,textarea').forEach(el=>{el.disabled=on});
+function show(){
+  for(const q of KEYS) form.querySelectorAll(`[name=${q}]`).forEach(r=>{r.checked=r.value===state[q]});
+  note.value=state.note||'';
+}
+function save(){
+  if(!doc) return;
+  const data={...state,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){state[e.target.name]=e.target.value; save()}
+  if(e.target===note){state.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true),10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/edit-v1'), snap=await ref.get();
+    if(snap.exists){const d=snap.data(); for(const k of [...KEYS,'note']) if(typeof d[k]==='string') state[k]=d[k]}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(snap.exists?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 추천은 가 · ＋ 둔다 · 되돌리기 넣는다.');
+  }catch(err){clearTimeout(timer); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
