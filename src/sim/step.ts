@@ -2,6 +2,7 @@
 //   createState(아키텍처) → 처음 상태, step(아키텍처, 상태) → 다음 상태, readResult(상태) → 결과
 // 상태는 바꾸지 않고 새 값을 돌려준다. 난수와 진짜 시계를 쓰지 않아 같은 입력이면 같은 출력이다
 import type { Architecture, Connection, ConnectionMode, SimElement } from './architecture'
+import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, type CallOutcome } from './calls'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
 import { topologyOf, type Topology } from './topology'
 
@@ -9,8 +10,9 @@ import { topologyOf, type Topology } from './topology'
 export const STEP_SECONDS = 0.05
 
 // 요소 하나의 결과. 양은 초당, 대기열은 건수, 시간은 초, 사용률은 0~1(넘으면 1 위)
+// 큐 요소는 들어오는 양 = 넣는 양, 나가는 양 = 꺼내 가는 양, 대기열 = 쌓인 것이다(자세한 값은 SimResult.queues)
 export type ElementResult = {
-  readonly incoming: number // 들어오는 양
+  readonly incoming: number // 들어오는 양. 큐에서 꺼내는 요소는 꺼낸 양을 더한다
   readonly capacity: number | null // 처리 한도. null 은 한도 없음(발생원, 큐, 한 건에 걸리는 시간이 0 인 요소)
   readonly outgoing: number // 나가는 양(처리한 양)
   readonly queue: number // 대기열
@@ -18,18 +20,39 @@ export type ElementResult = {
   readonly timedOut: number // 타임아웃(대기열이 넘친 양)
   readonly responseTime: number // 대기열 ÷ 처리 한도 + 한 건에 걸리는 시간
   readonly utilization: number | null // 들어오는 양 ÷ 처리 한도. 한도가 없으면 null
+  readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
   readonly count: number | null // 컴퓨트의 지금 개수. 다른 종류는 null
 }
 
 export type ConnectionResult = {
   readonly mode: ConnectionMode
-  readonly flow: number // 흐르는 양(초당)
+  readonly flow: number // 흐르는 양(초당). 호출은 재시도 배수를 곱한 양, 꺼내기는 꺼낸 양
+}
+
+// 큐 요소의 결과. #20 이 상태(쌓인 것이 늘면 아슬아슬, 대기 시간이 기다려도 되는 시간을 넘으면 무너짐)를 여기서 읽는다
+export type QueueResult = {
+  readonly stored: number // 쌓인 것(건)
+  readonly incoming: number // 넣는 양(초당)
+  readonly outgoing: number // 꺼내 가는 양(초당). 꺼내기 연결에 흐르는 양의 합
+  readonly returned: number // 꺼냈다가 뒤에서 실패해 그대로 남은 양(초당). 꺼내 가는 양에 들어 있다
+  readonly growth: number // 쌓인 것이 늘어나는 속도(초당). 줄면 음수
+  // 대기 시간(초) = 쌓인 것 ÷ 빠져나가는 속도(꺼내 가는 양 − 남은 양)
+  // 쌓인 것이 0 이면 0, 쌓였는데 빠져나가는 것이 없으면(꺼내는 요소가 없거나 모두 실패) null = 끝이 없음
+  readonly waitTime: number | null
+}
+
+// 발생원의 결과: 사용자가 겪는 값
+export type SourceResult = {
+  readonly responseTime: number // 발생원이 부른 호출에 걸리는 시간(나가는 호출이 여럿이면 몫 × 시간의 합)
+  readonly errorRate: number // 끝내 실패한 비율
 }
 
 export type SimResult = {
   readonly time: number // 시각(초)
   readonly elements: ReadonlyMap<string, ElementResult>
   readonly connections: ReadonlyMap<string, ConnectionResult>
+  readonly queues: ReadonlyMap<string, QueueResult> // 큐 요소마다
+  readonly sources: ReadonlyMap<string, SourceResult> // 발생원마다
 }
 
 // 계산 중의 요소 상태: 결과에 한 건에 걸리는 시간(대기열 없는 값)을 더한 것
@@ -41,16 +64,20 @@ export type SimState = {
   readonly steps: number // 걸은 수. 시각은 걸은 수 × 걸음 크기(더해 가며 생기는 오차를 피한다)
   readonly elements: ReadonlyMap<string, ElementState>
   readonly connections: ReadonlyMap<string, ConnectionResult>
+  readonly queues: ReadonlyMap<string, QueueResult>
+  readonly sources: ReadonlyMap<string, SourceResult>
 }
+
+const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }
 
 // 처음 상태: 흐름이 없고 대기열이 0 이다. 한 건에 걸리는 시간은 연결 방향의 끝에서부터 구해 둔다
 export function createState(architecture: Architecture): SimState {
   const topology = topologyOf(architecture)
   const elements = new Map<string, ElementState>()
   for (const element of [...topology.order].reverse()) {
-    const ratios = outgoingRatios(element, topology.outgoing(element.id))
-    // 뒤 요소는 이미 구했다(끝에서부터 오므로)
-    const serviceTime = serviceTimeOf(element, ratios, topology, (id) => elements.get(id))
+    // 뒤 요소는 이미 구했다(끝에서부터 오므로). 응답 시간은 한 건에 걸리는 시간, 실패는 0 이다
+    const calls = callsOf(element, topology, (id) => elements.get(id))
+    const serviceTime = serviceTimeOf(element, calls)
     const count = countOf(element)
     const capacity = capacityOf(element, serviceTime, count ?? 0)
     elements.set(element.id, {
@@ -62,6 +89,7 @@ export function createState(architecture: Architecture): SimState {
       timedOut: 0,
       responseTime: serviceTime,
       utilization: capacity === null ? null : 0,
+      failureRate: 0,
       count,
       serviceTime,
     })
@@ -69,48 +97,98 @@ export function createState(architecture: Architecture): SimState {
   const connections = new Map(
     architecture.connections.map((connection) => [connection.id, { mode: topology.modeOf(connection), flow: 0 }] as const),
   )
-  return { steps: 0, elements, connections }
+  const queues = new Map(
+    architecture.elements.filter((element) => element.kind === 'queue').map((element) => [element.id, EMPTY_QUEUE] as const),
+  )
+  return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements) }
 }
 
-// 한 걸음: 스펙 "한 걸음"의 1·2·4
+// 한 걸음: 스펙 "한 걸음"의 1~5·7 (6 자동 확장은 #19)
+//
+// 큐는 이번 걸음 안에서 맞춘다. 연결 방향 순서에서 큐는 넣는 요소보다 뒤, 꺼내는 요소보다 앞에 온다
+//   - 큐 차례: 꺼낼 수 있는 것 = 앞 걸음의 쌓인 것 + 이번 걸음에 넣은 것
+//   - 꺼내는 요소 차례: 남는 한도만큼 덜어 간다. 그 요소의 뒤에서 실패할 몫(앞 걸음의 실패 비율로 정한다)은 큐로 되돌린다
+//   - 모든 요소를 지난 뒤: 큐의 쌓인 것 = 덜어 가고 남은 것 + 되돌아온 것
 export function step(architecture: Architecture, previous: SimState): SimState {
   const topology = topologyOf(architecture)
   const elements = new Map<string, ElementState>()
   const flows = new Map<string, number>()
+  const available = new Map<string, number>() // 큐마다 이번 걸음에 꺼낼 수 있는 것(건)
+  const returned = new Map<string, number>() // 큐마다 꺼냈다가 실패해 되돌아온 양(초당)
 
   // 2. 발생원에서 시작해 연결 방향 순서로
   for (const element of topology.order) {
-    const ratios = outgoingRatios(element, topology.outgoing(element.id))
+    const inbound = topology.incoming(element.id)
+    const pushed = inbound.filter((connection) => topology.modeOf(connection) !== 'dequeue')
+    const pulled = inbound.filter((connection) => topology.modeOf(connection) === 'dequeue')
+    // 호출과 넣기로 들어오는 양. 꺼내기는 이 요소가 아래에서 정한다
+    const pushedIn = sum(pushed.map((connection) => flows.get(connection.id) ?? 0))
+
+    if (element.kind === 'queue') {
+      available.set(element.id, (previous.queues.get(element.id)?.stored ?? 0) + pushedIn * STEP_SECONDS)
+      continue // 큐의 결과는 꺼내는 요소까지 지난 뒤에 맞춘다
+    }
 
     // 1. 한 건에 걸리는 시간과 처리 한도. 뒤 요소는 앞 걸음의 값을 쓴다
-    const serviceTime = serviceTimeOf(element, ratios, topology, (id) => previous.elements.get(id))
+    const calls = callsOf(element, topology, (id) => previous.elements.get(id))
+    const serviceTime = serviceTimeOf(element, calls)
     const count = countOf(element)
     const capacity = capacityOf(element, serviceTime, count ?? 0)
 
-    const inbound = topology.incoming(element.id)
-    const incoming = sum(inbound.map((connection) => flows.get(connection.id) ?? 0))
     const handled = handleInflow(element, {
-      incoming,
+      incoming: pushedIn,
       capacity,
       waitLimit: waitLimitOf(inbound, topology),
       queue: previous.elements.get(element.id)?.queue ?? 0,
       stepSeconds: STEP_SECONDS,
     })
 
-    for (const { connection, ratio } of ratios) {
-      flows.set(connection.id, flowOf(topology.modeOf(connection), handled.outgoing, ratio))
+    // 5. 처리한 한 건이 뒤에서 끝내 실패하는 비율
+    const downstreamFailure = downstreamFailureOf(calls)
+
+    // 3. 큐에서 꺼내기: 호출로 들어온 것을 먼저 처리하고 남는 한도만큼
+    const spare = capacity === null ? null : Math.max(0, capacity - handled.outgoing)
+    const dequeued = takeFromQueues(pulled, spare, available, flows)
+    for (const connection of pulled) {
+      const taken = flows.get(connection.id) ?? 0
+      returned.set(connection.from, (returned.get(connection.from) ?? 0) + taken * downstreamFailure)
     }
 
-    // 4. 응답 시간
+    const incoming = pushedIn + dequeued
+    const outgoing = handled.outgoing + dequeued
+    for (const { connection, ratio, outcome } of calls) flows.set(connection.id, outgoing * ratio * outcome.multiplier)
+    for (const { connection, ratio } of enqueuesOf(element, topology)) flows.set(connection.id, outgoing * ratio)
+
+    // 4. 응답 시간, 5. 실패 비율
+    const ownFailure = ownFailureOf(handled.rejected + handled.timedOut, incoming)
     elements.set(element.id, {
       ...handled,
       incoming,
+      outgoing,
       capacity,
       responseTime: waitTimeOf(handled.queue, capacity) + serviceTime,
       utilization: utilizationOf(incoming, capacity, handled.queue),
+      failureRate: combineFailures(ownFailure, downstreamFailure),
       count,
       serviceTime,
     })
+  }
+
+  // 큐 맞추기: 덜어 가고 남은 것 + 실패해 되돌아온 것
+  const queues = new Map<string, QueueResult>()
+  for (const element of topology.order) {
+    if (element.kind !== 'queue') continue
+    const inbound = topology.incoming(element.id).map((connection) => flows.get(connection.id) ?? 0)
+    const outbound = topology.outgoing(element.id).map((connection) => flows.get(connection.id) ?? 0)
+    const result = settleQueue({
+      before: previous.queues.get(element.id)?.stored ?? 0,
+      left: available.get(element.id) ?? 0,
+      incoming: sum(inbound),
+      outgoing: sum(outbound),
+      returned: returned.get(element.id) ?? 0,
+    })
+    queues.set(element.id, result)
+    elements.set(element.id, queueElementState(result))
   }
 
   const connections = new Map(
@@ -118,7 +196,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       (connection) => [connection.id, { mode: topology.modeOf(connection), flow: flows.get(connection.id) ?? 0 }] as const,
     ),
   )
-  return { steps: previous.steps + 1, elements, connections }
+  return { steps: previous.steps + 1, elements, connections, queues, sources: sourcesOf(architecture, elements) }
 }
 
 // 상태에서 화면이 읽을 결과를 꺼낸다
@@ -134,29 +212,118 @@ export function readResult(state: SimState): SimResult {
       timedOut: element.timedOut,
       responseTime: element.responseTime,
       utilization: element.utilization,
+      failureRate: element.failureRate,
       count: element.count,
     })
   }
-  return { time: state.steps * STEP_SECONDS, elements, connections: new Map(state.connections) }
+  return {
+    time: state.steps * STEP_SECONDS,
+    elements,
+    connections: new Map(state.connections),
+    queues: new Map(state.queues),
+    sources: new Map(state.sources),
+  }
+}
+
+type Call = OutgoingRatio & { readonly outcome: CallOutcome }
+
+// 나가는 호출마다 몫과 결과. 뒤 요소의 앞 걸음 값(응답 시간·실패 비율)을 읽는 자리는 여기 하나다
+// 뒤 요소가 아직 없으면(처음 상태를 만들 때 놓친 경우) 응답 시간 0·실패 0 으로 본다
+function callsOf(element: SimElement, topology: Topology, downstreamOf: (id: string) => ElementState | undefined): Call[] {
+  return outgoingRatios(element, topology.outgoing(element.id))
+    .filter(({ connection }) => topology.modeOf(connection) === 'call')
+    .map(({ connection, ratio }) => {
+      const downstream = downstreamOf(connection.to)
+      const outcome = callOutcome(connection, {
+        responseTime: downstream?.responseTime ?? 0,
+        failureRate: downstream?.failureRate ?? 0,
+      })
+      return { connection, ratio, outcome }
+    })
+}
+
+// 나가는 넣기마다 몫. 넣기는 큐에 넣고 바로 끝나서 한 건에 더해지지 않고, 실패도 돌아오지 않는다
+function enqueuesOf(element: SimElement, topology: Topology): OutgoingRatio[] {
+  return outgoingRatios(element, topology.outgoing(element.id)).filter(
+    ({ connection }) => topology.modeOf(connection) === 'enqueue',
+  )
 }
 
 // 한 건에 걸리는 시간 = 자기 일 시간 + (나가는 호출마다: 비율 × 그 호출에 걸리는 시간)
-// 넣기는 큐에 넣고 바로 끝나므로 더하지 않는다
-function serviceTimeOf(
-  element: SimElement,
-  ratios: readonly OutgoingRatio[],
-  topology: Topology,
-  downstreamOf: (id: string) => ElementState | undefined,
-): number {
-  const calls = ratios.filter(({ connection }) => topology.modeOf(connection) === 'call')
-  return workTimeOf(element) + sum(calls.map(({ connection, ratio }) => ratio * callTime(connection, downstreamOf(connection.to))))
+function serviceTimeOf(element: SimElement, calls: readonly Call[]): number {
+  return workTimeOf(element) + sum(calls.map(({ ratio, outcome }) => ratio * outcome.time))
 }
 
-// 호출에 걸리는 시간. 뒤 요소의 값을 읽는 자리는 여기 하나다
-// 지금은 뒤 요소가 밀리지 않는다고 보고 한 건에 걸리는 시간(대기열 없는 값)을 쓴다
-// #18: 뒤 요소의 응답 시간(대기열 포함)으로 바꾸고 연결의 타임아웃에서 자른다
-function callTime(_connection: Connection, downstream: ElementState | undefined): number {
-  return downstream?.serviceTime ?? 0
+// 남는 한도만큼 큐에서 꺼내고 꺼낸 양(초당)을 돌려준다. 꺼내기 연결마다 흐르는 양을 flows 에 적는다
+// - 큐가 여럿이면 들어오는 연결 순서대로 꺼낸다
+// - 한 큐를 여럿이 꺼내면 연결 방향 순서에서 먼저 오는 요소가 먼저 꺼낸다(나눠 갖지 않는다. 단순한 쪽)
+// 처리 한도가 없으면(null) 있는 것을 모두 꺼낸다. 꺼내기 연결의 비율은 쓰지 않는다
+function takeFromQueues(
+  pulled: readonly Connection[],
+  spare: number | null,
+  available: Map<string, number>,
+  flows: Map<string, number>,
+): number {
+  let left = spare
+  let total = 0
+  for (const connection of pulled) {
+    const all = (available.get(connection.from) ?? 0) / STEP_SECONDS
+    const taken = left === null ? all : Math.min(left, all)
+    // 다 꺼냈으면 정확히 0 으로 둔다(빼기에서 생기는 아주 작은 나머지를 남기지 않는다)
+    available.set(connection.from, taken === all ? 0 : (all - taken) * STEP_SECONDS)
+    flows.set(connection.id, taken)
+    total += taken
+    if (left !== null) left -= taken
+  }
+  return total
+}
+
+// 큐의 쌓인 것과 대기 시간
+function settleQueue({
+  before,
+  left,
+  incoming,
+  outgoing,
+  returned,
+}: {
+  readonly before: number // 앞 걸음 끝의 쌓인 것
+  readonly left: number // 이번 걸음에 덜어 가고 남은 것
+  readonly incoming: number
+  readonly outgoing: number
+  readonly returned: number
+}): QueueResult {
+  const stored = left + returned * STEP_SECONDS
+  const drained = outgoing - returned
+  const waitTime = stored === 0 ? 0 : drained > 0 ? stored / drained : null
+  return { stored, incoming, outgoing, returned, growth: (stored - before) / STEP_SECONDS, waitTime }
+}
+
+// 큐 요소의 결과: 한도·한 건·실패가 없다
+function queueElementState(queue: QueueResult): ElementState {
+  return {
+    incoming: queue.incoming,
+    capacity: null,
+    outgoing: queue.outgoing,
+    queue: queue.stored,
+    rejected: 0,
+    timedOut: 0,
+    responseTime: 0,
+    utilization: null,
+    failureRate: 0,
+    count: null,
+    serviceTime: 0,
+  }
+}
+
+// 7. 발생원의 결과: 발생원의 응답 시간(= 나가는 호출에 걸리는 시간)과 실패 비율
+function sourcesOf(architecture: Architecture, elements: ReadonlyMap<string, ElementState>): Map<string, SourceResult> {
+  const sources = new Map<string, SourceResult>()
+  for (const element of architecture.elements) {
+    const state = elements.get(element.id)
+    if (element.kind !== 'source' || !state) continue
+    sources.set(element.id, { responseTime: state.responseTime, errorRate: state.failureRate })
+  }
+  return sources
 }
 
 // 컴퓨트의 지금 개수. 지금은 설정값의 개수와 같다(#19 의 자동 확장이 상태에서 바꾼다)
@@ -169,12 +336,6 @@ function countOf(element: SimElement): number | null {
 function waitLimitOf(inbound: readonly Connection[], topology: Topology): number {
   const timeouts = inbound.filter((connection) => topology.modeOf(connection) === 'call').map((connection) => connection.timeout)
   return timeouts.length > 0 ? Math.min(...timeouts) : 0
-}
-
-// 호출은 나가는 양 × 비율(#18 에서 재시도 배수를 곱한다), 넣기는 나가는 양 × 비율
-// 꺼내기는 #18 에서 정한다. 지금은 0
-function flowOf(mode: ConnectionMode, outgoing: number, ratio: number): number {
-  return mode === 'dequeue' ? 0 : outgoing * ratio
 }
 
 // 대기열 때문에 더 기다리는 시간. 한도가 없거나 0 이면 대기열도 0 이라 0 이다

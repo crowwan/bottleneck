@@ -90,7 +90,7 @@ export function handleInflow(element: SimElement, inflow: Inflow): Handled {
     case 'source':
       return { ...NOTHING, outgoing: element.settings.requestsPerSecond }
     case 'queue':
-      // 큐에 쌓기와 꺼내기는 #18 에서 한다. 지금은 받기만 하고 내보내지 않는다
+      // 큐에 쌓기와 꺼내기는 꺼내는 요소의 남는 한도에 달려 있어 step.ts 가 한다. 여기서는 다루지 않는다
       return NOTHING
     case 'loadBalancer':
     case 'externalApi':
