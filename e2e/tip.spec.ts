@@ -1,0 +1,212 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+// 올리면 뜨는 정보를 실제 배치에서 본다: 포인터 옆 간격, 따라오기, 화면 끝에서 뒤집힘(화면 밖으로 나가지 않음),
+// 키보드 포커스·Esc, 터치, 그리고 블록이 포인터를 받아도 캔버스 밀기·확대가 그대로인지.
+// 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·toBeVisible·toBeHidden 만 쓴다
+
+// 포인터와 뜬 것 사이(--tip-gap), 화면 끝 여백(--tip-edge)
+const GAP = 16
+const EDGE = 8
+
+type Box = { x: number; y: number; width: number; height: number }
+type Point = { x: number; y: number }
+
+function canvasOf(page: Page): Locator {
+  return page.getByRole('region', { name: '캔버스' })
+}
+
+function blockNamed(page: Page, name: string): Locator {
+  return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
+}
+
+function tipOf(page: Page): Locator {
+  return page.getByRole('tooltip')
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('화면에 그려지지 않았다')
+  return box
+}
+
+function centerOf(box: Box): Point {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+async function viewportOf(page: Page): Promise<{ width: number; height: number }> {
+  const size = page.viewportSize()
+  if (size === null) throw new Error('화면 크기가 없다')
+  return size
+}
+
+// 뜬 것이 화면 안에 다 들어오는가(끝 여백까지)
+async function expectInsideViewport(page: Page): Promise<void> {
+  const viewport = await viewportOf(page)
+  const tip = await boxOf(tipOf(page))
+  expect(tip.x).toBeGreaterThanOrEqual(EDGE - 0.5)
+  expect(tip.y).toBeGreaterThanOrEqual(EDGE - 0.5)
+  expect(tip.x + tip.width).toBeLessThanOrEqual(viewport.width - EDGE + 0.5)
+  expect(tip.y + tip.height).toBeLessThanOrEqual(viewport.height - EDGE + 0.5)
+}
+
+// 요소가 없는 바닥의 한 점(캔버스 왼쪽 위 가까이)
+async function emptyFloorPoint(page: Page): Promise<Point> {
+  const canvas = await boxOf(canvasOf(page))
+  return { x: canvas.x + 24, y: canvas.y + 24 }
+}
+
+async function drag(page: Page, from: Point, by: Point): Promise<void> {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 8 })
+  await page.mouse.up()
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(canvasOf(page).getByRole('group')).toHaveCount(8)
+})
+
+test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
+  test('AC-20 요소에 포인터를 올리면 포인터의 오른쪽 아래에 뜨고, 움직이면 따라오고, 벗어나면 사라진다', async ({ page }) => {
+    const user = centerOf(await boxOf(blockNamed(page, '사용자')))
+
+    await page.mouse.move(user.x, user.y)
+    await expect(tipOf(page)).toBeVisible()
+    await expect(tipOf(page)).toContainText('발생원 · 사용자')
+    await expect(blockNamed(page, '사용자')).toHaveAttribute('aria-describedby', /.+/)
+    let tip = await boxOf(tipOf(page))
+    expect(tip.x).toBeCloseTo(user.x + GAP, 0)
+    expect(tip.y).toBeCloseTo(user.y + GAP, 0)
+
+    await page.mouse.move(user.x + 20, user.y - 10)
+    await expect(async () => {
+      tip = await boxOf(tipOf(page))
+      expect(tip.x).toBeCloseTo(user.x + 20 + GAP, 0)
+      expect(tip.y).toBeCloseTo(user.y - 10 + GAP, 0)
+    }).toPass()
+
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.move(floor.x, floor.y)
+    await expect(tipOf(page)).toBeHidden()
+  })
+
+  test('AC-21 화면 오른쪽·아래 끝 가까이에서는 포인터의 왼쪽·위로 뒤집혀 화면 밖으로 나가지 않는다', async ({ page }) => {
+    const viewport = await viewportOf(page)
+    const canvas = await boxOf(canvasOf(page))
+    // 외부 AI API(오른쪽 아래)의 가운데를 캔버스 오른쪽 아래 구석 가까이로 민다.
+    // 구석 바로 위에는 React Flow 글자표시가 있어 그만큼 비켜 둔다
+    const ai = centerOf(await boxOf(blockNamed(page, '외부 AI API')))
+    const corner = { x: viewport.width - 80, y: canvas.y + canvas.height - 60 }
+    await drag(page, await emptyFloorPoint(page), { x: corner.x - ai.x, y: corner.y - ai.y })
+    await expect(async () => {
+      expect(centerOf(await boxOf(blockNamed(page, '외부 AI API'))).x).toBeCloseTo(corner.x, 0)
+    }).toPass()
+
+    await page.mouse.move(corner.x, corner.y)
+
+    await expect(tipOf(page)).toContainText('외부 API · 외부 AI API')
+    const tip = await boxOf(tipOf(page))
+    expect(tip.x + tip.width).toBeCloseTo(corner.x - GAP, 0)
+    expect(tip.y + tip.height).toBeCloseTo(corner.y - GAP, 0)
+    await expectInsideViewport(page)
+  })
+
+  test('AC-21 화면 폭 390 에서도 뜬 것이 화면 밖으로 나가지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    for (const name of ['사용자', 'DB', '외부 AI API']) {
+      const block = centerOf(await boxOf(blockNamed(page, name)))
+      await page.mouse.move(block.x, block.y)
+      await expect(tipOf(page)).toContainText(name)
+      await expectInsideViewport(page)
+    }
+  })
+
+  test('AC-22 종류마다 "값 목록" 표의 줄이 보인다', async ({ page }) => {
+    const expected: Record<string, string[]> = {
+      사용자: ['보내는 양', '응답 시간', '오류율'],
+      ALB: ['들어오는 양', '처리 한도', '사용률'],
+      'API 서버': ['들어오는 양', '처리 한도', '사용률', '쌓임', '응답 시간'],
+      큐: ['들어오는 양', '꺼내 가는 양', '쌓임', '대기 시간', '기다려도 되는 시간'],
+      캐시: ['들어오는 양', '처리 한도', '사용률', '적중률'],
+      DB: ['들어오는 양', '처리 한도', '사용률', '쌓임', '응답 시간'],
+      '외부 AI API': ['들어오는 양', '한도', '사용률'],
+    }
+    for (const [name, rows] of Object.entries(expected)) {
+      const block = centerOf(await boxOf(blockNamed(page, name)))
+      await page.mouse.move(block.x, block.y)
+      await expect(tipOf(page).getByRole('term')).toHaveText(rows)
+    }
+  })
+
+  test('AC-24 키보드로 요소에 포커스를 주면 블록 옆에 뜨고, Esc 로 닫히고, 나갔다 돌아오면 다시 뜬다', async ({ page }) => {
+    await blockNamed(page, '사용자').focus()
+    await page.keyboard.press('Tab')
+    await expect(blockNamed(page, 'ALB')).toBeFocused()
+
+    await expect(tipOf(page)).toContainText('로드 밸런서 · ALB')
+    const alb = await boxOf(blockNamed(page, 'ALB'))
+    const tip = await boxOf(tipOf(page))
+    expect(tip.x).toBeCloseTo(alb.x + alb.width + GAP, 0)
+    expect(tip.y).toBeCloseTo(alb.y + GAP, 0)
+    await expect(tipOf(page)).toHaveCount(1)
+
+    await page.keyboard.press('Escape')
+    await expect(tipOf(page)).toBeHidden()
+    await expect(blockNamed(page, 'ALB')).toBeFocused()
+
+    await page.keyboard.press('Tab')
+    await expect(tipOf(page)).toContainText('컴퓨트 · EKS')
+    await page.keyboard.press('Shift+Tab')
+    await expect(tipOf(page)).toContainText('로드 밸런서 · ALB')
+  })
+
+  test('키보드 포커스로 뜬 것은 캔버스를 확대하면(블록이 옮겨 가면) 사라진다', async ({ page }) => {
+    await blockNamed(page, '사용자').focus()
+    await page.keyboard.press('Tab')
+    await expect(tipOf(page)).toContainText('로드 밸런서 · ALB')
+
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.move(floor.x, floor.y)
+    await page.mouse.wheel(0, -400)
+
+    await expect(tipOf(page)).toBeHidden()
+    await expect(blockNamed(page, 'ALB')).toBeFocused()
+  })
+
+  test('블록이 포인터를 받아도 블록 위에서 끌면 캔버스가 밀리고(요소는 그대로), 휠로 확대된다', async ({ page }) => {
+    const before = await boxOf(blockNamed(page, 'DB'))
+    const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
+
+    await drag(page, api, { x: 80, y: 40 })
+    await expect(async () => {
+      const after = await boxOf(blockNamed(page, 'DB'))
+      expect(after.x - before.x).toBeCloseTo(80, 0)
+      expect(after.y - before.y).toBeCloseTo(40, 0)
+    }).toPass()
+
+    const db = centerOf(await boxOf(blockNamed(page, 'DB')))
+    await page.mouse.move(db.x, db.y)
+    await page.mouse.wheel(0, -400)
+    await expect(async () => {
+      expect((await boxOf(blockNamed(page, 'DB'))).width).toBeGreaterThan(before.width + 1)
+    }).toPass()
+  })
+})
+
+test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보(터치)', () => {
+  test.use({ hasTouch: true })
+
+  test('AC-24 터치로 요소를 누르면 뜨고, 다른 곳을 누르면 사라진다', async ({ page }) => {
+    const db = centerOf(await boxOf(blockNamed(page, 'DB')))
+
+    await page.touchscreen.tap(db.x, db.y)
+    await expect(tipOf(page)).toContainText('DB · RDS 작게')
+    await expectInsideViewport(page)
+
+    const floor = await emptyFloorPoint(page)
+    await page.touchscreen.tap(floor.x, floor.y)
+    await expect(tipOf(page)).toBeHidden()
+  })
+})
