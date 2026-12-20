@@ -4,6 +4,7 @@
 import type { Architecture, Connection, ConnectionMode, SimElement } from './architecture'
 import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, type CallOutcome } from './calls'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
+import { judgeStatuses, NO_STATUSES, OK, type DownRole, type Statuses, type Status } from './status'
 import { topologyOf, type Topology } from './topology'
 
 // 걸음 크기(초). 되먹임이 출렁이면 이 값을 줄인다(스펙 기술 메모)
@@ -22,6 +23,9 @@ export type ElementResult = {
   readonly utilization: number | null // 들어오는 양 ÷ 처리 한도. 한도가 없으면 null
   readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
   readonly count: number | null // 컴퓨트의 지금 개수. 다른 종류는 null
+  readonly status: Status // 괜찮음 · 아슬아슬 · 무너짐 (status.ts)
+  readonly downAt: number | null // 무너짐이 된 시각(초). 무너짐이 아니면 null
+  readonly downRole: DownRole | null // 무너짐일 때만: 원인, 또는 따라 무너짐과 따라간 원인들
 }
 
 export type ConnectionResult = {
@@ -53,10 +57,11 @@ export type SimResult = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult> // 큐 요소마다
   readonly sources: ReadonlyMap<string, SourceResult> // 발생원마다
+  readonly firstDown: string | null // 먼저 무너진 곳(요소 id). 무너진 요소가 없으면 null
 }
 
-// 계산 중의 요소 상태: 결과에 한 건에 걸리는 시간(대기열 없는 값)을 더한 것
-type ElementState = ElementResult & {
+// 계산 중의 요소 상태: 결과의 흐름 값에 한 건에 걸리는 시간(대기열 없는 값)을 더한 것. 문제 신호와 상태는 SimState.statuses 에 따로 둔다
+type ElementState = Omit<ElementResult, 'status' | 'downAt' | 'downRole'> & {
   readonly serviceTime: number
 }
 
@@ -66,6 +71,7 @@ export type SimState = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult>
   readonly sources: ReadonlyMap<string, SourceResult>
+  readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
 }
 
 const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }
@@ -100,7 +106,8 @@ export function createState(architecture: Architecture): SimState {
   const queues = new Map(
     architecture.elements.filter((element) => element.kind === 'queue').map((element) => [element.id, EMPTY_QUEUE] as const),
   )
-  return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements) }
+  const statuses = judgeStatuses(architecture, { elements, queues }, NO_STATUSES, 0)
+  return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), statuses }
 }
 
 // 한 걸음: 스펙 "한 걸음"의 1~5·7 (6 자동 확장은 #19)
@@ -196,7 +203,9 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       (connection) => [connection.id, { mode: topology.modeOf(connection), flow: flows.get(connection.id) ?? 0 }] as const,
     ),
   )
-  return { steps: previous.steps + 1, elements, connections, queues, sources: sourcesOf(architecture, elements) }
+  const steps = previous.steps + 1
+  const statuses = judgeStatuses(architecture, { elements, queues }, previous.statuses, steps * STEP_SECONDS)
+  return { steps, elements, connections, queues, sources: sourcesOf(architecture, elements), statuses }
 }
 
 // 상태에서 화면이 읽을 결과를 꺼낸다
@@ -214,6 +223,7 @@ export function readResult(state: SimState): SimResult {
       utilization: element.utilization,
       failureRate: element.failureRate,
       count: element.count,
+      ...(state.statuses.elements.get(id) ?? OK),
     })
   }
   return {
@@ -222,6 +232,7 @@ export function readResult(state: SimState): SimResult {
     connections: new Map(state.connections),
     queues: new Map(state.queues),
     sources: new Map(state.sources),
+    firstDown: state.statuses.firstDown,
   }
 }
 

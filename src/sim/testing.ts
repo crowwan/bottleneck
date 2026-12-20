@@ -8,6 +8,7 @@ import {
   type Connection,
   type DbSettings,
   type ExternalApiSettings,
+  type QueueSettings,
   type SimElement,
 } from './architecture'
 import { createElement, type ProductId } from './products'
@@ -53,8 +54,10 @@ export function externalApi(id: string, settings: Partial<ExternalApiSettings> =
   return { ...element, settings: { ...element.settings, ...settings } }
 }
 
-export function queue(id: string): SimElement {
-  return createElement('sqs', place(id))
+export function queue(id: string, settings: Partial<QueueSettings> = {}): SimElement {
+  const element = createElement('sqs', place(id))
+  if (element.kind !== 'queue') throw new Error('SQS 는 큐다')
+  return { ...element, settings: { ...element.settings, ...settings } }
 }
 
 export function connect(
