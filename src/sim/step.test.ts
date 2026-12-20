@@ -1,104 +1,36 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import {
-  createConnection,
-  type Architecture,
-  type CacheSettings,
-  type ComputeSettings,
-  type Connection,
-  type DbSettings,
-  type ExternalApiSettings,
-  type SimElement,
-} from './architecture'
+import type { Architecture } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { createElement, type ProductId } from './products'
-import { createState, readResult, step, STEP_SECONDS, type ElementResult, type SimResult, type SimState } from './step'
+import type { ProductId } from './products'
+import { createState, readResult, step, STEP_SECONDS, type SimResult } from './step'
+import {
+  cache,
+  compute,
+  connect,
+  db,
+  elementOf,
+  externalApi,
+  flowOf,
+  HUNDRED,
+  LARGE,
+  loadBalancer,
+  ONE_SECOND,
+  queue,
+  run,
+  source,
+} from './testing'
 
-// 테스트에 쓸 작은 아키텍처를 만드는 도우미. 값은 제품 기본값에서 필요한 것만 바꾼다
-function place(id: string) {
-  return { id, name: id, x: 0, y: 0 }
-}
-
-function source(id: string, requestsPerSecond: number): SimElement {
-  const element = createElement('user', place(id))
-  if (element.kind !== 'source') throw new Error('사용자는 발생원이다')
-  return { ...element, settings: { requestsPerSecond } }
-}
-
-function loadBalancer(id: string, limit: number): SimElement {
-  const element = createElement('alb', place(id))
-  if (element.kind !== 'loadBalancer') throw new Error('ALB 는 로드 밸런서다')
-  return { ...element, settings: { limit } }
-}
-
-function compute(id: string, settings: Partial<ComputeSettings> = {}, product: ProductId = 'eks'): SimElement {
-  const element = createElement(product, place(id))
-  if (element.kind !== 'compute') throw new Error(`${product} 는 컴퓨트다`)
-  return { ...element, settings: { ...element.settings, ...settings } }
-}
-
-function cache(id: string, settings: Partial<CacheSettings> = {}): SimElement {
-  const element = createElement('elasticache', place(id))
-  if (element.kind !== 'cache') throw new Error('ElastiCache 는 캐시다')
-  return { ...element, settings: { ...element.settings, ...settings } }
-}
-
-function db(id: string, settings: Partial<DbSettings> = {}, product: ProductId = 'rdsSmall'): SimElement {
-  const element = createElement(product, place(id))
-  if (element.kind !== 'db') throw new Error(`${product} 는 DB 다`)
-  return { ...element, settings: { ...element.settings, ...settings } }
-}
-
-function externalApi(id: string, settings: Partial<ExternalApiSettings> = {}): SimElement {
-  const element = createElement('externalAi', place(id))
-  if (element.kind !== 'externalApi') throw new Error('외부 AI API 는 외부 API 다')
-  return { ...element, settings: { ...element.settings, ...settings } }
-}
-
-function queue(id: string): SimElement {
-  return createElement('sqs', place(id))
-}
-
-function connect(from: string, to: string, values: Partial<Pick<Connection, 'share' | 'timeout' | 'retries'>> = {}): Connection {
-  return { ...createConnection(`${from}-${to}`, from, to), ...values }
-}
-
-// 처리 한도 초당 100 인 컴퓨트: 1 × 10 ÷ 0.1초
-const HUNDRED = { count: 1, concurrency: 10, workTime: 0.1 }
-
-// 한도가 넉넉한 컴퓨트: 100 × 10 ÷ 0.01초 = 초당 100,000 (호출 시간이 더해져도 충분하다)
-const LARGE = { count: 100, concurrency: 10, workTime: 0.01 }
-
-function run(architecture: Architecture, steps: number, from: SimState = createState(architecture)): SimState {
-  let state = from
-  for (let i = 0; i < steps; i += 1) state = step(architecture, state)
-  return state
-}
-
-function elementOf(result: SimResult, id: string): ElementResult {
-  const found = result.elements.get(id)
-  if (!found) throw new Error(`결과에 ${id} 가 없다`)
-  return found
-}
-
-function flowOf(result: SimResult, connectionId: string): number {
-  const found = result.connections.get(connectionId)
-  if (!found) throw new Error(`결과에 연결 ${connectionId} 가 없다`)
-  return found.flow
-}
-
-// 결과의 모든 수(요소와 연결)
+// 결과의 모든 수(요소·연결·큐·발생원). null 은 빼고 본다
 function numbersIn(result: SimResult): number[] {
   const numbers = [result.time]
-  for (const element of result.elements.values()) {
-    for (const value of Object.values(element)) if (typeof value === 'number') numbers.push(value)
+  const records = [...result.elements.values(), ...result.queues.values(), ...result.sources.values()]
+  for (const record of records) {
+    for (const value of Object.values(record)) if (typeof value === 'number') numbers.push(value)
   }
   for (const connection of result.connections.values()) numbers.push(connection.flow)
   return numbers
 }
-
-// 1초 = 20걸음
-const ONE_SECOND = Math.round(1 / STEP_SECONDS)
 
 describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('걸음은 0.05초이고, 결과의 시각은 걸은 수 × 0.05초다', () => {
@@ -386,7 +318,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     }
   })
 
-  it('연결마다 방식과 흐르는 양을 낸다: 넣기에는 나가는 양 × 비율이 흐르고, 꺼내기는 아직 0 이다', () => {
+  it('연결마다 방식과 흐르는 양을 낸다: 넣기에는 나가는 양 × 비율이, 꺼내기에는 꺼낸 양이 흐른다', () => {
     const architecture: Architecture = {
       elements: [source('s', 1000), compute('api', LARGE), queue('q'), compute('worker', LARGE)],
       connections: [connect('s', 'api'), connect('api', 'q', { share: 0.02 }), connect('q', 'worker')],
@@ -395,7 +327,9 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     expect(result.connections.get('s-api')).toEqual({ mode: 'call', flow: 1000 })
     expect(result.connections.get('api-q')?.mode).toBe('enqueue')
     expect(flowOf(result, 'api-q')).toBeCloseTo(20, 6)
-    expect(result.connections.get('q-worker')).toEqual({ mode: 'dequeue', flow: 0 })
+    // 작업 처리는 한도가 넉넉해 넣은 것을 그 걸음에 모두 꺼낸다
+    expect(result.connections.get('q-worker')?.mode).toBe('dequeue')
+    expect(flowOf(result, 'q-worker')).toBeCloseTo(20, 6)
     expect(elementOf(result, 'q').incoming).toBeCloseTo(20, 6)
   })
 
