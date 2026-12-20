@@ -1,0 +1,70 @@
+import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { formatCount } from '../display/format'
+import { parseTraffic } from './traffic'
+import './Controls.css'
+
+type TrafficControlProps = {
+  name: string // 발생원 이름
+  value: number // 지금 초당 양
+  initialMax: number // 슬라이더의 처음 끝(처음 값의 4배)
+  onChange(value: number): void
+}
+
+// 발생원 하나의 트래픽: 슬라이더(화살표 키 한 번에 10)와 숫자 칸(SPEC-002 "아래 조작 줄").
+// 숫자 칸은 Enter 를 누르거나 칸을 떠날 때 반영한다(치는 중의 1, 12, 120 이 계산에 들어가지 않게).
+// 숫자가 아닌 글자는 칸에 들어가지 않고, 비운 채 떠나면 앞 값으로 돌아간다
+export function TrafficControl({ name, value, initialMax, onChange }: TrafficControlProps) {
+  // 숫자 칸에 더 큰 값을 넣으면 끝이 늘고, 슬라이더를 내려도 줄지 않는다(끄는 중에 끝이 움직이지 않게)
+  const [max, setMax] = useState(initialMax)
+  // 치는 중의 글자. null 이면 지금 값을 보인다
+  const [draft, setDraft] = useState<string | null>(null)
+
+  function commit(): void {
+    if (draft === null) return
+    setDraft(null)
+    const next = parseTraffic(draft)
+    if (next === null || next === value) return
+    setMax((current) => Math.max(current, next))
+    onChange(next)
+  }
+
+  function onType(event: ChangeEvent<HTMLInputElement>): void {
+    const text = event.target.value
+    if (text === '' || /^\d+$/.test(text)) setDraft(text)
+  }
+
+  function onKey(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Enter') commit()
+    if (event.key === 'Escape') setDraft(null)
+  }
+
+  return (
+    <div className="traffic">
+      <span className="traffic-name">{name}</span>
+      <input
+        type="range"
+        className="traffic-slider"
+        aria-label={`${name} 트래픽`}
+        aria-valuetext={`초당 ${formatCount(value)}`}
+        min={0}
+        max={Math.max(max, value)}
+        step={10}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      <label className="traffic-number">
+        <span>초당</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          className="traffic-input"
+          aria-label={`${name} 초당 요청 수`}
+          value={draft ?? String(value)}
+          onChange={onType}
+          onKeyDown={onKey}
+          onBlur={commit}
+        />
+      </label>
+    </div>
+  )
+}

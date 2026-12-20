@@ -190,7 +190,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
       expect(rowsOf(architecture, 1, 'lb')).toContainEqual(['사용률', '1,200%'])
     })
 
-    it('AC-22 오류율은 10% 아래에서 소수 한 자리, 그 위는 정수', () => {
+    it('AC-22 오류율은 위 줄과 같은 표기(10% 아래에서 소수 한 자리, 그 위는 정수)', () => {
       const small: Architecture = {
         elements: [source('user', 1000), loadBalancer('lb', 995)],
         connections: [connect('user', 'lb')],

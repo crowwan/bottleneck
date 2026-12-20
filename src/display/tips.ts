@@ -7,7 +7,8 @@ import type { Architecture, SimElement } from '../sim/architecture'
 import { PRODUCTS } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatDuration, formatPercent, formatWait } from './format'
-import { formatAmount, formatErrorRate, formatUsage, formatWhole } from './tipFormat'
+import { formatErrorRate } from '../summary/summarize'
+import { formatAmount, formatUsage, formatWhole } from './tipFormat'
 
 export type TipRow = readonly [string, string]
 

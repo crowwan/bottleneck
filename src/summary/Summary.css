@@ -1,0 +1,27 @@
+/* 위 줄 오른쪽의 요약: 이름(보조 글자) + 값(굵게). 값은 같은 폭 숫자라 자리 수가 바뀌어도 흔들리지 않는다 */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-gutter);
+  row-gap: var(--space-stack-tight);
+  margin-left: auto;
+}
+
+.summary-item {
+  margin: 0;
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.summary-value {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 먼저 무너진 곳이 있으면 빨간 글자(흰 면 위 4.5:1). 색만으로 알리지 않는다: "없음" 대신 요소 이름이 보인다 */
+.summary-value[data-down='true'] {
+  color: var(--color-down-ink);
+}

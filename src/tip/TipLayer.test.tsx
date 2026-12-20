@@ -3,13 +3,14 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from '../App'
-import type { Architecture } from '../sim/architecture'
-import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility, type ManualFrames } from '../test/frames'
 
-function renderApp(architecture: Architecture = baselineAt(500), speed = 1): ManualFrames {
+// 앱(기준 예시)을 넣어 주는 프레임으로 연다. 초당 양은 조작 줄의 슬라이더로, 빠르기는 빠르기 단추로 고른다
+function renderApp(requestsPerSecond = 500, speed: '1배' | '16배' = '1배'): ManualFrames {
   const frames = manualFrames()
-  render(<App architecture={architecture} frames={frames} visibility={manualVisibility()} speed={speed} />)
+  render(<App frames={frames} visibility={manualVisibility()} />)
+  fireEvent.change(screen.getByRole('slider', { name: '사용자 트래픽' }), { target: { value: String(requestsPerSecond) } })
+  fireEvent.click(screen.getByRole('radio', { name: speed }))
   act(() => frames.advance(0))
   return frames
 }
@@ -111,7 +112,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
   })
 
   it('AC-22 떠 있는 동안 계산이 걸으면 값이 바뀐다', () => {
-    const frames = renderApp(baselineAt(1000))
+    const frames = renderApp(1000)
     hover('큐')
     runFor(frames, 5, 1)
     const piled = valueOf('쌓임')
@@ -123,7 +124,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
   })
 
   it('AC-23 따라 무너진 요소에는 상태 배지와 "원인" 줄에 원인 요소의 이름이 보인다(초당 1,500 · 60초의 API 서버)', () => {
-    const frames = renderApp(baselineAt(1500), 16)
+    const frames = renderApp(1500, '16배')
     runFor(frames, 60, 16)
 
     hover('API 서버')

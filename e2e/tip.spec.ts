@@ -29,6 +29,11 @@ async function boxOf(locator: Locator): Promise<Box> {
   return box
 }
 
+// 뜬 것의 자리는 정수 px 로 반올림해 놓는다(흐릿하지 않게). 포인터·블록 자리는 소수일 수 있어 1px 까지 본다
+function expectNear(actual: number, expected: number): void {
+  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1)
+}
+
 function centerOf(box: Box): Point {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
@@ -76,14 +81,14 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await expect(tipOf(page)).toContainText('발생원 · 사용자')
     await expect(blockNamed(page, '사용자')).toHaveAttribute('aria-describedby', /.+/)
     let tip = await boxOf(tipOf(page))
-    expect(tip.x).toBeCloseTo(user.x + GAP, 0)
-    expect(tip.y).toBeCloseTo(user.y + GAP, 0)
+    expectNear(tip.x, user.x + GAP)
+    expectNear(tip.y, user.y + GAP)
 
     await page.mouse.move(user.x + 20, user.y - 10)
     await expect(async () => {
       tip = await boxOf(tipOf(page))
-      expect(tip.x).toBeCloseTo(user.x + 20 + GAP, 0)
-      expect(tip.y).toBeCloseTo(user.y - 10 + GAP, 0)
+      expectNear(tip.x, user.x + 20 + GAP)
+      expectNear(tip.y, user.y - 10 + GAP)
     }).toPass()
 
     const floor = await emptyFloorPoint(page)
@@ -100,15 +105,15 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     const corner = { x: viewport.width - 80, y: canvas.y + canvas.height - 60 }
     await drag(page, await emptyFloorPoint(page), { x: corner.x - ai.x, y: corner.y - ai.y })
     await expect(async () => {
-      expect(centerOf(await boxOf(blockNamed(page, '외부 AI API'))).x).toBeCloseTo(corner.x, 0)
+      expectNear(centerOf(await boxOf(blockNamed(page, '외부 AI API'))).x, corner.x)
     }).toPass()
 
     await page.mouse.move(corner.x, corner.y)
 
     await expect(tipOf(page)).toContainText('외부 API · 외부 AI API')
     const tip = await boxOf(tipOf(page))
-    expect(tip.x + tip.width).toBeCloseTo(corner.x - GAP, 0)
-    expect(tip.y + tip.height).toBeCloseTo(corner.y - GAP, 0)
+    expectNear(tip.x + tip.width, corner.x - GAP)
+    expectNear(tip.y + tip.height, corner.y - GAP)
     await expectInsideViewport(page)
   })
 
@@ -140,6 +145,32 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     }
   })
 
+  test('AC-22 떠 있는 동안 값이 바뀐다(포인터를 둔 채 숫자 칸으로 트래픽을 올린다)', async ({ page }) => {
+    const queue = centerOf(await boxOf(blockNamed(page, '큐')))
+    await page.mouse.move(queue.x, queue.y)
+    const incoming = tipOf(page).getByRole('definition').first()
+    await expect(incoming).toHaveText('초당 10')
+
+    // 숫자 칸은 포인터를 옮기지 않고 키보드로 채운다(포인터는 큐 위에 그대로)
+    await page.getByRole('textbox', { name: '사용자 초당 요청 수' }).fill('1000')
+    await page.keyboard.press('Enter')
+
+    await expect(incoming).toHaveText('초당 20')
+    await expect(tipOf(page)).toContainText('큐 · SQS')
+  })
+
+  test('AC-23 따라 무너진 요소에는 "원인" 줄에 원인 요소의 이름이 보인다(초당 1,500 의 API 서버)', async ({ page }) => {
+    await page.getByRole('textbox', { name: '사용자 초당 요청 수' }).fill('1500')
+    await page.keyboard.press('Enter')
+    await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/^API 서버, 따라 무너짐,/)
+
+    const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
+    await page.mouse.move(api.x, api.y)
+
+    await expect(tipOf(page).getByRole('term').last()).toHaveText('원인')
+    await expect(tipOf(page).getByRole('definition').last()).toHaveText('DB')
+  })
+
   test('AC-24 키보드로 요소에 포커스를 주면 블록 옆에 뜨고, Esc 로 닫히고, 나갔다 돌아오면 다시 뜬다', async ({ page }) => {
     await blockNamed(page, '사용자').focus()
     await page.keyboard.press('Tab')
@@ -148,8 +179,8 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await expect(tipOf(page)).toContainText('로드 밸런서 · ALB')
     const alb = await boxOf(blockNamed(page, 'ALB'))
     const tip = await boxOf(tipOf(page))
-    expect(tip.x).toBeCloseTo(alb.x + alb.width + GAP, 0)
-    expect(tip.y).toBeCloseTo(alb.y + GAP, 0)
+    expectNear(tip.x, alb.x + alb.width + GAP)
+    expectNear(tip.y, alb.y + GAP)
     await expect(tipOf(page)).toHaveCount(1)
 
     await page.keyboard.press('Escape')
