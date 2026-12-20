@@ -8,16 +8,20 @@ import {
   type FitViewOptions,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { useMemo } from 'react'
+import { useId, useMemo, type ReactNode } from 'react'
 import type { Architecture } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
-import { createBlockStore } from './blockStore'
+import { createBlockStore, type BlockStore } from './blockStore'
 import { ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
 import { ElementNode } from './ElementNode'
 import { architectureToFlow } from './toFlow'
+import { TipContext, type TipLink } from '../tip/TipContext'
+import { TipLayer } from '../tip/TipLayer'
+import { createTipController } from '../tip/tipController'
+import { createTipStore } from '../tip/tipStore'
 import './Canvas.css'
 
 const NODE_TYPES = { element: ElementNode }
@@ -46,7 +50,7 @@ const ARIA_LABELS: Partial<AriaLabelConfig> = {
 type CanvasProps = {
   architecture: Architecture
   loop: SimLoop
-  // 흐르는 점의 프레임과 동작 줄이기. 테스트가 넣는다. 없으면 브라우저 것
+  // 흐르는 점의 프레임·동작 줄이기. 기본은 브라우저(테스트는 손으로 넘긴다)
   dotSources?: DotSources
 }
 
@@ -56,11 +60,16 @@ type CanvasProps = {
 export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
   const { nodes, edges } = useMemo(() => architectureToFlow(architecture), [architecture])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
+  // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
+  const tips = useMemo(() => createTipController(), [])
+  const tipValues = useMemo(() => createTipStore(loop, blocks), [loop, blocks])
+  const tipId = useId()
+  const tipLink = useMemo(() => ({ tips, tipId }), [tips, tipId])
   const dots = useDotDriver(loop, dotSources)
 
   return (
     <section className="canvas" aria-label="캔버스">
-      <BlockContext value={blocks}>
+      <ElementContexts blocks={blocks} tipLink={tipLink}>
         <DotContext value={dots}>
         <ReactFlowProvider>
           <ConnectionArrow />
@@ -82,6 +91,7 @@ export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
             fitView
             fitViewOptions={FIT_VIEW}
             ariaLabelConfig={ARIA_LABELS}
+            onMoveStart={tips.viewportMoved}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
             <Panel position="bottom-left">
@@ -90,7 +100,8 @@ export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
           </ReactFlow>
         </ReactFlowProvider>
         </DotContext>
-      </BlockContext>
+      </ElementContexts>
+      <TipLayer tips={tips} store={tipValues} id={tipId} />
     </section>
   )
 }
@@ -101,5 +112,14 @@ function FitViewButton() {
     <button type="button" className="canvas-button" onClick={() => void fitView(FIT_VIEW)}>
       전체 보기
     </button>
+  )
+}
+
+// 요소 모양(ElementNode)이 읽는 문맥 둘: 블록 값과 올리면 뜨는 정보
+function ElementContexts({ blocks, tipLink, children }: { blocks: BlockStore; tipLink: TipLink; children: ReactNode }) {
+  return (
+    <BlockContext value={blocks}>
+      <TipContext value={tipLink}>{children}</TipContext>
+    </BlockContext>
   )
 }

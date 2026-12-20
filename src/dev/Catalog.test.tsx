@@ -87,10 +87,21 @@ describe('디자인 카탈로그', () => {
     }
   })
 
-  it('올리면 뜨는 정보를 세 가지 보인다', () => {
+  it('SPEC-002 AC-22·23 올리면 뜨는 정보를 종류 일곱 개 모두 계산 결과의 값 목록으로 보이고, 따라 무너진 것에는 원인이 있다', () => {
     render(<Catalog />)
+    const tips = within(screen.getByRole('region', { name: '올리면 뜨는 정보' })).getAllByRole('tooltip')
 
-    expect(within(screen.getByRole('region', { name: '올리면 뜨는 정보' })).getAllByRole('tooltip')).toHaveLength(3)
+    // 한 줄("종류 · 제품 · 설정")이 종류마다 하나 이상
+    for (const kind of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']) {
+      expect(tips.some((tip) => within(tip).queryByText(new RegExp(`^${kind} · `)) !== null)).toBe(true)
+    }
+    const apiServer = tips.find((tip) => within(tip).queryByText('API 서버') !== null)
+    expect(apiServer).toBeDefined()
+    if (apiServer) {
+      expect(within(apiServer).getByText('따라 무너짐')).toBeInTheDocument()
+      expect(within(apiServer).getAllByRole('term').at(-1)).toHaveTextContent('원인')
+      expect(within(apiServer).getAllByRole('definition').at(-1)).toHaveTextContent('DB')
+    }
   })
 
   it('SPEC-002 위 줄 요약(먼저 무너진 곳 없음·있음)과 조작 줄(트래픽, 멈춤/이어 가기, 처음부터, 빠르기)을 보인다', () => {

@@ -1,9 +1,10 @@
-import { useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
 import { DotSample } from '../dots/ConnectionDots'
 import { TimeControls } from '../controls/TimeControls'
 import { TrafficControl } from '../controls/TrafficControl'
 import { blocksOf } from '../display/blocks'
+import { tipOf, withBlockState, type Tip } from '../display/tips'
 import { ElementBlock, type ElementBlockProps } from '../element/ElementBlock'
 import { ElementTip } from '../element/ElementTip'
 import { KindIcon } from '../element/KindIcon'
@@ -81,6 +82,24 @@ const BASELINE_ROWS: ReadonlyArray<readonly [string, ElementBlockProps[]]> = [
   ['초당 1,000 · 60초: DB 아슬아슬, 큐 쌓이는 중, 작업 처리 밀림', blocksAfter(baselineAt(1000), 60)],
   ['초당 1,500 · 60초: DB 먼저 무너짐, API 서버 따라 무너짐', blocksAfter(baselineAt(1500), 60)],
   ['초당 1,000 · 200초: 작업 처리 먼저 무너짐, 큐 따라 무너짐', blocksAfter(baselineAt(1000), 200)],
+]
+
+// 아키텍처를 seconds 초 돌린 뒤 요소마다 올리면 뜨는 정보의 내용(src/display/tips.ts)
+function tipsAfter(architecture: Architecture, seconds: number): Tip[] {
+  const result = readResult(run(architecture, seconds * ONE_SECOND))
+  const blocks = blocksOf(architecture, result)
+  return architecture.elements.flatMap((element) => {
+    const text = tipOf(architecture, result, element.id)
+    const block = blocks.get(element.id)
+    return text && block ? [withBlockState(text, block)] : []
+  })
+}
+
+// 올리면 뜨는 정보: 종류 일곱 개(작업 처리는 컴퓨트 둘째). 무너진 것·따라 무너진 것(원인 줄)·쌓이는 큐가 나오는 초당 1,500 과,
+// 큐가 따라 무너진(원인 작업 처리) 초당 1,000 · 200초
+const TIP_ROWS: ReadonlyArray<readonly [string, Tip[]]> = [
+  ['기준 예시 초당 1,500 · 60초', tipsAfter(baselineAt(1500), 60)],
+  ['기준 예시 초당 1,000 · 200초: 큐가 작업 처리를 따라 무너짐', tipsAfter(baselineAt(1000), 200).filter((tip) => tip.name === '큐')],
 ]
 
 // 기준 예시에 없는 경계를 작은 아키텍처로 만든 것
@@ -268,46 +287,20 @@ export function Catalog() {
       </Section>
 
       <Section title="올리면 뜨는 정보">
-        <div className="catalog-floor catalog-tips">
-          <ElementTip
-            name="DB"
-            state="down"
-            badge="먼저 무너짐"
-            description="DB · RDS · 작게"
-            rows={[
-              ['들어오는 양', '초당 1,120'],
-              ['처리 한도', '초당 800'],
-              ['사용률', '140%'],
-              ['쌓임', '312건'],
-              ['응답 시간', '0.45초'],
-            ]}
-          />
-          <ElementTip
-            name="큐"
-            state="warn"
-            badge="쌓이는 중"
-            description="큐 · SQS"
-            rows={[
-              ['들어오는 양', '초당 20'],
-              ['꺼내 가는 양', '초당 15'],
-              ['쌓임', '124건'],
-              ['대기 시간', '8.3초'],
-              ['기다려도 되는 시간', '60초'],
-            ]}
-          />
-          <ElementTip
-            name="API 서버"
-            state="follow"
-            description="컴퓨트 · EKS · 파드 16"
-            rows={[
-              ['들어오는 양', '초당 1,500'],
-              ['처리 한도', '초당 1,333'],
-              ['사용률', '113%'],
-              ['타임아웃', '초당 167'],
-              ['원인', 'DB'],
-            ]}
-          />
-        </div>
+        <p className="catalog-note">
+          계산 결과를 <code>src/display/tips.ts</code> 가 내용으로 바꾼 것(종류마다 "값 목록" 표의 줄). 앱에서는 요소에 포인터를 올리거나
+          누르거나 포커스를 주면 뜬다.
+        </p>
+        {TIP_ROWS.map(([caption, tips]) => (
+          <Fragment key={caption}>
+            <p className="catalog-caption">{caption}</p>
+            <div className="catalog-floor catalog-tips">
+              {tips.map((tip) => (
+                <ElementTip key={tip.name} {...tip} />
+              ))}
+            </div>
+          </Fragment>
+        ))}
       </Section>
 
       <Section title="위 줄과 조작 줄">
