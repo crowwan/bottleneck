@@ -1,5 +1,7 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
+import { TimeControls } from '../controls/TimeControls'
+import { TrafficControl } from '../controls/TrafficControl'
 import { blocksOf } from '../display/blocks'
 import { ElementBlock, type ElementBlockProps } from '../element/ElementBlock'
 import { ElementTip } from '../element/ElementTip'
@@ -10,6 +12,7 @@ import { KINDS } from '../sim/architecture'
 import { readResult, type SimState } from '../sim/step'
 import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { StatusBadge } from '../element/StatusBadge'
+import { SummaryView } from '../summary/Summary'
 import { baselineAt } from '../test/architectures'
 import './Catalog.css'
 
@@ -293,6 +296,19 @@ export function Catalog() {
         </div>
       </Section>
 
+      <Section title="위 줄과 조작 줄">
+        <p className="catalog-caption">위 줄의 요약: 먼저 무너진 곳 없음 / 있음(빨간 글자)</p>
+        <div className="catalog-floor catalog-controls">
+          <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} />
+        </div>
+        <div className="catalog-floor catalog-controls">
+          <SummaryView responseTime="3.0초" errorRate="11%" firstDown="DB" />
+        </div>
+        <p className="catalog-caption">아래 조작 줄: 트래픽(슬라이더 + 숫자 칸), 멈춤/이어 가기, 처음부터, 빠르기. 눌러 볼 수 있다</p>
+        <ControlsSample />
+        <ControlsSample paused />
+      </Section>
+
       <Section title="연결 선">
         <ConnectionArrow />
         <div className="catalog-floor catalog-edges">
@@ -322,5 +338,18 @@ function BlockRow({ caption, blocks }: { caption: string; blocks: readonly Eleme
         ))}
       </div>
     </>
+  )
+}
+
+// 조작 줄 견본. 값은 카탈로그 안에서만 바뀐다(계산은 돌지 않는다)
+function ControlsSample({ paused = false }: { paused?: boolean }) {
+  const [traffic, setTraffic] = useState(paused ? 1500 : 500)
+  const [running, setRunning] = useState(!paused)
+  const [speed, setSpeed] = useState(paused ? 16 : 1)
+  return (
+    <div className="catalog-floor catalog-controls">
+      <TrafficControl name={paused ? '멈춘 견본' : '사용자'} value={traffic} initialMax={2000} onChange={setTraffic} />
+      <TimeControls running={running} onRunningChange={setRunning} onReset={() => undefined} speed={speed} onSpeedChange={setSpeed} />
+    </div>
   )
 }

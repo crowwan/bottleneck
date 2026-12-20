@@ -1,5 +1,5 @@
 // 계산 고리를 화면에 붙이는 훅. 고리는 화면에 있는 동안 한 번 만들고, 아키텍처·빠르기·멈춤은 바뀔 때 고리에 넘긴다.
-// #26 이 조작 줄(멈춤/이어 가기, 처음부터, 빠르기, 트래픽)을 이 자리(running·speed·architecture, loop.reset)에 붙인다
+// 조작 줄(멈춤/이어 가기, 처음부터, 빠르기, 트래픽)은 이 자리(running·speed·architecture, loop.reset)에 붙는다(src/App.tsx)
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Architecture } from '../sim/architecture'
 import type { SimResult } from '../sim/step'
@@ -46,7 +46,7 @@ export function useSimLoop(
 }
 
 // 고리의 결과에서 고른 값. 걸음이 있었던 프레임마다 고르되, 고른 값이 그대로면(Object.is) 다시 그리지 않는다.
-// 위 줄의 요약(#26)도 이것으로 읽는다
+// 위 줄의 요약(src/summary/Summary.tsx)도 이것으로 읽는다
 export function useSimValue<T>(loop: SimLoop, select: (result: SimResult) => T): T {
   return useSyncExternalStore(loop.subscribe, () => select(loop.getResult()))
 }
