@@ -1,9 +1,9 @@
 ---
 id: SPEC-002
 title: 흐름 보기 — 예시가 움직이는 화면
-status: approved
+status: in-progress
 milestone: v0.1
-issue:
+issue: "#23"
 prototype: https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv
 updated: 2026-12-20
 ---
@@ -189,3 +189,4 @@ SPEC-001 을 구현하면서 계산 결과의 모양이 바뀌면 이 스펙도 
 |---|---|
 | 2026-12-18 | 초안 |
 | 2026-12-20 | 승인 |
+| 2026-12-20 | 이슈 분해(#23, 하위 #24~#29) |

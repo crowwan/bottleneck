@@ -19,7 +19,7 @@
 - 마일스톤: v0.1
 - 진행 중 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, 승인 2026-12-20, 상위 이슈 #14, 하위 #15~#21 — #15 값 → #16 검사·#17 요소 하나 → #18 연결 → #19 자동 확장·#20 문제 신호 → #21 전체 확인)
   - #15: 값의 타입·연결 방식·제품 표·저장 형식(`src/sim`). 검사와 한 걸음 계산은 아직 없다
-- 다음 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 이슈 분해 전)
+- 다음 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 상위 이슈 #23, 하위 #24~#29 — #24 캔버스(#16 뒤에 시작) → #25 계산 고리(#21 뒤) → #26 위 줄·조작 줄, #27 흐르는 점, #28 올리면 뜨는 정보 → #29 마무리)
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
 - 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다
