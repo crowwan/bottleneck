@@ -88,19 +88,22 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
       elements: [source('s', 1000), compute('api', LARGE)],
       connections: [connect('s', 'api')],
     }
-    const result = readResult(run(withQueue, ONE_SECOND * 5))
-    const alone = elementOf(readResult(run(withoutQueue, ONE_SECOND * 5)), 'api')
+    // 첫 걸음부터 큐가 쌓인 뒤까지, 넣는 요소의 값은 큐가 없을 때와 같다
+    for (const steps of [1, ONE_SECOND * 5]) {
+      const result = readResult(run(withQueue, steps))
+      const alone = elementOf(readResult(run(withoutQueue, steps)), 'api')
+      const api = elementOf(result, 'api')
+      expect(api.capacity).toBeCloseTo(alone.capacity ?? 0, 10)
+      expect(api.responseTime).toBeCloseTo(alone.responseTime, 10)
+      // 넣기는 실패를 돌려보내지 않고, 재시도 배수도 붙지 않는다
+      expect(api.failureRate).toBe(0)
+      expect(sourceOf(result, 's').errorRate).toBe(0)
+      expect(flowOf(result, 'api-q')).toBeCloseTo(500, 6)
+    }
 
-    expect(queueOf(result, 'q').stored).toBeGreaterThan(2000)
-    expect(elementOf(result, 'worker').failureRate).toBe(1)
-
-    const api = elementOf(result, 'api')
-    expect(api.capacity).toBeCloseTo(alone.capacity ?? 0, 10)
-    expect(api.responseTime).toBeCloseTo(alone.responseTime, 10)
-    // 넣기는 실패를 돌려보내지 않고, 재시도 배수도 붙지 않는다
-    expect(api.failureRate).toBe(0)
-    expect(sourceOf(result, 's').errorRate).toBe(0)
-    expect(flowOf(result, 'api-q')).toBeCloseTo(500, 6)
+    const piled = readResult(run(withQueue, ONE_SECOND * 5))
+    expect(queueOf(piled, 'q').stored).toBeGreaterThan(2000)
+    expect(elementOf(piled, 'worker').failureRate).toBe(1)
   })
 
   it('AC-20 꺼내기: 꺼내는 요소는 남는 처리 한도만큼만 꺼내고 나머지는 큐에 남는다', () => {
