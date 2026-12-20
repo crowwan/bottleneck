@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Catalog } from './Catalog'
 
 describe('디자인 카탈로그', () => {
-  it('토큰, 종류 그림, 요소 블록, 배지, 올리면 뜨는 정보를 묶음마다 보인다', () => {
+  it('토큰, 종류 그림, 요소 블록, 배지, 올리면 뜨는 정보, 연결 선을 묶음마다 보인다', () => {
     render(<Catalog />)
 
     expect(screen.getByRole('heading', { level: 1, name: '디자인 카탈로그' })).toBeInTheDocument()
@@ -14,6 +14,7 @@ describe('디자인 카탈로그', () => {
       '요소 블록',
       '상태 배지',
       '올리면 뜨는 정보',
+      '연결 선',
     ])
   })
 
@@ -64,5 +65,18 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
 
     expect(within(screen.getByRole('region', { name: '올리면 뜨는 정보' })).getAllByRole('tooltip')).toHaveLength(3)
+  })
+
+  it('연결 선 견본을 방식마다(호출은 실선, 넣기·꺼내기는 점선) 화살촉과 함께 보인다', () => {
+    render(<Catalog />)
+    const lines = screen.getByRole('region', { name: '연결 선' })
+
+    for (const caption of ['호출', '넣기·꺼내기']) {
+      expect(within(lines).getByText(caption)).toBeInTheDocument()
+    }
+    // 선은 역할·글자가 없는 그림이라 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+    const samples = within(lines).getAllByTestId('connection')
+    expect(samples.map((line) => line.dataset.mode)).toEqual(['call', 'enqueue'])
+    for (const line of samples) expect(line).toHaveAttribute('marker-end', 'url(#connection-arrow)')
   })
 })

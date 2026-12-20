@@ -1,0 +1,23 @@
+/* 연결 선: 호출은 실선, 넣기·꺼내기는 점선. 끝의 화살촉도 같은 색.
+ * React Flow 의 변수(--xy-edge-stroke) 대신 직접 준다. 캔버스 밖(디자인 카탈로그)의 견본도 같은 모양이 되게 */
+.connection-line {
+  fill: none;
+  stroke: var(--color-edge);
+  stroke-width: var(--edge-w);
+}
+
+.connection-line:is([data-mode='enqueue'], [data-mode='dequeue']) {
+  stroke-dasharray: var(--edge-dash);
+}
+
+.connection-arrow {
+  fill: var(--color-edge);
+}
+
+/* 화살촉 모양만 담는 그림. 자리를 차지하지 않는다 */
+.connection-arrow-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
