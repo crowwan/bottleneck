@@ -135,17 +135,23 @@ export function createDotDriver({ loop, frames, motion, travelMs, stop }: DotDri
     previousFrame = null
   }
 
+  // 동작 줄이기는 바뀐 알림(change)과 걸음 알림 때 둘 다 본다.
+  // 헤드리스 chromium 의 매체 흉내(emulateMedia)에서는 화면이 만든 MediaQueryList 에 change 가 오지 않는 일이 있었다(#27)
   function onBeat(): void {
     beat = true
-    schedule()
+    if (motion.reduced()) stopMoving()
+    else schedule()
   }
 
   function onMotion(): void {
-    if (motion.reduced()) {
-      cancel()
-      for (const attachment of attachments.values()) clear(attachment)
-    } else {
-      schedule()
+    if (motion.reduced()) stopMoving()
+    else schedule()
+  }
+
+  function stopMoving(): void {
+    cancel()
+    for (const attachment of attachments.values()) {
+      if (attachment.track !== EMPTY_TRACK || attachment.group.firstChild) clear(attachment)
     }
   }
 

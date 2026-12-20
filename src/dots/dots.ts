@@ -5,7 +5,7 @@ import type { ConnectionMode } from '../sim/architecture'
 import type { Status } from '../sim/status'
 
 // 연결 하나에 한꺼번에 있는 점의 끝. 이보다 많이 흘러도 점은 늘지 않는다.
-// 요소 30개 아키텍처의 연결 29개가 모두 끝에 닿아도 348개라, 잰 300개(ADR 002)와 같은 크기다
+// 요소 30개 아키텍처의 연결 29개가 모두 끝에 닿아도 348개라, 잰 319개(ADR 002)와 같은 크기다
 export const MAX_DOTS_PER_CONNECTION = 12
 
 // 흐르는 양의 제곱근에 곱하는 수. 초당 500 → 4개, 2,000 → 7개, 5,184 부터 상한 12개

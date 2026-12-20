@@ -38,6 +38,8 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--color-down-soft', '--color-block'],
   // 연결 선과 화살촉: 바닥 위
   ['--color-edge', '--color-canvas'],
+  // 흐르는 점(채운 점과 빈 고리의 테두리): 바닥 위. 평소는 먹(무너진 요소로 가는 빨강은 위 테두리 쌍과 같다)
+  ['--color-ink', '--color-canvas'],
   // 포커스 링: 블록 둘레 바깥(바닥)과 블록
   ['--color-ring', '--color-canvas'],
   ['--color-ring', '--color-block'],
@@ -77,6 +79,10 @@ describe('디자인 토큰', () => {
   it('상태 테두리는 평소 < 아슬아슬·따라 무너짐 < 원인 순서로 굵어진다', () => {
     expect(pixels('--border-w-thin')).toBeLessThan(pixels('--border-w-warn'))
     expect(pixels('--border-w-warn')).toBeLessThan(pixels('--border-w-down'))
+  })
+
+  it('SPEC-002 AC-11 무너진 요소로 가는 점(--dot-r-hot)은 평소 점(--dot-r)보다 크다', () => {
+    expect(pixels('--dot-r')).toBeLessThan(pixels('--dot-r-hot'))
   })
 
   it('조작 줄의 단추·슬라이더 높이(--control-h)는 손가락 하나(--touch-min, 44px) 이상이다', () => {

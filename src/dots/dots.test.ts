@@ -98,6 +98,11 @@ describe('SPEC-002 흐르는 점 — 점의 자리', () => {
     expect(track.progress.every((p) => p >= 0 && p < 1)).toBe(true)
   })
 
+  it('AC-10 상한보다 큰 점의 수를 넣어도 연결 위의 점은 상한까지다', () => {
+    const track = advanceMany(EMPTY_TRACK, 50, 1 / 64, 64)
+    expect(track.progress).toHaveLength(MAX_DOTS_PER_CONNECTION)
+  })
+
   it('AC-10 나아가지 않으면(몫 0) 점이 그대로다', () => {
     const track = advanceMany(EMPTY_TRACK, 3, 0.1, 5)
     expect(advanceTrack(track, 3, 0)).toEqual(track)

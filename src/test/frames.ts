@@ -59,7 +59,11 @@ export function manualVisibility(): ManualVisibility {
   }
 }
 
-export type ManualMotion = MotionPreference & { set(reduced: boolean): void }
+export type ManualMotion = MotionPreference & {
+  set(reduced: boolean): void
+  // 바뀐 알림 없이 값만 바꾼다(브라우저가 change 를 보내지 않는 경우)
+  setQuietly(reduced: boolean): void
+}
 
 // 테스트가 켜고 끄는 동작 줄이기(prefers-reduced-motion)
 export function manualMotion(reduced = false): ManualMotion {
@@ -74,6 +78,9 @@ export function manualMotion(reduced = false): ManualMotion {
     set(next) {
       value = next
       for (const listener of listeners) listener()
+    },
+    setQuietly(next) {
+      value = next
     },
   }
 }

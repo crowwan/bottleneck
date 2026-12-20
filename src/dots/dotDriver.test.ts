@@ -170,6 +170,17 @@ describe('SPEC-002 흐르는 점 — 그리기', () => {
     expect(view.dots('c1').length).toBeGreaterThan(0)
   })
 
+  it('AC-12 동작 줄이기가 바뀐 알림이 오지 않아도 다음 걸음에서 보고 점을 지운다', () => {
+    const view = setup(baselineAt(500))
+    view.run(1000)
+    expect(view.dots('c1').length).toBeGreaterThan(0)
+
+    // 브라우저가 change 를 늦게 보내거나 보내지 않는 경우(알림 없이 값만 바뀜)
+    view.motion.setQuietly(true)
+    view.run(200)
+    expect(view.dots('c1')).toHaveLength(0)
+  })
+
   it('AC-16 계산을 멈추면 점도 멈추고 프레임을 요청하지 않으며, 이어 가면 멈춘 데서 이어 간다', () => {
     const view = setup(baselineAt(500))
     view.run(1000)
@@ -189,5 +200,20 @@ describe('SPEC-002 흐르는 점 — 그리기', () => {
     const travelled = Math.min(...ahead) - behind
     expect(travelled).toBeGreaterThan(0)
     expect(travelled).toBeLessThanOrEqual(((LINE.x2 - STOP) * FRAME_MS * 6) / 900)
+  })
+
+  it('빠르기를 16배로 해도 점은 실제 시간으로 같은 빠르기로 지난다(점의 수만 흐르는 양을 나른다)', () => {
+    function travelledIn(speed: number): number {
+      const view = setup(baselineAt(500), { speed })
+      view.run(1000)
+      const before = view.dots('c1').map((circle) => Number(circle.getAttribute('cx')))
+      view.run(FRAME_MS)
+      const after = view.dots('c1').map((circle) => Number(circle.getAttribute('cx')))
+      // 가장 뒤의 점이 한 프레임 동안 간 거리
+      const behind = Math.min(...before)
+      return Math.min(...after.filter((x) => x > behind)) - behind
+    }
+
+    expect(travelledIn(16)).toBeCloseTo(travelledIn(1), 1)
   })
 })
