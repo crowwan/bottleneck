@@ -36,11 +36,23 @@ describe('요소 블록', () => {
 
   it('포커스를 받는다', () => {
     render(<ElementBlock kind="queue" name="큐" state="ok" usage={0.1} primary="쌓임 0" />)
-    const block = screen.getByRole('group', { name: '큐, 괜찮음, 사용률 10%' })
+    const block = screen.getByRole('group', { name: '큐, 괜찮음, 쌓임 0' })
 
     block.focus()
 
     expect(block).toHaveFocus()
+  })
+
+  it('큐는 이름에 사용률 대신 큰 숫자(쌓임 N)가 들어간다(큐의 막대는 대기 시간이라 사용률이 아니다)', () => {
+    render(<ElementBlock kind="queue" name="큐" state="warn" badge="쌓이는 중" usage={0.33} primary="쌓임 300" secondary="대기 20초" />)
+
+    expect(screen.getByRole('group', { name: '큐, 쌓이는 중, 쌓임 300' })).toBeInTheDocument()
+  })
+
+  it('처리 한도가 없으면(사용률 없음) 이름에 "사용률 없음"이 들어간다', () => {
+    render(<ElementBlock kind="compute" name="API 서버" state="ok" usage={null} primary="—" secondary="응답 0ms" />)
+
+    expect(screen.getByRole('group', { name: 'API 서버, 괜찮음, 사용률 없음' })).toBeInTheDocument()
   })
 
   it('숫자 둘을 블록 안에 보인다', () => {
@@ -69,6 +81,18 @@ describe('요소 블록', () => {
       render(<ElementBlock kind="db" name="DB" state="down" usage={1.4} primary="140%" />)
 
       expect(screen.getByTestId('gauge-fill')).toHaveStyle({ width: '100%' })
+    })
+
+    it('사용률이 없으면 막대는 빈 채다', () => {
+      render(<ElementBlock kind="db" name="DB" state="ok" usage={null} primary="—" />)
+
+      expect(screen.getByTestId('gauge-fill')).toHaveStyle({ width: '0%' })
+    })
+
+    it('사용률이 없으면 칸은 모두 빈 채다', () => {
+      render(<ElementBlock kind="compute" name="API 서버" state="ok" usage={null} cells={4} primary="—" />)
+
+      expect(screen.getAllByTestId('gauge-cell').filter((cell) => cell.dataset.on === 'true')).toHaveLength(0)
     })
 
     it('개수가 있으면 개수만큼의 칸이 되고 사용률만큼 칸이 찬다', () => {

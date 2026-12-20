@@ -1,27 +1,22 @@
 // 아키텍처 → React Flow 의 요소·연결. 아키텍처 데이터가 기준이고 React Flow 는 그것을 그리는 쪽이다(ADR 001)
 // 요소·연결을 옮기거나 잇거나 고르거나 지울 수 없게 하나하나에 적어 둔다(SPEC-002 "캔버스", 놓기·잇기는 SPEC-003)
 import type { Edge, Node } from '@xyflow/react'
-import type { ElementBlockProps } from '../element/ElementBlock'
 import { connectionMode, type Architecture, type ConnectionMode, type SimElement } from '../sim/architecture'
 
-export type ElementNodeData = { block: ElementBlockProps }
+// 요소에는 블록 값을 싣지 않는다. 값은 요소 모양(ElementNode)이 자기 id 로 저장소에서 읽는다(blockStore.ts).
+// 그래서 nodes 는 아키텍처가 바뀔 때만 새로 만들어지고, 걸음마다 React Flow 가 요소 전부를 다시 맞추지 않는다
+export type ElementNodeData = Record<string, never>
 export type ElementNode = Node<ElementNodeData, 'element'>
 
 export type ConnectionEdgeData = { mode: ConnectionMode }
 export type ConnectionEdge = Edge<ConnectionEdgeData, 'connection'> & { data: ConnectionEdgeData }
-
-// 요소 하나의 화면 값(블록의 숫자·게이지·상태)을 만드는 함수. 지금은 멈춘 값(frozenBlock), #25 가 계산 결과로 바꿔 끼운다
-export type BlockOf = (element: SimElement) => ElementBlockProps
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
 // 연결 방식의 화면 이름(GLOSSARY). src/sim 은 방식의 코드만 안다
 const MODE_LABELS: Record<ConnectionMode, string> = { call: '호출', enqueue: '넣기', dequeue: '꺼내기' }
 
-export function architectureToFlow(
-  architecture: Architecture,
-  blockOf: BlockOf,
-): { nodes: ElementNode[]; edges: ConnectionEdge[] } {
+export function architectureToFlow(architecture: Architecture): { nodes: ElementNode[]; edges: ConnectionEdge[] } {
   const byId = new Map(architecture.elements.map((element) => [element.id, element]))
 
   const nodes = architecture.elements.map(
@@ -29,7 +24,7 @@ export function architectureToFlow(
       id: element.id,
       type: 'element',
       position: { x: element.x, y: element.y },
-      data: { block: blockOf(element) },
+      data: {},
       draggable: false,
       connectable: false,
       selectable: false,
@@ -73,12 +68,4 @@ function facingSides(from: SimElement, to: SimElement): [Side, Side] {
   const dy = to.y - from.y
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ['right', 'left'] : ['left', 'right']
   return dy >= 0 ? ['bottom', 'top'] : ['top', 'bottom']
-}
-
-// 계산 전의 멈춘 값: 상태 괜찮음, 사용률 0%, 발생원은 설정값의 초당 요청 수
-export function frozenBlock(element: SimElement): ElementBlockProps {
-  if (element.kind === 'source') {
-    return { kind: 'source', name: element.name, primary: `초당 ${element.settings.requestsPerSecond.toLocaleString('ko-KR')}` }
-  }
-  return { kind: element.kind, name: element.name, state: 'ok', usage: 0, primary: '0%' }
 }

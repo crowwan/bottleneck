@@ -1,0 +1,15 @@
+/* 지난 시간: 조작 줄의 오른쪽 끝. 숫자는 같은 폭이라 자리 수가 바뀌어도 흔들리지 않는다 */
+.elapsed {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-stack);
+  margin: 0 0 0 auto;
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+}
+
+.elapsed-value {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}

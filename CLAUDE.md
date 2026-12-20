@@ -27,6 +27,7 @@
   - #21: 기준 예시의 숫자(AC-30~34)를 `baseline-run.test.ts` 로 고정. 계산을 고치면 이 테스트가 먼저 알려 준다
 - 진행 중 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 상위 이슈 #23, 하위 #24~#29 — #24 캔버스(#16 뒤에 시작) → #25 계산 고리(#21 뒤) → #26 위 줄·조작 줄, #27 흐르는 점, #28 올리면 뜨는 정보 → #29 마무리)
   - #24: 화면 틀 세 줄(위 줄·캔버스·아래 조작 줄 자리), 캔버스(React Flow)에 기준 예시의 요소 블록·연결 선, 밀기·확대(0.25~2배)·전체 보기, 옮기기·잇기·고르기·지우기 끔, 검사를 통과 못 하면 문제 목록. 블록 값은 아직 멈춘 값(`frozenBlock`) — #25 가 계산 결과로 바꿔 끼운다
+  - #25: 계산 고리(`src/loop`, 프레임마다 0.05초 걸음을 실제 시간 × 빠르기만큼, 한 프레임 12 걸음 상한·밀린 시간 버림, 탭이 가려지면 멈추고 따라잡지 않음)와 블록 값(`src/display/blocks.ts` — 계산 결과 → 게이지·숫자·상태 배지, `src/display/format.ts` — 숫자 표기). 요소마다 자기 블록 값만 구독해(`src/canvas/blockStore.ts`) 바뀐 블록만 다시 그린다. 아래 줄 오른쪽에 지난 시간. 빠르기·멈춤·처음부터·아키텍처 바꾸기는 고리에 자리만 있고 단추는 #26
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
 - 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다
@@ -36,6 +37,7 @@
 
 - Vite + React + TypeScript, 서버 없음. 캔버스는 React Flow(`@xyflow/react` 13), 계산은 `src/sim` 의 순수 TypeScript (`docs/decisions/001-stack.md`)
   - 아키텍처 데이터가 기준이고 React Flow 는 그리는 쪽이다. `src/canvas/toFlow.ts` 가 아키텍처를 React Flow 의 요소·연결로 바꾸고, React Flow 에는 통제 모드(`nodes`·`edges` 만, 바뀜 처리기 없음)로 넘긴다
+  - 계산은 `src/loop/simLoop.ts`(React 를 모르는 작은 저장소)가 돌린다. 프레임(requestAnimationFrame)과 탭 가림은 넣어 주는 값이라 테스트는 `src/test/frames.ts` 의 손으로 넘기는 프레임을 쓴다(실제 시간·가짜 타이머에 기대지 않는다). 결과는 걸음이 있었던 프레임마다 한 번 알리고, 요소 모양은 `useSyncExternalStore` 로 자기 블록만 받는다. React Flow 의 `nodes` 에는 블록 값을 싣지 않는다(아키텍처가 바뀔 때만 새로)
   - React Flow 의 CSS 는 배치만 하는 `@xyflow/react/dist/base.css`(`@layer xyflow`) 하나를 쓰고, 모양은 우리 CSS 가 토큰으로 준다. React Flow 글자표시(attribution)는 그대로 둔다(MIT, 개인 프로젝트)
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
@@ -69,11 +71,18 @@ CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검
 ```
 src/
   main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
-  App.tsx         첫 화면: 위 줄, 캔버스(또는 문제 목록), 아래 조작 줄 자리. 아키텍처를 받는 자리가 있다(기본은 기준 예시)
+  App.tsx         첫 화면: 위 줄, 캔버스(또는 문제 목록), 아래 조작 줄(지금은 지난 시간). 아키텍처·프레임·탭 가림·빠르기를 받는 자리가 있다(기본은 기준 예시·브라우저)
   base.css        기본 스타일 (토큰만 쓴다)
   styles/
     tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
     tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
+  loop/           계산 고리. 계산(src/sim)을 프레임마다 돌리고 결과를 알린다
+    simLoop.ts    고리: 고정 걸음·남는 시간 넘기기·걸음 상한(12)·탭 가림·빠르기·멈춤·처음부터·아키텍처 바꾸기. 프레임·탭 가림은 넣어 준다
+    useSimLoop.ts React 연결(브라우저 프레임·탭 가림, 고리 만들기, 결과에서 고른 값 구독 useSimValue)
+    Elapsed       지난 시간(분:초, role="timer")
+  display/        계산 결과 → 화면용 값. React 를 모르는 순수 함수
+    blocks.ts     결과 → 요소마다 블록 값(게이지·큰 숫자·보조 숫자·상태·배지 글자). "밀림"·"밀려 있음"·"먼저 무너짐" 의 기준이 여기
+    format.ts     숫자 표기(개수·사용률·시간·지난 시간). 블록 안 폭에 들어가게 짧게
   element/        요소 부품. 화면용 값만 받는다. src/sim 에서는 종류 이름(KINDS, Kind)만 가져온다
     kinds.ts      종류의 화면 이름과 상태 이름 (종류 목록은 src/sim/architecture.ts 가 기준)
     KindIcon      종류 그림 (장식, aria-hidden)
@@ -81,7 +90,9 @@ src/
     StatusBadge   상태 배지
     ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 위치는 부모가 정한다)
   canvas/         캔버스. React Flow 와 우리 부품을 잇는 곳
-    toFlow.ts     아키텍처 → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름). 블록 값은 받은 함수(BlockOf)로 — 지금은 멈춘 값 frozenBlock
+    toFlow.ts     아키텍처 → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름). 블록 값은 싣지 않는다
+    blockStore.ts 고리의 결과를 요소 id 마다 블록 값으로. 값이 그대로면 같은 객체를 돌려줘 다시 그리지 않는다
+    BlockContext  블록 저장소를 요소 모양에 건네는 문맥, useBlock(id)
     Canvas        React Flow 설정(옮기기·잇기·고르기·지우기 끔, 확대 끝, 전체 보기), 바닥 격자, 전체 보기 단추
     ElementNode   React Flow 의 요소 모양: 요소 블록 + 보이지 않는 붙는 자리(면마다)
     ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다
@@ -101,7 +112,7 @@ src/
     autoscale.ts     자동 확장: 지금 개수·뜨는 중인 것·마지막 확인. 걸음 수로 센다(배수가 아니면 올림)
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
-  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림(frames.ts), 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개)
 e2e/              Playwright 테스트
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
 dev/              작업 계획 문서

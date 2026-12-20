@@ -122,6 +122,12 @@
   font-size: var(--text-sm);
 }
 
+/* 계산 결과로 채운 블록: 여러 줄로 감길 때 배지(위)와 이름표(아래)가 다음 줄과 겹치지 않게 */
+.catalog-blocks {
+  row-gap: calc(var(--space-gutter) * 4);
+  padding-bottom: calc(var(--space-gutter) * 3);
+}
+
 .catalog-badges {
   align-items: center;
   gap: var(--space-stack);
