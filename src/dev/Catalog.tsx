@@ -1,11 +1,16 @@
 import { useId, type ReactNode } from 'react'
 import { ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
-import { ElementBlock } from '../element/ElementBlock'
+import { blocksOf } from '../display/blocks'
+import { ElementBlock, type ElementBlockProps } from '../element/ElementBlock'
 import { ElementTip } from '../element/ElementTip'
 import { KindIcon } from '../element/KindIcon'
 import { KIND_LABELS } from '../element/kinds'
+import type { Architecture } from '../sim/architecture'
 import { KINDS } from '../sim/architecture'
+import { readResult, type SimState } from '../sim/step'
+import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { StatusBadge } from '../element/StatusBadge'
+import { baselineAt } from '../test/architectures'
 import './Catalog.css'
 
 // 색 토큰과 역할(docs/design.md "토큰 역할 > 색")
@@ -47,6 +52,75 @@ const STATE_CAPTIONS = { ok: '괜찮음', warn: '아슬아슬', down: '무너짐
 // 상태마다 블록에 넣는 값. 무너짐은 사용률이 100% 를 넘어도 게이지가 꽉 찬 데서 멈추는 모습
 const STATE_USAGE = { ok: 0.42, warn: 0.82, down: 1.4, follow: 1.1 } as const
 const STATE_BADGE = { ok: undefined, warn: undefined, down: '먼저 무너짐', follow: undefined } as const
+
+// 아키텍처를 seconds 초 돌린 뒤의 블록 값(계산 결과 → 블록, src/display/blocks.ts)
+function blocksAfter(architecture: Architecture, seconds: number, from?: SimState): ElementBlockProps[] {
+  return [...blocksOf(architecture, readResult(run(architecture, seconds * ONE_SECOND, from))).values()]
+}
+
+// 기준 예시를 초당 요청 수마다 돌린 모습. 배지 글자 대부분이 여기서 나온다
+const BASELINE_ROWS: ReadonlyArray<readonly [string, ElementBlockProps[]]> = [
+  ['초당 500 · 10초: 모두 괜찮음', blocksAfter(baselineAt(500), 10)],
+  ['초당 1,000 · 60초: DB 아슬아슬, 큐 쌓이는 중, 작업 처리 밀림', blocksAfter(baselineAt(1000), 60)],
+  ['초당 1,500 · 60초: DB 먼저 무너짐, API 서버 따라 무너짐', blocksAfter(baselineAt(1500), 60)],
+  ['초당 1,000 · 200초: 작업 처리 먼저 무너짐, 큐 따라 무너짐', blocksAfter(baselineAt(1000), 200)],
+]
+
+// 기준 예시에 없는 경계를 작은 아키텍처로 만든 것
+function boundaryBlocks(): ElementBlockProps[] {
+  const pick = (blocks: ElementBlockProps[], name: string) => blocks.filter((block) => block.name === name)
+  // 칸의 끝(24)과 그 다음(25 → 막대)
+  const cells = blocksAfter(
+    {
+      elements: [source('사용자', 1500), compute('파드 24', { ...HUNDRED, count: 24 }), compute('파드 25', { ...HUNDRED, count: 25 })],
+      connections: [connect('사용자', '파드 24', { share: 0.5 }), connect('사용자', '파드 25', { share: 0.5 })],
+    },
+    5,
+  )
+  // 처리 한도가 없는 컴퓨트(자기 일 0, 나가는 호출 없음) → "—"
+  const unlimited = blocksAfter(
+    { elements: [source('사용자', 100), compute('한도 없음', { count: 4, workTime: 0 })], connections: [connect('사용자', '한도 없음')] },
+    1,
+  )
+  // 꺼내 가는 요소가 없는 큐 → 대기 시간 끝없음
+  const stuck = blocksAfter(
+    {
+      elements: [source('사용자', 100), compute('넣는 곳', LARGE), queue('빠지지 않는 큐')],
+      connections: [connect('사용자', '넣는 곳'), connect('넣는 곳', '빠지지 않는 큐')],
+    },
+    3,
+  )
+  // 1,000 으로 쌓은 뒤 500 으로 내려 빠지는 중 → "밀려 있음"
+  const draining = blocksAfter(baselineAt(500), 1, run(baselineAt(1000), 60 * ONE_SECOND))
+  // 원인 둘이 같은 걸음에 무너짐 → 뒤의 것은 "먼저 무너짐", 앞의 것은 "무너짐"
+  const twoCauses = blocksAfter(
+    {
+      elements: [source('가', 100), source('나', 100), loadBalancer('앞 로드 밸런서', 10), loadBalancer('뒤 로드 밸런서', 10)],
+      connections: [connect('가', '앞 로드 밸런서'), connect('나', '뒤 로드 밸런서')],
+    },
+    1,
+  )
+  return [
+    ...pick(cells, '파드 24'),
+    ...pick(cells, '파드 25'),
+    ...pick(unlimited, '한도 없음'),
+    ...pick(stuck, '빠지지 않는 큐'),
+    ...pick(draining, '큐'),
+    ...pick(twoCauses, '앞 로드 밸런서'),
+  ]
+}
+
+// 블록 폭(116px)에 들어가야 하는 가장 긴 글자 짝(src/display/format.ts 의 규칙에서 나올 수 있는 가장 긴 것)
+const LONGEST: readonly ElementBlockProps[] = [
+  { kind: 'compute', name: '긴 숫자: 컴퓨트', state: 'down', badge: '먼저 무너짐', usage: 9.99, cells: 24, primary: '999%', secondary: '쌓임 9,999' },
+  { kind: 'compute', name: '긴 숫자: 응답', state: 'warn', usage: 1, primary: '100%', secondary: '999ms' },
+  { kind: 'db', name: '긴 숫자: DB', state: 'follow', badge: '따라 무너짐', usage: 120, primary: '1.2만배', secondary: '쌓임 1.2만' },
+  { kind: 'queue', name: '긴 숫자: 큐', state: 'warn', badge: '쌓이는 중', usage: 0.6, primary: '쌓임 9,999', secondary: '9.9분' },
+  { kind: 'queue', name: '긴 숫자: 막힌 큐', state: 'down', badge: '먼저 무너짐', usage: 1, primary: '쌓임 9,999', secondary: '막힘' },
+  { kind: 'loadBalancer', name: '긴 숫자: 로드 밸런서', state: 'down', badge: '무너짐', usage: 9.99, primary: '999%', secondary: '초당 9,999' },
+  { kind: 'externalApi', name: '긴 숫자: 외부 API', state: 'down', badge: '무너짐', usage: 9.99, primary: '999%', secondary: '분당 1.2만' },
+  { kind: 'source', name: '긴 숫자: 발생원', primary: '초당 9,999' },
+]
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
@@ -152,11 +226,24 @@ export function Catalog() {
         </div>
       </Section>
 
+      <Section title="계산 결과로 채운 블록">
+        <p className="catalog-note">
+          계산(<code>src/sim</code>)을 실제로 돌린 결과를 <code>src/display/blocks.ts</code> 가 블록 값으로 바꾼 것. 숫자 표기는{' '}
+          <code>src/display/format.ts</code>.
+        </p>
+        {BASELINE_ROWS.map(([caption, blocks]) => (
+          <BlockRow key={caption} caption={`기준 예시 ${caption}`} blocks={blocks} />
+        ))}
+        <BlockRow caption="경계: 칸 24 · 칸 25(막대) · 처리 한도 없음(—) · 꺼내 가는 곳 없는 큐 · 빠지는 중인 큐(밀려 있음) · 다른 원인(무너짐)" blocks={boundaryBlocks()} />
+        <BlockRow caption="가장 긴 글자(블록 폭 안에 들어가야 한다)" blocks={LONGEST} />
+      </Section>
+
       <Section title="상태 배지">
         <div className="catalog-floor catalog-badges">
           <StatusBadge state="warn" label="아슬아슬" />
           <StatusBadge state="warn" label="밀림" />
           <StatusBadge state="warn" label="쌓이는 중" />
+          <StatusBadge state="warn" label="밀려 있음" />
           <StatusBadge state="down" label="먼저 무너짐" />
           <StatusBadge state="down" label="무너짐" />
           <StatusBadge state="follow" label="따라 무너짐" />
@@ -221,5 +308,19 @@ export function Catalog() {
         </div>
       </Section>
     </main>
+  )
+}
+
+// 블록 한 줄. 배지(위)와 이름표(아래)가 블록 밖으로 나오므로 줄 사이를 띄운다
+function BlockRow({ caption, blocks }: { caption: string; blocks: readonly ElementBlockProps[] }) {
+  return (
+    <>
+      <p className="catalog-caption">{caption}</p>
+      <div className="catalog-floor catalog-blocks">
+        {blocks.map((block, index) => (
+          <ElementBlock key={index} {...block} />
+        ))}
+      </div>
+    </>
   )
 }

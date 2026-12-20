@@ -12,6 +12,7 @@ describe('디자인 카탈로그', () => {
       '글자',
       '종류 그림',
       '요소 블록',
+      '계산 결과로 채운 블록',
       '상태 배지',
       '올리면 뜨는 정보',
       '연결 선',
@@ -52,11 +53,34 @@ describe('디자인 카탈로그', () => {
     ])
   })
 
-  it('배지 다섯 가지(아슬아슬, 밀림, 쌓이는 중, 먼저 무너짐·무너짐, 따라 무너짐)를 보인다', () => {
+  it('SPEC-002 AC-7 기준 예시를 초당 500·1,000·1,500 으로 돌린 블록과 경계 견본에 배지 글자가 모두 나온다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '계산 결과로 채운 블록' })
+    const names = within(section)
+      .getAllByRole('group')
+      .map((block) => block.getAttribute('aria-label') ?? '')
+
+    for (const label of ['아슬아슬', '밀림', '쌓이는 중', '밀려 있음', '먼저 무너짐', '무너짐', '따라 무너짐']) {
+      expect(names.some((name) => name.split(', ')[1] === label)).toBe(true)
+    }
+  })
+
+  it('SPEC-002 AC-6 컴퓨트 칸 24 개와 25 개(막대)의 경계, 사용률 없는 "—" 블록, 큐 블록을 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '계산 결과로 채운 블록' })
+
+    // 칸은 글자가 없는 모양이라 식별자로 센다(PLAYBOOK "요소 찾기"의 예외)
+    expect(within(within(section).getByRole('group', { name: /^파드 24,/ })).getAllByTestId('gauge-cell')).toHaveLength(24)
+    expect(within(within(section).getByRole('group', { name: /^파드 25,/ })).queryAllByTestId('gauge-cell')).toHaveLength(0)
+    expect(within(section).getByRole('group', { name: /^한도 없음, 괜찮음, 사용률 없음$/ })).toBeInTheDocument()
+    expect(within(section).getByRole('group', { name: /^빠지지 않는 큐,/ })).toHaveTextContent('막힘')
+  })
+
+  it('배지 여섯 가지(아슬아슬, 밀림, 쌓이는 중·밀려 있음, 먼저 무너짐·무너짐, 따라 무너짐)를 보인다', () => {
     render(<Catalog />)
     const badges = screen.getByRole('region', { name: '상태 배지' })
 
-    for (const label of ['아슬아슬', '밀림', '쌓이는 중', '먼저 무너짐', '무너짐', '따라 무너짐']) {
+    for (const label of ['아슬아슬', '밀림', '쌓이는 중', '밀려 있음', '먼저 무너짐', '무너짐', '따라 무너짐']) {
       expect(within(badges).getByText(label)).toBeInTheDocument()
     }
   })
