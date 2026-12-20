@@ -15,6 +15,7 @@ describe('디자인 카탈로그', () => {
       '계산 결과로 채운 블록',
       '상태 배지',
       '올리면 뜨는 정보',
+      '위 줄과 조작 줄',
       '연결 선',
     ])
   })
@@ -89,6 +90,18 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
 
     expect(within(screen.getByRole('region', { name: '올리면 뜨는 정보' })).getAllByRole('tooltip')).toHaveLength(3)
+  })
+
+  it('SPEC-002 위 줄 요약(먼저 무너진 곳 없음·있음)과 조작 줄(트래픽, 멈춤/이어 가기, 처음부터, 빠르기)을 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '위 줄과 조작 줄' })
+
+    expect(within(section).getAllByRole('status').map((status) => status.textContent)).toEqual(['먼저 무너진 곳 없음', '먼저 무너진 곳 DB'])
+    expect(within(section).getAllByRole('slider')).toHaveLength(2)
+    expect(within(section).getByRole('button', { name: '멈춤' })).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: '이어 가기' })).toBeInTheDocument()
+    expect(within(section).getAllByRole('button', { name: '처음부터' })).toHaveLength(2)
+    expect(within(section).getAllByRole('radio', { checked: true }).map((radio) => radio.closest('label')?.textContent)).toEqual(['1배', '16배'])
   })
 
   it('연결 선 견본을 방식마다(호출은 실선, 넣기·꺼내기는 점선) 화살촉과 함께 보인다', () => {

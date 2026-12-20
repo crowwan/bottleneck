@@ -3,7 +3,7 @@ import { createConnection, type Architecture, type SimElement } from '../sim/arc
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement } from '../sim/products'
 
-// 기준 예시에서 발생원의 초당 요청 수만 바꾼 것(트래픽 조작은 #26. 그 전에는 아키텍처를 넣어 만든다)
+// 기준 예시에서 발생원의 초당 요청 수만 바꾼 것(계산·블록 값 테스트와 카탈로그가 쓴다. 화면 테스트는 슬라이더로 바꾼다)
 export function baselineAt(requestsPerSecond: number): Architecture {
   return {
     ...BASELINE_ARCHITECTURE,

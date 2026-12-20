@@ -149,3 +149,16 @@
   width: var(--block-w);
   overflow: visible;
 }
+
+/* 위 줄 요약·조작 줄 견본: 앱의 조작 줄처럼 한 줄에 늘어놓고 좁으면 감긴다 */
+.catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-stack) var(--space-gutter);
+}
+
+/* 앱에서는 요약이 위 줄 오른쪽 끝에 붙지만(margin-left: auto) 견본에서는 왼쪽부터 늘어놓는다 */
+.catalog-controls .summary {
+  margin-left: 0;
+}

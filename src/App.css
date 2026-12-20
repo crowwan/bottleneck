@@ -6,11 +6,12 @@
   height: 100dvh;
 }
 
-/* 위 줄: 왼쪽에 앱 이름과 아키텍처 이름. 요약(응답 시간·오류율·먼저 무너진 곳)은 #26 이 오른쪽에 더한다 */
+/* 위 줄: 왼쪽에 앱 이름과 아키텍처 이름, 오른쪽에 요약(응답 시간·오류율·먼저 무너진 곳). 좁으면 요약이 아래로 감긴다 */
 .app-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-gutter);
+  gap: var(--space-stack-tight) var(--space-gutter);
   min-height: var(--control-h);
   padding: var(--space-stack) var(--space-gutter);
   border-bottom: var(--border-w-thin) solid var(--color-line);
@@ -32,14 +33,15 @@
   font-size: var(--text-sm);
 }
 
-/* 아래 조작 줄: 지금은 오른쪽 끝의 지난 시간만. 트래픽·시간 조작은 #26 이 왼쪽부터 채운다 */
+/* 아래 조작 줄: 왼쪽부터 발생원마다 트래픽, 시간 조작(멈춤/이어 가기·처음부터·빠르기), 오른쪽 끝에 지난 시간.
+ * 좁은 화면에서는 줄을 바꿔 쌓인다 */
 .app-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-gutter);
+  gap: var(--space-stack) var(--space-gutter);
   min-height: var(--control-h);
-  padding: 0 var(--space-gutter);
+  padding: var(--space-stack-tight) var(--space-gutter);
   border-top: var(--border-w-thin) solid var(--color-line);
   background: var(--color-block);
 }
