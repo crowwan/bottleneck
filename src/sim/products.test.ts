@@ -1,0 +1,47 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { createElement, isProductId, PRODUCTS, type ProductId } from './products'
+
+const PLACE = { id: 'e1', name: '요소', x: 10, y: 20 }
+
+// 스펙 "제품 (v0.1)" 표 그대로. 시간은 초, 비율은 0~1
+const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
+  user: { kind: 'source', settings: { requestsPerSecond: 500 } },
+  alb: { kind: 'loadBalancer', settings: { limit: 5000 } },
+  eks: {
+    kind: 'compute',
+    settings: {
+      count: 8,
+      concurrency: 8,
+      workTime: 0.06,
+      autoscale: { enabled: false, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
+    },
+  },
+  lambda: { kind: 'compute', settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null } },
+  sqs: { kind: 'queue', settings: { maxWait: 60 } },
+  elasticache: { kind: 'cache', settings: { limit: 20000, workTime: 0.002, hitRate: 0.7 } },
+  rdsSmall: { kind: 'db', settings: { concurrency: 8, workTime: 0.02 } },
+  rdsMedium: { kind: 'db', settings: { concurrency: 16, workTime: 0.02 } },
+  rdsLarge: { kind: 'db', settings: { concurrency: 32, workTime: 0.02 } },
+  externalAi: { kind: 'externalApi', settings: { limitPerMinute: 1800, workTime: 2 } },
+}
+
+describe('SPEC-001 흐름 계산 — 제품', () => {
+  it.each(Object.entries(SPEC_TABLE))('AC-6 제품 %s 를 골라 요소를 만들면 그 제품의 기본 설정값을 갖는다', (productId, expected) => {
+    if (!isProductId(productId)) throw new Error(`제품 표에 ${productId} 가 없다`)
+    expect(createElement(productId, PLACE)).toEqual({ ...PLACE, product: productId, ...expected })
+  })
+
+  it('제품 표에는 스펙 표의 제품만 있다', () => {
+    expect(Object.keys(PRODUCTS).sort()).toEqual(Object.keys(SPEC_TABLE).sort())
+  })
+
+  it('제품 표의 값마다 출처(공개 문서 주소 또는 "임의")가 적혀 있다', () => {
+    for (const product of Object.values(PRODUCTS)) {
+      expect(Object.keys(product.sources).sort()).toEqual(Object.keys(product.settings).sort())
+      for (const source of Object.values(product.sources)) {
+        expect(source === '임의' || source.startsWith('https://')).toBe(true)
+      }
+    }
+  })
+})

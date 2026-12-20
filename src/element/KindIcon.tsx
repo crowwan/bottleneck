@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Kind } from './kinds'
+import type { Kind } from '../sim/architecture'
 import './KindIcon.css'
 
 // 시안 2판(docs/sian/look-v2.html)의 <symbol id="i-*"> 를 옮긴 선 그림. 좌표는 120×100

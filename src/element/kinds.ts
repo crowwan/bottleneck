@@ -1,8 +1,6 @@
-// 요소의 종류. 동작은 종류가 정한다(GLOSSARY). 이름은 저장 형식과 같다(SPEC-001 저장 형식)
-export const KINDS = ['source', 'loadBalancer', 'compute', 'queue', 'cache', 'db', 'externalApi'] as const
+import type { Kind } from '../sim/architecture'
 
-export type Kind = (typeof KINDS)[number]
-
+// 종류의 화면 이름. 종류 목록(KINDS, Kind)은 계산 쪽(src/sim/architecture.ts)이 기준이다
 export const KIND_LABELS: Record<Kind, string> = {
   source: '발생원',
   loadBalancer: '로드 밸런서',

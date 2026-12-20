@@ -1,0 +1,115 @@
+// 아키텍처의 값: 요소와 연결의 묶음 (SPEC-001 "값", GLOSSARY)
+// 시간은 모두 초, 비율·적중률·사용률은 0~1 이다. 계산 중의 상태(대기열, 시각)는 여기 들어가지 않는다
+import type { ProductId } from './products'
+
+// 요소의 종류. 동작은 종류가 정한다. 이름은 저장 형식과 같다. 화면(src/element)도 이 목록을 쓴다
+export const KINDS = ['source', 'loadBalancer', 'compute', 'queue', 'cache', 'db', 'externalApi'] as const
+
+export type Kind = (typeof KINDS)[number]
+
+// 트래픽 발생원
+export type SourceSettings = {
+  readonly requestsPerSecond: number
+}
+
+// 로드 밸런서: 넘치면 바로 거절
+export type LoadBalancerSettings = {
+  readonly limit: number // 초당 한도
+}
+
+// 컴퓨트의 자동 확장
+export type AutoscaleSettings = {
+  readonly enabled: boolean
+  readonly min: number
+  readonly max: number
+  readonly targetUtilization: number // 기준 사용률
+  readonly interval: number // 확인 주기
+  readonly startupTime: number // 뜨는 시간
+}
+
+// 컴퓨트: 처리 한도 = 개수 × 동시 처리 수 ÷ 한 건에 걸리는 시간
+export type ComputeSettings = {
+  readonly count: number
+  readonly concurrency: number // 하나당 동시 처리 수
+  readonly workTime: number // 자기 일 시간
+  readonly autoscale: AutoscaleSettings | null // 자동 확장이 없는 제품(Lambda)은 null
+}
+
+// 큐: 쌓이기만 한다
+export type QueueSettings = {
+  readonly maxWait: number // 기다려도 되는 시간
+}
+
+// 캐시: 나가는 호출에는 놓친 것만 흐른다
+export type CacheSettings = {
+  readonly limit: number // 초당 한도
+  readonly workTime: number
+  readonly hitRate: number // 적중률
+}
+
+// DB: 처리 한도 = 동시 처리 수 ÷ 한 건에 걸리는 시간
+export type DbSettings = {
+  readonly concurrency: number
+  readonly workTime: number
+}
+
+// 외부 API: 넘치면 바로 거절
+export type ExternalApiSettings = {
+  readonly limitPerMinute: number // 분당 한도
+  readonly workTime: number
+}
+
+// 종류마다 설정값의 모양 (SPEC-001 "종류 일곱 개" 표)
+export type SettingsByKind = {
+  readonly source: SourceSettings
+  readonly loadBalancer: LoadBalancerSettings
+  readonly compute: ComputeSettings
+  readonly queue: QueueSettings
+  readonly cache: CacheSettings
+  readonly db: DbSettings
+  readonly externalApi: ExternalApiSettings
+}
+
+// 종류와 그 종류의 설정값 짝. kind 를 보면 settings 의 모양이 좁혀진다
+export type KindSettings<K extends Kind = Kind> = {
+  [P in K]: { readonly kind: P; readonly settings: SettingsByKind[P] }
+}[K]
+
+// 요소. 제품은 제품 표(products.ts)의 열쇠다
+export type SimElement = {
+  readonly id: string
+  readonly product: ProductId
+  readonly name: string
+  readonly x: number
+  readonly y: number
+} & KindSettings
+
+// 연결. 방식(호출·넣기·꺼내기)은 적지 않고 끝의 종류에서 구한다(connectionMode)
+export type Connection = {
+  readonly id: string
+  readonly from: string // 앞 요소 id
+  readonly to: string // 뒤 요소 id
+  readonly share: number // 비율
+  readonly timeout: number // 호출에만 쓴다
+  readonly retries: number // 호출에만 쓴다
+}
+
+export type Architecture = {
+  readonly elements: readonly SimElement[]
+  readonly connections: readonly Connection[]
+}
+
+// 연결의 방식: 호출 · 넣기 · 꺼내기
+export type ConnectionMode = 'call' | 'enqueue' | 'dequeue'
+
+// 뒤가 큐면 넣기, 앞이 큐면 꺼내기, 그 밖은 호출 (SPEC-001 정한 것 나)
+export function connectionMode(fromKind: Kind, toKind: Kind): ConnectionMode {
+  if (toKind === 'queue') return 'enqueue'
+  if (fromKind === 'queue') return 'dequeue'
+  return 'call'
+}
+
+// 기본값(비율 1, 타임아웃 3초, 재시도 0)으로 연결을 만든다
+export function createConnection(id: string, from: string, to: string): Connection {
+  return { id, from, to, share: 1, timeout: 3, retries: 0 }
+}

@@ -1,9 +1,10 @@
 import { KindIcon } from './KindIcon'
-import { STATE_LABELS, type ElementState, type Kind } from './kinds'
+import type { Kind } from '../sim/architecture'
+import { STATE_LABELS, type ElementState } from './kinds'
 import { StatusBadge } from './StatusBadge'
 import './ElementBlock.css'
 
-// 화면에 그릴 값만 받는다. 계산(src/sim)의 타입에 기대지 않는다(SPEC-001 승인 전)
+// 화면에 그릴 값만 받는다. 계산(src/sim)에서는 종류 이름(Kind)만 가져오고 계산 결과의 모양에는 기대지 않는다
 interface SourceBlockProps {
   kind: 'source'
   name: string

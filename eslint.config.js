@@ -36,7 +36,7 @@ export default defineConfig([
   },
   {
     // TS 파일은 no-undef 가 꺼져 있어 globals 설정으로는 브라우저 전역을 막지 못한다 → 이름으로 막는다
-    files: ['src/sim/**/*.ts'],
+    files: ['src/sim/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
