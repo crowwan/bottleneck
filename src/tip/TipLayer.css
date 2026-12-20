@@ -1,0 +1,16 @@
+/* 올리면 뜨는 정보의 층: 화면 좌표에 떠 있고(캔버스의 확대·축소 밖), 포인터를 가로막지 않는다.
+ * 자리는 TipLayer 가 transform 으로 준다. 나타날 때만 짧게 흐려졌다 보이고, 사라질 때는 바로 사라진다 */
+.tip-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  animation: tip-in var(--motion-fast) ease-out;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+}

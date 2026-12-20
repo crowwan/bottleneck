@@ -1,0 +1,64 @@
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { ElementTip } from '../element/ElementTip'
+import { placeTip, type TipSpacing } from './placeTip'
+import type { TipController } from './tipController'
+import type { TipStore } from './tipStore'
+import './TipLayer.css'
+
+type TipLayerProps = {
+  tips: TipController
+  store: TipStore
+  id: string // 뜬 것의 id (블록의 aria-describedby 가 가리킨다)
+}
+
+// 올리면 뜨는 정보를 그리는 층 (SPEC-002 "올리면 뜨는 정보"). 캔버스 밖, 화면 좌표(position: fixed)에 그린다.
+// React Flow 의 확대·축소 안에 넣지 않아 포인터 자리와 섞이지 않는다.
+// - 다시 그리는 때: 떠 있는 요소가 바뀌거나(tips) 그 요소의 값이 바뀔 때(store)만. 다른 요소·캔버스는 다시 그리지 않는다
+// - 포인터가 움직이면 React 를 거치지 않고 이 층의 transform 만 바꾼다
+export function TipLayer({ tips, store, id }: TipLayerProps) {
+  const target = useSyncExternalStore(tips.subscribe, tips.getTarget)
+  const tip = useSyncExternalStore(store.subscribe, () => (target ? store.get(target.id) : null))
+  const layer = useRef<HTMLDivElement>(null)
+
+  // Esc 로 닫는다. 요소가 아닌 곳을 누르면 닫는다(요소를 누른 것은 그 요소의 처리기가 곧바로 다시 띄운다)
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') tips.dismiss()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', tips.clear, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', tips.clear, true)
+    }
+  }, [tips])
+
+  // 그릴 때마다(내용이 바뀌면 크기도 바뀐다) 그리고 자리가 바뀔 때마다 놓는다
+  useLayoutEffect(() => {
+    const element = layer.current
+    if (!element) return
+    const style = getComputedStyle(element)
+    const spacing: TipSpacing = { gap: lengthOf(style, '--tip-gap'), edge: lengthOf(style, '--tip-edge') }
+    function place(): void {
+      const anchor = tips.getAnchor()
+      if (!element || !anchor) return
+      const size = { width: element.offsetWidth, height: element.offsetHeight }
+      const { left, top } = placeTip(anchor, size, { width: window.innerWidth, height: window.innerHeight }, spacing)
+      element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
+    }
+    place()
+    return tips.subscribeAnchor(place)
+  })
+
+  if (!target || !tip) return null
+  return (
+    <div ref={layer} className="tip-layer">
+      <ElementTip id={id} {...tip} />
+    </div>
+  )
+}
+
+// 토큰(px)의 값. 읽지 못하면(CSS 가 없는 테스트 환경) 0
+function lengthOf(style: CSSStyleDeclaration, name: string): number {
+  return Number.parseFloat(style.getPropertyValue(name)) || 0
+}

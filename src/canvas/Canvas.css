@@ -63,3 +63,9 @@
 .canvas-button:hover {
   border-color: var(--color-edge);
 }
+
+/* React Flow 는 고를 수 없는 요소의 포인터 이벤트를 끈다. 블록만 다시 받아 올리면 뜨는 정보를 띄운다(#28).
+ * 요소를 끌 수 없어(nopan 이 아님) 블록 위에서 끌어도 캔버스가 밀리고, 휠도 그대로 확대·축소한다 */
+.react-flow__node-element .element-block {
+  pointer-events: auto;
+}

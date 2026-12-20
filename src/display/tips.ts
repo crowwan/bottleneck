@@ -1,0 +1,170 @@
+// 계산 결과 → 올리면 뜨는 정보의 내용 (SPEC-002 "올리면 뜨는 정보"의 값 목록 표)
+// 이름, "종류 · 제품 · 주요 설정" 한 줄, 값 목록([이름, 값]). 상태와 배지 글자는 블록 값(blocks.ts)의 것을 그대로 쓴다.
+// 블록의 보조 숫자에서 뺀 시간의 이름("응답 시간", "대기 시간")은 여기 줄 이름으로 있다
+import type { ElementBlockProps } from '../element/ElementBlock'
+import { KIND_LABELS, type ElementState } from '../element/kinds'
+import type { Architecture, SimElement } from '../sim/architecture'
+import { PRODUCTS } from '../sim/products'
+import type { ElementResult, QueueResult, SimResult } from '../sim/step'
+import { formatDuration, formatPercent, formatWait } from './format'
+import { formatErrorRate } from '../summary/summarize'
+import { formatAmount, formatUsage, formatWhole } from './tipFormat'
+
+export type TipRow = readonly [string, string]
+
+export type TipText = {
+  readonly name: string
+  readonly description: string // 종류 · 제품 · 주요 설정
+  readonly rows: readonly TipRow[]
+}
+
+// ElementTip 이 받는 값: 내용 + 블록과 같은 상태·배지 글자
+export type Tip = TipText & { readonly state: ElementState; readonly badge?: string }
+
+// 내용에 그 요소 블록의 상태·배지 글자를 붙인다. 배지의 기준은 blocks.ts 하나다
+export function withBlockState(text: TipText, block: ElementBlockProps): Tip {
+  return block.kind === 'source' ? { ...text, state: 'ok' } : { ...text, state: block.state, badge: block.badge }
+}
+
+// 처리 한도·사용률이 없는 요소(SPEC-001 "예외와 경계 상황")의 값
+const NONE = '없음'
+
+// 요소 하나의 내용. 아키텍처에 없는 요소는 null(뜨지 않는다)
+export function tipOf(architecture: Architecture, result: SimResult, elementId: string): TipText | null {
+  const element = architecture.elements.find((candidate) => candidate.id === elementId)
+  if (!element) return null
+  const values = result.elements.get(elementId) ?? IDLE
+  return {
+    name: element.name,
+    description: [KIND_LABELS[element.kind], PRODUCTS[element.product].name, mainSetting(element)]
+      .filter((part) => part !== null)
+      .join(' · '),
+    rows: [...rowsOf(element, values, result), ...causeRows(values, architecture)],
+  }
+}
+
+// 종류마다 값 목록 (표의 순서 그대로)
+function rowsOf(element: SimElement, values: ElementResult, result: SimResult): TipRow[] {
+  switch (element.kind) {
+    case 'source': {
+      const source = result.sources.get(element.id)
+      return [
+        ['보내는 양', perSecond(values.outgoing)],
+        ['응답 시간', formatDuration(source?.responseTime ?? 0)],
+        ['오류율', formatErrorRate(source?.errorRate ?? 0)],
+      ]
+    }
+    case 'loadBalancer':
+      return [...loadRows(values), ...when(values.rejected, ['거절', perSecond(values.rejected)])]
+    case 'compute':
+      return [
+        ...loadRows(values),
+        ['쌓임', `${formatWhole(values.queue)}건`],
+        ['응답 시간', formatDuration(values.responseTime)],
+        ...when(values.timedOut, ['타임아웃', perSecond(values.timedOut)]),
+        ...(element.settings.autoscale?.enabled && values.count !== null ? [countRow(values.count)] : []),
+      ]
+    case 'queue': {
+      const queue = result.queues.get(element.id) ?? EMPTY_QUEUE
+      return [
+        ['들어오는 양', perSecond(queue.incoming)],
+        ['꺼내 가는 양', perSecond(queue.outgoing)],
+        ['쌓임', `${formatWhole(queue.stored)}건`],
+        ['대기 시간', waitOf(queue)],
+        ['기다려도 되는 시간', formatDuration(element.settings.maxWait)],
+      ]
+    }
+    case 'cache':
+      return [...loadRows(values), ['적중률', formatPercent(element.settings.hitRate)]]
+    case 'db':
+      return [...loadRows(values), ['쌓임', `${formatWhole(values.queue)}건`], ['응답 시간', formatDuration(values.responseTime)]]
+    case 'externalApi':
+      return [
+        ['들어오는 양', perMinute(values.incoming)],
+        ['한도', values.capacity === null ? NONE : perMinute(values.capacity)],
+        ['사용률', usageOf(values)],
+        ...when(values.rejected, ['거절', perMinute(values.rejected)]),
+      ]
+  }
+}
+
+// 한도가 있는 종류의 앞 세 줄: 들어오는 양, 처리 한도, 사용률
+function loadRows(values: ElementResult): TipRow[] {
+  return [
+    ['들어오는 양', perSecond(values.incoming)],
+    ['처리 한도', values.capacity === null ? NONE : perSecond(values.capacity)],
+    ['사용률', usageOf(values)],
+  ]
+}
+
+// 따라 무너진 요소: 끝에 "원인"(기대는 요소 가운데 무너진 원인들의 이름)
+function causeRows(values: ElementResult, architecture: Architecture): TipRow[] {
+  if (values.downRole?.role !== 'follow') return []
+  const names = values.downRole.causes.map(
+    (id) => architecture.elements.find((element) => element.id === id)?.name ?? id,
+  )
+  return [['원인', names.join(', ')]]
+}
+
+// 한 줄의 셋째 조각. 값 목록에 없는 설정만: 컴퓨트의 개수(자동 확장이면 범위), DB 의 동시 처리 수
+function mainSetting(element: SimElement): string | null {
+  switch (element.kind) {
+    case 'compute': {
+      const { count, concurrency, autoscale } = element.settings
+      if (autoscale?.enabled) return `파드 ${autoscale.min}~${autoscale.max} 자동 확장`
+      // Lambda 는 개수가 곧 동시 실행 수다(개수 × 동시 처리 1). 그 밖(EKS)은 파드 수
+      return element.product === 'lambda' ? `동시 ${count * concurrency}` : `파드 ${count}`
+    }
+    case 'db':
+      return `동시 ${element.settings.concurrency}`
+    default:
+      return null
+  }
+}
+
+// 큐의 대기 시간: 쌓인 것이 없으면 "없음", 쌓였는데 빠져나가는 것이 없으면(끝이 없음) "막힘"
+function waitOf(queue: QueueResult): string {
+  if (queue.waitTime === null) return '막힘'
+  if (queue.stored === 0) return NONE
+  return formatWait(queue.waitTime)
+}
+
+function usageOf(values: ElementResult): string {
+  return values.utilization === null ? NONE : formatUsage(values.utilization)
+}
+
+function countRow(count: number): TipRow {
+  return ['지금 개수', `${formatWhole(count)}개`]
+}
+
+// 값이 보일 만큼(소수 한 자리에서 0 이 아님) 있을 때만 그 줄
+function when(value: number, row: TipRow): TipRow[] {
+  return Math.round(value * 10) > 0 ? [row] : []
+}
+
+function perSecond(value: number): string {
+  return `초당 ${formatAmount(value)}`
+}
+
+function perMinute(value: number): string {
+  return `분당 ${formatAmount(value * 60)}`
+}
+
+// 계산 전(결과에 아직 없는) 요소의 값: 흐름이 없다
+const IDLE: ElementResult = {
+  incoming: 0,
+  capacity: null,
+  outgoing: 0,
+  queue: 0,
+  rejected: 0,
+  timedOut: 0,
+  responseTime: 0,
+  utilization: null,
+  failureRate: 0,
+  count: null,
+  status: 'ok',
+  downAt: null,
+  downRole: null,
+}
+
+const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }

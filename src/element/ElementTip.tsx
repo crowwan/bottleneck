@@ -4,6 +4,8 @@ import { StatusBadge } from './StatusBadge'
 import './ElementTip.css'
 
 interface ElementTipProps {
+  // 요소 블록이 aria-describedby 로 가리키는 id
+  id?: string
   name: string
   state: ElementState
   // 배지 글자. 없으면 상태 이름
@@ -15,9 +17,9 @@ interface ElementTipProps {
 }
 
 // 요소에 올리면 뜨는 정보(모양만). 위치와 나타나는 때는 부모가 정한다(SPEC-002). 누를 것을 넣지 않는다
-export function ElementTip({ name, state, badge, description, rows }: ElementTipProps) {
+export function ElementTip({ id, name, state, badge, description, rows }: ElementTipProps) {
   return (
-    <div role="tooltip" className="element-tip">
+    <div id={id} role="tooltip" className="element-tip">
       <div className="element-tip-head">
         <span className="element-tip-name">{name}</span>
         {state !== 'ok' && <StatusBadge state={state} label={badge ?? STATE_LABELS[state]} />}
