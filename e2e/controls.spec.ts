@@ -1,0 +1,154 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+// 위 줄과 아래 조작 줄을 실제 브라우저에서 만진다(슬라이더 끌기·화살표 키·단추·빠르기, 좁은 화면의 줄바꿈).
+// 기다림은 시간에 기대지 않는다: 값이 바뀔 때까지 단언을 다시 해 보는 toHaveText·toHaveAccessibleName·expect.poll 만 쓴다
+
+function slider(page: Page): Locator {
+  return page.getByRole('slider', { name: '사용자 트래픽' })
+}
+
+function elapsed(page: Page): Locator {
+  return page.getByRole('timer', { name: '지난 시간' })
+}
+
+function firstDown(page: Page): Locator {
+  return page.getByRole('banner').getByRole('status')
+}
+
+// 브라우저 프레임(requestAnimationFrame) n 개가 지날 때까지 기다린다
+async function animationFrames(page: Page, count: number): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let left = n
+        const tick = () => (--left <= 0 ? resolve() : requestAnimationFrame(tick))
+        requestAnimationFrame(tick)
+      }),
+    count,
+  )
+}
+
+// 지난 시간(분:초) → 초
+async function seconds(page: Page): Promise<number> {
+  const [minutes, rest] = (await elapsed(page).innerText()).split(':')
+  return Number(minutes) * 60 + Number(rest)
+}
+
+test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
+  test('AC-8·AC-9 슬라이더로 1,500 으로 올리면 먼저 무너진 곳이 "DB", 1,000 에서 처음부터 돌리면 "없음"', async ({ page }) => {
+    await page.goto('/')
+    await expect(firstDown(page)).toHaveText('먼저 무너진 곳 없음')
+
+    await slider(page).fill('1500')
+    await page.getByRole('radio', { name: '16배' }).check()
+
+    await expect(firstDown(page)).toHaveText('먼저 무너진 곳 DB', { timeout: 15_000 })
+    await expect(page.getByRole('group', { name: /^DB,/ })).toHaveAccessibleName(/^DB, 먼저 무너짐,/)
+    await expect(page.getByRole('group', { name: /^API 서버,/ })).toHaveAccessibleName(/^API 서버, 따라 무너짐,/, { timeout: 15_000 })
+
+    await slider(page).fill('1000')
+    await page.getByRole('button', { name: '처음부터' }).click()
+    // 큐가 쌓이고 작업 처리가 밀리기까지 기다린 뒤 멈춰서 본다(1,000 은 오래 두면 큐 대기가 넘쳐 무너진다)
+    await expect(page.getByRole('group', { name: /^작업 처리,/ })).toHaveAccessibleName(/^작업 처리, 밀림,/, { timeout: 15_000 })
+    await expect(page.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName(/^큐, 쌓이는 중,/, { timeout: 15_000 })
+    await page.getByRole('button', { name: '멈춤' }).click()
+
+    await expect(firstDown(page)).toHaveText('먼저 무너진 곳 없음')
+  })
+
+  test('AC-15 슬라이더는 화살표 키 한 번에 10 씩 움직이고, 숫자 칸이 따라 바뀐다', async ({ page }) => {
+    await page.goto('/')
+    const input = page.getByRole('textbox', { name: '사용자 초당 요청 수' })
+
+    await slider(page).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(slider(page)).toHaveValue('510')
+    await expect(input).toHaveValue('510')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(input).toHaveValue('490')
+  })
+
+  test('AC-15 숫자 칸에 끝보다 큰 값을 치고 Enter 를 누르면 슬라이더 끝이 늘고, 음수는 들어가지 않는다', async ({ page }) => {
+    await page.goto('/')
+    const input = page.getByRole('textbox', { name: '사용자 초당 요청 수' })
+
+    await input.fill('3000')
+    await input.press('Enter')
+    await expect(slider(page)).toHaveAttribute('max', '3000')
+    await expect(slider(page)).toHaveValue('3000')
+    await expect(page.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 3,000')
+
+    await input.fill('')
+    await input.pressSequentially('-50')
+    await expect(input).toHaveValue('50')
+  })
+
+  test('AC-16 멈춤을 누르면 지난 시간이 멈추고, 이어 가기를 누르면 멈춘 데서 이어진다', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect.poll(() => seconds(page), { timeout: 10_000 }).toBeGreaterThan(2)
+
+    await page.getByRole('button', { name: '멈춤' }).click()
+    const paused = await seconds(page)
+    // 브라우저 프레임 30개(16배라면 계산의 시각으로 8초쯤)가 지나도 그대로다. 시계가 아니라 프레임 수로 기다린다
+    await animationFrames(page, 30)
+    expect(await seconds(page)).toBe(paused)
+
+    await page.getByRole('button', { name: '이어 가기' }).click()
+    await expect.poll(() => seconds(page), { timeout: 10_000 }).toBeGreaterThan(paused + 3)
+  })
+
+  test('AC-17 처음부터를 누르면 지난 시간이 0:00 으로 돌아가고 트래픽 값은 그대로다', async ({ page }) => {
+    await page.goto('/')
+    await slider(page).fill('1500')
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect.poll(() => seconds(page), { timeout: 10_000 }).toBeGreaterThan(10)
+    await page.getByRole('button', { name: '멈춤' }).click()
+
+    await page.getByRole('button', { name: '처음부터' }).click()
+
+    await expect(elapsed(page)).toHaveText('0:00')
+    await expect(page.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName('큐, 괜찮음, 쌓임 0')
+    await expect(slider(page)).toHaveValue('1500')
+  })
+
+  test('AC-18 빠르기를 16배로 하면 지난 시간이 1배보다 빨리 간다', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('radio', { name: '16배' }).check()
+
+    // 1배라면 10초가 넘게 걸릴 시각
+    await expect.poll(() => seconds(page), { timeout: 5_000 }).toBeGreaterThan(30)
+  })
+
+  test('AC-26 화면 폭 390 에서 가로로 넘치지 않고, 조작 줄이 줄을 바꿔 쌓여 모두 화면 안에서 눌린다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    const footer = page.getByRole('contentinfo')
+    await expect(footer).toBeVisible()
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    const controls = [
+      slider(page),
+      page.getByRole('textbox', { name: '사용자 초당 요청 수' }),
+      page.getByRole('button', { name: '멈춤' }),
+      page.getByRole('button', { name: '처음부터' }),
+      page.getByRole('radio', { name: '16배' }),
+      elapsed(page),
+    ]
+    for (const control of controls) {
+      const box = await control.boundingBox()
+      if (box === null) throw new Error('조작 줄의 부품이 그려지지 않았다')
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(390)
+    }
+    // 누르는 곳은 손가락 하나(44) 이상
+    for (const control of controls.slice(0, 5)) {
+      const box = await control.boundingBox()
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    }
+
+    await page.getByRole('radio', { name: '4배' }).check()
+    await expect(page.getByRole('radio', { name: '4배' })).toBeChecked()
+  })
+})

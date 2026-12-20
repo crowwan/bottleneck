@@ -1,0 +1,142 @@
+/* 아래 조작 줄의 부품: 트래픽(슬라이더 + 숫자 칸), 단추, 빠르기 묶음. 누르는 곳은 모두 --control-h(44) 이상 */
+
+/* 트래픽: 발생원 이름, 슬라이더, "초당" + 숫자 칸 */
+.traffic {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack);
+  font-size: var(--text-sm);
+}
+
+.traffic-name {
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.traffic-slider {
+  width: var(--traffic-slider-w);
+  min-height: var(--control-h);
+  margin: 0;
+  accent-color: var(--color-ink);
+  cursor: pointer;
+}
+
+.traffic-number {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  color: var(--color-ink-sub);
+  white-space: nowrap;
+}
+
+.traffic-input {
+  width: var(--traffic-input-w);
+  min-height: var(--control-h);
+  padding: 0 var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.traffic-input:hover {
+  border-color: var(--color-edge);
+}
+
+/* 시간 조작: 멈춤/이어 가기, 처음부터, 빠르기 */
+.time-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-stack);
+}
+
+/* 단추: 흰 면, 평소 테두리, 굵은 글자(캔버스의 "전체 보기"와 같은 모양) */
+.control-button {
+  min-width: var(--touch-min);
+  min-height: var(--control-h);
+  padding: 0 var(--space-gutter);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.control-button:hover {
+  border-color: var(--color-edge);
+}
+
+/* 멈춤 ↔ 이어 가기: 두 글자를 한 칸에 겹쳐 두고 하나만 보인다. 폭은 긴 쪽에 맞춰 바뀌지 않는다 */
+.toggle-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+.toggle-button > span {
+  grid-area: 1 / 1;
+}
+
+.toggle-button > span[data-shown='false'] {
+  visibility: hidden;
+}
+
+/* 빠르기: 하나만 고르는 묶음(라디오). 칸 전체가 누르는 곳이고, 고른 칸은 검정 면 */
+.speed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+}
+
+.speed-label {
+  margin-right: var(--space-stack-tight);
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+}
+
+.speed-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--control-h);
+  padding: 0 var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* 진짜 라디오를 칸 위에 투명하게 덮는다(테두리까지, 누르는 곳이 칸 전체 44). 누르기·키보드(화살표로 옮기기)·보조 기술은 표준 라디오 그대로 */
+.speed-option input {
+  position: absolute;
+  inset: calc(-1 * var(--border-w-thin));
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.speed-option:hover {
+  border-color: var(--color-edge);
+}
+
+.speed-option:has(input:checked) {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-block);
+}
+
+.speed-option:has(input:focus-visible) {
+  outline: var(--ring-w) solid var(--color-ring);
+  outline-offset: var(--ring-offset);
+}

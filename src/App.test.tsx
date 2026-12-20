@@ -1,15 +1,14 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
-import { baselineAt } from './test/architectures'
-import { manualFrames, manualVisibility, type ManualFrames } from './test/frames'
+import { manualFrames, manualVisibility, type ManualFrames, type ManualVisibility } from './test/frames'
 
 // 앱을 넣어 주는 프레임으로 연다. 첫 프레임은 시작 시각만 잡는다
-function renderApp(props: { architecture?: Architecture; speed?: number } = {}): ManualFrames {
+function renderApp(props: { architecture?: Architecture; visibility?: ManualVisibility } = {}): ManualFrames {
   const frames = manualFrames()
-  render(<App {...props} frames={frames} visibility={manualVisibility()} />)
+  render(<App architecture={props.architecture} frames={frames} visibility={props.visibility ?? manualVisibility()} />)
   act(() => frames.advance(0))
   return frames
 }
@@ -21,6 +20,46 @@ function runFor(frames: ManualFrames, seconds: number, speed: number): void {
   act(() => {
     for (let frame = 0; frame < count; frame += 1) frames.advance(frameMs)
   })
+}
+
+function elapsed(): HTMLElement {
+  return screen.getByRole('timer', { name: '지난 시간' })
+}
+
+function slider(): HTMLElement {
+  return screen.getByRole('slider', { name: '사용자 트래픽' })
+}
+
+function trafficInput(): HTMLElement {
+  return screen.getByRole('textbox', { name: '사용자 초당 요청 수' })
+}
+
+// 슬라이더를 끌어 값을 바꾼다(브라우저의 input 이벤트와 같다)
+function slideTo(value: number): void {
+  fireEvent.change(slider(), { target: { value: String(value) } })
+}
+
+// 숫자 칸에 글자를 넣는다. Enter 를 누르거나 칸을 떠나야 반영된다
+function typeTraffic(text: string): void {
+  fireEvent.change(trafficInput(), { target: { value: text } })
+}
+
+function chooseSpeed(label: '1배' | '4배' | '16배'): void {
+  fireEvent.click(screen.getByRole('radio', { name: label }))
+}
+
+// 위 줄의 요약 한 칸(이름 + 값)
+function summaryItem(label: string): HTMLElement {
+  const item = within(screen.getByRole('banner')).getByText(label).parentElement
+  if (!item) throw new Error(`위 줄에 ${label} 칸이 없다`)
+  return item
+}
+
+// 블록 글자에서 "쌓임 N" 의 N
+function piled(name: string): number {
+  const text = screen.getByRole('group', { name: new RegExp(`^${name},`) }).textContent ?? ''
+  const match = /쌓임 ([\d,]+)/.exec(text)
+  return match ? Number(match[1].replaceAll(',', '')) : 0
 }
 
 function blockNames(): Array<string | null> {
@@ -92,25 +131,6 @@ describe('SPEC-002 흐름 보기 — 첫 화면', () => {
     expect(within(alb).getByText('초당 500')).toBeVisible()
   })
 
-  it('AC-8 초당 1,500 으로 60초: DB 에 "먼저 무너짐", API 서버에 "따라 무너짐" 배지가 붙는다', () => {
-    const frames = renderApp({ architecture: baselineAt(1500), speed: 16 })
-    runFor(frames, 60, 16)
-
-    expect(screen.getByRole('group', { name: /^DB, 먼저 무너짐,/ })).toHaveAttribute('data-state', 'down')
-    expect(screen.getByRole('group', { name: /^API 서버, 따라 무너짐,/ })).toHaveAttribute('data-state', 'follow')
-    expect(screen.getByText('먼저 무너짐')).toBeVisible()
-    expect(screen.getByText('따라 무너짐')).toBeVisible()
-  })
-
-  it('AC-9 초당 1,000 으로 60초: 큐에 "쌓이는 중", 작업 처리에 "밀림", 무너진 곳 없음', () => {
-    const frames = renderApp({ architecture: baselineAt(1000), speed: 16 })
-    runFor(frames, 60, 16)
-
-    expect(screen.getByRole('group', { name: /^큐, 쌓이는 중,/ })).toHaveAttribute('data-state', 'warn')
-    expect(screen.getByRole('group', { name: /^작업 처리, 밀림,/ })).toHaveAttribute('data-state', 'warn')
-    expect(screen.queryByText(/무너짐/)).not.toBeInTheDocument()
-  })
-
   it('AC-2 연결 일곱 개가 그려지고, 호출은 실선·넣기와 꺼내기는 점선 모양으로 갈린다', () => {
     renderApp()
     const canvas = screen.getByRole('region', { name: '캔버스' })
@@ -149,6 +169,290 @@ describe('SPEC-002 흐름 보기 — 첫 화면', () => {
   })
 })
 
+describe('SPEC-002 흐름 보기 — 위 줄', () => {
+  it('AC-13 위 줄 오른쪽에 응답 시간, 오류율, 먼저 무너진 곳이 계산 결과대로 보인다(초당 500: 68ms, 0%, 없음)', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+
+    expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 68ms')
+    expect(summaryItem('오류율')).toHaveTextContent('오류율 0%')
+    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 없음')
+  })
+
+  it('AC-8 슬라이더로 초당 1,500 으로 올리고 기다리면 DB 에 "먼저 무너짐", API 서버에 "따라 무너짐", 위 줄의 먼저 무너진 곳이 빨간 "DB" 가 된다', () => {
+    const frames = renderApp()
+    slideTo(1500)
+    chooseSpeed('16배')
+    runFor(frames, 60, 16)
+
+    expect(screen.getByRole('group', { name: /^DB, 먼저 무너짐,/ })).toHaveAttribute('data-state', 'down')
+    expect(screen.getByRole('group', { name: /^API 서버, 따라 무너짐,/ })).toHaveAttribute('data-state', 'follow')
+    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 DB')
+    expect(within(summaryItem('먼저 무너진 곳')).getByText('DB')).toHaveAttribute('data-down', 'true')
+    expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 3.0초')
+    expect(summaryItem('오류율')).toHaveTextContent('오류율 11%')
+  })
+
+  it('AC-9 슬라이더로 초당 1,000 으로 올리고 기다리면 큐에 "쌓이는 중", 작업 처리에 "밀림" 이 붙고 먼저 무너진 곳은 "없음" 이다', () => {
+    const frames = renderApp()
+    slideTo(1000)
+    chooseSpeed('16배')
+    runFor(frames, 60, 16)
+
+    expect(screen.getByRole('group', { name: /^큐, 쌓이는 중,/ })).toHaveAttribute('data-state', 'warn')
+    expect(screen.getByRole('group', { name: /^작업 처리, 밀림,/ })).toHaveAttribute('data-state', 'warn')
+    expect(screen.queryByText(/무너짐/)).not.toBeInTheDocument()
+    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 없음')
+    expect(within(summaryItem('먼저 무너진 곳')).getByText('없음')).toHaveAttribute('data-down', 'false')
+  })
+
+  it('AC-13 스크린 리더는 먼저 무너진 곳만 읽는다: 알림 영역(status)에는 먼저 무너진 곳만 있고, 숫자가 바뀌어도 그 영역은 바뀌지 않는다', () => {
+    const frames = renderApp()
+    const status = screen.getByRole('status')
+    expect(status).toBe(summaryItem('먼저 무너진 곳'))
+    expect(status).toHaveTextContent('먼저 무너진 곳 없음')
+    expect(status).not.toContainElement(within(screen.getByRole('banner')).getByText('응답 시간'))
+    expect(status).not.toContainElement(within(screen.getByRole('banner')).getByText('오류율'))
+    // 위 줄에서 바뀌면 읽히는 영역은 이것 하나다(알림 영역은 역할이 아니라 속성이기도 해서 속성으로 찾는다)
+    const live = screen.getByRole('banner').querySelectorAll('[aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"]')
+    expect([...live]).toEqual([status])
+
+    // 먼저 무너진 곳이 바뀌면 영역의 글자가 바뀐다(읽는다)
+    slideTo(1500)
+    chooseSpeed('16배')
+    runFor(frames, 1, 16)
+    expect(status).toHaveTextContent('먼저 무너진 곳 DB')
+    const responseBefore = summaryItem('응답 시간').textContent
+
+    // 그 뒤 응답 시간·오류율이 계속 바뀌는 동안 알림 영역의 DOM 은 한 번도 바뀌지 않는다(다시 읽지 않는다)
+    const observer = new MutationObserver(() => undefined)
+    observer.observe(status, { subtree: true, childList: true, characterData: true, attributes: true })
+    runFor(frames, 30, 16)
+    const mutations = observer.takeRecords()
+    observer.disconnect()
+
+    expect(summaryItem('응답 시간').textContent).not.toBe(responseBefore)
+    expect(mutations).toEqual([])
+  })
+})
+
+describe('SPEC-002 흐름 보기 — 아래 조작 줄의 트래픽', () => {
+  it('AC-15 발생원마다 슬라이더가 있고 0 부터 처음 값의 4배(2,000)까지, 화살표 키 한 번에 10 이다', () => {
+    renderApp()
+    const footer = screen.getByRole('contentinfo')
+
+    expect(within(footer).getByRole('slider', { name: '사용자 트래픽' })).toBe(slider())
+    expect(slider()).toHaveAttribute('min', '0')
+    expect(slider()).toHaveAttribute('max', '2000')
+    expect(slider()).toHaveAttribute('step', '10')
+    expect(slider()).toHaveValue('500')
+    expect(slider()).toHaveAttribute('aria-valuetext', '초당 500')
+    expect(within(footer).getByRole('textbox', { name: '사용자 초당 요청 수' })).toHaveValue('500')
+    expect(trafficInput()).toHaveAttribute('inputmode', 'numeric')
+  })
+
+  it('AC-14 슬라이더를 움직이면 숫자 칸이 따라 바뀌고, 다음 걸음부터 새 값으로 계산되며 지난 시간은 이어진다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    expect(elapsed()).toHaveTextContent('0:01')
+
+    slideTo(1500)
+    expect(trafficInput()).toHaveValue('1500')
+    // 바꾼 순간에는 계산 결과(블록)가 아직 그대로다
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 500')
+    act(() => frames.advance(50))
+
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 1,500')
+    expect(elapsed()).toHaveTextContent('0:01')
+  })
+
+  it('AC-14 값을 바꿔도 대기열은 비지 않고 이어진다(초당 1,500 으로 쌓은 뒤 1,000 으로 내림)', () => {
+    const frames = renderApp()
+    slideTo(1500)
+    chooseSpeed('16배')
+    runFor(frames, 10, 16)
+    const before = piled('API 서버')
+    expect(before).toBeGreaterThan(1000)
+
+    slideTo(1000)
+    act(() => frames.advance(50))
+
+    // 처음 상태(0)로 돌아가지 않고 쌓인 것에서 빠지기 시작한다
+    expect(piled('API 서버')).toBeGreaterThan(1000)
+    expect(piled('API 서버')).toBeLessThan(before)
+    expect(elapsed()).toHaveTextContent('0:10')
+  })
+
+  it('AC-14 숫자 칸에 값을 넣고 Enter 를 누르면 슬라이더와 계산이 그 값으로 바뀐다', () => {
+    const frames = renderApp()
+    typeTraffic('1200')
+    // Enter 전에는 계산에 넘기지 않는다(1, 12, 120 처럼 치는 중의 값이 계산에 들어가지 않게)
+    expect(slider()).toHaveValue('500')
+
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+    expect(slider()).toHaveValue('1200')
+    runFor(frames, 0.1, 1)
+
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 1,200')
+  })
+
+  it('AC-14 숫자 칸을 떠나도(blur) 넣은 값이 반영된다', () => {
+    renderApp()
+    typeTraffic('800')
+    fireEvent.blur(trafficInput())
+
+    expect(slider()).toHaveValue('800')
+    expect(trafficInput()).toHaveValue('800')
+  })
+
+  it('AC-15 숫자 칸에 처음 끝보다 큰 값을 넣으면 슬라이더의 끝이 그 값으로 늘고, 슬라이더를 내려도 늘어난 끝은 그대로다', () => {
+    const frames = renderApp()
+    typeTraffic('3000')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+
+    expect(slider()).toHaveAttribute('max', '3000')
+    expect(slider()).toHaveValue('3000')
+    runFor(frames, 0.1, 1)
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 3,000')
+
+    slideTo(100)
+    expect(slider()).toHaveAttribute('max', '3000')
+  })
+
+  it.each(['-5', 'abc', '1.5', '1,500'])('AC-15 숫자 칸은 "%s"(음수·숫자 아닌 값)를 받지 않는다: 칸과 계산이 그대로다', (text) => {
+    const frames = renderApp()
+    typeTraffic(text)
+    // 칸에 들어가지 않는다
+    expect(trafficInput()).toHaveValue('500')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+    runFor(frames, 0.1, 1)
+
+    expect(trafficInput()).toHaveValue('500')
+    expect(slider()).toHaveValue('500')
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 500')
+  })
+
+  it('AC-15 숫자 칸을 비우고 떠나면 앞 값으로 돌아간다', () => {
+    renderApp()
+    typeTraffic('')
+    expect(trafficInput()).toHaveValue('')
+    fireEvent.blur(trafficInput())
+
+    expect(trafficInput()).toHaveValue('500')
+    expect(slider()).toHaveValue('500')
+  })
+})
+
+describe('SPEC-002 흐름 보기 — 아래 조작 줄의 시간', () => {
+  it('AC-16 멈춤을 누르면 지난 시간과 블록 값이 멈추고, 단추가 "이어 가기"가 된다', () => {
+    const frames = renderApp()
+    slideTo(1500)
+    runFor(frames, 1, 1)
+    const blocks = blockNames()
+
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    act(() => {
+      for (let frame = 0; frame < 300; frame += 1) frames.advance(1000 / 60)
+    })
+
+    expect(elapsed()).toHaveTextContent('0:01')
+    expect(blockNames()).toEqual(blocks)
+    expect(screen.getByRole('button', { name: '이어 가기' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '멈춤' })).not.toBeInTheDocument()
+  })
+
+  it('AC-16 이어 가기를 누르면 멈춘 데서 이어지고, 멈춘 동안의 시간을 건너뛰지 않는다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    act(() => frames.advance(60_000))
+
+    fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
+    // 이어 간 첫 프레임은 시각만 잡는다
+    act(() => frames.advance(60_000))
+    expect(elapsed()).toHaveTextContent('0:01')
+    runFor(frames, 1, 1)
+
+    expect(elapsed()).toHaveTextContent('0:02')
+    expect(screen.getByRole('button', { name: '멈춤' })).toBeInTheDocument()
+  })
+
+  it('AC-16 멈춘 동안 트래픽을 바꾸면 슬라이더·숫자 칸은 바로 바뀌고, 블록은 이어 가기 뒤 다음 걸음부터 바뀐다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+
+    slideTo(1500)
+    act(() => frames.advance(1000))
+    expect(slider()).toHaveValue('1500')
+    expect(trafficInput()).toHaveValue('1500')
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 500')
+
+    fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
+    act(() => frames.advance(0))
+    act(() => frames.advance(50))
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 1,500')
+  })
+
+  it('AC-17 처음부터를 누르면 지난 시간이 0 이 되고 대기열이 비며, 트래픽 값은 그대로다', () => {
+    const frames = renderApp()
+    slideTo(1500)
+    chooseSpeed('16배')
+    runFor(frames, 10, 16)
+    expect(piled('API 서버')).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: '처음부터' }))
+
+    expect(elapsed()).toHaveTextContent('0:00')
+    expect(piled('API 서버')).toBe(0)
+    expect(screen.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName('큐, 괜찮음, 쌓임 0')
+    expect(slider()).toHaveValue('1500')
+    expect(trafficInput()).toHaveValue('1500')
+    expect(screen.getByRole('radio', { name: '16배' })).toBeChecked()
+    act(() => frames.advance(50))
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 1,500')
+  })
+
+  it('AC-18 빠르기는 1배·4배·16배 가운데 하나만 고르고(처음 1배), 4배로 하면 같은 실제 시간에 계산의 시각이 4배 간다', () => {
+    const frames = renderApp()
+    expect(screen.getByRole('radiogroup', { name: '빠르기' })).toBeInTheDocument()
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label') ?? radio.closest('label')?.textContent)).toEqual([
+      '1배',
+      '4배',
+      '16배',
+    ])
+    expect(screen.getByRole('radio', { name: '1배' })).toBeChecked()
+    runFor(frames, 1, 1)
+    expect(elapsed()).toHaveTextContent('0:01')
+
+    chooseSpeed('4배')
+    expect(screen.getByRole('radio', { name: '4배' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '1배' })).not.toBeChecked()
+    // 실제 시간 1초(60프레임)
+    act(() => {
+      for (let frame = 0; frame < 60; frame += 1) frames.advance(1000 / 60)
+    })
+
+    expect(elapsed()).toHaveTextContent('0:05')
+  })
+
+  it('AC-19 탭이 가려졌다 돌아오면 가려진 동안의 시간만큼 건너뛰지 않는다', () => {
+    const visibility = manualVisibility()
+    const frames = renderApp({ visibility })
+    runFor(frames, 1, 1)
+
+    act(() => visibility.set(true))
+    act(() => frames.advance(60_000))
+    act(() => visibility.set(false))
+    // 돌아온 첫 프레임은 시각만 다시 잡는다
+    act(() => frames.advance(60_000))
+    expect(elapsed()).toHaveTextContent('0:01')
+    runFor(frames, 1, 1)
+
+    expect(elapsed()).toHaveTextContent('0:02')
+  })
+})
+
 describe('SPEC-002 흐름 보기 — 기준 예시가 검사를 통과하지 못할 때', () => {
   it('AC-25 캔버스 대신 문제 목록이 글자로 보인다', () => {
     renderApp({ architecture: BROKEN })
@@ -166,5 +470,15 @@ describe('SPEC-002 흐름 보기 — 기준 예시가 검사를 통과하지 못
     renderApp({ architecture: BROKEN })
 
     expect(screen.getByRole('heading', { level: 1, name: 'bottleneck' })).toBeInTheDocument()
+  })
+
+  it('AC-25 문제 목록 화면에는 계산이 돌지 않으므로 요약과 아래 조작 줄이 없다(내용 없는 랜드마크를 남기지 않는다)', () => {
+    renderApp({ architecture: BROKEN })
+
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '멈춤' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByText('응답 시간')).not.toBeInTheDocument()
   })
 })
