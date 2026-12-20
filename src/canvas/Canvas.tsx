@@ -1,0 +1,90 @@
+import {
+  Background,
+  Panel,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type AriaLabelConfig,
+  type FitViewOptions,
+} from '@xyflow/react'
+import '@xyflow/react/dist/base.css'
+import { useMemo } from 'react'
+import type { Architecture } from '../sim/architecture'
+import { ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
+import { ElementNode } from './ElementNode'
+import { architectureToFlow, type BlockOf } from './toFlow'
+import './Canvas.css'
+
+const NODE_TYPES = { element: ElementNode }
+const EDGE_TYPES = { connection: ConnectionEdge }
+
+// 확대의 끝. 0.25 는 폭 390 화면에도 기준 예시(가로 약 900)가 다 들어오고 요소 30개 아키텍처도 한 화면에 담기는 값,
+// 2 는 블록 안 글자(12px 안팎)가 본문 글자보다 커지는 데서 멈추는 값
+export const MIN_ZOOM = 0.25
+export const MAX_ZOOM = 2
+
+// 전체 보기: 모든 요소가 들어오게 맞추되 설계한 크기(1배)보다 키우지 않는다.
+// 둘레 여백은 블록 위 배지와 아래 이름표(요소 크기에 들어가지 않는다)가 잘리지 않을 만큼
+const FIT_VIEW: FitViewOptions = { padding: '48px', maxZoom: 1 }
+
+// 바닥 점 격자의 간격과 점 크기(시안 라 그대로). 색은 CSS 가 토큰으로 준다
+const GRID_GAP = 20
+const GRID_DOT = 1
+
+// React Flow 가 보조 기술에 주는 설명(기본은 영어로 "엔터로 골라 화살표로 옮기고 지운다")을 이 캔버스에 맞게 바꾼다
+const ARIA_LABELS: Partial<AriaLabelConfig> = {
+  'node.a11yDescription.default': '보기만 하는 캔버스다. 요소를 옮기거나 고르거나 지울 수 없다',
+  'node.a11yDescription.keyboardDisabled': '보기만 하는 캔버스다. 요소를 옮기거나 고르거나 지울 수 없다',
+  'edge.a11yDescription.default': '보기만 하는 캔버스다. 연결을 고르거나 지울 수 없다',
+}
+
+type CanvasProps = {
+  architecture: Architecture
+  blockOf: BlockOf
+}
+
+// 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대만 되고 옮기기·잇기·고르기·지우기는 꺼져 있다(SPEC-002)
+export function Canvas({ architecture, blockOf }: CanvasProps) {
+  const { nodes, edges } = useMemo(() => architectureToFlow(architecture, blockOf), [architecture, blockOf])
+
+  return (
+    <section className="canvas" aria-label="캔버스">
+      <ReactFlowProvider>
+        <ConnectionArrow />
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          elementsSelectable={false}
+          deleteKeyCode={null}
+          selectionKeyCode={null}
+          multiSelectionKeyCode={null}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
+          fitView
+          fitViewOptions={FIT_VIEW}
+          ariaLabelConfig={ARIA_LABELS}
+        >
+          <Background gap={GRID_GAP} size={GRID_DOT} />
+          <Panel position="bottom-left">
+            <FitViewButton />
+          </Panel>
+        </ReactFlow>
+      </ReactFlowProvider>
+    </section>
+  )
+}
+
+function FitViewButton() {
+  const { fitView } = useReactFlow()
+  return (
+    <button type="button" className="canvas-button" onClick={() => void fitView(FIT_VIEW)}>
+      전체 보기
+    </button>
+  )
+}
