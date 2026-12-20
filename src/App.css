@@ -32,9 +32,14 @@
   font-size: var(--text-sm);
 }
 
-/* 아래 조작 줄의 자리: 높이만 잡아 둔다(내용은 #26) */
+/* 아래 조작 줄: 지금은 오른쪽 끝의 지난 시간만. 트래픽·시간 조작은 #26 이 왼쪽부터 채운다 */
 .app-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-gutter);
   min-height: var(--control-h);
+  padding: 0 var(--space-gutter);
   border-top: var(--border-w-thin) solid var(--color-line);
   background: var(--color-block);
 }

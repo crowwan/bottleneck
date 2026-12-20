@@ -4,28 +4,15 @@ import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement } from '../sim/products'
-import { architectureToFlow, frozenBlock } from './toFlow'
+import { architectureToFlow } from './toFlow'
 
 describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결로', () => {
-  const { nodes, edges } = architectureToFlow(BASELINE_ARCHITECTURE, frozenBlock)
+  const { nodes, edges } = architectureToFlow(BASELINE_ARCHITECTURE)
 
   it('AC-1 기준 예시의 요소 여덟 개가 아키텍처에 적힌 자리(x, y)에 놓인다', () => {
     expect(nodes.map((node) => [node.id, node.position])).toEqual(
       BASELINE_ARCHITECTURE.elements.map((element) => [element.id, { x: element.x, y: element.y }]),
     )
-  })
-
-  it('AC-1 요소마다 이름표에 쓰일 요소 이름과 종류가 블록 값에 들어간다', () => {
-    expect(nodes.map((node) => [node.data.block.kind, node.data.block.name])).toEqual([
-      ['source', '사용자'],
-      ['loadBalancer', 'ALB'],
-      ['compute', 'API 서버'],
-      ['cache', '캐시'],
-      ['db', 'DB'],
-      ['queue', '큐'],
-      ['compute', '작업 처리'],
-      ['externalApi', '외부 AI API'],
-    ])
   })
 
   it('AC-2 연결 일곱 개가 앞·뒤 요소를 잇고, 방식은 끝이 큐인지로 정해진다(넣기·꺼내기 하나씩, 나머지 호출)', () => {
@@ -68,7 +55,7 @@ describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결
       ],
       connections: [createConnection('a', 'user', 'left'), createConnection('b', 'user', 'up')],
     }
-    const flow = architectureToFlow(architecture, frozenBlock)
+    const flow = architectureToFlow(architecture)
 
     expect(flow.edges.map((edge) => [edge.sourceHandle, edge.targetHandle])).toEqual([
       ['out-left', 'in-right'],
@@ -84,36 +71,5 @@ describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결
     for (const edge of edges) {
       expect(edge).toMatchObject({ selectable: false, deletable: false, focusable: false })
     }
-  })
-
-  it('블록 값을 만드는 함수를 받아 요소마다 부른다(#25 가 계산 결과로 바꿔 끼우는 자리)', () => {
-    const flow = architectureToFlow(BASELINE_ARCHITECTURE, (element) => ({
-      kind: 'source',
-      name: element.name,
-      primary: element.id,
-    }))
-
-    expect(flow.nodes.map((node) => node.data.block.primary)).toEqual(
-      BASELINE_ARCHITECTURE.elements.map((element) => element.id),
-    )
-  })
-})
-
-describe('SPEC-002 흐름 보기 — 계산 전의 멈춘 블록 값', () => {
-  const [user, alb] = BASELINE_ARCHITECTURE.elements
-
-  it('발생원은 설정값의 초당 요청 수를 보인다', () => {
-    expect(frozenBlock(user)).toEqual({ kind: 'source', name: '사용자', primary: '초당 500' })
-  })
-
-  it('나머지 종류는 상태 괜찮음, 사용률 0% 로 그린다', () => {
-    expect(frozenBlock(alb)).toEqual({ kind: 'loadBalancer', name: 'ALB', state: 'ok', usage: 0, primary: '0%' })
-  })
-
-  it('초당 요청 수는 천 단위로 끊어 쓴다', () => {
-    const busy = createElement('user', { id: 'busy', name: '많은 사용자', x: 0, y: 0 })
-    const settings = { requestsPerSecond: 1500 }
-
-    expect(frozenBlock({ ...busy, kind: 'source', settings })).toMatchObject({ primary: '초당 1,500' })
   })
 })
