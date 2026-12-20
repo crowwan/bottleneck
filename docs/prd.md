@@ -88,7 +88,7 @@ Vite + React + TypeScript 한 페이지 앱, 서버 없음. 캔버스는 React F
 |---|---|---|
 | 2026-12-17 | https://claude.ai/artifact/1PwL4PF95zUV5emyNt2sJm | 시안 1판. 예시 하나가 한 화면에서 움직이는 느낌(점 흐름, 게이지, 먼저 무너지는 곳). 사용자: 이런 느낌 괜찮음 |
 | 2026-12-18 | https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv | 시안 2판(`docs/sian/look-v2.html`). 같은 예시를 세 가지 겉모습으로. 독립 점검 한 번 거침. 의견으로 라(가 + 다)를 더했고 라 + 이름표로 정함 |
-| 2026-12-20 | https://claude.ai/artifact/Srqyjzaf6wVypnHigCLiX1 | 놓고 잇기 시안(`docs/sian/edit-v1.html`). SPEC-003 을 쓰기 전에 화면 틀 셋(옆 패널·블록 곁·아래 서랍)과 놓으면서 잇는 ＋, 되돌리기를 고른다. 독립 점검 한 번 거침. 고르는 중 |
+| 2026-12-20 | https://claude.ai/artifact/Srqyjzaf6wVypnHigCLiX1 | 놓고 잇기 시안(`docs/sian/edit-v1.html`). SPEC-003 을 쓰기 전에 화면 틀 셋(옆 패널·블록 곁·아래 서랍)과 놓으면서 잇는 ＋, 되돌리기를 고른다. 독립 점검 한 번 거침. 고름: 옆 패널, ＋ 둔다, 되돌리기 넣는다 → SPEC-003 초안 |
 
 ## 열린 질문
 
