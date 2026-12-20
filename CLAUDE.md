@@ -25,21 +25,23 @@
   - #19: 자동 확장(확인 주기마다 앞 걸음의 사용률로 하나 늘리기·줄이기, 늘린 것은 뜨는 시간 뒤부터 처리 한도에. 지금 개수는 상태 `SimState.autoscale` 에만 두고 설정값은 고치지 않는다)과 도는 중 설정 바꾸기(상태는 요소·연결 id 로 이어지고, 새 요소는 처음 상태, 빠진 요소의 상태는 사라진다)
   - #20: 문제 신호(`src/sim/status.ts`). 결과에 요소마다 `status`·`downAt`·`downRole`, 전체 `firstDown`. "밀림"·"따라 무너짐" 배지 글자는 화면이 붙인다
   - #21: 기준 예시의 숫자(AC-30~34)를 `baseline-run.test.ts` 로 고정. 계산을 고치면 이 테스트가 먼저 알려 준다
-- 진행 중 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 상위 이슈 #23, 하위 #24~#29 — #24 캔버스(#16 뒤에 시작) → #25 계산 고리(#21 뒤) → #26 위 줄·조작 줄, #27 흐르는 점, #28 올리면 뜨는 정보 → #29 마무리)
+- 진행 중 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 상위 이슈 #23, 하위 #24~#29 — #24 캔버스(#16 뒤에 시작) → #25 계산 고리(#21 뒤) → #26 위 줄·조작 줄, #27 흐르는 점, #28 올리면 뜨는 정보 → #29 마무리. #24~#28 머지, 남은 것은 #29)
   - #24: 화면 틀 세 줄(위 줄·캔버스·아래 조작 줄 자리), 캔버스(React Flow)에 기준 예시의 요소 블록·연결 선, 밀기·확대(0.25~2배)·전체 보기, 옮기기·잇기·고르기·지우기 끔, 검사를 통과 못 하면 문제 목록. 블록 값은 아직 멈춘 값(`frozenBlock`) — #25 가 계산 결과로 바꿔 끼운다
   - #25: 계산 고리(`src/loop`, 프레임마다 0.05초 걸음을 실제 시간 × 빠르기만큼, 한 프레임 12 걸음 상한·밀린 시간 버림, 탭이 가려지면 멈추고 따라잡지 않음)와 블록 값(`src/display/blocks.ts` — 계산 결과 → 게이지·숫자·상태 배지, `src/display/format.ts` — 숫자 표기). 요소마다 자기 블록 값만 구독해(`src/canvas/blockStore.ts`) 바뀐 블록만 다시 그린다. 아래 줄 오른쪽에 지난 시간. 빠르기·멈춤·처음부터·아키텍처 바꾸기는 고리에 자리만 있고 단추는 #26
   - #26: 위 줄 요약(`src/summary` — 응답 시간·오류율은 보내는 양으로 무게를 둔 평균, 먼저 무너진 곳만 알림 영역 `role="status"`)과 아래 조작 줄(`src/controls` — 발생원마다 트래픽 슬라이더·숫자 칸, 멈춤/이어 가기, 처음부터, 빠르기 1·4·16배). 트래픽을 바꾸면 발생원 값만 바꾼 새 아키텍처를 고리에 넘긴다(대기열·시각은 이어짐). 멈춘 동안 바꾼 트래픽은 이어 가기 뒤 블록에 보인다. 문제 목록 화면에는 요약·조작 줄이 없다
+  - #27: 흐르는 점(`src/dots`). 연결 위에 한꺼번에 √양÷6 개(하나 이상, 연결마다 12개까지), 호출은 채운 점·넣기/꺼내기는 빈 고리, 무너진 요소로 가는 점은 빨갛고 크다(`--dot-r-hot`). 늘 `--dot-travel` 동안 지나고(빠르기와 상관없음) 화살촉 앞 `--dot-stop` 에서 사라진다. 고리가 걸음을 알린 뒤 0.1초 안의 프레임만 움직여 멈춤·탭 가림에서 서고 따라잡지 않는다. 동작 줄이기면 그리지 않는다. 그리는 방법은 SVG(ADR 002, 요소 30개·점 319개 측정)
   - #28: 올리면 뜨는 정보(`src/tip`, `src/display/tips.ts`). 포인터 오른쪽 아래(`--tip-gap`), 키보드 포커스면 블록 옆, 터치는 누르기. 화면 끝(`--tip-edge`)을 넘는 축만 뒤집는다. 하나만 뜨고 Esc 로 닫히며(그 요소에 머무는 동안 다시 안 뜸) 떠 있는 동안 블록이 `aria-describedby` 로 가리킨다. 종류마다 스펙 "값 목록"의 줄, 따라 무너졌으면 마지막 줄 "원인". React Flow 확대 밖 화면 좌표에 그리고, 포인터가 움직이면 `transform` 만 바꾼다. 블록은 `pointer-events: auto`(React Flow 가 끈 것을 되살림, 밀기·확대는 그대로)
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
 - 앱 뼈대(빈 화면, 린트, Vitest·Playwright, CI)는 #1 에서 세웠다
-- 디자인 바탕(#8): 토큰(`src/styles/tokens.css`), 종류 그림 일곱 개, 요소 블록, 상태 배지, 올리면 뜨는 정보(모양만), 디자인 카탈로그 `/dev/catalog`, 대비 테스트. 요소 블록과 연결 선은 #24 부터 앱 화면(캔버스)에 쓰인다. 흐르는 점은 #27
+- 디자인 바탕(#8): 토큰(`src/styles/tokens.css`), 종류 그림 일곱 개, 요소 블록, 상태 배지, 올리면 뜨는 정보(모양만), 디자인 카탈로그 `/dev/catalog`, 대비 테스트. 요소 블록과 연결 선은 #24 부터 앱 화면(캔버스)에 쓰인다
 
 ## 스택
 
 - Vite + React + TypeScript, 서버 없음. 캔버스는 React Flow(`@xyflow/react` 13), 계산은 `src/sim` 의 순수 TypeScript (`docs/decisions/001-stack.md`)
   - 아키텍처 데이터가 기준이고 React Flow 는 그리는 쪽이다. `src/canvas/toFlow.ts` 가 아키텍처를 React Flow 의 요소·연결로 바꾸고, React Flow 에는 통제 모드(`nodes`·`edges` 만, 바뀜 처리기 없음)로 넘긴다
   - 계산은 `src/loop/simLoop.ts`(React 를 모르는 작은 저장소)가 돌린다. 프레임(requestAnimationFrame)과 탭 가림은 넣어 주는 값이라 테스트는 `src/test/frames.ts` 의 손으로 넘기는 프레임을 쓴다(실제 시간·가짜 타이머에 기대지 않는다). 결과는 걸음이 있었던 프레임마다 한 번 알리고, 요소 모양은 `useSyncExternalStore` 로 자기 블록만 받는다. React Flow 의 `nodes` 에는 블록 값을 싣지 않는다(아키텍처가 바뀔 때만 새로)
+  - 흐르는 점은 React Flow 연결 선 안의 SVG 무리(`<g aria-hidden>`)에 그리고, React 밖의 작은 고리(`src/dots/dotDriver.ts`)가 프레임마다 원을 더하고 빼고 자리를 적는다. 모양은 무리의 `data-shape`·`data-hot` 과 CSS 토큰. 점의 규칙(수·모양·자리·시계)은 `src/dots/dots.ts` 의 순수 함수 (`docs/decisions/002-flow-dots.md`)
   - React Flow 의 CSS 는 배치만 하는 `@xyflow/react/dist/base.css`(`@layer xyflow`) 하나를 쓰고, 모양은 우리 CSS 가 토큰으로 준다. React Flow 글자표시(attribution)는 그대로 둔다(MIT, 개인 프로젝트)
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
@@ -100,6 +102,12 @@ src/
     traffic.ts    발생원 목록, 초당 양만 바꾼 새 아키텍처(withTraffic), 슬라이더 끝(처음 값 × 4), 숫자 칸에 받는 값(0 이상의 정수)
     TrafficControl  발생원 하나의 슬라이더(화살표 10) + 숫자 칸(Enter·떠날 때 반영, 늘어난 끝은 줄지 않음)
     TimeControls  멈춤/이어 가기(이름이 바뀜), 처음부터, 빠르기 라디오 묶음
+  dots/           흐르는 점
+    dots.ts       점의 수(√양÷6, 상한 12)·모양(fill/ring, hot)·자리(화살촉 앞 stop 까지)·시계(걸음 알림 뒤 0.1초). 순수 함수
+    dotDriver.ts  점을 그리는 고리: 연결 선마다 SVG 무리에 원을 프레임마다 고친다. 프레임·동작 줄이기는 넣어 준다
+    dotTokens.ts  --dot-travel·--dot-stop 읽기(빌드가 줄여 쓴 .9s 도)
+    useDotDriver  React 연결(브라우저 프레임·prefers-reduced-motion·토큰), DotContext
+    ConnectionDots  연결 선 안의 점 무리(aria-hidden), 카탈로그 견본 DotSample
   element/        요소 부품. 화면용 값만 받는다. src/sim 에서는 종류 이름(KINDS, Kind)만 가져온다
     kinds.ts      종류의 화면 이름과 상태 이름 (종류 목록은 src/sim/architecture.ts 가 기준)
     KindIcon      종류 그림 (장식, aria-hidden)
@@ -129,7 +137,7 @@ src/
     autoscale.ts     자동 확장: 지금 개수·뜨는 중인 것·마지막 확인. 걸음 수로 센다(배수가 아니면 올림)
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
-  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림(frames.ts), 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개)
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개)
 e2e/              Playwright 테스트
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
 dev/              작업 계획 문서
