@@ -237,18 +237,39 @@ describe('SPEC-002 흐름 보기 — 위 줄', () => {
 })
 
 describe('SPEC-002 흐름 보기 — 아래 조작 줄의 트래픽', () => {
-  it('AC-15 발생원마다 슬라이더가 있고 0 부터 처음 값의 4배(2,000)까지, 화살표 키 한 번에 10 이다', () => {
+  it('AC-15 발생원마다 슬라이더가 있고 0 부터 처음 값의 4배(2,000)까지다. 눈금은 1 이라 숫자 칸의 어떤 정수도 그 자리에 그린다', () => {
     renderApp()
     const footer = screen.getByRole('contentinfo')
 
     expect(within(footer).getByRole('slider', { name: '사용자 트래픽' })).toBe(slider())
     expect(slider()).toHaveAttribute('min', '0')
     expect(slider()).toHaveAttribute('max', '2000')
-    expect(slider()).toHaveAttribute('step', '10')
+    expect(slider()).toHaveAttribute('step', '1')
     expect(slider()).toHaveValue('500')
     expect(slider()).toHaveAttribute('aria-valuetext', '초당 500')
     expect(within(footer).getByRole('textbox', { name: '사용자 초당 요청 수' })).toHaveValue('500')
     expect(trafficInput()).toHaveAttribute('inputmode', 'numeric')
+  })
+
+  it('AC-15 슬라이더에서 화살표 키를 누르면 10 씩 움직이고 숫자 칸이 따라 바뀐다', () => {
+    renderApp()
+
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' })
+    expect(slider()).toHaveValue('510')
+    expect(trafficInput()).toHaveValue('510')
+
+    fireEvent.keyDown(slider(), { key: 'ArrowDown' })
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' })
+    expect(slider()).toHaveValue('490')
+  })
+
+  it('AC-15 숫자 칸에 10 의 배수가 아닌 값(1505)을 넣어도 슬라이더 값이 그대로 1505 다', () => {
+    renderApp()
+    typeTraffic('1505')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+
+    expect(slider()).toHaveValue('1505')
+    expect(slider()).toHaveAttribute('aria-valuetext', '초당 1,505')
   })
 
   it('AC-14 슬라이더를 움직이면 숫자 칸이 따라 바뀌고, 다음 걸음부터 새 값으로 계산되며 지난 시간은 이어진다', () => {

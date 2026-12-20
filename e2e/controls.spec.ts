@@ -69,6 +69,28 @@ test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
     await expect(input).toHaveValue('490')
   })
 
+  test('AC-15 숫자 칸에 10 의 배수가 아닌 값(1505)을 넣으면 슬라이더도 1505 이고, 화살표는 그 자리에서 10 씩, Home·End 는 끝으로 간다', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const input = page.getByRole('textbox', { name: '사용자 초당 요청 수' })
+
+    await input.fill('1505')
+    await input.press('Enter')
+    await expect(slider(page)).toHaveValue('1505')
+
+    await slider(page).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(input).toHaveValue('1515')
+    await page.keyboard.press('PageDown')
+    const afterPageDown = Number(await input.inputValue())
+    expect(afterPageDown).toBeLessThan(1515)
+    await page.keyboard.press('Home')
+    await expect(input).toHaveValue('0')
+    await page.keyboard.press('End')
+    await expect(input).toHaveValue('2000')
+  })
+
   test('AC-15 숫자 칸에 끝보다 큰 값을 치고 Enter 를 누르면 슬라이더 끝이 늘고, 음수는 들어가지 않는다', async ({ page }) => {
     await page.goto('/')
     const input = page.getByRole('textbox', { name: '사용자 초당 요청 수' })
