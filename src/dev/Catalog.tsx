@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
 import { ElementBlock } from '../element/ElementBlock'
 import { ElementTip } from '../element/ElementTip'
 import { KindIcon } from '../element/KindIcon'
@@ -34,6 +35,12 @@ const TEXTS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['--text-sm', '--weight-regular', '올리면 뜨는 정보, 조작 줄', '들어오는 양 초당 1,333'],
   ['--text-base', '--weight-bold', '본문, 올리면 뜨는 정보의 이름', 'API 서버'],
 ]
+
+// 연결 선 견본: 방식과 이름. 넣기와 꺼내기는 같은 점선이라 하나로 보인다
+const CONNECTION_SAMPLES = [
+  ['call', '호출'],
+  ['enqueue', '넣기·꺼내기'],
+] as const
 
 const STATES = ['ok', 'warn', 'down', 'follow'] as const
 const STATE_CAPTIONS = { ok: '괜찮음', warn: '아슬아슬', down: '무너짐(원인)', follow: '따라 무너짐' } as const
@@ -196,6 +203,21 @@ export function Catalog() {
               ['원인', 'DB'],
             ]}
           />
+        </div>
+      </Section>
+
+      <Section title="연결 선">
+        <ConnectionArrow />
+        <div className="catalog-floor catalog-edges">
+          {CONNECTION_SAMPLES.map(([mode, caption]) => (
+            <figure key={mode}>
+              {/* 견본 그림의 좌표(가로 120). 화면 크기는 CSS 가 정한다 */}
+              <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
+                <ConnectionLine path="M4 6H112" mode={mode} />
+              </svg>
+              <figcaption>{caption}</figcaption>
+            </figure>
+          ))}
         </div>
       </Section>
     </main>

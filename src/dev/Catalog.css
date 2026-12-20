@@ -133,3 +133,13 @@
   gap: var(--space-gutter);
   padding: var(--space-gutter);
 }
+
+.catalog-edges {
+  padding: var(--space-gutter);
+}
+
+/* 연결 선 견본: 블록 하나 폭 */
+.catalog-edge {
+  width: var(--block-w);
+  overflow: visible;
+}
