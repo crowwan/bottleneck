@@ -8,10 +8,10 @@ export const DOT_TOKENS = {
 export type DotTokens = { readonly travelMs: number; readonly stop: number }
 
 export function readDotTokens(read: (name: string) => string): DotTokens {
-  const travel = /^(\d+(?:\.\d+)?)(ms|s)$/.exec(read(DOT_TOKENS.travel).trim())
+  const travel = /^(\d*\.?\d+)(ms|s)$/.exec(read(DOT_TOKENS.travel).trim())
   const travelMs = travel ? Number(travel[1]) * (travel[2] === 's' ? 1000 : 1) : 0
   if (!(travelMs > 0)) throw new Error(`${DOT_TOKENS.travel} 를 시간(ms, s)으로 읽지 못했다: "${read(DOT_TOKENS.travel)}"`)
-  const stop = /^(\d+(?:\.\d+)?)px$/.exec(read(DOT_TOKENS.stop).trim())
+  const stop = /^(\d*\.?\d+)px$/.exec(read(DOT_TOKENS.stop).trim())
   if (!stop) throw new Error(`${DOT_TOKENS.stop} 를 px 로 읽지 못했다: "${read(DOT_TOKENS.stop)}"`)
   return { travelMs, stop: Number(stop[1]) }
 }

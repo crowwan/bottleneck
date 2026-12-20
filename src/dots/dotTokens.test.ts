@@ -20,6 +20,13 @@ describe('SPEC-002 흐르는 점 — 토큰 읽기', () => {
     expect(readDotTokens(reader({ [DOT_TOKENS.travel]: '1.2s', [DOT_TOKENS.stop]: '0px' })).travelMs).toBe(1200)
   })
 
+  it('빌드가 줄여 쓴 값(900ms → .9s, 0.5px → .5px)도 읽는다', () => {
+    expect(readDotTokens(reader({ [DOT_TOKENS.travel]: '.9s', [DOT_TOKENS.stop]: '.5px' }))).toEqual({
+      travelMs: 900,
+      stop: 0.5,
+    })
+  })
+
   it('토큰이 없거나 읽을 수 없는 값이면 알린다(점이 조용히 사라지지 않게)', () => {
     expect(() => readDotTokens(reader({ [DOT_TOKENS.stop]: '14px' }))).toThrow(DOT_TOKENS.travel)
     expect(() => readDotTokens(reader({ [DOT_TOKENS.travel]: '0ms', [DOT_TOKENS.stop]: '14px' }))).toThrow()
