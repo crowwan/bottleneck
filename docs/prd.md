@@ -1,6 +1,6 @@
 ---
 project: bottleneck
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # bottleneck PRD
@@ -93,5 +93,5 @@ Vite + React + TypeScript 한 페이지 앱, 서버 없음. 캔버스는 React F
 ## 열린 질문
 
 - ~~겉모습~~ — 2026-12-18 정함: 시안 2판의 라(가 + 다, 이름표 붙임). `docs/design.md`
-- 올려 둘 곳(회사 노트북에서도 열려면 주소가 필요) — 결정: SPEC-002 가 끝나 보여 줄 화면이 생길 때(2026-12-20 SPEC-002 끝남. 사용자에게 물을 차례)
+- 올려 둘 곳 — 결정: Vercel(2026-12-21). https://bottleneck-red.vercel.app , main 에 머지하면 다시 올라간다
 - 요청 무게가 섞인 정도(결정 8)를 연결의 "비율" 하나로 다루는 것이 충분한지 — 결정: SPEC-001 승인 때
