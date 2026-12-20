@@ -206,6 +206,21 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await expect(blockNamed(page, 'ALB')).toBeFocused()
   })
 
+  test('포인터로 뜬 것도 포인터를 움직이지 않고 휠로 확대하면 사라지고, 포인터를 움직이면 그 자리의 요소가 다시 뜬다', async ({
+    page,
+  }) => {
+    const db = centerOf(await boxOf(blockNamed(page, 'DB')))
+    await page.mouse.move(db.x, db.y)
+    await expect(tipOf(page)).toContainText('DB · RDS 작게')
+
+    await page.mouse.wheel(0, 400)
+    await expect(tipOf(page)).toBeHidden()
+
+    const after = centerOf(await boxOf(blockNamed(page, 'DB')))
+    await page.mouse.move(after.x, after.y)
+    await expect(tipOf(page)).toContainText('DB · RDS 작게')
+  })
+
   test('블록이 포인터를 받아도 블록 위에서 끌면 캔버스가 밀리고(요소는 그대로), 휠로 확대된다', async ({ page }) => {
     const before = await boxOf(blockNamed(page, 'DB'))
     const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))

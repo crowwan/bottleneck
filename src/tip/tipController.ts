@@ -26,7 +26,8 @@ export type TipController = {
   dismiss(): void
   // 요소가 아닌 곳을 누름
   clear(): void
-  // 캔버스가 밀리거나 확대됨: 포인터를 따라가지 않는 것(터치·포커스)은 기준을 잃어 닫는다
+  // 캔버스가 밀리거나 확대됨: 블록이 옮겨 가 기준을 잃으므로 닫는다. 포인터로 뜬 것도 닫는다
+  // (포인터를 움직이지 않고 휠로 확대하면 포인터 밑의 요소가 바뀐다). 다음 포인터 움직임에 그 자리의 요소가 다시 뜬다
   viewportMoved(): void
 }
 
@@ -96,8 +97,6 @@ export function createTipController(): TipController {
       hide()
     },
     clear: hide,
-    viewportMoved() {
-      if (target !== null && target.via !== 'pointer') hide()
-    },
+    viewportMoved: hide,
   }
 }

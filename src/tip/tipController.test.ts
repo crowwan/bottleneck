@@ -155,7 +155,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 대상', () => {
     expect(tips.getAnchor()).toMatchObject({ left: 100, top: 120 })
   })
 
-  it('캔버스가 밀리거나 확대되면 포인터를 따라가지 않는 것(터치·포커스)은 사라지고, 포인터를 따라가는 것은 남는다', () => {
+  it('캔버스가 밀리거나 확대되면 떠 있는 것은 무엇으로 떴든 사라진다(블록이 옮겨 가 기준을 잃는다)', () => {
     const tips = createTipController()
     tips.focus('db', BLOCK)
     tips.viewportMoved()
@@ -165,9 +165,21 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 대상', () => {
     tips.viewportMoved()
     expect(tips.getTarget()).toBeNull()
 
+    // 포인터를 움직이지 않고 휠로 확대하면 포인터 밑의 요소가 바뀌었을 수 있다. 앞 요소의 것을 남기지 않는다
     tips.pointerAt('db', 100, 120)
     tips.viewportMoved()
+    expect(tips.getTarget()).toBeNull()
+  })
+
+  it('캔버스가 움직여 닫힌 뒤 포인터가 다시 움직이면 그 자리의 요소가 뜬다(Esc 와 달리 막지 않는다)', () => {
+    const tips = createTipController()
+    tips.pointerAt('db', 100, 120)
+    tips.viewportMoved()
+
+    tips.pointerAt('db', 104, 122)
+
     expect(tips.getTarget()).toEqual({ id: 'db', via: 'pointer' })
+    expect(tips.getAnchor()).toMatchObject({ left: 104, top: 122 })
   })
 
   it('아무것도 떠 있지 않을 때 닫기·비우기는 알리지 않는다', () => {
