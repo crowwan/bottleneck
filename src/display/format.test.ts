@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 계산의 숫자 → 블록에 들어가는 짧은 글자. 블록 폭(116px)에 큰 숫자와 보조 숫자가 함께 들어가야 해서 짧게 줄인다
 import { describe, expect, it } from 'vitest'
-import { formatCount, formatDuration, formatElapsed, formatPercent, formatWait } from './format'
+import { formatCount, formatDuration, formatElapsed, formatErrorRate, formatPercent, formatWait } from './format'
 
 describe('SPEC-002 흐름 보기 — 숫자 표기', () => {
   describe('개수와 양', () => {
@@ -93,6 +93,20 @@ describe('SPEC-002 흐름 보기 — 숫자 표기', () => {
       [3725, '62:05'],
     ])('초는 버리고 두 자리로: %s초 → %s', (value, text) => {
       expect(formatElapsed(value)).toBe(text)
+    })
+  })
+
+  describe('오류율(위 줄·올리면 뜨는 정보)', () => {
+    it.each([
+      [0, '0%'],
+      [0.0004, '0.1% 미만'],
+      [0.004, '0.4%'],
+      [0.0995, '10%'],
+      [0.05, '5.0%'],
+      [0.11111111111111313, '11%'],
+      [1, '100%'],
+    ])('%s → %s (10% 아래는 소수 한 자리, 0 이 아닌데 0.1% 아래면 "미만")', (rate, text) => {
+      expect(formatErrorRate(rate)).toBe(text)
     })
   })
 })

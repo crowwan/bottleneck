@@ -34,6 +34,43 @@ async function seconds(page: Page): Promise<number> {
   return Number(minutes) * 60 + Number(rest)
 }
 
+// 찍은 그림(PNG)에서 포커스 링 색(--color-ring)으로 칠해진 곳의 크기. 그림은 페이지 안에서 풀어 읽는다(따로 받는 꾸러미 없이)
+async function ringArea(page: Page, png: string): Promise<{ pixels: number; width: number; height: number }> {
+  return page.evaluate(async (data) => {
+    const probe = document.createElement('span')
+    probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--color-ring')
+    document.body.append(probe)
+    const [r, g, b] = (getComputedStyle(probe).color.match(/\d+/g) ?? []).map(Number)
+    probe.remove()
+
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    if (context === null) throw new Error('canvas 2d 가 없다')
+    context.drawImage(image, 0, 0)
+    const { data: rgba } = context.getImageData(0, 0, image.width, image.height)
+
+    let pixels = 0
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < rgba.length; i += 4) {
+      // 가장자리의 흐린 픽셀은 빼고 링 색에 가까운 것만
+      if (Math.abs(rgba[i] - r) + Math.abs(rgba[i + 1] - g) + Math.abs(rgba[i + 2] - b) > 60) continue
+      const x = (i / 4) % image.width
+      const y = Math.floor(i / 4 / image.width)
+      pixels += 1
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+    return { pixels, width: right - left + 1, height: bottom - top + 1 }
+  }, png)
+}
+
 test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
   test('AC-8·AC-9 슬라이더로 1,500 으로 올리면 먼저 무너진 곳이 "DB", 1,000 에서 처음부터 돌리면 "없음"', async ({ page }) => {
     await page.goto('/')
@@ -67,6 +104,50 @@ test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
     await expect(input).toHaveValue('490')
+  })
+
+  test('AC-15 숫자 칸에 10 의 배수가 아닌 값(1505)을 넣으면 슬라이더도 1505 이고, 화살표는 그 자리에서 10 씩, Home·End 는 끝으로 간다', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const input = page.getByRole('textbox', { name: '사용자 초당 요청 수' })
+
+    await input.fill('1505')
+    await input.press('Enter')
+    await expect(slider(page)).toHaveValue('1505')
+
+    await slider(page).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(input).toHaveValue('1515')
+    await page.keyboard.press('PageDown')
+    const afterPageDown = Number(await input.inputValue())
+    expect(afterPageDown).toBeLessThan(1515)
+    await page.keyboard.press('Home')
+    await expect(input).toHaveValue('0')
+    await page.keyboard.press('End')
+    await expect(input).toHaveValue('2000')
+  })
+
+  test('슬라이더에 키보드 포커스가 가면 링은 손잡이에 둘리고, 누르는 칸 전체(높이 44)를 감싸지 않는다', async ({ page }) => {
+    await page.goto('/')
+    // 키보드로 포커스를 옮긴다(:focus-visible). 숫자 칸에서 Shift+Tab 이면 바로 앞이 슬라이더다
+    await page.getByRole('textbox', { name: '사용자 초당 요청 수' }).focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(slider(page)).toBeFocused()
+
+    // 손잡이는 브라우저가 그리는 조각이라 계산된 모양을 읽을 수 없다. 슬라이더 둘레를 찍어 링 색이 칠해진 곳을 잰다
+    const box = await slider(page).boundingBox()
+    if (box === null) throw new Error('슬라이더가 그려지지 않았다')
+    const around = 8
+    const shot = await page.screenshot({
+      clip: { x: box.x - around, y: box.y - around, width: box.width + around * 2, height: box.height + around * 2 },
+    })
+    const ring = await ringArea(page, shot.toString('base64'))
+
+    expect(ring.pixels).toBeGreaterThan(0)
+    // 손잡이(16) + 틈과 링(2 + 2)씩 = 24 안팎. 칸 전체를 감싸면 높이가 48 이 넘는다
+    expect(ring.height).toBeLessThan(30)
+    expect(ring.width).toBeLessThan(30)
   })
 
   test('AC-15 숫자 칸에 끝보다 큰 값을 치고 Enter 를 누르면 슬라이더 끝이 늘고, 음수는 들어가지 않는다', async ({ page }) => {

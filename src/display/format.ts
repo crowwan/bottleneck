@@ -45,6 +45,16 @@ export function formatElapsed(seconds: number): string {
   return `${minutes}:${String(whole % 60).padStart(2, '0')}`
 }
 
+// 오류율(0~1) → 백분율. 10% 아래는 소수 한 자리(0.4%), 그 위는 정수(11%).
+// 0 이 아닌데 0.1% 아래로 반올림되면 "0.1% 미만" — 오류가 있는데 0% 로 보이지 않게
+export function formatErrorRate(rate: number): string {
+  if (rate === 0) return '0%'
+  const tenths = Math.round(withoutNoise(rate * 1000))
+  if (tenths === 0) return '0.1% 미만'
+  if (tenths < 100) return `${(tenths / 10).toFixed(1)}%`
+  return `${Math.round(tenths / 10)}%`
+}
+
 // 계산의 부동소수 오차(1,500 ÷ 1,333.3… = 1.1249999…)가 반올림을 한 칸 내리지 않게, 유효 숫자 12자리에서 끊는다
 function withoutNoise(value: number): number {
   return Number(value.toPrecision(12))

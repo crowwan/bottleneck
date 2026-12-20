@@ -5,7 +5,7 @@ import type { Architecture } from '../sim/architecture'
 import { readResult } from '../sim/step'
 import { db, ONE_SECOND, run, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
-import { formatErrorRate, summaryOf } from './summarize'
+import { summaryOf } from './summarize'
 
 // 결과의 발생원 값만 손으로 넣는다(가중 평균을 계산 없이 확인)
 function sources(entries: ReadonlyArray<readonly [string, number, number]>) {
@@ -58,19 +58,5 @@ describe('SPEC-002 흐름 보기 — 위 줄의 요약', () => {
     }
 
     expect(summaryOf(architecture, result).firstDown).toBe('주문 DB')
-  })
-})
-
-describe('SPEC-002 흐름 보기 — 오류율 표기', () => {
-  it.each([
-    [0, '0%'],
-    [0.0004, '0.1% 미만'],
-    [0.004, '0.4%'],
-    [0.0995, '10%'],
-    [0.05, '5.0%'],
-    [0.11111111111111313, '11%'],
-    [1, '100%'],
-  ])('%s → %s (10% 아래는 소수 한 자리, 0 이 아닌데 0.1% 아래면 "미만")', (rate, text) => {
-    expect(formatErrorRate(rate)).toBe(text)
   })
 })
