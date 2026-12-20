@@ -18,6 +18,7 @@
 
 - 마일스톤: v0.1
 - 진행 중 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, 승인 2026-12-20, 상위 이슈 #14, 하위 #15~#21 — #15 값 → #16 검사·#17 요소 하나 → #18 연결 → #19 자동 확장·#20 문제 신호 → #21 전체 확인)
+  - #15: 값의 타입·연결 방식·제품 표·저장 형식(`src/sim`). 검사와 한 걸음 계산은 아직 없다
 - 다음 스펙: SPEC-002 흐름 보기 (`docs/specs/SPEC-002-flow-view.md`, 승인 2026-12-20, 이슈 분해 전)
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -63,14 +64,17 @@ src/
   styles/
     tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
     tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
-  element/        요소 부품. 화면용 값만 받고 src/sim 을 가져오지 않는다
-    kinds.ts      종류 일곱 개와 상태 이름
+  element/        요소 부품. 화면용 값만 받는다. src/sim 에서는 종류 이름(KINDS, Kind)만 가져온다
+    kinds.ts      종류의 화면 이름과 상태 이름 (종류 목록은 src/sim/architecture.ts 가 기준)
     KindIcon      종류 그림 (장식, aria-hidden)
     ElementBlock  요소 블록 (그림 + 게이지 + 숫자 둘 + 이름표 + 상태 배지)
     StatusBadge   상태 배지
     ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 위치는 부모가 정한다)
   dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
+    architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값
+    products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
+    format.ts        저장 형식(판 번호 1 JSON) 내보내기·읽기. 읽기는 단언 없이 모양을 확인하고 실패를 값으로 돌려준다
   test/           Vitest 준비(setup.ts), 대비 계산·토큰 읽기 도우미
 e2e/              Playwright 테스트
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어

@@ -1,0 +1,113 @@
+// 제품 표 (SPEC-001 "제품 (v0.1)"). 제품은 종류의 동작에 기본 설정값만 더한다
+// 시간은 초, 비율은 0~1. 값마다 출처를 적는다: 공개 문서 주소 또는 '임의'
+import type { Kind, KindSettings, SettingsByKind, SimElement } from './architecture'
+
+export type Source = '임의' | `https://${string}`
+
+type ProductOf<K extends Kind> = {
+  readonly kind: K
+  readonly name: string
+  readonly settings: SettingsByKind[K]
+  readonly sources: { readonly [Key in keyof SettingsByKind[K]]: Source }
+}
+
+export type Product = { [K in Kind]: ProductOf<K> }[Kind]
+
+const LAMBDA_QUOTAS = 'https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html'
+
+export const PRODUCTS = {
+  user: {
+    kind: 'source',
+    name: '사용자',
+    settings: { requestsPerSecond: 500 },
+    sources: { requestsPerSecond: '임의' },
+  },
+  // ALB 는 공개된 고정 한도가 없다
+  alb: {
+    kind: 'loadBalancer',
+    name: 'ALB',
+    settings: { limit: 5000 },
+    sources: { limit: '임의' },
+  },
+  eks: {
+    kind: 'compute',
+    name: 'EKS',
+    settings: {
+      count: 8, // 파드 수
+      concurrency: 8, // 파드당 동시 처리
+      workTime: 0.06,
+      autoscale: { enabled: false, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
+    },
+    sources: { count: '임의', concurrency: '임의', workTime: '임의', autoscale: '임의' },
+  },
+  // 동시 실행 1,000 = 개수 1,000 × 동시 처리 1. 1,000 은 계정·리전의 공개 기본 한도
+  lambda: {
+    kind: 'compute',
+    name: 'Lambda',
+    settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null },
+    sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', autoscale: '임의' },
+  },
+  // 표준 큐는 처리량 한도가 사실상 없다(공개):
+  // https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html
+  sqs: {
+    kind: 'queue',
+    name: 'SQS',
+    settings: { maxWait: 60 },
+    sources: { maxWait: '임의' },
+  },
+  elasticache: {
+    kind: 'cache',
+    name: 'ElastiCache',
+    settings: { limit: 20000, workTime: 0.002, hitRate: 0.7 },
+    sources: { limit: '임의', workTime: '임의', hitRate: '임의' },
+  },
+  rdsSmall: {
+    kind: 'db',
+    name: 'RDS 작게',
+    settings: { concurrency: 8, workTime: 0.02 },
+    sources: { concurrency: '임의', workTime: '임의' },
+  },
+  rdsMedium: {
+    kind: 'db',
+    name: 'RDS 보통',
+    settings: { concurrency: 16, workTime: 0.02 },
+    sources: { concurrency: '임의', workTime: '임의' },
+  },
+  rdsLarge: {
+    kind: 'db',
+    name: 'RDS 크게',
+    settings: { concurrency: 32, workTime: 0.02 },
+    sources: { concurrency: '임의', workTime: '임의' },
+  },
+  // 공급자와 요금제마다 다르다
+  externalAi: {
+    kind: 'externalApi',
+    name: '외부 AI API',
+    settings: { limitPerMinute: 1800, workTime: 2 },
+    sources: { limitPerMinute: '임의', workTime: '임의' },
+  },
+} as const satisfies Record<string, Product>
+
+export type ProductId = keyof typeof PRODUCTS
+
+export function isProductId(value: string): value is ProductId {
+  return Object.hasOwn(PRODUCTS, value)
+}
+
+// 요소의 자리와 이름. 나머지(종류, 설정값)는 제품에서 온다
+export type ElementPlace = {
+  readonly id: string
+  readonly name: string
+  readonly x: number
+  readonly y: number
+}
+
+// 제품을 골라 요소를 만든다. 설정값은 그 제품의 기본값이다
+export function createElement(productId: ProductId, place: ElementPlace): SimElement {
+  return { ...place, product: productId, ...kindSettingsOf(PRODUCTS[productId]) }
+}
+
+// 제품에서 종류와 설정값 짝만 꺼낸다. 같은 제품에서 꺼내므로 둘이 어긋나지 않는다
+function kindSettingsOf<K extends Kind>(product: ProductOf<K>): KindSettings<K> {
+  return { kind: product.kind, settings: product.settings }
+}
