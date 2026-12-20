@@ -1,7 +1,8 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { KindIcon } from './KindIcon'
-import { KIND_LABELS, KINDS } from './kinds'
+import { KINDS } from '../sim/architecture'
+import { KIND_LABELS } from './kinds'
 
 describe('종류 그림', () => {
   it('종류는 일곱 개다: 발생원, 로드 밸런서, 컴퓨트, 큐, 캐시, DB, 외부 API', () => {
