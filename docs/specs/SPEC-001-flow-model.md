@@ -1,11 +1,11 @@
 ---
 id: SPEC-001
 title: 흐름 계산 — 아키텍처 값과 한 걸음의 규칙
-status: draft
+status: in-progress
 milestone: v0.1
-issue:
+issue: "#14"
 prototype: https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 # SPEC-001 흐름 계산 — 아키텍처 값과 한 걸음의 규칙
@@ -238,3 +238,4 @@ bottleneck 의 화면은 계산 결과를 그리기만 한다. 요소를 어떻�
 | 날짜 | 내용 |
 |---|---|
 | 2026-12-18 | 초안. 시안 2판 독립 점검 뒤 "큐 뒤의 밀림"을 무너짐과 나눔(마, AC-29·32·33) |
+| 2026-12-20 | 승인. 이슈 분해(#14, 하위 #15~#21) |
