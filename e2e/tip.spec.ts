@@ -120,6 +120,15 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
   test('AC-21 화면 폭 390 에서도 뜬 것이 화면 밖으로 나가지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
+    // 좁은 화면은 왼쪽부터 보인다. 오른쪽 끝 요소(DB, 외부 AI API)까지 화면에 들이려고 전체를 맞춘다.
+    // 요소를 재기 전(블록이 숨겨져 있음)에 누르면 맞출 것이 없으니 블록이 보인 뒤에 누른다
+    await expect(blockNamed(page, '사용자')).toBeVisible()
+    await page.getByRole('button', { name: '전체 보기' }).click()
+    // 캔버스가 다 움직인 뒤에 올린다(캔버스가 움직이면 떠 있는 것이 닫힌다)
+    await expect(async () => {
+      const db = await boxOf(blockNamed(page, 'DB'))
+      expect(db.x + db.width).toBeLessThanOrEqual(390)
+    }).toPass()
     for (const name of ['사용자', 'DB', '외부 AI API']) {
       const block = centerOf(await boxOf(blockNamed(page, name)))
       await page.mouse.move(block.x, block.y)

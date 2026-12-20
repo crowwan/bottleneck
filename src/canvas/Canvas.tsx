@@ -3,12 +3,13 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  useNodesStore,
   useReactFlow,
+  useViewportStore,
   type AriaLabelConfig,
-  type FitViewOptions,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { useId, useMemo, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { Architecture } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
@@ -18,6 +19,7 @@ import { createBlockStore, type BlockStore } from './blockStore'
 import { ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
 import { ElementNode } from './ElementNode'
 import { architectureToFlow } from './toFlow'
+import { FIT_VIEW, initialViewport, MAX_ZOOM, MIN_ZOOM } from './viewport'
 import { TipContext, type TipLink } from '../tip/TipContext'
 import { TipLayer } from '../tip/TipLayer'
 import { createTipController } from '../tip/tipController'
@@ -26,15 +28,6 @@ import './Canvas.css'
 
 const NODE_TYPES = { element: ElementNode }
 const EDGE_TYPES = { connection: ConnectionEdge }
-
-// 확대의 끝. 0.25 는 폭 390 화면에도 기준 예시(가로 약 900)가 다 들어오고 요소 30개 아키텍처도 한 화면에 담기는 값,
-// 2 는 블록 안 글자(12px 안팎)가 본문 글자보다 커지는 데서 멈추는 값
-export const MIN_ZOOM = 0.25
-export const MAX_ZOOM = 2
-
-// 전체 보기: 모든 요소가 들어오게 맞추되 설계한 크기(1배)보다 키우지 않는다.
-// 둘레 여백은 블록 위 배지와 아래 이름표(요소 크기에 들어가지 않는다)가 잘리지 않을 만큼
-const FIT_VIEW: FitViewOptions = { padding: '48px', maxZoom: 1 }
 
 // 바닥 점 격자의 간격과 점 크기(시안 라 그대로). 색은 CSS 가 토큰으로 준다
 const GRID_GAP = 20
@@ -88,12 +81,11 @@ export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
             multiSelectionKeyCode={null}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
-            fitView
-            fitViewOptions={FIT_VIEW}
             ariaLabelConfig={ARIA_LABELS}
             onMoveStart={tips.viewportMoved}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
+            <InitialView />
             <Panel position="bottom-left">
               <FitViewButton />
             </Panel>
@@ -104,6 +96,30 @@ export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
       <TipLayer tips={tips} store={tipValues} id={tipId} />
     </section>
   )
+}
+
+// 처음 보이는 자리(viewport.ts): 요소의 크기를 잰 뒤 한 번만 놓는다(React Flow 의 fitView 대신). 넓으면 "전체 보기"와 같고,
+// 좁아서 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 보인다
+function InitialView() {
+  // 요소마다 잰 크기가 있는가. 바뀜 처리기 없는 통제 모드라 React Flow 의 useNodesInitialized 는 늘 false 다(잰 크기가 넘긴 nodes 에 실리지 않는다)
+  const measured = useNodesStore(
+    (state) => state.nodeLookup.size > 0 && [...state.nodeLookup.values()].every((node) => (node.measured.width ?? 0) > 0),
+  )
+  const width = useViewportStore((state) => state.width)
+  const height = useViewportStore((state) => state.height)
+  const { getNodes, getNodesBounds, setViewport, viewportInitialized } = useReactFlow()
+  const placed = useRef(false)
+
+  // 요소를 잰 그 커밋에서 그리기 전에 놓는다(잠깐 1배·왼쪽 위로 보였다가 옮겨 가지 않게)
+  useLayoutEffect(() => {
+    // 밀기·확대(panZoom)가 준비되기 전에 놓으면 무시된다
+    if (placed.current || !viewportInitialized || !measured || width === 0 || height === 0) return
+    placed.current = true
+    // id 로 물어야 잰 크기(React Flow 안의 요소)로 범위를 구한다
+    void setViewport(initialViewport(getNodesBounds(getNodes().map((node) => node.id)), { width, height }))
+  }, [viewportInitialized, measured, width, height, getNodes, getNodesBounds, setViewport])
+
+  return null
 }
 
 function FitViewButton() {

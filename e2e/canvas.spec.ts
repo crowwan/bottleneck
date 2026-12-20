@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 // 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·toHaveCount 만 쓴다
 
 const ELEMENT_NAMES = ['사용자', 'ALB', 'API 서버', '캐시', 'DB', '큐', '작업 처리', '외부 AI API']
-// 요소 블록의 설계 크기(--block-w)와 확대의 끝(src/canvas/Canvas.tsx 의 MIN_ZOOM·MAX_ZOOM)
+// 요소 블록의 설계 크기(--block-w)와 확대의 끝(src/canvas/viewport.ts 의 MIN_ZOOM·MAX_ZOOM)
 const BLOCK_W = 116
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 2
@@ -185,13 +185,77 @@ test.describe('SPEC-002 흐름 보기 — 캔버스', () => {
       await expect(blockNamed(page, name)).toBeFocused()
     }
   })
+})
 
-  test('화면 폭 390 에서 가로로 넘치지 않고 모든 요소가 캔버스 안에 들어온다', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
-    await expect(blocksOf(page)).toHaveCount(ELEMENT_NAMES.length)
+// 폭 390(폰). 처음에는 글자가 읽히는 배율에서 왼쪽(발생원)부터 보이고, 나머지는 밀어서 본다(src/canvas/viewport.ts)
+const NARROW = { width: 390, height: 844 }
+// 블록의 큰 숫자가 화면에서 이 크기 아래면 읽기 어렵다
+const READABLE_PX = 11
+// 뜬 정보와 화면 끝 사이의 가장 작은 거리(--tip-edge)
+const TIP_EDGE = 8
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+// 페이지가 가로로 넘치지 않는다(문서 폭이 화면 폭 안, 가로 스크롤 자리 0)
+async function expectNoPageScroll(page: Page): Promise<void> {
+  const page_ = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, x: window.scrollX }))
+  expect(page_.width).toBeLessThanOrEqual(NARROW.width)
+  expect(page_.x).toBe(0)
+}
+
+// 블록이 캔버스 안에 다 들어와 있는가
+async function insideCanvas(page: Page, name: string): Promise<boolean> {
+  const [canvas, block] = await Promise.all([boxOf(canvasOf(page)), boxOf(blockNamed(page, name))])
+  return block.x >= canvas.x && block.x + block.width <= canvas.x + canvas.width
+}
+
+test.describe('SPEC-002 흐름 보기 — 좁은 화면(폭 390)', () => {
+  test.use({ viewport: NARROW, hasTouch: true })
+
+  test('AC-26 처음에는 블록의 큰 숫자가 화면에서 11px 아래로 작아지지 않고, 왼쪽 끝 발생원부터 보인다', async ({ page }) => {
+    const user = blockNamed(page, '사용자')
+    await expect(async () => expect(await insideCanvas(page, '사용자')).toBe(true)).toPass()
+
+    const scale = (await boxOf(user)).width / BLOCK_W
+    const fontSize = await user.getByText('초당 500').evaluate((number) => Number.parseFloat(getComputedStyle(number).fontSize))
+    expect(fontSize * scale).toBeGreaterThanOrEqual(READABLE_PX)
+    // 오른쪽 끝(DB)은 밀어야 보인다
+    expect(await insideCanvas(page, 'DB')).toBe(false)
+    await expectNoPageScroll(page)
+  })
+
+  test('AC-26 캔버스를 밀어 오른쪽 끝(DB)까지 볼 수 있고, 미는 동안 페이지는 가로로 스크롤되지 않는다', async ({ page }) => {
+    await expect(async () => expect(await insideCanvas(page, '사용자')).toBe(true)).toPass()
+    const canvas = await boxOf(canvasOf(page))
+    // 요소가 없는 위쪽 바닥의 오른쪽에서 왼쪽으로 두 번 민다
+    const from = { x: canvas.x + canvas.width - 24, y: canvas.y + 24 }
+
+    await drag(page, from, { x: -320, y: 0 })
+    await drag(page, from, { x: -320, y: 0 })
+
+    await expect(async () => expect(await insideCanvas(page, 'DB')).toBe(true)).toPass()
+    await expectNoPageScroll(page)
+  })
+
+  test('AC-26 "전체 보기"를 누르면 모든 요소가 캔버스 안에 들어온다', async ({ page }) => {
+    // 요소를 재기 전(블록이 숨겨져 있음)에 누르면 맞출 것이 없으니 블록이 보인 뒤에 누른다
+    await expect(blockNamed(page, '사용자')).toBeVisible()
+    await page.getByRole('button', { name: '전체 보기' }).click()
+
     await expect(async () => expect(await allInside(page)).toBe(true)).toPass()
+    await expectNoPageScroll(page)
+  })
+
+  test('AC-26 요소를 눌러 뜬 정보가 화면 안에 들어오고, 페이지가 가로로 넘치지 않는다', async ({ page }) => {
+    for (const name of ['사용자', 'ALB']) {
+      const block = await boxOf(blockNamed(page, name))
+      await page.touchscreen.tap(block.x + block.width / 2, block.y + block.height / 2)
+
+      const tip = page.getByRole('tooltip')
+      await expect(tip).toContainText(name)
+      const box = await boxOf(tip)
+      expect(box.x).toBeGreaterThanOrEqual(TIP_EDGE - 0.5)
+      expect(box.x + box.width).toBeLessThanOrEqual(NARROW.width - TIP_EDGE + 0.5)
+      expect(box.y + box.height).toBeLessThanOrEqual(NARROW.height - TIP_EDGE + 0.5)
+      await expectNoPageScroll(page)
+    }
   })
 })
