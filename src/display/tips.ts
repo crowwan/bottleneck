@@ -6,8 +6,7 @@ import { KIND_LABELS, type ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
 import { PRODUCTS } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
-import { formatDuration, formatPercent, formatWait } from './format'
-import { formatErrorRate } from '../summary/summarize'
+import { formatDuration, formatErrorRate, formatPercent, formatWait } from './format'
 import { formatAmount, formatUsage, formatWhole } from './tipFormat'
 
 export type TipRow = readonly [string, string]

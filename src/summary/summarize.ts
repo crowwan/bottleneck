@@ -1,6 +1,6 @@
 // 계산 결과 → 위 줄의 요약 글자 (SPEC-002 "위 줄"). React 를 모르는 순수 함수
 // 발생원이 여럿이면 응답 시간과 오류율은 보내는 양(설정의 초당 양)으로 무게를 둔 평균이다
-import { formatDuration } from '../display/format'
+import { formatDuration, formatErrorRate } from '../display/format'
 import type { Architecture } from '../sim/architecture'
 import type { SimResult } from '../sim/step'
 
@@ -28,16 +28,6 @@ export function summaryOf(architecture: Architecture, result: Pick<SimResult, 's
   const firstDown = result.firstDown === null ? null : nameOf(architecture, result.firstDown)
   if (weight === 0) return { responseTime: NO_VALUE, errorRate: NO_VALUE, firstDown }
   return { responseTime: formatDuration(responseTime / weight), errorRate: formatErrorRate(errorRate / weight), firstDown }
-}
-
-// 오류율(0~1) → 백분율. 10% 아래는 소수 한 자리(0.4%), 그 위는 정수(11%).
-// 0 이 아닌데 0.1% 아래로 반올림되면 "0.1% 미만" — 오류가 있는데 0% 로 보이지 않게
-export function formatErrorRate(rate: number): string {
-  if (rate === 0) return '0%'
-  const tenths = Math.round(Number((rate * 1000).toPrecision(12)))
-  if (tenths === 0) return '0.1% 미만'
-  if (tenths < 100) return `${(tenths / 10).toFixed(1)}%`
-  return `${Math.round(tenths / 10)}%`
 }
 
 function nameOf(architecture: Architecture, elementId: string): string {
