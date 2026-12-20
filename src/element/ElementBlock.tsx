@@ -16,8 +16,9 @@ interface MeasuredBlockProps {
   kind: Exclude<Kind, 'source'>
   name: string
   state: ElementState
-  // 사용률(0~1, 100% 를 넘으면 1 보다 크다)
-  usage: number
+  // 게이지가 찬 정도. 사용률(0~1, 100% 를 넘으면 1 보다 크다), 큐는 대기 시간 ÷ 기다려도 되는 시간.
+  // null 은 처리 한도가 없어 사용률이 없는 요소(게이지는 빈 채)
+  usage: number | null
   // 개수가 있는 요소(파드 등)는 개수만큼의 칸으로, 없으면 막대로 그린다
   cells?: number
   // 큰 숫자(왼쪽)와 보조 숫자(오른쪽)
@@ -34,7 +35,7 @@ export type ElementBlockProps = SourceBlockProps | MeasuredBlockProps
 export function ElementBlock(props: ElementBlockProps) {
   const state = props.kind === 'source' ? 'ok' : props.state
   const label = (props.kind !== 'source' && props.badge) || STATE_LABELS[state]
-  const reading = props.kind === 'source' ? props.primary : `사용률 ${Math.round(props.usage * 100)}%`
+  const reading = readingOf(props)
 
   return (
     <div
@@ -69,9 +70,17 @@ export function ElementBlock(props: ElementBlockProps) {
   )
 }
 
-// 게이지: 사용률만큼 찬다. 100% 를 넘어도 꽉 찬 데서 멈춘다. 값은 옆 숫자로도 읽혀 장식으로 둔다
-function Gauge({ usage, cells }: { usage: number; cells?: number }) {
-  const filled = Math.min(Math.max(usage, 0), 1)
+// 블록 이름의 셋째 조각: 발생원은 보내는 양, 큐는 쌓인 것, 그 밖은 사용률(없으면 "사용률 없음").
+// 셋 다 블록의 큰 숫자 그대로라 보이는 글자와 읽히는 글자가 같다
+function readingOf(props: ElementBlockProps): string {
+  if (props.kind === 'source' || props.kind === 'queue') return props.primary
+  if (props.usage === null) return '사용률 없음'
+  return `사용률 ${props.primary}`
+}
+
+// 게이지: 사용률만큼 찬다. 100% 를 넘어도 꽉 찬 데서 멈추고, 사용률이 없으면 빈 채다. 값은 옆 숫자로도 읽혀 장식으로 둔다
+function Gauge({ usage, cells }: { usage: number | null; cells?: number }) {
+  const filled = Math.min(Math.max(usage ?? 0, 0), 1)
 
   if (cells !== undefined) {
     const on = Math.round(filled * cells)
