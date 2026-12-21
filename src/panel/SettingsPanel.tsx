@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { FieldInput, type FieldText } from './fields'
+import type { FieldText } from '../controls/useDraft'
+import { FieldInput } from './fields'
 import './Panel.css'
 
 // 고른 것이 없을 때는 아무것도 받지 않는다

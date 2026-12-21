@@ -21,6 +21,7 @@ import { useSimLoop } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
+import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { Summary } from './summary/Summary'
 import './App.css'
@@ -97,10 +98,11 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
     [editorStore],
   )
   const palette = usePaletteDrop(canvas, placeElement)
+  const panelActions = useMemo(() => createPanelActions(editorStore), [editorStore])
   // 슬라이더의 처음 끝은 처음 값의 4배
   const initialMax = useMemo(() => new Map(sourcesOf(initial).map((source) => [source.id, sliderMax(source.requestsPerSecond)])), [initial])
 
-  // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다)
+  // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다). 패널 칸의 Esc 는 칸에서 끝나 여기까지 오지 않는다(친 글자만 버린다)
   useEffect(() => {
     if (!wide) return
     function onKeyDown(event: KeyboardEvent): void {
@@ -129,7 +131,7 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
           />
         )}
         <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} />
-        {wide && <SelectedPanel architecture={architecture} selection={selection} />}
+        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} />}
       </div>
       <footer className="app-controls">
         {sourcesOf(architecture).map((source) => (

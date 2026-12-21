@@ -1,0 +1,37 @@
+// 설정 패널이 아키텍처를 고치는 길 (SPEC-003 "설정 패널: 요소"). 모두 src/edit 의 명령으로 고치고 편집 상태 저장소에 넣는다.
+// 받지 않은 명령은 이유를 돌려줘 패널이 알림 문장을 붙인다(최소 > 최대 같은 규칙은 검사 한 곳에만 있다)
+import type { EditCommand, RejectReason } from '../edit/commands'
+import { beginBatch, edit, endBatch, type Editor } from '../edit/editor'
+import type { EditorStore } from '../edit/editorStore'
+
+export type EditOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
+
+export type PanelActions = {
+  edit(command: EditCommand): EditOutcome // 숫자 칸·이름·제품·켬/끔: 한 단계
+  slide(command: EditCommand): void // 슬라이더를 움직이는 동안: 묶음을 열고 바로 반영
+  settle(): void // 슬라이더를 놓음·떠남: 묶음을 닫아 한 단계로
+}
+
+export function createPanelActions(store: EditorStore): PanelActions {
+  // 저장소의 update 는 바로 돈다. 그 안에서 명령의 답을 받아 둔다
+  function applyWith(prepare: (editor: Editor) => Editor, command: EditCommand): EditOutcome {
+    let outcome: EditOutcome = { ok: true }
+    store.update((editor) => {
+      const result = edit(prepare(editor), command)
+      if (result.ok) return result.editor
+      outcome = { ok: false, reason: result.reason }
+      return editor
+    })
+    return outcome
+  }
+
+  return {
+    edit: (command) => applyWith((editor) => editor, command),
+    slide(command) {
+      applyWith(beginBatch, command)
+    },
+    settle() {
+      store.update(endBatch)
+    },
+  }
+}
