@@ -31,14 +31,41 @@ const ALLOWED_TARGETS: { readonly [K in Kind]: readonly Kind[] } = {
   externalApi: [],
 }
 
-type Range = { readonly min: number; readonly max: number; readonly integer: boolean }
+// 값의 범위 (SPEC-001 "설정값의 범위"). 고치는 화면(src/edit)도 이 표로 값 하나를 검사한다
+export type Range = { readonly min: number; readonly max: number; readonly integer: boolean }
 
 const RATIO: Range = { min: 0, max: 1, integer: false }
 const NON_NEGATIVE: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: false }
 const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
 
-type CheckedValue = readonly [field: string, value: number, range: Range]
+// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
+const RANGE_OF_FIELD = {
+  requestsPerSecond: NON_NEGATIVE,
+  limit: NON_NEGATIVE,
+  count: NON_NEGATIVE,
+  concurrency: NON_NEGATIVE,
+  workTime: NON_NEGATIVE,
+  maxWait: NON_NEGATIVE,
+  hitRate: RATIO,
+  limitPerMinute: NON_NEGATIVE,
+  'autoscale.min': NON_NEGATIVE,
+  'autoscale.max': NON_NEGATIVE,
+  'autoscale.targetUtilization': RATIO,
+  'autoscale.interval': NON_NEGATIVE,
+  'autoscale.startupTime': NON_NEGATIVE,
+  share: RATIO,
+  timeout: TIMEOUT,
+  retries: RETRIES,
+} as const satisfies Record<string, Range>
+
+export type ValueField = keyof typeof RANGE_OF_FIELD
+
+export function rangeOf(field: ValueField): Range {
+  return RANGE_OF_FIELD[field]
+}
+
+type CheckedValue = readonly [field: ValueField, value: number]
 
 export function validateArchitecture(architecture: Architecture): readonly Problem[] {
   const { elements, connections } = architecture
@@ -70,7 +97,7 @@ function duplicateIds(target: Problem['target'], items: readonly { readonly id: 
 
 function elementProblems(element: SimElement): Problem[] {
   const problems = settingValues(element)
-    .filter(([, value, range]) => !isInRange(value, range))
+    .filter(([field, value]) => !isInRange(value, rangeOf(field)))
     .map(([field]) => problemOf('outOfRange', 'element', element.id, field))
   if (element.kind === 'compute' && element.settings.autoscale !== null) {
     const { min, max } = element.settings.autoscale
@@ -79,44 +106,44 @@ function elementProblems(element: SimElement): Problem[] {
   return problems
 }
 
-// 종류마다 범위를 볼 설정값. 비율·적중률·기준 사용률은 0~1, 그 밖의 수는 0 이상
+// 종류마다 범위를 볼 설정값
 function settingValues(element: SimElement): readonly CheckedValue[] {
   switch (element.kind) {
     case 'source':
-      return [['requestsPerSecond', element.settings.requestsPerSecond, NON_NEGATIVE]]
+      return [['requestsPerSecond', element.settings.requestsPerSecond]]
     case 'loadBalancer':
-      return [['limit', element.settings.limit, NON_NEGATIVE]]
+      return [['limit', element.settings.limit]]
     case 'compute': {
       const { count, concurrency, workTime, autoscale } = element.settings
       return [
-        ['count', count, NON_NEGATIVE],
-        ['concurrency', concurrency, NON_NEGATIVE],
-        ['workTime', workTime, NON_NEGATIVE],
+        ['count', count],
+        ['concurrency', concurrency],
+        ['workTime', workTime],
         ...(autoscale === null ? [] : autoscaleValues(autoscale)),
       ]
     }
     case 'queue':
-      return [['maxWait', element.settings.maxWait, NON_NEGATIVE]]
+      return [['maxWait', element.settings.maxWait]]
     case 'cache': {
       const { limit, workTime, hitRate } = element.settings
       return [
-        ['limit', limit, NON_NEGATIVE],
-        ['workTime', workTime, NON_NEGATIVE],
-        ['hitRate', hitRate, RATIO],
+        ['limit', limit],
+        ['workTime', workTime],
+        ['hitRate', hitRate],
       ]
     }
     case 'db': {
       const { concurrency, workTime } = element.settings
       return [
-        ['concurrency', concurrency, NON_NEGATIVE],
-        ['workTime', workTime, NON_NEGATIVE],
+        ['concurrency', concurrency],
+        ['workTime', workTime],
       ]
     }
     case 'externalApi': {
       const { limitPerMinute, workTime } = element.settings
       return [
-        ['limitPerMinute', limitPerMinute, NON_NEGATIVE],
-        ['workTime', workTime, NON_NEGATIVE],
+        ['limitPerMinute', limitPerMinute],
+        ['workTime', workTime],
       ]
     }
   }
@@ -124,16 +151,16 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
 
 function autoscaleValues(autoscale: AutoscaleSettings): readonly CheckedValue[] {
   return [
-    ['autoscale.min', autoscale.min, NON_NEGATIVE],
-    ['autoscale.max', autoscale.max, NON_NEGATIVE],
-    ['autoscale.targetUtilization', autoscale.targetUtilization, RATIO],
-    ['autoscale.interval', autoscale.interval, NON_NEGATIVE],
-    ['autoscale.startupTime', autoscale.startupTime, NON_NEGATIVE],
+    ['autoscale.min', autoscale.min],
+    ['autoscale.max', autoscale.max],
+    ['autoscale.targetUtilization', autoscale.targetUtilization],
+    ['autoscale.interval', autoscale.interval],
+    ['autoscale.startupTime', autoscale.startupTime],
   ]
 }
 
 // NaN·무한대는 범위 밖이다
-function isInRange(value: number, range: Range): boolean {
+export function isInRange(value: number, range: Range): boolean {
   if (!Number.isFinite(value) || value < range.min || value > range.max) return false
   return !range.integer || Number.isInteger(value)
 }
@@ -146,14 +173,14 @@ function connectionProblems(
 ): Problem[] {
   const pairProblem = pairProblemOf(connection, kindOf, connections)
   const values: readonly CheckedValue[] = [
-    ['share', connection.share, RATIO],
-    ['timeout', connection.timeout, TIMEOUT],
-    ['retries', connection.retries, RETRIES],
+    ['share', connection.share],
+    ['timeout', connection.timeout],
+    ['retries', connection.retries],
   ]
   return [
     ...(pairProblem === null ? [] : [pairProblem]),
     ...values
-      .filter(([, value, range]) => !isInRange(value, range))
+      .filter(([field, value]) => !isInRange(value, rangeOf(field)))
       .map(([field]) => problemOf('outOfRange', 'connection', connection.id, field)),
   ]
 }

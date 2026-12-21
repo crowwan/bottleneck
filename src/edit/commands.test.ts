@@ -1,0 +1,360 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { KINDS, type Architecture, type Kind, type SimElement } from '../sim/architecture'
+import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { PRODUCTS } from '../sim/products'
+import { validateArchitecture } from '../sim/validate'
+import { applyCommand, connectableKinds, type CommandResult, type Created, type EditCommand } from './commands'
+import { firstUnusedNumber } from './ids'
+
+const BASE = BASELINE_ARCHITECTURE
+const NEXT = firstUnusedNumber(BASE)
+
+// 성공한 결과만 꺼낸다. 실패면 테스트를 멈춘다
+function succeeded(result: CommandResult) {
+  if (!result.ok) throw new Error(`명령이 받아들여지지 않음: ${result.reason}`)
+  return result
+}
+
+// 명령을 차례로 적용한다. 앞 명령의 결과와 다음 id 를 이어 받는다
+function applyAll(architecture: Architecture, commands: readonly EditCommand[]) {
+  let current: { architecture: Architecture; nextId: number; created: Created } = {
+    architecture,
+    nextId: NEXT,
+    created: { elementId: null, connectionId: null },
+  }
+  for (const command of commands) current = succeeded(applyCommand(current.architecture, command, current.nextId))
+  return current
+}
+
+function elementById(architecture: Architecture, id: string | null): SimElement {
+  const element = architecture.elements.find((candidate) => candidate.id === id)
+  if (element === undefined) throw new Error(`요소 ${String(id)} 가 없음`)
+  return element
+}
+
+function namesOf(architecture: Architecture): string[] {
+  return architecture.elements.map((element) => element.name)
+}
+
+describe('SPEC-003 요소 놓기', () => {
+  it('AC-4 그 종류의 첫 제품과 그 제품의 기본 설정값으로 요소가 생긴다', () => {
+    const firstProducts: Record<Kind, keyof typeof PRODUCTS> = {
+      source: 'user',
+      loadBalancer: 'alb',
+      compute: 'eks',
+      queue: 'sqs',
+      cache: 'elasticache',
+      db: 'rdsSmall',
+      externalApi: 'externalAi',
+    }
+    for (const kind of KINDS) {
+      const result = succeeded(applyCommand({ elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
+      const element = elementById(result.architecture, result.created.elementId)
+      const product = PRODUCTS[firstProducts[kind]]
+      expect(element).toMatchObject({ kind, product: firstProducts[kind], name: product.name, settings: product.settings })
+    }
+  })
+
+  it('AC-4 자리는 20px 격자에 맞춘다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'compute', x: 1033, y: 449 }, NEXT))
+    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 1040, y: 440 })
+  })
+
+  it('AC-6 같은 이름이 이미 있으면 뒤에 번호가 붙는다(EKS, EKS 2, EKS 3)', () => {
+    const add = { type: 'addElement', kind: 'compute', x: 1000, y: 600 } as const
+    const result = applyAll(BASE, [add, add, add, { type: 'addElement', kind: 'externalApi', x: 0, y: 600 }])
+    expect(namesOf(result.architecture).slice(-4)).toEqual(['EKS', 'EKS 2', 'EKS 3', '외부 AI API 2'])
+  })
+
+  it('AC-6 같은 자리에 요소가 있으면 오른쪽 아래로 한 칸(20, 20)씩 비켜 놓인다', () => {
+    // ALB 가 (200, 0) 에 있다. (205, 8) 은 격자에 맞추면 (200, 0)
+    const add = { type: 'addElement', kind: 'compute', x: 205, y: 8 } as const
+    const result = applyAll(BASE, [add, add])
+    expect(result.architecture.elements.slice(-2).map(({ x, y }) => [x, y])).toEqual([
+      [220, 20],
+      [240, 40],
+    ])
+  })
+
+  it('놓은 요소는 새 id 를 받고, 결과에 그 id 가 담긴다(연결은 없음)', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'queue', x: 0, y: 600 }, NEXT))
+    expect(result.created).toEqual({ elementId: `e${NEXT}`, connectionId: null })
+    expect(result.nextId).toBe(NEXT + 1)
+    expect(result.architecture.elements).toHaveLength(BASE.elements.length + 1)
+  })
+})
+
+describe('SPEC-003 요소 옮기기', () => {
+  it('AC-8 옮긴 자리는 20px 격자에 맞춘다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'moveElement', id: 'api', x: 411, y: 29 }, NEXT))
+    expect(elementById(result.architecture, 'api')).toMatchObject({ x: 420, y: 20 })
+  })
+
+  it('없는 요소는 옮기지 않고 이유를 돌려준다', () => {
+    expect(applyCommand(BASE, { type: 'moveElement', id: 'nope', x: 0, y: 0 }, NEXT)).toEqual({
+      ok: false,
+      reason: 'unknownElement',
+      field: null,
+    })
+  })
+})
+
+describe('SPEC-003 잇기', () => {
+  it('AC-10 끈 요소에서 놓은 요소로 가는 연결이 비율 100%·타임아웃 3초·재시도 0번으로 생긴다', () => {
+    const added = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'compute', x: 1000, y: 0 }, NEXT))
+    const result = succeeded(applyCommand(added.architecture, { type: 'connect', from: 'alb', to: `e${NEXT}` }, added.nextId))
+    expect(result.created).toEqual({ elementId: null, connectionId: `c${NEXT + 1}` })
+    expect(result.architecture.connections.at(-1)).toEqual({
+      id: `c${NEXT + 1}`,
+      from: 'alb',
+      to: `e${NEXT}`,
+      share: 1,
+      timeout: 3,
+      retries: 0,
+    })
+  })
+
+  it('AC-11 짝이 안 되는 종류는 잇지 않고 이유 pairNotAllowed 를 돌려준다', () => {
+    expect(applyCommand(BASE, { type: 'connect', from: 'user', to: 'db' }, NEXT)).toEqual({
+      ok: false,
+      reason: 'pairNotAllowed',
+      field: null,
+    })
+  })
+
+  it('AC-11 이미 이어진 짝은 잇지 않고 이유 duplicateConnection 을 돌려준다', () => {
+    expect(applyCommand(BASE, { type: 'connect', from: 'user', to: 'alb' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'duplicateConnection',
+    })
+  })
+
+  it('AC-11 되돌아오는 길(순환)이 생기는 짝은 잇지 않고 이유 cycle 을 돌려준다', () => {
+    // API 서버 → 큐 → 작업 처리 가 있으니 작업 처리 → API 서버 는 되돌아오는 길이다
+    expect(applyCommand(BASE, { type: 'connect', from: 'worker', to: 'api' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'cycle',
+    })
+  })
+
+  it('AC-11 자기 자신에는 잇지 않고 이유 selfConnection 을 돌려준다', () => {
+    expect(applyCommand(BASE, { type: 'connect', from: 'api', to: 'api' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'selfConnection',
+    })
+  })
+
+  it('없는 요소로는 잇지 않는다', () => {
+    expect(applyCommand(BASE, { type: 'connect', from: 'api', to: 'nope' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'unknownElement',
+    })
+  })
+})
+
+describe('SPEC-003 놓으면서 잇는 ＋', () => {
+  it('AC-13 새 요소가 앞 요소의 오른쪽 한 칸(200px)에 놓이고, 앞 요소에서 가는 연결이 같이 생긴다', () => {
+    const result = applyAll(BASE, [
+      { type: 'addElement', kind: 'compute', x: 1000, y: 400 },
+      { type: 'addConnected', from: `e${NEXT}`, kind: 'db' },
+    ])
+    const added = elementById(result.architecture, result.created.elementId)
+    expect(added).toMatchObject({ kind: 'db', product: 'rdsSmall', name: 'RDS 작게', x: 1200, y: 400 })
+    expect(result.created).toEqual({ elementId: `e${NEXT + 1}`, connectionId: `c${NEXT + 2}` })
+    expect(result.architecture.connections.at(-1)).toMatchObject({ from: `e${NEXT}`, to: added.id, share: 1, timeout: 3, retries: 0 })
+  })
+
+  it('AC-13 오른쪽 자리가 차 있으면 아래로 한 줄(180px)씩 내려 빈 자리를 찾는다', () => {
+    // 캐시(600, 0) 의 오른쪽 (800, 0) 에 DB, 그 아래 (800, 180) 에 외부 AI API 가 있다
+    const result = succeeded(applyCommand(BASE, { type: 'addConnected', from: 'cache', kind: 'db' }, NEXT))
+    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 800, y: 360 })
+  })
+
+  it('AC-13 이을 수 없는 종류는 놓지도 잇지도 않고 이유를 돌려준다', () => {
+    expect(applyCommand(BASE, { type: 'addConnected', from: 'cache', kind: 'compute' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'pairNotAllowed',
+    })
+    expect(applyCommand(BASE, { type: 'addConnected', from: 'nope', kind: 'compute' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'unknownElement',
+    })
+  })
+
+  it('AC-13·14 뒤에 이을 수 있는 종류 목록은 짝 표를 따르고, DB·외부 API 는 빈 목록이다', () => {
+    expect(connectableKinds(BASE, 'user')).toEqual(['loadBalancer', 'compute'])
+    expect(connectableKinds(BASE, 'alb')).toEqual(['loadBalancer', 'compute'])
+    expect(connectableKinds(BASE, 'api')).toEqual(['loadBalancer', 'compute', 'queue', 'cache', 'db', 'externalApi'])
+    expect(connectableKinds(BASE, 'queue')).toEqual(['compute'])
+    expect(connectableKinds(BASE, 'cache')).toEqual(['db'])
+    expect(connectableKinds(BASE, 'db')).toEqual([])
+    expect(connectableKinds(BASE, 'ai')).toEqual([])
+    expect(connectableKinds(BASE, 'nope')).toEqual([])
+  })
+})
+
+describe('SPEC-003 지우기', () => {
+  it('AC-23 요소를 지우면 그 요소에 닿은 연결도 같이 지워진다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'removeElement', id: 'api' }, NEXT))
+    expect(result.architecture.elements.map((element) => element.id)).not.toContain('api')
+    expect(result.architecture.connections.map((connection) => connection.id)).toEqual(['c1', 'c4', 'c6', 'c7'])
+    expect(validateArchitecture(result.architecture)).toEqual([])
+  })
+
+  it('AC-23 연결을 지우면 그 연결만 지워진다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'removeConnection', id: 'c5' }, NEXT))
+    expect(result.architecture.elements).toEqual(BASE.elements)
+    expect(result.architecture.connections.map((connection) => connection.id)).toEqual(['c1', 'c2', 'c3', 'c4', 'c6', 'c7'])
+  })
+
+  it('없는 요소·연결은 지우지 않고 이유를 돌려준다', () => {
+    expect(applyCommand(BASE, { type: 'removeElement', id: 'nope' }, NEXT)).toMatchObject({ ok: false, reason: 'unknownElement' })
+    expect(applyCommand(BASE, { type: 'removeConnection', id: 'nope' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'unknownConnection',
+    })
+  })
+})
+
+describe('SPEC-003 설정값 바꾸기', () => {
+  const api = elementById(BASE, 'api')
+  if (api.kind !== 'compute' || api.settings.autoscale === null) throw new Error('API 서버는 자동 확장이 있는 컴퓨트다')
+  const apiSettings = api.settings
+  const autoscale = api.settings.autoscale
+
+  it('AC-16 범위 안의 설정값은 그 요소에만 반영된다', () => {
+    const result = succeeded(
+      applyCommand(BASE, { type: 'setSettings', id: 'api', change: { kind: 'compute', settings: { ...apiSettings, count: 4 } } }, NEXT),
+    )
+    expect(elementById(result.architecture, 'api')).toMatchObject({ id: 'api', name: 'API 서버', settings: { count: 4 } })
+    expect(result.architecture.elements.filter((element) => element.id !== 'api')).toEqual(
+      BASE.elements.filter((element) => element.id !== 'api'),
+    )
+  })
+
+  it('AC-17 범위를 벗어난 값은 받지 않고 그 값의 이름을 돌려준다', () => {
+    expect(
+      applyCommand(BASE, { type: 'setSettings', id: 'cache', change: { kind: 'cache', settings: { limit: 100, workTime: 0, hitRate: 1.5 } } }, NEXT),
+    ).toEqual({ ok: false, reason: 'outOfRange', field: 'hitRate' })
+  })
+
+  it('AC-19 자동 확장의 최소가 최대보다 큰 값은 받지 않는다', () => {
+    const settings = { ...apiSettings, autoscale: { ...autoscale, enabled: true, min: 10, max: 5 } }
+    expect(applyCommand(BASE, { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }, NEXT)).toEqual({
+      ok: false,
+      reason: 'minAboveMax',
+      field: 'autoscale.min',
+    })
+  })
+
+  it('발생원의 초당 양을 바꾼다(아래 조작 줄의 트래픽)', () => {
+    const result = succeeded(
+      applyCommand(BASE, { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 1505 } } }, NEXT),
+    )
+    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 1505 })
+  })
+
+  it('요소의 종류와 다른 종류의 설정값은 받지 않는다', () => {
+    expect(
+      applyCommand(BASE, { type: 'setSettings', id: 'db', change: { kind: 'source', settings: { requestsPerSecond: 1 } } }, NEXT),
+    ).toMatchObject({ ok: false, reason: 'kindMismatch' })
+    expect(
+      applyCommand(BASE, { type: 'setSettings', id: 'nope', change: { kind: 'source', settings: { requestsPerSecond: 1 } } }, NEXT),
+    ).toMatchObject({ ok: false, reason: 'unknownElement' })
+  })
+})
+
+describe('SPEC-003 연결 값 바꾸기', () => {
+  it('AC-21 비율·타임아웃·재시도가 그 연결에 반영된다', () => {
+    const result = succeeded(
+      applyCommand(BASE, { type: 'setConnectionValues', id: 'c3', values: { share: 0.5, timeout: 10, retries: 2 } }, NEXT),
+    )
+    expect(result.architecture.connections.find((connection) => connection.id === 'c3')).toEqual({
+      id: 'c3',
+      from: 'api',
+      to: 'cache',
+      share: 0.5,
+      timeout: 10,
+      retries: 2,
+    })
+  })
+
+  it('AC-17 범위를 벗어난 연결 값은 받지 않는다', () => {
+    expect(
+      applyCommand(BASE, { type: 'setConnectionValues', id: 'c3', values: { share: 1, timeout: 61, retries: 0 } }, NEXT),
+    ).toEqual({ ok: false, reason: 'outOfRange', field: 'timeout' })
+    expect(
+      applyCommand(BASE, { type: 'setConnectionValues', id: 'nope', values: { share: 1, timeout: 3, retries: 0 } }, NEXT),
+    ).toMatchObject({ ok: false, reason: 'unknownConnection' })
+  })
+})
+
+describe('SPEC-003 이름 바꾸기', () => {
+  it('이름을 바꾼다. 같은 이름을 둘이 써도 막지 않는다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'rename', id: 'worker', name: 'API 서버' }, NEXT))
+    expect(elementById(result.architecture, 'worker').name).toBe('API 서버')
+  })
+
+  it('비운 이름(공백만 포함)은 받지 않는다', () => {
+    expect(applyCommand(BASE, { type: 'rename', id: 'worker', name: '  ' }, NEXT)).toEqual({
+      ok: false,
+      reason: 'emptyName',
+      field: null,
+    })
+  })
+})
+
+describe('SPEC-003 제품 바꾸기', () => {
+  it('AC-20 설정값이 새 제품의 기본값이 되고, 직접 고친 이름과 id·자리·연결은 그대로다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'changeProduct', id: 'worker', product: 'eks' }, NEXT))
+    const worker = elementById(result.architecture, 'worker')
+    expect(worker).toEqual({ ...elementById(BASE, 'worker'), product: 'eks', settings: PRODUCTS.eks.settings })
+    expect(result.architecture.connections).toEqual(BASE.connections)
+  })
+
+  it('AC-20 이름이 제품 이름이었으면 새 제품 이름으로 바뀐다', () => {
+    const result = applyAll(BASE, [
+      { type: 'addElement', kind: 'db', x: 1000, y: 0 },
+      { type: 'changeProduct', id: `e${NEXT}`, product: 'rdsLarge' },
+    ])
+    expect(elementById(result.architecture, `e${NEXT}`)).toMatchObject({ name: 'RDS 크게', settings: PRODUCTS.rdsLarge.settings })
+  })
+
+  it('AC-20 번호 붙은 제품 이름도 새 제품 이름으로 바뀌고, 번호는 새 이름에서 다시 붙인다', () => {
+    const add = { type: 'addElement', kind: 'compute', x: 1000, y: 0 } as const
+    const result = applyAll(BASE, [
+      add,
+      add,
+      add, // EKS, EKS 2, EKS 3
+      { type: 'changeProduct', id: `e${NEXT + 1}`, product: 'lambda' }, // EKS 2 → Lambda
+      { type: 'changeProduct', id: `e${NEXT + 2}`, product: 'lambda' }, // EKS 3 → Lambda 2
+    ])
+    expect(namesOf(result.architecture).slice(-3)).toEqual(['EKS', 'Lambda', 'Lambda 2'])
+  })
+
+  it('같은 종류가 아닌 제품으로는 바꾸지 않는다', () => {
+    expect(applyCommand(BASE, { type: 'changeProduct', id: 'api', product: 'rdsSmall' }, NEXT)).toMatchObject({
+      ok: false,
+      reason: 'kindMismatch',
+    })
+  })
+})
+
+describe('SPEC-003 명령은 값을 고치지 않는다', () => {
+  it('명령은 받은 아키텍처를 고치지 않고 새 값으로 돌려준다', () => {
+    const before: unknown = JSON.parse(JSON.stringify(BASE))
+    const commands: readonly EditCommand[] = [
+      { type: 'addElement', kind: 'compute', x: 200, y: 0 },
+      { type: 'moveElement', id: 'api', x: 0, y: 400 },
+      { type: 'addConnected', from: 'api', kind: 'compute' },
+      { type: 'removeElement', id: 'cache' },
+      { type: 'changeProduct', id: 'db', product: 'rdsLarge' },
+      { type: 'rename', id: 'db', name: '큰 DB' },
+    ]
+    const result = applyAll(BASE, commands)
+    expect(BASE).toEqual(before)
+    expect(result.architecture).not.toEqual(BASE)
+    expect(validateArchitecture(result.architecture)).toEqual([])
+  })
+})
