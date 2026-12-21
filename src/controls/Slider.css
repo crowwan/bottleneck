@@ -1,0 +1,70 @@
+/* 같이 쓰는 슬라이더: 트래픽(SPEC-002)과 설정 패널(SPEC-003). 폭은 놓인 곳이 정하고, 누르는 칸의 높이는 --control-h(44) */
+.slider {
+  /* 채운 끝(손잡이 가운데)의 자리. --slider-fill(0~1)은 Slider 가 값 ÷ 끝으로 넣는다.
+   * 손잡이 가운데는 길의 양 끝에서 반지름만큼 안쪽을 오가므로 그만큼 빼고 나눈다 */
+  --slider-fill-at: calc(var(--slider-thumb) / 2 + var(--slider-fill, 0) * (100% - var(--slider-thumb)));
+  appearance: none;
+  min-height: var(--control-h);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 누르는 칸은 높이 44 지만 보이는 것은 가는 길과 손잡이다. 포커스 링이 칸 전체를 감싸 크게 보이지 않게 손잡이에만 둘린다 */
+.slider:focus-visible {
+  outline: none;
+}
+
+/* 길: 손잡이 왼쪽은 채움(먹), 오른쪽은 빈 자리. Chrome·Safari 와 Firefox 는 조각 이름이 달라 규칙을 나눈다 */
+.slider::-webkit-slider-runnable-track {
+  height: var(--slider-track-h);
+  border-radius: var(--radius-full);
+  background: linear-gradient(
+    to right,
+    var(--color-ink) 0 var(--slider-fill-at),
+    var(--color-track) var(--slider-fill-at) 100%
+  );
+}
+
+.slider::-moz-range-track {
+  height: var(--slider-track-h);
+  border-radius: var(--radius-full);
+  background: var(--color-track);
+}
+
+.slider::-moz-range-progress {
+  height: var(--slider-track-h);
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--slider-thumb);
+  height: var(--slider-thumb);
+  margin-top: calc((var(--slider-track-h) - var(--slider-thumb)) / 2);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}
+
+.slider::-moz-range-thumb {
+  width: var(--slider-thumb);
+  height: var(--slider-thumb);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}
+
+/* 포커스 링: 다른 곳의 링(outline)과 같은 굵기·틈을 손잡이 둘레에 그림자로 */
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 var(--ring-offset) var(--color-block),
+    0 0 0 calc(var(--ring-offset) + var(--ring-w)) var(--color-ring);
+}
+
+.slider:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 var(--ring-offset) var(--color-block),
+    0 0 0 calc(var(--ring-offset) + var(--ring-w)) var(--color-ring);
+}
