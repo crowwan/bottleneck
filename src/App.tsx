@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { flushSync } from 'react-dom'
 import type { Architecture, Kind } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { validateArchitecture } from './sim/validate'
@@ -10,10 +9,11 @@ import { ProblemList } from './canvas/ProblemList'
 import { isSelected, type Selection } from './canvas/selection'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
+import { historyKeyOf, watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
 import { sliderMax, sourcesOf } from './controls/traffic'
-import { isTypingTarget } from './controls/typingTarget'
+import { isTextField, isTypingTarget } from './controls/typingTarget'
 import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
-import { createEditor, edit, endBatch, type Editor } from './edit/editor'
+import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
 import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
@@ -82,11 +82,13 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running })
   const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
-  const architecture = useSyncExternalStore(editorStore.subscribe, editorStore.get).present
+  const editor = useSyncExternalStore(editorStore.subscribe, editorStore.get)
+  const architecture = editor.present
   const wide = useWideScreen(screenWidth)
   const [selection, setSelection] = useState<Selection | null>(null)
-  // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게)
-  if (!wide && selection !== null) setSelection(null)
+  // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
+  // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 푼다. 되살아난 요소는 고르지 않는다
+  if (selection !== null && (!wide || !existsIn(architecture, selection))) setSelection(null)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
   // 놓기 줄에서 놓기: 그 자리에 놓기 명령, 새 요소를 고른다
   const canvas = useRef<CanvasPlacement>(null)
@@ -104,27 +106,45 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
   // 슬라이더의 처음 끝은 처음 값의 4배
   const initialMax = useMemo(() => new Map(sourcesOf(initial).map((source) => [source.id, sliderMax(source.requestsPerSecond)])), [initial])
 
-  // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로.
-  // 포커스를 먼저 옮기고 그 처리(블록의 떠남 → 뜬 정보 닫기)를 바로 그려 둔다(flushSync). 지우기와 한 번에 그리면
-  // 포커스가 있던 블록이 고리에서 이미 빠진 id 로 다시 그려져 블록 값을 묻다 깨진다(blockStore 는 없는 id 에 던진다)
+  // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로
+  // (사라진 단추·블록에 남지 않게). 지운 요소의 모양이 한 번 더 그려져도 깨지지 않는다(blockStore 가 null, 모양은 빈 것)
   const deleteSelected = useCallback(() => {
     if (selection === null) return
-    flushSync(() => canvas.current?.focus())
+    canvas.current?.focus()
     editorStore.update(applying(removeCommandOf(selection)))
     setSelection(null)
   }, [editorStore, selection])
 
+  // 되돌리기·다시 하기(단추·단축키). 열린 묶음(화살표 키로 옮기던 블록 등)은 먼저 닫혀 한 단계로 되돌려진다(editor.ts).
+  // 고른 것이 없어지면 위에서 풀린다. 계산은 멈추지 않고 되살아난 요소는 처음 상태다(고리가 id 로 상태를 잇는다)
+  const travel = useCallback((key: HistoryKey) => editorStore.update(key === 'undo' ? undo : redo), [editorStore])
+  // 포인터를 누른 손동작 중인가. 키 처리기와 따로 화면이 있는 동안 내내 본다(누르면서 고른 것이 바뀌어 키 처리기를 다시 달아도 잊지 않게)
+  const pointer = useRef<PointerHeld | null>(null)
+  useEffect(() => {
+    const watch = watchPointerHeld(window)
+    pointer.current = watch
+    return () => watch.stop()
+  }, [])
+
   // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다). 패널 칸의 Esc 는 칸에서 끝나 여기까지 오지 않는다(친 글자만 버린다).
-  // Delete·Backspace 는 고른 것을 지운다. 글자 칸·숫자 칸·고르는 칸에 포커스가 있으면 키는 그 칸의 것이다
+  // Delete·Backspace 는 고른 것을 지운다. 글자 칸·숫자 칸·고르는 칸에 포커스가 있으면 키는 그 칸의 것이다.
+  // ⌘Z·⇧⌘Z(Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y)는 되돌리기·다시 하기. 글자 칸·숫자 칸에서는 칸의 것(브라우저의 글자 되돌리기),
+  // 포인터를 누른 손동작 중에는 받지 않는다. 되돌릴 것이 있을 때만 브라우저 기본 동작을 막는다
   useEffect(() => {
     if (!wide) return
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') setSelection(null)
       if ((event.key === 'Delete' || event.key === 'Backspace') && !isTypingTarget(event.target)) deleteSelected()
+      const history = historyKeyOf(event)
+      if (history === null || isTextField(event.target) || pointer.current?.now()) return
+      const current = editorStore.get()
+      if (!(history === 'undo' ? canUndo(current) : canRedo(current))) return
+      event.preventDefault()
+      travel(history)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [wide, deleteSelected])
+  }, [wide, deleteSelected, editorStore, travel])
 
   return (
     <div className="app">
@@ -132,16 +152,15 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
         <Summary loop={loop} />
       </AppTop>
       <div className="app-body">
-        {/* 되돌리기 단추는 #63 */}
         {wide && (
           <Palette
             onPick={palette.onPick}
             onDragStart={palette.onDragStart}
             dragging={palette.dragging}
-            canUndo={false}
-            canRedo={false}
-            onUndo={ignore}
-            onRedo={ignore}
+            canUndo={canUndo(editor)}
+            canRedo={canRedo(editor)}
+            onUndo={() => travel('undo')}
+            onRedo={() => travel('redo')}
           />
         )}
         <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} />
@@ -154,11 +173,10 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
             name={source.name}
             value={source.requestsPerSecond}
             initialMax={initialMax.get(source.id) ?? sliderMax(source.requestsPerSecond)}
-            onChange={(value) =>
-              editorStore.update(
-                applying({ type: 'setSettings', id: source.id, change: { kind: 'source', settings: { requestsPerSecond: value } } }),
-              )
-            }
+            // 숫자 칸은 한 단계, 슬라이더(끌기 한 번·화살표 키를 잇달아)는 놓거나 떠날 때 한 단계. 설정 패널의 슬라이더와 같은 길이다
+            onChange={(value) => panelActions.edit(trafficCommand(source.id, value))}
+            onSlide={(value) => panelActions.slide(trafficCommand(source.id, value))}
+            onSettle={panelActions.settle}
           />
         ))}
         <TimeControls running={running} onRunningChange={setRunning} onReset={() => loop.reset()} speed={speed} onSpeedChange={setSpeed} />
@@ -169,7 +187,16 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
   )
 }
 
-function ignore(): void {}
+// 발생원의 초당 양을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다)
+function trafficCommand(id: string, requestsPerSecond: number): EditCommand {
+  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond } } }
+}
+
+// 고른 것이 아키텍처에 있는가
+function existsIn(architecture: Architecture, selection: Selection): boolean {
+  const items: readonly { readonly id: string }[] = selection.type === 'element' ? architecture.elements : architecture.connections
+  return items.some((item) => item.id === selection.id)
+}
 
 // 명령 하나를 적용한다. 받지 않은 명령은 편집 상태 그대로
 function applying(command: EditCommand): (editor: Editor) => Editor {

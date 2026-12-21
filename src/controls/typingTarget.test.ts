@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTypingTarget } from './typingTarget'
+import { isTextField, isTypingTarget } from './typingTarget'
 
 function input(type: string): HTMLInputElement {
   const element = document.createElement('input')
@@ -21,5 +21,21 @@ describe('SPEC-003 지우기 — 키가 칸의 것인가', () => {
     expect(isTypingTarget(document.createElement('div'))).toBe(false)
     expect(isTypingTarget(document.body)).toBe(false)
     expect(isTypingTarget(null)).toBe(false)
+  })
+})
+
+describe('SPEC-003 되돌리기 — ⌘Z 가 칸의 것인가', () => {
+  it('글자 칸·숫자 칸에서 치는 ⌘Z 는 칸의 것이다(브라우저의 글자 되돌리기)', () => {
+    expect(isTextField(input('text'))).toBe(true)
+    expect(isTextField(input('number'))).toBe(true)
+  })
+
+  it('고르는 칸(제품)·슬라이더·켬/끔·단추·문서에서는 앱이 되돌린다(칸에 되돌릴 글자가 없다)', () => {
+    expect(isTextField(document.createElement('select'))).toBe(false)
+    expect(isTextField(input('range'))).toBe(false)
+    expect(isTextField(input('checkbox'))).toBe(false)
+    expect(isTextField(document.createElement('button'))).toBe(false)
+    expect(isTextField(document.body)).toBe(false)
+    expect(isTextField(null)).toBe(false)
   })
 })

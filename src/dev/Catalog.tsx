@@ -382,7 +382,7 @@ function ControlsSample({ paused = false }: { paused?: boolean }) {
   const [speed, setSpeed] = useState(paused ? 16 : 1)
   return (
     <div className="catalog-floor catalog-controls">
-      <TrafficControl name={paused ? '멈춘 견본' : '사용자'} value={traffic} initialMax={2000} onChange={setTraffic} />
+      <TrafficControl name={paused ? '멈춘 견본' : '사용자'} value={traffic} initialMax={2000} onChange={setTraffic} onSlide={setTraffic} onSettle={() => undefined} />
       <TimeControls running={running} onRunningChange={setRunning} onReset={() => undefined} speed={speed} onSpeedChange={setSpeed} />
     </div>
   )

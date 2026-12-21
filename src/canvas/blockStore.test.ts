@@ -60,9 +60,24 @@ describe('SPEC-002 흐름 보기 — 요소마다의 블록 값', () => {
     expect(store.get('alb')).toMatchObject({ name: '앞 ALB' })
   })
 
-  it('없는 요소를 물으면 알 수 없다고 실패한다', () => {
+  // 요소가 사라지는 길(지우기·되돌리기)에서 React Flow 가 요소 목록을 따라잡기 전에 그 요소 모양이 한 번 더 그려질 수 있다(SPEC-003 #63)
+  it('아키텍처에 없는 요소를 물으면 값 없음(null)을 돌려준다', () => {
     const { store } = setup(500)
 
-    expect(() => store.get('nowhere')).toThrow('nowhere')
+    expect(store.get('nowhere')).toBeNull()
+  })
+
+  it('고리에서 요소가 빠지면 그 요소의 값은 null 이 되고, 다른 요소의 값은 그대로 받는다', () => {
+    const { loop, store } = setup(500)
+    expect(store.get('db')).not.toBeNull()
+    const baseline = baselineAt(500)
+
+    loop.setArchitecture({
+      elements: baseline.elements.filter((element) => element.id !== 'db'),
+      connections: baseline.connections.filter((connection) => connection.to !== 'db'),
+    })
+
+    expect(store.get('db')).toBeNull()
+    expect(store.get('alb')).toMatchObject({ name: 'ALB' })
   })
 })

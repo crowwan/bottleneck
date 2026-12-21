@@ -2,7 +2,7 @@
 // 받지 않은 명령은 이유를 돌려줘 패널이 알림 문장을 붙인다(최소 > 최대 같은 규칙은 검사 한 곳에만 있다)
 import type { DraftResult } from '../controls/useDraft'
 import type { EditCommand, RejectReason } from '../edit/commands'
-import { beginBatch, edit, endBatch, type Editor } from '../edit/editor'
+import { edit, editInBatch, endBatch, type Editor, type EditResult } from '../edit/editor'
 import type { EditorStore } from '../edit/editorStore'
 
 export type EditOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
@@ -15,10 +15,10 @@ export type PanelActions = {
 
 export function createPanelActions(store: EditorStore): PanelActions {
   // 저장소의 update 는 바로 돈다. 그 안에서 명령의 답을 받아 둔다
-  function applyWith(prepare: (editor: Editor) => Editor, command: EditCommand): EditOutcome {
+  function applyWith(apply: (editor: Editor, command: EditCommand) => EditResult, command: EditCommand): EditOutcome {
     let outcome: EditOutcome = { ok: true }
     store.update((editor) => {
-      const result = edit(prepare(editor), command)
+      const result = apply(editor, command)
       if (result.ok) return result.editor
       outcome = { ok: false, reason: result.reason }
       return editor
@@ -27,9 +27,9 @@ export function createPanelActions(store: EditorStore): PanelActions {
   }
 
   return {
-    edit: (command) => applyWith((editor) => editor, command),
+    edit: (command) => applyWith(edit, command),
     slide(command) {
-      applyWith(beginBatch, command)
+      applyWith(editInBatch, command)
     },
     settle() {
       store.update(endBatch)

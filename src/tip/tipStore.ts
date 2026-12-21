@@ -17,9 +17,9 @@ export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
     subscribe: loop.subscribe,
     get(elementId) {
       const text = tipOf(loop.getArchitecture(), loop.getResult(), elementId)
-      if (!text) return null
-      // 아키텍처에 있는 요소라 블록 값도 있다
-      const next = withBlockState(text, blocks.get(elementId))
+      const block = blocks.get(elementId)
+      if (!text || !block) return null
+      const next = withBlockState(text, block)
       if (last && sameTip(last, next)) return last
       last = next
       return next

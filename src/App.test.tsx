@@ -588,7 +588,7 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
     expect(canvas.compareDocumentPosition(panel()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('AC-1 되돌리기·다시 하기 단추는 아직 꺼져 있다(#63)', () => {
+  it('AC-26 처음에는 되돌릴 것·다시 할 것이 없어 되돌리기·다시 하기 단추가 꺼져 있다', () => {
     renderApp()
 
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
@@ -1414,5 +1414,366 @@ describe('SPEC-003 놓고 잇기 — 지우기', () => {
     expect(elapsed()).toHaveTextContent('0:03')
     expect(block('API 서버')).toHaveAccessibleName(/^API 서버, .+, 사용률 \d+%$/)
     expect(block('DB')).toBeInTheDocument()
+  })
+})
+
+function undoButton(): HTMLElement {
+  return screen.getByRole('button', { name: '되돌리기' })
+}
+
+function redoButton(): HTMLElement {
+  return screen.getByRole('button', { name: '다시 하기' })
+}
+
+type Shortcut = { key: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+const UNDO_KEY: Shortcut = { key: 'z', metaKey: true }
+const REDO_KEY: Shortcut = { key: 'Z', metaKey: true, shiftKey: true }
+
+// 지금 포커스가 있는 곳에서 단축키를 누른다. 앱이 처리하면(브라우저 기본 동작을 막으면) false
+function shortcut(keys: Shortcut): boolean {
+  return fireEvent.keyDown(document.activeElement ?? document.body, keys)
+}
+
+function canvasRegion(): HTMLElement {
+  return screen.getByRole('region', { name: '캔버스' })
+}
+
+describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
+  it('AC-26 한 번 고치면 되돌리기가 켜지고, 되돌리면 다시 하기가 켜지며 되돌리기는 꺼진다', () => {
+    renderApp()
+
+    fireEvent.click(paletteButton('큐'))
+    expect(undoButton()).toBeEnabled()
+    expect(redoButton()).toBeDisabled()
+
+    fireEvent.click(undoButton())
+    expect(undoButton()).toBeDisabled()
+    expect(redoButton()).toBeEnabled()
+
+    fireEvent.click(redoButton())
+    expect(undoButton()).toBeEnabled()
+    expect(redoButton()).toBeDisabled()
+  })
+
+  it('AC-24 놓기를 ⌘Z 로 되돌리면 요소가 사라지고 고른 상태가 풀린다. ⇧⌘Z 로 다시 하면 제 이름으로 돌아오지만 고르지는 않는다', () => {
+    renderApp()
+    fireEvent.click(paletteButton('큐'))
+    expect(selectedNames()).toEqual(['SQS, 괜찮음, 쌓임 0, 고름'])
+
+    expect(shortcut(UNDO_KEY)).toBe(false)
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(selectedNames()).toEqual([])
+    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+
+    expect(shortcut(REDO_KEY)).toBe(false)
+
+    expect(block('SQS')).toBeInTheDocument()
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('AC-24 화살표 키로 잇달아 옮긴 것은 블록을 떠나지 않아도 ⌘Z 한 번에 처음 자리로 돌아간다', () => {
+    renderApp()
+    const before = placed('DB')
+    fireEvent.click(block('DB'))
+    block('DB').focus()
+    press('ArrowRight')
+    press('ArrowRight')
+    press('ArrowDown')
+
+    shortcut(UNDO_KEY)
+
+    expect(placed('DB')).toEqual(before)
+    shortcut(REDO_KEY)
+    expect(placed('DB')).toEqual({ x: before.x + 40, y: before.y + 20 })
+  })
+
+  it('AC-24 AC-25 요소를 지운 것을 되돌리면 같이 지워진 연결도 한 단계로 돌아오고, 다시 하면 함께 지워진다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    fireEvent.click(deleteButton())
+    expect(connectionNames()).toHaveLength(4)
+
+    fireEvent.click(undoButton())
+
+    expect(block('API 서버')).toBeInTheDocument()
+    expect(connectionNames()).toHaveLength(BASELINE_ARCHITECTURE.connections.length)
+    expect(selectedNames()).toEqual([])
+    fireEvent.click(redoButton())
+    expect(screen.queryByRole('group', { name: /^API 서버,/ })).not.toBeInTheDocument()
+    expect(connectionNames()).toHaveLength(4)
+  })
+
+  it('AC-24 설정 바꾸기를 되돌리면 고른 요소의 패널 칸이 앞 값을 보인다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    commitPanelField('동시 처리 수', '12')
+    expect(panelField('동시 처리 수')).toHaveValue('12')
+
+    fireEvent.click(undoButton())
+
+    expect(panelField('동시 처리 수')).toHaveValue('8')
+    expect(selectedNames()).toEqual(['DB, 괜찮음, 사용률 0%, 고름'])
+    fireEvent.click(redoButton())
+    expect(panelField('동시 처리 수')).toHaveValue('12')
+  })
+
+  it('AC-24 이름 바꾸기와 제품 바꾸기도 한 단계씩 되돌린다. 고르는 칸(제품)에 포커스가 있어도 ⌘Z 는 앱이 받는다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    commitPanelField('이름', '웹 서버')
+    const product = within(panel()).getByRole('combobox', { name: '제품' })
+    product.focus()
+    fireEvent.change(product, { target: { value: 'lambda' } })
+    expect(product).toHaveValue('lambda')
+
+    expect(shortcut(UNDO_KEY)).toBe(false)
+    expect(within(panel()).getByRole('combobox', { name: '제품' })).toHaveValue('eks')
+    expect(block('웹 서버')).toBeInTheDocument()
+
+    fireEvent.click(undoButton())
+    expect(block('API 서버')).toBeInTheDocument()
+  })
+
+  it('AC-24 트래픽을 숫자 칸으로 바꾼 것을 되돌린다(숫자 칸·슬라이더가 앞 값)', () => {
+    renderApp()
+    typeTraffic('1505')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+    expect(slider()).toHaveValue('1505')
+
+    fireEvent.click(undoButton())
+
+    expect(slider()).toHaveValue('500')
+    expect(trafficInput()).toHaveValue('500')
+  })
+
+  // 슬라이더를 포인터로 눌러 values 를 차례로 지나 놓는다
+  function dragTraffic(values: readonly number[]): void {
+    fireEvent.pointerDown(slider())
+    for (const value of values) fireEvent.change(slider(), { target: { value: String(value) } })
+    fireEvent.pointerUp(slider())
+  }
+
+  it('AC-25 AC-30 트래픽 슬라이더를 끈 한 번(놓을 때까지)은 한 단계이고, 끌어 넣은 값은 10 단위다', () => {
+    renderApp()
+    dragTraffic([903, 1487])
+    expect(slider()).toHaveValue('1490')
+    expect(trafficInput()).toHaveValue('1490')
+    dragTraffic([1702, 1233])
+    expect(slider()).toHaveValue('1230')
+
+    fireEvent.click(undoButton())
+    expect(slider()).toHaveValue('1490')
+
+    fireEvent.click(undoButton())
+    expect(slider()).toHaveValue('500')
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('AC-30 숫자 칸으로 넣은 1505 는 그대로이고, 그 뒤 슬라이더 화살표 키는 10 씩(1515) 움직인다', () => {
+    renderApp()
+    typeTraffic('1505')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' })
+
+    expect(slider()).toHaveValue('1515')
+  })
+
+  it('AC-25 트래픽 슬라이더를 화살표 키로 잇달아 움직인 것은 슬라이더를 떠날 때까지 한 단계다', () => {
+    renderApp()
+    slider().focus()
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' })
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' })
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' })
+    expect(slider()).toHaveValue('530')
+    slider().blur()
+
+    fireEvent.click(undoButton())
+
+    expect(slider()).toHaveValue('500')
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('AC-25 설정 패널의 슬라이더를 끈 한 번은 한 단계다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    const countSlider = within(panel()).getByRole('slider', { name: '개수' })
+    fireEvent.pointerDown(countSlider)
+    fireEvent.change(countSlider, { target: { value: '20' } })
+    fireEvent.change(countSlider, { target: { value: '30' } })
+    fireEvent.pointerUp(countSlider)
+
+    fireEvent.click(undoButton())
+
+    expect(within(panel()).getByRole('slider', { name: '개수' })).toHaveValue('16')
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('AC-25 ＋ 로 같이 생긴 요소와 연결은 한 단계로 되돌려지고, 고른 새 요소가 없어져 고른 상태가 풀린다', () => {
+    renderApp({ architecture: { elements: [BASE_ELEMENTS[0]], connections: [] } })
+    fireEvent.click(block('사용자'))
+    fireEvent.click(within(canvasRegion()).getByRole('button', { name: '이어 놓기' }))
+    fireEvent.click(within(screen.getByRole('group', { name: '이어 놓을 종류' })).getByRole('button', { name: '로드 밸런서' }))
+    expect(connectionNames()).toEqual(['호출: 사용자에서 ALB까지'])
+
+    shortcut(UNDO_KEY)
+
+    expect(blockNames()).toHaveLength(1)
+    expect(connectionNames()).toEqual([])
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('AC-26 되돌려도 지난 시간은 그대로 이어지고, 되살아난 요소는 처음 상태(쌓임 0)에서 시작한다', () => {
+    const frames = renderApp()
+    slideTo(1000)
+    chooseSpeed('16배')
+    runFor(frames, 10, 16)
+    expect(piled('큐')).toBeGreaterThan(0)
+    fireEvent.click(block('큐'))
+    fireEvent.click(deleteButton())
+    runFor(frames, 2, 16)
+
+    fireEvent.click(undoButton())
+
+    expect(elapsed()).toHaveTextContent('0:12')
+    expect(piled('큐')).toBe(0)
+    runFor(frames, 2, 16)
+    expect(elapsed()).not.toHaveTextContent('0:12')
+    expect(piled('큐')).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['Ctrl+Z 로 되돌리고 Ctrl+Shift+Z 로 다시 한다', { key: 'z', ctrlKey: true }, { key: 'Z', ctrlKey: true, shiftKey: true }],
+    ['Ctrl+Z 로 되돌리고 Ctrl+Y 로 다시 한다', { key: 'z', ctrlKey: true }, { key: 'y', ctrlKey: true }],
+  ])('AC-24 %s', (_label, undoKey: Shortcut, redoKey: Shortcut) => {
+    renderApp()
+    fireEvent.click(paletteButton('DB'))
+
+    shortcut(undoKey)
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    shortcut(redoKey)
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  it('글자 칸·숫자 칸에서 치는 ⌘Z 는 칸의 것이다: 앱은 되돌리지 않고 브라우저 기본 동작도 막지 않는다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    commitPanelField('동시 처리 수', '12')
+    panelField('동시 처리 수').focus()
+
+    expect(shortcut(UNDO_KEY)).toBe(true)
+
+    expect(panelField('동시 처리 수')).toHaveValue('12')
+    trafficInput().focus()
+    expect(shortcut(UNDO_KEY)).toBe(true)
+    expect(panelField('동시 처리 수')).toHaveValue('12')
+  })
+
+  it('되돌릴 것이 없을 때의 ⌘Z 는 브라우저 기본 동작을 막지 않는다', () => {
+    renderApp()
+
+    expect(shortcut(UNDO_KEY)).toBe(true)
+    expect(shortcut(REDO_KEY)).toBe(true)
+  })
+
+  it('손동작 중(포인터를 누르고 있음)에는 ⌘Z 를 받지 않고, 놓은 뒤에는 받는다', () => {
+    renderApp()
+    fireEvent.click(paletteButton('DB'))
+    fireEvent.pointerDown(block('사용자'))
+
+    shortcut(UNDO_KEY)
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+
+    fireEvent.pointerUp(block('사용자'))
+    shortcut(UNDO_KEY)
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+  })
+
+  it('누른 채 고른 것이 바뀌어도(블록을 끌면 그 블록을 고른다) 손동작 중이다', () => {
+    renderApp()
+    fireEvent.click(paletteButton('DB'))
+    fireEvent.pointerDown(block('사용자'))
+    fireEvent.click(block('사용자'))
+    expect(selectedNames()).toEqual([expect.stringMatching(/^사용자, .*고름$/)])
+
+    shortcut(UNDO_KEY)
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  it('좁은 화면에서는 ⌘Z 가 아무것도 하지 않는다(보기만)', () => {
+    const width = manualScreenWidth(true)
+    renderApp({ screenWidth: width })
+    fireEvent.click(paletteButton('DB'))
+    act(() => width.set(false))
+
+    expect(shortcut(UNDO_KEY)).toBe(true)
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  // 요소가 사라지는 길(지우기·되돌리기)에서 포커스가 그 요소의 블록·＋·패널 칸에 있으면, 그 요소 모양이 고리에서 빠진 id 로
+  // 한 번 더 그려진다(#62). 깨지지 않는다
+  it('포커스가 있는 블록의 요소가 되돌리기로 사라져도 깨지지 않는다', () => {
+    renderApp()
+    fireEvent.click(paletteButton('캐시'))
+    const placedBlock = block('ElastiCache')
+    placedBlock.focus()
+    expect(document.activeElement).toBe(placedBlock)
+
+    shortcut(UNDO_KEY)
+
+    expect(screen.queryByRole('group', { name: /^ElastiCache,/ })).not.toBeInTheDocument()
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+  })
+
+  it('포커스가 있는 ＋ 의 요소가 되돌리기로 사라져도 깨지지 않는다', () => {
+    renderApp()
+    fireEvent.click(paletteButton('캐시'))
+    within(canvasRegion()).getByRole('button', { name: '이어 놓기' }).focus()
+
+    shortcut(UNDO_KEY)
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(within(canvasRegion()).queryByRole('button', { name: '이어 놓기' })).not.toBeInTheDocument()
+  })
+
+  it('패널 칸(슬라이더)에 포커스가 있는 채 그 요소가 되돌리기로 사라져도 깨지지 않고, 패널은 안내 한 줄이 된다', () => {
+    renderApp()
+    fireEvent.click(paletteButton('컴퓨트'))
+    within(panel()).getByRole('slider', { name: '개수' }).focus()
+
+    shortcut(UNDO_KEY)
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+  })
+
+  it('받지 않는 값을 치던 칸이 있어도 되돌리기 단추를 누르면(칸을 떠남) 칸은 되돌린 값을 보이고 알림이 사라진다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    commitPanelField('동시 처리 수', '12')
+    panelField('동시 처리 수').focus()
+    commitPanelField('동시 처리 수', '1.5')
+    expect(within(panel()).getByText('0 이상의 정수만 받습니다')).toBeInTheDocument()
+
+    undoButton().focus()
+    fireEvent.click(undoButton())
+
+    expect(panelField('동시 처리 수')).toHaveValue('8')
+    expect(within(panel()).queryByText('0 이상의 정수만 받습니다')).not.toBeInTheDocument()
+  })
+
+  it('받는 값을 치던 칸에서 되돌리기 단추를 누르면, 칸을 떠날 때 그 값이 한 단계로 반영된 뒤 그 단계가 되돌려진다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    commitPanelField('동시 처리 수', '12')
+    panelField('동시 처리 수').focus()
+    fireEvent.change(panelField('동시 처리 수'), { target: { value: '20' } })
+
+    undoButton().focus()
+    fireEvent.click(undoButton())
+
+    expect(panelField('동시 처리 수')).toHaveValue('12')
   })
 })

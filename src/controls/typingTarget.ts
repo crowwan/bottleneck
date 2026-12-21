@@ -4,6 +4,11 @@
 const TEXT_INPUT_TYPES = new Set(['text', 'search', 'number', 'email', 'url', 'tel', 'password'])
 
 export function isTypingTarget(target: EventTarget | null): boolean {
-  if (target instanceof HTMLSelectElement) return true
+  return target instanceof HTMLSelectElement || isTextField(target)
+}
+
+// 글자를 치는 칸인가(SPEC-003 "되돌리기": 글자 칸·숫자 칸에서 치는 ⌘Z 는 칸의 것 — 브라우저의 글자 되돌리기).
+// 고르는 칸에는 되돌릴 글자가 없어 ⌘Z 는 앱이 받는다(제품을 바꾸고 바로 ⌘Z)
+export function isTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type)
 }

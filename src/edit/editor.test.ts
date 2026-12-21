@@ -4,11 +4,11 @@ import type { Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import type { EditCommand } from './commands'
 import {
-  beginBatch,
   canRedo,
   canUndo,
   createEditor,
   edit,
+  editInBatch,
   endBatch,
   HISTORY_LIMIT,
   redo,
@@ -30,6 +30,15 @@ function apply(editor: Editor, command: EditCommand): Editor {
 
 function applyAll(editor: Editor, commands: readonly EditCommand[]): Editor {
   return commands.reduce(apply, editor)
+}
+
+// 묶음 안에서 고친다(끄는 동안). 묶음이 없으면 연다
+function slide(editor: Editor, command: EditCommand): Editor {
+  return succeeded(editInBatch(editor, command)).editor
+}
+
+function slideAll(editor: Editor, commands: readonly EditCommand[]): Editor {
+  return commands.reduce(slide, editor)
 }
 
 function positionOf(architecture: Architecture, id: string) {
@@ -117,8 +126,7 @@ describe('SPEC-003 되돌리기 기록', () => {
 
 describe('SPEC-003 한 단계의 크기', () => {
   it('AC-25 끌기 한 번(묶음 시작~끝)은 사이의 바뀜이 몇 번이든 한 단계로 되돌려진다', () => {
-    const start = beginBatch(createEditor(BASE))
-    const dragging = applyAll(start, [move('api', 420, 20), move('api', 440, 40), move('api', 460, 60)])
+    const dragging = slideAll(createEditor(BASE), [move('api', 420, 20), move('api', 440, 40), move('api', 460, 60)])
     expect(positionOf(dragging.present, 'api')).toEqual({ x: 460, y: 60 })
 
     const dropped = endBatch(dragging)
@@ -128,18 +136,30 @@ describe('SPEC-003 한 단계의 크기', () => {
   })
 
   it('AC-25 묶음 사이의 값은 기록에 쌓이지 않는다(묶음이 열린 동안에는 되돌릴 것이 늘지 않는다)', () => {
-    const dragging = apply(beginBatch(createEditor(BASE)), move('api', 420, 20))
+    const dragging = slide(createEditor(BASE), move('api', 420, 20))
     expect(dragging.past).toEqual([])
+    expect(dragging.batchStart).toBe(BASE)
   })
 
   it('AC-25 같은 값으로 끝난 묶음은 단계를 만들지 않는다', () => {
-    const dragged = endBatch(applyAll(beginBatch(createEditor(BASE)), [move('api', 420, 20), move('api', 400, 0)]))
+    const dragged = endBatch(slideAll(createEditor(BASE), [move('api', 420, 20), move('api', 400, 0)]))
     expect(canUndo(dragged)).toBe(false)
     expect(dragged.present).toEqual(BASE)
   })
 
+  it('묶음이 열린 채 한 단계 고치기(edit)가 오면 묶음을 먼저 닫는다: 묶음과 그 고치기는 따로 한 단계씩 되돌려진다', () => {
+    // 화살표 키로 블록을 옮기던 중(묶음이 열림) 그 블록에서 Delete, 트래픽 슬라이더를 화살표로 움직이던 중 Delete 처럼
+    const moved = slide(createEditor(BASE), move('api', 420, 20))
+
+    const removed = apply(moved, { type: 'removeElement', id: 'api' })
+
+    expect(removed.batchStart).toBeNull()
+    expect(positionOf(undo(removed).present, 'api')).toEqual({ x: 420, y: 20 })
+    expect(undo(undo(removed)).present).toBe(BASE)
+  })
+
   it('묶음이 열린 채 되돌리면 묶음을 먼저 닫고 묶음 전으로 돌아간다', () => {
-    const dragging = apply(beginBatch(createEditor(BASE)), move('api', 420, 20))
+    const dragging = slide(createEditor(BASE), move('api', 420, 20))
     const undone = undo(dragging)
     expect(undone.present).toBe(BASE)
     expect(undone.batchStart).toBeNull()
