@@ -1,0 +1,190 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import type { Architecture } from '../sim/architecture'
+import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import type { EditCommand } from './commands'
+import {
+  beginBatch,
+  canRedo,
+  canUndo,
+  createEditor,
+  edit,
+  endBatch,
+  HISTORY_LIMIT,
+  redo,
+  undo,
+  type Editor,
+  type EditResult,
+} from './editor'
+
+const BASE = BASELINE_ARCHITECTURE
+
+function succeeded(result: EditResult) {
+  if (!result.ok) throw new Error(`명령이 받아들여지지 않음: ${result.reason}`)
+  return result
+}
+
+function apply(editor: Editor, command: EditCommand): Editor {
+  return succeeded(edit(editor, command)).editor
+}
+
+function applyAll(editor: Editor, commands: readonly EditCommand[]): Editor {
+  return commands.reduce(apply, editor)
+}
+
+function positionOf(architecture: Architecture, id: string) {
+  const element = architecture.elements.find((candidate) => candidate.id === id)
+  return element === undefined ? null : { x: element.x, y: element.y }
+}
+
+function ids(architecture: Architecture) {
+  return {
+    elements: architecture.elements.map((element) => element.id),
+    connections: architecture.connections.map((connection) => connection.id),
+  }
+}
+
+function move(id: string, x: number, y: number): EditCommand {
+  return { type: 'moveElement', id, x, y }
+}
+
+describe('SPEC-003 되돌리기 기록', () => {
+  it('AC-26 처음에는 되돌릴 것도 다시 할 것도 없다', () => {
+    const editor = createEditor(BASE)
+    expect(editor.present).toBe(BASE)
+    expect(canUndo(editor)).toBe(false)
+    expect(canRedo(editor)).toBe(false)
+  })
+
+  it('AC-24 고칠 때마다 한 단계씩 되돌려지고, 다시 하기로 다시 된다', () => {
+    const edited = applyAll(createEditor(BASE), [
+      { type: 'addElement', kind: 'compute', x: 1000, y: 0 },
+      move('api', 400, 400),
+      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 900 } } },
+    ])
+    const once = undo(edited)
+    expect(once.present.elements.find((element) => element.id === 'user')?.settings).toEqual({ requestsPerSecond: 500 })
+    expect(positionOf(once.present, 'api')).toEqual({ x: 400, y: 400 })
+
+    const thrice = undo(undo(once))
+    expect(thrice.present).toBe(BASE)
+    expect(canUndo(thrice)).toBe(false)
+    expect(canRedo(thrice)).toBe(true)
+
+    const redone = redo(redo(redo(thrice)))
+    expect(redone.present).toEqual(edited.present)
+    expect(canRedo(redone)).toBe(false)
+  })
+
+  it('되돌릴 것·다시 할 것이 없으면 되돌리기·다시 하기는 아무것도 바꾸지 않는다', () => {
+    const editor = createEditor(BASE)
+    expect(undo(editor)).toBe(editor)
+    expect(redo(editor)).toBe(editor)
+  })
+
+  it('받지 않은 명령은 기록을 바꾸지 않고 이유를 돌려준다', () => {
+    const editor = createEditor(BASE)
+    expect(edit(editor, { type: 'connect', from: 'user', to: 'db' })).toEqual({ ok: false, reason: 'pairNotAllowed', field: null })
+  })
+
+  it('값이 그대로인 고침(같은 자리로 옮기기 등)은 단계를 만들지 않는다', () => {
+    const editor = createEditor(BASE)
+    const result = succeeded(edit(editor, move('api', 405, 3)))
+    expect(result.editor).toBe(editor)
+    expect(canUndo(result.editor)).toBe(false)
+  })
+
+  it('되돌린 뒤 새로 고치면 다시 하기의 기억이 사라진다', () => {
+    const edited = applyAll(createEditor(BASE), [move('api', 400, 400), move('api', 400, 600)])
+    const afterNewEdit = apply(undo(edited), move('db', 800, 600))
+    expect(canRedo(afterNewEdit)).toBe(false)
+    expect(positionOf(afterNewEdit.present, 'api')).toEqual({ x: 400, y: 400 })
+  })
+
+  it(`50 단계까지 기억한다(HISTORY_LIMIT = ${HISTORY_LIMIT})`, () => {
+    const moves = Array.from({ length: 60 }, (_, index) => move('api', 400, (index + 1) * 20))
+    let editor = applyAll(createEditor(BASE), moves)
+    let undone = 0
+    while (canUndo(editor)) {
+      editor = undo(editor)
+      undone += 1
+    }
+    expect(undone).toBe(50)
+    // 앞의 10 단계는 잊었으니 열 번째 옮긴 자리까지만 돌아간다
+    expect(positionOf(editor.present, 'api')).toEqual({ x: 400, y: 200 })
+  })
+})
+
+describe('SPEC-003 한 단계의 크기', () => {
+  it('AC-25 끌기 한 번(묶음 시작~끝)은 사이의 바뀜이 몇 번이든 한 단계로 되돌려진다', () => {
+    const start = beginBatch(createEditor(BASE))
+    const dragging = applyAll(start, [move('api', 420, 20), move('api', 440, 40), move('api', 460, 60)])
+    expect(positionOf(dragging.present, 'api')).toEqual({ x: 460, y: 60 })
+
+    const dropped = endBatch(dragging)
+    expect(canUndo(dropped)).toBe(true)
+    expect(undo(dropped).present).toBe(BASE)
+    expect(canUndo(undo(dropped))).toBe(false)
+  })
+
+  it('AC-25 묶음 사이의 값은 기록에 쌓이지 않는다(묶음이 열린 동안에는 되돌릴 것이 늘지 않는다)', () => {
+    const dragging = apply(beginBatch(createEditor(BASE)), move('api', 420, 20))
+    expect(dragging.past).toEqual([])
+  })
+
+  it('AC-25 같은 값으로 끝난 묶음은 단계를 만들지 않는다', () => {
+    const dragged = endBatch(applyAll(beginBatch(createEditor(BASE)), [move('api', 420, 20), move('api', 400, 0)]))
+    expect(canUndo(dragged)).toBe(false)
+    expect(dragged.present).toEqual(BASE)
+  })
+
+  it('묶음이 열린 채 되돌리면 묶음을 먼저 닫고 묶음 전으로 돌아간다', () => {
+    const dragging = apply(beginBatch(createEditor(BASE)), move('api', 420, 20))
+    const undone = undo(dragging)
+    expect(undone.present).toBe(BASE)
+    expect(undone.batchStart).toBeNull()
+    expect(canRedo(undone)).toBe(true)
+  })
+
+  it('AC-25 요소와 같이 지워진 연결은 한 단계로 되살아난다', () => {
+    const removed = apply(createEditor(BASE), { type: 'removeElement', id: 'api' })
+    expect(ids(removed.present).connections).toEqual(['c1', 'c4', 'c6', 'c7'])
+    expect(undo(removed).present).toBe(BASE)
+  })
+
+  it('AC-25 ＋로 같이 생긴 요소와 연결은 한 단계로 되돌려진다', () => {
+    const result = succeeded(edit(createEditor(BASE), { type: 'addConnected', from: 'cache', kind: 'db' }))
+    expect(result.created).toEqual({ elementId: 'e8', connectionId: 'c9' })
+    expect(undo(result.editor).present).toBe(BASE)
+  })
+})
+
+describe('SPEC-003 id 를 다시 쓰지 않는다', () => {
+  it('AC-28 처음 세는 값은 처음 아키텍처의 e·c 번호 다음이다(기준 예시의 c1~c7 과 겹치지 않는다)', () => {
+    const editor = createEditor(BASE)
+    expect(editor.nextId).toBe(8)
+    expect(succeeded(edit(editor, { type: 'connect', from: 'api', to: 'db' })).created.connectionId).toBe('c8')
+  })
+
+  it('AC-28 지운 요소의 id 는 새로 놓은 요소가 받지 않는다', () => {
+    const add = { type: 'addElement', kind: 'compute', x: 1000, y: 0 } as const
+    const placed = succeeded(edit(createEditor(BASE), add))
+    const removed = apply(placed.editor, { type: 'removeElement', id: 'e8' })
+    const again = succeeded(edit(removed, add))
+    expect(placed.created.elementId).toBe('e8')
+    expect(again.created.elementId).toBe('e9')
+  })
+
+  it('AC-28 되돌린 놓기의 id 도 다시 쓰지 않는다', () => {
+    const add = { type: 'addElement', kind: 'compute', x: 1000, y: 0 } as const
+    const placed = apply(createEditor(BASE), add)
+    expect(succeeded(edit(undo(placed), add)).created.elementId).toBe('e9')
+  })
+
+  it('AC-28 되돌리기로 되살린 요소는 제 id 로 돌아온다', () => {
+    const placed = apply(createEditor(BASE), { type: 'addElement', kind: 'compute', x: 1000, y: 0 })
+    const removed = apply(placed, { type: 'removeElement', id: 'e8' })
+    expect(ids(undo(removed).present).elements).toContain('e8')
+    expect(ids(redo(undo(removed)).present).elements).not.toContain('e8')
+  })
+})
