@@ -1,11 +1,14 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { useContext, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { GRID } from '../edit/commands'
 import { ElementBlock } from '../element/ElementBlock'
+import type { Kind } from '../sim/architecture'
 import { useTipTrigger } from '../tip/TipContext'
 import { useBlock } from './BlockContext'
 import { ConnectContext } from './ConnectContext'
 import { EditContext, type EditActions } from './EditContext'
+import { FocusRequestContext } from './focusRequest'
+import { PlusMenu } from './PlusMenu'
 import type { ElementNode as ElementNodeType, Side } from './toFlow'
 // 붙는 자리의 모양(부품 ConnectPoints 와 같은 클래스). 붙는 자리를 React Flow 의 Handle 로 그리므로 CSS 만 가져온다
 import '../element/ConnectPoints.css'
@@ -33,6 +36,8 @@ const NUDGES: Readonly<Record<string, { readonly x: number; readonly y: number }
 // - 받는 곳(connect-target): 블록 전체를 덮는 보이지 않는 곳. 잇는 중에만 포인터를 받아 블록 어디에 놓아도 붙는다
 // 잇는 동안 이을 수 없는 블록은 흐려진다(ConnectContext). 블록과 붙는 자리·받는 곳을 감싸는 상자(position: relative)가
 // 붙는 자리의 기준이다(＋ 도 여기에 놓는다).
+// 고른 블록의 오른쪽 아래에는 ＋(PlusMenu, #60). 잇는 중에는 숨고, 뒤에 이을 종류가 없는 요소(DB·외부 API)에는 없다.
+// ＋ 와 판 위의 포인터·포커스로는 올리면 뜨는 정보를 띄우지 않고, 그 안의 키는 블록의 키로 받지 않는다.
 // 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts).
 // 블록에 포인터를 올리거나 누르거나 포커스를 주면 자세한 값이 뜬다(src/tip). 감싸는 곳이 그 처리기를 받는다.
 // 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter·Space 로 고르고, 고른 블록은 화살표 키로 옮긴다.
@@ -42,14 +47,34 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
   const tip = useTipTrigger(id)
   const actions = useContext(EditContext)
   const connecting = useContext(ConnectContext)
+  const focusRequest = useContext(FocusRequestContext)
   const [hovered, setHovered] = useState(false)
+  const wrapper = useRef<HTMLDivElement>(null)
   // 붙는 자리는 잇는 중이 아닐 때만 보인다(잇는 동안은 잇는 중의 선과 흐려진 블록이 보인다)
   const pointsShown = isConnectable && connecting === null && (hovered || selected)
   // 끈 블록 자신은 흐리지 않는다(자기 자신은 이유 없이 안 붙는다)
   const dimmed = connecting !== null && connecting.from !== id && connecting.blockers.has(id)
+  const plusShown = actions !== null && selected && connecting === null
+  // ＋ 판의 종류는 고른 블록 하나만 구한다. 요소의 종류는 바뀌지 않고(제품만 같은 종류 안에서 바뀐다), 새 요소는 나가는 연결이 없어
+  // 순환·이미 이어짐이 생기지 않으므로 목록은 요소의 종류로만 정해진다. 그래서 고를 때 한 번 구하고 아키텍처가 바뀌어도 다시 구하지 않는다
+  const kinds = useMemo<readonly Kind[]>(() => (plusShown && actions !== null ? actions.connectableKinds(id) : []), [plusShown, actions, id])
+
+  // ＋ 판에서 키보드로 고른 새 요소면 블록에 포커스를 받는다. React Flow 가 크기를 재기 전(숨김)에는 받지 못해 다음 그리기에서 다시 한다
+  useEffect(() => {
+    if (focusRequest === null || !focusRequest.isFor(id)) return
+    const blockElement = wrapper.current?.querySelector<HTMLElement>('.element-block')
+    blockElement?.focus()
+    if (blockElement && document.activeElement === blockElement) focusRequest.done()
+  })
+
+  function pickKind(kind: Kind, viaKeyboard: boolean): void {
+    if (actions === null) return
+    const created = actions.addConnected(id, kind)
+    if (created !== null && viaKeyboard) focusRequest?.request(created)
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>): void {
-    if (actions === null) return
+    if (actions === null || inPlusMenu(event)) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       actions.select({ type: 'element', id })
@@ -63,8 +88,22 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
   }
 
   function onPointerEnter(event: PointerEvent<HTMLElement>): void {
-    tip.handlers.onPointerEnter(event)
+    hover(event)
     setHovered(true)
+  }
+
+  // ＋ 와 판 위에서는 뜬 정보를 닫는다(블록에서 ＋ 로 옮겨 가면 사라진다)
+  function hover(event: PointerEvent<HTMLElement>): void {
+    if (inPlusMenu(event)) tip.handlers.onPointerLeave()
+    else tip.handlers.onPointerMove(event)
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLElement>): void {
+    if (!inPlusMenu(event)) tip.handlers.onPointerDown(event)
+  }
+
+  function onFocus(event: FocusEvent<HTMLElement>): void {
+    if (!inPlusMenu(event)) tip.handlers.onFocus(event)
   }
 
   function onPointerLeave(): void {
@@ -75,10 +114,13 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
   return (
     <>
       <div
+        ref={wrapper}
         className="element-node"
-        {...tip.handlers}
         onPointerEnter={onPointerEnter}
+        onPointerMove={hover}
         onPointerLeave={onPointerLeave}
+        onPointerDown={onPointerDown}
+        onFocus={onFocus}
         onKeyDown={onKeyDown}
         onBlur={() => leave(tip.handlers.onBlur, actions)}
       >
@@ -109,6 +151,7 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
           isConnectable={isConnectable}
           isConnectableStart={false}
         />
+        {kinds.length > 0 && <PlusMenu kinds={kinds} onPick={pickKind} />}
       </div>
       {SIDES.map((side) => (
         <Handle key={`out-${side}`} id={`out-${side}`} type="source" position={POSITIONS[side]} className="edge-anchor" isConnectable={false} />
@@ -118,6 +161,11 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
       ))}
     </>
   )
+}
+
+// ＋ 와 판(PlusMenu) 안에서 일어난 일인가
+function inPlusMenu(event: { readonly target: EventTarget }): boolean {
+  return event.target instanceof Element && event.target.closest('.plus-menu') !== null
 }
 
 // 블록을 떠남: 뜬 정보를 닫고(포커스로 떴으면), 화살표로 옮긴 묶음을 닫는다

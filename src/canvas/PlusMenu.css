@@ -1,0 +1,12 @@
+/* ＋ 와 종류 판을 담는 상자. 자리를 차지하지 않는다: ＋ 와 판은 블록을 감싸는 상자(.element-node)를 기준으로 놓인다 */
+.plus-menu {
+  position: static;
+}
+
+/* 종류 판: ＋ 아래, 왼쪽 끝을 ＋ 의 왼쪽 끝에 맞춘다. 고른 요소는 다른 요소 위로 올라와(React Flow) 판도 그 위에 뜬다 */
+.plus-picker {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + var(--select-ring-offset) + var(--plus-size) / 2 + var(--space-stack-tight));
+  left: calc(100% + var(--select-ring-offset) - var(--plus-size) / 2);
+}

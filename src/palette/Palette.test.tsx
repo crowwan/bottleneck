@@ -81,6 +81,25 @@ describe('SPEC-003 종류 판(＋)', () => {
     fireEvent.click(within(picker).getByRole('button', { name: '큐' }))
     expect(onPick).toHaveBeenCalledWith('queue')
   })
+
+  it('판 안은 화살표로 옮겨 다닌다: 옆으로 한 칸, 위아래로 한 줄(세 칸), 끝에서 넘어가지 않는다', () => {
+    render(<KindPicker id="picker" kinds={['loadBalancer', 'compute', 'queue', 'cache', 'db', 'externalApi']} onPick={vi.fn()} />)
+    const picker = within(screen.getByRole('group', { name: '이어 놓을 종류' }))
+    const focused = () => document.activeElement?.textContent
+    const key = (name: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key: name })
+    picker.getByRole('button', { name: '컴퓨트' }).focus()
+
+    key('ArrowDown')
+    expect(focused()).toBe('DB')
+    key('ArrowDown')
+    expect(focused()).toBe('DB')
+    key('ArrowRight')
+    expect(focused()).toBe('외부 API')
+    key('ArrowUp')
+    expect(focused()).toBe('큐')
+    key('ArrowLeft')
+    expect(focused()).toBe('컴퓨트')
+  })
 })
 
 describe('SPEC-003 끄는 동안 포인터를 따라다니는 요소', () => {

@@ -24,6 +24,7 @@ import { ConnectingFlowLine, ConnectionArrow, ConnectionEdge } from './Connectio
 import { ElementNode } from './ElementNode'
 import { CanvasEmpty } from './CanvasEmpty'
 import { EditContext, type EditActions } from './EditContext'
+import { createFocusRequest, FocusRequestContext } from './focusRequest'
 import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
 import type { Selection } from './selection'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
@@ -88,11 +89,14 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const handlers = useMemo(() => (editActions ? flowHandlers(editActions) : null), [editActions])
   const section = useRef<HTMLElement>(null)
   const connecting = useConnecting(architecture, editActions, tips)
+  // ＋ 판에서 키보드로 고른 새 요소에 포커스를 넘기는 길(#60)
+  const focusRequest = useMemo(() => createFocusRequest(), [])
 
   return (
     <section ref={section} className="canvas" aria-label="캔버스">
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} connecting={connecting.session}>
         <DotContext value={dots}>
+        <FocusRequestContext value={focusRequest}>
         <ReactFlowProvider>
           <ConnectionArrow />
           <ReactFlow
@@ -137,6 +141,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
           </ReactFlow>
         </ReactFlowProvider>
+        </FocusRequestContext>
         </DotContext>
       </ElementContexts>
       {architecture.elements.length === 0 && <CanvasEmpty />}
