@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { BLANK_ARCHITECTURE, EXAMPLES } from '../sim/examples'
+import { validateArchitecture } from '../sim/validate'
 import type { EditCommand } from './commands'
 import {
   canRedo,
@@ -206,5 +208,28 @@ describe('SPEC-003 id 를 다시 쓰지 않는다', () => {
     const removed = apply(placed, { type: 'removeElement', id: 'e8' })
     expect(ids(undo(removed).present).elements).toContain('e8')
     expect(ids(redo(undo(removed)).present).elements).not.toContain('e8')
+  })
+})
+
+describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
+  // 예시를 열고 요소 하나를 놓은 뒤 ＋ 로 하나 더(요소와 연결이 같이 생긴다)
+  function placeTwo(architecture: Architecture): Architecture {
+    const placed = succeeded(edit(createEditor(architecture), { type: 'addElement', kind: 'compute', x: 1000, y: 600 }))
+    const from = placed.created.elementId
+    if (from === null) throw new Error('놓은 요소가 없다')
+    return succeeded(edit(placed.editor, { type: 'addConnected', from, kind: 'db' })).editor.present
+  }
+
+  it('예시 셋과 빈 캔버스에서 새로 놓은 요소·연결의 id 는 예시의 id 와 겹치지 않는다', () => {
+    const opened = [...EXAMPLES.map((example) => ({ name: example.name, architecture: example.architecture })), { name: '빈 캔버스', architecture: BLANK_ARCHITECTURE }]
+    for (const { name, architecture } of opened) {
+      const after = placeTwo(architecture)
+      const elementIds = after.elements.map((element) => element.id)
+      const connectionIds = after.connections.map((connection) => connection.id)
+      expect(after.elements.length, name).toBe(architecture.elements.length + 2)
+      expect(new Set(elementIds).size, name).toBe(elementIds.length)
+      expect(new Set(connectionIds).size, name).toBe(connectionIds.length)
+      expect(validateArchitecture(after), name).toEqual([])
+    }
   })
 })

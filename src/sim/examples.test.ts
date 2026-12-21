@@ -1,0 +1,95 @@
+// @vitest-environment node
+// 예시 셋의 구성 (SPEC-004 "예시 셋"). 돌렸을 때의 숫자는 examples-run.test.ts
+import { describe, expect, it } from 'vitest'
+import type { Architecture, SimElement } from './architecture'
+import { BASELINE_ARCHITECTURE } from './baseline'
+import { BLANK_ARCHITECTURE, BLANK_NAME, EXAMPLES, exampleById, type Example } from './examples'
+import { validateArchitecture } from './validate'
+
+// 연결을 "앞 이름(제품) → 뒤 이름(제품)" 글자로
+function linksOf(architecture: Architecture): string[] {
+  const byId = new Map(architecture.elements.map((element) => [element.id, element]))
+  const label = (id: string) => {
+    const element = byId.get(id)
+    if (element === undefined) throw new Error(`없는 요소 ${id}`)
+    return `${element.name}(${element.product})`
+  }
+  return architecture.connections.map((connection) => `${label(connection.from)} → ${label(connection.to)}`)
+}
+
+function elementNamed(example: Example, name: string): SimElement {
+  const found = example.architecture.elements.find((element) => element.name === name)
+  if (found === undefined) throw new Error(`${example.name} 에 ${name} 가 없다`)
+  return found
+}
+
+// 요소에서 id 와 자리를 뺀 것(이름·제품·설정만 비교)
+function withoutPlace({ name, product, kind, settings }: SimElement) {
+  return { name, product, kind, settings }
+}
+
+describe('SPEC-004 저장과 예시 — 예시 셋의 구성', () => {
+  it('AC-16 예시는 셋이고 표의 순서·이름·한 줄 설명 그대로다', () => {
+    expect(EXAMPLES.map(({ id, name, description }) => ({ id, name, description }))).toEqual([
+      { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
+      { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
+      { id: 'asyncQueue', name: '큐로 나눈 비동기 작업', description: '느린 외부 API 를 큐 뒤로' },
+    ])
+  })
+
+  it('AC-16 "API 서버 + DB" 는 사용자 → ALB → API 서버(EKS) → DB(RDS 작게) 다', () => {
+    expect(linksOf(exampleById('apiDb').architecture)).toEqual([
+      '사용자(user) → ALB(alb)',
+      'ALB(alb) → API 서버(eks)',
+      'API 서버(eks) → DB(rdsSmall)',
+    ])
+  })
+
+  it('AC-16 "캐시를 둔 API" 는 사용자 → ALB → API 서버 → 캐시(ElastiCache) → DB 다', () => {
+    expect(linksOf(exampleById('cachedApi').architecture)).toEqual([
+      '사용자(user) → ALB(alb)',
+      'ALB(alb) → API 서버(eks)',
+      'API 서버(eks) → 캐시(elasticache)',
+      '캐시(elasticache) → DB(rdsSmall)',
+    ])
+  })
+
+  it('AC-16 "큐로 나눈 비동기 작업" 은 SPEC-001 의 기준 예시 그대로다', () => {
+    expect(exampleById('asyncQueue').architecture).toEqual(BASELINE_ARCHITECTURE)
+  })
+
+  it('AC-16 첫 예시와 둘째 예시는 캐시만 다르다(같은 제품·같은 설정, 발생원의 처음 트래픽만 다름)', () => {
+    const apiDb = exampleById('apiDb')
+    const cachedApi = exampleById('cachedApi')
+    for (const name of ['ALB', 'API 서버', 'DB']) {
+      expect(withoutPlace(elementNamed(apiDb, name)), name).toEqual(withoutPlace(elementNamed(cachedApi, name)))
+    }
+    expect(elementNamed(apiDb, '사용자').product).toBe(elementNamed(cachedApi, '사용자').product)
+    // API 서버는 기준 예시의 것과도 같다(파드 16)
+    const baselineApi = BASELINE_ARCHITECTURE.elements.find((element) => element.id === 'api')
+    expect(baselineApi && withoutPlace(baselineApi)).toEqual(withoutPlace(elementNamed(apiDb, 'API 서버')))
+    // 연결 값(비율·타임아웃·재시도)은 모두 기본값으로 같다
+    const values = (example: Example) => example.architecture.connections.map(({ share, timeout, retries }) => ({ share, timeout, retries }))
+    expect(new Set(values(apiDb).concat(values(cachedApi)).map((value) => JSON.stringify(value)))).toEqual(
+      new Set([JSON.stringify({ share: 1, timeout: 3, retries: 0 })]),
+    )
+  })
+
+  it('AC-16 요소는 기준 예시의 가로 간격(200)으로 왼쪽에서 오른쪽 한 줄에 놓인다', () => {
+    for (const id of ['apiDb', 'cachedApi'] as const) {
+      const elements = exampleById(id).architecture.elements
+      expect(elements.map((element) => element.y), id).toEqual(elements.map(() => 0))
+      expect(elements.map((element) => element.x), id).toEqual(elements.map((_, index) => index * 200))
+    }
+  })
+
+  it('AC-20 예시 셋은 모두 검사(SPEC-001)를 통과한다', () => {
+    for (const example of EXAMPLES) expect(validateArchitecture(example.architecture), example.name).toEqual([])
+  })
+
+  it('AC-21 빈 캔버스는 요소·연결이 없고 이름은 "이름 없는 아키텍처"다', () => {
+    expect(BLANK_ARCHITECTURE).toEqual({ elements: [], connections: [] })
+    expect(BLANK_NAME).toBe('이름 없는 아키텍처')
+    expect(validateArchitecture(BLANK_ARCHITECTURE)).toEqual([])
+  })
+})

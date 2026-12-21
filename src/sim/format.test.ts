@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from './architecture'
-import { parseArchitecture, serializeArchitecture } from './format'
+import { parseArchitecture, serializeArchitecture, type ParseFailureCode } from './format'
 import { createElement } from './products'
 
 // 종류 일곱 개가 다 들어간 아키텍처. 기본값에서 바꾼 연결도 하나 둔다
@@ -27,23 +27,26 @@ const ARCHITECTURE: Architecture = {
   ],
 }
 
+const NAME = '캐시와 큐를 둔 API'
+
 // 저장된 JSON 을 고쳐서 잘못된 입력을 만든다
-function withChange(change: (saved: { version: unknown; elements: Record<string, unknown>[]; connections: Record<string, unknown>[] }) => void): string {
-  const saved = JSON.parse(serializeArchitecture(ARCHITECTURE))
+function withChange(change: (saved: { version: unknown; name: unknown; elements: Record<string, unknown>[]; connections: Record<string, unknown>[] }) => void): string {
+  const saved = JSON.parse(serializeArchitecture(ARCHITECTURE, NAME))
   change(saved)
   return JSON.stringify(saved)
 }
 
 describe('SPEC-001 흐름 계산 — 저장 형식', () => {
   it('AC-7 아키텍처를 JSON 으로 내보냈다가 다시 읽으면 같은 값이다', () => {
-    const result = parseArchitecture(serializeArchitecture(ARCHITECTURE))
-    expect(result).toEqual({ ok: true, architecture: ARCHITECTURE })
+    const result = parseArchitecture(serializeArchitecture(ARCHITECTURE, NAME))
+    expect(result).toEqual({ ok: true, name: NAME, architecture: ARCHITECTURE })
   })
 
   it('AC-7 내보낸 JSON 의 판 번호가 1 이다', () => {
-    const saved = JSON.parse(serializeArchitecture(ARCHITECTURE))
+    const saved = JSON.parse(serializeArchitecture(ARCHITECTURE, NAME))
     expect(saved.version).toBe(1)
-    expect(Object.keys(saved)).toEqual(['version', 'elements', 'connections'])
+    // 이름(name)은 SPEC-004 에서 더했다. 판 번호는 그대로 1
+    expect(Object.keys(saved)).toEqual(['version', 'name', 'elements', 'connections'])
   })
 
   it('AC-7 판 번호가 1 이 아니면 읽지 않는다', () => {
@@ -94,3 +97,63 @@ describe('SPEC-001 흐름 계산 — 저장 형식', () => {
     if (!result.ok) expect(result.errors).toContain('elements[2].settings.autoscale.min: 수가 아니다')
   })
 })
+
+describe('SPEC-004 저장과 예시 — 저장 형식의 이름과 실패의 종류', () => {
+  it('AC-31 내보낸 JSON 에 아키텍처 이름이 있고, 다시 읽으면 같은 이름이다', () => {
+    const text = serializeArchitecture(ARCHITECTURE, NAME)
+    expect(JSON.parse(text).name).toBe(NAME)
+    const result = parseArchitecture(text)
+    expect(result.ok && result.name).toBe(NAME)
+  })
+
+  it('AC-35 name 이 없는 판 1 파일은 이름 없음(null)으로 읽는다', () => {
+    const result = parseArchitecture(withChange((saved) => Reflect.deleteProperty(saved, 'name')))
+    expect(result).toEqual({ ok: true, name: null, architecture: ARCHITECTURE })
+  })
+
+  it('AC-35 name 이 비었거나 빈칸뿐이면 이름 없음(null)으로 읽는다', () => {
+    const empty = parseArchitecture(withChange((saved) => (saved.name = '')))
+    const blank = parseArchitecture(withChange((saved) => (saved.name = '   ')))
+    expect(empty.ok && empty.name).toBeNull()
+    expect(blank.ok && blank.name).toBeNull()
+  })
+
+  it('AC-34 name 이 글자가 아니면 모양이 다른 파일이다', () => {
+    const result = parseArchitecture(withChange((saved) => (saved.name = 3)))
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.code).toBe('wrongShape')
+      expect(result.errors).toContain('name: 글자가 아니다')
+    }
+  })
+
+  it('AC-34 JSON 이 아니면 실패의 종류는 notJson 이다', () => {
+    expect(failureCodeOf('{ 고장')).toBe('notJson')
+    expect(failureCodeOf('')).toBe('notJson')
+  })
+
+  it('AC-34 JSON 이지만 모양이 다르면 실패의 종류는 wrongShape 이다', () => {
+    expect(failureCodeOf('[]')).toBe('wrongShape')
+    expect(failureCodeOf('"글자"')).toBe('wrongShape')
+    // 판 번호가 없거나 수가 아니면 bottleneck 파일로 보지 않는다
+    expect(failureCodeOf(withChange((saved) => Reflect.deleteProperty(saved, 'version')))).toBe('wrongShape')
+    expect(failureCodeOf(withChange((saved) => (saved.version = '1')))).toBe('wrongShape')
+    expect(failureCodeOf(withChange((saved) => (saved.elements[0].kind = 'router')))).toBe('wrongShape')
+    expect(failureCodeOf(withChange((saved) => Reflect.deleteProperty(saved, 'connections')))).toBe('wrongShape')
+  })
+
+  it('AC-34 판 번호가 더 크면 실패의 종류는 newerVersion 이다', () => {
+    expect(failureCodeOf(withChange((saved) => (saved.version = 2)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 1.5)))).toBe('newerVersion')
+  })
+
+  it('AC-34 판 번호가 수이지만 더 크지 않고 1 도 아니면 실패의 종류는 otherVersion 이다', () => {
+    expect(failureCodeOf(withChange((saved) => (saved.version = 0)))).toBe('otherVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = -1)))).toBe('otherVersion')
+  })
+})
+
+function failureCodeOf(text: string): ParseFailureCode | 'ok' {
+  const result = parseArchitecture(text)
+  return result.ok ? 'ok' : result.code
+}
