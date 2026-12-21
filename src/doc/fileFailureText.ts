@@ -34,7 +34,7 @@ function reasonOf(failure: FileFailure): string {
 // Record 라 코드가 늘면 타입 검사가 문장을 빠뜨린 곳을 알린다
 const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   duplicateId: (problem) => `id 가 같은 ${problem.target === 'element' ? '요소가' : '연결이'} 있습니다`,
-  unknownElement: () => '연결이 없는 요소를 가리킵니다',
+  unknownElement: () => '연결이 가리키는 요소가 없습니다',
   selfConnection: () => '연결이 자기 자신으로 갑니다',
   pairNotAllowed: () => '이을 수 없는 짝이 이어져 있습니다',
   duplicateConnection: () => '같은 두 요소를 잇는 연결이 둘 있습니다',

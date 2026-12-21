@@ -40,7 +40,7 @@ describe('SPEC-004 저장과 예시 — 파일을 열지 못한 알림의 문장
   it.each<readonly [string, Problem, string]>([
     ['겹치는 id(요소)', { code: 'duplicateId', target: 'element', id: 'api', field: null }, 'id 가 같은 요소가 있습니다'],
     ['겹치는 id(연결)', { code: 'duplicateId', target: 'connection', id: 'c1', field: null }, 'id 가 같은 연결이 있습니다'],
-    ['없는 요소', { code: 'unknownElement', target: 'connection', id: 'c2', field: 'to' }, '연결이 없는 요소를 가리킵니다'],
+    ['없는 요소', { code: 'unknownElement', target: 'connection', id: 'c2', field: 'to' }, '연결이 가리키는 요소가 없습니다'],
     ['자기 자신', { code: 'selfConnection', target: 'connection', id: 'c3', field: null }, '연결이 자기 자신으로 갑니다'],
     ['짝', { code: 'pairNotAllowed', target: 'connection', id: 'c4', field: null }, '이을 수 없는 짝이 이어져 있습니다'],
     ['두 번째 연결', { code: 'duplicateConnection', target: 'connection', id: 'c5', field: null }, '같은 두 요소를 잇는 연결이 둘 있습니다'],
