@@ -1,0 +1,60 @@
+/* 알림 한 줄(SPEC-004): 캔버스(position: relative) 아래 가운데. 전체 보기 단추 줄보다 위에 떠서 단추를 가리지 않는다.
+ * 먹 바탕에 흰 글자(빨강을 쓰지 않는다). 포인터를 가로막지 않고 닫기 단추만 받는다 */
+.notice {
+  position: absolute;
+  right: var(--space-gutter);
+  bottom: calc(var(--space-gutter) * 2 + var(--touch-min));
+  left: var(--space-gutter);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  /* 양 끝 여백 안에서 글자만큼의 폭, 가운데 */
+  width: fit-content;
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+/* 알릴 것이 있을 때만 면이 보인다(알림 영역은 비운 채 늘 있다) */
+.notice[data-shown='true'] {
+  min-height: var(--control-h);
+  padding: 0 var(--space-gutter);
+  border-radius: var(--radius-md);
+  background: var(--color-notice);
+  color: var(--color-on-notice);
+}
+
+/* 닫기가 있으면 오른쪽 틈은 단추가 채운다 */
+.notice:has(.notice-close) {
+  padding-right: 0;
+}
+
+.notice-text {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+/* 닫기(×): 누르는 곳 --touch-min. 포커스는 흰 칸에 파란 링(먹 위에서는 파랑이 3:1 이 안 된다) */
+.notice-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font-size: var(--text-base);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.notice-close:focus-visible {
+  outline-offset: calc(var(--ring-w) * -1 - var(--ring-offset));
+  background: var(--color-on-notice);
+  color: var(--color-notice);
+}

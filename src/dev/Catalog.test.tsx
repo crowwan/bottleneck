@@ -26,7 +26,45 @@ describe('디자인 카탈로그', () => {
       '잇기',
       '＋와 종류 판',
       '빈 캔버스',
+      '이름 단추',
+      '이름 메뉴',
+      '예시 작은 그림',
+      '알림 한 줄',
     ])
+  })
+
+  it('SPEC-004 이름 단추를 위 줄 안에서 평소·펼침·긴 이름으로 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '이름 단추' })
+    const buttons = within(section).getAllByRole('button')
+
+    expect(buttons.map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false'])
+    expect(buttons[2].textContent?.length).toBeGreaterThan(30)
+  })
+
+  it('SPEC-004 이름 메뉴를 저절로 저장 중(방금 것·지금 열린 예시)과 저장하지 못함으로 보인다', () => {
+    render(<Catalog />)
+    const [saved, failing] = within(screen.getByRole('region', { name: '이름 메뉴' })).getAllByRole('group', { name: '이름 메뉴' })
+
+    expect(within(saved).getByText('이 브라우저에 저절로 저장됩니다')).toBeInTheDocument()
+    expect(within(saved).getByRole('button', { name: '방금 것 되살리기' })).toBeInTheDocument()
+    expect(within(saved).getByRole('button', { name: '큐로 나눈 비동기 작업' })).toHaveAttribute('aria-current', 'true')
+    for (const name of ['API 서버 + DB', '캐시를 둔 API', '빈 캔버스', '파일로 내보내기', '파일 불러오기']) {
+      expect(within(saved).getByRole('button', { name })).not.toHaveAttribute('aria-current')
+    }
+    expect(within(failing).getByText('저장하지 못하고 있습니다')).toBeInTheDocument()
+    expect(within(failing).queryByRole('button', { name: '방금 것 되살리기' })).not.toBeInTheDocument()
+  })
+
+  it('SPEC-004 알림 한 줄을 닫기 없는 것과 있는 것으로 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '알림 한 줄' })
+
+    expect(within(section).getAllByRole('status').map((status) => status.textContent)).toEqual([
+      'API 서버 + DB 열림 · 방금 것은 메뉴에 남았습니다',
+      '파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다',
+    ])
+    expect(within(section).getAllByRole('button', { name: '알림 닫기' })).toHaveLength(1)
   })
 
   it('색 견본마다 토큰 이름이 붙는다', () => {

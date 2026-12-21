@@ -24,6 +24,8 @@ const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['--color-track', ['--color-ink']],
   // 고른 빠르기 칸, 펼친 ＋(SPEC-003): 먹 면 위 흰 글자·그림
   ['--color-ink', ['--color-block']],
+  // 알림 한 줄(SPEC-004): 먹 바탕 위 흰 글자·닫기(×)
+  ['--color-notice', ['--color-on-notice']],
 ]
 const TEXT_PAIRS = TEXT_ON_SURFACE.flatMap(([surface, texts]) => texts.map((text) => [text, surface] as const))
 
@@ -53,6 +55,8 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--color-selected', '--color-block'],
   // 켬/끔의 꺼진 테두리와 손잡이(SPEC-003): 설정 패널(흰 면) 위
   ['--color-edge', '--color-block'],
+  // 알림 한 줄의 닫기(SPEC-004): 포커스면 흰 칸 안쪽에 링
+  ['--color-ring', '--color-on-notice'],
 ]
 // 3:1 을 재지 않는 색과 이유는 docs/design.md "접근성 > 대비" 에 있다:
 // 평소 테두리(--color-line), 게이지 빈 자리(--color-track), 바닥 점(--color-grid), 면끼리(바닥·블록)
@@ -89,6 +93,15 @@ describe('디자인 토큰', () => {
   it('SPEC-003 꺼진 단추의 그림(--color-ink-disabled)은 흰 면 위에서 보이되(2:1 이상) 켜진 그림(먹)보다 흐리다', () => {
     expect(ratio('--color-ink-disabled', '--color-block')).toBeGreaterThanOrEqual(2)
     expect(ratio('--color-ink-disabled', '--color-block')).toBeLessThan(ratio('--color-ink', '--color-block'))
+  })
+
+  it('SPEC-004 알림 한 줄의 바탕은 요소의 무너짐 빨강이 아니다(앱의 알림에는 빨강을 쓰지 않는다)', () => {
+    const notice = tokenValue(sheet, '--color-notice')
+    for (const red of ['--color-down', '--color-down-ink', '--color-down-soft']) expect(notice).not.toBe(tokenValue(sheet, red))
+  })
+
+  it('SPEC-004 이름 메뉴 폭은 시안의 296px 이다(좁은 화면에서는 화면 폭에 맞춰 줄인다)', () => {
+    expect(pixels('--doc-menu-w')).toBe(296)
   })
 
   it('SPEC-003 화면 틀: 놓기 줄 폭 64px, 설정 패널 폭 232px', () => {
