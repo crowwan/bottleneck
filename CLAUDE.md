@@ -47,6 +47,8 @@
   - #73: 놓기·＋ 의 비키기는 겹침 기준(`src/edit/footprint.ts` 의 `overlaps` — 블록 116×96 + 이름표 24 + 둘레 틈 20, 왼쪽 위끼리 가로 156·세로 160 미만이면 겹침, 옮기기는 막지 않음). 블록 크기 값은 `tokens.test.ts` 가 `--block-w`·`--block-h` 와 묶는다. 위 줄 요약은 나가는 연결이 없는 발생원을 평균에서 뺀다
 - 진행 중인 스펙: SPEC-004 저장과 예시 (`docs/specs/SPEC-004-save-examples.md`, 승인 2026-12-21, 상위 이슈 #83, 하위 #84~#92). v0.1 의 마지막 스펙. 시안(`docs/sian/save-v1.html`, https://claude.ai/artifact/5d7ynCMFL9GQoDxuFRg3Np)에서 이름 메뉴·처음 방문에는 예시가 바로·브라우저에 하나를 저절로·다른 것을 열면 방금 것 하나를 남기기로 고름
   - 순서: #84 부품(design.md·카탈로그) · #85 저장 형식의 이름과 예시 셋(`src/sim`) → #86 문서·다른 것 열기 규칙·브라우저 저장소(순수 모듈) · #87 알림 한 줄 → #88 저절로 저장과 다시 열기 → #89 이름 메뉴와 예시 열기 → #90 방금 것 · #91 파일로 내보내기·불러오기 → #92 마무리
+  - #84: 저장과 예시 부품(모양만, 카탈로그): 이름 단추·이름 메뉴(이름 칸은 설정 패널 FieldInput, 저장 상태 saved|failing, 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow — 받는 쪽이 조립, 줄은 button·지금 열린 줄 aria-current)·예시 작은 그림(`src/doc`, 자리 계산 thumbnail.ts), 알림 한 줄(`src/notice`, 알림 영역은 늘 있고 닫기는 영역 밖, 전체 보기 단추 줄 위). 토큰 --color-notice·--color-on-notice·--doc-menu-w·--doc-thumb-w. 메뉴의 자리(화면 끝에서 비키기)는 #89
+  - #85: 저장 형식에 이름 name(판 1 그대로, 없거나 빈칸이면 null), 읽기 실패 코드 notJson·wrongShape·newerVersion·otherVersion(글자는 화면이). 예시 셋 `src/sim/examples.ts`(apiDb 200·cachedApi 500·asyncQueue 500, 숫자는 examples-run.test.ts 로 고정)와 빈 캔버스 BLANK_NAME·BLANK_ARCHITECTURE
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -173,6 +175,11 @@ src/
     NumberLineField  숫자 줄 하나(숫자 칸·슬라이더, 받은 값 → 명령). 요소·연결 패널이 같이 쓴다
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받는 범위 문장
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
+  doc/            저장과 예시 부품(SPEC-004). 값과 처리기만 받는다
+    DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 위 줄 폭의 반에서 말줄임, 누르는 곳은 위아래 44)
+    DocMenu       이름 메뉴(이름 칸·저장 상태 한 줄·받은 줄)와 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow
+    ArchitectureThumb  예시 작은 그림(장식). thumbnail.ts: 요소 자리를 같은 배율로 줄인 네모·선, 순수 함수
+  notice/         알림 한 줄(NoticeLine: role="status" 영역은 늘 있고 닫기 × 는 영역 밖, 포인터를 막지 않음)
   edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
     editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit(한 단계, 열린 묶음을 먼저 닫음)·editInBatch(끄는 동안)·endBatch·undo·redo·canUndo·canRedo, 50 단계
     commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), ＋ 판의 종류(connectableKinds), 끌어 잇기에서 이을 수 없는 요소와 이유(connectBlockers), 놓으면 붙을 이름(newElementName)
@@ -185,7 +192,8 @@ src/
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
-    format.ts        저장 형식(판 번호 1 JSON) 내보내기·읽기. 읽기는 단언 없이 모양을 확인하고 실패를 값으로 돌려준다
+    format.ts        저장 형식(판 번호 1 JSON, 이름 name 포함) 내보내기·읽기. 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
+    examples.ts      예시 셋(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
     step.ts          한 걸음: 처음 상태 만들기·한 걸음(아키텍처, 상태) → 상태·결과 꺼내기 셋만 밖에 낸다. 걸음 0.05초 상수, 상태는 새 값으로 돌려준다. 큐 맞추기·발생원 결과도 여기
