@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 저장과 예시 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 에서 만든 아키텍처를 남겨 두고 예시에서 시작하는 화면을 어떻게 놓을지 고르는 시안 페이지. 예시와 파일을 여는 곳(이름 메뉴 또는 놓기 줄 단추), 처음 방문에 보이는 것, 브라우저에 남기는 것(하나 또는 여러 개), 고치던 것이 있는데 다른 것을 열 때의 동작 네 가지를 고르고 의견을 적는다. 메뉴를 열어 예시를 바꿔 보고, 요소를 하나 놓아 고친 뒤 다른 것을 열어 볼 수 있다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 세 가지, 아래로 같은 장면을 세 가지 틀로 세로로. 앱 안은 앱의 토큰 그대로 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --track:#E4E7EA;
+  --warn:#C2570A; --warn-fill:#FFF4DE; --warn-ink:#8A3D06; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 안 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+
+/* 앱 흉내 */
+.app{display:grid;background:#fff;font-size:13px}
+.app[data-v=ga]{grid-template-columns:64px minmax(540px,1fr) 232px;min-width:836px}
+.app[data-v=na],.app[data-v=da]{grid-template-columns:minmax(560px,1fr)}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 14px;min-height:40px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bar b{font-size:15px}.bar .sub{color:var(--muted)}.bar .sum{margin-left:auto;color:var(--muted)}.bar .sum b{font-size:13px;color:var(--ink)}
+.ctl{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:6px 14px;min-height:44px;border-top:1px solid var(--line);white-space:nowrap;color:var(--muted)}
+.ctl .trk{width:120px;height:4px;border-radius:9px;background:linear-gradient(90deg,var(--ink) 50%,var(--track) 50%)}
+.ctl .box{padding:5px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:600}
+.ctl .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ctl .end{margin-left:auto}
+.rail{display:flex;flex-direction:column;gap:2px;padding:8px 6px;border-right:1px solid var(--line);background:#fff}
+.tool{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 3px;border:0;border-radius:8px;background:none;font-size:10.5px;color:var(--muted);cursor:grab}
+.tool:hover{background:var(--soft);color:var(--ink)}
+.tool svg{width:30px;height:25px}
+.cv{position:relative;min-height:330px;background:var(--canvas);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+.cv svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.line{fill:none;stroke:var(--edge);stroke-width:1.5}.line.on{stroke:var(--ink);stroke-width:3}
+.hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
+.ic{fill:none;stroke:currentColor;stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round}
+.blk{position:absolute;width:100px;height:78px;padding:6px 8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-variant-numeric:tabular-nums}
+.blk svg{width:46px;height:38px;flex:none}
+.blk[data-state=warn]{border:2px solid var(--warn)}
+.blk[data-state=down]{border:3px solid var(--down)}.blk[data-state=down] svg{color:var(--down)}
+.blk[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
+.g{display:flex;gap:1.5px;width:100%;height:6px;border-radius:9px;background:var(--track);overflow:hidden}
+.g i{flex:1;background:var(--track)}.g i.f{background:var(--ink)}.g.bar2{display:block}.g.bar2 i{display:block;height:100%;background:var(--ink)}
+.blk[data-state=warn] .g i.f,.blk[data-state=warn] .g.bar2 i{background:var(--warn)}
+.blk[data-state=down] .g i.f{background:var(--down)}
+.g.cells{background:none;border-radius:0}.g.cells i{border-radius:1px}
+.n{display:flex;justify-content:space-between;gap:4px;width:100%;font-size:11px;line-height:1.2;white-space:nowrap}
+.n b{font-weight:600}.n span{color:var(--muted)}
+.lbl{position:absolute;top:100%;left:0;right:0;margin-top:3px;text-align:center;font-size:10.5px;color:var(--muted)}
+.bdg{position:absolute;right:-2px;bottom:100%;margin-bottom:3px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:17px;white-space:nowrap}
+.bdg.warn{border:1px solid var(--warn);background:var(--warn-fill);color:var(--warn-ink)}
+.bdg.down{background:var(--down);color:#fff}
+.plus{position:absolute;z-index:1;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;font-weight:700;line-height:1;cursor:pointer;padding:0}
+.float{position:absolute;right:10px;top:10px;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.float .tool{width:40px}
+.fit{position:absolute;left:10px;bottom:10px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:600}
+.ghost{position:absolute;left:96px;bottom:10px;padding:5px 10px;border:1px dashed #9AA1AB;border-radius:10px;background:#fff;color:var(--muted)}
+
+/* 이 시안의 것 */
+.pick{grid-template-columns:repeat(auto-fit,minmax(225px,1fr))}
+.pick legend small{font-weight:400;color:var(--muted)}
+.app{position:relative;grid-template-columns:64px minmax(620px,1fr) 200px;min-width:884px}
+.cv{min-height:400px}
+.side{border-left:1px solid var(--line);padding:12px;color:var(--muted);font-size:12.5px}
+.rail .grow{flex:1}
+.ur{display:grid;place-items:center;height:30px;margin:0 6px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:15px}
+.name-btn{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;color:var(--ink);font-weight:600}
+.name-btn[aria-expanded=true]{border-color:var(--ink)}
+.menu{position:absolute;z-index:4;width:296px;max-height:440px;overflow-y:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 6px 20px rgba(22,24,28,.16);display:flex;flex-direction:column;gap:2px}
+.menu h4,.start h4{margin:6px 8px 2px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.nm{display:flex;align-items:center;gap:8px;padding:4px 8px}
+.nm span{color:var(--muted);font-size:11.5px}
+.nm b{flex:1;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-weight:600}
+.saved{padding:0 8px 4px;font-size:11.5px;color:var(--muted)}
+.mi{display:flex;align-items:center;gap:10px;padding:6px 8px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer;width:100%;min-height:36px;flex:none}
+.mi:hover{background:var(--soft)}
+.mi[aria-current=true]{background:var(--soft)}
+.mi.kept{border:1px dashed #9AA1AB}
+.mi b{font-weight:600}
+.mi small{display:block;color:var(--muted);font-size:11.5px;line-height:1.35}
+.th{flex:none;width:64px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
+.sep{height:1px;background:var(--rule);margin:4px 0;flex:none}
+.tool.file{color:var(--ink);cursor:pointer}
+.tool.file[aria-expanded=true]{background:var(--soft)}
+.rail .sep{margin:4px 4px}
+.ghost{cursor:pointer;font:inherit;font-size:13px}
+.ghost:hover{border-color:var(--ink);color:var(--ink)}
+.none{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+.toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);padding:7px 12px;border-radius:10px;background:var(--ink);color:#fff;white-space:nowrap;z-index:5}
+.toast u{text-underline-offset:2px}
+.ask{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 6px 20px rgba(22,24,28,.16);z-index:6;display:flex;flex-direction:column;gap:10px}
+.ask span{color:var(--muted)}
+.ask .btns{display:flex;gap:6px;flex-wrap:wrap}
+.ask button{padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-weight:600}
+.ask button.main{background:var(--ink);border-color:var(--ink);color:#fff}
+.start{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:18px 18px 22px;background:var(--canvas);min-height:400px}
+.start h3{margin:0 0 4px;font-size:16px}
+.start h4{margin-left:0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;cursor:pointer}
+.card:hover{border-color:var(--ink)}
+.card .th{width:100%;height:66px}
+.card b{font-weight:600}.card small{color:var(--muted);font-size:11.5px;line-height:1.35}
+.card.flat{flex-direction:row;align-items:center;min-height:44px}
+.hint button{padding:2px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;color:var(--ink)}
+.later{display:flex;flex-direction:column;gap:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-source" viewBox="0 0 120 100"><circle cx="60" cy="34" r="16"/><path d="M28 88c0-20 14-32 32-32s32 12 32 32"/></symbol>
+  <symbol id="i-lb" viewBox="0 0 120 100"><circle cx="24" cy="50" r="10"/><path d="M34 50h18M52 50L84 22M52 50h32M52 50l32 28"/><circle cx="92" cy="20" r="7"/><circle cx="92" cy="50" r="7"/><circle cx="92" cy="80" r="7"/></symbol>
+  <symbol id="i-compute" viewBox="0 0 120 100"><rect x="20" y="12" width="80" height="22" rx="4"/><rect x="20" y="39" width="80" height="22" rx="4"/><rect x="20" y="66" width="80" height="22" rx="4"/><path d="M46 23h42M46 50h42M46 77h42M31 23h2M31 50h2M31 77h2"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 120 100"><rect x="8" y="35" width="24" height="30" rx="3"/><rect x="38" y="35" width="24" height="30" rx="3"/><rect x="68" y="35" width="24" height="30" rx="3"/><path d="M98 50h14M106 43l7 7-7 7"/></symbol>
+  <symbol id="i-cache" viewBox="0 0 120 100"><rect x="24" y="16" width="72" height="68" rx="8"/><path d="M66 26L44 54h14l-4 20 22-30H62z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 120 100"><ellipse cx="60" cy="24" rx="34" ry="11"/><path d="M26 24v52c0 6 15 11 34 11s34-5 34-11V24"/><path d="M26 50c0 6 15 11 34 11s34-5 34-11"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 120 100"><path d="M36 78a19 19 0 0 1-3-38 24 24 0 0 1 46-7 21 21 0 0 1 7 45z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="top">
+    <h1>저장과 예시 시안</h1>
+    <p class="lead">만든 아키텍처를 남겨 두고, 예시에서 시작하는 화면입니다. 고를 것은 넷입니다. 아래 화면에서 메뉴를 열어 예시를 바꿔 보세요. 위에서 고른 것에 따라 아래 화면의 동작이 바뀝니다.</p>
+    <ul class="chips" aria-label="이미 정해 둔 것"><li>서버 저장·로그인·공유 링크는 없다</li><li>브라우저 저장과 파일은 같은 JSON</li><li>대기열·게이지는 저장하지 않는다(열면 0 에서)</li><li>예시는 셋 + 빈 캔버스</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 예시·파일을 여는 곳</legend>
+      <label class="opt"><input type="radio" name="place" value="ga"><span>가. 이름 메뉴<span class="rec">추천</span><small>위 줄의 아키텍처 이름을 누르면 메뉴. 좁은 화면에서도 같다</small></span></label>
+      <label class="opt"><input type="radio" name="place" value="na"><span>나. 놓기 줄 단추<small>왼쪽 줄 맨 위에 늘 보이는 "파일" 단추</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 처음 방문에 보이는 것</legend>
+      <label class="opt"><input type="radio" name="first" value="ex"><span>예시가 바로 움직인다<span class="rec">추천</span><small>지금처럼 기준 예시가 열려 점이 흐른다. 다른 예시는 메뉴에서</small></span></label>
+      <label class="opt"><input type="radio" name="first" value="choose"><span>고르는 화면<small>예시 셋·빈 캔버스·파일 가운데 골라 시작. 한 번 더 누른다</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 브라우저에 남기는 것</legend>
+      <label class="opt"><input type="radio" name="save" value="one"><span>하나, 저절로<span class="rec">추천</span><small>캔버스가 곧 저장된 것. 다시 열면 하던 것 그대로. 둘을 번갈아 보려면 파일로 내보내고 불러온다</small></span></label>
+      <label class="opt"><input type="radio" name="save" value="many"><span>여러 개, 이름 붙여<small>목록에서 오간다. 새로 만들기·이름 바꾸기·지우기가 붙어 만들 것이 는다</small></span></label>
+    </fieldset>
+    <fieldset><legend>4. 고치던 것이 있는데 다른 것을 열 때 <small>(3번이 "하나"일 때)</small></legend>
+      <label class="opt"><input type="radio" name="switch" value="keep"><span>바로 열고 방금 것을 남긴다<span class="rec">추천</span><small>묻지 않는다. 방금 것 하나가 메뉴에 남아 새로 고친 뒤에도 되살린다</small></span></label>
+      <label class="opt"><input type="radio" name="switch" value="ask"><span>고친 것이 있으면 묻는다<small>"사라집니다" 확인 뒤 연다. 손대지 않았으면 묻지 않는다</small></span></label>
+      <label class="opt"><input type="radio" name="switch" value="undo"><span>바로 열고 ⌘Z 로<small>묻지 않는다. 탭을 닫거나 50단계가 지나면 돌아오지 않는다</small></span></label>
+    </fieldset>
+    <label class="memo" for="note">의견 (고친 뒤 칸을 벗어나면 저장됩니다)
+      <textarea id="note" placeholder="예: 예시는 둘이면 충분, 이름은 위 줄에서 바로 고치고 싶다"></textarea>
+    </label>
+    <div id="status" role="status">고른 것을 불러오는 중…</div>
+  </form>
+
+  <section class="look" aria-labelledby="h-ga">
+    <div class="look-head"><h2 id="h-ga">가. 이름 메뉴</h2>
+      <ul class="chips"><li>예시·파일·이름이 한 곳</li><li>자리가 늘지 않는다</li><li>좁은 화면에서도 그대로</li><li class="minus">이름을 눌러 봐야 안다</li><li class="minus">이름 고치기도 메뉴 안으로 들어간다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="a"></div></div>
+    <p class="hint">요소 하나를 더 놓아 고치던 상태입니다. 메뉴에서 다른 예시를 열어 보세요(4번). 위 줄의 이름을 누르면 메뉴가 열리고 닫힙니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-na">
+    <div class="look-head"><h2 id="h-na">나. 놓기 줄 단추</h2>
+      <ul class="chips"><li>늘 보이는 단추</li><li class="minus">요소와 파일이 한 줄에 섞인다</li><li class="minus">낮은 화면에서 놓기 줄이 빠듯하다</li><li class="minus">좁은 화면에는 놓기 줄이 없어 자리를 따로 둔다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="b"></div></div>
+    <p class="hint">왼쪽 줄 맨 위의 "파일"을 누르면 메뉴가 열리고 닫힙니다. 메뉴 안은 가와 같습니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-first">
+    <div class="look-head"><h2 id="h-first">처음 방문에 고르는 화면 <small style="font-weight:400;color:var(--muted)">2번의 둘째 안</small></h2>
+      <ul class="chips"><li>무엇이 있는지 한 번에 보인다</li><li class="minus">움직이는 화면까지 한 번 더 누른다</li><li class="minus">화면이 하나 늘어난다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="c"></div></div>
+    <p class="hint">카드를 누르면 열립니다. 첫 방문에만 보이고, 그 뒤에는 하던 것이 열립니다. <button type="button" id="again">처음 화면 다시 보기</button></p>
+  </section>
+
+  <section class="later" aria-labelledby="h-later">
+    <h2 id="h-later">묻지 않고 스펙에 이렇게 적습니다</h2>
+    <ul class="chips"><li>이름은 메뉴 안에서 고치고, 내보낼 파일 이름이 된다</li><li>불러오기가 실패하면 캔버스는 그대로, 한 줄로 알린다</li><li>더 새 판의 파일은 열지 않는다</li><li>브라우저 저장이 안 되면 알리고 파일을 권한다</li><li>화면 자리·확대·고른 것·되돌리기 기록은 저장하지 않는다</li><li>다른 것을 열면 계산은 0 에서</li><li>4번은 예시·빈 캔버스·파일 불러오기에 똑같이</li><li>좁은 화면(보기만)에서도 예시는 열 수 있다</li></ul>
+    <p class="lead">다르게 하고 싶은 것은 위 의견 칸에 적어 주세요.</p>
+  </section>
+</div>
+<script>
+const EX=[
+  {id:'simple',name:'API 서버 + DB',d:'가장 단순한 구성. DB 가 먼저 찬다',top:['source','lb','compute','db'],bottom:[]},
+  {id:'cache',name:'캐시를 둔 API',d:'적중률이 DB 부하를 얼마나 줄이는지',top:['source','lb','compute','cache','db'],bottom:[]},
+  {id:'queue',name:'큐로 나눈 비동기 작업',d:'지금의 기준 예시. 느린 외부 API 를 큐 뒤로',top:['source','lb','compute','cache','db'],bottom:['queue','compute','ext']},
+];
+const EMPTY={id:'empty',name:'빈 캔버스',top:[],bottom:[]};
+const LABEL={source:'사용자',lb:'ALB',compute:'API 서버',cache:'캐시',db:'DB',queue:'큐',ext:'외부 AI API'};
+const NUM={source:['초당 500',''],lb:['10%','초당 500'],compute:['27%','68ms'],cache:['3%','적중 70%'],db:['38%','초당 150'],queue:['쌓임 0','대기 없음'],ext:['33%','분당 600']};
+const KINDS=['source','lb','compute','queue','cache','db','ext'];
+const KIND_NAME={source:'발생원',lb:'로드 밸런서',compute:'컴퓨트',queue:'큐',cache:'캐시',db:'DB',ext:'외부 API'};
+const KEYS=['place','first','save','switch'];
+const REC={place:'ga',first:'ex',save:'one',switch:'keep'};
+const state={place:'',first:'',save:'',switch:'',note:''};
+const pickOf=k=>state[k]||REC[k];
+const many=()=>pickOf('save')==='many';
+const icon=k=>`<svg class="ic" viewBox="0 0 120 100" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+let seq=2;
+
+// 캔버스에 열린 것 하나: kind(ex 예시 · empty 빈 캔버스 · mine 내 것), extra(더 놓은 요소 수), mod(연 뒤에 고쳤는가)
+const fromExample=e=>({kind:e.id==='empty'?'empty':'ex',id:e.id,name:e.name,top:e.top,bottom:e.bottom,extra:0,mod:false});
+function freshView(v){
+  return {doc:{...fromExample(EX[2]),extra:1,mod:true},open:v!=='c',msg:null,kept:null,started:v!=='c',
+    mines:[{id:'m1',name:'결제 서버 초안',top:['source','lb','compute','compute','db'],bottom:['queue','compute'],extra:0,when:'어제 고침'},
+           {id:'m2',name:'큐 실험',top:['source','lb','compute','db'],bottom:['queue','compute','ext'],extra:0,when:'3일 전 고침'}]};
+}
+const view={a:freshView('a'),b:freshView('b'),c:freshView('c')};
+
+function thumb(e){
+  let s='';
+  e.top.forEach((_,i)=>{s+=`<rect x="${4+i*15}" y="6" width="9" height="8" rx="2"/>`; if(i) s+=`<path d="M${-2+i*15} 10h6"/>`});
+  e.bottom.forEach((_,i)=>{const c=2+i; s+=`<rect x="${4+c*15}" y="20" width="9" height="8" rx="2"/>`; if(i) s+=`<path d="M${-2+c*15} 24h6"/>`});
+  if(e.bottom.length) s+='<path d="M38.5 14v6"/>';
+  for(let i=0;i<(e.extra||0);i++) s+=`<rect x="${4+i*15}" y="20" width="9" height="8" rx="2"/>`;
+  return `<svg class="th" viewBox="0 0 80 34" aria-hidden="true" fill="#fff" stroke="#737A85" stroke-width="1">${s}</svg>`;
+}
+function canvas(e){
+  const edit='<button type="button" class="ghost" data-edit>＋ 요소 하나 놓아 고치기</button>';
+  if(!e.top.length&&!e.extra) return `<p class="none">왼쪽 줄에서 요소를 눌러 놓으세요</p><span class="fit">전체 보기</span>${edit}`;
+  const X=i=>20+i*124, top=40, bot=200;
+  let lines='', blocks='';
+  const blk=(k,x,y,name)=>`<div class="blk" style="left:${x}px;top:${y}px">${icon(k)}<div class="g bar2"><i style="width:${parseInt(NUM[k][0])||0}%"></i></div><div class="n"><b>${NUM[k][0]}</b><span>${NUM[k][1]}</span></div><span class="lbl">${name}</span></div>`;
+  e.top.forEach((k,i)=>{blocks+=blk(k,X(i),top,LABEL[k]); if(i) lines+=`<path class="line" d="M${X(i-1)+100} ${top+39}H${X(i)}" marker-end="url(#arr)"/>`});
+  e.bottom.forEach((k,i)=>{const c=2+i; blocks+=blk(k,X(c),bot,k==='compute'?'작업 처리':LABEL[k]); if(i) lines+=`<path class="line" d="M${X(c-1)+100} ${bot+39}H${X(c)}" marker-end="url(#arr)"/>`});
+  if(e.bottom.length) lines+=`<path class="line" stroke-dasharray="5 4" d="M${X(2)+50} ${top+96}V${bot}" marker-end="url(#arr)"/>`;
+  for(let i=0;i<e.extra;i++) blocks+=`<div class="blk" style="left:${X(i)}px;top:${bot}px">${icon('compute')}<div class="g bar2"><i style="width:0"></i></div><div class="n"><b>0%</b><span>0ms</span></div><span class="lbl">컴퓨트 ${i+2}</span></div>`;
+  return `<svg class="edges" aria-hidden="true"><defs><marker id="arr" viewBox="0 0 7 7" refX="6.4" refY="3.5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L7 3.5 0 7z" fill="#737A85"/></marker></defs>${lines}</svg>${blocks}<span class="fit">전체 보기</span>${edit}`;
+}
+// 여러 개 모드: 예시·빈 캔버스를 고친 것은 내 것(사본)이다. 모드를 바꿔도 맞게
+function normalize(s){
+  const d=s.doc;
+  if(!many()||d.kind==='mine'||!d.mod) return null;
+  const m={id:'m'+(++seq),name:d.kind==='empty'?'이름 없는 아키텍처':d.name+' 사본',top:d.top,bottom:d.bottom,extra:d.extra,when:'방금 고침'};
+  s.mines.unshift(m); s.doc={...m,kind:'mine',mod:false};
+  return m.name;
+}
+function menuHTML(s){
+  const d=s.doc, cur=(kind,id)=>d.kind===kind&&d.id===id&&(kind==='mine'||!d.mod)?' aria-current="true"':'';
+  const exRow=e=>`<button type="button" class="mi" data-kind="${e.id==='empty'?'empty':'ex'}" data-id="${e.id}"${cur(e.id==='empty'?'empty':'ex',e.id)}>${thumb(e)}<span><b>${e.name}</b><small>${e.d||'처음부터 놓는다'}</small></span></button>`;
+  let h=`<div class="nm"><span>이름</span><b>${d.name}</b></div>`;
+  if(many()){
+    h+=`<div class="sep"></div><h4>내 아키텍처</h4>`+s.mines.map(m=>`<button type="button" class="mi" data-kind="mine" data-id="${m.id}"${cur('mine',m.id)}>${thumb(m)}<span><b>${m.name}</b><small>${m.when}</small></span></button>`).join('')
+      +`<button type="button" class="mi" data-kind="empty" data-id="empty"><span><b>＋ 새로 만들기</b></span></button>`
+      +`<div class="sep"></div><h4>예시 · 고치면 내 것으로 복사된다</h4>`+EX.map(exRow).join('');
+  }else{
+    h+=`<div class="saved">이 브라우저에 저절로 저장됩니다</div>`;
+    if(s.kept&&pickOf('switch')==='keep') h+=`<button type="button" class="mi kept" data-kind="kept" data-id="kept">${thumb(s.kept)}<span><b>방금 것 되살리기</b><small>${s.kept.name} · 고치던 것</small></span></button>`;
+    h+=`<div class="sep"></div><h4>예시</h4>`+EX.map(exRow).join('')+exRow(EMPTY);
+  }
+  return h+`<div class="sep"></div><h4>파일</h4><button type="button" class="mi" data-noop><span><b>파일로 내보내기</b><small>지금 아키텍처를 .json 으로</small></span></button><button type="button" class="mi" data-noop><span><b>파일 불러오기</b></span></button>`;
+}
+const rail=file=>`<div class="rail">${file?`<button type="button" class="tool file" data-toggle aria-expanded="${file.open}"><svg class="ic" viewBox="0 0 120 100" aria-hidden="true"><path d="M18 30v50h84V38H58l-10-12H18z"/></svg>파일</button><div class="sep"></div>`:''}${KINDS.map(k=>`<span class="tool">${icon(k)}${KIND_NAME[k]}</span>`).join('')}<span class="grow"></span><span class="ur" aria-hidden="true">↶</span><span class="ur" aria-hidden="true">↷</span></div>`;
+const ctl=`<div class="ctl"><b style="color:var(--ink)">사용자</b><span class="trk"></span><span class="box">500</span><span class="box">멈춤</span><span class="box on">1배</span><span class="end">지난 시간 0:12</span></div>`;
+const sum=`<span class="sum">응답 시간 <b>68ms</b> · 오류율 <b>0%</b> · 먼저 무너진 곳 <b>없음</b></span>`;
+function overlay(s){
+  const m=s.msg; if(!m) return '';
+  if(m.type==='toast') return `<div class="toast" role="status">${m.text}</div>`;
+  return `<div class="ask" role="dialog" aria-label="확인"><b>고치던 것이 사라집니다</b><span>브라우저에는 하나만 남습니다. 남겨 두려면 먼저 파일로 내보내세요.</span><div class="btns"><button type="button" class="main" data-yes>${m.name} 열기</button><button type="button" data-no>그만두기</button></div></div>`;
+}
+function draw(v){
+  const el=document.querySelector(`.app[data-v=${v}]`), s=view[v];
+  if(!s.started){
+    el.innerHTML=`<div class="bar"><b>bottleneck</b></div><div class="start"><h3>무엇으로 시작할까요</h3><h4>예시</h4><div class="cards">${EX.map(e=>`<button type="button" class="card" data-kind="ex" data-id="${e.id}">${thumb(e)}<b>${e.name}</b><small>${e.d}</small></button>`).join('')}</div>
+      <h4 style="margin-top:12px">처음부터</h4><div class="cards"><button type="button" class="card flat" data-kind="empty" data-id="empty"><b>빈 캔버스</b></button><button type="button" class="card flat" data-noop><b>파일 불러오기</b></button></div></div>`;
+    return;
+  }
+  normalize(s);
+  const d=s.doc, byName=v!=='b';
+  const name=byName?`<button type="button" class="name-btn" data-toggle aria-expanded="${s.open}">${d.name} <span aria-hidden="true">▾</span></button>`:`<span class="sub">${d.name}</span>`;
+  const menu=s.open?`<div class="menu" style="${byName?'left:104px;top:36px':'left:68px;top:46px'}">${menuHTML(s)}</div>`:'';
+  el.innerHTML=`<div class="bar"><b>bottleneck</b>${name}${sum}</div>${rail(byName?null:s)}<div class="cv">${canvas(d)}</div><div class="side">요소나 연결 선을 고르면 설정이 여기에 나옵니다</div>${ctl}${menu}${overlay(s)}`;
+}
+function load(s,t){
+  if(t.kind==='kept') return s.kept;
+  if(t.kind==='mine'){const m=s.mines.find(x=>x.id===t.id); return {...m,kind:'mine',mod:false}}
+  return fromExample(t.kind==='empty'?EMPTY:EX.find(e=>e.id===t.id));
+}
+// 다른 것을 연다. sure: 확인 창에서 "열기"를 누른 뒤
+function go(v,t,sure){
+  const s=view[v], cur=s.doc;
+  s.open=false; s.msg=null;
+  if(!s.started){s.started=true; s.doc=load(s,t); return draw(v)}
+  if(t.kind===cur.kind&&t.id===cur.id&&(cur.kind==='mine'||!cur.mod)) return draw(v);
+  const next=load(s,t);
+  if(many()){
+    if(cur.kind==='mine'){const m=s.mines.find(x=>x.id===cur.id); if(m) m.extra=cur.extra}
+    s.doc=next; s.msg={type:'toast',text:`${next.name} 열림`};
+    return draw(v);
+  }
+  const sw=pickOf('switch');
+  if(cur.mod&&sw==='ask'&&!sure){s.msg={type:'ask',t,name:next.name}; return draw(v)}
+  if(t.kind==='kept') s.kept=null;
+  if(cur.mod&&sw==='keep') s.kept=cur;
+  s.doc=next;
+  s.msg={type:'toast',text:!cur.mod||sw==='ask'?`${next.name} 열림`:sw==='keep'?`${next.name} 열림 · 방금 것은 메뉴에 남았습니다`:`${next.name} 열림 · <u>되돌리기 ⌘Z</u>`};
+  draw(v);
+}
+function editOnce(v){
+  const s=view[v]; s.open=false;
+  s.doc={...s.doc,extra:Math.min(2,s.doc.extra+1),mod:true};
+  const copied=normalize(s);
+  if(many()){const m=s.mines.find(x=>x.id===s.doc.id); if(m){m.extra=s.doc.extra; m.when='방금 고침'}}
+  s.msg={type:'toast',text:copied?`내 것으로 복사했습니다: ${copied}`:many()?'저절로 저장했습니다':'저절로 저장했습니다 · 이 브라우저에 하나'};
+  draw(v);
+}
+document.querySelectorAll('.app').forEach(el=>{
+  const v=el.dataset.v;
+  el.addEventListener('click',ev=>{
+    const t=ev.target.closest('button'); if(!t) return;
+    const s=view[v];
+    if(t.dataset.toggle!==undefined){s.open=!s.open; s.msg=null; return draw(v)}
+    if(t.dataset.edit!==undefined) return editOnce(v);
+    if(t.dataset.kind) return go(v,{kind:t.dataset.kind,id:t.dataset.id});
+    if(t.dataset.yes!==undefined) return go(v,s.msg.t,true);
+    if(t.dataset.no!==undefined){s.msg=null; return draw(v)}
+  });
+});
+document.getElementById('again').addEventListener('click',()=>{view.c=freshView('c'); draw('c')});
+const drawAll=()=>['a','b','c'].forEach(draw);
+
+const form=document.getElementById('pick'), note=document.getElementById('note'), status=document.getElementById('status');
+let doc=null, writing=Promise.resolve(), locked=true;
+function say(text,bad){status.textContent=text; status.classList.toggle('bad',!!bad)}
+// 4번은 3번이 "하나"일 때만 고른다
+function lock(on){locked=on; form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on||(el.name==='switch'&&many()))}
+function show(){
+  for(const k of KEYS) form.querySelectorAll(`input[name=${k}]`).forEach(r=>r.checked=r.value===state[k]);
+  note.value=state.note||'';
+  drawAll();
+}
+function save(){
+  if(!doc) return;
+  const data={...state,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){state[e.target.name]=e.target.value; lock(locked); for(const v of ['a','b','c']) view[v].msg=null; drawAll(); save()}
+  if(e.target===note){state.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+drawAll();
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/save-v1'), snap=await ref.get();
+    if(snap.exists){const d=snap.data(); for(const k of [...KEYS,'note']) if(typeof d[k]==='string') state[k]=d[k]}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(snap.exists?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 추천은 가 · 예시가 바로 · 하나, 저절로 · 방금 것을 남긴다.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
