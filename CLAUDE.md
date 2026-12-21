@@ -40,6 +40,8 @@
   - #58: 놓기 줄에서 놓기. 누르기·Enter 는 캔버스에 보이는 곳의 가운데, 끌어다 놓기는 놓은 자리(블록 가운데가 포인터, 왼쪽 위는 명령이 20px 격자에)에 `addElement` → 새 요소를 고른다. 끌기는 포인터 이벤트(누른 단추가 포인터를 잡음, 6px 넘게 움직여야 끌기, 캔버스 밖·Esc 면 없음, 끌기 뒤 click 은 삼킴). 끄는 동안의 요소는 화면 좌표의 층(`DragLayer`)에서 `transform` 으로, 놓일 이름은 `newElementName`. 캔버스는 놓을 자리를 ref(`CanvasPlacement`: centerSpot·dropSpot·dragStart·dragEnd)로 내준다
   - #59: 붙는 자리에서 끌어 잇기. 넓은 화면에서 블록에 올리거나 고르면 네 면에 붙는 자리(React Flow Handle 에 `connect-point` 모양, 위·아래는 연결 선이 닿는 곳과 같이 가운데에서 왼쪽), 블록 전체를 덮는 받는 곳(`connect-target`)에 놓으면 `EditActions.connect` → `connect` 명령, 새 연결을 고른다. 이을 수 없는 블록·이유는 `src/edit` 의 `connectBlockers`(끌기 시작에 한 번), 끄는 동안 흐림·포인터 옆 이유(`ConnectingOverlay`, 문장은 `problemText.ts` 의 `connectReasonText`)·잇는 중의 선(`ConnectingFlowLine`). 놓는 곳은 블록 위뿐(`connectionRadius` 0), Esc·빈 곳은 그만두기(Esc 는 고른 것을 풀지 않음)
   - #61: 설정 패널(요소). 요소를 고르면 이름(고칠 수 있음)·종류·제품과 종류마다의 줄(`src/panel/elementLines.ts`), 고침은 명령(rename·changeProduct·setSettings, `src/panel/panelActions.ts` — 슬라이더는 beginBatch·놓을 때/떠날 때 endBatch). 화면 단위(ms·%) ↔ 값은 `src/panel/units.ts` 한 곳. 칸의 초안 규칙은 `src/controls/useDraft.ts` 하나(트래픽 숫자 칸도): Enter 에 받지 않으면 알림, 떠나면 앞 값, 칸의 Esc 는 칸에서 끝남. 개수를 세는 값은 정수만(SPEC-001 범위). 패널은 요소 id, 줄은 제품을 key 로. 높이 720 에서 자동 확장 켠 컴퓨트는 패널만 37px 스크롤
+  - #60: 놓으면서 잇는 ＋. 고른 블록 오른쪽 아래(링 모서리)에 ＋(`src/canvas/PlusMenu` — ＋·종류 판·펼침·Esc·밖 누르기), 종류는 `EditActions.connectableKinds`(고른 블록 하나만, 고를 때 한 번), 고르면 `EditActions.addConnected` → `addConnected` 명령(한 단계) → 새 요소를 고른다. DB·외부 API·잇는 중에는 없음. ＋·판 안의 포인터·포커스·키는 블록의 것(뜬 정보·고르기·옮기기)이 아니다(`ElementNode` 의 `inPlusMenu`). 판의 Esc 는 판만 닫고 포커스를 ＋ 로, 판 안은 화살표(`KindPicker`)·Enter, 키보드로 고르면 새 블록에 포커스(`focusRequest.ts`). 새 요소가 화면 밖이어도 캔버스를 밀지 않는다
+  - #62: 설정 패널(연결)과 지우기. 연결을 고르면 방식마다의 줄(`src/panel/connectionLines.ts` — 호출 비율·타임아웃·재시도, 넣기 비율+설명, 꺼내기 설명), 로드 밸런서에서 나가는 호출은 지금 몫(`rules.ts` 의 `outgoingRatios`). 숫자 줄은 `NumberLineField` 하나를 요소·연결 패널이 같이 쓴다. 지우기는 패널의 "지우기"·Delete·Backspace(App 의 document 키 처리기, 칸이면 `src/controls/typingTarget.ts` 가 막음, React Flow 지우기는 끈 채 명령으로). 지운 뒤 고른 것을 풀고 포커스는 캔버스(`tabIndex` -1, 링 없음)로 — 먼저 옮겨 그린 뒤(`flushSync`) 지운다(지운 id 로 블록이 다시 그려지면 `blockStore` 가 던진다. #63 에서 구조로 푼다)
   - #73: 놓기·＋ 의 비키기는 겹침 기준(`src/edit/footprint.ts` 의 `overlaps` — 블록 116×96 + 이름표 24 + 둘레 틈 20, 왼쪽 위끼리 가로 156·세로 160 미만이면 겹침, 옮기기는 막지 않음). 블록 크기 값은 `tokens.test.ts` 가 `--block-w`·`--block-h` 와 묶는다. 위 줄 요약은 나가는 연결이 없는 발생원을 평균에서 뺀다
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
@@ -60,7 +62,7 @@
   - `src/sim/`·`src/edit/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널은 `e2e/panel.spec.ts`
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`
 
 ## 실행
 
@@ -117,6 +119,7 @@ src/
     TimeControls  멈춤/이어 가기(이름이 바뀜), 처음부터, 빠르기 라디오 묶음
     Slider        트래픽과 설정 패널이 같이 쓰는 슬라이더(길·손잡이를 직접 그려 포커스 링은 손잡이에만)
     useDraft.ts   숫자·글자 칸의 초안 규칙(Enter·떠날 때 반영, 받지 않으면 Enter 는 알림·떠나면 앞 값, Esc 버림)과 칸이 받는 값의 타입 FieldText. 트래픽 숫자 칸과 설정 패널이 같이 쓴다
+    typingTarget.ts  키가 칸의 것인가(글자·숫자 칸·고르는 칸). 앱 단축키(Delete·Backspace)가 쓴다
   dots/           흐르는 점
     dots.ts       점의 수(√양÷6, 상한 12)·모양(fill/ring, hot)·자리(화살촉 앞 stop 까지)·시계(걸음 알림 뒤 0.1초). 순수 함수
     dotDriver.ts  점을 그리는 고리: 연결 선마다 SVG 무리에 원을 프레임마다 고친다. 프레임·동작 줄이기는 넣어 준다
@@ -134,17 +137,19 @@ src/
     toFlow.ts     아키텍처 + 보기(고칠 수 있는지·고른 것) → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름, 옮기기·고르기 켬, selected). 블록 값은 싣지 않는다. sameLayout: 그리는 모양이 같은가(트래픽·설정값은 보지 않는다)
     useFlow.ts    toFlow 를 그리는 모양·고른 것·고칠 수 있는지가 바뀔 때만 다시 부르는 훅(트래픽만 바뀌면 같은 nodes·edges)
     selection.ts  고른 것의 타입(요소 또는 연결 하나)
-    EditContext   고치는 처리기(EditActions: select·unselect·moveTo·moveBy·settle·connect)와 그것을 요소 모양에 건네는 문맥. 좁은 화면은 null
+    EditContext   고치는 처리기(EditActions: select·unselect·moveTo·moveBy·settle·connect·connectableKinds·addConnected)와 그것을 요소 모양에 건네는 문맥. 좁은 화면은 null
     blockStore.ts 고리의 결과를 요소 id 마다 블록 값으로. 값이 그대로면 같은 객체를 돌려줘 다시 그리지 않는다
     BlockContext  블록 저장소를 요소 모양에 건네는 문맥, useBlock(id)
     Canvas        React Flow 설정(넓은 화면은 옮기기 20px 격자·고르기·잇기 켬, 지우기 끔, 확대 끝), 바뀜 → EditActions, 끄는 동안 뜬 정보 막기, 처음 자리 놓기, 바닥 격자, 전체 보기 단추, 요소가 없으면 빈 캔버스 안내. 놓기 줄이 놓을 자리를 묻는 ref(PlacementHandle)
     viewport.ts   확대의 끝(0.25~2), 전체 보기(여백 48, 1배까지), 처음 자리(좁으면 읽히는 배율 0.88 에서 왼쪽 끝부터)
     ElementNode   React Flow 의 요소 모양: 요소 블록(고름 표시·잇는 중 흐림) + 붙는 자리(connect-point)·받는 곳(connect-target)·선 닿는 곳(edge-anchor), 블록을 감싸는 position: relative 상자. 넓은 화면에서 Enter·Space 로 고르기, 고른 블록의 화살표 키로 옮기기, 블록을 떠나면 묶음 닫기
     ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다. 고른 선·잇는 중의 선(ConnectingLine)
-    placement.ts  놓을 자리(CanvasPlacement: 보이는 곳의 가운데·포인터 자리 → 블록 왼쪽 위, 캔버스 밖이면 null). 순수 함수와 타입
+    placement.ts  놓을 자리(CanvasPlacement: 보이는 곳의 가운데·포인터 자리 → 블록 왼쪽 위, 캔버스 밖이면 null). 순수 함수와 타입, 지운 뒤 포커스(focus)
     useConnecting.ts  끌어 잇기의 React Flow 처리기(onConnectStart·End·onConnect·isValidConnection)와 잇는 중 상태
     ConnectContext    잇는 중(끈 블록·이을 수 없는 블록과 이유)을 요소 모양에 건네는 문맥
     ConnectingOverlay 잇는 중 이을 수 없는 블록 위의 이유 한 줄(포인터 옆)과 Esc 그만두기
+    PlusMenu      고른 블록의 ＋ 와 종류 판(펼침·첫 종류 포커스·Esc 는 판만 닫고 ＋ 로·밖 누르기 닫기). nodrag nopan
+    focusRequest.ts  ＋ 판에서 키보드로 고른 새 요소의 블록에 포커스를 넘기는 길(React Flow 가 재기 전 숨김이라 그려질 때마다 시도)
     CanvasEmpty   빈 캔버스 안내 한 줄
     problemText.ts  검사 문제 코드 → 한글 문장, 끌어 잇기의 이을 수 없는 이유 문장(connectReasonText)
     ProblemList   검사를 통과 못 했을 때 캔버스 대신 보이는 문제 목록
@@ -153,9 +158,12 @@ src/
     usePaletteDrop  누르기 → 가운데에, 끌어다 놓기 → 놓은 자리에 place 를 부르는 훅(포인터 이벤트, 창 리스너, Esc)
     DragLayer     끄는 동안의 요소를 화면 좌표에 그리는 층
   panel/          설정 패널의 틀과 머리(SettingsPanel — 지우기 처리기를 받을 때만 "지우기", ElementHead — 이름 칸, ConnectionHead)와 줄(fields.tsx: 숫자 칸·슬라이더 + 숫자 칸·고르는 칸·켬/끔·설명·지금 몫). 칸의 초안 글자·알림 문장·반영 시점은 받는 쪽이 정한다
-    SelectedPanel 아키텍처와 고른 것 → 설정 패널. 요소는 ElementPanel, 연결은 머리만(앞 → 뒤·방식, 줄과 지우기는 #62)
+    SelectedPanel 아키텍처와 고른 것 → 설정 패널. 요소는 ElementPanel, 연결은 ConnectionPanel, 둘 다 지우기
     ElementPanel  요소 패널: 이름 칸·제품·종류마다의 줄(숫자 칸·슬라이더·켬/끔·설명). 슬라이더 끝은 연 때 값의 4배
     elementLines.ts  요소 → 줄 목록(값 이름·레이블·단위·슬라이더, change → 종류와 설정값 통째로), 제품 목록. 순수 함수
+    ConnectionPanel  연결 패널: "앞 → 뒤"·방식, 방식마다의 줄과 지금 몫
+    connectionLines.ts  연결 → 줄 목록(비율·타임아웃·재시도, 설명, 지금 몫). 순수 함수
+    NumberLineField  숫자 줄 하나(숫자 칸·슬라이더, 받은 값 → 명령). 요소·연결 패널이 같이 쓴다
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받는 범위 문장
     panelActions.ts  패널 → 명령(edit 한 단계·slide 묶음·settle)
   edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
