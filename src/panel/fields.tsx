@@ -1,18 +1,12 @@
 import { useId, type ChangeEvent, type KeyboardEvent } from 'react'
 import { Slider } from '../controls/Slider'
+import type { FieldText } from '../controls/useDraft'
 import { formatPercent } from '../display/format'
 import './Panel.css'
 
 // 설정 패널의 줄(SPEC-003 "설정 패널: 요소·연결"). 값과 처리기만 받는다. 아키텍처·계산을 모르고, 치는 중의 글자(초안)와
-// 범위 알림 문장도 받는 쪽이 정한다(SPEC-002 트래픽 숫자 칸처럼 Enter·떠날 때 반영, 틀리면 알림, 떠나면 앞 값으로)
-export type FieldText = {
-  text: string // 칸에 보이는 글자
-  alert?: string | null // 칸 아래 알림 한 줄(받는 범위, "최소는 최대보다 클 수 없습니다")
-  onTextChange(text: string): void
-  onCommit(): void // Enter 를 누를 때. onLeave 가 없으면 칸을 떠날 때도
-  onLeave?(): void // 칸을 떠날 때(받지 않는 값이면 앞 값으로 돌아가는 쪽, src/controls/useDraft)
-  onCancel?(): void // Esc
-}
+// 범위 알림 문장도 받는 쪽이 정한다(SPEC-002 트래픽 숫자 칸처럼 Enter·떠날 때 반영, 틀리면 알림, 떠나면 앞 값으로).
+// 칸이 받는 값의 모양(FieldText)은 초안 규칙과 함께 src/controls/useDraft 에 있다
 
 type FieldInputProps = FieldText & {
   id?: string
