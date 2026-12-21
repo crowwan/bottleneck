@@ -86,7 +86,7 @@ export function App({
   useEffect(() => {
     if (focusName > 0) nameButton.current?.focus()
   }, [focusName])
-  // 파일 줄(#91): 줄을 고르면 메뉴를 닫고 포커스는 이름 단추로. 열지 못한 알림을 닫아도 이름 단추로(불러오기를 시작한 곳)
+  // 줄을 고르면 메뉴를 닫고 포커스는 이름 단추로(다른 것 열기·파일 줄). 열지 못한 알림을 닫아도 이름 단추로(불러오기를 시작한 곳)
   const focusNameButton = useCallback(() => setFocusName((count) => count + 1), [])
   const closeMenu = useCallback(() => {
     setMenuOpen(false)
@@ -100,15 +100,14 @@ export function App({
   // 작업 공간의 지금 문서는 편집 상태의 최신 아키텍처를 늘 받아 두고 있어(LiveView 가 구독) 고치던 것이 온전히 방금 것 칸에 들어간다
   const openWith = useCallback(
     (change: () => boolean | null) => {
-      setMenuOpen(false)
-      setFocusName((count) => count + 1)
+      closeMenu()
       const kept = change()
       if (kept === null) return
       const document = workspace.get().workspace.current
       setOpened((current) => ({ document, count: current.count + 1 }))
       notices.show(openedNotice(document.name, kept))
     },
-    [workspace, notices],
+    [closeMenu, workspace, notices],
   )
   // 예시·빈 캔버스·파일. 지금 열린 손대지 않은 그 문서면 메뉴만 닫는다(AC-30)
   const openDocument = useCallback(

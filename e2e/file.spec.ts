@@ -126,8 +126,8 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
     await importFile(page, exported)
     await expect(nameButtonOf(page)).toHaveAccessibleName('우리 서비스')
     await expect.poll(() => blocksOf(page).count()).toBe(4)
-    // 알림의 뒷말(방금 것 칸에 넣었는가)은 #90 이 붙인다. 여기서는 "〈이름〉 열림"으로 시작하는지만 본다
-    await expect(noticeOf(page)).toHaveText(/^우리 서비스 열림/)
+    // 손대지 않은 빈 캔버스에서 열어 방금 것 칸은 그대로다(알림에 뒷말이 없다)
+    await expect(noticeOf(page)).toHaveText('우리 서비스 열림')
     // 다시 내보낸 값이 같다: 요소·연결·설정·자리·이름이 모두 같다(예시는 만든 순서로 필드를 써서 글자의 필드 순서만 다를 수 있다)
     const again = await exportFile(page)
     expect(again.name).toBe(exported.name)
@@ -141,7 +141,7 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
 
     await importFile(page, { name: '주문 서버.json', text: withoutName })
     await expect(nameButtonOf(page)).toHaveAccessibleName('주문 서버')
-    await expect(noticeOf(page)).toHaveText(/^주문 서버 열림/)
+    await expect(noticeOf(page)).toHaveText('주문 서버 열림')
   })
 
   test('AC-34 JSON 이 아닌 파일·판 2 파일·순환이 있는 파일은 열리지 않고 캔버스가 그대로이며, 닫기가 있는 알림에 표의 문장이 있다', async ({ page }) => {

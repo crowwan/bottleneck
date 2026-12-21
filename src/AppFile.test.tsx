@@ -142,6 +142,21 @@ describe('SPEC-004 저장과 예시 — 앱의 파일 줄', () => {
     expect(noticeText()).toBe('우리 서비스 열림')
   })
 
+  it('고친 문서에서 파일을 불러오면 고치던 것은 방금 것 칸에 들어가고 알림에 뒷말이 붙는다(파일도 다른 것 열기의 같은 길)', async () => {
+    renderApp()
+    fireEvent.click(nameButton())
+    const field = within(docMenu()).getByRole('textbox', { name: '이름' })
+    fireEvent.change(field, { target: { value: '고치던 것' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.click(nameButton())
+
+    importFile(serializeArchitecture(API_DB.architecture, '우리 서비스'), '우리 서비스.json')
+    await waitFor(() => expect(nameButton()).toHaveAccessibleName('우리 서비스'))
+    expect(noticeText()).toBe('우리 서비스 열림 · 방금 것은 메뉴에 남았습니다')
+    fireEvent.click(nameButton())
+    expect(menuRow('방금 것 되살리기')).toHaveAccessibleDescription('고치던 것')
+  })
+
   it('AC-35 name 이 없는 판 1 파일은 파일 이름을 이름으로 연다', async () => {
     renderApp()
     const text = JSON.stringify({ version: 1, elements: API_DB.architecture.elements, connections: API_DB.architecture.connections })
