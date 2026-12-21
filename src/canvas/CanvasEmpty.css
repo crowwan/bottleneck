@@ -1,0 +1,13 @@
+/* 빈 캔버스의 안내: 캔버스(또는 놓인 곳) 가운데, 보조 글자 */
+.canvas-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--space-gutter);
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+  text-align: center;
+  pointer-events: none;
+}

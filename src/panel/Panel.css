@@ -1,0 +1,254 @@
+/* 설정 패널(SPEC-003): 틀, 머리, 줄(숫자 칸·슬라이더·고르는 칸·켬/끔·설명), 지우기. 누르는 곳은 모두 --control-h(44) 이상 */
+
+/* 틀: 오른쪽 --panel-w 폭의 흰 면. 내용이 길면 패널만 세로로 스크롤 */
+.settings-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gutter);
+  width: var(--panel-w);
+  height: 100%;
+  padding: var(--space-gutter);
+  overflow-y: auto;
+  border-left: var(--border-w-thin) solid var(--color-line);
+  background: var(--color-block);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* 머리: 이름(칸) 또는 "앞 → 뒤"(제목), 그 아래 종류·방식 */
+.panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-tight);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.panel-kind,
+.panel-label,
+.panel-unit,
+.panel-note {
+  color: var(--color-ink-sub);
+}
+
+.panel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
+}
+
+/* 줄: 레이블 왼쪽, 칸 오른쪽. 레이블이 길면 낱말 단위로 감긴다 */
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-stack);
+  min-height: var(--control-h);
+}
+
+/* 긴 레이블("하나당 동시 처리 수")이 감길 때 한 글자만 다음 줄에 남지 않게 줄 길이를 맞춘다 */
+.panel-label {
+  text-wrap: balance;
+}
+
+.panel-field {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 칸(이름·숫자·제품): 트래픽 숫자 칸과 같은 모양 */
+.panel-input {
+  box-sizing: border-box;
+  min-height: var(--control-h);
+  padding: 0 var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  letter-spacing: inherit;
+}
+
+.panel-input:hover {
+  border-color: var(--color-edge);
+}
+
+/* 받지 않는 값: 테두리를 먹으로 진하게(빨강을 쓰지 않는다) */
+.panel-input[aria-invalid='true'] {
+  border-color: var(--color-ink);
+}
+
+.panel-name {
+  width: 100%;
+  font-size: var(--text-base);
+}
+
+.panel-number {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-stack-tight);
+}
+
+/* 단위 자리: 단위가 없어도 같은 폭을 비워 칸의 오른쪽 끝을 줄마다 맞춘다 */
+.panel-unit {
+  min-width: calc(var(--space-gutter) * 2);
+}
+
+.panel-input-number {
+  width: var(--panel-input-w);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* 알림 한 줄: 먹 동그라미 안의 느낌표 + 문장 */
+.panel-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-stack-tight);
+  margin: 0 0 var(--space-stack-tight);
+  color: var(--color-ink);
+}
+
+.panel-alert-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--icon-ui);
+  height: var(--icon-ui);
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+  color: var(--color-block);
+  font-size: var(--text-canvas-sub);
+  font-weight: var(--weight-bold);
+}
+
+/* 슬라이더: 줄 폭 전체 */
+.panel-slider {
+  width: 100%;
+}
+
+/* 고르는 칸: 표준 select 에 화살표만 그린다 */
+.panel-select {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.panel-select select {
+  width: 100%;
+  padding-right: calc(var(--space-gutter) * 2);
+  appearance: none;
+  cursor: pointer;
+}
+
+.panel-select::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: var(--space-gutter);
+  width: var(--space-stack);
+  height: var(--space-stack);
+  border-right: var(--edge-w) solid var(--color-ink);
+  border-bottom: var(--edge-w) solid var(--color-ink);
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+
+/* 켬/끔: 길과 손잡이 + 글자. 진짜 체크박스를 투명하게 덮는다(누르기·Space·보조 기술은 표준 그대로) */
+.switch {
+  --switch-inset: calc((var(--switch-h) - var(--switch-knob)) / 2 - var(--border-w-thin));
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-stack);
+  min-height: var(--control-h);
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch-track {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  border: var(--border-w-thin) solid var(--color-edge);
+  border-radius: var(--radius-full);
+  background: var(--color-block);
+}
+
+.switch-knob {
+  position: absolute;
+  top: 50%;
+  left: var(--switch-inset);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: var(--radius-full);
+  background: var(--color-edge);
+  transform: translateY(-50%);
+}
+
+.switch:has(input:checked) .switch-track {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+}
+
+.switch:has(input:checked) .switch-knob {
+  left: calc(100% - var(--switch-knob) - var(--switch-inset));
+  background: var(--color-block);
+}
+
+.switch:has(input:focus-visible) .switch-track {
+  outline: var(--ring-w) solid var(--color-ring);
+  outline-offset: var(--ring-offset);
+}
+
+.switch-text {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+/* 설명·지금 몫 */
+.panel-note {
+  margin: 0;
+}
+
+.panel-share {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 지우기: 맨 아래, 조작 단추와 같은 모양(빨강을 쓰지 않는다. 되돌리기로 되살린다) */
+.panel-delete {
+  align-self: flex-start;
+  min-width: var(--touch-min);
+  min-height: var(--control-h);
+  margin-top: auto;
+  padding: 0 var(--space-gutter);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.panel-delete:hover {
+  border-color: var(--color-edge);
+}

@@ -1,0 +1,193 @@
+import { useId, type ChangeEvent, type KeyboardEvent } from 'react'
+import { Slider } from '../controls/Slider'
+import { formatPercent } from '../display/format'
+import './Panel.css'
+
+// 설정 패널의 줄(SPEC-003 "설정 패널: 요소·연결"). 값과 처리기만 받는다. 아키텍처·계산을 모르고, 치는 중의 글자(초안)와
+// 범위 알림 문장도 받는 쪽이 정한다(SPEC-002 트래픽 숫자 칸처럼 Enter·떠날 때 반영, 틀리면 알림, 떠나면 앞 값으로)
+export type FieldText = {
+  text: string // 칸에 보이는 글자
+  alert?: string | null // 칸 아래 알림 한 줄(받는 범위, "최소는 최대보다 클 수 없습니다")
+  onTextChange(text: string): void
+  onCommit(): void // Enter 를 누르거나 칸을 떠날 때
+  onCancel?(): void // Esc
+}
+
+type FieldInputProps = FieldText & {
+  id?: string
+  className: string
+  ariaLabel?: string
+  describedBy?: string
+  inputMode?: 'decimal'
+}
+
+// 글자 칸 하나. 이름 칸(머리)과 숫자 칸이 같이 쓴다
+export function FieldInput({ text, alert, onTextChange, onCommit, onCancel, id, className, ariaLabel, describedBy, inputMode }: FieldInputProps) {
+  function onKey(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Enter') onCommit()
+    if (event.key === 'Escape') onCancel?.()
+  }
+  return (
+    <input
+      type="text"
+      id={id}
+      className={`panel-input ${className}`}
+      aria-label={ariaLabel}
+      aria-describedby={describedBy || undefined}
+      aria-invalid={alert ? true : undefined}
+      inputMode={inputMode}
+      value={text}
+      onChange={(event: ChangeEvent<HTMLInputElement>) => onTextChange(event.target.value)}
+      onKeyDown={onKey}
+      onBlur={onCommit}
+    />
+  )
+}
+
+type NumberFieldProps = FieldText & {
+  label: string
+  unit?: string // 칸 뒤의 단위 글자(ms, 초, %, 번)
+}
+
+// 숫자 칸: 레이블 왼쪽, 칸과 단위 오른쪽. 알림이 있으면 칸 아래 한 줄
+export function NumberField({ label, unit, ...field }: NumberFieldProps) {
+  const ids = useFieldIds()
+  return (
+    <div className="panel-field">
+      <div className="panel-row">
+        <label htmlFor={ids.input} className="panel-label">
+          {label}
+        </label>
+        <NumberInput ids={ids} unit={unit} field={field} />
+      </div>
+      <FieldAlert id={ids.alert} alert={field.alert} />
+    </div>
+  )
+}
+
+type SliderFieldProps = NumberFieldProps & {
+  slider: {
+    value: number
+    max: number // 개수는 처음 값의 4배(숫자 칸에 더 큰 값을 넣으면 늘어난다), 적중률·비율은 100
+    valueText: string // 읽는 값("16개", "70%")
+    onChange(value: number): void // 움직이는 동안 바로
+  }
+}
+
+// 슬라이더 + 숫자 칸: 첫 줄에 레이블과 숫자 칸, 둘째 줄에 줄 폭 전체의 슬라이더(트래픽 슬라이더와 같은 모양)
+export function SliderField({ label, unit, slider, ...field }: SliderFieldProps) {
+  const ids = useFieldIds()
+  return (
+    <div className="panel-field">
+      <div className="panel-row">
+        <label htmlFor={ids.input} className="panel-label">
+          {label}
+        </label>
+        <NumberInput ids={ids} unit={unit} field={field} />
+      </div>
+      <Slider className="panel-slider" label={label} {...slider} />
+      <FieldAlert id={ids.alert} alert={field.alert} />
+    </div>
+  )
+}
+
+type SelectFieldProps = {
+  label: string
+  value: string
+  options: ReadonlyArray<{ value: string; label: string }>
+  onChange(value: string): void
+}
+
+// 고르는 칸(제품): 표준 select. 화살표 모양만 직접 그린다
+export function SelectField({ label, value, options, onChange }: SelectFieldProps) {
+  const id = useId()
+  return (
+    <div className="panel-row">
+      <label htmlFor={id} className="panel-label">
+        {label}
+      </label>
+      <span className="panel-select">
+        <select id={id} className="panel-input" value={value} onChange={(event) => onChange(event.target.value)}>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </span>
+    </div>
+  )
+}
+
+type SwitchFieldProps = {
+  label: string
+  checked: boolean
+  onChange(checked: boolean): void
+}
+
+// 켬/끔(자동 확장): 표준 체크박스에 스위치 역할. 줄 전체가 레이블이라 어디를 눌러도 바뀐다.
+// 길·손잡이와 "켬"·"끔" 글자로 보이고(색만으로 알리지 않는다), 보조 기술은 스위치의 상태로 읽는다
+export function SwitchField({ label, checked, onChange }: SwitchFieldProps) {
+  return (
+    <label className="panel-row">
+      <span className="panel-label">{label}</span>
+      <span className="switch">
+        <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+        <span className="switch-track" aria-hidden="true">
+          <span className="switch-knob" />
+        </span>
+        <span className="switch-text" aria-hidden="true">
+          {checked ? '켬' : '끔'}
+        </span>
+      </span>
+    </label>
+  )
+}
+
+// 설명 한 줄: 값이 없는 종류·방식("초당 요청 수는 아래 조작 줄에서 바꿉니다")
+export function PanelNote({ children }: { children: string }) {
+  return <p className="panel-note">{children}</p>
+}
+
+// 지금 몫 한 줄: 로드 밸런서에서 나가는 호출이 비율대로 나눠 갖는 몫(SPEC-001)
+export function ShareNote({ count, share }: { count: number; share: number }) {
+  return (
+    <p className="panel-note">
+      나가는 호출 {count}개 가운데 이 연결의 몫 <b className="panel-share">{formatPercent(share)}</b>
+    </p>
+  )
+}
+
+type FieldIds = { input: string; unit: string; alert: string }
+
+function useFieldIds(): FieldIds {
+  const id = useId()
+  return { input: `${id}-input`, unit: `${id}-unit`, alert: `${id}-alert` }
+}
+
+// 숫자 칸과 단위. 단위와 알림은 칸의 설명으로 읽힌다(이름은 레이블)
+function NumberInput({ ids, unit, field }: { ids: FieldIds; unit?: string; field: FieldText }) {
+  const describedBy = [unit ? ids.unit : '', field.alert ? ids.alert : ''].filter(Boolean).join(' ')
+  return (
+    <span className="panel-number">
+      <FieldInput {...field} id={ids.input} className="panel-input-number" inputMode="decimal" describedBy={describedBy} />
+      {/* 단위가 없어도 자리는 남겨 줄마다 칸 끝이 맞는다 */}
+      <span id={unit ? ids.unit : undefined} className="panel-unit">
+        {unit}
+      </span>
+    </span>
+  )
+}
+
+// 칸 아래 알림 한 줄: 빨강을 쓰지 않고 기호와 문장으로 알린다(요소의 무너짐과 헷갈리지 않게, design.md 오버라이드)
+function FieldAlert({ id, alert }: { id: string; alert?: string | null }) {
+  if (!alert) return null
+  return (
+    <p className="panel-alert">
+      <span className="panel-alert-mark" aria-hidden="true">
+        !
+      </span>
+      <span id={id}>{alert}</span>
+    </p>
+  )
+}

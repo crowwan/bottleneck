@@ -1,0 +1,114 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from './fields'
+
+const noop = () => undefined
+
+describe('SPEC-003 설정 패널의 숫자 칸', () => {
+  it('레이블로 찾히고 단위 글자가 설명으로 붙는다', () => {
+    render(<NumberField label="자기 일 시간" unit="ms" text="60" onTextChange={noop} onCommit={noop} />)
+    const field = screen.getByRole('textbox', { name: '자기 일 시간' })
+
+    expect(field).toHaveValue('60')
+    expect(field).toHaveAccessibleDescription('ms')
+    expect(field).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('AC-16 치는 글자를 알리고, Enter·떠날 때 반영을, Esc 에 그만두기를 알린다', () => {
+    const handlers = { onTextChange: vi.fn(), onCommit: vi.fn(), onCancel: vi.fn() }
+    render(<NumberField label="초당 한도" text="5000" {...handlers} />)
+    const field = screen.getByRole('textbox', { name: '초당 한도' })
+
+    fireEvent.change(field, { target: { value: '6000' } })
+    expect(handlers.onTextChange).toHaveBeenCalledWith('6000')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.blur(field)
+    expect(handlers.onCommit).toHaveBeenCalledTimes(2)
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(handlers.onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('AC-17 범위 알림이 있으면 칸 아래 한 줄로 보이고 칸이 틀린 값으로 읽힌다', () => {
+    render(<NumberField label="동시 처리 수" text="5000" alert="1~1,000 사이의 값만 받습니다" onTextChange={noop} onCommit={noop} />)
+    const field = screen.getByRole('textbox', { name: '동시 처리 수' })
+
+    expect(screen.getByText('1~1,000 사이의 값만 받습니다')).toBeVisible()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription('1~1,000 사이의 값만 받습니다')
+  })
+})
+
+describe('SPEC-003 설정 패널의 슬라이더 + 숫자 칸', () => {
+  it('AC-18 같은 이름의 슬라이더와 숫자 칸이 있고, 슬라이더를 움직이면 바로 알린다', () => {
+    const onSlide = vi.fn()
+    render(
+      <SliderField
+        label="적중률"
+        unit="%"
+        text="70"
+        onTextChange={noop}
+        onCommit={noop}
+        slider={{ value: 70, max: 100, valueText: '70%', onChange: onSlide }}
+      />,
+    )
+
+    expect(screen.getByRole('textbox', { name: '적중률' })).toHaveValue('70')
+    const slider = screen.getByRole('slider', { name: '적중률' })
+    expect(slider).toHaveAttribute('aria-valuetext', '70%')
+    fireEvent.change(slider, { target: { value: '80' } })
+    expect(onSlide).toHaveBeenCalledWith(80)
+  })
+})
+
+describe('SPEC-003 설정 패널의 고르는 칸', () => {
+  it('AC-20 제품을 레이블로 찾고 고르면 고른 값을 알린다', () => {
+    const onChange = vi.fn()
+    render(
+      <SelectField
+        label="제품"
+        value="eks"
+        options={[
+          { value: 'eks', label: 'EKS' },
+          { value: 'lambda', label: 'Lambda' },
+        ]}
+        onChange={onChange}
+      />,
+    )
+    const select = screen.getByRole('combobox', { name: '제품' })
+
+    expect(select).toHaveValue('eks')
+    fireEvent.change(select, { target: { value: 'lambda' } })
+    expect(onChange).toHaveBeenCalledWith('lambda')
+  })
+})
+
+describe('SPEC-003 설정 패널의 켬/끔', () => {
+  it('AC-19 표준 스위치로 켬·끔을 읽고, 누르면 바뀐 값을 알린다', () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<SwitchField label="자동 확장" checked onChange={onChange} />)
+    const toggle = screen.getByRole('switch', { name: '자동 확장' })
+
+    expect(toggle).toBeChecked()
+    expect(screen.getByText('켬')).toBeVisible()
+    fireEvent.click(toggle)
+    expect(onChange).toHaveBeenCalledWith(false)
+
+    rerender(<SwitchField label="자동 확장" checked={false} onChange={onChange} />)
+    expect(screen.getByRole('switch', { name: '자동 확장' })).not.toBeChecked()
+    expect(screen.getByText('끔')).toBeVisible()
+  })
+})
+
+describe('SPEC-003 설정 패널의 설명 줄', () => {
+  it('AC-22 값이 없는 종류·방식의 설명 한 줄을 보인다', () => {
+    render(<PanelNote>초당 요청 수는 아래 조작 줄에서 바꿉니다</PanelNote>)
+
+    expect(screen.getByText('초당 요청 수는 아래 조작 줄에서 바꿉니다')).toBeVisible()
+  })
+
+  it('AC-21 로드 밸런서에서 나가는 호출의 지금 몫을 한 줄로 보인다', () => {
+    render(<ShareNote count={3} share={1 / 3} />)
+
+    expect(screen.getByText(/나가는 호출 3개 가운데 이 연결의 몫/)).toHaveTextContent('나가는 호출 3개 가운데 이 연결의 몫 33%')
+  })
+})

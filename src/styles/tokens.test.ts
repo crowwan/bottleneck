@@ -19,6 +19,10 @@ const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['--color-warn-fill', ['--color-warn-ink']],
   // 원인 배지: 빨간 면 위 흰 글자
   ['--color-down', ['--color-on-down']],
+  // 눌린 놓기 줄 칸(SPEC-003): 트랙 면 위 먹 글자
+  ['--color-track', ['--color-ink']],
+  // 고른 빠르기 칸, 펼친 ＋(SPEC-003): 먹 면 위 흰 글자·그림
+  ['--color-ink', ['--color-block']],
 ]
 const TEXT_PAIRS = TEXT_ON_SURFACE.flatMap(([surface, texts]) => texts.map((text) => [text, surface] as const))
 
@@ -43,6 +47,11 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   // 포커스 링: 블록 둘레 바깥(바닥)과 블록
   ['--color-ring', '--color-canvas'],
   ['--color-ring', '--color-block'],
+  // 고른 것과 잇기(SPEC-003): 블록 바깥 링(바닥), 고른 연결 선·잇는 중의 선(바닥), 붙는 자리·＋ 테두리(블록·바닥)
+  ['--color-selected', '--color-canvas'],
+  ['--color-selected', '--color-block'],
+  // 켬/끔의 꺼진 테두리와 손잡이(SPEC-003): 설정 패널(흰 면) 위
+  ['--color-edge', '--color-block'],
 ]
 // 3:1 을 재지 않는 색과 이유는 docs/design.md "접근성 > 대비" 에 있다:
 // 평소 테두리(--color-line), 게이지 빈 자리(--color-track), 바닥 점(--color-grid), 면끼리(바닥·블록)
@@ -74,6 +83,27 @@ describe('디자인 토큰', () => {
 
   it.each(['--text-sm', '--text-base'])('캔버스 밖 글자 크기 %s 는 14px 이상이다', (name) => {
     expect(pixels(name)).toBeGreaterThanOrEqual(14)
+  })
+
+  it('SPEC-003 꺼진 단추의 그림(--color-ink-disabled)은 흰 면 위에서 보이되(2:1 이상) 켜진 그림(먹)보다 흐리다', () => {
+    expect(ratio('--color-ink-disabled', '--color-block')).toBeGreaterThanOrEqual(2)
+    expect(ratio('--color-ink-disabled', '--color-block')).toBeLessThan(ratio('--color-ink', '--color-block'))
+  })
+
+  it('SPEC-003 화면 틀: 놓기 줄 폭 64px, 설정 패널 폭 232px', () => {
+    expect(pixels('--rail-w')).toBe(64)
+    expect(pixels('--panel-w')).toBe(232)
+  })
+
+  it('SPEC-003 고른 연결 선(--edge-w-selected)은 평소 선(--edge-w)보다 굵고, 흐려진 블록의 투명도는 0 과 1 사이다', () => {
+    expect(pixels('--edge-w')).toBeLessThan(pixels('--edge-w-selected'))
+    const dimmed = Number(tokenValue(sheet, '--opacity-dimmed'))
+    expect(dimmed).toBeGreaterThan(0)
+    expect(dimmed).toBeLessThan(1)
+  })
+
+  it('SPEC-003 붙는 자리는 올리면(--connect-point-hot) 평소(--connect-point)보다 크다', () => {
+    expect(pixels('--connect-point')).toBeLessThan(pixels('--connect-point-hot'))
   })
 
   it('상태 테두리는 평소 < 아슬아슬·따라 무너짐 < 원인 순서로 굵어진다', () => {

@@ -1,0 +1,15 @@
+/* 이을 수 없는 이유: 올리면 뜨는 정보와 같은 떠 있는 면, 한 줄 */
+.connect-reason {
+  display: inline-block;
+  margin: 0;
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -14,6 +14,24 @@
   fill: var(--color-edge);
 }
 
+/* 고른 연결(SPEC-003): 굵은 먹색 선. 넣기·꺼내기의 점선은 그대로 */
+.connection-line[data-selected='true'] {
+  stroke: var(--color-selected);
+  stroke-width: var(--edge-w-selected);
+}
+
+.connection-arrow-selected {
+  fill: var(--color-selected);
+}
+
+/* 잇는 중의 선(SPEC-003): 먹색 실선, 평소 굵기. 포인터를 가로막지 않는다 */
+.connecting-line {
+  fill: none;
+  stroke: var(--color-selected);
+  stroke-width: var(--edge-w);
+  pointer-events: none;
+}
+
 /* 화살촉 모양만 담는 그림. 자리를 차지하지 않는다 */
 .connection-arrow-defs {
   position: absolute;
