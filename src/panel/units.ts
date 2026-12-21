@@ -1,0 +1,53 @@
+// 설정 패널의 화면 단위 (SPEC-003 "설정 패널: 요소"). 화면 값 ↔ 아키텍처 값을 바꾸는 곳은 여기 하나다.
+// 아키텍처는 시간이 초, 적중률·기준 사용률이 0~1 이다(SPEC-001). 화면은 자기 일 시간을 ms, 비율을 % 로 보인다
+import { checkValue } from '../edit/values'
+import type { Range, ValueField } from '../sim/validate'
+
+// 칸 뒤의 단위 글자. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다)
+export type Unit = 'ms' | '%' | '초' | null
+
+// 화면 값 = 아키텍처 값 × 배수
+function scaleOf(unit: Unit): number {
+  if (unit === 'ms') return 1000
+  if (unit === '%') return 100
+  return 1
+}
+
+// 아키텍처 값 → 화면 값. 곱셈의 부동소수 꼬리(0.07 × 100 = 7.000000000000001)를 떼어 낸다
+export function toScreen(value: number, unit: Unit): number {
+  return Number((value * scaleOf(unit)).toPrecision(12))
+}
+
+// 화면 값 → 아키텍처 값(슬라이더)
+export function fromScreen(value: number, unit: Unit): number {
+  return value / scaleOf(unit)
+}
+
+// 칸에 보이는 글자: 쉼표 없는 수(칸에서 고치기 쉽게)
+export function screenText(value: number, unit: Unit): string {
+  return String(toScreen(value, unit))
+}
+
+// 숫자로 읽히는 글자: 부호, 정수, 소수점. 쉼표·지수·16진수는 숫자가 아니다
+const NUMBER_TEXT = /^-?(\d+\.?\d*|\.\d+)$/
+
+export type ScreenCheck = { readonly ok: true; readonly value: number } | { readonly ok: false; readonly alert: string }
+
+// 칸의 글자 → 아키텍처 값. 숫자가 아니거나 범위 밖이면 받는 범위를 화면 단위의 문장으로 돌려준다
+export function checkScreenText(field: ValueField, unit: Unit, text: string): ScreenCheck {
+  const trimmed = text.trim()
+  // 숫자가 아니면 NaN 으로 검사해 범위를 받는다(NaN 은 늘 범위 밖이다)
+  const value = NUMBER_TEXT.test(trimmed) ? fromScreen(Number(trimmed), unit) : Number.NaN
+  const check = checkValue(field, value)
+  return check.ok ? { ok: true, value } : { ok: false, alert: rangeText(check.range, unit) }
+}
+
+const NUMBER_FORMAT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 6 })
+
+// 받는 범위 문장: "0~100 사이의 값만 받습니다", "0~5 사이의 정수만 받습니다", "0 이상의 값만 받습니다"
+export function rangeText(range: Range, unit: Unit): string {
+  const what = range.integer ? '정수만' : '값만'
+  const min = NUMBER_FORMAT.format(toScreen(range.min, unit))
+  if (range.max === Number.POSITIVE_INFINITY) return `${min} 이상의 ${what} 받습니다`
+  return `${min}~${NUMBER_FORMAT.format(toScreen(range.max, unit))} 사이의 ${what} 받습니다`
+}

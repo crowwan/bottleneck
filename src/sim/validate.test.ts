@@ -200,6 +200,23 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       expect(validateArchitecture(architecture)).toEqual([problem('outOfRange', 'element', id, field)])
     })
 
+    // 개수를 세는 값은 정수만(SPEC-001 2026-12-21, SPEC-003 #61). 초당 한도·시간 같은 그 밖의 수는 소수도 받는다
+    it.each([
+      ['api', 'count'],
+      ['api', 'concurrency'],
+      ['db', 'concurrency'],
+    ] as const)('AC-5 요소 %s 의 %s 가 정수가 아니면(2.5) 그 요소와 값 이름을 알려 준다', (id, field) => {
+      const architecture = withElement(id, (element) => ({ ...element, ...settingsChanged(element, field, 2.5) }))
+      expect(validateArchitecture(architecture)).toEqual([problem('outOfRange', 'element', id, field)])
+    })
+
+    it('AC-5 초당 한도·자기 일 시간은 소수도 통과한다', () => {
+      const architecture = withElement('cache', (element) =>
+        element.kind === 'cache' ? { ...element, settings: { ...element.settings, limit: 1500.5, workTime: 0.0025 } } : element,
+      )
+      expect(validateArchitecture(architecture)).toEqual([])
+    })
+
     it('AC-5 설정값 0 은 통과한다', () => {
       const architecture = withElement('user', (element) =>
         element.kind === 'source' ? { ...element, settings: { requestsPerSecond: 0 } } : element,
@@ -214,6 +231,8 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       ['max', -1],
       ['interval', -1],
       ['startupTime', -1],
+      ['min', 1.5],
+      ['max', 10.5],
     ] as const)('AC-5 자동 확장의 %s 가 %s 이면 autoscale 아래 값 이름으로 알려 준다', (field, value) => {
       // 최대가 -1 이면 최소보다 작다는 문제도 함께 나온다
       const architecture = withAutoscale({ [field]: value })

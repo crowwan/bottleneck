@@ -9,7 +9,8 @@ export type FieldText = {
   text: string // 칸에 보이는 글자
   alert?: string | null // 칸 아래 알림 한 줄(받는 범위, "최소는 최대보다 클 수 없습니다")
   onTextChange(text: string): void
-  onCommit(): void // Enter 를 누르거나 칸을 떠날 때
+  onCommit(): void // Enter 를 누를 때. onLeave 가 없으면 칸을 떠날 때도
+  onLeave?(): void // 칸을 떠날 때(받지 않는 값이면 앞 값으로 돌아가는 쪽, src/controls/useDraft)
   onCancel?(): void // Esc
 }
 
@@ -22,11 +23,15 @@ type FieldInputProps = FieldText & {
   readOnly?: boolean
 }
 
-// 글자 칸 하나. 이름 칸(머리)과 숫자 칸이 같이 쓴다
-export function FieldInput({ text, alert, onTextChange, onCommit, onCancel, id, className, ariaLabel, describedBy, inputMode, readOnly }: FieldInputProps) {
+// 글자 칸 하나. 이름 칸(머리)과 숫자 칸이 같이 쓴다.
+// 칸의 Esc 는 칸의 것이다: 친 글자만 버리고 문서까지 올라가지 않는다(앱의 Esc 가 고른 것을 풀지 않게)
+export function FieldInput({ text, alert, onTextChange, onCommit, onLeave, onCancel, id, className, ariaLabel, describedBy, inputMode, readOnly }: FieldInputProps) {
   function onKey(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key === 'Enter') onCommit()
-    if (event.key === 'Escape') onCancel?.()
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      onCancel?.()
+    }
   }
   return (
     <input
@@ -41,7 +46,7 @@ export function FieldInput({ text, alert, onTextChange, onCommit, onCancel, id, 
       value={text}
       onChange={(event: ChangeEvent<HTMLInputElement>) => onTextChange(event.target.value)}
       onKeyDown={onKey}
-      onBlur={onCommit}
+      onBlur={onLeave ?? onCommit}
     />
   )
 }
@@ -73,6 +78,7 @@ type SliderFieldProps = NumberFieldProps & {
     max: number // 개수는 처음 값의 4배(숫자 칸에 더 큰 값을 넣으면 늘어난다), 적중률·비율은 100
     valueText: string // 읽는 값("16개", "70%")
     onChange(value: number): void // 움직이는 동안 바로
+    onSettle?(): void // 끌기를 놓거나 슬라이더를 떠날 때
   }
 }
 

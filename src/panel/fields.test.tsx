@@ -28,6 +28,29 @@ describe('SPEC-003 설정 패널의 숫자 칸', () => {
     expect(handlers.onCancel).toHaveBeenCalledTimes(1)
   })
 
+  it('AC-17 떠날 때의 처리기(onLeave)가 있으면 칸을 떠날 때는 그것을 부른다(Enter 는 onCommit)', () => {
+    const handlers = { onTextChange: noop, onCommit: vi.fn(), onLeave: vi.fn() }
+    render(<NumberField label="초당 한도" text="5000" {...handlers} />)
+    const field = screen.getByRole('textbox', { name: '초당 한도' })
+
+    fireEvent.blur(field)
+    expect(handlers.onLeave).toHaveBeenCalledTimes(1)
+    expect(handlers.onCommit).not.toHaveBeenCalled()
+  })
+
+  it('칸의 Esc 는 칸에서 끝나고 문서까지 올라가지 않는다(고른 것이 풀리지 않게)', () => {
+    const onDocumentKey = vi.fn()
+    document.addEventListener('keydown', onDocumentKey)
+    render(<NumberField label="초당 한도" text="5000" onTextChange={noop} onCommit={noop} onCancel={noop} />)
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '초당 한도' }), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '초당 한도' }), { key: 'a' })
+
+    // 다른 키는 그대로 올라간다
+    expect(onDocumentKey.mock.calls.map(([event]) => event.key)).toEqual(['a'])
+    document.removeEventListener('keydown', onDocumentKey)
+  })
+
   it('AC-17 범위 알림이 있으면 칸 아래 한 줄로 보이고 칸이 틀린 값으로 읽힌다', () => {
     render(<NumberField label="동시 처리 수" text="5000" alert="1~1,000 사이의 값만 받습니다" onTextChange={noop} onCommit={noop} />)
     const field = screen.getByRole('textbox', { name: '동시 처리 수' })

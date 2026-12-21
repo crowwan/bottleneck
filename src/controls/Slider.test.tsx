@@ -31,6 +31,16 @@ describe('SPEC-003 같이 쓰는 슬라이더(트래픽·설정 패널)', () => 
     expect(onChange).toHaveBeenCalledWith(40)
   })
 
+  it('AC-18 끌기를 놓거나(포인터 올림) 슬라이더를 떠나면 onSettle 을 부른다', () => {
+    const onSettle = vi.fn()
+    render(<Slider label="개수" valueText="16개" value={16} max={64} onChange={() => undefined} onSettle={onSettle} />)
+
+    fireEvent.pointerUp(screen.getByRole('slider'))
+    fireEvent.blur(screen.getByRole('slider'))
+
+    expect(onSettle).toHaveBeenCalledTimes(2)
+  })
+
   it('놓인 곳이 폭을 정하도록 이름(class)을 더 받는다', () => {
     render(<Slider className="traffic-slider" label="사용자 트래픽" valueText="초당 500" value={500} max={2000} onChange={() => undefined} />)
 

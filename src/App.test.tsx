@@ -619,16 +619,14 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
 })
 
 describe('SPEC-003 놓고 잇기 — 고르기', () => {
-  it('AC-9 블록을 누르면 고른 상태가 되고, 패널에 그 요소의 이름(읽기 전용)과 종류가 보인다', () => {
+  it('AC-9 블록을 누르면 고른 상태가 되고, 패널에 그 요소의 이름과 종류가 보인다', () => {
     renderApp()
 
     fireEvent.click(block('API 서버'))
 
     expect(selectedNames()).toEqual(['API 서버, 괜찮음, 사용률 0%, 고름'])
     expect(block('API 서버')).toHaveAttribute('data-selected', 'true')
-    const name = within(panel()).getByRole('textbox', { name: '이름' })
-    expect(name).toHaveValue('API 서버')
-    expect(name).toHaveAttribute('readonly')
+    expect(within(panel()).getByRole('textbox', { name: '이름' })).toHaveValue('API 서버')
     expect(within(panel()).getByText('컴퓨트')).toBeVisible()
     // 지우기는 #62
     expect(within(panel()).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
@@ -950,3 +948,101 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
     expect(selectedNames()).toEqual(['외부 AI API 2, 괜찮음, 사용률 없음, 고름'])
   })
 })
+
+function panelField(name: string): HTMLElement {
+  return within(panel()).getByRole('textbox', { name })
+}
+
+function commitPanelField(name: string, text: string): void {
+  fireEvent.change(panelField(name), { target: { value: text } })
+  fireEvent.keyDown(panelField(name), { key: 'Enter' })
+}
+
+describe('SPEC-003 놓고 잇기 — 설정 패널: 요소', () => {
+  it('AC-16 숫자 칸의 값은 Enter 에 반영되고 다음 걸음부터 블록의 값이 달라진다. 지난 시간은 이어진다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    fireEvent.click(block('API 서버'))
+    expect(block('API 서버')).toHaveAccessibleName('API 서버, 괜찮음, 사용률 27%, 고름')
+
+    // 자기 일 시간 60ms → 120ms: 한 건에 걸리는 시간(자기 일 + 캐시 호출)이 늘어 사용률이 오른다
+    commitPanelField('자기 일 시간', '120')
+    expect(block('API 서버')).toHaveAccessibleName('API 서버, 괜찮음, 사용률 27%, 고름')
+    act(() => frames.advance(50))
+
+    expect(block('API 서버')).toHaveAccessibleName('API 서버, 괜찮음, 사용률 50%, 고름')
+    expect(elapsed()).toHaveTextContent('0:01')
+  })
+
+  it('AC-16 설정을 바꿔도 대기열은 처음으로 돌아가지 않고 이어진다', () => {
+    const frames = renderApp()
+    slideTo(1500)
+    chooseSpeed('16배')
+    runFor(frames, 10, 16)
+    const before = piled('API 서버')
+    expect(before).toBeGreaterThan(1000)
+
+    fireEvent.click(block('API 서버'))
+    commitPanelField('개수', '32')
+    act(() => frames.advance(50))
+
+    expect(piled('API 서버')).toBeGreaterThan(0)
+    expect(piled('API 서버')).toBeLessThan(before)
+    expect(elapsed()).toHaveTextContent('0:10')
+  })
+
+  it('AC-18 개수 슬라이더를 움직이면 움직이는 동안 블록의 값이 따라 바뀐다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    fireEvent.click(block('API 서버'))
+    const countSlider = within(panel()).getByRole('slider', { name: '개수' })
+
+    fireEvent.change(countSlider, { target: { value: '8' } })
+    act(() => frames.advance(50))
+    expect(block('API 서버')).toHaveAccessibleName('API 서버, 괜찮음, 사용률 53%, 고름')
+
+    fireEvent.change(countSlider, { target: { value: '32' } })
+    act(() => frames.advance(50))
+    expect(block('API 서버')).toHaveAccessibleName('API 서버, 괜찮음, 사용률 13%, 고름')
+  })
+
+  it('AC-18 캐시의 적중률 슬라이더를 움직이면 DB 로 가는 양이 따라 바뀐다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    expect(block('DB')).toHaveAccessibleName('DB, 괜찮음, 사용률 38%')
+    fireEvent.click(block('캐시'))
+
+    // 적중률 70% → 85%: 놓친 것이 30% → 15%
+    fireEvent.change(within(panel()).getByRole('slider', { name: '적중률' }), { target: { value: '85' } })
+    runFor(frames, 0.2, 1)
+
+    expect(block('DB')).toHaveAccessibleName('DB, 괜찮음, 사용률 19%')
+  })
+
+  it('AC-20 제품을 바꿔도 연결과 자리는 그대로다', () => {
+    renderApp()
+    const before = placed('API 서버')
+    fireEvent.click(block('API 서버'))
+
+    fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: 'lambda' } })
+
+    expect(placed('API 서버')).toEqual(before)
+    expect(connection('호출: ALB에서 API 서버까지')).toBeInTheDocument()
+    expect(connection('호출: API 서버에서 캐시까지')).toBeInTheDocument()
+    expect(panelField('개수')).toHaveValue('1000')
+  })
+
+  it('칸에서 Esc 를 누르면 친 값만 버리고 고른 것은 그대로다. 칸 밖의 Esc 는 고른 것을 푼다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    fireEvent.change(panelField('동시 처리 수'), { target: { value: '99' } })
+
+    fireEvent.keyDown(panelField('동시 처리 수'), { key: 'Escape' })
+
+    expect(panelField('동시 처리 수')).toHaveValue('8')
+    expect(selectedNames()).toEqual(['DB, 괜찮음, 사용률 0%, 고름'])
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(selectedNames()).toEqual([])
+  })
+})
+

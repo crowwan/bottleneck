@@ -14,11 +14,16 @@ describe('SPEC-003 설정값 하나의 검사', () => {
     expect(checkValue('hitRate', 1.2)).toEqual({ ok: false, range: { min: 0, max: 1, integer: false } })
     expect(checkValue('autoscale.targetUtilization', -0.1)).toEqual({ ok: false, range: { min: 0, max: 1, integer: false } })
     expect(checkValue('timeout', 0.05)).toEqual({ ok: false, range: { min: 0.1, max: 60, integer: false } })
-    expect(checkValue('count', -1)).toEqual({ ok: false, range: { min: 0, max: Number.POSITIVE_INFINITY, integer: false } })
+    expect(checkValue('workTime', -1)).toEqual({ ok: false, range: { min: 0, max: Number.POSITIVE_INFINITY, integer: false } })
   })
 
-  it('AC-17 재시도는 정수만 받는다', () => {
+  it('AC-17 재시도와 개수를 세는 값(개수·동시 처리 수·자동 확장 최소·최대)은 정수만 받는다', () => {
     expect(checkValue('retries', 2.5)).toEqual({ ok: false, range: { min: 0, max: 5, integer: true } })
+    const countRange = { min: 0, max: Number.POSITIVE_INFINITY, integer: true }
+    for (const field of ['count', 'concurrency', 'autoscale.min', 'autoscale.max'] as const) {
+      expect(checkValue(field, 2.5)).toEqual({ ok: false, range: countRange })
+      expect(checkValue(field, 3)).toEqual({ ok: true })
+    }
   })
 
   it('AC-17 숫자가 아닌 값(NaN·무한대)은 받지 않는다', () => {

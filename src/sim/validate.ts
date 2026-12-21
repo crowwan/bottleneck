@@ -36,21 +36,22 @@ export type Range = { readonly min: number; readonly max: number; readonly integ
 
 const RATIO: Range = { min: 0, max: 1, integer: false }
 const NON_NEGATIVE: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: false }
+const COUNT: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: true } // 개수를 세는 값
 const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
 
-// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
+// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
 const RANGE_OF_FIELD = {
   requestsPerSecond: NON_NEGATIVE,
   limit: NON_NEGATIVE,
-  count: NON_NEGATIVE,
-  concurrency: NON_NEGATIVE,
+  count: COUNT,
+  concurrency: COUNT,
   workTime: NON_NEGATIVE,
   maxWait: NON_NEGATIVE,
   hitRate: RATIO,
   limitPerMinute: NON_NEGATIVE,
-  'autoscale.min': NON_NEGATIVE,
-  'autoscale.max': NON_NEGATIVE,
+  'autoscale.min': COUNT,
+  'autoscale.max': COUNT,
   'autoscale.targetUtilization': RATIO,
   'autoscale.interval': NON_NEGATIVE,
   'autoscale.startupTime': NON_NEGATIVE,

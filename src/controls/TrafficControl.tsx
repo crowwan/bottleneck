@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { formatCount } from '../display/format'
 import { Slider } from './Slider'
 import { arrowStep, parseTraffic } from './traffic'
+import { useDraft } from './useDraft'
 import './Controls.css'
 
 type TrafficControlProps = {
@@ -17,27 +18,24 @@ type TrafficControlProps = {
 export function TrafficControl({ name, value, initialMax, onChange }: TrafficControlProps) {
   // 숫자 칸에 더 큰 값을 넣으면 끝이 늘고, 슬라이더를 내려도 줄지 않는다(끄는 중에 끝이 움직이지 않게)
   const [max, setMax] = useState(initialMax)
-  // 치는 중의 글자. null 이면 지금 값을 보인다
-  const [draft, setDraft] = useState<string | null>(null)
   const sliderEnd = Math.max(max, value)
-
-  function commit(): void {
-    if (draft === null) return
-    setDraft(null)
-    const next = parseTraffic(draft)
-    if (next === null || next === value) return
+  // 숫자 칸의 초안(Enter·떠날 때 반영, 비운 채면 앞 값으로). 숫자가 아닌 글자는 칸에 들어가지 않아 알릴 것이 없다
+  const field = useDraft(String(value), (text) => {
+    const next = parseTraffic(text)
+    if (next === null) return { ok: false, alert: null }
     setMax((current) => Math.max(current, next))
     onChange(next)
-  }
+    return { ok: true }
+  })
 
   function onType(event: ChangeEvent<HTMLInputElement>): void {
     const text = event.target.value
-    if (text === '' || /^\d+$/.test(text)) setDraft(text)
+    if (text === '' || /^\d+$/.test(text)) field.onTextChange(text)
   }
 
   function onKey(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Enter') commit()
-    if (event.key === 'Escape') setDraft(null)
+    if (event.key === 'Enter') field.onCommit()
+    if (event.key === 'Escape') field.onCancel?.()
   }
 
   // 눈금이 1 이라 화살표의 표준 동작은 1 씩이다. 화살표만 가로채 10 씩 움직인다
@@ -67,10 +65,10 @@ export function TrafficControl({ name, value, initialMax, onChange }: TrafficCon
           inputMode="numeric"
           className="traffic-input"
           aria-label={`${name} 초당 요청 수`}
-          value={draft ?? String(value)}
+          value={field.text}
           onChange={onType}
           onKeyDown={onKey}
-          onBlur={commit}
+          onBlur={field.onLeave}
         />
       </label>
     </div>
