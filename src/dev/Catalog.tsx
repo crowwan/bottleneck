@@ -1,15 +1,24 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
-import { ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
+import { CanvasEmpty } from '../canvas/CanvasEmpty'
+import { ConnectingLine, ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
 import { DotSample } from '../dots/ConnectionDots'
 import { TimeControls } from '../controls/TimeControls'
 import { TrafficControl } from '../controls/TrafficControl'
 import { blocksOf } from '../display/blocks'
 import { tipOf, withBlockState, type Tip } from '../display/tips'
 import { ElementBlock, type ElementBlockProps } from '../element/ElementBlock'
+import { ConnectPoints } from '../element/ConnectPoints'
+import { ConnectReason } from '../element/ConnectReason'
 import { ElementTip } from '../element/ElementTip'
+import { PlusButton } from '../element/PlusButton'
 import { KindIcon } from '../element/KindIcon'
 import { KIND_LABELS } from '../element/kinds'
-import type { Architecture } from '../sim/architecture'
+import { DragGhost } from '../palette/DragGhost'
+import { KindPicker } from '../palette/KindPicker'
+import { Palette } from '../palette/Palette'
+import { NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField, type FieldText } from '../panel/fields'
+import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
+import type { Architecture, Kind } from '../sim/architecture'
 import { KINDS } from '../sim/architecture'
 import { readResult, type SimState } from '../sim/step'
 import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
@@ -345,6 +354,8 @@ export function Catalog() {
           ))}
         </div>
       </Section>
+
+      <EditSections />
     </main>
   )
 }
@@ -373,5 +384,259 @@ function ControlsSample({ paused = false }: { paused?: boolean }) {
       <TrafficControl name={paused ? '멈춘 견본' : '사용자'} value={traffic} initialMax={2000} onChange={setTraffic} />
       <TimeControls running={running} onRunningChange={setRunning} onReset={() => undefined} speed={speed} onSpeedChange={setSpeed} />
     </div>
+  )
+}
+
+// 놓고 잇기(SPEC-003)의 부품. 모양만 있고 동작(끌기·잇기·고르기·되돌리기)은 앱 화면에 붙일 때 들어간다.
+// 올림·눌림·포커스는 견본에 포인터를 올리거나 누르거나 Tab 으로 옮겨 본다
+function EditSections() {
+  return (
+    <>
+      <Section title="놓기 줄">
+        <p className="catalog-caption">평소(되돌릴 것 없음) · 컴퓨트를 끄는 중(되돌릴 것 있음) · 끄는 동안 포인터를 따라다니는 요소. 종류에 올리면 바닥 면, 누르면 트랙 면</p>
+        <div className="catalog-floor catalog-edit">
+          <div className="catalog-rail">
+            <Palette onPick={() => undefined} canUndo={false} canRedo={false} onUndo={() => undefined} onRedo={() => undefined} />
+          </div>
+          <div className="catalog-rail">
+            <Palette dragging="compute" onPick={() => undefined} canUndo canRedo={false} onUndo={() => undefined} onRedo={() => undefined} />
+          </div>
+          <figure>
+            <DragGhost kind="compute" name="EKS" />
+            <figcaption>끄는 동안의 요소</figcaption>
+          </figure>
+        </div>
+      </Section>
+
+      <Section title="설정 패널">
+        <p className="catalog-caption">고른 것 없음 · 요소(발생원, 컴퓨트 EKS 자동 확장 켬·끔, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
+        <div className="catalog-floor catalog-edit">
+          <PanelFrame>
+            <SettingsPanel />
+          </PanelFrame>
+          <PanelFrame>
+            <SettingsPanel head={<ElementHead kindLabel="발생원" name={fixedText('사용자')} />} onDelete={() => undefined}>
+              <SelectField label="제품" value="user" options={[{ value: 'user', label: '사용자' }]} onChange={() => undefined} />
+              <PanelNote>초당 요청 수는 아래 조작 줄에서 바꿉니다</PanelNote>
+            </SettingsPanel>
+          </PanelFrame>
+          <ComputePanelSample name="API 서버" autoscale />
+          <ComputePanelSample name="작업 처리" autoscale={false} />
+          <PanelFrame>
+            <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={fixedText('주문 함수')} />} onDelete={() => undefined}>
+              <SelectField label="제품" value="lambda" options={COMPUTE_PRODUCTS} onChange={() => undefined} />
+              <SliderSample label="개수" value={10} max={40} />
+              <NumberField label="하나당 동시 처리 수" {...fixedText('1')} />
+              <NumberField label="자기 일 시간" unit="ms" {...fixedText('60')} />
+            </SettingsPanel>
+          </PanelFrame>
+          <PanelFrame>
+            <SettingsPanel head={<ElementHead kindLabel="캐시" name={fixedText('캐시')} />} onDelete={() => undefined}>
+              <SelectField label="제품" value="elasticache" options={[{ value: 'elasticache', label: 'ElastiCache' }]} onChange={() => undefined} />
+              <NumberField label="초당 한도" {...fixedText('20000')} />
+              <NumberField label="자기 일 시간" unit="ms" {...fixedText('1')} />
+              <SliderSample label="적중률" unit="%" value={70} max={100} />
+            </SettingsPanel>
+          </PanelFrame>
+          <PanelFrame>
+            <SettingsPanel head={<ElementHead kindLabel="DB" name={fixedText('DB')} />} onDelete={() => undefined}>
+              <SelectField label="제품" value="rds-small" options={DB_PRODUCTS} onChange={() => undefined} />
+              <NumberField label="동시 처리 수" {...fixedText('8')} />
+              <NumberField label="자기 일 시간" unit="ms" {...fixedText('20')} />
+            </SettingsPanel>
+          </PanelFrame>
+          <PanelFrame>
+            <SettingsPanel head={<ConnectionHead from="ALB" to="API 서버" modeLabel="호출" />} onDelete={() => undefined}>
+              <SliderSample label="비율" unit="%" value={33} max={100} />
+              <ShareNote count={3} share={1 / 3} />
+              <NumberField label="타임아웃" unit="초" {...fixedText('3')} />
+              <NumberField label="재시도" unit="번" {...fixedText('7')} alert="0~5 사이의 정수만 받습니다" />
+            </SettingsPanel>
+          </PanelFrame>
+          <PanelFrame>
+            <SettingsPanel head={<ConnectionHead from="API 서버" to="큐" modeLabel="넣기" />} onDelete={() => undefined}>
+              <SliderSample label="비율" unit="%" value={2} max={100} />
+              <PanelNote>넣기에는 타임아웃·재시도가 없습니다</PanelNote>
+            </SettingsPanel>
+          </PanelFrame>
+          <PanelFrame>
+            <SettingsPanel head={<ConnectionHead from="큐" to="작업 처리" modeLabel="꺼내기" />} onDelete={() => undefined}>
+              <PanelNote>꺼내는 쪽이 자기 처리 한도만큼 가져갑니다</PanelNote>
+            </SettingsPanel>
+          </PanelFrame>
+        </div>
+      </Section>
+
+      <Section title="고른 상태">
+        <p className="catalog-caption">고른 블록은 상태 테두리 바깥에 먹색 링(상태 색은 안쪽에 그대로). Tab 으로 옮기면 파란 포커스 링이 그 바깥에 더 생긴다. 고른 연결 선은 굵은 먹색</p>
+        <div className="catalog-floor">
+          {STATES.map((state) => (
+            <figure key={state}>
+              <ElementBlock
+                kind="loadBalancer"
+                name="로드 밸런서"
+                state={state}
+                usage={STATE_USAGE[state]}
+                badge={STATE_BADGE[state]}
+                primary={`${Math.round(STATE_USAGE[state] * 100)}%`}
+                secondary="초당 1,333"
+                selected
+              />
+              <figcaption>{STATE_CAPTIONS[state]} · 고름</figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="catalog-floor catalog-edges">
+          {CONNECTION_SAMPLES.map(([mode, caption]) => (
+            <figure key={mode}>
+              <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
+                <ConnectionLine path="M4 6H112" mode={mode} selected />
+              </svg>
+              <figcaption>{caption} · 고름</figcaption>
+            </figure>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="잇기">
+        <p className="catalog-caption">붙는 자리: 숨김(평소) · 보임(블록에 올리거나 고름). 점에 포인터를 올리면 커지고 채워진다. 잇는 중의 선, 이을 수 없어 흐려진 블록과 포인터 옆 이유 문장</p>
+        <div className="catalog-floor catalog-edit">
+          <figure>
+            <span className="catalog-block-frame">
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" />
+              <ConnectPoints shown={false} />
+            </span>
+            <figcaption>붙는 자리 숨김</figcaption>
+          </figure>
+          <figure>
+            <span className="catalog-block-frame">
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" />
+              <ConnectPoints shown />
+            </span>
+            <figcaption>붙는 자리 보임</figcaption>
+          </figure>
+          <figure>
+            {/* 견본 그림의 좌표(가로 120). 화면 크기는 CSS 가 정한다 */}
+            <svg className="catalog-edge" viewBox="0 0 120 40" aria-hidden="true">
+              <ConnectingLine path="M4 34L112 6" />
+            </svg>
+            <figcaption>잇는 중의 선</figcaption>
+          </figure>
+          <figure>
+            <span className="catalog-block-frame">
+              <ElementBlock kind="source" name="사용자" primary="초당 500" dimmed />
+            </span>
+            <figcaption>이을 수 없어 흐려진 블록</figcaption>
+          </figure>
+          <div className="catalog-reasons">
+            <ConnectReason text="이 종류로는 이을 수 없습니다" />
+            <ConnectReason text="이미 이어져 있습니다" />
+            <ConnectReason text="되돌아오는 길이 생깁니다" />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="＋와 종류 판">
+        <p className="catalog-caption">고른 블록 오른쪽 아래의 ＋(접힘 · 펼침과 이을 수 있는 종류만 담은 판). 뒤에 이을 종류가 없는 DB·외부 API 에는 ＋가 없다</p>
+        <div className="catalog-floor catalog-edit">
+          <figure>
+            <span className="catalog-block-frame">
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" selected />
+              <PlusButton expanded={false} controls="catalog-picker" onClick={() => undefined} />
+            </span>
+            <figcaption>＋ 접힘</figcaption>
+          </figure>
+          <figure>
+            <span className="catalog-block-frame">
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" selected />
+              <PlusButton expanded controls="catalog-picker" onClick={() => undefined} />
+            </span>
+            <KindPicker id="catalog-picker" kinds={PICKER_KINDS} onPick={() => undefined} />
+            <figcaption>＋ 펼침: 종류 판</figcaption>
+          </figure>
+          <figure>
+            <span className="catalog-block-frame">
+              <ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" secondary="초당 300" selected />
+            </span>
+            <figcaption>DB: ＋ 없음</figcaption>
+          </figure>
+        </div>
+      </Section>
+
+      <Section title="빈 캔버스">
+        <div className="catalog-floor catalog-empty-canvas">
+          <CanvasEmpty />
+        </div>
+      </Section>
+    </>
+  )
+}
+
+// 컴퓨트 뒤에 이을 수 있는 종류(SPEC-001 의 짝 표에서 발생원만 빠진다)
+const PICKER_KINDS: readonly Kind[] = KINDS.filter((kind) => kind !== 'source')
+const COMPUTE_PRODUCTS = [
+  { value: 'eks', label: 'EKS' },
+  { value: 'lambda', label: 'Lambda' },
+] as const
+const DB_PRODUCTS = [
+  { value: 'rds-small', label: 'RDS 작게' },
+  { value: 'rds-medium', label: 'RDS 보통' },
+  { value: 'rds-large', label: 'RDS 크게' },
+] as const
+
+// 패널을 앱의 높이처럼 잘라 보이는 틀. 내용이 길면 패널만 세로로 스크롤한다
+function PanelFrame({ children }: { children: ReactNode }) {
+  return <div className="catalog-panel-frame">{children}</div>
+}
+
+// 견본 칸: 치는 글자만 카탈로그 안에서 바뀐다(Enter·떠날 때 반영은 앱 화면에 붙일 때)
+function fixedText(initial: string): FieldText {
+  return { text: initial, onTextChange: () => undefined, onCommit: () => undefined }
+}
+
+function useSampleText(initial: string): FieldText {
+  const [text, setText] = useState(initial)
+  return { text, onTextChange: setText, onCommit: () => undefined }
+}
+
+// 슬라이더 + 숫자 칸 견본: 슬라이더를 움직이면 숫자 칸도 따라 바뀐다
+function SliderSample({ label, unit, value, max }: { label: string; unit?: string; value: number; max: number }) {
+  const [current, setCurrent] = useState(value)
+  const suffix = unit ?? '개'
+  return (
+    <SliderField
+      label={label}
+      unit={unit}
+      text={String(current)}
+      onTextChange={() => undefined}
+      onCommit={() => undefined}
+      slider={{ value: current, max, valueText: `${current}${suffix}`, onChange: setCurrent }}
+    />
+  )
+}
+
+// 컴퓨트(EKS) 견본: 자동 확장을 켜면 다섯 줄이 더 보인다(켠 패널은 틀보다 길어 패널만 스크롤한다)
+function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: string; autoscale: boolean }) {
+  const [autoscale, setAutoscale] = useState(initialAutoscale)
+  const nameField = useSampleText(name)
+  return (
+    <PanelFrame>
+      <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={nameField} />} onDelete={() => undefined}>
+        <SelectField label="제품" value="eks" options={COMPUTE_PRODUCTS} onChange={() => undefined} />
+        <SliderSample label="개수" value={16} max={64} />
+        <NumberField label="하나당 동시 처리 수" {...fixedText('8')} />
+        <NumberField label="자기 일 시간" unit="ms" {...fixedText('60')} />
+        <SwitchField label="자동 확장" checked={autoscale} onChange={setAutoscale} />
+        {autoscale && (
+          <>
+            <NumberField label="최소" {...fixedText('4')} />
+            <NumberField label="최대" {...fixedText('40')} />
+            <NumberField label="기준 사용률" unit="%" {...fixedText('70')} />
+            <NumberField label="확인 주기" unit="초" {...fixedText('15')} />
+            <NumberField label="뜨는 시간" unit="초" {...fixedText('30')} />
+          </>
+        )}
+      </SettingsPanel>
+    </PanelFrame>
   )
 }

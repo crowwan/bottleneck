@@ -1,5 +1,6 @@
-import { useState, type ChangeEvent, type CSSProperties, type KeyboardEvent } from 'react'
+import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { formatCount } from '../display/format'
+import { Slider } from './Slider'
 import { arrowStep, parseTraffic } from './traffic'
 import './Controls.css'
 
@@ -19,8 +20,6 @@ export function TrafficControl({ name, value, initialMax, onChange }: TrafficCon
   // 치는 중의 글자. null 이면 지금 값을 보인다
   const [draft, setDraft] = useState<string | null>(null)
   const sliderEnd = Math.max(max, value)
-  // 길의 채운 쪽(Controls.css 의 --slider-fill-at). 표준 모양을 끄고 그리므로 채움도 직접 넣는다
-  const fill: CSSProperties & Record<'--slider-fill', number> = { '--slider-fill': sliderEnd > 0 ? value / sliderEnd : 0 }
 
   function commit(): void {
     if (draft === null) return
@@ -52,18 +51,14 @@ export function TrafficControl({ name, value, initialMax, onChange }: TrafficCon
   return (
     <div className="traffic">
       <span className="traffic-name">{name}</span>
-      <input
-        type="range"
+      <Slider
         className="traffic-slider"
-        aria-label={`${name} 트래픽`}
-        aria-valuetext={`초당 ${formatCount(value)}`}
-        min={0}
-        max={sliderEnd}
-        step={1}
+        label={`${name} 트래픽`}
+        valueText={`초당 ${formatCount(value)}`}
         value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        max={sliderEnd}
+        onChange={onChange}
         onKeyDown={onSliderKey}
-        style={fill}
       />
       <label className="traffic-number">
         <span>초당</span>

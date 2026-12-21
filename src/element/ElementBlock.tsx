@@ -30,25 +30,35 @@ interface MeasuredBlockProps {
 
 export type ElementBlockProps = SourceBlockProps | MeasuredBlockProps
 
-// 블록의 자세한 값(올리면 뜨는 정보)이 떠 있을 때 그 id. 블록 값이 아니라 캔버스가 붙인다
-type DescribedBy = { describedBy?: string }
+// 블록 값이 아니라 캔버스가 붙이는 표시
+type BlockMarks = {
+  // 블록의 자세한 값(올리면 뜨는 정보)이 떠 있을 때 그 id
+  describedBy?: string
+  // 고른 블록(SPEC-003): 상태 테두리 바깥에 먹색 링. 이름 끝에 "고름"
+  selected?: boolean
+  // 잇는 동안 이을 수 없어 흐려진 블록(SPEC-003)
+  dimmed?: boolean
+}
 
 // 요소 블록: 종류 그림 + 게이지 + 숫자 둘 + 아래 이름표 + 위 상태 배지.
 // 이름표와 배지는 블록 이름("이름, 상태, 사용률")에 들어 있어 따로 읽히지 않게 숨긴다
-export function ElementBlock(props: ElementBlockProps & DescribedBy) {
+export function ElementBlock(props: ElementBlockProps & BlockMarks) {
   const state = props.kind === 'source' ? 'ok' : props.state
   const label = (props.kind !== 'source' && props.badge) || STATE_LABELS[state]
   const reading = readingOf(props)
+  const picked = props.selected ? ', 고름' : ''
 
   return (
     <div
       role="group"
       tabIndex={0}
-      aria-label={`${props.name}, ${label}, ${reading}`}
+      aria-label={`${props.name}, ${label}, ${reading}${picked}`}
       aria-describedby={props.describedBy}
       className="element-block"
       data-kind={props.kind}
       data-state={state}
+      data-selected={props.selected || undefined}
+      data-dimmed={props.dimmed || undefined}
     >
       <KindIcon kind={props.kind} />
       {props.kind === 'source' ? (

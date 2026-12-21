@@ -131,3 +131,34 @@ describe('요소 블록', () => {
     expect(block).toHaveAttribute('data-kind', 'compute')
   })
 })
+
+describe('SPEC-003 요소 블록의 고른 상태와 흐려진 상태', () => {
+  it.each(['ok', 'warn', 'down', 'follow'] as const)('상태 %s 에서 고르면 상태는 그대로이고 고른 표시가 더해진다', (state) => {
+    render(<ElementBlock kind="compute" name="API 서버" state={state} usage={0.5} primary="50%" selected />)
+    const block = screen.getByRole('group', { name: /^API 서버,/ })
+
+    expect(block).toHaveAttribute('data-state', state)
+    expect(block).toHaveAttribute('data-selected', 'true')
+  })
+
+  it('고른 블록은 이름 끝에 "고름"이 붙고, 고르지 않은 블록에는 없다', () => {
+    const { rerender } = render(<ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" selected />)
+    expect(screen.getByRole('group', { name: 'DB, 아슬아슬, 사용률 82%, 고름' })).toBeInTheDocument()
+
+    rerender(<ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" />)
+    const block = screen.getByRole('group', { name: 'DB, 아슬아슬, 사용률 82%' })
+    expect(block).not.toHaveAttribute('data-selected')
+  })
+
+  it('발생원도 고를 수 있다', () => {
+    render(<ElementBlock kind="source" name="사용자" primary="초당 500" selected />)
+
+    expect(screen.getByRole('group', { name: '사용자, 괜찮음, 초당 500, 고름' })).toHaveAttribute('data-selected', 'true')
+  })
+
+  it('이을 수 없어 흐려진 블록은 흐려진 표시를 단다(잇는 동안만, 이름은 그대로)', () => {
+    render(<ElementBlock kind="queue" name="큐" state="ok" usage={0} primary="쌓임 0" dimmed />)
+
+    expect(screen.getByRole('group', { name: '큐, 괜찮음, 쌓임 0' })).toHaveAttribute('data-dimmed', 'true')
+  })
+})

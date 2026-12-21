@@ -1,0 +1,54 @@
+/* 붙는 자리: 흰 속, 먹색 테두리의 작은 점. 블록 테두리 위에 가운데를 맞춘다 */
+.connect-point {
+  position: absolute;
+  z-index: 1;
+  width: var(--connect-point);
+  height: var(--connect-point);
+  border: var(--edge-w) solid var(--color-selected);
+  border-radius: var(--radius-full);
+  background: var(--color-block);
+  transform: translate(-50%, -50%);
+  cursor: crosshair;
+}
+
+/* 누르는 곳은 손가락 하나(--touch-min). 보이는 점보다 넓게 */
+.connect-point::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  transform: translate(-50%, -50%);
+}
+
+.connect-point[data-shown='false'] {
+  visibility: hidden;
+}
+
+/* 올림: 커지고 먹으로 채운다 */
+.connect-point:hover {
+  width: var(--connect-point-hot);
+  height: var(--connect-point-hot);
+  background: var(--color-selected);
+}
+
+.connect-point[data-side='top'] {
+  top: 0;
+  left: calc(50% - var(--edge-port-shift));
+}
+
+.connect-point[data-side='right'] {
+  top: 50%;
+  left: 100%;
+}
+
+.connect-point[data-side='bottom'] {
+  top: 100%;
+  left: calc(50% - var(--edge-port-shift));
+}
+
+.connect-point[data-side='left'] {
+  top: 50%;
+  left: 0;
+}

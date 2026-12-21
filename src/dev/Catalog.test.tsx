@@ -7,7 +7,9 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
 
     expect(screen.getByRole('heading', { level: 1, name: '디자인 카탈로그' })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+    // 묶음 제목만 센다. 설정 패널 견본(aside) 안의 연결 제목은 앱에서처럼 h2 다
+    const titles = screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('aside') === null)
+    expect(titles.map((heading) => heading.textContent)).toEqual([
       '색',
       '글자',
       '종류 그림',
@@ -18,6 +20,12 @@ describe('디자인 카탈로그', () => {
       '위 줄과 조작 줄',
       '연결 선',
       '흐르는 점',
+      '놓기 줄',
+      '설정 패널',
+      '고른 상태',
+      '잇기',
+      '＋와 종류 판',
+      '빈 캔버스',
     ])
   })
 
@@ -145,5 +153,102 @@ describe('디자인 카탈로그', () => {
       ['ring', 'true'],
     ])
     for (const group of samples) expect(group.querySelectorAll('circle').length).toBeGreaterThan(0)
+  })
+
+  it('SPEC-003 놓기 줄: 평소(되돌릴 것 없음)와 끄는 중(컴퓨트, 되돌릴 것 있음), 끄는 동안의 요소 모양을 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '놓기 줄' })
+    const rails = within(section).getAllByRole('group', { name: '요소 놓기' })
+
+    expect(rails).toHaveLength(2)
+    for (const rail of rails) expect(within(rail).getAllByRole('button')).toHaveLength(7)
+    expect(within(rails[1]).getByRole('button', { name: '컴퓨트' })).toHaveAttribute('data-dragging', 'true')
+    expect(within(section).getAllByRole('button', { name: '되돌리기' }).map((button) => button.hasAttribute('disabled'))).toEqual([true, false])
+    expect(within(section).getAllByRole('button', { name: '다시 하기' }).map((button) => button.hasAttribute('disabled'))).toEqual([true, true])
+    expect(within(section).getByText('EKS')).toBeInTheDocument()
+  })
+
+  it('SPEC-003 설정 패널: 빈 패널, 종류마다의 요소 패널, 방식마다의 연결 패널, 범위 알림을 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '설정 패널' })
+    const panels = within(section).getAllByRole('complementary', { name: '설정' })
+
+    expect(panels[0]).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    expect(within(section).getAllByRole('textbox', { name: '이름' }).map((field) => (field instanceof HTMLInputElement ? field.value : ''))).toEqual([
+      '사용자',
+      'API 서버',
+      '작업 처리',
+      '주문 함수',
+      '캐시',
+      'DB',
+    ])
+    expect(within(section).getByText('초당 요청 수는 아래 조작 줄에서 바꿉니다')).toBeInTheDocument()
+    expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true, false])
+    expect(within(section).getAllByRole('slider', { name: '개수' })).toHaveLength(3)
+    expect(within(section).getByRole('slider', { name: '적중률' })).toBeInTheDocument()
+    expect(within(section).getAllByRole('slider', { name: '비율' })).toHaveLength(2)
+    expect(within(section).getByRole('textbox', { name: '재시도' })).toHaveAttribute('aria-invalid', 'true')
+    expect(within(section).getByText('0~5 사이의 정수만 받습니다')).toBeInTheDocument()
+    for (const heading of ['ALB에서 API 서버까지', 'API 서버에서 큐까지', '큐에서 작업 처리까지']) {
+      expect(within(section).getByRole('heading', { name: heading })).toBeInTheDocument()
+    }
+    expect(within(section).getByText(/나가는 호출 3개 가운데 이 연결의 몫/)).toBeInTheDocument()
+    expect(within(section).getByText('넣기에는 타임아웃·재시도가 없습니다')).toBeInTheDocument()
+    expect(within(section).getByText('꺼내는 쪽이 자기 처리 한도만큼 가져갑니다')).toBeInTheDocument()
+  })
+
+  it('SPEC-003 고른 상태: 네 상태의 블록에 고른 표시가 붙고, 고른 연결 선은 방식마다 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '고른 상태' })
+    const blocks = within(section).getAllByRole('group', { name: /, 고름$/ })
+
+    expect(blocks.map((block) => block.dataset.state)).toEqual(['ok', 'warn', 'down', 'follow'])
+    // 선은 역할·글자가 없는 그림이라 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+    const lines = within(section).getAllByTestId('connection')
+    expect(lines.map((line) => [line.dataset.mode, line.dataset.selected])).toEqual([
+      ['call', 'true'],
+      ['enqueue', 'true'],
+    ])
+  })
+
+  it('SPEC-003 잇기: 붙는 자리(숨김·보임), 잇는 중의 선, 흐려진 블록과 이유 문장 셋을 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '잇기' })
+
+    // 붙는 자리·잇는 중의 선은 글자·역할이 없는 그림이라 식별자로 센다(PLAYBOOK "요소 찾기"의 예외)
+    expect(within(section).getAllByTestId('connect-point').map((point) => point.dataset.shown)).toEqual([
+      'false',
+      'false',
+      'false',
+      'false',
+      'true',
+      'true',
+      'true',
+      'true',
+    ])
+    expect(within(section).getByTestId('connecting-line')).toBeInTheDocument()
+    expect(within(section).getAllByRole('group').filter((block) => block.dataset.dimmed === 'true')).toHaveLength(1)
+    expect(within(section).getAllByRole('status').map((reason) => reason.textContent)).toEqual([
+      '이 종류로는 이을 수 없습니다',
+      '이미 이어져 있습니다',
+      '되돌아오는 길이 생깁니다',
+    ])
+  })
+
+  it('SPEC-003 ＋와 종류 판: 접힌 ＋, 펼친 ＋와 이을 수 있는 종류만 담은 판, ＋가 없는 DB 를 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '＋와 종류 판' })
+    const pluses = within(section).getAllByRole('button', { name: '이어 놓기' })
+
+    expect(pluses.map((plus) => plus.getAttribute('aria-expanded'))).toEqual(['false', 'true'])
+    const picker = within(section).getByRole('group', { name: '이어 놓을 종류' })
+    expect(within(picker).getAllByRole('button').map((button) => button.textContent)).toEqual(['로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API'])
+    expect(within(section).getByRole('group', { name: /^DB, .*고름$/ })).toBeInTheDocument()
+  })
+
+  it('SPEC-003 AC-29 빈 캔버스의 안내 한 줄을 보인다', () => {
+    render(<Catalog />)
+
+    expect(within(screen.getByRole('region', { name: '빈 캔버스' })).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
   })
 })

@@ -162,3 +162,41 @@
 .catalog-controls .summary {
   margin-left: 0;
 }
+
+/* 놓고 잇기(SPEC-003) 견본: 놓기 줄·패널은 앱처럼 높이를 잘라 보인다 */
+.catalog-edit {
+  align-items: flex-start;
+  padding-bottom: calc(var(--space-gutter) * 3);
+}
+
+/* 놓기 줄: 앱의 줄처럼 위아래로 긴 틀 */
+.catalog-rail {
+  height: calc(var(--block-h) * 6.5);
+}
+
+/* 설정 패널: 앱의 패널 높이를 흉내 낸 틀. 자동 확장을 켠 컴퓨트는 이보다 길어 패널 안에서 스크롤한다 */
+.catalog-panel-frame {
+  height: calc(var(--block-h) * 6.5);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* 붙는 자리·＋ 가 블록 둘레에 자리를 잡는 상자 */
+.catalog-block-frame {
+  position: relative;
+  display: block;
+}
+
+.catalog-reasons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-stack);
+}
+
+/* 빈 캔버스: 앱 캔버스처럼 넓은 바닥 가운데에 안내 */
+.catalog-empty-canvas {
+  position: relative;
+  min-height: calc(var(--block-h) * 2);
+}
