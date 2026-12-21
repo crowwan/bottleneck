@@ -10,3 +10,14 @@
   top: calc(100% + var(--select-ring-offset) + var(--plus-size) / 2 + var(--space-stack-tight));
   left: calc(100% + var(--select-ring-offset) - var(--plus-size) / 2);
 }
+
+/* 캔버스 끝을 넘으면 넘치는 축만 뒤집는다(PlusMenu 가 재서 정함): 가로는 오른쪽 끝을 ＋ 의 오른쪽 끝에, 세로는 ＋ 위로 같은 틈만큼 */
+.plus-picker[data-flip-x='true'] {
+  left: auto;
+  right: calc(-1 * (var(--select-ring-offset) + var(--plus-size) / 2));
+}
+
+.plus-picker[data-flip-y='true'] {
+  top: auto;
+  bottom: calc(var(--plus-size) / 2 + var(--space-stack-tight) - var(--select-ring-offset));
+}

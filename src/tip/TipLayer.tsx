@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { ElementTip } from '../element/ElementTip'
+import { lengthOf } from '../styles/lengthOf'
 import { placeTip, type TipSpacing } from './placeTip'
 import type { TipController } from './tipController'
 import type { TipStore } from './tipStore'
@@ -33,6 +34,12 @@ export function TipLayer({ tips, store, id }: TipLayerProps) {
     }
   }, [tips])
 
+  // 떠 있던 요소가 아키텍처에서 사라지면(지우기·되돌리기) 대상을 놓는다. 남겨 두면 그 요소가 되살아날 때
+  // 포인터·포커스가 없는데도 옛 자리에 다시 뜬다(#64, 나타나는 동안 반투명해 옆 블록의 숫자와 겹쳐 보였다)
+  useEffect(() => {
+    if (target !== null && tip === null) tips.clear()
+  }, [target, tip, tips])
+
   // 그릴 때마다(내용이 바뀌면 크기도 바뀐다) 그리고 자리가 바뀔 때마다 놓는다
   useLayoutEffect(() => {
     const element = layer.current
@@ -56,9 +63,4 @@ export function TipLayer({ tips, store, id }: TipLayerProps) {
       <ElementTip id={id} {...tip} />
     </div>
   )
-}
-
-// 토큰(px)의 값. 읽지 못하면(CSS 가 없는 테스트 환경) 0
-function lengthOf(style: CSSStyleDeclaration, name: string): number {
-  return Number.parseFloat(style.getPropertyValue(name)) || 0
 }

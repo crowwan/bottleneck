@@ -570,7 +570,10 @@ function EditSections() {
 
       <Section title="빈 캔버스">
         <div className="catalog-floor catalog-empty-canvas">
-          <CanvasEmpty />
+          <CanvasEmpty editable />
+        </div>
+        <div className="catalog-floor catalog-empty-canvas">
+          <CanvasEmpty editable={false} />
         </div>
       </Section>
     </>

@@ -197,8 +197,42 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     await page.mouse.up()
   })
 
+  test('AC-13 캔버스 오른쪽·아래 끝 가까이에서는 판이 넘치는 축만 뒤집혀 캔버스 안에 다 보이고 종류를 누를 수 있다(#64)', async ({
+    page,
+  }) => {
+    // 작업 처리의 오른쪽 아래가 캔버스 오른쪽 아래에서 40px 안쪽에 오게 빈 바닥을 끌어 캔버스를 민다
+    const canvas = await boxOf(canvasOf(page))
+    const worker = await boxOf(blockNamed(page, '작업 처리'))
+    const by = { x: canvas.x + canvas.width - 40 - (worker.x + worker.width), y: canvas.y + canvas.height - 40 - (worker.y + worker.height) }
+    await page.mouse.move(canvas.x + 24, canvas.y + 24)
+    await page.mouse.down()
+    await page.mouse.move(canvas.x + 24 + by.x, canvas.y + 24 + by.y, { steps: 10 })
+    await page.mouse.up()
+    // 끌기는 정수 픽셀로 옮겨져 1px 안쪽에서 어긋날 수 있다
+    await expect.poll(async () => Math.abs((await boxOf(blockNamed(page, '작업 처리'))).x - (worker.x + by.x))).toBeLessThan(2)
+    await blockNamed(page, '작업 처리').click()
+
+    await plusOf(page).click()
+
+    const picker = await boxOf(pickerOf(page))
+    const plus = await boxOf(plusOf(page))
+    expect(picker.x).toBeGreaterThanOrEqual(canvas.x)
+    expect(picker.y).toBeGreaterThanOrEqual(canvas.y)
+    expect(picker.x + picker.width).toBeLessThanOrEqual(canvas.x + canvas.width)
+    expect(picker.y + picker.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+    // 가로는 오른쪽 끝을 ＋ 의 오른쪽 끝에, 세로는 ＋ 위로
+    expect(picker.x + picker.width).toBeCloseTo(plus.x + plus.width, 0)
+    expect(picker.y + picker.height).toBeLessThan(plus.y)
+    await pickerOf(page).getByRole('button', { name: '컴퓨트' }).click()
+    await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
+  })
+
   test('＋ 와 판은 캔버스 확대를 따라간다', async ({ page }) => {
-    await blockNamed(page, 'API 서버').click()
+    await blockNamed(page, '사용자').click()
+    const before = await zoomOf(page)
+    await plusOf(page).click()
+    const kindBefore = await boxOf(pickerOf(page).getByRole('button').first())
+    await page.keyboard.press('Escape')
     const floor = await boxOf(canvasOf(page))
     await page.mouse.move(floor.x + 40, floor.y + 40)
     await page.mouse.wheel(0, -400)
@@ -208,9 +242,9 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     expect((await boxOf(plusOf(page))).width).toBeCloseTo(PLUS_SIZE * zoom, 0)
     await plusOf(page).click()
     const kind = await boxOf(pickerOf(page).getByRole('button').first())
-    const block = await boxOf(blockNamed(page, 'API 서버'))
-    // 판은 블록 아래(＋ 아래)에 붙어 있다
-    expect(kind.y).toBeGreaterThan(block.y + block.height)
+    // 판의 종류 단추도 같은 배율로 커지고, 판은 ＋ 에 붙어 있다(왼쪽 끝이 ＋ 의 왼쪽 끝. 아래 끝에 걸리면 ＋ 위로 뒤집힌다)
+    expect(kind.width).toBeCloseTo((kindBefore.width * zoom) / before, 0)
+    expect((await boxOf(pickerOf(page))).x).toBeCloseTo((await boxOf(plusOf(page))).x, 0)
   })
 
   test('＋ 와 판 위에서는 올리면 뜨는 정보가 뜨지 않는다', async ({ page }) => {

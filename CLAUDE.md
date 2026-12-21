@@ -32,7 +32,7 @@
   - #27: 흐르는 점(`src/dots`). 연결 위에 한꺼번에 √양÷6 개(하나 이상, 연결마다 12개까지), 호출은 채운 점·넣기/꺼내기는 빈 고리, 무너진 요소로 가는 점은 빨갛고 크다(`--dot-r-hot`). 늘 `--dot-travel` 동안 지나고(빠르기와 상관없음) 화살촉 앞 `--dot-stop` 에서 사라진다. 고리가 걸음을 알린 뒤 0.1초 안의 프레임만 움직여 멈춤·탭 가림에서 서고 따라잡지 않는다. 동작 줄이기면 그리지 않는다. 그리는 방법은 SVG(ADR 002, 요소 30개·점 319개 측정)
   - #28: 올리면 뜨는 정보(`src/tip`, `src/display/tips.ts`). 포인터 오른쪽 아래(`--tip-gap`), 키보드 포커스면 블록 옆, 터치는 누르기. 화면 끝(`--tip-edge`)을 넘는 축만 뒤집는다. 하나만 뜨고 Esc 로 닫히며(그 요소에 머무는 동안 다시 안 뜸) 떠 있는 동안 블록이 `aria-describedby` 로 가리킨다. 종류마다 스펙 "값 목록"의 줄, 따라 무너졌으면 마지막 줄 "원인". React Flow 확대 밖 화면 좌표에 그리고, 포인터가 움직이면 `transform` 만 바꾼다. 블록은 `pointer-events: auto`(React Flow 가 끈 것을 되살림, 밀기·확대는 그대로)
   - #29: 좁은 화면과 마무리. 처음 자리는 전체를 맞추되, 그러면 블록의 큰 숫자가 11px 아래가 되는 좁은 화면(폭 390)은 0.88배에서 발생원부터(`src/canvas/viewport.ts`, React Flow 의 `fitView` 대신 요소를 잰 뒤 한 번 놓는다). 슬라이더 눈금 1·화살표만 10, 슬라이더를 직접 그려 포커스 링은 손잡이에만, 캔버스가 움직이면 포인터로 뜬 정보도 닫힘, 오류율 표기를 `src/display/format.ts` 로. 16배 숫자·뜬 정보 자리·`nodes` 다시 만들기는 재 보고 그대로 둠(스펙 기술 메모)
-- 진행 중인 스펙: SPEC-003 놓고 잇기 (`docs/specs/SPEC-003-edit.md`, 승인 2026-12-21, 상위 이슈 #54, 하위 #55~#64·#73). 화면 틀은 시안(`docs/sian/edit-v1.html`, https://claude.ai/artifact/Srqyjzaf6wVypnHigCLiX1)에서 옆 패널·놓으면서 잇는 ＋·되돌리기로 고름
+- 끝난 스펙: SPEC-003 놓고 잇기 (`docs/specs/SPEC-003-edit.md`, done 2026-12-21, 상위 이슈 #54, 하위 #55~#64·#73). 수동 QA(AC-32 끄는 동안의 프레임, AC-33 지우고 다시 놓아 잇기 1분, 태블릿 터치·VoiceOver·Safari/Firefox 슬라이더)는 `docs/qa-checklist.md`. 화면 틀은 시안(`docs/sian/edit-v1.html`, https://claude.ai/artifact/Srqyjzaf6wVypnHigCLiX1)에서 옆 패널·놓으면서 잇는 ＋·되돌리기로 고름
   - 순서: #55 부품(design.md·카탈로그) · #56 고치는 명령과 되돌리기 기록(`src/edit`, 순수 함수) → #57 화면 틀과 고르기·옮기기 → #58 놓기 줄에서 놓기, #59 끌어 잇기 → #60 ＋, #61 설정 패널(요소) → #62 설정 패널(연결)·지우기 → #63 되돌리기 단축키·단추 → #64 마무리. #73(놓기 다듬기: 겹치지 않게 놓기, 이어지지 않은 발생원은 요약에서 빼기)은 #58 캡처에서 나와 더함
   - #55: 놓고 잇기 부품(모양만, 카탈로그): 놓기 줄·종류 단추·끄는 동안의 요소·＋의 종류 판(`src/palette`), 설정 패널의 틀과 줄(`src/panel`, 칸의 초안·알림 문장은 받는 쪽이 정한다), 요소 블록 `selected`·`dimmed`, 연결 선 `selected`·잇는 중의 선, 붙는 자리·＋·이을 수 없는 이유(`src/element`), 빈 캔버스. 트래픽 슬라이더 모양을 `src/controls/Slider` 로 꺼내 같이 쓴다
   - #56: 고치는 명령과 되돌리기 기록(`src/edit`, 순수 함수). 명령 열 개(`EditCommand`)는 `(아키텍처, 명령, nextId) → 새 값 | 이유 코드`, 이을 수 있는지·범위는 `validateArchitecture` 를 그대로 써서 바꾼 요소·연결의 첫 문제를 이유로. 편집 상태 `Editor` = 되돌리기 기록(아키텍처 값 목록, 50 단계, 묶음 editInBatch/endBatch, 같은 값이면 단계 없음) + 줄지 않는 id 세는 값(요소 e<n>·연결 c<n>). 트래픽도 `setSettings`(발생원). 범위는 `validate.ts` 의 값 이름 표(`rangeOf`)
@@ -43,6 +43,7 @@
   - #60: 놓으면서 잇는 ＋. 고른 블록 오른쪽 아래(링 모서리)에 ＋(`src/canvas/PlusMenu` — ＋·종류 판·펼침·Esc·밖 누르기), 종류는 `EditActions.connectableKinds`(고른 블록 하나만, 고를 때 한 번), 고르면 `EditActions.addConnected` → `addConnected` 명령(한 단계) → 새 요소를 고른다. DB·외부 API·잇는 중에는 없음. ＋·판 안의 포인터·포커스·키는 블록의 것(뜬 정보·고르기·옮기기)이 아니다(`ElementNode` 의 `inPlusMenu`). 판의 Esc 는 판만 닫고 포커스를 ＋ 로, 판 안은 화살표(`KindPicker`)·Enter, 키보드로 고르면 새 블록에 포커스(`focusRequest.ts`). 새 요소가 화면 밖이어도 캔버스를 밀지 않는다
   - #62: 설정 패널(연결)과 지우기. 연결을 고르면 방식마다의 줄(`src/panel/connectionLines.ts` — 호출 비율·타임아웃·재시도, 넣기 비율+설명, 꺼내기 설명), 로드 밸런서에서 나가는 호출은 지금 몫(`rules.ts` 의 `outgoingRatios`). 숫자 줄은 `NumberLineField` 하나를 요소·연결 패널이 같이 쓴다. 지우기는 패널의 "지우기"·Delete·Backspace(App 의 document 키 처리기, 칸이면 `src/controls/typingTarget.ts` 가 막음, React Flow 지우기는 끈 채 명령으로). 지운 뒤 고른 것을 풀고 포커스는 캔버스(`tabIndex` -1, 링 없음)로. 지운 id 로 블록이 한 번 더 그려지는 것은 #63 이 구조로 풀었다(`flushSync` 순서는 걷어 냄)
   - #63: 되돌리기·다시 하기. 놓기 줄의 단추 둘(`canUndo`·`canRedo`)과 App 의 document 키 처리기의 ⌘Z·⇧⌘Z·Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y(`src/controls/historyKeys.ts` — 키 판정 `historyKeyOf`, 포인터를 누른 손동작 중인지 `watchPointerHeld`). 글자 칸·숫자 칸이면 칸의 것(`typingTarget.ts` 의 `isTextField`, 고르는 칸은 앱이 받음), 손동작 중·되돌릴 것이 없으면 받지 않음(`preventDefault` 는 처리할 때만), 좁은 화면은 없음. 묶음은 그 손동작의 것: `edit`(한 단계)·`undo`·`redo` 는 열린 묶음을 먼저 닫고, 끄는 동안은 `editInBatch`(`moves.ts`·`panelActions.slide`). 트래픽도 패널과 같은 길(숫자 칸 `edit`, 슬라이더 `slide`·`settle`, 끌어 넣은 값은 10 단위 `traffic.ts` 의 `draggedTraffic`). 고른 것이 아키텍처에서 없어지면 App 이 그릴 때 푼다(되살아난 것은 고르지 않음). 사라진 요소의 모양은 `blockStore.get` 이 `null` → `ElementNode` 가 아무것도 그리지 않음(지우기·되돌리기 모두, 길마다 순서를 맞추지 않는다). 슬라이더를 밖에서 놓아도 chromium 은 pointerup 을 슬라이더에 보내 묶음이 닫힌다(`e2e/undo.spec.ts`)
+  - #64: 마무리 확인. 전체 흐름(`e2e/flow.spec.ts` — 설정으로 큐에 쌓고, 멈춘 채 큐를 지우고 새로 놓아 물려받지 않는지, 지운 뒤 남은 블록의 보이는 글자, 붙는 자리·＋ 로 다시 잇고 설정을 바꾸는 동안 지난 시간이 오르고 새 요소로 점·게이지)과 키보드(`e2e/keyboard.spec.ts` — 놓기→고르기→옮기기→＋ 잇기→설정→지우기→되돌리기, 놓기 줄·요소/연결 패널·＋ 의 이름과 포커스 링을 찍은 그림의 링 색으로). 고친 것: 이을 수 없는 이유(`ConnectingOverlay`, `placeTip` 을 캔버스 크기로)와 ＋ 의 종류 판(`src/canvas/pickerFlip.ts`, 펼칠 때 한 번 재서 `data-flip-x`·`data-flip-y`)이 캔버스 끝에서 넘치는 축만 뒤집힘, 지운 요소에 떠 있던 뜬 정보가 되살아날 때 다시 뜨지 않게(`TipLayer` 가 대상의 값이 없으면 놓음 — #62·#63 캡처의 "옛 숫자"는 반투명하게 나타나던 이 뜬 정보로 보임), 좁은 화면의 빈 캔버스 문장, 길이 토큰 읽기를 `src/styles/lengthOf.ts` 하나로. 요소 30개에서 끄는 동안 프레임 16.7ms(메인 스레드 4.3~5.2ms, 스펙 기술 메모). 새 요소가 화면 밖에 놓이는 정도는 스펙 열린 질문에(규칙은 그대로)
   - #73: 놓기·＋ 의 비키기는 겹침 기준(`src/edit/footprint.ts` 의 `overlaps` — 블록 116×96 + 이름표 24 + 둘레 틈 20, 왼쪽 위끼리 가로 156·세로 160 미만이면 겹침, 옮기기는 막지 않음). 블록 크기 값은 `tokens.test.ts` 가 `--block-w`·`--block-h` 와 묶는다. 위 줄 요약은 나가는 연결이 없는 발생원을 평균에서 뺀다
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
@@ -63,7 +64,7 @@
   - `src/sim/`·`src/edit/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`
 
 ## 실행
 
@@ -96,6 +97,7 @@ src/
   styles/
     tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
     tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
+    lengthOf.ts   길이 토큰(px)을 계산된 스타일에서 읽기. 자리를 JS 가 구하는 곳(놓기·뜬 정보·잇는 중의 이유·＋ 의 종류 판)이 같이 쓴다
   loop/           계산 고리. 계산(src/sim)을 프레임마다 돌리고 결과를 알린다
     simLoop.ts    고리: 고정 걸음·남는 시간 넘기기·걸음 상한(12)·탭 가림·빠르기·멈춤·처음부터·아키텍처 바꾸기. 프레임·탭 가림은 넣어 준다
     useSimLoop.ts React 연결(브라우저 프레임·탭 가림, 고리 만들기, 결과에서 고른 값 구독 useSimValue)
@@ -149,10 +151,11 @@ src/
     placement.ts  놓을 자리(CanvasPlacement: 보이는 곳의 가운데·포인터 자리 → 블록 왼쪽 위, 캔버스 밖이면 null). 순수 함수와 타입, 지운 뒤 포커스(focus)
     useConnecting.ts  끌어 잇기의 React Flow 처리기(onConnectStart·End·onConnect·isValidConnection)와 잇는 중 상태
     ConnectContext    잇는 중(끈 블록·이을 수 없는 블록과 이유)을 요소 모양에 건네는 문맥
-    ConnectingOverlay 잇는 중 이을 수 없는 블록 위의 이유 한 줄(포인터 옆)과 Esc 그만두기
-    PlusMenu      고른 블록의 ＋ 와 종류 판(펼침·첫 종류 포커스·Esc 는 판만 닫고 ＋ 로·밖 누르기 닫기). nodrag nopan
+    ConnectingOverlay 잇는 중 이을 수 없는 블록 위의 이유 한 줄(포인터 옆, 캔버스 끝을 넘는 축만 뒤집기 — placeTip)과 Esc 그만두기
+    PlusMenu      고른 블록의 ＋ 와 종류 판(펼침·첫 종류 포커스·Esc 는 판만 닫고 ＋ 로·밖 누르기 닫기, 캔버스 끝에서 뒤집기). nodrag nopan
+    pickerFlip.ts ＋ 의 종류 판이 캔버스 끝을 넘는 축(가로는 ＋ 오른쪽 끝에, 세로는 ＋ 위로). 순수 함수
     focusRequest.ts  ＋ 판에서 키보드로 고른 새 요소의 블록에 포커스를 넘기는 길(React Flow 가 재기 전 숨김이라 그려질 때마다 시도)
-    CanvasEmpty   빈 캔버스 안내 한 줄
+    CanvasEmpty   빈 캔버스 안내 한 줄(좁은 화면은 놓기 줄을 말하지 않는 문장)
     problemText.ts  검사 문제 코드 → 한글 문장, 끌어 잇기의 이을 수 없는 이유 문장(connectReasonText)
     ProblemList   검사를 통과 못 했을 때 캔버스 대신 보이는 문제 목록
   palette/        놓기 줄(Palette: 종류 일곱 + 되돌리기·다시 하기), 종류 단추(KindButton, ＋의 종류 판과 같이 씀), 종류 판(KindPicker), 끄는 동안의 요소(DragGhost). 값과 처리기만 받는다

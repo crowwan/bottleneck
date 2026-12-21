@@ -1,0 +1,261 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+// SPEC-003 AC-31: 놓기 줄·캔버스·설정 패널을 키보드만으로 쓸 수 있는지, 칸·단추마다 이름이 있고 포커스가 보이는지.
+// - 한 번에 지나가는 흐름: 놓기(Enter) → 고르기(Enter) → 옮기기(화살표) → ＋ 로 잇기 → 설정 바꾸기 → 지우기 → 되돌리기
+// - 탭 순서: 놓기 줄 → 캔버스(블록, 고른 블록의 ＋) → 설정 패널 → 조작 줄
+// - 보이는 포커스: 포커스를 받은 것 둘레를 찍어 포커스 링 색(--color-ring)이 칠해졌는지 본다(링을 손잡이·스위치 길에 그리는 것도 있어서
+//   CSS 값이 아니라 그림으로 본다)
+// 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 다시 해 보는 toBeFocused·expect.poll 류만 쓴다
+
+const ELEMENT_COUNT = 8
+const BLOCK_W = 116 // --block-w
+const MAX_TABS = 60
+
+type Box = { x: number; y: number; width: number; height: number }
+
+function canvasOf(page: Page): Locator {
+  return page.getByRole('region', { name: '캔버스' })
+}
+
+function blockNamed(page: Page, name: string): Locator {
+  return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
+}
+
+function connectionNamed(page: Page, name: string): Locator {
+  return canvasOf(page).getByRole('img', { name: new RegExp(`^${name}`) })
+}
+
+function paletteOf(page: Page): Locator {
+  return page.getByRole('group', { name: '요소 놓기' })
+}
+
+function panelOf(page: Page): Locator {
+  return page.getByRole('complementary', { name: '설정' })
+}
+
+function plusOf(page: Page): Locator {
+  return canvasOf(page).getByRole('button', { name: '이어 놓기' })
+}
+
+function pickerOf(page: Page): Locator {
+  return page.getByRole('group', { name: '이어 놓을 종류' })
+}
+
+function focused(page: Page): Locator {
+  return page.locator(':focus')
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('화면에 그려지지 않았다')
+  return box
+}
+
+async function zoomOf(page: Page): Promise<number> {
+  return (await boxOf(blockNamed(page, '사용자'))).width / BLOCK_W
+}
+
+// 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
+async function settled(page: Page): Promise<void> {
+  await expect(canvasOf(page).getByRole('group')).toHaveCount(ELEMENT_COUNT)
+  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  let previous = await boxOf(blockNamed(page, 'DB'))
+  await expect(async () => {
+    const now = await boxOf(blockNamed(page, 'DB'))
+    const same = now.x === previous.x && now.y === previous.y && now.width === previous.width
+    previous = now
+    expect(same).toBe(true)
+  }).toPass()
+}
+
+// target 에 포커스가 갈 때까지 Tab 을 누른다(키보드로 닿는지). 누른 수를 돌려준다
+async function tabTo(page: Page, target: Locator): Promise<number> {
+  for (let count = 1; count <= MAX_TABS; count += 1) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((element) => element === document.activeElement)) return count
+  }
+  throw new Error(`Tab ${MAX_TABS} 번 안에 닿지 않았다`)
+}
+
+// 찍은 그림에서 포커스 링 색(--color-ring)에 가까운 픽셀 수. 그림은 페이지 안에서 풀어 읽는다(따로 받는 꾸러미 없이)
+async function ringPixels(page: Page, png: string): Promise<number> {
+  return page.evaluate(async (data) => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--color-ring)'
+    document.body.append(probe)
+    const [r, g, b] = (getComputedStyle(probe).color.match(/\d+/g) ?? []).map(Number)
+    probe.remove()
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    if (context === null) throw new Error('canvas 2d 가 없다')
+    context.drawImage(image, 0, 0)
+    const { data: rgba } = context.getImageData(0, 0, image.width, image.height)
+    let pixels = 0
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (Math.abs(rgba[i] - r) + Math.abs(rgba[i + 1] - g) + Math.abs(rgba[i + 2] - b) <= 60) pixels += 1
+    }
+    return pixels
+  }, png)
+}
+
+// 지금 포커스를 받은 것: 이름(레이블)이 있고, 둘레(링이 그려지는 바깥 8px 까지)에 포커스 링이 보인다
+async function expectVisibleFocus(page: Page): Promise<string> {
+  const target = focused(page)
+  await expect(target).toHaveAccessibleName(/\S/)
+  const box = await boxOf(target)
+  const png = await page.screenshot({ clip: { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: box.height + 16 } })
+  const name = (await target.getAttribute('aria-label')) ?? (await target.innerText())
+  expect(await ringPixels(page, png.toString('base64')), `${name} 둘레에 포커스 링이 보인다`).toBeGreaterThan(20)
+  return name
+}
+
+// from 에서 시작해 Tab 으로 area 안을 지나가며 포커스를 받은 것마다 이름과 링을 본다. area 를 벗어나면 멈춘다
+async function walkWithTab(page: Page, area: Locator): Promise<number> {
+  let visited = 0
+  while (await area.evaluate((element) => element.contains(document.activeElement))) {
+    await expectVisibleFocus(page)
+    visited += 1
+    if (visited > MAX_TABS) throw new Error('탭이 끝나지 않는다')
+    await page.keyboard.press('Tab')
+  }
+  return visited
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await settled(page)
+})
+
+test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
+  test('AC-31 키보드만으로 놓기(Enter) → 고르기 → 옮기기(화살표) → ＋ 로 잇기 → 설정 바꾸기 → 지우기 → 되돌리기를 한 번에 지나간다', async ({
+    page,
+  }) => {
+    // 탭 순서의 처음은 놓기 줄이다
+    await page.keyboard.press('Tab')
+    await expect(paletteOf(page).getByRole('button', { name: '발생원' })).toBeFocused()
+
+    // 놓기: 컴퓨트에서 Enter → 보이는 곳의 가운데에 EKS 가 생기고 고른 상태. Esc 로 풀어 둔다
+    await tabTo(page, paletteOf(page).getByRole('button', { name: '컴퓨트' }))
+    await page.keyboard.press('Enter')
+    await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
+    await page.keyboard.press('Escape')
+    await expect(blockNamed(page, 'EKS')).not.toHaveAccessibleName(/, 고름$/)
+
+    // 고르기: 놓기 줄 다음은 캔버스의 블록들. EKS 에서 Enter
+    await tabTo(page, blockNamed(page, 'EKS'))
+    await page.keyboard.press('Enter')
+    await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
+
+    // 옮기기: 오른쪽 화살표 한 번에 20px
+    const zoom = await zoomOf(page)
+    const before = await boxOf(blockNamed(page, 'EKS'))
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(async () => (await boxOf(blockNamed(page, 'EKS'))).x).toBeCloseTo(before.x + 20 * zoom, 0)
+
+    // ＋ 로 잇기: 고른 블록 다음이 ＋. 판의 종류를 화살표로 옮겨 DB 에서 Enter → 이어 놓인 새 블록에 포커스
+    await page.keyboard.press('Tab')
+    await expect(plusOf(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(pickerOf(page).getByRole('button', { name: '로드 밸런서' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    await expect(pickerOf(page).getByRole('button', { name: 'DB' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(blockNamed(page, 'RDS 작게')).toBeFocused()
+    await expect(blockNamed(page, 'RDS 작게')).toHaveAccessibleName(/, 고름$/)
+    await expect(connectionNamed(page, '호출: EKS에서 RDS 작게까지')).toHaveCount(1)
+
+    // 설정 바꾸기: 캔버스 다음이 설정 패널. 동시 처리 수에 16 을 치고 Enter
+    const concurrency = panelOf(page).getByRole('textbox', { name: '동시 처리 수' })
+    await tabTo(page, concurrency)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('16')
+    await page.keyboard.press('Enter')
+    await expect(concurrency).toHaveValue('16')
+
+    // 지우기: 패널의 "지우기" 에서 Enter → 요소와 연결이 지워지고 포커스는 캔버스로
+    await tabTo(page, panelOf(page).getByRole('button', { name: '지우기' }))
+    await page.keyboard.press('Enter')
+    await expect(blockNamed(page, 'RDS 작게')).toHaveCount(0)
+    await expect(connectionNamed(page, '호출: EKS에서 RDS 작게까지')).toHaveCount(0)
+    await expect(canvasOf(page)).toBeFocused()
+
+    // 되돌리기: ⌘Z 로 지우기를, 놓기 줄의 "되돌리기" 단추(Shift+Tab 으로 돌아가 Enter)로 설정 바꾸기를 되돌린다
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(blockNamed(page, 'RDS 작게')).toHaveCount(1)
+    await expect(connectionNamed(page, '호출: EKS에서 RDS 작게까지')).toHaveCount(1)
+    const undo = page.getByRole('button', { name: '되돌리기' })
+    for (let count = 0; count < MAX_TABS && !(await undo.evaluate((element) => element === document.activeElement)); count += 1) {
+      await page.keyboard.press('Shift+Tab')
+    }
+    await expect(undo).toBeFocused()
+    await page.keyboard.press('Enter')
+    await tabTo(page, blockNamed(page, 'RDS 작게'))
+    await page.keyboard.press('Enter')
+    await expect(panelOf(page).getByRole('textbox', { name: '동시 처리 수' })).toHaveValue('8')
+  })
+
+  test('AC-31 놓기 줄의 종류 일곱 개와 되돌리기·다시 하기에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
+    // 되돌리기·다시 하기를 둘 다 켜 둔다(꺼진 단추는 탭 순서에 없다): 두 번 놓고 한 번 되돌린다
+    await paletteOf(page).getByRole('button', { name: '캐시' }).click()
+    await paletteOf(page).getByRole('button', { name: 'DB' }).click()
+    await page.getByRole('button', { name: '되돌리기' }).click()
+    await expect(page.getByRole('button', { name: '다시 하기' })).toBeEnabled()
+    // 포인터를 치우고, 키보드를 한 번 쓴 뒤 놓기 줄의 처음에 포커스를 둔다(키보드로 옮긴 포커스라야 링이 보인다)
+    await page.mouse.move(0, 0)
+    await page.keyboard.press('Escape')
+    await paletteOf(page).getByRole('button', { name: '발생원' }).focus()
+    const names: string[] = []
+    for (let count = 0; count < 9; count += 1) {
+      names.push(await expectVisibleFocus(page))
+      await page.keyboard.press('Tab')
+    }
+
+    expect(names.slice(7)).toEqual(['되돌리기', '다시 하기'])
+    // 놓기 줄 다음은 캔버스의 첫 블록
+    await expect(blockNamed(page, '사용자')).toBeFocused()
+  })
+
+  test('AC-31 요소 패널(자동 확장을 켠 컴퓨트)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click()
+    await panelOf(page).getByText('자동 확장').click()
+    await expect(panelOf(page).getByRole('textbox', { name: '뜨는 시간' })).toBeVisible()
+
+    await tabTo(page, panelOf(page).getByRole('textbox', { name: '이름' }))
+    const visited = await walkWithTab(page, panelOf(page))
+
+    // 이름·제품·개수(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·자동 확장·최소·최대·기준 사용률·확인 주기·뜨는 시간·지우기
+    expect(visited).toBe(13)
+  })
+
+  test('AC-31 연결 패널(호출)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
+    await connectionNamed(page, '호출: API 서버에서 캐시까지').click()
+    await expect(panelOf(page).getByRole('textbox', { name: '타임아웃' })).toBeVisible()
+
+    await tabTo(page, panelOf(page).getByRole('textbox').first())
+    const visited = await walkWithTab(page, panelOf(page))
+
+    // 비율(칸·슬라이더)·타임아웃·재시도·지우기
+    expect(visited).toBe(5)
+  })
+
+  test('AC-31 고른 블록과 ＋, ＋ 의 종류 판 단추에 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
+    // 포인터를 쓰지 않는다(포인터가 블록 위에 남으면 올리면 뜨는 정보가 ＋ 를 덮는다)
+    await tabTo(page, blockNamed(page, 'API 서버'))
+    await page.keyboard.press('Enter')
+    await expect(plusOf(page)).toBeVisible()
+    await expectVisibleFocus(page)
+
+    await page.keyboard.press('Tab')
+    await expect(plusOf(page)).toBeFocused()
+    await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
+    await expect(pickerOf(page).getByRole('button', { name: '로드 밸런서' })).toBeFocused()
+    await expectVisibleFocus(page)
+  })
+})
