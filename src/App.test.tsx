@@ -794,6 +794,14 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
     expect(within(canvas).queryAllByRole('group')).toEqual([])
   })
 
+  it('AC-29 좁은 화면(760 미만)에서는 요소가 하나도 없어도 놓기 줄을 말하지 않는다(보기만 하는 화면)', () => {
+    renderApp({ architecture: { elements: [], connections: [] }, screenWidth: manualScreenWidth(false) })
+    const canvas = screen.getByRole('region', { name: '캔버스' })
+
+    expect(within(canvas).getByText('요소가 없습니다. 넓은 화면에서 놓을 수 있습니다')).toBeInTheDocument()
+    expect(screen.queryByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).not.toBeInTheDocument()
+  })
+
   it('요소가 있으면 빈 캔버스 안내는 없다', () => {
     renderApp()
 
@@ -1725,6 +1733,20 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
 
     expect(screen.queryByRole('group', { name: /^ElastiCache,/ })).not.toBeInTheDocument()
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+  })
+
+  it('지운 요소에 떠 있던 올리면 뜨는 정보는, 되돌려 요소가 되살아나도 포인터가 없으면 다시 뜨지 않는다(#64)', () => {
+    renderApp()
+    fireEvent.pointerMove(block('API 서버'), { pointerType: 'mouse', clientX: 100, clientY: 120 })
+    fireEvent.click(block('API 서버'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    shortcut(UNDO_KEY)
+
+    expect(block('API 서버')).toBeInTheDocument()
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
   it('포커스가 있는 ＋ 의 요소가 되돌리기로 사라져도 깨지지 않는다', () => {

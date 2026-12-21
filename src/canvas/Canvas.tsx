@@ -36,6 +36,7 @@ import { TipLayer } from '../tip/TipLayer'
 import { createTipController } from '../tip/tipController'
 import { createTipStore } from '../tip/tipStore'
 import { GRID } from '../edit/commands'
+import { lengthOf } from '../styles/lengthOf'
 import './Canvas.css'
 
 const NODE_TYPES = { element: ElementNode }
@@ -145,7 +146,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
         </FocusRequestContext>
         </DotContext>
       </ElementContexts>
-      {architecture.elements.length === 0 && <CanvasEmpty />}
+      {architecture.elements.length === 0 && <CanvasEmpty editable={editable} />}
       <TipLayer tips={tips} store={tipValues} id={tipId} />
     </section>
   )
@@ -217,10 +218,6 @@ function PlacementHandle({ ref, section, dragStart, dragEnd }: PlacementHandlePr
 function blockSize(element: HTMLElement): Size {
   const style = getComputedStyle(element)
   return { width: lengthOf(style, '--block-w'), height: lengthOf(style, '--block-h') }
-}
-
-function lengthOf(style: CSSStyleDeclaration, name: string): number {
-  return Number.parseFloat(style.getPropertyValue(name)) || 0
 }
 
 function FitViewButton() {

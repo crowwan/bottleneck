@@ -409,6 +409,49 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     await expect.poll(() => dimmedNames(page)).toEqual([])
   })
 
+  test('AC-12 캔버스 오른쪽·아래 끝 가까이에서는 이유 문장이 넘치는 축만 포인터 반대쪽으로 뒤집혀 캔버스 안에 다 보인다(#64)', async ({
+    page,
+  }) => {
+    // 외부 AI API 의 오른쪽 아래가 캔버스 오른쪽 아래에서 40px 안쪽에 오게 캔버스를 민다
+    // (캔버스 오른쪽 아래 구석에는 React Flow 의 출처 글자가 있어 그 위로는 포인터를 두지 않는다)
+    const canvas = await boxOf(canvasOf(page))
+    const ai = await boxOf(blockNamed(page, '외부 AI API'))
+    const by = { x: canvas.x + canvas.width - 40 - (ai.x + ai.width), y: canvas.y + canvas.height - 40 - (ai.y + ai.height) }
+    await drag(page, await emptyFloorPoint(page), by)
+    // 끌기는 정수 픽셀로 옮겨져 1px 안쪽에서 어긋날 수 있다
+    await expect.poll(async () => Math.abs((await boxOf(blockNamed(page, '외부 AI API'))).x - (ai.x + by.x))).toBeLessThan(2)
+    const moved = await boxOf(blockNamed(page, '외부 AI API'))
+    const pointer = { x: moved.x + moved.width - 6, y: moved.y + moved.height - 6 }
+
+    await startConnecting(page, '작업 처리')
+    await page.mouse.move(pointer.x, pointer.y, { steps: 8 })
+
+    const reason = canvasOf(page).getByRole('status')
+    await expect(reason).toHaveText('이미 이어져 있습니다')
+    const box = await boxOf(reason)
+    expect(box.x).toBeGreaterThanOrEqual(canvas.x)
+    expect(box.y).toBeGreaterThanOrEqual(canvas.y)
+    expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+    // 두 축 모두 넘쳐 포인터의 왼쪽 위에 놓였다
+    expect(box.x + box.width).toBeLessThanOrEqual(pointer.x)
+    expect(box.y + box.height).toBeLessThanOrEqual(pointer.y)
+    await page.mouse.up()
+  })
+
+  test('AC-12 캔버스 가운데에서는 이유 문장이 포인터 오른쪽 아래(간격 16)에 보인다', async ({ page }) => {
+    await startConnecting(page, 'API 서버')
+    const cache = await boxOf(blockNamed(page, '캐시'))
+    const pointer = { x: cache.x + 10, y: cache.y + 10 }
+    await page.mouse.move(pointer.x, pointer.y, { steps: 8 })
+
+    const box = await boxOf(canvasOf(page).getByRole('status'))
+    // 포인터 자리는 React Flow 가 캔버스 기준으로 다시 구해 1px 안쪽에서 어긋날 수 있다
+    expect(Math.abs(box.x - (pointer.x + 16))).toBeLessThan(2)
+    expect(Math.abs(box.y - (pointer.y + 16))).toBeLessThan(2)
+    await page.mouse.up()
+  })
+
   test('AC-12 잇는 중 Esc 를 누르면 잇기만 그만두고(고른 것은 그대로), 그 뒤에 블록 위에서 놓아도 잇지 않는다', async ({ page }) => {
     const before = await connectionNames(page)
     await blockNamed(page, '외부 AI API').click()
