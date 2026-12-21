@@ -7,6 +7,8 @@ import {
   useReactFlow,
   useViewportStore,
   type AriaLabelConfig,
+  type OnEdgesChange,
+  type OnNodesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
@@ -18,26 +20,37 @@ import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
 import { ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
 import { ElementNode } from './ElementNode'
-import { architectureToFlow } from './toFlow'
+import { CanvasEmpty } from './CanvasEmpty'
+import { EditContext, type EditActions } from './EditContext'
+import type { Selection } from './selection'
+import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
+import { useFlow } from './useFlow'
 import { FIT_VIEW, initialViewport, MAX_ZOOM, MIN_ZOOM } from './viewport'
 import { TipContext, type TipLink } from '../tip/TipContext'
 import { TipLayer } from '../tip/TipLayer'
 import { createTipController } from '../tip/tipController'
 import { createTipStore } from '../tip/tipStore'
+import { GRID } from '../edit/commands'
 import './Canvas.css'
 
 const NODE_TYPES = { element: ElementNode }
 const EDGE_TYPES = { connection: ConnectionEdge }
 
-// 바닥 점 격자의 간격과 점 크기(시안 라 그대로). 색은 CSS 가 토큰으로 준다
-const GRID_GAP = 20
+// 바닥 점 격자의 간격과 점 크기(시안 라 그대로). 간격은 옮기는 격자(20px)와 같다. 색은 CSS 가 토큰으로 준다
+const GRID_GAP = GRID
 const GRID_DOT = 1
+const SNAP_GRID: [number, number] = [GRID, GRID]
 
 // React Flow 가 보조 기술에 주는 설명(기본은 영어로 "엔터로 골라 화살표로 옮기고 지운다")을 이 캔버스에 맞게 바꾼다
-const ARIA_LABELS: Partial<AriaLabelConfig> = {
+const VIEW_ARIA_LABELS: Partial<AriaLabelConfig> = {
   'node.a11yDescription.default': '보기만 하는 캔버스다. 요소를 옮기거나 고르거나 지울 수 없다',
   'node.a11yDescription.keyboardDisabled': '보기만 하는 캔버스다. 요소를 옮기거나 고르거나 지울 수 없다',
   'edge.a11yDescription.default': '보기만 하는 캔버스다. 연결을 고르거나 지울 수 없다',
+}
+const EDIT_ARIA_LABELS: Partial<AriaLabelConfig> = {
+  'node.a11yDescription.default': 'Enter 로 요소를 고르고, 고른 요소는 화살표 키로 20px 씩 옮긴다',
+  'node.a11yDescription.keyboardDisabled': 'Enter 로 요소를 고르고, 고른 요소는 화살표 키로 20px 씩 옮긴다',
+  'edge.a11yDescription.default': '연결 선을 누르면 고른다',
 }
 
 type CanvasProps = {
@@ -45,13 +58,20 @@ type CanvasProps = {
   loop: SimLoop
   // 흐르는 점의 프레임·동작 줄이기. 기본은 브라우저(테스트는 손으로 넘긴다)
   dotSources?: DotSources
+  // 고치는 처리기(넓은 화면, SPEC-003). 없으면 보기만 하는 캔버스(좁은 화면, SPEC-002): 옮기기·고르기가 꺼진다
+  editActions?: EditActions | null
+  selection?: Selection | null
 }
 
-// 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대만 되고 옮기기·잇기·고르기·지우기는 꺼져 있다(SPEC-002)
+// 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대는 늘 되고, 고치는 처리기를 받으면 블록을 끌어 옮기고(20px 격자)
+// 블록·연결 선을 누르면 고른다. 잇기·지우기는 꺼져 있다(#59·#62).
+// React Flow 는 통제 모드다: 넘기는 nodes·edges 는 아키텍처와 고른 것에서만 나오고, React Flow 의 바뀜(자리·고르기)은
+// 처리기로 넘겨 앱이 명령으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
-export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
-  const { nodes, edges } = useMemo(() => architectureToFlow(architecture), [architecture])
+export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null }: CanvasProps) {
+  const editable = editActions !== null
+  const { nodes, edges } = useFlow(architecture, editable, selection)
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
   const tips = useMemo(() => createTipController(), [])
@@ -59,10 +79,11 @@ export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
   const tipId = useId()
   const tipLink = useMemo(() => ({ tips, tipId }), [tips, tipId])
   const dots = useDotDriver(loop, dotSources)
+  const handlers = useMemo(() => (editActions ? flowHandlers(editActions) : null), [editActions])
 
   return (
     <section className="canvas" aria-label="캔버스">
-      <ElementContexts blocks={blocks} tipLink={tipLink}>
+      <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions}>
         <DotContext value={dots}>
         <ReactFlowProvider>
           <ConnectionArrow />
@@ -71,18 +92,25 @@ export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
             edges={edges}
             nodeTypes={NODE_TYPES}
             edgeTypes={EDGE_TYPES}
-            nodesDraggable={false}
+            nodesDraggable={editable}
             nodesConnectable={false}
             nodesFocusable={false}
             edgesFocusable={false}
-            elementsSelectable={false}
+            elementsSelectable={editable}
+            snapToGrid={editable}
+            snapGrid={SNAP_GRID}
             deleteKeyCode={null}
             selectionKeyCode={null}
             multiSelectionKeyCode={null}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
-            ariaLabelConfig={ARIA_LABELS}
+            ariaLabelConfig={editable ? EDIT_ARIA_LABELS : VIEW_ARIA_LABELS}
             onMoveStart={tips.viewportMoved}
+            onNodesChange={handlers?.onNodesChange}
+            onEdgesChange={handlers?.onEdgesChange}
+            // 끄는 동안에는 올리면 뜨는 정보가 뜨지 않는다(SPEC-003)
+            onNodeDragStart={tips.dragStart}
+            onNodeDragStop={tips.dragEnd}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
             <InitialView />
@@ -93,6 +121,7 @@ export function Canvas({ architecture, loop, dotSources }: CanvasProps) {
         </ReactFlowProvider>
         </DotContext>
       </ElementContexts>
+      {architecture.elements.length === 0 && <CanvasEmpty />}
       <TipLayer tips={tips} store={tipValues} id={tipId} />
     </section>
   )
@@ -131,11 +160,44 @@ function FitViewButton() {
   )
 }
 
-// 요소 모양(ElementNode)이 읽는 문맥 둘: 블록 값과 올리면 뜨는 정보
-function ElementContexts({ blocks, tipLink, children }: { blocks: BlockStore; tipLink: TipLink; children: ReactNode }) {
+// React Flow 의 바뀜 → 고치는 처리기. 자리 바뀜은 옮기기(끄는 동안 묶음, 놓으면 dragging 이 false 로 와서 한 단계로 닫는다),
+// 고르기 바뀜은 고른 것. 크기 잼(dimensions) 같은 나머지 바뀜은 React Flow 안에서 끝나므로 받지 않는다
+function flowHandlers(actions: EditActions): {
+  onNodesChange: OnNodesChange<ElementNodeType>
+  onEdgesChange: OnEdgesChange<ConnectionEdgeType>
+} {
+  return {
+    onNodesChange(changes) {
+      for (const change of changes) {
+        if (change.type === 'position') {
+          if (change.position) actions.moveTo(change.id, change.position.x, change.position.y)
+          if (change.dragging !== true) actions.settle()
+        }
+        if (change.type === 'select') selectChange(actions, { type: 'element', id: change.id }, change.selected)
+      }
+    },
+    onEdgesChange(changes) {
+      for (const change of changes) {
+        if (change.type === 'select') selectChange(actions, { type: 'connection', id: change.id }, change.selected)
+      }
+    },
+  }
+}
+
+function selectChange(actions: EditActions, target: Selection, selected: boolean): void {
+  if (selected) actions.select(target)
+  else actions.unselect(target)
+}
+
+type ElementContextsProps = { blocks: BlockStore; tipLink: TipLink; editActions: EditActions | null; children: ReactNode }
+
+// 요소 모양(ElementNode)이 읽는 문맥 셋: 블록 값, 올리면 뜨는 정보, 고치는 처리기(좁은 화면은 null)
+function ElementContexts({ blocks, tipLink, editActions, children }: ElementContextsProps) {
   return (
     <BlockContext value={blocks}>
-      <TipContext value={tipLink}>{children}</TipContext>
+      <TipContext value={tipLink}>
+        <EditContext value={editActions}>{children}</EditContext>
+      </TipContext>
     </BlockContext>
   )
 }

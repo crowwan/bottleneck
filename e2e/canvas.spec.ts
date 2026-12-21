@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-// 캔버스는 실제 배치가 있어야 확인되는 것(밀기·확대·전체 보기·끌어도 안 움직임·선 모양)을 여기서 본다.
+// 캔버스는 실제 배치가 있어야 확인되는 것(밀기·확대·전체 보기·선 모양, 좁은 화면에서 잇기·지우기 없음)을 여기서 본다. 넓은 화면의 옮기기·고르기는 e2e/edit.spec.ts.
 // 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·toHaveCount 만 쓴다
 
 const ELEMENT_NAMES = ['사용자', 'ALB', 'API 서버', '캐시', 'DB', '큐', '작업 처리', '외부 AI API']
@@ -131,50 +131,6 @@ test.describe('SPEC-002 흐름 보기 — 캔버스', () => {
     await expect(async () => expect(await allInside(page)).toBe(true)).toPass()
   })
 
-  test('AC-4 요소를 끌어도 자리가 바뀌지 않는다(요소끼리의 거리가 그대로다)', async ({ page }) => {
-    const distance = async () => {
-      const [api, db] = await Promise.all([boxOf(blockNamed(page, 'API 서버')), boxOf(blockNamed(page, 'DB'))])
-      return { x: db.x - api.x, y: db.y - api.y }
-    }
-    const before = await distance()
-    const api = await boxOf(blockNamed(page, 'API 서버'))
-
-    await drag(page, { x: api.x + api.width / 2, y: api.y + api.height / 2 }, { x: 80, y: 140 })
-
-    expect(await distance()).toEqual(before)
-  })
-
-  test('AC-4 연결 선이 붙는 자리에서 다른 요소로 끌어도 연결이 새로 생기지 않는다', async ({ page }) => {
-    // 붙는 자리는 보이지 않는 점이라 역할·글자가 없다. React Flow 가 다는 속성으로 찾는다(PLAYBOOK "요소 찾기"의 예외)
-    const port = await canvasOf(page)
-      .locator('[data-nodeid="alb"][data-handleid="out-right"]')
-      .evaluate((handle) => {
-        const rect = handle.getBoundingClientRect()
-        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
-      })
-    const queue = await boxOf(blockNamed(page, '큐'))
-
-    await page.mouse.move(port.x, port.y)
-    await page.mouse.down()
-    await page.mouse.move(queue.x + queue.width / 2, queue.y + queue.height / 2, { steps: 8 })
-    // 이을 수 있다면 끄는 동안 React Flow 가 잇는 중인 선을 그린다(역할이 없는 그림이라 React Flow 의 이름으로 찾는다)
-    await expect(canvasOf(page).locator('.react-flow__connectionline')).toHaveCount(0)
-    await page.mouse.up()
-
-    await expect(canvasOf(page).getByRole('img', { name: /^(호출|넣기|꺼내기):/ })).toHaveCount(7)
-  })
-
-  test('AC-4 요소를 골라 지울 수 없다(누른 뒤 Delete·Backspace 를 눌러도 그대로)', async ({ page }) => {
-    // 요소를 고를 수 없어 React Flow 가 요소의 포인터 이벤트를 끈다. 그 자리를 눌러 본다(고를 수 있었다면 골라진다)
-    const db = await boxOf(blockNamed(page, 'DB'))
-    await page.mouse.click(db.x + db.width / 2, db.y + db.height / 2)
-    await page.keyboard.press('Delete')
-    await page.keyboard.press('Backspace')
-
-    await expect(blocksOf(page)).toHaveCount(ELEMENT_NAMES.length)
-    await expect(canvasOf(page).getByRole('img', { name: /^(호출|넣기|꺼내기):/ })).toHaveCount(7)
-  })
-
   test('Tab 은 요소 블록마다 한 번씩 멈춘다(React Flow 가 블록을 감싸며 한 번 더 멈추지 않는다)', async ({
     page,
   }) => {
@@ -258,4 +214,42 @@ test.describe('SPEC-002 흐름 보기 — 좁은 화면(폭 390)', () => {
       await expectNoPageScroll(page)
     }
   })
+})
+
+// 좁은 화면(폭 760 미만)은 SPEC-002 화면 그대로 보기만 한다(SPEC-003 AC-3). 넓은 화면의 옮기기·고르기는 e2e/edit.spec.ts,
+// "끌어도 자리가 바뀌지 않는다"도 거기(SPEC-003 AC-3)에 있다
+test.describe('SPEC-002 흐름 보기 — 캔버스(좁은 화면, 폭 759)', () => {
+  test.use({ viewport: { width: 759, height: 720 } })
+
+  test('AC-4 연결 선이 붙는 자리에서 다른 요소로 끌어도 연결이 새로 생기지 않는다', async ({ page }) => {
+    // 붙는 자리는 보이지 않는 점이라 역할·글자가 없다. React Flow 가 다는 속성으로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+    const port = await canvasOf(page)
+      .locator('[data-nodeid="alb"][data-handleid="out-right"]')
+      .evaluate((handle) => {
+        const rect = handle.getBoundingClientRect()
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+      })
+    const queue = await boxOf(blockNamed(page, '큐'))
+
+    await page.mouse.move(port.x, port.y)
+    await page.mouse.down()
+    await page.mouse.move(queue.x + queue.width / 2, queue.y + queue.height / 2, { steps: 8 })
+    // 이을 수 있다면 끄는 동안 React Flow 가 잇는 중인 선을 그린다(역할이 없는 그림이라 React Flow 의 이름으로 찾는다)
+    await expect(canvasOf(page).locator('.react-flow__connectionline')).toHaveCount(0)
+    await page.mouse.up()
+
+    await expect(canvasOf(page).getByRole('img', { name: /^(호출|넣기|꺼내기):/ })).toHaveCount(7)
+  })
+
+  test('AC-4 요소를 골라 지울 수 없다(누른 뒤 Delete·Backspace 를 눌러도 그대로)', async ({ page }) => {
+    // 좁은 화면에서는 요소를 고를 수 없다. 그 자리를 눌러 본다(고를 수 있었다면 골라진다)
+    const db = await boxOf(blockNamed(page, 'DB'))
+    await page.mouse.click(db.x + db.width / 2, db.y + db.height / 2)
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Backspace')
+
+    await expect(blocksOf(page)).toHaveCount(ELEMENT_NAMES.length)
+    await expect(canvasOf(page).getByRole('img', { name: /^(호출|넣기|꺼내기):/ })).toHaveCount(7)
+  })
+
 })

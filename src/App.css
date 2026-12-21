@@ -45,3 +45,19 @@
   border-top: var(--border-w-thin) solid var(--color-line);
   background: var(--color-block);
 }
+
+/* 가운데 줄: [놓기 줄 · 캔버스 · 설정 패널](SPEC-003 "화면 틀"). 놓기 줄·패널은 폭이 정해져 있고 늘 열려 있어
+ * 고르거나 풀어도 캔버스 폭이 그대로다. 좁은 화면(760 미만)에는 캔버스만 있다(App 이 놓기 줄·패널을 그리지 않는다) */
+.app-body {
+  display: flex;
+  min-height: 0;
+}
+
+.app-body > .canvas {
+  flex: 1 1 0;
+}
+
+.app-body > .palette,
+.app-body > .settings-panel {
+  flex: none;
+}

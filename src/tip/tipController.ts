@@ -29,16 +29,21 @@ export type TipController = {
   // 캔버스가 밀리거나 확대됨: 블록이 옮겨 가 기준을 잃으므로 닫는다. 포인터로 뜬 것도 닫는다
   // (포인터를 움직이지 않고 휠로 확대하면 포인터 밑의 요소가 바뀐다). 다음 포인터 움직임에 그 자리의 요소가 다시 뜬다
   viewportMoved(): void
+  // 블록을 끄는 동안(SPEC-003 옮기기): 떠 있던 것을 닫고, 놓을 때까지 무엇으로도 띄우지 않는다
+  dragStart(): void
+  dragEnd(): void
 }
 
 export function createTipController(): TipController {
   let target: TipTarget | null = null
   let anchor: TipAnchor | null = null
   let dismissed: string | null = null
+  let dragging = false
   const listeners = new Set<() => void>()
   const anchorListeners = new Set<() => void>()
 
   function show(id: string, via: TipVia, at: TipAnchor): void {
+    if (dragging) return
     anchor = at
     if (target?.id !== id || target.via !== via) {
       target = { id, via }
@@ -98,5 +103,12 @@ export function createTipController(): TipController {
     },
     clear: hide,
     viewportMoved: hide,
+    dragStart() {
+      dragging = true
+      hide()
+    },
+    dragEnd() {
+      dragging = false
+    },
   }
 }

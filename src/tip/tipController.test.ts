@@ -192,3 +192,28 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 대상', () => {
     expect(watch.changes).toBe(0)
   })
 })
+
+describe('SPEC-003 놓고 잇기 — 끄는 동안의 올리면 뜨는 정보', () => {
+  it('블록을 끌기 시작하면 떠 있던 것이 닫히고, 끄는 동안에는 포인터·누르기·포커스로 뜨지 않는다', () => {
+    const tips = createTipController()
+    tips.pointerAt('db', 100, 120)
+
+    tips.dragStart()
+    expect(tips.getTarget()).toBeNull()
+
+    tips.pointerAt('db', 140, 160)
+    tips.press('api', 10, 10, 'mouse')
+    tips.focus('cache', BLOCK)
+    expect(tips.getTarget()).toBeNull()
+  })
+
+  it('놓은 뒤에는 다음 포인터 움직임에 다시 뜬다', () => {
+    const tips = createTipController()
+    tips.dragStart()
+    tips.dragEnd()
+
+    tips.pointerAt('db', 140, 160)
+
+    expect(tips.getTarget()).toEqual({ id: 'db', via: 'pointer' })
+  })
+})

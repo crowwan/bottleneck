@@ -27,6 +27,13 @@ describe('SPEC-003 설정 패널의 틀', () => {
     fireEvent.click(screen.getByRole('button', { name: '지우기' }))
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
+
+  it('지우기 처리기를 받지 않으면 "지우기" 단추가 없다(지우기는 #62)', () => {
+    render(<SettingsPanel head={<ElementHead kindLabel="DB" name={{ text: 'DB', onTextChange: noop, onCommit: noop }} />} />)
+
+    expect(screen.getByRole('textbox', { name: '이름' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
+  })
 })
 
 describe('SPEC-003 설정 패널의 머리', () => {
@@ -49,6 +56,13 @@ describe('SPEC-003 설정 패널의 머리', () => {
     expect(name.onCommit).toHaveBeenCalledTimes(2)
     fireEvent.keyDown(field, { key: 'Escape' })
     expect(name.onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('이름 칸을 읽기 전용으로 두면 칸이 보이되 고칠 수 없다고 알린다(이름 고치기는 #61)', () => {
+    render(<ElementHead kindLabel="컴퓨트" name={{ text: 'API 서버', onTextChange: noop, onCommit: noop }} readOnly />)
+
+    expect(screen.getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')
+    expect(screen.getByRole('textbox', { name: '이름' })).toHaveValue('API 서버')
   })
 
   it('AC-21 연결: "앞 → 뒤"와 방식을 보이고, 제목은 화살표 대신 말로 읽힌다', () => {

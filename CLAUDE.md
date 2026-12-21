@@ -36,6 +36,7 @@
   - 순서: #55 부품(design.md·카탈로그) · #56 고치는 명령과 되돌리기 기록(`src/edit`, 순수 함수) → #57 화면 틀과 고르기·옮기기 → #58 놓기 줄에서 놓기, #59 끌어 잇기 → #60 ＋, #61 설정 패널(요소) → #62 설정 패널(연결)·지우기 → #63 되돌리기 단축키·단추 → #64 마무리
   - #55: 놓고 잇기 부품(모양만, 카탈로그): 놓기 줄·종류 단추·끄는 동안의 요소·＋의 종류 판(`src/palette`), 설정 패널의 틀과 줄(`src/panel`, 칸의 초안·알림 문장은 받는 쪽이 정한다), 요소 블록 `selected`·`dimmed`, 연결 선 `selected`·잇는 중의 선, 붙는 자리·＋·이을 수 없는 이유(`src/element`), 빈 캔버스. 트래픽 슬라이더 모양을 `src/controls/Slider` 로 꺼내 같이 쓴다
   - #56: 고치는 명령과 되돌리기 기록(`src/edit`, 순수 함수). 명령 열 개(`EditCommand`)는 `(아키텍처, 명령, nextId) → 새 값 | 이유 코드`, 이을 수 있는지·범위는 `validateArchitecture` 를 그대로 써서 바꾼 요소·연결의 첫 문제를 이유로. 편집 상태 `Editor` = 되돌리기 기록(아키텍처 값 목록, 50 단계, 묶음 beginBatch/endBatch, 같은 값이면 단계 없음) + 줄지 않는 id 세는 값(요소 e<n>·연결 c<n>). 트래픽도 `setSettings`(발생원). 범위는 `validate.ts` 의 값 이름 표(`rangeOf`)
+  - #57: 화면 틀(위 줄 / [놓기 줄 · 캔버스 · 설정 패널] / 조작 줄, 폭 760 미만은 캔버스만 — `src/layout/wideScreen.ts`). App 이 편집 상태 저장소(`src/edit/editorStore.ts`)를 갖고, 고친 아키텍처를 화면에 알리기 전에 고리에 먼저 넘긴다(새 요소의 블록이 걸음 전에도 처음 값). 트래픽도 명령(`setSettings`)으로. 고르기(블록·연결 선 하나, 빈 곳·Esc 로 풂, 블록에서 Enter·Space, 좁아지면 풂)는 App 의 상태, 옮기기는 React Flow 의 자리 바뀜 → `moveTo`(끄는 동안 묶음, 놓으면 한 단계)와 고른 블록의 화살표 키 → `moveBy`(블록을 떠나면 한 단계)(`src/edit/moves.ts`). 끄는 동안 올리면 뜨는 정보는 뜨지 않는다. 패널은 머리만(이름 읽기 전용, 지우기 없음). `nodes`·`edges` 는 자리·연결·고른 상태가 바뀔 때만 새로(`src/canvas/useFlow.ts`·`sameLayout`). 놓기 줄은 보이기만(#58), 되돌리기 단추는 꺼짐(#63)
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -45,7 +46,7 @@
 ## 스택
 
 - Vite + React + TypeScript, 서버 없음. 캔버스는 React Flow(`@xyflow/react` 13), 계산은 `src/sim` 의 순수 TypeScript (`docs/decisions/001-stack.md`)
-  - 아키텍처 데이터가 기준이고 React Flow 는 그리는 쪽이다. `src/canvas/toFlow.ts` 가 아키텍처를 React Flow 의 요소·연결로 바꾸고, React Flow 에는 통제 모드(`nodes`·`edges` 만, 바뀜 처리기 없음)로 넘긴다
+  - 아키텍처 데이터가 기준이고 React Flow 는 그리는 쪽이다. `src/canvas/toFlow.ts` 가 아키텍처와 고른 것을 React Flow 의 요소·연결로 바꾸고, React Flow 에는 통제 모드로 넘긴다. 넓은 화면에서는 React Flow 의 바뀜(`onNodesChange` 의 자리·고르기, `onEdgesChange` 의 고르기)을 고치는 처리기(`src/canvas/EditContext.ts` 의 `EditActions`)로 넘기고, App 이 명령(`src/edit`)과 고른 것으로 바꾼다. React Flow 안의 상태(자리·고른 것)를 기준으로 삼지 않고, 받은 바뀜을 React Flow 에 되돌려 적용(applyNodeChanges)하지도 않는다. 좁은 화면은 처리기 없이 보기만
   - 계산은 `src/loop/simLoop.ts`(React 를 모르는 작은 저장소)가 돌린다. 프레임(requestAnimationFrame)과 탭 가림은 넣어 주는 값이라 테스트는 `src/test/frames.ts` 의 손으로 넘기는 프레임을 쓴다(실제 시간·가짜 타이머에 기대지 않는다). 결과는 걸음이 있었던 프레임마다 한 번 알리고, 요소 모양은 `useSyncExternalStore` 로 자기 블록만 받는다. React Flow 의 `nodes` 에는 블록 값을 싣지 않는다(아키텍처가 바뀔 때만 새로)
   - 흐르는 점은 React Flow 연결 선 안의 SVG 무리(`<g aria-hidden>`)에 그리고, React 밖의 작은 고리(`src/dots/dotDriver.ts`)가 프레임마다 원을 더하고 빼고 자리를 적는다. 모양은 무리의 `data-shape`·`data-hot` 과 CSS 토큰. 점의 규칙(수·모양·자리·시계)은 `src/dots/dots.ts` 의 순수 함수 (`docs/decisions/002-flow-dots.md`)
   - React Flow 의 CSS 는 배치만 하는 `@xyflow/react/dist/base.css`(`@layer xyflow`) 하나를 쓰고, 모양은 우리 CSS 가 토큰으로 준다. React Flow 글자표시(attribution)는 그대로 둔다(MIT, 개인 프로젝트)
@@ -55,7 +56,7 @@
   - `src/sim/`·`src/edit/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기는 `e2e/edit.spec.ts`
 
 ## 실행
 
@@ -81,8 +82,10 @@ CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검
 ```
 src/
   main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
-  App.tsx         첫 화면: 위 줄(요약), 캔버스(또는 문제 목록), 아래 조작 줄. 트래픽·멈춤·빠르기 상태를 갖고 고리에 넘긴다. 아키텍처·프레임·탭 가림을 받는 자리가 있다(기본은 기준 예시·브라우저)
+  App.tsx         첫 화면: 위 줄(요약), [놓기 줄 · 캔버스(또는 문제 목록) · 설정 패널], 아래 조작 줄. 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것·멈춤·빠르기를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 아키텍처·프레임·탭 가림·화면 폭을 받는 자리가 있다(기본은 기준 예시·브라우저)
   base.css        기본 스타일 (토큰만 쓴다)
+  layout/
+    wideScreen.ts 넓은 화면인가(폭 760 이상, matchMedia). 경계는 CSS 변수를 미디어 쿼리에 쓸 수 없어 여기에만. 테스트는 src/test/frames.ts 의 manualScreenWidth
   styles/
     tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
     tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
@@ -105,7 +108,7 @@ src/
     summarize.ts  결과 → 응답 시간·오류율(보내는 양으로 무게를 둔 평균)·먼저 무너진 곳 이름. 순수 함수
     Summary       요약(값마다 useSimValue). 알림 영역은 먼저 무너진 곳 하나. SummaryView 는 모양만(카탈로그)
   controls/       아래 조작 줄
-    traffic.ts    발생원 목록, 초당 양만 바꾼 새 아키텍처(withTraffic), 슬라이더 끝(처음 값 × 4), 화살표 키 한 번에 10(arrowStep), 숫자 칸에 받는 값(0 이상의 정수)
+    traffic.ts    발생원 목록, 슬라이더 끝(처음 값 × 4), 화살표 키 한 번에 10(arrowStep), 숫자 칸에 받는 값(0 이상의 정수)
     TrafficControl  발생원 하나의 슬라이더(눈금 1, 화살표 10, 길·손잡이를 직접 그려 포커스 링은 손잡이에만) + 숫자 칸(Enter·떠날 때 반영, 늘어난 끝은 줄지 않음)
     TimeControls  멈춤/이어 가기(이름이 바뀜), 처음부터, 빠르기 라디오 묶음
     Slider        트래픽과 설정 패널이 같이 쓰는 슬라이더(길·손잡이를 직접 그려 포커스 링은 손잡이에만)
@@ -116,30 +119,36 @@ src/
     useDotDriver  React 연결(브라우저 프레임·prefers-reduced-motion·토큰), DotContext
     ConnectionDots  연결 선 안의 점 무리(aria-hidden), 카탈로그 견본 DotSample
   element/        요소 부품. 화면용 값만 받는다. src/sim 에서는 종류 이름(KINDS, Kind)만 가져온다
-    kinds.ts      종류의 화면 이름과 상태 이름 (종류 목록은 src/sim/architecture.ts 가 기준)
+    kinds.ts      종류·상태·연결 방식의 화면 이름 (종류 목록은 src/sim/architecture.ts 가 기준)
     KindIcon      종류 그림 (장식, aria-hidden)
     ElementBlock  요소 블록 (그림 + 게이지 + 숫자 둘 + 이름표 + 상태 배지)
     StatusBadge   상태 배지
     ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 자리는 src/tip 이 정한다)
     ConnectPoints 붙는 자리(네 면의 점), PlusButton ＋, ConnectReason 이을 수 없는 이유 (모양만, SPEC-003)
   canvas/         캔버스. React Flow 와 우리 부품을 잇는 곳
-    toFlow.ts     아키텍처 → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름). 블록 값은 싣지 않는다
+    toFlow.ts     아키텍처 + 보기(고칠 수 있는지·고른 것) → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름, 옮기기·고르기 켬, selected). 블록 값은 싣지 않는다. sameLayout: 그리는 모양이 같은가(트래픽·설정값은 보지 않는다)
+    useFlow.ts    toFlow 를 그리는 모양·고른 것·고칠 수 있는지가 바뀔 때만 다시 부르는 훅(트래픽만 바뀌면 같은 nodes·edges)
+    selection.ts  고른 것의 타입(요소 또는 연결 하나)
+    EditContext   고치는 처리기(EditActions: select·unselect·moveTo·moveBy·settle)와 그것을 요소 모양에 건네는 문맥. 좁은 화면은 null
     blockStore.ts 고리의 결과를 요소 id 마다 블록 값으로. 값이 그대로면 같은 객체를 돌려줘 다시 그리지 않는다
     BlockContext  블록 저장소를 요소 모양에 건네는 문맥, useBlock(id)
-    Canvas        React Flow 설정(옮기기·잇기·고르기·지우기 끔, 확대 끝), 처음 자리 놓기, 바닥 격자, 전체 보기 단추
+    Canvas        React Flow 설정(넓은 화면은 옮기기 20px 격자·고르기 켬, 잇기·지우기 끔, 확대 끝), 바뀜 → EditActions, 끄는 동안 뜬 정보 막기, 처음 자리 놓기, 바닥 격자, 전체 보기 단추, 요소가 없으면 빈 캔버스 안내
     viewport.ts   확대의 끝(0.25~2), 전체 보기(여백 48, 1배까지), 처음 자리(좁으면 읽히는 배율 0.88 에서 왼쪽 끝부터)
-    ElementNode   React Flow 의 요소 모양: 요소 블록 + 보이지 않는 붙는 자리(면마다)
+    ElementNode   React Flow 의 요소 모양: 요소 블록(고름 표시) + 보이지 않는 붙는 자리(면마다). 넓은 화면에서 Enter·Space 로 고르기, 고른 블록의 화살표 키로 옮기기, 블록을 떠나면 묶음 닫기
     ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다. 고른 선·잇는 중의 선(ConnectingLine)
     CanvasEmpty   빈 캔버스 안내 한 줄
     problemText.ts  검사 문제 코드 → 한글 문장
     ProblemList   검사를 통과 못 했을 때 캔버스 대신 보이는 문제 목록
   palette/        놓기 줄(Palette: 종류 일곱 + 되돌리기·다시 하기), 종류 단추(KindButton, ＋의 종류 판과 같이 씀), 종류 판(KindPicker), 끄는 동안의 요소(DragGhost). 값과 처리기만 받는다
-  panel/          설정 패널의 틀과 머리(SettingsPanel, ElementHead, ConnectionHead)와 줄(fields.tsx: 숫자 칸·슬라이더 + 숫자 칸·고르는 칸·켬/끔·설명·지금 몫). 칸의 초안 글자·알림 문장·반영 시점은 받는 쪽이 정한다
+  panel/          설정 패널의 틀과 머리(SettingsPanel — 지우기 처리기를 받을 때만 "지우기", ElementHead — 읽기 전용 이름 칸, ConnectionHead)와 줄(fields.tsx: 숫자 칸·슬라이더 + 숫자 칸·고르는 칸·켬/끔·설명·지금 몫). 칸의 초안 글자·알림 문장·반영 시점은 받는 쪽이 정한다
+    SelectedPanel 아키텍처와 고른 것 → 설정 패널. 지금은 머리만(요소: 이름·종류, 연결: 앞 → 뒤·방식). #61·#62 가 줄과 지우기를 여기에 붙인다
   edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
     editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit·undo·redo·beginBatch·endBatch·canUndo·canRedo, 50 단계
     commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), ＋ 판의 종류(connectableKinds)
     ids.ts        새 id 받기(e<n>·c<n>, 한 번 쓴 id 는 다시 쓰지 않는다)
     values.ts     설정값 하나의 검사와 받는 범위(숫자 칸 알림)
+    moves.ts      옮기기 손동작: moveTo(끌기, 묶음을 열고 옮김)·moveBy(화살표 키). 묶음은 손동작이 끝날 때 endBatch
+    editorStore.ts  화면이 편집 상태를 받는 작은 저장소: update(편집 상태 → 편집 상태), 아키텍처가 바뀌면 onPresent(계산 고리)를 구독자보다 먼저 부른다
   dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값
@@ -154,7 +163,7 @@ src/
     autoscale.ts     자동 확장: 지금 개수·뜨는 중인 것·마지막 확인. 걸음 수로 센다(배수가 아니면 올림)
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
-  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개)
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개)
 e2e/              Playwright 테스트
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
 dev/              작업 계획 문서

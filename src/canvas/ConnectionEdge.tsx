@@ -9,11 +9,12 @@ export const ARROW_ID = 'connection-arrow'
 const SELECTED_ARROW_ID = 'connection-arrow-selected'
 
 // 연결 선: 두 요소의 붙는 자리를 곧게 잇고, 그 위로 흐르는 점(#27)을 얹는다
-export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<ConnectionEdgeType>) {
+// 고른 연결(selected)은 굵은 먹색 선과 먹색 화살촉
+export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: EdgeProps<ConnectionEdgeType>) {
   const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY })
   return (
     <>
-      <ConnectionLine id={id} path={path} mode={data?.mode} />
+      <ConnectionLine id={id} path={path} mode={data?.mode} selected={selected} />
       <ConnectionDots id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} />
     </>
   )

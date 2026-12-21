@@ -115,8 +115,9 @@ function checked(
   return problem === undefined ? changed(architecture, created, nextId) : rejected(problem.code, problem.field)
 }
 
+// 0 쪽으로 반올림한 음수(-6 → -0)는 0 으로 둔다. -0 은 값 비교(Object.is)에서 0 과 달라 제자리 끌기가 단계로 쌓인다
 function snap(value: number): number {
-  return Math.round(value / GRID) * GRID
+  return Math.round(value / GRID) * GRID || 0
 }
 
 // start 에서 시작해 요소가 없는 자리가 나올 때까지 step 씩 간다. 자리는 요소의 x·y 가 같을 때만 찬 것으로 본다
