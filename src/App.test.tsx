@@ -181,8 +181,10 @@ describe('SPEC-002 흐름 보기 — 첫 화면', () => {
 
     for (const block of within(canvas).getAllByRole('group')) {
       expect(block).toHaveAttribute('tabindex', '0')
-      expect(block.parentElement?.closest('[tabindex]')).toBeNull()
+      // 캔버스 자신은 tabindex -1(지운 뒤 포커스를 받는 자리, SPEC-003 #62)이라 탭 순서에 들지 않는다
+      expect(block.parentElement?.closest('[tabindex]:not([tabindex="-1"])')).toBeNull()
     }
+    expect(canvas).toHaveAttribute('tabindex', '-1')
   })
 })
 
@@ -629,8 +631,6 @@ describe('SPEC-003 놓고 잇기 — 고르기', () => {
     expect(block('API 서버')).toHaveAttribute('data-selected', 'true')
     expect(within(panel()).getByRole('textbox', { name: '이름' })).toHaveValue('API 서버')
     expect(within(panel()).getByText('컴퓨트')).toBeVisible()
-    // 지우기는 #62
-    expect(within(panel()).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
   })
 
   it('AC-9 다른 블록을 누르면 앞의 것은 풀리고 하나만 고른 상태다', () => {
@@ -1243,5 +1243,176 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     fireEvent.focus(plusButton())
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+})
+
+function connectionNames(): string[] {
+  return within(screen.getByRole('region', { name: '캔버스' }))
+    .queryAllByRole('img')
+    .map((line) => line.getAttribute('aria-label') ?? '')
+}
+
+function deleteButton(): HTMLElement {
+  return within(panel()).getByRole('button', { name: '지우기' })
+}
+
+describe('SPEC-003 놓고 잇기 — 지우기', () => {
+  it('AC-23 요소를 고르고 "지우기"를 누르면 그 요소와 닿은 연결이 함께 지워진다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+
+    fireEvent.click(deleteButton())
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length - 1)
+    expect(screen.queryByRole('group', { name: /^API 서버,/ })).not.toBeInTheDocument()
+    // API 서버에 닿은 c2·c3·c5 가 없어지고 c1·c4·c6·c7 이 남는다
+    expect(connectionNames()).toEqual([
+      '호출: 사용자에서 ALB까지',
+      '호출: 캐시에서 DB까지',
+      '꺼내기: 큐에서 작업 처리까지',
+      '호출: 작업 처리에서 외부 AI API까지',
+    ])
+  })
+
+  it('AC-23 연결을 고르고 "지우기"를 누르면 그 연결만 지워진다', () => {
+    renderApp()
+    fireEvent.click(connection('넣기: API 서버에서 큐까지'))
+
+    fireEvent.click(deleteButton())
+
+    expect(connectionNames()).toHaveLength(BASELINE_ARCHITECTURE.connections.length - 1)
+    expect(connectionNames()).not.toContain('넣기: API 서버에서 큐까지')
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+  })
+
+  it('AC-23 지운 뒤 고른 것이 풀리고 패널은 안내 한 줄, 포커스는 캔버스로 간다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    deleteButton().focus()
+
+    fireEvent.click(deleteButton())
+
+    expect(selectedNames()).toEqual([])
+    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: '캔버스' }))
+  })
+
+  it.each(['Delete', 'Backspace'])('AC-23 %s 키로 고른 요소가 지워진다', (key) => {
+    renderApp()
+    fireEvent.click(block('캐시'))
+
+    fireEvent.keyDown(document.body, { key })
+
+    expect(screen.queryByRole('group', { name: /^캐시,/ })).not.toBeInTheDocument()
+    expect(connectionNames()).not.toContain('호출: API 서버에서 캐시까지')
+    expect(connectionNames()).not.toContain('호출: 캐시에서 DB까지')
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: '캔버스' }))
+  })
+
+  it('AC-23 Delete 키로 고른 연결이 지워진다', () => {
+    renderApp()
+    fireEvent.click(connection('호출: 작업 처리에서 외부 AI API까지'))
+
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+
+    expect(connectionNames()).not.toContain('호출: 작업 처리에서 외부 AI API까지')
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('AC-23 블록에 포커스를 두고 Delete 를 누르면 그 블록(고른 것)이 지워진다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    block('DB').focus()
+
+    press('Delete')
+
+    expect(screen.queryByRole('group', { name: /^DB,/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['이름 칸', () => panelField('이름')],
+    ['숫자 칸', () => panelField('동시 처리 수')],
+    ['고르는 칸', () => within(panel()).getByRole('combobox', { name: '제품' })],
+  ])('AC-23 %s에 포커스가 있을 때의 Delete·Backspace 는 지우지 않는다', (_label, field) => {
+    renderApp()
+    fireEvent.click(block('DB'))
+    field().focus()
+
+    fireEvent.keyDown(field(), { key: 'Backspace' })
+    fireEvent.keyDown(field(), { key: 'Delete' })
+
+    expect(block('DB')).toBeInTheDocument()
+    expect(selectedNames()).toEqual(['DB, 괜찮음, 사용률 0%, 고름'])
+  })
+
+  it('AC-23 고른 블록의 ＋ 에 포커스가 있을 때 Delete 를 누르면 깨지지 않고 그 요소가 지워지며 포커스는 캔버스로 간다', () => {
+    renderApp()
+    fireEvent.click(block('캐시'))
+    const plus = within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: '이어 놓기' })
+    plus.focus()
+
+    fireEvent.keyDown(plus, { key: 'Delete' })
+
+    expect(screen.queryByRole('group', { name: /^캐시,/ })).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: '캔버스' }))
+  })
+
+  it('AC-23 ＋ 의 종류 판(종류 단추)에 포커스가 있을 때 Backspace 를 누르면 깨지지 않고 그 요소가 지워진다', () => {
+    renderApp()
+    fireEvent.click(block('캐시'))
+    fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: '이어 놓기' }))
+    const kind = within(screen.getByRole('group', { name: '이어 놓을 종류' })).getByRole('button', { name: 'DB' })
+    expect(document.activeElement).toBe(kind)
+
+    fireEvent.keyDown(kind, { key: 'Backspace' })
+
+    expect(screen.queryByRole('group', { name: /^캐시,/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '이어 놓을 종류' })).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: '캔버스' }))
+  })
+
+  it('AC-23 고른 것이 없으면 Delete 는 아무것도 지우지 않는다', () => {
+    renderApp()
+
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(connectionNames()).toHaveLength(BASELINE_ARCHITECTURE.connections.length)
+  })
+
+  it('좁은 화면에서는 Delete 가 아무것도 지우지 않는다(보기만)', () => {
+    renderApp({ screenWidth: manualScreenWidth(false) })
+
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+  })
+
+  it('AC-7 발생원을 지우면 아래 조작 줄의 트래픽 줄이 없어지고, 마지막 발생원이면 위 줄이 "—"다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    expect(summaryItem('응답 시간')).not.toHaveTextContent('응답 시간 —')
+    fireEvent.click(block('사용자'))
+
+    fireEvent.click(deleteButton())
+    runFor(frames, 0.2, 1)
+
+    expect(screen.queryByRole('slider', { name: '사용자 트래픽' })).not.toBeInTheDocument()
+    expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 —')
+    expect(summaryItem('오류율')).toHaveTextContent('오류율 —')
+  })
+
+  it('요소를 지운 뒤에도 계산이 이어지고(지난 시간이 오른다) 남은 블록이 계속 바뀐다', () => {
+    const frames = renderApp()
+    slideTo(1500)
+    runFor(frames, 1, 1)
+    fireEvent.click(block('캐시'))
+    fireEvent.click(deleteButton())
+
+    runFor(frames, 2, 1)
+
+    expect(elapsed()).toHaveTextContent('0:03')
+    expect(block('API 서버')).toHaveAccessibleName(/^API 서버, .+, 사용률 \d+%$/)
+    expect(block('DB')).toBeInTheDocument()
   })
 })

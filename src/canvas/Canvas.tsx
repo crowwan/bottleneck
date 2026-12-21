@@ -71,7 +71,8 @@ type CanvasProps = {
 }
 
 // 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대는 늘 되고, 고치는 처리기를 받으면 블록을 끌어 옮기고(20px 격자)
-// 블록·연결 선을 누르면 고르며, 붙는 자리에서 끌어 다른 블록에 놓으면 잇는다(useConnecting). 지우기는 꺼져 있다(#62).
+// 블록·연결 선을 누르면 고르며, 붙는 자리에서 끌어 다른 블록에 놓으면 잇는다(useConnecting). React Flow 의 지우기는 꺼 두고
+// 지우기는 앱이 명령으로 한다(패널의 "지우기"·Delete 키, #62). 지운 뒤 포커스를 받도록 캔버스는 tabIndex -1 이다(탭 순서에는 없다).
 // React Flow 는 통제 모드다: 넘기는 nodes·edges 는 아키텍처와 고른 것에서만 나오고, React Flow 의 바뀜(자리·고르기)은
 // 처리기로 넘겨 앱이 명령으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
@@ -93,7 +94,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const focusRequest = useMemo(() => createFocusRequest(), [])
 
   return (
-    <section ref={section} className="canvas" aria-label="캔버스">
+    <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1}>
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} connecting={connecting.session}>
         <DotContext value={dots}>
         <FocusRequestContext value={focusRequest}>
@@ -204,6 +205,9 @@ function PlacementHandle({ ref, section, dragStart, dragEnd }: PlacementHandlePr
       },
       dragStart,
       dragEnd,
+      focus() {
+        section.current?.focus()
+      },
     }
   }, [screenToFlowPosition, section, dragStart, dragEnd])
 

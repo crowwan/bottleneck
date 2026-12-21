@@ -1,0 +1,53 @@
+import { useState } from 'react'
+import { sliderMax } from '../controls/traffic'
+import { useDraft } from '../controls/useDraft'
+import type { EditCommand } from '../edit/commands'
+import { rangeOf } from '../sim/validate'
+import type { NumberLine } from './elementLines'
+import { NumberField, SliderField } from './fields'
+import { accepted, type PanelActions } from './panelActions'
+import { checkScreenText, fromScreen, rangeText, screenText, toScreen } from './units'
+
+const MIN_ABOVE_MAX = '최소는 최대보다 클 수 없습니다'
+
+type NumberLineFieldProps = {
+  // 줄의 모양(값 이름·레이블·단위·슬라이더·값). 요소의 줄과 연결의 줄이 같이 쓴다
+  line: Pick<NumberLine<unknown>, 'field' | 'label' | 'unit' | 'slider' | 'value'>
+  command(value: number): EditCommand // 받은 값(아키텍처 값) → 고치는 명령
+  actions: PanelActions
+}
+
+// 숫자 줄 하나(요소·연결 패널): 숫자 칸(Enter·떠날 때 반영, 화면 단위), 개수·비율은 슬라이더도(움직이는 동안 반영, 놓을 때 한 단계)
+export function NumberLineField({ line, command, actions }: NumberLineFieldProps) {
+  const { field, label, unit, slider } = line
+  const screenValue = toScreen(line.value, unit)
+  // 개수 슬라이더의 끝: 이 줄을 연 때 값의 4배. 숫자 칸에 더 큰 값을 넣으면 늘고 줄지 않는다(트래픽 슬라이더와 같다)
+  const [countMax, setCountMax] = useState(() => sliderMax(screenValue))
+
+  const text = useDraft(screenText(line.value, unit), (typed) => {
+    const check = checkScreenText(field, unit, typed)
+    if (!check.ok) return { ok: false, alert: check.alert }
+    return accepted(actions.edit(command(check.value)), (reason) =>
+      reason === 'minAboveMax' ? MIN_ABOVE_MAX : rangeText(rangeOf(field), unit),
+    )
+  })
+  // 받은 값이 끝보다 크면 끝을 늘린다(받은 값은 곧 line.value 로 돌아온다)
+  if (slider === 'count' && screenValue > countMax) setCountMax(screenValue)
+
+  if (slider === null) return <NumberField label={label} unit={unit ?? undefined} {...text} />
+  const suffix = slider === 'count' ? '개' : '%'
+  return (
+    <SliderField
+      label={label}
+      unit={unit ?? undefined}
+      {...text}
+      slider={{
+        value: screenValue,
+        max: slider === 'count' ? countMax : 100,
+        valueText: `${screenValue}${suffix}`,
+        onChange: (value) => actions.slide(command(fromScreen(value, unit))),
+        onSettle: actions.settle,
+      }}
+    />
+  )
+}

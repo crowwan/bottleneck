@@ -28,7 +28,7 @@ describe('SPEC-003 설정 패널의 틀', () => {
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
-  it('지우기 처리기를 받지 않으면 "지우기" 단추가 없다(지우기는 #62)', () => {
+  it('지우기 처리기를 받지 않으면 "지우기" 단추가 없다', () => {
     render(<SettingsPanel head={<ElementHead kindLabel="DB" name={{ text: 'DB', onTextChange: noop, onCommit: noop }} />} />)
 
     expect(screen.getByRole('textbox', { name: '이름' })).toBeInTheDocument()
