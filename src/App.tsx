@@ -25,6 +25,7 @@ import { usePaletteDrop } from './palette/usePaletteDrop'
 import { NoticeLayer } from './notice/NoticeLayer'
 import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
 import { ExampleRows } from './doc/ExampleRows'
+import { KeptRows } from './doc/KeptRows'
 import { NameMenu } from './doc/NameMenu'
 import { browserPageHide, useWorkspace, type PageHide } from './doc/useWorkspace'
 import { BROWSER_TIMER, type Timer } from './timer'
@@ -85,23 +86,32 @@ export function App({
     if (focusName > 0) nameButton.current?.focus()
   }, [focusName])
 
-  // 다른 것 열기(SPEC-004). 지금 열린 손대지 않은 그 문서면 메뉴만 닫는다(AC-30). 작업 공간의 지금 문서는 편집 상태의
-  // 최신 아키텍처를 늘 받아 두고 있어(LiveView 가 구독) 고치던 것이 온전히 방금 것 칸에 들어간다
-  const openDocument = useCallback(
-    (next: WorkDocument) => {
+  // 다른 것 열기의 같은 길(SPEC-004): 메뉴를 닫고 포커스를 이름 단추로 보낸 뒤 작업 공간을 바꾼다(change).
+  // change 의 답은 방금 것 칸에 넣었는가, 아무것도 열지 않았으면 null. 열었으면 연 문서로 LiveView 를 다시 세우고 알림 한 줄.
+  // 작업 공간의 지금 문서는 편집 상태의 최신 아키텍처를 늘 받아 두고 있어(LiveView 가 구독) 고치던 것이 온전히 방금 것 칸에 들어간다
+  const openWith = useCallback(
+    (change: () => boolean | null) => {
       setMenuOpen(false)
       setFocusName((count) => count + 1)
-      if (isOpenUntouched(workspace.get().workspace.current, next)) return
-      workspace.open(next)
+      const kept = change()
+      if (kept === null) return
       const document = workspace.get().workspace.current
       setOpened((current) => ({ document, count: current.count + 1 }))
-      notices.show(`${document.name} 열림`)
+      notices.show(openedNotice(document.name, kept))
     },
     [workspace, notices],
   )
+  // 예시·빈 캔버스·파일. 지금 열린 손대지 않은 그 문서면 메뉴만 닫는다(AC-30)
+  const openDocument = useCallback(
+    (next: WorkDocument) => openWith(() => (isOpenUntouched(workspace.get().workspace.current, next) ? null : workspace.open(next))),
+    [openWith, workspace],
+  )
+  // 방금 것 되살리기(되살린 문서는 고친 것, 지금 문서가 고친 것이면 둘이 자리를 바꾼다)
+  const restoreKept = useCallback(() => openWith(workspace.restore), [openWith, workspace])
 
   const menu = (
     <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
+      <KeptRows workspace={workspace} onRestore={restoreKept} />
       <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
     </NameMenu>
   )
@@ -277,6 +287,11 @@ function LiveView({ initial, menu, workspace, frames, visibility, wide, notices,
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
     </div>
   )
+}
+
+// 다른 것을 열었다는 알림 한 줄. 고치던 것을 방금 것 칸에 넣었으면 뒷말을 붙인다(SPEC-004 "다른 것 열기" 3)
+function openedNotice(name: string, kept: boolean): string {
+  return kept ? `${name} 열림 · 방금 것은 메뉴에 남았습니다` : `${name} 열림`
 }
 
 // 발생원의 초당 양을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다)

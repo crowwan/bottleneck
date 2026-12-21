@@ -170,6 +170,47 @@ describe('SPEC-004 저장과 예시 — 작업 공간 저장소', () => {
     expect(loadWorkspace(storage).workspace.kept).toEqual({ ...ASYNC_QUEUE, architecture: changed, modified: true })
   })
 
+  it('AC-23 방금 것을 되살리면 고치던 문서가 지금 문서(고친 것)가 되고, 손대지 않은 지금 문서는 버려져 방금 것 칸이 빈다. 0.5초 뒤 저장된다', () => {
+    const storage = memoryStorage()
+    const { store, timer } = setup(storage)
+    const changed = placed().present
+    store.changeArchitecture(changed)
+    store.open(blankDocument())
+    timer.advance(SAVE_DELAY_MS)
+
+    expect(store.restore()).toBe(false)
+    expect(store.get().workspace).toEqual({ current: { ...ASYNC_QUEUE, architecture: changed, modified: true }, kept: null })
+    timer.advance(SAVE_DELAY_MS)
+    expect(storage.items.has(KEPT_KEY)).toBe(false)
+    expect(loadWorkspace(storage).workspace.current.architecture.elements).toHaveLength(9)
+  })
+
+  it('AC-27 고친 문서에서 방금 것을 되살리면 둘이 자리를 바꾼다(답이 "칸에 넣었다")', () => {
+    const storage = memoryStorage()
+    const { store, timer } = setup(storage)
+    const changed = placed().present
+    store.changeArchitecture(changed)
+    store.open(blankDocument())
+    store.rename('새 이름')
+
+    expect(store.restore()).toBe(true)
+    expect(store.get().workspace.current).toEqual({ ...ASYNC_QUEUE, architecture: changed, modified: true })
+    expect(store.get().workspace.kept).toMatchObject({ name: '새 이름', modified: true })
+    timer.advance(SAVE_DELAY_MS)
+    expect(loadWorkspace(storage).workspace.kept?.name).toBe('새 이름')
+  })
+
+  it('방금 것이 없으면 되살리기는 아무 일도 하지 않는다(답이 null, 저장하지 않는다)', () => {
+    const storage = memoryStorage()
+    const { store, timer } = setup(storage)
+    const before = store.get()
+
+    expect(store.restore()).toBeNull()
+    timer.advance(SAVE_DELAY_MS)
+    expect(store.get()).toBe(before)
+    expect(storage.writes).toBe(0)
+  })
+
   it('AC-12 이름을 바꾸면 지금 문서의 이름이 바뀌고 고친 것이 되어 0.5초 뒤 저장된다', () => {
     const storage = memoryStorage()
     const { store, timer } = setup(storage)
