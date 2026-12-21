@@ -1,0 +1,143 @@
+// @vitest-environment node
+// 브라우저 저장소 읽고 쓰기 (SPEC-004 "저절로 저장", "예외와 경계 상황")
+import { describe, expect, it } from 'vitest'
+import { createConnection, type Architecture } from '../sim/architecture'
+import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { BLANK_NAME, exampleById } from '../sim/examples'
+import { serializeArchitecture } from '../sim/format'
+import { documentFromExample, type WorkDocument } from './document'
+import { CURRENT_KEY, KEPT_KEY, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
+
+const API_DB = documentFromExample(exampleById('apiDb'))
+const CACHED_API = documentFromExample(exampleById('cachedApi'))
+const ASYNC_QUEUE = documentFromExample(exampleById('asyncQueue'))
+
+// 메모리 저장소: 브라우저의 localStorage 대신 테스트가 넣는다
+function memoryStorage(initial: Record<string, string> = {}) {
+  const items = new Map(Object.entries(initial))
+  return {
+    items,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      items.set(key, value)
+    },
+    removeItem: (key: string) => {
+      items.delete(key)
+    },
+  } satisfies KeyValueStorage & { items: Map<string, string> }
+}
+
+// 모든 읽기·쓰기가 던지는 저장소(사생활 보호 모드, 용량 초과)
+const THROWING: KeyValueStorage = {
+  getItem: () => {
+    throw new Error('SecurityError')
+  },
+  setItem: () => {
+    throw new Error('QuotaExceededError')
+  },
+  removeItem: () => {
+    throw new Error('SecurityError')
+  },
+}
+
+function storedValue(document: WorkDocument): string {
+  return JSON.stringify({ modified: document.modified, file: serializeArchitecture(document.architecture, document.name) })
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('객체가 아니다')
+  return { ...value }
+}
+
+const CYCLE: Architecture = {
+  ...BASELINE_ARCHITECTURE,
+  connections: [...BASELINE_ARCHITECTURE.connections, createConnection('loop', 'worker', 'api')],
+}
+
+describe('SPEC-004 저장과 예시 — 브라우저에 쓰기', () => {
+  it('키 둘에 지금 문서와 방금 것을 쓰고, 다시 읽으면 같은 문서다', () => {
+    const storage = memoryStorage()
+    const current = { ...API_DB, name: '내 것', modified: true }
+    const kept = { ...CACHED_API, modified: true }
+    expect(saveWorkspace(storage, { current, kept })).toEqual({ ok: true })
+    expect([...storage.items.keys()].sort()).toEqual([CURRENT_KEY, KEPT_KEY].sort())
+    expect(loadWorkspace(storage)).toEqual({ workspace: { current, kept }, unreadable: false })
+  })
+
+  it('고친 것인지도 남는다(손대지 않은 문서는 손대지 않은 채로 읽힌다)', () => {
+    const storage = memoryStorage()
+    saveWorkspace(storage, { current: API_DB, kept: null })
+    expect(loadWorkspace(storage).workspace.current.modified).toBe(false)
+  })
+
+  it('AC-6 저장한 내용에 대기열·지난 시간·고른 것·화면 자리가 없다(이름·아키텍처·고친 것만)', () => {
+    const storage = memoryStorage()
+    saveWorkspace(storage, { current: { ...ASYNC_QUEUE, modified: true }, kept: null })
+    const saved = recordOf(JSON.parse(storage.items.get(CURRENT_KEY) ?? ''))
+    expect(Object.keys(saved).sort()).toEqual(['file', 'modified'])
+    const file = recordOf(JSON.parse(String(saved.file)))
+    expect(Object.keys(file).sort()).toEqual(['connections', 'elements', 'name', 'version'])
+    const elements: unknown = file.elements
+    if (!Array.isArray(elements)) throw new Error('elements 가 목록이 아니다')
+    const elementKeys = new Set(elements.flatMap((element) => Object.keys(recordOf(element))))
+    expect([...elementKeys].sort()).toEqual(['id', 'kind', 'name', 'product', 'settings', 'x', 'y'])
+  })
+
+  it('방금 것이 없어지면 그 키를 지운다', () => {
+    const storage = memoryStorage()
+    saveWorkspace(storage, { current: API_DB, kept: { ...CACHED_API, modified: true } })
+    saveWorkspace(storage, { current: API_DB, kept: null })
+    expect(storage.items.has(KEPT_KEY)).toBe(false)
+  })
+
+  it('AC-38 쓰기가 던지면 실패 값을 돌려준다(던지지 않는다)', () => {
+    expect(saveWorkspace(THROWING, { current: API_DB, kept: null })).toEqual({ ok: false })
+  })
+
+  it('AC-38 저장소가 아예 없으면(null) 쓰기는 실패 값이다', () => {
+    expect(saveWorkspace(null, { current: API_DB, kept: null })).toEqual({ ok: false })
+  })
+})
+
+describe('SPEC-004 저장과 예시 — 브라우저에서 읽기', () => {
+  it('AC-4 저장된 것이 없으면 "큐로 나눈 비동기 작업"이 열린다(읽지 못한 것이 아니다)', () => {
+    expect(loadWorkspace(memoryStorage())).toEqual({ workspace: { current: ASYNC_QUEUE, kept: null }, unreadable: false })
+  })
+
+  it('AC-25 방금 것도 다시 읽힌다', () => {
+    const kept = { ...CACHED_API, modified: true }
+    const storage = memoryStorage({ [CURRENT_KEY]: storedValue(API_DB), [KEPT_KEY]: storedValue(kept) })
+    expect(loadWorkspace(storage).workspace.kept).toEqual(kept)
+  })
+
+  it.each([
+    ['JSON 이 아님', '이건 JSON 이 아니다'],
+    ['모양이 다름', JSON.stringify({ modified: 'yes', file: 3 })],
+    ['저장 형식이 JSON 이 아님', JSON.stringify({ modified: true, file: '{' })],
+    ['더 새 판', JSON.stringify({ modified: true, file: JSON.stringify({ version: 2, name: 'x', ...BASELINE_ARCHITECTURE }) })],
+    ['검사에 걸림(순환)', JSON.stringify({ modified: true, file: serializeArchitecture(CYCLE, '순환') })],
+  ])('AC-39 저장된 지금 문서가 %s 이면 읽지 못한 것으로 알리고 기준 예시를 연다(던지지 않는다)', (_, value) => {
+    const kept = { ...CACHED_API, modified: true }
+    const storage = memoryStorage({ [CURRENT_KEY]: value, [KEPT_KEY]: storedValue(kept) })
+    expect(loadWorkspace(storage)).toEqual({ workspace: { current: ASYNC_QUEUE, kept }, unreadable: true })
+  })
+
+  it('방금 것을 읽지 못하면 방금 것이 없는 것으로 본다(알리지 않는다)', () => {
+    const storage = memoryStorage({ [CURRENT_KEY]: storedValue(API_DB), [KEPT_KEY]: '{깨짐' })
+    expect(loadWorkspace(storage)).toEqual({ workspace: { current: API_DB, kept: null }, unreadable: false })
+  })
+
+  it('저장된 이름이 없으면 "이름 없는 아키텍처"로 읽는다', () => {
+    const value = JSON.stringify({ modified: true, file: JSON.stringify({ version: 1, ...BASELINE_ARCHITECTURE }) })
+    const storage = memoryStorage({ [CURRENT_KEY]: value })
+    expect(loadWorkspace(storage).workspace.current.name).toBe(BLANK_NAME)
+  })
+
+  it('AC-40 저장소가 아예 없으면(null) 처음 방문처럼 연다', () => {
+    expect(loadWorkspace(null)).toEqual({ workspace: { current: ASYNC_QUEUE, kept: null }, unreadable: false })
+  })
+
+  it('AC-40 읽기가 던져도 처음 방문처럼 연다(던지지 않는다)', () => {
+    expect(loadWorkspace(THROWING)).toEqual({ workspace: { current: ASYNC_QUEUE, kept: null }, unreadable: false })
+  })
+})
