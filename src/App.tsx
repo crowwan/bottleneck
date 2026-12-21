@@ -23,6 +23,8 @@ import { useSimLoop } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
+import { NoticeLayer } from './notice/NoticeLayer'
+import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { Summary } from './summary/Summary'
@@ -35,11 +37,15 @@ type AppProps = {
   frames?: FrameSource
   visibility?: Visibility
   screenWidth?: ScreenWidth
+  // 알림 한 줄의 저장소(SPEC-004). 테스트가 손으로 넘기는 타이머로 만든 것을 넣는다. 없으면 브라우저 타이머로 만든다
+  notices?: NoticeStore
 }
 
 // 첫 화면: 위 줄, [놓기 줄 · 캔버스 · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
 // 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약과 조작 줄은 두지 않는다
-export function App({ architecture = BASELINE_ARCHITECTURE, frames, visibility, screenWidth }: AppProps) {
+export function App({ architecture = BASELINE_ARCHITECTURE, frames, visibility, screenWidth, notices: givenNotices }: AppProps) {
+  // 알림은 다른 것을 열어 LiveView 를 다시 세워도(SPEC-004 기술 메모) 이어지도록 그 바깥에서 갖는다
+  const [notices] = useState(() => givenNotices ?? createNoticeStore())
   const problems = validateArchitecture(architecture)
 
   if (problems.length > 0) {
@@ -50,7 +56,7 @@ export function App({ architecture = BASELINE_ARCHITECTURE, frames, visibility, 
       </div>
     )
   }
-  return <LiveView initial={architecture} frames={frames} visibility={visibility} screenWidth={screenWidth} />
+  return <LiveView initial={architecture} frames={frames} visibility={visibility} screenWidth={screenWidth} notices={notices} />
 }
 
 // 위 줄: 왼쪽에 앱 이름과 아키텍처 이름, 오른쪽에 요약(children)
@@ -70,13 +76,15 @@ type LiveViewProps = {
   frames?: FrameSource
   visibility?: Visibility
   screenWidth?: ScreenWidth
+  // 알림을 올리는 길: 이 안의 다른 곳(저장·이름 메뉴·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
+  notices: NoticeStore
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
+function LiveView({ initial, frames, visibility, screenWidth, notices }: LiveViewProps) {
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState(1)
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
@@ -163,7 +171,9 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
             onRedo={() => travel('redo')}
           />
         )}
-        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} />
+        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
+          <NoticeLayer notices={notices} />
+        </Canvas>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
       <footer className="app-controls">

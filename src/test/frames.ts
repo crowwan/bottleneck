@@ -2,6 +2,7 @@
 import type { FrameSource, Visibility } from '../loop/simLoop'
 import type { MotionPreference } from '../dots/dotDriver'
 import type { ScreenWidth } from '../layout/wideScreen'
+import type { NoticeTimer } from '../notice/noticeStore'
 
 export type ManualFrames = FrameSource & {
   // 시계를 ms 만큼 옮기고, 기다리는 프레임이 있으면 그 시각으로 부른다
@@ -101,6 +102,47 @@ export function manualScreenWidth(wide = true): ManualScreenWidth {
     set(next) {
       value = next
       for (const listener of listeners) listener()
+    },
+  }
+}
+
+export type ManualTimer = NoticeTimer & {
+  // 시계를 ms 만큼 옮기고, 그 사이에 때가 된 콜백을 때 순서대로 부른다
+  advance(milliseconds: number): void
+  // 기다리는 콜백의 수
+  readonly pending: number
+}
+
+// 테스트가 넘기는 타이머(setTimeout·clearTimeout 대신). 등록된 콜백을 손으로 넘긴 시간에 맞춰 직접 부른다
+export function manualTimer(): ManualTimer {
+  let now = 0
+  let nextHandle = 1
+  const waiting = new Map<number, { due: number; callback: () => void }>()
+  return {
+    set(callback, milliseconds) {
+      const handle = nextHandle
+      nextHandle += 1
+      waiting.set(handle, { due: now + milliseconds, callback })
+      return handle
+    },
+    clear(handle) {
+      waiting.delete(handle)
+    },
+    advance(milliseconds) {
+      const until = now + milliseconds
+      for (;;) {
+        // 때가 된 것 가운데 가장 이른 것부터(부른 콜백이 새로 건 것도 때가 되면 부른다)
+        const due = [...waiting].filter(([, entry]) => entry.due <= until).sort(([, a], [, b]) => a.due - b.due)[0]
+        if (due === undefined) break
+        const [handle, entry] = due
+        waiting.delete(handle)
+        now = entry.due
+        entry.callback()
+      }
+      now = until
+    },
+    get pending() {
+      return waiting.size
     },
   }
 }

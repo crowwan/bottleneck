@@ -69,6 +69,8 @@ type CanvasProps = {
   selection?: Selection | null
   // 놓기 줄이 놓을 자리를 묻는 길(SPEC-003 "요소 놓기")
   ref?: Ref<CanvasPlacement>
+  // 캔버스 위에 뜨는 앱의 층(알림 한 줄, SPEC-004). 캔버스(position: relative) 안, React Flow 밖에 그린다
+  children?: ReactNode
 }
 
 // 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대는 늘 되고, 고치는 처리기를 받으면 블록을 끌어 옮기고(20px 격자)
@@ -78,7 +80,7 @@ type CanvasProps = {
 // 처리기로 넘겨 앱이 명령으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
-export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, ref }: CanvasProps) {
+export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, ref, children }: CanvasProps) {
   const editable = editActions !== null
   const { nodes, edges } = useFlow(architecture, editable, selection)
   const blocks = useMemo(() => createBlockStore(loop), [loop])
@@ -148,6 +150,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
       </ElementContexts>
       {architecture.elements.length === 0 && <CanvasEmpty editable={editable} />}
       <TipLayer tips={tips} store={tipValues} id={tipId} />
+      {children}
     </section>
   )
 }
