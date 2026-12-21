@@ -1,25 +1,41 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
+import { exampleById } from './sim/examples'
 import { createNoticeStore, NOTICE_MS, type NoticeStore } from './notice/noticeStore'
+import type { Timer } from './timer'
 import {
   manualFrames,
+  manualPageHide,
   manualScreenWidth,
   manualTimer,
   manualVisibility,
   type ManualFrames,
+  type ManualPageHide,
   type ManualScreenWidth,
   type ManualVisibility,
 } from './test/frames'
+import { failingStorage, memoryStorage } from './test/storage'
+import { SAVE_DELAY_MS } from './workspace/deferredSaver'
+import { documentFromExample } from './workspace/document'
+import { CURRENT_KEY, loadWorkspace, type KeyValueStorage } from './workspace/storage'
+
+// 처음 방문에 열리는 문서(손대지 않은 "큐로 나눈 비동기 작업")
+const FIRST_VISIT = documentFromExample(exampleById('asyncQueue'))
 
 type RenderOptions = {
+  // 처음 문서의 아키텍처(이름은 기준 예시의 이름). 넘기면 저장소를 읽지 않고 이것으로 연다
   architecture?: Architecture
   visibility?: ManualVisibility
   screenWidth?: ManualScreenWidth
   notices?: NoticeStore
+  // 브라우저 저장소. 없으면 테스트마다 빈 메모리 저장소(실제 localStorage 에 쓰지 않는다)
+  storage?: KeyValueStorage | null
+  saveTimer?: Timer
+  pageHide?: ManualPageHide
 }
 
 // 앱을 넣어 주는 프레임으로 연다. 첫 프레임은 시작 시각만 잡는다. 화면은 넓은 화면(760 이상)이 기본이다
@@ -27,11 +43,14 @@ function renderApp(props: RenderOptions = {}): ManualFrames {
   const frames = manualFrames()
   render(
     <App
-      architecture={props.architecture}
+      initialDocument={props.architecture && { ...FIRST_VISIT, architecture: props.architecture }}
       frames={frames}
       visibility={props.visibility ?? manualVisibility()}
       screenWidth={props.screenWidth ?? manualScreenWidth(true)}
       notices={props.notices}
+      storage={props.storage === undefined ? memoryStorage() : props.storage}
+      saveTimer={props.saveTimer ?? manualTimer()}
+      pageHide={props.pageHide ?? manualPageHide()}
     />,
   )
   act(() => frames.advance(0))
@@ -105,12 +124,12 @@ const BROKEN: Architecture = {
 }
 
 describe('SPEC-002 흐름 보기 — 첫 화면', () => {
-  it('위 줄에 앱 이름 "bottleneck" 과 아키텍처 이름이 보인다', () => {
+  it('위 줄에 앱 이름 "bottleneck" 과 아키텍처 이름(처음 방문은 "큐로 나눈 비동기 작업")이 보인다', () => {
     renderApp()
     const top = screen.getByRole('banner')
 
     expect(within(top).getByRole('heading', { level: 1, name: 'bottleneck' })).toBeInTheDocument()
-    expect(within(top).getByText('기준 예시')).toBeInTheDocument()
+    expect(within(top).getByText('큐로 나눈 비동기 작업')).toBeInTheDocument()
   })
 
   it('AC-1 앱을 열면 기준 예시의 요소 여덟 개가 이름표와 함께 보인다', () => {
@@ -1853,5 +1872,201 @@ describe('SPEC-004 저장과 예시 — 알림 한 줄', () => {
     runFor(frames, 3, 1)
     expect(noticeRegion()).toHaveTextContent('파일을 열지 못했습니다')
     expect(elapsed()).toHaveTextContent('0:03')
+  })
+})
+
+describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () => {
+  function noticeRegion(): HTMLElement {
+    return within(screen.getByRole('region', { name: '캔버스' })).getByRole('status')
+  }
+
+  // 저장소에 쓰인 지금 문서(없으면 null)
+  function savedCurrent(storage: KeyValueStorage) {
+    return storage.getItem(CURRENT_KEY) === null ? null : loadWorkspace(storage).workspace.current
+  }
+
+  // 같은 저장소로 앱을 다시 연다(새로 고침)
+  function reopen(props: RenderOptions): ManualFrames {
+    cleanup()
+    return renderApp(props)
+  }
+
+  it('AC-4 저장된 것이 없으면 "큐로 나눈 비동기 작업"이 열리고 고르는 화면 없이 계산이 돈다', () => {
+    const frames = renderApp({ storage: memoryStorage() })
+
+    expect(within(screen.getByRole('banner')).getByText('큐로 나눈 비동기 작업')).toBeInTheDocument()
+    expect(blockNames()).toHaveLength(FIRST_VISIT.architecture.elements.length)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    runFor(frames, 1, 1)
+    expect(elapsed()).toHaveTextContent('0:01')
+  })
+
+  it('처음 방문에 손대지 않으면 아무것도 저장하지 않는다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+
+    act(() => saveTimer.advance(SAVE_DELAY_MS * 4))
+    expect(storage.writes).toBe(0)
+  })
+
+  it('AC-1 요소를 놓고 0.5초 뒤 저장되고, 다시 열면 그 요소가 그대로 있다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+
+    fireEvent.click(paletteButton('컴퓨트'))
+    act(() => saveTimer.advance(SAVE_DELAY_MS - 1))
+    expect(savedCurrent(storage)).toBeNull()
+    act(() => saveTimer.advance(1))
+    expect(savedCurrent(storage)?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
+
+    reopen({ storage })
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+    expect(block('EKS')).toBeInTheDocument()
+  })
+
+  it('AC-2 트래픽·설정값·요소 이름·자리를 바꾼 것도 다시 연 뒤 그대로다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+    typeTraffic('800')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+    fireEvent.click(block('API 서버'))
+    commitPanelField('자기 일 시간', '120')
+    commitPanelField('이름', '앞단 서버')
+    block('앞단 서버').focus()
+    press('ArrowRight')
+    const moved = placed('앞단 서버')
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+
+    reopen({ storage })
+    expect(slider()).toHaveValue('800')
+    expect(placed('앞단 서버')).toEqual(moved)
+    fireEvent.click(block('앞단 서버'))
+    expect(panelField('자기 일 시간')).toHaveValue('120')
+  })
+
+  it('AC-4 다시 연 문서의 트래픽 슬라이더 끝은 연 문서의 처음 값의 4배다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+    typeTraffic('800')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+
+    reopen({ storage })
+    expect(slider()).toHaveAttribute('max', '3200')
+  })
+
+  it('AC-5 다시 연 문서는 지난 시간 0:00 에서 시작하고 되돌리기 단추가 꺼져 있다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    const frames = renderApp({ storage, saveTimer })
+    runFor(frames, 3, 1)
+    fireEvent.click(paletteButton('컴퓨트'))
+    expect(undoButton()).toBeEnabled()
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+
+    reopen({ storage })
+    expect(elapsed()).toHaveTextContent('0:00')
+    expect(undoButton()).toBeDisabled()
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('AC-3 고친 직후(0.5초 전) 탭이 가려지면 바로 저장된다', () => {
+    const storage = memoryStorage()
+    const visibility = manualVisibility()
+    renderApp({ storage, visibility })
+
+    fireEvent.click(paletteButton('컴퓨트'))
+    expect(savedCurrent(storage)).toBeNull()
+    act(() => visibility.set(true))
+    expect(savedCurrent(storage)?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  it('AC-3 고친 직후(0.5초 전) 페이지가 닫히면(pagehide) 바로 저장된다', () => {
+    const storage = memoryStorage()
+    const pageHide = manualPageHide()
+    renderApp({ storage, pageHide })
+
+    fireEvent.click(paletteButton('컴퓨트'))
+    act(() => pageHide.fire())
+    expect(savedCurrent(storage)?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  it('AC-7 좁은 화면에서 트래픽을 바꾸면 저장되고, 다시 열면 그 값이다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer, screenWidth: manualScreenWidth(false) })
+
+    typeTraffic('700')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+
+    reopen({ storage, screenWidth: manualScreenWidth(false) })
+    expect(slider()).toHaveValue('700')
+  })
+
+  it('고친 것 표시는 첫 고침에 켜지고, 되돌리기로 처음 값에 돌아가도 켜진 채 저장된다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+
+    fireEvent.click(paletteButton('컴퓨트'))
+    fireEvent.click(undoButton())
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+
+    expect(savedCurrent(storage)).toEqual({ ...FIRST_VISIT, modified: true })
+  })
+
+  it('AC-39 저장된 것이 깨져 있으면 기준 예시가 열리고 알림이 뜬다. 읽지 못한 값은 덮어써 다시 열면 알림이 없다', () => {
+    const storage = memoryStorage({ [CURRENT_KEY]: '{깨짐' })
+    renderApp({ storage })
+
+    expect(within(screen.getByRole('banner')).getByText('큐로 나눈 비동기 작업')).toBeInTheDocument()
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(noticeRegion()).toHaveTextContent('저장된 것을 읽지 못해 예시를 열었습니다')
+    expect(savedCurrent(storage)).toEqual(FIRST_VISIT)
+
+    reopen({ storage })
+    expect(noticeRegion()).toBeEmptyDOMElement()
+  })
+
+  it('AC-38 저장이 실패하면 알림이 한 번 뜨고 고치기는 계속 된다. 실패가 이어지는 동안은 다시 뜨지 않는다', () => {
+    const timer = manualTimer()
+    const notices = createNoticeStore(timer)
+    renderApp({ storage: failingStorage(), saveTimer: timer, notices })
+
+    fireEvent.click(paletteButton('컴퓨트'))
+    act(() => timer.advance(SAVE_DELAY_MS))
+    expect(noticeRegion()).toHaveTextContent('이 브라우저에 저장하지 못했습니다 — 파일로 내보내 두세요')
+    act(() => timer.advance(NOTICE_MS))
+    expect(noticeRegion()).toBeEmptyDOMElement()
+
+    fireEvent.click(paletteButton('컴퓨트'))
+    act(() => timer.advance(SAVE_DELAY_MS))
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 2)
+    expect(noticeRegion()).toBeEmptyDOMElement()
+  })
+
+  it('AC-38 저장소가 아예 없어도(localStorage 를 못 씀) 앱이 열리고, 고치면 저장 실패 알림이 뜬다', () => {
+    const timer = manualTimer()
+    const notices = createNoticeStore(timer)
+    renderApp({ storage: null, saveTimer: timer, notices })
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    fireEvent.click(paletteButton('컴퓨트'))
+    act(() => timer.advance(SAVE_DELAY_MS))
+    expect(noticeRegion()).toHaveTextContent('이 브라우저에 저장하지 못했습니다')
+  })
+
+  it('처음 문서를 넘기면 저장소를 읽지 않고 그것으로 연다(테스트가 특정 아키텍처로 시작하는 길)', () => {
+    const storage = memoryStorage({ [CURRENT_KEY]: '{깨짐' })
+    renderApp({ storage, architecture: { elements: [BASE_ELEMENTS[0]], connections: [] } })
+
+    expect(blockNames()).toHaveLength(1)
+    expect(noticeRegion()).toBeEmptyDOMElement()
   })
 })

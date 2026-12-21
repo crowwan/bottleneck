@@ -2,11 +2,9 @@ import { useId, type ReactNode } from 'react'
 import type { FieldText } from '../controls/useDraft'
 import { FieldInput } from '../panel/fields'
 import type { Architecture } from '../sim/architecture'
+import type { SaveState } from '../workspace/workspaceStore'
 import { ArchitectureThumb } from './ArchitectureThumb'
 import './Doc.css'
-
-// 브라우저 저장의 상태: 저절로 저장되는 중 / 저장하지 못하고 있음(SPEC-004 "예외와 경계 상황")
-export type SaveState = 'saved' | 'failing'
 
 type DocMenuProps = {
   id?: string // 이름 단추의 aria-controls 가 가리킨다

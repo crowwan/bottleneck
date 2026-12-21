@@ -1,15 +1,11 @@
 // 미루는 저장기 (SPEC-004 "저장하는 때")
 // 쓰는 법: 바뀔 때마다 schedule(값) → 0.5초 동안 더 오지 않으면 save 를 한 번 부른다(그 안에 또 오면 다시 0.5초).
 // 탭이 가려지거나 닫힐 때는 flush() — 기다리던 것을 바로 저장한다. 결과(됨·실패)는 onResult 로 알린다.
-// 타이머는 넣어 받는다(브라우저에서는 setTimeout·clearTimeout, 테스트는 손으로 넘기는 타이머)
+// 타이머는 넣어 받는다(브라우저에서는 src/timer.ts 의 BROWSER_TIMER, 테스트는 src/test/frames.ts 의 manualTimer)
+import type { Timer } from '../timer'
 import type { SaveResult } from './storage'
 
 export const SAVE_DELAY_MS = 500
-
-export type SaveTimer = {
-  set(callback: () => void, delay: number): number
-  clear(handle: number): void
-}
 
 export type DeferredSaver<T> = {
   schedule(value: T): void
@@ -17,7 +13,7 @@ export type DeferredSaver<T> = {
 }
 
 export function createDeferredSaver<T>(options: {
-  readonly timer: SaveTimer
+  readonly timer: Timer
   readonly save: (value: T) => SaveResult
   readonly onResult?: (result: SaveResult) => void
 }): DeferredSaver<T> {

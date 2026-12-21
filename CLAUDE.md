@@ -49,6 +49,9 @@
   - 순서: #84 부품(design.md·카탈로그) · #85 저장 형식의 이름과 예시 셋(`src/sim`) → #86 문서·다른 것 열기 규칙·브라우저 저장소(순수 모듈) · #87 알림 한 줄 → #88 저절로 저장과 다시 열기 → #89 이름 메뉴와 예시 열기 → #90 방금 것 · #91 파일로 내보내기·불러오기 → #92 마무리
   - #84: 저장과 예시 부품(모양만, 카탈로그): 이름 단추·이름 메뉴(이름 칸은 설정 패널 FieldInput, 저장 상태 saved|failing, 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow — 받는 쪽이 조립, 줄은 button·지금 열린 줄 aria-current)·예시 작은 그림(`src/doc`, 자리 계산 thumbnail.ts), 알림 한 줄(`src/notice`, 알림 영역은 늘 있고 닫기는 영역 밖, 전체 보기 단추 줄 위). 토큰 --color-notice·--color-on-notice·--doc-menu-w·--doc-thumb-w. 메뉴의 자리(화면 끝에서 비키기)는 #89
   - #85: 저장 형식에 이름 name(판 1 그대로, 없거나 빈칸이면 null), 읽기 실패 코드 notJson·wrongShape·newerVersion·otherVersion(글자는 화면이). 예시 셋 `src/sim/examples.ts`(apiDb 200·cachedApi 500·asyncQueue 500, 숫자는 examples-run.test.ts 로 고정)와 빈 캔버스 BLANK_NAME·BLANK_ARCHITECTURE
+  - #86: 문서·작업 공간·저장소·미루는 저장기(`src/workspace`, 순수 TypeScript — src/sim·src/edit 와 같은 린트). 문서 { name, architecture, modified }, 전이 changeCurrent·openDocument·restoreKept(결과에 방금 것 칸에 넣었는가), 저장소 키 bottleneck.current·bottleneck.kept 값 { modified, file }(file 은 저장 형식 글자), loadWorkspace·saveWorkspace 는 던지지 않음, createDeferredSaver(0.5초, schedule·flush, 타이머는 넣어 받음)
+  - #87: 알림 한 줄(`src/notice/noticeStore.ts` — 하나만, `show` 4초·`showUntilClosed` 닫기나 다음 알림까지, 같은 글자가 이어지면 그대로 두고 4초만 다시. 타이머는 넣어 받고 테스트는 `src/test/frames.ts` 의 `manualTimer`). App 이 저장소를 LiveView 바깥에서 갖고(`notices` 받는 자리) LiveView 에 넘긴다. 층은 캔버스 안(`Canvas` 의 children)에만, 문제 목록 화면에는 없다
+  - #88: 저절로 저장과 다시 열기. 화면의 문서 쪽은 작업 공간 저장소(`src/workspace/workspaceStore.ts` — 작업 공간·저장 상태 saved|failing, changeArchitecture·flush·saveNow) 하나에 모으고, App 이 `src/doc/useWorkspace.ts` 로 처음 한 번 만든다(저장소 읽기, 읽지 못한 값은 알림 + 바로 덮어쓰기, visibilitychange·pagehide 에 바로 저장, 저장 실패 알림은 실패가 시작될 때만). LiveView 는 편집 상태 저장소를 구독해 지금 아키텍처를 넘긴다. 위 줄 이름은 지금 문서의 이름(글자, 단추는 #89). 뒤 이슈(#89 이름·예시, #90 방금 것, #91 파일)는 이 저장소에 open·rename·restore 를 더하고, 다른 것을 열 때 App 의 `opened`(연 문서)를 바꾸며 LiveView 에 key 를 준다. 타이머 타입은 `src/timer.ts` 하나. 테스트는 App 에 메모리 저장소(`src/test/storage.ts`)를 넣어 실제 localStorage 에 쓰지 않는다. 끄는 동안의 저장은 놓은 뒤 한 번(잰 것은 스펙 열린 질문)
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -65,10 +68,10 @@
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
-  - `src/sim/`·`src/edit/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+  - `src/sim/`·`src/edit/`·`src/workspace/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소)
 
 ## 실행
 
@@ -94,8 +97,9 @@ CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검
 ```
 src/
   main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
-  App.tsx         첫 화면: 위 줄(요약), [놓기 줄 · 캔버스(또는 문제 목록) · 설정 패널], 아래 조작 줄. 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것·멈춤·빠르기를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 아키텍처·프레임·탭 가림·화면 폭을 받는 자리가 있다(기본은 기준 예시·브라우저)
+  App.tsx         첫 화면: 위 줄(요약), [놓기 줄 · 캔버스(또는 문제 목록) · 설정 패널], 아래 조작 줄. 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것·멈춤·빠르기를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 문서 쪽(작업 공간 저장소, useWorkspace)·알림 저장소·연 문서를 LiveView 바깥에서 갖는다. 처음 문서·프레임·탭 가림·화면 폭·알림 저장소·브라우저 저장소·저장 타이머·페이지 닫힘을 받는 자리가 있다(처음 문서를 넘기면 저장소를 읽지 않는다. 기본은 저장된 문서 또는 "큐로 나눈 비동기 작업"·브라우저 것)
   base.css        기본 스타일 (토큰만 쓴다)
+  timer.ts        넣어 받는 타이머의 타입(Timer)과 브라우저 값(BROWSER_TIMER). 알림의 4초·저장의 0.5초가 같이 쓴다. 테스트는 src/test/frames.ts 의 manualTimer
   layout/
     wideScreen.ts 넓은 화면인가(폭 760 이상, matchMedia). 경계는 CSS 변수를 미디어 쿼리에 쓸 수 없어 여기에만. 테스트는 src/test/frames.ts 의 manualScreenWidth
   styles/
@@ -179,7 +183,11 @@ src/
     DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 위 줄 폭의 반에서 말줄임, 누르는 곳은 위아래 44)
     DocMenu       이름 메뉴(이름 칸·저장 상태 한 줄·받은 줄)와 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow
     ArchitectureThumb  예시 작은 그림(장식). thumbnail.ts: 요소 자리를 같은 배율로 줄인 네모·선, 순수 함수
-  notice/         알림 한 줄(NoticeLine: role="status" 영역은 늘 있고 닫기 × 는 영역 밖, 포인터를 막지 않음)
+    useWorkspace.ts  화면의 문서 쪽: 작업 공간 저장소를 처음 한 번 만드는 훅(처음 문서 또는 저장소 읽기, 읽지 못한 값의 알림·덮어쓰기, 탭 가림·pagehide 에 바로 저장, 저장 실패 알림). 브라우저 저장소(browserStorage, 꺼내기가 던지면 null)·페이지 닫힘(PageHide)
+  notice/         알림 한 줄
+    NoticeLine    모양(role="status" 영역은 늘 있고 글자만 바뀐다, 닫기는 영역 밖, 면은 포인터를 막지 않는다)
+    noticeStore.ts  알림 하나의 저장소(4초·남는 알림·바꿔 끼우기, 타이머는 넣어 받는다). React 를 모르는 작은 저장소
+    NoticeLayer   저장소의 알림을 캔버스 안에 그리는 층
   edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
     editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit(한 단계, 열린 묶음을 먼저 닫음)·editInBatch(끄는 동안)·endBatch·undo·redo·canUndo·canRedo, 50 단계
     commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), ＋ 판의 종류(connectableKinds), 끌어 잇기에서 이을 수 없는 요소와 이유(connectBlockers), 놓으면 붙을 이름(newElementName)
@@ -188,6 +196,12 @@ src/
     values.ts     설정값 하나의 검사와 받는 범위(숫자 칸 알림)
     moves.ts      옮기기 손동작: moveTo(끌기, 묶음을 열고 옮김)·moveBy(화살표 키). 묶음은 손동작이 끝날 때 endBatch
     editorStore.ts  화면이 편집 상태를 받는 작은 저장소: update(편집 상태 → 편집 상태), 아키텍처가 바뀌면 onPresent(계산 고리)를 구독자보다 먼저 부른다
+  workspace/      문서와 저장 규칙(SPEC-004). React·브라우저를 모르는 순수 TypeScript (린트로 막음). 저장소·타이머는 넣어 받는다
+    document.ts   문서 { name, architecture, modified }와 만드는 함수(예시·빈 캔버스·파일), 저장 형식 글자 읽기 + 검사(readSavedText)
+    workspace.ts  작업 공간 { current, kept }와 전이: changeCurrent(같은 값이면 그대로)·openDocument·restoreKept(방금 것 칸에 넣었는가)
+    storage.ts    브라우저 저장소(KeyValueStorage) 읽고 쓰기: 키 bottleneck.current·bottleneck.kept, 값 { modified, file }. loadWorkspace(없거나 읽지 못하면 기준 예시, unreadable)·saveWorkspace(실패 값), 던지지 않음
+    deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
+    workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·flush·saveNow, 실패가 시작될 때만 onSaveFailed. 뒤 이슈가 open·rename·restore 를 더한다
   dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값
@@ -203,7 +217,7 @@ src/
     autoscale.ts     자동 확장: 지금 개수·뜨는 중인 것·마지막 확인. 걸음 수로 센다(배수가 아니면 올림)
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
-  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개)
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts)
 e2e/              Playwright 테스트
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
 dev/              작업 계획 문서

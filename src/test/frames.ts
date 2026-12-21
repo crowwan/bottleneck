@@ -2,7 +2,8 @@
 import type { FrameSource, Visibility } from '../loop/simLoop'
 import type { MotionPreference } from '../dots/dotDriver'
 import type { ScreenWidth } from '../layout/wideScreen'
-import type { NoticeTimer } from '../notice/noticeStore'
+import type { Timer } from '../timer'
+import type { PageHide } from '../doc/useWorkspace'
 
 export type ManualFrames = FrameSource & {
   // 시계를 ms 만큼 옮기고, 기다리는 프레임이 있으면 그 시각으로 부른다
@@ -106,7 +107,7 @@ export function manualScreenWidth(wide = true): ManualScreenWidth {
   }
 }
 
-export type ManualTimer = NoticeTimer & {
+export type ManualTimer = Timer & {
   // 시계를 ms 만큼 옮기고, 그 사이에 때가 된 콜백을 때 순서대로 부른다
   advance(milliseconds: number): void
   // 기다리는 콜백의 수
@@ -143,6 +144,25 @@ export function manualTimer(): ManualTimer {
     },
     get pending() {
       return waiting.size
+    },
+  }
+}
+
+export type ManualPageHide = PageHide & {
+  // 페이지가 닫힌다(브라우저의 pagehide)
+  fire(): void
+}
+
+// 테스트가 일으키는 페이지 닫힘
+export function manualPageHide(): ManualPageHide {
+  const listeners = new Set<() => void>()
+  return {
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    fire() {
+      for (const listener of listeners) listener()
     },
   }
 }

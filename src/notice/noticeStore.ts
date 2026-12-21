@@ -5,12 +5,9 @@
 //   (같은 말을 되풀이하지 않는다)
 // 타이머는 넣어 받는다(테스트는 src/test/frames.ts 의 manualTimer 로 손으로 넘긴다)
 
-export const NOTICE_MS = 4000
+import { BROWSER_TIMER, type Timer } from '../timer'
 
-export type NoticeTimer = {
-  set(callback: () => void, milliseconds: number): number
-  clear(handle: number): void
-}
+export const NOTICE_MS = 4000
 
 // closable: 닫기(×)가 있는 알림. 저절로 사라지지 않는다
 export type Notice = { readonly text: string; readonly closable: boolean }
@@ -25,13 +22,7 @@ export type NoticeStore = {
   close(): void
 }
 
-// 브라우저의 타이머
-export const BROWSER_TIMER: NoticeTimer = {
-  set: (callback, milliseconds) => window.setTimeout(callback, milliseconds),
-  clear: (handle) => window.clearTimeout(handle),
-}
-
-export function createNoticeStore(timer: NoticeTimer = BROWSER_TIMER): NoticeStore {
+export function createNoticeStore(timer: Timer = BROWSER_TIMER): NoticeStore {
   let notice: Notice | null = null
   let hideTimer: number | null = null
   const listeners = new Set<() => void>()

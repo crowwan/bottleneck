@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { Architecture, Kind } from './sim/architecture'
-import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { validateArchitecture } from './sim/validate'
 import { Canvas } from './canvas/Canvas'
 import type { EditActions } from './canvas/EditContext'
@@ -19,53 +18,86 @@ import { moveBy, moveTo } from './edit/moves'
 import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, Visibility } from './loop/simLoop'
-import { useSimLoop } from './loop/useSimLoop'
+import { documentVisibility, useSimLoop } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
 import { NoticeLayer } from './notice/NoticeLayer'
 import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
+import { browserPageHide, useWorkspace, type PageHide } from './doc/useWorkspace'
+import { BROWSER_TIMER, type Timer } from './timer'
+import type { WorkDocument } from './workspace/document'
+import type { KeyValueStorage } from './workspace/storage'
+import type { WorkspaceStore } from './workspace/workspaceStore'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { Summary } from './summary/Summary'
 import './App.css'
 
 type AppProps = {
-  // 아키텍처는 밖에서 받을 수 있다(테스트가 고장 낸 아키텍처를 넣는다). 앱은 기준 예시로 연다
-  architecture?: Architecture
+  // 처음 문서. 넘기면 저장소를 읽지 않고 이것으로 연다(테스트가 특정·고장 낸 아키텍처로 시작한다).
+  // 없으면 브라우저 저장소의 문서, 저장된 것이 없으면 예시 "큐로 나눈 비동기 작업"(SPEC-004 AC-4)
+  initialDocument?: WorkDocument
   // 계산 고리의 프레임과 탭 가림, 화면 폭(760 이상인가). 테스트가 넣는다. 없으면 브라우저 것
   frames?: FrameSource
   visibility?: Visibility
   screenWidth?: ScreenWidth
   // 알림 한 줄의 저장소(SPEC-004). 테스트가 손으로 넘기는 타이머로 만든 것을 넣는다. 없으면 브라우저 타이머로 만든다
   notices?: NoticeStore
+  // 브라우저 저장소(없으면 localStorage, null 은 저장소가 없는 것), 저장을 미루는 타이머, 페이지 닫힘. 테스트가 넣는다
+  storage?: KeyValueStorage | null
+  saveTimer?: Timer
+  pageHide?: PageHide
 }
 
 // 첫 화면: 위 줄, [놓기 줄 · 캔버스 · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
-// 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약과 조작 줄은 두지 않는다
-export function App({ architecture = BASELINE_ARCHITECTURE, frames, visibility, screenWidth, notices: givenNotices }: AppProps) {
+// 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약과 조작 줄은 두지 않는다.
+// 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다
+export function App({
+  initialDocument,
+  frames,
+  visibility = documentVisibility,
+  screenWidth,
+  notices: givenNotices,
+  storage,
+  saveTimer = BROWSER_TIMER,
+  pageHide = browserPageHide,
+}: AppProps) {
   // 알림은 다른 것을 열어 LiveView 를 다시 세워도(SPEC-004 기술 메모) 이어지도록 그 바깥에서 갖는다
   const [notices] = useState(() => givenNotices ?? createNoticeStore())
-  const problems = validateArchitecture(architecture)
+  const workspace = useWorkspace({ initialDocument, storage, timer: saveTimer, notices, visibility, pageHide })
+  // 연 문서(계산 고리·편집 상태·슬라이더 끝의 처음 값). 고치는 동안의 문서는 작업 공간에 있다
+  const [opened] = useState(() => workspace.get().workspace.current)
+  const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)
+  const problems = validateArchitecture(opened.architecture)
 
   if (problems.length > 0) {
     return (
       <div className="app">
-        <AppTop />
+        <AppTop name={name} />
         <ProblemList problems={problems} />
       </div>
     )
   }
-  return <LiveView initial={architecture} frames={frames} visibility={visibility} screenWidth={screenWidth} notices={notices} />
+  return (
+    <LiveView
+      initial={opened.architecture}
+      name={name}
+      workspace={workspace}
+      frames={frames}
+      visibility={visibility}
+      screenWidth={screenWidth}
+      notices={notices}
+    />
+  )
 }
 
-// 위 줄: 왼쪽에 앱 이름과 아키텍처 이름, 오른쪽에 요약(children)
-function AppTop({ children }: { children?: ReactNode }) {
+// 위 줄: 왼쪽에 앱 이름과 지금 문서의 이름(글자, 이름 단추는 #89), 오른쪽에 요약(children)
+function AppTop({ name, children }: { name: string; children?: ReactNode }) {
   return (
     <header className="app-top">
       <h1>bottleneck</h1>
-      {/* 아키텍처에 이름 값이 아직 없어 기준 예시의 이름을 적는다 */}
-      <p>기준 예시</p>
+      <p>{name}</p>
       {children}
     </header>
   )
@@ -73,6 +105,9 @@ function AppTop({ children }: { children?: ReactNode }) {
 
 type LiveViewProps = {
   initial: Architecture
+  name: string
+  // 고친 아키텍처를 받는 작업 공간(저절로 저장)
+  workspace: WorkspaceStore
   frames?: FrameSource
   visibility?: Visibility
   screenWidth?: ScreenWidth
@@ -84,7 +119,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ initial, frames, visibility, screenWidth, notices }: LiveViewProps) {
+function LiveView({ initial, name, workspace, frames, visibility, screenWidth, notices }: LiveViewProps) {
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState(1)
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
@@ -92,6 +127,8 @@ function LiveView({ initial, frames, visibility, screenWidth, notices }: LiveVie
   const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
   const editor = useSyncExternalStore(editorStore.subscribe, editorStore.get)
   const architecture = editor.present
+  // 편집 상태의 지금 아키텍처를 작업 공간에 넘긴다(같은 객체면 아무 일도 없다 — 고친 것 표시·저장은 작업 공간이 정한다)
+  useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
   const wide = useWideScreen(screenWidth)
   const [selection, setSelection] = useState<Selection | null>(null)
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
@@ -156,7 +193,7 @@ function LiveView({ initial, frames, visibility, screenWidth, notices }: LiveVie
 
   return (
     <div className="app">
-      <AppTop>
+      <AppTop name={name}>
         <Summary loop={loop} />
       </AppTop>
       <div className="app-body">
