@@ -28,9 +28,25 @@ export type ParseResult =
   | { readonly ok: true; readonly name: string | null; readonly architecture: Architecture }
   | { readonly ok: false; readonly code: ParseFailureCode; readonly errors: readonly string[] }
 
+// 같은 아키텍처는 늘 같은 글자가 된다: 맨 위는 판 번호·이름·요소·연결 순서, 요소·연결 안의 필드는 이름 순서(SPEC-004 #92).
+// 값을 만든 길(예시·명령·읽기)마다 필드 순서가 달라도 글자가 같아, 글자로 같은 문서인지 견줄 수 있다(isOpenUntouched).
+// 읽기는 순서를 보지 않으므로 예전 순서로 쓴 저장 값·파일도 그대로 읽힌다
 export function serializeArchitecture(architecture: Architecture, name: string): string {
-  const saved = { version: FORMAT_VERSION, name, elements: architecture.elements, connections: architecture.connections }
+  const saved = {
+    version: FORMAT_VERSION,
+    name,
+    elements: architecture.elements.map(sortedFields),
+    connections: architecture.connections.map(sortedFields),
+  }
   return JSON.stringify(saved, null, 2)
+}
+
+// 객체의 필드를 이름 순서로 다시 놓는다(안쪽 객체까지). 목록·수·글자는 그대로
+function sortedFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortedFields)
+  if (!isRecord(value)) return value
+  const keys = Object.keys(value).sort()
+  return Object.fromEntries(keys.map((key) => [key, sortedFields(value[key])]))
 }
 
 export function parseArchitecture(text: string): ParseResult {

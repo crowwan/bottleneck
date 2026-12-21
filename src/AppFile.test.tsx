@@ -166,7 +166,7 @@ describe('SPEC-004 저장과 예시 — 앱의 파일 줄', () => {
     expect(noticeText()).toBe('주문 서버 열림')
   })
 
-  it('AC-34 순환이 있는 파일은 열리지 않고 캔버스·저장된 것이 그대로이며, 닫기가 있는 알림에 첫 문제의 문장이 있다', async () => {
+  it('AC-34 순환이 있는 파일은 열리지 않고 캔버스·저장된 것이 그대로이며, 닫기가 있는 알림에 첫 문제가 알림 말투로(id 없이) 있다', async () => {
     const { storage, saveTimer } = renderApp()
     act(() => saveTimer.advance(SAVE_DELAY_MS))
     const saved = new Map(storage.items)
@@ -174,7 +174,7 @@ describe('SPEC-004 저장과 예시 — 앱의 파일 줄', () => {
 
     importFile(serializeArchitecture(CYCLE, '순환'), '순환.json')
 
-    await waitFor(() => expect(noticeText()).toBe('파일을 열지 못했습니다 — 연결 c5: 순환을 이룬다'))
+    await waitFor(() => expect(noticeText()).toBe('파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(연결이 순환을 이룹니다)'))
     expect(nameButton()).toHaveAccessibleName(FIRST_NAME)
     expect(blockNames()).toEqual(before)
     act(() => saveTimer.advance(SAVE_DELAY_MS))

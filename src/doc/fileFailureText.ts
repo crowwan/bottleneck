@@ -1,7 +1,7 @@
 // 파일을 열지 못한 알림의 문장 (SPEC-004 "파일 불러오기"의 표). 코드 → 문장은 여기 한곳에.
 // 판 번호가 더 작거나 0·소수인 파일(otherVersion)과 읽기 자체가 실패한 파일(unreadable)은 표에 없어
 // "bottleneck 파일이 아닙니다"와 같이 본다(#91 에서 정함, 스펙 변경 이력)
-import { problemText } from '../canvas/problemText'
+import type { Problem, ProblemCode } from '../sim/validate'
 import type { ReadFailure } from '../workspace/document'
 
 export type FileFailure = ReadFailure | { readonly code: 'unreadable' }
@@ -19,7 +19,7 @@ function reasonOf(failure: FileFailure): string {
       return '더 새 판에서 만든 파일입니다'
     case 'invalid': {
       const first = failure.problems[0]
-      return first === undefined ? NOT_OURS : problemText(first)
+      return first === undefined ? NOT_OURS : `아키텍처에 문제가 있습니다(${problemReason(first)})`
     }
     case 'notJson':
     case 'wrongShape':
@@ -27,4 +27,22 @@ function reasonOf(failure: FileFailure): string {
     case 'unreadable':
       return NOT_OURS
   }
+}
+
+// 검사에 걸린 첫 문제를 알림의 말투(~습니다)로 짧게. 파일을 고른 사람은 id 를 모르므로 넣지 않는다(#92).
+// 문제 목록 화면의 문장(canvas/problemText.ts — 코드 자리를 알리는 "~다", id 포함)과는 읽는 사람이 달라 따로 둔다.
+// Record 라 코드가 늘면 타입 검사가 문장을 빠뜨린 곳을 알린다
+const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
+  duplicateId: (problem) => `id 가 같은 ${problem.target === 'element' ? '요소가' : '연결이'} 있습니다`,
+  unknownElement: () => '연결이 가리키는 요소가 없습니다',
+  selfConnection: () => '연결이 자기 자신으로 갑니다',
+  pairNotAllowed: () => '이을 수 없는 짝이 이어져 있습니다',
+  duplicateConnection: () => '같은 두 요소를 잇는 연결이 둘 있습니다',
+  cycle: () => '연결이 순환을 이룹니다',
+  outOfRange: (problem) => `${problem.target === 'element' ? '요소' : '연결'}의 값이 범위를 벗어났습니다`,
+  minAboveMax: () => '자동 확장의 최소가 최대보다 큽니다',
+}
+
+function problemReason(problem: Problem): string {
+  return REASONS[problem.code](problem)
 }

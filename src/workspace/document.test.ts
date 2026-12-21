@@ -91,6 +91,14 @@ describe('SPEC-004 저장과 예시 — 지금 열린 줄', () => {
     expect(isOpenUntouched(reopened, apiDb)).toBe(true)
   })
 
+  it('그 예시를 내보낸 파일을 필드 순서를 바꿔 불러와도(예전 순서로 쓴 파일) 손대지 않았으면 그 예시가 지금 열린 것이다', () => {
+    const text = serializeArchitecture(apiDb.architecture, apiDb.name)
+    const reordered = JSON.stringify(JSON.parse(text, (_, value: unknown) => reversedKeys(value)))
+    const file = documentFromFile(reordered, 'api.json')
+    if (!file.ok) throw new Error('열지 못했다')
+    expect(isOpenUntouched(file.document, apiDb)).toBe(true)
+  })
+
   it('이름이 다르면(같은 구성의 파일을 다른 이름으로 열었으면) 그 예시가 아니다', () => {
     expect(isOpenUntouched({ ...apiDb, name: '우리 서비스' }, apiDb)).toBe(false)
   })
@@ -114,3 +122,9 @@ describe('SPEC-004 저장과 예시 — 이름 칸이 받는 이름', () => {
     expect(nameFromField('   ')).toBeNull()
   })
 })
+
+// 객체면 필드 순서를 뒤집은 새 객체
+function reversedKeys(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).reverse())
+}

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { canvasOf, blocksOf, blockNamed, paletteButton, noticeOf, boxOf, elapsedSeconds, opened, type Box } from './docPage'
 
 // SPEC-004 저절로 저장과 다시 열기: 실제 localStorage 와 새로 고침으로 본다(AC-1·2·3·4·5·7·38·39).
 // Playwright 는 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다(첫 테스트가 그것을 확인한다).
@@ -11,41 +12,13 @@ const FIRST_NAME = '큐로 나눈 비동기 작업'
 const UNREADABLE = '저장된 것을 읽지 못해 예시를 열었습니다'
 const SAVE_FAILED = '이 브라우저에 저장하지 못했습니다 — 파일로 내보내 두세요'
 
-type Box = { x: number; y: number; width: number; height: number }
-
-function canvasOf(page: Page): Locator {
-  return page.getByRole('region', { name: '캔버스' })
-}
-
-function blocksOf(page: Page): Locator {
-  return canvasOf(page).getByRole('group')
-}
-
-function blockNamed(page: Page, name: string): Locator {
-  return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
-}
-
-function paletteButton(page: Page, name: string): Locator {
-  return page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name })
-}
-
 function fieldOf(page: Page, name: string): Locator {
   return page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name })
-}
-
-function noticeOf(page: Page): Locator {
-  return canvasOf(page).getByRole('status')
 }
 
 // 알림 한 줄의 면(먹 바탕). 알림 영역(글자)을 감싼 상자라 구조로 찾는다
 function noticeSurfaceOf(page: Page): Locator {
   return noticeOf(page).locator('..')
-}
-
-async function boxOf(locator: Locator): Promise<Box> {
-  const box = await locator.boundingBox()
-  if (box === null) throw new Error('화면에 그려지지 않았다')
-  return box
 }
 
 function intersects(a: Box, b: Box): boolean {
@@ -75,18 +48,6 @@ function elementCountOf(text: string | null): number | null {
 
 async function savedElementCount(page: Page): Promise<number | null> {
   return (await savedFile(page))?.elements.length ?? null
-}
-
-// 지난 시간(분:초)을 초로
-async function elapsedSeconds(page: Page): Promise<number> {
-  const text = (await page.getByRole('timer', { name: '지난 시간' }).textContent()) ?? ''
-  const match = /(\d+):(\d+)/.exec(text)
-  if (!match) throw new Error(`지난 시간을 읽지 못했다: ${text}`)
-  return Number(match[1]) * 60 + Number(match[2])
-}
-
-async function opened(page: Page): Promise<void> {
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
 }
 
 test.describe('SPEC-004 저절로 저장과 다시 열기', () => {

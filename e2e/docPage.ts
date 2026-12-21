@@ -1,0 +1,82 @@
+import { readFile } from 'node:fs/promises'
+import { expect, type Locator, type Page } from '@playwright/test'
+
+// SPEC-004 저장과 예시의 E2E 가 같이 쓰는 도우미: 캔버스·위 줄의 이름 단추와 메뉴·알림·놓기 줄을 찾고,
+// 메뉴로 열기·내보내기·불러오기를 한다(autosave·doc-menu·kept·file·save-flow, #92 에서 모음)
+
+export type Box = { x: number; y: number; width: number; height: number }
+
+// 내려받거나 고르는 파일의 이름과 글자
+export type SavedFile = { name: string; text: string }
+
+export function canvasOf(page: Page): Locator {
+  return page.getByRole('region', { name: '캔버스' })
+}
+
+export function blocksOf(page: Page): Locator {
+  return canvasOf(page).getByRole('group')
+}
+
+export function blockNamed(page: Page, name: string): Locator {
+  return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
+}
+
+export function paletteButton(page: Page, name: string): Locator {
+  return page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name })
+}
+
+// 위 줄의 첫 단추가 이름 단추다(메뉴가 열리면 그 줄들이 뒤에 온다)
+export function nameButtonOf(page: Page): Locator {
+  return page.getByRole('banner').getByRole('button').first()
+}
+
+export function menuOf(page: Page): Locator {
+  return page.getByRole('group', { name: '이름 메뉴' })
+}
+
+export function rowOf(page: Page, name: string): Locator {
+  return menuOf(page).getByRole('button', { name, exact: true })
+}
+
+export function noticeOf(page: Page): Locator {
+  return canvasOf(page).getByRole('status')
+}
+
+export async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('화면에 그려지지 않았다')
+  return box
+}
+
+// 지난 시간(분:초)을 초로
+export async function elapsedSeconds(page: Page): Promise<number> {
+  const text = (await page.getByRole('timer', { name: '지난 시간' }).textContent()) ?? ''
+  const match = /(\d+):(\d+)/.exec(text)
+  if (!match) throw new Error(`지난 시간을 읽지 못했다: ${text}`)
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+// 처음 방문 문서("큐로 나눈 비동기 작업")가 캔버스에 그려질 때까지
+export async function opened(page: Page): Promise<void> {
+  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+}
+
+export async function openFromMenu(page: Page, name: string): Promise<void> {
+  await nameButtonOf(page).click()
+  await rowOf(page, name).click()
+}
+
+// 메뉴의 "파일로 내보내기"를 눌러 내려받은 파일의 이름과 글자
+export async function exportFile(page: Page): Promise<SavedFile> {
+  await nameButtonOf(page).click()
+  const [download] = await Promise.all([page.waitForEvent('download'), rowOf(page, '파일로 내보내기').click()])
+  const path = await download.path()
+  return { name: download.suggestedFilename(), text: await readFile(path, 'utf8') }
+}
+
+// 메뉴의 "파일 불러오기"를 눌러 뜬 고르는 창에서 파일을 고른다
+export async function importFile(page: Page, file: SavedFile): Promise<void> {
+  await nameButtonOf(page).click()
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), rowOf(page, '파일 불러오기').click()])
+  await chooser.setFiles({ name: file.name, mimeType: 'application/json', buffer: Buffer.from(file.text) })
+}
