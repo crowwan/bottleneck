@@ -16,7 +16,7 @@
 
 ## 현재 상태
 
-- 마일스톤: v0.1
+- 마일스톤: v0.1 은 릴리스함(v0.1.0, 2026-12-22, 릴리스 이슈 #104). 미룬 수동 QA 가 있으면 그 이슈에 남긴다
 - 끝난 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, done 2026-12-20, 상위 이슈 #14, 하위 #15~#21). 계산은 `src/sim`, 화면이 아는 것은 `createState`·`step`·`readResult` 셋
   - #15: 값의 타입·연결 방식·제품 표·저장 형식(`src/sim`)
   - #16: 검사(`validateArchitecture`, 문제 코드 여덟 개 — 스펙의 짝·자기 자신·두 번째 연결·순환·범위 + 겹치는 id·없는 요소·자동 확장 최소>최대)와 기준 예시(`BASELINE_ARCHITECTURE`)
