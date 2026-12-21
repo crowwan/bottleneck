@@ -5,27 +5,13 @@ import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
+import { memoryStorage } from '../test/storage'
 import { documentFromExample, type WorkDocument } from './document'
 import { CURRENT_KEY, KEPT_KEY, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
 
 const API_DB = documentFromExample(exampleById('apiDb'))
 const CACHED_API = documentFromExample(exampleById('cachedApi'))
 const ASYNC_QUEUE = documentFromExample(exampleById('asyncQueue'))
-
-// 메모리 저장소: 브라우저의 localStorage 대신 테스트가 넣는다
-function memoryStorage(initial: Record<string, string> = {}) {
-  const items = new Map(Object.entries(initial))
-  return {
-    items,
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      items.set(key, value)
-    },
-    removeItem: (key: string) => {
-      items.delete(key)
-    },
-  } satisfies KeyValueStorage & { items: Map<string, string> }
-}
 
 // 모든 읽기·쓰기가 던지는 저장소(사생활 보호 모드, 용량 초과)
 const THROWING: KeyValueStorage = {

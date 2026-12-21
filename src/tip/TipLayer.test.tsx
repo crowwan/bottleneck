@@ -3,12 +3,22 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from '../App'
-import { manualFrames, manualVisibility, type ManualFrames } from '../test/frames'
+import { manualFrames, manualPageHide, manualTimer, manualVisibility, type ManualFrames } from '../test/frames'
+import { memoryStorage } from '../test/storage'
 
-// 앱(기준 예시)을 넣어 주는 프레임으로 연다. 초당 양은 조작 줄의 슬라이더로, 빠르기는 빠르기 단추로 고른다
+// 앱(기준 예시)을 넣어 주는 프레임으로 연다. 초당 양은 조작 줄의 슬라이더로, 빠르기는 빠르기 단추로 고른다.
+// 저장소는 빈 메모리 저장소(실제 localStorage 에 쓰지 않는다)
 function renderApp(requestsPerSecond = 500, speed: '1배' | '16배' = '1배'): ManualFrames {
   const frames = manualFrames()
-  render(<App frames={frames} visibility={manualVisibility()} />)
+  render(
+    <App
+      frames={frames}
+      visibility={manualVisibility()}
+      storage={memoryStorage()}
+      saveTimer={manualTimer()}
+      pageHide={manualPageHide()}
+    />,
+  )
   fireEvent.change(screen.getByRole('slider', { name: '사용자 트래픽' }), { target: { value: String(requestsPerSecond) } })
   fireEvent.click(screen.getByRole('radio', { name: speed }))
   act(() => frames.advance(0))
