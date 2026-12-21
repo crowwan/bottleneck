@@ -1,0 +1,70 @@
+// @vitest-environment node
+// 문서와 만드는 함수 (SPEC-004 "말", "파일 불러오기")
+import { describe, expect, it } from 'vitest'
+import { createConnection, type Architecture } from '../sim/architecture'
+import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { BLANK_NAME, exampleById } from '../sim/examples'
+import { serializeArchitecture } from '../sim/format'
+import { blankDocument, documentFromExample, documentFromFile } from './document'
+
+// 순환이 있는 아키텍처(검사에 걸린다): API 서버 → 작업 처리 → API 서버
+const CYCLE: Architecture = {
+  ...BASELINE_ARCHITECTURE,
+  connections: [...BASELINE_ARCHITECTURE.connections, createConnection('loop', 'worker', 'api')],
+}
+
+describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
+  it('예시에서 연 문서는 예시의 이름·아키텍처이고 고친 것이 아니다', () => {
+    const example = exampleById('apiDb')
+    expect(documentFromExample(example)).toEqual({
+      name: 'API 서버 + DB',
+      architecture: example.architecture,
+      modified: false,
+    })
+  })
+
+  it('AC-21 빈 캔버스 문서는 요소가 없고 이름이 "이름 없는 아키텍처"이며 고친 것이 아니다', () => {
+    const blank = blankDocument()
+    expect(blank.name).toBe(BLANK_NAME)
+    expect(blank.architecture.elements).toEqual([])
+    expect(blank.architecture.connections).toEqual([])
+    expect(blank.modified).toBe(false)
+  })
+
+  it('AC-33 파일에서 연 문서는 파일의 이름과 아키텍처이고 고친 것이 아니다', () => {
+    const text = serializeArchitecture(BASELINE_ARCHITECTURE, '내 아키텍처')
+    expect(documentFromFile(text, '아무거나.json')).toEqual({
+      ok: true,
+      document: { name: '내 아키텍처', architecture: BASELINE_ARCHITECTURE, modified: false },
+    })
+  })
+
+  it('AC-35 name 이 없는 파일은 파일 이름에서 .json 을 뺀 것을 이름으로 연다', () => {
+    const text = JSON.stringify({ version: 1, ...BASELINE_ARCHITECTURE })
+    const result = documentFromFile(text, '우리 서비스.json')
+    expect(result.ok && result.document.name).toBe('우리 서비스')
+  })
+
+  it('name 도 없고 파일 이름도 .json 뿐이면 "이름 없는 아키텍처"로 연다', () => {
+    const text = JSON.stringify({ version: 1, ...BASELINE_ARCHITECTURE })
+    const result = documentFromFile(text, '.json')
+    expect(result.ok && result.document.name).toBe(BLANK_NAME)
+  })
+
+  it('AC-34 JSON 이 아닌 파일은 notJson 실패 값이다(던지지 않는다)', () => {
+    expect(documentFromFile('이건 JSON 이 아니다', 'a.json')).toEqual({ ok: false, failure: { code: 'notJson' } })
+  })
+
+  it('AC-34 판 번호가 더 큰 파일은 newerVersion 실패 값이다', () => {
+    const text = JSON.stringify({ version: 2, name: 'x', ...BASELINE_ARCHITECTURE })
+    expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'newerVersion' } })
+  })
+
+  it('AC-34 순환이 있는 파일은 검사에 걸린 실패 값이고 문제 목록을 함께 준다', () => {
+    const result = documentFromFile(serializeArchitecture(CYCLE, '순환'), 'a.json')
+    if (result.ok) throw new Error('열리면 안 된다')
+    expect(result.failure.code).toBe('invalid')
+    if (result.failure.code !== 'invalid') return
+    expect(result.failure.problems.map((problem) => problem.code)).toContain('cycle')
+  })
+})
