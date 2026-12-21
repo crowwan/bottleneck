@@ -2,6 +2,7 @@
 // 화면 없이 파일만 읽는 테스트라 jsdom 대신 Node 에서 돈다 (import.meta.url 이 파일 주소가 된다)
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { BLOCK_SIZE } from '../edit/footprint'
 import { contrast } from '../test/contrast'
 import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
 
@@ -93,6 +94,10 @@ describe('디자인 토큰', () => {
   it('SPEC-003 화면 틀: 놓기 줄 폭 64px, 설정 패널 폭 232px', () => {
     expect(pixels('--rail-w')).toBe(64)
     expect(pixels('--panel-w')).toBe(232)
+  })
+
+  it('SPEC-003 겹침을 재는 블록 크기(src/edit 의 값)는 토큰 --block-w·--block-h 와 같다', () => {
+    expect({ width: pixels('--block-w'), height: pixels('--block-h') }).toEqual(BLOCK_SIZE)
   })
 
   it('SPEC-003 고른 연결 선(--edge-w-selected)은 평소 선(--edge-w)보다 굵고, 흐려진 블록의 투명도는 0 과 1 사이다', () => {
