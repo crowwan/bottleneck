@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import {
@@ -833,14 +834,17 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
     expect(within(panel()).getByText('컴퓨트')).toBeVisible()
   })
 
-  it('AC-6 같은 종류를 두 번 누르면 이름에 번호가 붙고(EKS, EKS 2), 같은 자리라 한 칸(20, 20) 비켜 놓인다', () => {
+  it('AC-6 같은 종류를 두 번 누르면 이름에 번호가 붙고(EKS, EKS 2), 두 번째는 첫 번째와 겹치지 않게 오른쪽 아래로 비켜 놓인다', () => {
     renderApp()
 
     fireEvent.click(paletteButton('컴퓨트'))
     fireEvent.click(paletteButton('컴퓨트'))
 
     const first = placed('EKS')
-    expect(placed('EKS 2')).toEqual({ x: first.x + 20, y: first.y + 20 })
+    const second = placed('EKS 2')
+    expect(overlaps(first, second)).toBe(false)
+    expect(second.x - first.x).toBeGreaterThan(0)
+    expect(second.x - first.x).toBe(second.y - first.y)
     expect(selectedNames()).toEqual(['EKS 2, 괜찮음, 사용률 없음, 고름'])
   })
 

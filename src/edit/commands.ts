@@ -12,18 +12,19 @@ import {
 } from '../sim/architecture'
 import { createElement, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import { validateArchitecture, type ProblemCode } from '../sim/validate'
+import { overlaps } from './footprint'
 import { connectionId, elementId, firstUnusedNumber } from './ids'
 
 export type ConnectionValues = Pick<Connection, 'share' | 'timeout' | 'retries'>
 
 export type EditCommand =
-  // 놓기 줄에서 놓기: 그 종류의 첫 제품, 이름에 번호, 20px 격자, 같은 자리면 (20, 20)씩 비킴
+  // 놓기 줄에서 놓기: 그 종류의 첫 제품, 이름에 번호, 20px 격자, 이미 있는 블록과 겹치면 (20, 20)씩 비킴
   | { readonly type: 'addElement'; readonly kind: Kind; readonly x: number; readonly y: number }
   // 옮기기: 20px 격자
   | { readonly type: 'moveElement'; readonly id: string; readonly x: number; readonly y: number }
   // 잇기: 방식은 끝의 종류로, 값은 연결 기본값
   | { readonly type: 'connect'; readonly from: string; readonly to: string }
-  // ＋: 앞 요소의 오른쪽 한 칸(차 있으면 아래로 한 줄씩)에 놓고 앞 요소에서 잇는다
+  // ＋: 앞 요소의 오른쪽 한 칸(겹치면 아래로 한 줄씩)에 놓고 앞 요소에서 잇는다
   | { readonly type: 'addConnected'; readonly from: string; readonly kind: Kind }
   // 지우기: 요소면 닿은 연결도
   | { readonly type: 'removeElement'; readonly id: string }
@@ -47,9 +48,9 @@ export type CommandResult =
   | { readonly ok: false; readonly reason: RejectReason; readonly field: string | null }
 
 export const GRID = 20 // 놓고 옮기는 격자
-const NUDGE = { x: GRID, y: GRID } // 같은 자리면 비키는 한 칸
+const NUDGE = { x: GRID, y: GRID } // 겹치면 비키는 한 칸
 const PLUS_COLUMN = 200 // ＋ 로 놓는 오른쪽 한 칸
-const PLUS_ROW = 180 // ＋ 자리가 차 있으면 내려가는 한 줄
+const PLUS_ROW = 180 // ＋ 자리가 겹치면 내려가는 한 줄
 
 const NOTHING_CREATED: Created = { elementId: null, connectionId: null }
 
@@ -132,10 +133,10 @@ function snap(value: number): number {
   return Math.round(value / GRID) * GRID || 0
 }
 
-// start 에서 시작해 요소가 없는 자리가 나올 때까지 step 씩 간다. 자리는 요소의 x·y 가 같을 때만 찬 것으로 본다
+// start 에서 시작해 어떤 요소와도 겹치지 않는 자리가 나올 때까지 step 씩 간다(겹침의 뜻은 footprint.ts)
 function freeSpot(architecture: Architecture, start: Spot, step: Spot): Spot {
   let spot = start
-  while (architecture.elements.some((element) => element.x === spot.x && element.y === spot.y)) {
+  while (architecture.elements.some((element) => overlaps(element, spot))) {
     spot = { x: spot.x + step.x, y: spot.y + step.y }
   }
   return spot

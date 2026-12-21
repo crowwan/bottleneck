@@ -77,10 +77,50 @@ async function startDrag(page: Page, kind: string, to: Point): Promise<void> {
   await page.mouse.move(to.x, to.y, { steps: 10 })
 }
 
-// 블록이 없는 바닥의 한 점(캔버스 아래쪽 가운데 가까이, 기준 예시의 블록은 위쪽 두 줄에 있다)
+// 블록이 없는 바닥의 한 점(캔버스 아래쪽 왼쪽 가까이, 기준 예시의 블록은 위쪽 두 줄에 있다).
+// 여기에 놓은 블록은 기준 예시의 어떤 블록과도 겹치지 않아(SPEC-003 #73) 비키지 않고 그 자리에 놓인다
 async function floorPoint(page: Page): Promise<Point> {
   const canvas = await boxOf(canvasOf(page))
-  return { x: canvas.x + canvas.width * 0.45, y: canvas.y + canvas.height - 100 }
+  return { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height - 100 }
+}
+
+// 블록과 그 아래 이름표를 함께 덮는 화면 상자(이름표는 장식이라 글자로 찾는다)
+async function blockWithLabel(block: Locator, name: string): Promise<Box> {
+  const [body, label] = await Promise.all([boxOf(block), boxOf(block.getByText(name, { exact: true }))])
+  const x = Math.min(body.x, label.x)
+  const y = Math.min(body.y, label.y)
+  return {
+    x,
+    y,
+    width: Math.max(body.x + body.width, label.x + label.width) - x,
+    height: Math.max(body.y + body.height, label.y + label.height) - y,
+  }
+}
+
+function intersects(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+// 이름이 name 인 블록(이름표 포함)과 겹치는 다른 블록의 이름들
+async function overlappingWith(page: Page, name: string): Promise<string[]> {
+  const target = await blockWithLabel(blockNamed(page, name), name)
+  const found: string[] = []
+  for (const block of await blocksOf(page).all()) {
+    const label = await block.getAttribute('aria-label')
+    const other = label?.split(',')[0] ?? ''
+    if (other === name) continue
+    if (intersects(target, await blockWithLabel(block, other))) found.push(other)
+  }
+  return found
+}
+
+// 캔버스의 빈 곳(왼쪽 위)을 끌어 (dx, dy) 만큼 민다
+async function panBy(page: Page, dx: number, dy: number): Promise<void> {
+  const canvas = await boxOf(canvasOf(page))
+  await page.mouse.move(canvas.x + 24, canvas.y + 24)
+  await page.mouse.down()
+  await page.mouse.move(canvas.x + 24 + dx, canvas.y + 24 + dy, { steps: 8 })
+  await page.mouse.up()
 }
 
 // 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
@@ -166,6 +206,10 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
 
 test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
   test('AC-5 종류를 누르면 캔버스에 보이는 곳의 가운데에 요소가 생기고 고른 상태가 된다', async ({ page }) => {
+    // 기준 예시를 아래로 밀어 보이는 곳의 가운데를 빈 바닥으로 둔다(가운데가 블록과 겹치면 비켜 놓인다 — AC-6)
+    await panBy(page, 0, 360)
+    await settled(page)
+
     await paletteButton(page, '캐시').click()
 
     await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 1)
@@ -176,11 +220,8 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
 
   test('AC-5 캔버스를 밀고 확대한 뒤 Enter 를 눌러도 지금 보이는 곳의 가운데에 생긴다', async ({ page }) => {
     const canvas = await boxOf(canvasOf(page))
-    // 빈 곳(왼쪽 위)을 끌어 밀고, 휠로 확대한다
-    await page.mouse.move(canvas.x + 24, canvas.y + 24)
-    await page.mouse.down()
-    await page.mouse.move(canvas.x + 184, canvas.y + 104, { steps: 8 })
-    await page.mouse.up()
+    // 빈 곳(왼쪽 위)을 끌어 기준 예시를 오른쪽 아래로 밀고(보이는 곳의 가운데가 빈 바닥이 되게), 휠로 확대한다
+    await panBy(page, 160, 380)
     const before = await zoomOf(page)
     await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.6)
     await page.mouse.wheel(0, -300)
@@ -194,16 +235,32 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
     await expectCenteredAt(page, 'RDS 작게', centerOf(canvas))
   })
 
-  test('AC-6 같은 종류를 두 번 누르면 "EKS", "EKS 2" 이고 두 번째는 한 칸(20, 20) 비켜 놓인다', async ({ page }) => {
+  test('AC-6 기준 예시에서 종류를 누르면 보이는 곳의 가운데가 블록 사이라도 새 블록은 어떤 블록과도(이름표 포함) 겹치지 않는다', async ({
+    page,
+  }) => {
+    await paletteButton(page, '컴퓨트').click()
+
+    await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
+    expect(await overlappingWith(page, 'EKS')).toEqual([])
+    await expectOnGrid(page, 'EKS')
+  })
+
+  test('AC-6 같은 종류를 두 번 누르면 "EKS", "EKS 2" 이고 두 번째는 겹치지 않게 오른쪽 아래로 (20, 20)씩 비켜 놓인다', async ({
+    page,
+  }) => {
     await paletteButton(page, '컴퓨트').click()
     await paletteButton(page, '컴퓨트').click()
 
     await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 2)
     await expect(blockNamed(page, 'EKS 2')).toHaveAccessibleName(/, 고름$/)
+    expect(await overlappingWith(page, 'EKS 2')).toEqual([])
     const zoom = await zoomOf(page)
     const [first, second] = await Promise.all([boxOf(blockNamed(page, 'EKS')), boxOf(blockNamed(page, 'EKS 2'))])
-    expect((second.x - first.x) / zoom).toBeCloseTo(GRID, 0)
-    expect((second.y - first.y) / zoom).toBeCloseTo(GRID, 0)
+    const dx = Math.round((second.x - first.x) / zoom)
+    const dy = Math.round((second.y - first.y) / zoom)
+    expect(dx).toBeGreaterThan(0)
+    expect(dx).toBe(dy)
+    expect(dx % GRID).toBe(0)
   })
 
   test('AC-7 발생원을 놓으면 아래 조작 줄에 그 발생원의 트래픽 줄이 생겨 둘이 된다', async ({ page }) => {

@@ -13,6 +13,7 @@ import {
   type Created,
   type EditCommand,
 } from './commands'
+import { overlaps } from './footprint'
 import { firstUnusedNumber } from './ids'
 
 const BASE = BASELINE_ARCHITECTURE
@@ -40,6 +41,9 @@ function elementById(architecture: Architecture, id: string | null): SimElement 
   if (element === undefined) throw new Error(`요소 ${String(id)} 가 없음`)
   return element
 }
+
+// (0, 0) 에 블록 하나만 있는 아키텍처
+const ONE_AT_ORIGIN: Architecture = { elements: [{ ...elementById(BASE, 'api'), x: 0, y: 0 }], connections: [] }
 
 function namesOf(architecture: Architecture): string[] {
   return architecture.elements.map((element) => element.name)
@@ -75,14 +79,36 @@ describe('SPEC-003 요소 놓기', () => {
     expect(namesOf(result.architecture).slice(-4)).toEqual(['EKS', 'EKS 2', 'EKS 3', '외부 AI API 2'])
   })
 
-  it('AC-6 같은 자리에 요소가 있으면 오른쪽 아래로 한 칸(20, 20)씩 비켜 놓인다', () => {
-    // ALB 가 (200, 0) 에 있다. (205, 8) 은 격자에 맞추면 (200, 0)
-    const add = { type: 'addElement', kind: 'compute', x: 205, y: 8 } as const
+  it('AC-6 놓을 자리의 블록이 이미 있는 블록과 겹치면(x·y 가 달라도) 오른쪽 아래로 한 칸(20, 20)씩 비켜 겹치지 않는 첫 자리에 놓인다', () => {
+    // (0, 0) 의 블록과 (100, 0) 은 겹친다. 가로로 156px 떨어지는 (160, 60) 이 처음으로 겹치지 않는 자리
+    const result = succeeded(applyCommand(ONE_AT_ORIGIN, { type: 'addElement', kind: 'compute', x: 100, y: 0 }, NEXT))
+    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 160, y: 60 })
+  })
+
+  it('AC-6 겹치지 않으면 비키지 않고 그 자리에 놓인다(가까워도)', () => {
+    const result = succeeded(applyCommand(ONE_AT_ORIGIN, { type: 'addElement', kind: 'compute', x: 160, y: 0 }, NEXT))
+    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 160, y: 0 })
+  })
+
+  it('AC-6 같은 자리에 두 번 놓으면 두 번째는 첫 번째와 겹치지 않는 자리로 비킨다', () => {
+    const add = { type: 'addElement', kind: 'compute', x: 1000, y: 600 } as const
     const result = applyAll(BASE, [add, add])
-    expect(result.architecture.elements.slice(-2).map(({ x, y }) => [x, y])).toEqual([
-      [220, 20],
-      [240, 40],
-    ])
+    const [first, second] = result.architecture.elements.slice(-2)
+    expect(first).toMatchObject({ x: 1000, y: 600 })
+    expect(overlaps(first, second)).toBe(false)
+    expect(second.x - first.x).toBe(second.y - first.y)
+  })
+
+  // 누르면 보이는 곳의 가운데에 놓인다. 기준 예시에서 그 가운데가 어디든(블록 사이·위) 새 블록은 어떤 블록과도 겹치지 않는다
+  it.each([
+    [400, 90],
+    [300, 40],
+    [500, 100],
+    [600, 180],
+  ])('AC-6 기준 예시에서 (%i, %i) 에 놓아도 새 블록은 어떤 블록과도 겹치지 않는다', (x, y) => {
+    const result = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'compute', x, y }, NEXT))
+    const added = elementById(result.architecture, result.created.elementId)
+    expect(BASE.elements.filter((element) => overlaps(element, added)).map((element) => element.id)).toEqual([])
   })
 
   it('놓은 요소는 새 id 를 받고, 결과에 그 id 가 담긴다(연결은 없음)', () => {
@@ -114,6 +140,12 @@ describe('SPEC-003 요소 옮기기', () => {
     const user = elementById(result.architecture, 'user')
     expect(Object.is(user.x, 0)).toBe(true)
     expect(Object.is(user.y, 0)).toBe(true)
+  })
+
+  it('AC-8 옮기기는 다른 블록과 겹쳐도 비키지 않고 고른 자리에 둔다', () => {
+    // ALB(200, 0) 와 겹치는 자리
+    const result = succeeded(applyCommand(BASE, { type: 'moveElement', id: 'api', x: 240, y: 20 }, NEXT))
+    expect(elementById(result.architecture, 'api')).toMatchObject({ x: 240, y: 20 })
   })
 
   it('없는 요소는 옮기지 않고 이유를 돌려준다', () => {
@@ -214,10 +246,20 @@ describe('SPEC-003 놓으면서 잇는 ＋', () => {
     expect(result.architecture.connections.at(-1)).toMatchObject({ from: `e${NEXT}`, to: added.id, share: 1, timeout: 3, retries: 0 })
   })
 
-  it('AC-13 오른쪽 자리가 차 있으면 아래로 한 줄(180px)씩 내려 빈 자리를 찾는다', () => {
+  it('AC-13 오른쪽 자리에 블록이 있으면 아래로 한 줄(180px)씩 내려 겹치지 않는 자리를 찾는다', () => {
     // 캐시(600, 0) 의 오른쪽 (800, 0) 에 DB, 그 아래 (800, 180) 에 외부 AI API 가 있다
     const result = succeeded(applyCommand(BASE, { type: 'addConnected', from: 'cache', kind: 'db' }, NEXT))
     expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 800, y: 360 })
+  })
+
+  it('AC-13 오른쪽 한 칸이 x·y 가 같지 않아도 이미 있는 블록과 겹치면 아래로 한 줄(180px)씩 내려 겹치지 않는 첫 자리에 놓인다', () => {
+    // (1000, 400) 의 컴퓨트 오른쪽 한 칸은 (1200, 400). (1220, 460) 의 블록과 겹치고, 한 줄 아래 (1200, 580) 도 겹친다 → (1200, 760)
+    const result = applyAll(BASE, [
+      { type: 'addElement', kind: 'compute', x: 1000, y: 400 },
+      { type: 'addElement', kind: 'db', x: 1220, y: 460 },
+      { type: 'addConnected', from: `e${NEXT}`, kind: 'db' },
+    ])
+    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 1200, y: 760 })
   })
 
   it('AC-13 이을 수 없는 종류는 놓지도 잇지도 않고 이유를 돌려준다', () => {
