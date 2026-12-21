@@ -148,3 +148,17 @@
 .drag-ghost .kind-icon {
   width: var(--icon-kind);
 }
+
+/* 끄는 동안의 요소를 띄우는 층: 화면 좌표에 떠 있고(캔버스의 확대·축소 밖) 포인터를 가로막지 않는다.
+ * 자리(포인터)는 DragLayer 가 transform 으로 주고, 요소는 제 크기의 반만큼 당겨 가운데가 포인터에 온다 */
+.drag-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.drag-layer .drag-ghost {
+  translate: -50% -50%;
+}

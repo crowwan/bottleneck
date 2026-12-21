@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import type { Architecture } from './sim/architecture'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import type { Architecture, Kind } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { validateArchitecture } from './sim/validate'
 import { Canvas } from './canvas/Canvas'
 import type { EditActions } from './canvas/EditContext'
+import type { CanvasPlacement, Spot } from './canvas/placement'
 import { ProblemList } from './canvas/ProblemList'
 import { isSelected, type Selection } from './canvas/selection'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { sliderMax, sourcesOf } from './controls/traffic'
-import type { EditCommand } from './edit/commands'
+import { newElementName, type EditCommand } from './edit/commands'
 import { createEditor, edit, endBatch, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
@@ -17,7 +18,9 @@ import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, Visibility } from './loop/simLoop'
 import { useSimLoop } from './loop/useSimLoop'
+import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
+import { usePaletteDrop } from './palette/usePaletteDrop'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { Summary } from './summary/Summary'
 import './App.css'
@@ -82,6 +85,18 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게)
   if (!wide && selection !== null) setSelection(null)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
+  // 놓기 줄에서 놓기: 그 자리에 놓기 명령, 새 요소를 고른다
+  const canvas = useRef<CanvasPlacement>(null)
+  const placeElement = useCallback(
+    (kind: Kind, spot: Spot) => {
+      const result = edit(editorStore.get(), { type: 'addElement', kind, x: spot.x, y: spot.y })
+      if (!result.ok) return
+      editorStore.update(() => result.editor)
+      if (result.created.elementId !== null) setSelection({ type: 'element', id: result.created.elementId })
+    },
+    [editorStore],
+  )
+  const palette = usePaletteDrop(canvas, placeElement)
   // 슬라이더의 처음 끝은 처음 값의 4배
   const initialMax = useMemo(() => new Map(sourcesOf(initial).map((source) => [source.id, sliderMax(source.requestsPerSecond)])), [initial])
 
@@ -101,9 +116,19 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
         <Summary loop={loop} />
       </AppTop>
       <div className="app-body">
-        {/* 놓기 줄은 자리와 모양만 있다. 놓기는 #58, 되돌리기 단추는 #63 */}
-        {wide && <Palette onPick={ignore} canUndo={false} canRedo={false} onUndo={ignore} onRedo={ignore} />}
-        <Canvas architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} />
+        {/* 되돌리기 단추는 #63 */}
+        {wide && (
+          <Palette
+            onPick={palette.onPick}
+            onDragStart={palette.onDragStart}
+            dragging={palette.dragging}
+            canUndo={false}
+            canRedo={false}
+            onUndo={ignore}
+            onRedo={ignore}
+          />
+        )}
+        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} />
         {wide && <SelectedPanel architecture={architecture} selection={selection} />}
       </div>
       <footer className="app-controls">
@@ -123,6 +148,7 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
         <TimeControls running={running} onRunningChange={setRunning} onReset={() => loop.reset()} speed={speed} onSpeedChange={setSpeed} />
         <Elapsed loop={loop} />
       </footer>
+      <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
     </div>
   )
 }
