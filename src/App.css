@@ -25,6 +25,11 @@
   flex-wrap: nowrap;
 }
 
+/* 한 줄일 때 요약은 줄어들지 않는다(조금만 줄어도 요약 안의 칸이 둘째 줄로 감긴다 — 줄어드는 몫은 이름 단추 칸이 받는다) */
+.app-top[data-wide='true'] > .summary {
+  flex-shrink: 0;
+}
+
 .app-top h1,
 .app-top p {
   margin: 0;
