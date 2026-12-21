@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // SPEC-003 놓고 잇기 가운데 실제 배치가 있어야 확인되는 것: 화면 틀의 폭(놓기 줄 64 · 캔버스 · 설정 패널 232),
-// 고르거나 풀어도 캔버스 폭이 그대로인지, 블록 끌기(20px 격자, 선이 따라옴)·화살표 키, 빈 곳을 눌러 풀기, 좁은 화면.
+// 고르거나 풀어도 캔버스 폭이 그대로인지, 블록 끌기(20px 격자, 선이 따라옴)·화살표 키, 빈 곳을 눌러 풀기, 좁은 화면,
+// 붙는 자리에서 끌어 잇기(이을 수 없는 블록은 흐려지고 이유가 보임).
 // 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·toHaveCount 류만 쓴다
 
 const ELEMENT_COUNT = 8
@@ -269,6 +270,161 @@ test.describe('SPEC-003 놓고 잇기 — 고르기', () => {
 
     await expect(selectedOf(page)).toHaveCount(0)
     await expect(panelOf(page)).toContainText(HINT)
+  })
+})
+
+// 블록의 오른쪽 붙는 자리(오른쪽 면 가운데). 붙는 자리는 장식이라 역할이 없어 블록 상자로 자리를 구한다
+async function rightPointOf(page: Page, name: string): Promise<Point> {
+  const box = await boxOf(blockNamed(page, name))
+  return { x: box.x + box.width, y: box.y + box.height / 2 }
+}
+
+// 블록에 올려 붙는 자리를 보이게 한 뒤, 오른쪽 붙는 자리를 눌러 끌기 시작한다(아직 놓지 않음)
+async function startConnecting(page: Page, from: string): Promise<void> {
+  await page.mouse.move(...xy(centerOf(await boxOf(blockNamed(page, from)))))
+  const point = await rightPointOf(page, from)
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  await page.mouse.move(point.x + 30, point.y + 30, { steps: 4 })
+}
+
+async function moveOver(page: Page, name: string): Promise<void> {
+  await page.mouse.move(...xy(centerOf(await boxOf(blockNamed(page, name)))), { steps: 8 })
+}
+
+// from 의 붙는 자리에서 끌어 to 블록 가운데에 놓는다
+async function connectBlocks(page: Page, from: string, to: string): Promise<void> {
+  await startConnecting(page, from)
+  await moveOver(page, to)
+  await page.mouse.up()
+}
+
+// 캔버스의 연결 선 이름들(이름이 있는 그림만. 화살촉 같은 이름 없는 그림은 뺀다)
+async function connectionNames(page: Page): Promise<string[]> {
+  const names = await canvasOf(page)
+    .getByRole('img')
+    .evaluateAll((lines) => lines.map((line) => line.getAttribute('aria-label') ?? ''))
+  return names.filter((name) => name !== '')
+}
+
+// 잇는 동안 흐려진 블록의 이름(이름표 글자). 흐림은 글자·역할로 드러나지 않는 모양이라 블록의 상태 속성으로 읽는다
+async function dimmedNames(page: Page): Promise<string[]> {
+  return canvasOf(page)
+    .locator('.element-block[data-dimmed="true"]')
+    .evaluateAll((blocks) => blocks.map((block) => (block.getAttribute('aria-label') ?? '').split(',')[0]))
+}
+
+test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
+  // 붙는 자리는 장식(aria-hidden)이라 역할이 없어 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+  function connectPointsOf(page: Page, name: string): Locator {
+    return blockNamed(page, name).locator('xpath=..').getByTestId('connect-point')
+  }
+
+  test('AC-10 블록에 올리면 그 블록의 네 면에만 붙는 자리(먹 테두리의 흰 점)가 보이고, 벗어나면 숨는다', async ({ page }) => {
+    await expect(connectPointsOf(page, 'API 서버')).toHaveCount(4)
+    for (const point of await connectPointsOf(page, 'API 서버').all()) await expect(point).toBeHidden()
+
+    await page.mouse.move(...xy(centerOf(await boxOf(blockNamed(page, 'API 서버')))))
+
+    for (const point of await connectPointsOf(page, 'API 서버').all()) await expect(point).toBeVisible()
+    for (const point of await connectPointsOf(page, 'DB').all()) await expect(point).toBeHidden()
+    const right = await boxOf(connectPointsOf(page, 'API 서버').nth(1))
+    const block = await boxOf(blockNamed(page, 'API 서버'))
+    // 오른쪽 점의 가운데가 블록 오른쪽 테두리 위에 있다
+    expect(right.x + right.width / 2).toBeCloseTo(block.x + block.width, 0)
+
+    await page.mouse.move(...xy(await emptyFloorPoint(page)))
+    for (const point of await connectPointsOf(page, 'API 서버').all()) await expect(point).toBeHidden()
+  })
+
+  test('AC-10 붙는 자리에서 끌어 다른 블록에 놓으면 끈 블록에서 놓은 블록으로 가는 연결(방식은 끝의 종류로)이 생기고 고른 상태가 된다. 끈 블록은 옮겨지지 않는다', async ({
+    page,
+  }) => {
+    const api = await boxOf(blockNamed(page, 'API 서버'))
+
+    await connectBlocks(page, 'API 서버', 'DB')
+
+    await expect(connectionNamed(page, '호출: API 서버에서 DB까지, 고름')).toHaveCount(1)
+    await expect(panelOf(page).getByRole('heading', { name: 'API 서버에서 DB까지' })).toHaveText('API 서버 → DB')
+    expect(await connectionNames(page)).toHaveLength(8)
+    expect(await boxOf(blockNamed(page, 'API 서버'))).toEqual(api)
+    // 이은 다음 걸음부터 새 연결로 양이 흐른다(점)
+    await expect.poll(() => connectionNamed(page, '호출: API 서버에서 DB까지').locator('.connection-dots circle').count()).toBeGreaterThan(0)
+  })
+
+  test('AC-10 어느 면에서 끌어도 방향은 끈 블록 → 놓은 블록이다(왼쪽 붙는 자리에서 오른쪽 블록으로)', async ({ page }) => {
+    const box = await boxOf(blockNamed(page, '작업 처리'))
+    await page.mouse.move(...xy(centerOf(box)))
+    await page.mouse.move(box.x, box.y + box.height / 2)
+    await page.mouse.down()
+    await moveOver(page, 'DB')
+    await page.mouse.up()
+
+    await expect(connectionNamed(page, '호출: 작업 처리에서 DB까지, 고름')).toHaveCount(1)
+  })
+
+  test('AC-11 짝이 안 되는 종류, 이미 이어진 짝, 순환이 생기는 짝, 자기 자신, 빈 곳에는 연결이 생기지 않는다', async ({ page }) => {
+    const before = await connectionNames(page)
+
+    // 놓은 뒤 고른 것이 바뀌면 React Flow 가 블록을 다시 재는 동안 잠깐 그리지 않으므로, 다 그려질 때까지 다시 본다
+    for (const to of ['사용자', '캐시', 'ALB', 'API 서버']) {
+      await connectBlocks(page, 'API 서버', to)
+      await expect.poll(() => connectionNames(page)).toEqual(before)
+    }
+    await startConnecting(page, 'API 서버')
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.move(floor.x, floor.y, { steps: 8 })
+    await page.mouse.up()
+
+    await expect.poll(() => connectionNames(page)).toEqual(before)
+    await expect(canvasOf(page).getByTestId('connecting-line')).toHaveCount(0)
+    // 같은 손동작으로 이을 수 있는 블록(DB)에 놓으면 이어진다(위의 "안 생김"이 잇기가 꺼져서가 아니다)
+    await connectBlocks(page, 'API 서버', 'DB')
+    await expect(connectionNamed(page, '호출: API 서버에서 DB까지, 고름')).toHaveCount(1)
+  })
+
+  test('AC-12 끄는 동안 이을 수 없는 블록은 흐려지고, 그 위에서 이유 문장이 보인다. 끈 블록·이을 수 있는 블록 위에는 이유가 없다', async ({
+    page,
+  }) => {
+    await startConnecting(page, 'API 서버')
+
+    await expect(canvasOf(page).getByTestId('connecting-line')).toHaveCount(1)
+    await expect.poll(async () => (await dimmedNames(page)).sort()).toEqual(['ALB', '사용자', '캐시', '큐'].sort())
+
+    const reason = canvasOf(page).getByRole('status')
+    await moveOver(page, '사용자')
+    await expect(reason).toHaveText('이 종류로는 이을 수 없습니다')
+    await moveOver(page, '캐시')
+    await expect(reason).toHaveText('이미 이어져 있습니다')
+    await moveOver(page, 'ALB')
+    await expect(reason).toHaveText('되돌아오는 길이 생깁니다')
+    await moveOver(page, 'DB')
+    await expect(reason).toHaveCount(0)
+    await moveOver(page, 'API 서버')
+    await expect(reason).toHaveCount(0)
+    // 끄는 동안에는 올리면 뜨는 정보가 뜨지 않는다
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+
+    await page.mouse.up()
+    await expect.poll(() => dimmedNames(page)).toEqual([])
+  })
+
+  test('AC-12 잇는 중 Esc 를 누르면 잇기만 그만두고(고른 것은 그대로), 그 뒤에 블록 위에서 놓아도 잇지 않는다', async ({ page }) => {
+    const before = await connectionNames(page)
+    await blockNamed(page, '외부 AI API').click()
+    await startConnecting(page, 'API 서버')
+    await moveOver(page, 'DB')
+
+    await page.keyboard.press('Escape')
+
+    await expect(canvasOf(page).getByTestId('connecting-line')).toHaveCount(0)
+    await expect.poll(() => dimmedNames(page)).toEqual([])
+    await expect(blockNamed(page, '외부 AI API')).toHaveAccessibleName(/, 고름$/)
+    await page.mouse.up()
+    await expect.poll(() => connectionNames(page)).toEqual(before)
+    // 그만둔 뒤 다시 끌면 잇는다
+    await connectBlocks(page, 'API 서버', 'DB')
+    await expect(connectionNamed(page, '호출: API 서버에서 DB까지, 고름')).toHaveCount(1)
   })
 })
 

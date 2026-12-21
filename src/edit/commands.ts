@@ -95,6 +95,18 @@ export function connectableKinds(architecture: Architecture, fromId: string): Ki
   return KINDS.filter((kind) => applyCommand(architecture, { type: 'addConnected', from: fromId, kind }, nextId).ok)
 }
 
+// 끌어 잇기(SPEC-003 "잇기"): from 에서 끄는 동안 이을 수 없는 요소와 그 이유. 자기 자신도 들어 있다(selfConnection).
+// 잇기 명령이 받아들여지지 않는 요소를 모으므로 규칙은 검사 한 곳에 있다
+export function connectBlockers(architecture: Architecture, fromId: string): ReadonlyMap<string, RejectReason> {
+  const nextId = firstUnusedNumber(architecture)
+  const blockers = new Map<string, RejectReason>()
+  for (const element of architecture.elements) {
+    const result = applyCommand(architecture, { type: 'connect', from: fromId, to: element.id }, nextId)
+    if (!result.ok) blockers.set(element.id, result.reason)
+  }
+  return blockers
+}
+
 function changed(architecture: Architecture, created: Created, nextId: number): CommandResult {
   return { ok: true, architecture, created, nextId }
 }

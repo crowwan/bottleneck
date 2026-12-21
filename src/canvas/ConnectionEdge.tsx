@@ -1,7 +1,7 @@
-import { BaseEdge, getStraightPath, type EdgeProps } from '@xyflow/react'
+import { BaseEdge, getStraightPath, useViewport, type ConnectionLineComponentProps, type EdgeProps } from '@xyflow/react'
 import { ConnectionDots } from '../dots/ConnectionDots'
 import type { ConnectionMode } from '../sim/architecture'
-import type { ConnectionEdge as ConnectionEdgeType } from './toFlow'
+import type { ConnectionEdge as ConnectionEdgeType, ElementNode } from './toFlow'
 import './ConnectionEdge.css'
 
 // 화살촉 모양의 id. 캔버스가 한 번 그려 두고(ConnectionArrow) 연결 선마다 끝에 붙인다. 고른 선(SPEC-003)은 먹색 화살촉
@@ -46,6 +46,14 @@ export function ConnectionLine({ id, path, mode, selected }: ConnectionLineProps
 // 잇는 중의 선(SPEC-003): 끈 블록의 붙는 자리에서 포인터까지. 방식은 놓을 때 정해지므로 실선·점선을 고르지 않고 화살촉도 없다
 export function ConnectingLine({ path }: { path: string }) {
   return <path className="connecting-line" d={path} data-testid="connecting-line" />
+}
+
+// 캔버스의 잇는 중의 선(React Flow 의 connectionLineComponent). 끈 붙는 자리에서 포인터까지 곧게 긋는다.
+// React Flow 는 이을 수 있는 블록 위에서 끝을 그 블록의 받는 곳에 붙이지만, 선은 늘 포인터를 따라가게 포인터 자리를 캔버스 좌표로 바꾼다
+export function ConnectingFlowLine({ fromX, fromY, pointer }: ConnectionLineComponentProps<ElementNode>) {
+  const { x, y, zoom } = useViewport()
+  const [path] = getStraightPath({ sourceX: fromX, sourceY: fromY, targetX: (pointer.x - x) / zoom, targetY: (pointer.y - y) / zoom })
+  return <ConnectingLine path={path} />
 }
 
 // 화살촉. 시안(라)의 삼각형 그대로, 크기는 선 굵기에 비례한다(markerUnits 기본값 strokeWidth).
