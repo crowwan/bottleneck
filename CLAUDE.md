@@ -52,6 +52,7 @@
   - #86: 문서·작업 공간·저장소·미루는 저장기(`src/workspace`, 순수 TypeScript — src/sim·src/edit 와 같은 린트). 문서 { name, architecture, modified }, 전이 changeCurrent·openDocument·restoreKept(결과에 방금 것 칸에 넣었는가), 저장소 키 bottleneck.current·bottleneck.kept 값 { modified, file }(file 은 저장 형식 글자), loadWorkspace·saveWorkspace 는 던지지 않음, createDeferredSaver(0.5초, schedule·flush, 타이머는 넣어 받음)
   - #87: 알림 한 줄(`src/notice/noticeStore.ts` — 하나만, `show` 4초·`showUntilClosed` 닫기나 다음 알림까지, 같은 글자가 이어지면 그대로 두고 4초만 다시. 타이머는 넣어 받고 테스트는 `src/test/frames.ts` 의 `manualTimer`). App 이 저장소를 LiveView 바깥에서 갖고(`notices` 받는 자리) LiveView 에 넘긴다. 층은 캔버스 안(`Canvas` 의 children)에만, 문제 목록 화면에는 없다
   - #88: 저절로 저장과 다시 열기. 화면의 문서 쪽은 작업 공간 저장소(`src/workspace/workspaceStore.ts` — 작업 공간·저장 상태 saved|failing, changeArchitecture·flush·saveNow) 하나에 모으고, App 이 `src/doc/useWorkspace.ts` 로 처음 한 번 만든다(저장소 읽기, 읽지 못한 값은 알림 + 바로 덮어쓰기, visibilitychange·pagehide 에 바로 저장, 저장 실패 알림은 실패가 시작될 때만). LiveView 는 편집 상태 저장소를 구독해 지금 아키텍처를 넘긴다. 위 줄 이름은 지금 문서의 이름(글자, 단추는 #89). 뒤 이슈(#89 이름·예시, #90 방금 것, #91 파일)는 이 저장소에 open·rename·restore 를 더하고, 다른 것을 열 때 App 의 `opened`(연 문서)를 바꾸며 LiveView 에 key 를 준다. 타이머 타입은 `src/timer.ts` 하나. 테스트는 App 에 메모리 저장소(`src/test/storage.ts`)를 넣어 실제 localStorage 에 쓰지 않는다. 끄는 동안의 저장은 놓은 뒤 한 번(잰 것은 스펙 열린 질문)
+  - #89: 이름 메뉴와 예시 열기. 위 줄의 이름 단추와 메뉴는 `src/doc/NameMenu.tsx`(펼침·첫 줄 포커스·Esc 는 메뉴만 닫고 단추로·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 는 메뉴의 것, 자리는 `menuPlace.ts`), 예시 묶음은 `src/doc/ExampleRows.tsx`(좁은 화면은 빈 캔버스 없음). 작업 공간 저장소에 `open`(→ 방금 것 칸에 넣었는가)·`rename`. App 이 연 문서·연 횟수·멈춤·빠르기·메뉴 열림을 갖고, 열 때 `LiveView` 에 연 횟수 key 를 줘 다시 세운다(계산 0·고른 것·기록·슬라이더 끝·뜬 정보). 지금 열린 줄은 상태를 두지 않고 `isOpenUntouched`(고친 것이 아니고 저장 형식 글자가 같다, 새로 고친 뒤에도). 이름 칸은 `nameFromField`(앞뒤 빈칸 다듬기, 비면 앞 이름). 줄을 고른 뒤 포커스는 이름 단추. 넓은 화면의 위 줄은 한 줄(`data-wide`, 이름 단추 칸이 먼저 줄어듦), 화면 틀의 열은 `minmax(0, 1fr)`. 알림은 "〈이름〉 열림"만(뒷말은 #90). 탭 순서의 처음이 이름 단추가 됐다
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -71,7 +72,7 @@
   - `src/sim/`·`src/edit/`·`src/workspace/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소)
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`
 
 ## 실행
 
@@ -97,7 +98,7 @@ CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검
 ```
 src/
   main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
-  App.tsx         첫 화면: 위 줄(요약), [놓기 줄 · 캔버스(또는 문제 목록) · 설정 패널], 아래 조작 줄. 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것·멈춤·빠르기를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 문서 쪽(작업 공간 저장소, useWorkspace)·알림 저장소·연 문서를 LiveView 바깥에서 갖는다. 처음 문서·프레임·탭 가림·화면 폭·알림 저장소·브라우저 저장소·저장 타이머·페이지 닫힘을 받는 자리가 있다(처음 문서를 넘기면 저장소를 읽지 않는다. 기본은 저장된 문서 또는 "큐로 나눈 비동기 작업"·브라우저 것)
+  App.tsx         첫 화면: 위 줄(이름 단추·요약), [놓기 줄 · 캔버스(또는 문제 목록) · 설정 패널], 아래 조작 줄. LiveView 가 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것을 갖는다. App 이 멈춤·빠르기·이름 메뉴 열림·연 문서와 연 횟수(LiveView 의 key — 다른 것을 열면 다시 세운다)를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 문서 쪽(작업 공간 저장소, useWorkspace)·알림 저장소·연 문서를 LiveView 바깥에서 갖는다. 처음 문서·프레임·탭 가림·화면 폭·알림 저장소·브라우저 저장소·저장 타이머·페이지 닫힘을 받는 자리가 있다(처음 문서를 넘기면 저장소를 읽지 않는다. 기본은 저장된 문서 또는 "큐로 나눈 비동기 작업"·브라우저 것)
   base.css        기본 스타일 (토큰만 쓴다)
   timer.ts        넣어 받는 타이머의 타입(Timer)과 브라우저 값(BROWSER_TIMER). 알림의 4초·저장의 0.5초가 같이 쓴다. 테스트는 src/test/frames.ts 의 manualTimer
   layout/
@@ -180,7 +181,9 @@ src/
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받는 범위 문장
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
   doc/            저장과 예시 부품(SPEC-004). 값과 처리기만 받는다
-    DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 위 줄 폭의 반에서 말줄임, 누르는 곳은 위아래 44)
+    DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 감싸는 칸의 폭에서 말줄임, 누르는 곳은 위아래 44)
+    NameMenu      앱의 이름 단추 + 이름 메뉴(펼침·첫 줄 포커스·Esc·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 막기·이름 칸 초안). 줄은 받는다. menuPlace.ts: 메뉴가 화면 오른쪽 끝을 넘을 때 옮길 거리, 순수 함수
+    ExampleRows   메뉴의 "예시" 묶음(예시 셋 + 빈 캔버스, 지금 열린 줄 표시). 열린 동안만 지금 문서를 구독
     DocMenu       이름 메뉴(이름 칸·저장 상태 한 줄·받은 줄)와 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow
     ArchitectureThumb  예시 작은 그림(장식). thumbnail.ts: 요소 자리를 같은 배율로 줄인 네모·선, 순수 함수
     useWorkspace.ts  화면의 문서 쪽: 작업 공간 저장소를 처음 한 번 만드는 훅(처음 문서 또는 저장소 읽기, 읽지 못한 값의 알림·덮어쓰기, 탭 가림·pagehide 에 바로 저장, 저장 실패 알림). 브라우저 저장소(browserStorage, 꺼내기가 던지면 null)·페이지 닫힘(PageHide)
@@ -197,11 +200,11 @@ src/
     moves.ts      옮기기 손동작: moveTo(끌기, 묶음을 열고 옮김)·moveBy(화살표 키). 묶음은 손동작이 끝날 때 endBatch
     editorStore.ts  화면이 편집 상태를 받는 작은 저장소: update(편집 상태 → 편집 상태), 아키텍처가 바뀌면 onPresent(계산 고리)를 구독자보다 먼저 부른다
   workspace/      문서와 저장 규칙(SPEC-004). React·브라우저를 모르는 순수 TypeScript (린트로 막음). 저장소·타이머는 넣어 받는다
-    document.ts   문서 { name, architecture, modified }와 만드는 함수(예시·빈 캔버스·파일), 저장 형식 글자 읽기 + 검사(readSavedText)
+    document.ts   문서 { name, architecture, modified }와 만드는 함수(예시·빈 캔버스·파일), 저장 형식 글자 읽기 + 검사(readSavedText), 지금 열린 손대지 않은 그 문서인가(isOpenUntouched), 이름 칸이 받는 이름(nameFromField)
     workspace.ts  작업 공간 { current, kept }와 전이: changeCurrent(같은 값이면 그대로)·openDocument·restoreKept(방금 것 칸에 넣었는가)
     storage.ts    브라우저 저장소(KeyValueStorage) 읽고 쓰기: 키 bottleneck.current·bottleneck.kept, 값 { modified, file }. loadWorkspace(없거나 읽지 못하면 기준 예시, unreadable)·saveWorkspace(실패 값), 던지지 않음
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
-    workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·flush·saveNow, 실패가 시작될 때만 onSaveFailed. 뒤 이슈가 open·rename·restore 를 더한다
+    workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·flush·saveNow, 실패가 시작될 때만 onSaveFailed. #90 이 restore 를 더한다
   dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값

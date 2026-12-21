@@ -6,9 +6,9 @@ import type { Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { manualTimer } from '../test/frames'
 import { failingStorage, memoryStorage, type MemoryStorage } from '../test/storage'
-import { documentFromExample } from './document'
+import { blankDocument, documentFromExample } from './document'
 import { SAVE_DELAY_MS } from './deferredSaver'
-import { CURRENT_KEY, loadWorkspace, type KeyValueStorage } from './storage'
+import { CURRENT_KEY, KEPT_KEY, loadWorkspace, type KeyValueStorage } from './storage'
 import { createWorkspaceStore } from './workspaceStore'
 
 const ASYNC_QUEUE = documentFromExample(exampleById('asyncQueue'))
@@ -144,5 +144,50 @@ describe('SPEC-004 저장과 예시 — 작업 공간 저장소', () => {
     timer.advance(SAVE_DELAY_MS)
     expect(store.get().saveState).toBe('failing')
     expect(failures()).toBe(1)
+  })
+
+  it('AC-28 다른 것을 열면 지금 문서가 새 문서(고친 것 아님)가 되고 0.5초 뒤 저장된다', () => {
+    const storage = memoryStorage()
+    const { store, timer } = setup(storage)
+    const apiDb = documentFromExample(exampleById('apiDb'))
+
+    expect(store.open(apiDb)).toBe(false)
+    expect(store.get().workspace).toEqual({ current: apiDb, kept: null })
+    expect(storage.items.has(CURRENT_KEY)).toBe(false)
+    timer.advance(SAVE_DELAY_MS)
+    expect(loadWorkspace(storage).workspace.current).toEqual(apiDb)
+  })
+
+  it('AC-22 고친 문서에서 다른 것을 열면 고치던 것이 방금 것 칸에 들어가 저장된다(열었다는 답이 "칸에 넣었다")', () => {
+    const storage = memoryStorage()
+    const { store, timer } = setup(storage)
+    const changed = placed().present
+    store.changeArchitecture(changed)
+
+    expect(store.open(blankDocument())).toBe(true)
+    timer.advance(SAVE_DELAY_MS)
+    expect(storage.items.has(KEPT_KEY)).toBe(true)
+    expect(loadWorkspace(storage).workspace.kept).toEqual({ ...ASYNC_QUEUE, architecture: changed, modified: true })
+  })
+
+  it('AC-12 이름을 바꾸면 지금 문서의 이름이 바뀌고 고친 것이 되어 0.5초 뒤 저장된다', () => {
+    const storage = memoryStorage()
+    const { store, timer } = setup(storage)
+
+    store.rename('우리 서비스')
+    expect(store.get().workspace.current).toEqual({ ...ASYNC_QUEUE, name: '우리 서비스', modified: true })
+    timer.advance(SAVE_DELAY_MS)
+    expect(loadWorkspace(storage).workspace.current.name).toBe('우리 서비스')
+  })
+
+  it('같은 이름으로 바꾸면 아무것도 바뀌지 않는다(고친 것이 켜지지 않는다)', () => {
+    const storage = memoryStorage()
+    const { store, timer } = setup(storage)
+    const before = store.get()
+
+    store.rename(ASYNC_QUEUE.name)
+    timer.advance(SAVE_DELAY_MS)
+    expect(store.get()).toBe(before)
+    expect(storage.writes).toBe(0)
   })
 })

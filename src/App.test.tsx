@@ -4,7 +4,7 @@ import { App } from './App'
 import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
-import { exampleById } from './sim/examples'
+import { EXAMPLES, exampleById } from './sim/examples'
 import { createNoticeStore, NOTICE_MS, type NoticeStore } from './notice/noticeStore'
 import type { Timer } from './timer'
 import {
@@ -21,7 +21,7 @@ import {
 import { failingStorage, memoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
 import { documentFromExample } from './workspace/document'
-import { CURRENT_KEY, loadWorkspace, type KeyValueStorage } from './workspace/storage'
+import { CURRENT_KEY, KEPT_KEY, loadWorkspace, type KeyValueStorage } from './workspace/storage'
 
 // 처음 방문에 열리는 문서(손대지 않은 "큐로 나눈 비동기 작업")
 const FIRST_VISIT = documentFromExample(exampleById('asyncQueue'))
@@ -2070,3 +2070,349 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
     expect(noticeRegion()).toBeEmptyDOMElement()
   })
 })
+
+// 위 줄의 이름 단추(위 줄의 첫 단추. 메뉴가 열리면 그 줄들이 뒤에 온다)
+function nameButton(): HTMLElement {
+  return within(screen.getByRole('banner')).getAllByRole('button')[0]
+}
+
+function docMenu(): HTMLElement {
+  return screen.getByRole('group', { name: '이름 메뉴' })
+}
+
+function menuRow(name: string): HTMLElement {
+  return within(docMenu()).getByRole('button', { name })
+}
+
+function docNameField(): HTMLElement {
+  return within(docMenu()).getByRole('textbox', { name: '이름' })
+}
+
+// 이름 칸에 포커스를 두고 글자를 넣는다. Enter 를 누르거나 칸을 떠나야 반영된다
+function typeDocName(text: string): void {
+  docNameField().focus()
+  fireEvent.change(docNameField(), { target: { value: text } })
+}
+
+function noticeText(): string {
+  return within(canvasRegion()).getByRole('status').textContent ?? ''
+}
+
+describe('SPEC-004 저장과 예시 — 이름 메뉴', () => {
+  it('AC-8 위 줄의 이름 단추를 누르면 메뉴가 열리고(aria-expanded) 다시 누르면 닫힌다', () => {
+    renderApp()
+    expect(nameButton()).toHaveAccessibleName('큐로 나눈 비동기 작업')
+    expect(nameButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
+
+    fireEvent.click(nameButton())
+    expect(nameButton()).toHaveAttribute('aria-expanded', 'true')
+    expect(nameButton()).toHaveAttribute('aria-controls', docMenu().id)
+
+    fireEvent.click(nameButton())
+    expect(nameButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
+  })
+
+  it('AC-9 메뉴에 이름 칸(지금 이름), 저장 상태, 예시 셋과 한 줄 설명, 빈 캔버스가 있다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+
+    expect(docNameField()).toHaveValue('큐로 나눈 비동기 작업')
+    expect(within(docMenu()).getByText('이 브라우저에 저절로 저장됩니다')).toBeInTheDocument()
+    const examples = within(docMenu()).getByRole('group', { name: '예시' })
+    expect(within(examples).getAllByRole('button')).toHaveLength(4)
+    for (const example of EXAMPLES) {
+      expect(within(examples).getByRole('button', { name: example.name })).toHaveAccessibleDescription(example.description)
+    }
+    expect(within(examples).getByRole('button', { name: '빈 캔버스' })).toBeInTheDocument()
+  })
+
+  it('AC-13 메뉴가 열리면 포커스는 이름 칸이 아니라 첫 줄(첫 예시)로 간다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+    expect(menuRow('API 서버 + DB')).toHaveFocus()
+  })
+
+  it('AC-10 Esc 는 메뉴만 닫고 포커스가 이름 단추로 돌아간다. 고른 요소는 풀리지 않는다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    fireEvent.click(nameButton())
+
+    press('Escape')
+    expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
+    expect(nameButton()).toHaveFocus()
+    expect(selectedNames()).toEqual([expect.stringMatching(/^API 서버,/)])
+  })
+
+  it('이름 칸의 Esc 는 친 글자를 버리고 칸에서 끝난다(메뉴는 열린 채)', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+    typeDocName('버릴 이름')
+
+    fireEvent.keyDown(docNameField(), { key: 'Escape' })
+    expect(docMenu()).toBeInTheDocument()
+    expect(docNameField()).toHaveValue('큐로 나눈 비동기 작업')
+  })
+
+  it('AC-11 메뉴 밖을 누르면 닫힌다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+
+    fireEvent.pointerDown(canvasRegion())
+    expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
+    expect(nameButton()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('메뉴 안을 눌러도 닫히지 않는다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+    fireEvent.pointerDown(docNameField())
+    expect(docMenu()).toBeInTheDocument()
+  })
+
+  it('AC-12 이름 칸에서 이름을 바꾸고 Enter 를 누르면 위 줄의 단추 글자가 바뀌고, 0.5초 뒤 저장된다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+    fireEvent.click(nameButton())
+
+    typeDocName('우리 서비스')
+    fireEvent.keyDown(docNameField(), { key: 'Enter' })
+    expect(nameButton()).toHaveAccessibleName('우리 서비스')
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    expect(loadWorkspace(storage).workspace.current).toMatchObject({ name: '우리 서비스', modified: true })
+  })
+
+  it('AC-12 이름 칸을 비우거나 빈칸만 두면 앞 이름으로 돌아간다. 앞뒤 빈칸은 다듬는다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+
+    typeDocName('   ')
+    fireEvent.keyDown(docNameField(), { key: 'Enter' })
+    expect(docNameField()).toHaveValue('큐로 나눈 비동기 작업')
+    expect(nameButton()).toHaveAccessibleName('큐로 나눈 비동기 작업')
+
+    typeDocName('  우리 서비스 ')
+    fireEvent.blur(docNameField())
+    expect(nameButton()).toHaveAccessibleName('우리 서비스')
+    expect(docNameField()).toHaveValue('우리 서비스')
+  })
+
+  it('이름을 바꾼 것은 되돌리기에 들어가지 않는다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+    typeDocName('우리 서비스')
+    fireEvent.keyDown(docNameField(), { key: 'Enter' })
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('메뉴 밖을 눌러 닫을 때 이름 칸에 쓰던 글자는 칸을 떠난 것처럼 반영된다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+    typeDocName('우리 서비스')
+
+    fireEvent.pointerDown(canvasRegion())
+    expect(nameButton()).toHaveAccessibleName('우리 서비스')
+  })
+
+  it('메뉴가 열린 동안 Delete 는 고른 요소를 지우지 않는다(메뉴는 캔버스 조작이 아니다)', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    fireEvent.click(nameButton())
+
+    press('Delete')
+    expect(block('API 서버')).toBeInTheDocument()
+    expect(docMenu()).toBeInTheDocument()
+  })
+
+  it('메뉴가 열린 동안에도 ⌘Z 는 그대로 된다(줄에 포커스가 있을 때)', () => {
+    renderApp()
+    fireEvent.click(paletteButton('컴퓨트'))
+    fireEvent.click(nameButton())
+
+    expect(shortcut(UNDO_KEY)).toBe(false)
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+  })
+
+  it('메뉴가 열려 있어도 계산은 계속 돈다', () => {
+    const frames = renderApp()
+    fireEvent.click(nameButton())
+    runFor(frames, 2, 1)
+    expect(elapsed()).toHaveTextContent('0:02')
+  })
+
+  it('AC-38 저장이 실패하는 동안 메뉴에 "저장하지 못하고 있습니다"가 보인다', () => {
+    const timer = manualTimer()
+    renderApp({ storage: failingStorage(), saveTimer: timer, notices: createNoticeStore(timer) })
+    fireEvent.click(paletteButton('컴퓨트'))
+    act(() => timer.advance(SAVE_DELAY_MS))
+
+    fireEvent.click(nameButton())
+    expect(within(docMenu()).getByText('저장하지 못하고 있습니다')).toBeInTheDocument()
+    expect(within(docMenu()).queryByText('이 브라우저에 저절로 저장됩니다')).not.toBeInTheDocument()
+  })
+})
+
+describe('SPEC-004 저장과 예시 — 예시 열기', () => {
+  // 메뉴를 열고 줄 하나를 고른다
+  function openFromMenu(name: string): void {
+    fireEvent.click(nameButton())
+    fireEvent.click(menuRow(name))
+  }
+
+  it.each(EXAMPLES.map((example) => [example.name, example] as const))(
+    'AC-16 "%s" 를 고르면 그 구성(요소·연결)대로 열리고, 이름이 위 줄에, 알림 "〈이름〉 열림"이 뜬다',
+    (name, example) => {
+      // 손대지 않은 "큐로 나눈 비동기 작업"(처음 방문)에서 그것을 고르면 열지 않으므로(AC-30) 그때만 다른 구성으로 시작한다
+      renderApp(example.id === 'asyncQueue' ? { architecture: exampleById('apiDb').architecture } : {})
+      openFromMenu(name)
+
+      expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
+      expect(nameButton()).toHaveAccessibleName(name)
+      expect(blockNames().map((label) => label?.split(',')[0])).toEqual(example.architecture.elements.map((element) => element.name))
+      expect(within(canvasRegion()).getAllByRole('img')).toHaveLength(example.architecture.connections.length)
+      expect(slider()).toHaveValue(String(sliderValueOf(example.architecture)))
+      expect(noticeText()).toBe(`${name} 열림`)
+    },
+  )
+
+  it('예시를 연 뒤 포커스는 이름 단추에 있다(키보드로 이어 쓸 수 있게)', () => {
+    renderApp()
+    openFromMenu('API 서버 + DB')
+    expect(nameButton()).toHaveFocus()
+  })
+
+  it('AC-28 다른 것을 열면 지난 시간이 0:00 이 되고, 고른 것이 풀리고, 되돌리기 단추가 꺼진다', () => {
+    const frames = renderApp()
+    runFor(frames, 3, 1)
+    fireEvent.click(paletteButton('컴퓨트'))
+    fireEvent.click(block('API 서버'))
+    expect(undoButton()).toBeEnabled()
+
+    openFromMenu('캐시를 둔 API')
+    expect(elapsed()).toHaveTextContent('0:00')
+    expect(selectedNames()).toEqual([])
+    expect(undoButton()).toBeDisabled()
+    // 새 고리의 첫 프레임은 시작 시각만 잡는다
+    runFor(frames, 1.5, 1)
+    expect(elapsed()).toHaveTextContent('0:01')
+  })
+
+  it('AC-29 다른 것을 연 뒤 트래픽 슬라이더의 끝이 새 문서 처음 값의 4배다', () => {
+    renderApp()
+    slideTo(1900)
+    openFromMenu('API 서버 + DB')
+    expect(slider()).toHaveValue('200')
+    expect(slider()).toHaveAttribute('max', '800')
+  })
+
+  it('다른 것을 열어도 멈춤·빠르기는 그대로다', () => {
+    const frames = renderApp()
+    chooseSpeed('4배')
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+
+    openFromMenu('API 서버 + DB')
+    expect(screen.getByRole('button', { name: '이어 가기' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '4배' })).toBeChecked()
+    runFor(frames, 2, 4)
+    expect(elapsed()).toHaveTextContent('0:00')
+  })
+
+  it('AC-30 지금 열린 손대지 않은 예시 줄에 표시가 있고, 다시 고르면 메뉴만 닫힌다(지난 시간이 이어지고 알림이 없다)', () => {
+    const frames = renderApp()
+    runFor(frames, 3, 1)
+    fireEvent.click(nameButton())
+    expect(menuRow('큐로 나눈 비동기 작업')).toHaveAttribute('aria-current', 'true')
+    expect(menuRow('API 서버 + DB')).not.toHaveAttribute('aria-current')
+
+    fireEvent.click(menuRow('큐로 나눈 비동기 작업'))
+    expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
+    expect(elapsed()).toHaveTextContent('0:03')
+    expect(noticeText()).toBe('')
+    expect(nameButton()).toHaveFocus()
+  })
+
+  it('고친 예시에는 표시가 없고, 같은 예시를 고르면 처음 값으로 열리며 고치던 것은 방금 것 칸(bottleneck.kept)에 저장된다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+    fireEvent.click(paletteButton('컴퓨트'))
+
+    fireEvent.click(nameButton())
+    expect(menuRow('큐로 나눈 비동기 작업')).not.toHaveAttribute('aria-current')
+    fireEvent.click(menuRow('큐로 나눈 비동기 작업'))
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(noticeText()).toBe('큐로 나눈 비동기 작업 열림')
+
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    expect(storage.items.has(KEPT_KEY)).toBe(true)
+    expect(loadWorkspace(storage).workspace.kept?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
+    expect(loadWorkspace(storage).workspace.current).toEqual(FIRST_VISIT)
+  })
+
+  it('키보드로 옮기던 블록(묶음이 열린 채)에서 예시를 열어도 옮긴 자리까지 방금 것에 들어간다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+    fireEvent.click(block('API 서버'))
+    block('API 서버').focus()
+    press('ArrowRight')
+    const moved = placed('API 서버')
+
+    openFromMenu('API 서버 + DB')
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    const kept = loadWorkspace(storage).workspace.kept
+    expect(kept?.architecture.elements.find((element) => element.name === 'API 서버')).toMatchObject(moved)
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('AC-21 빈 캔버스를 열면 요소가 없고 이름은 "이름 없는 아키텍처"이며 안내 문장이 보인다', () => {
+    renderApp()
+    openFromMenu('빈 캔버스')
+
+    expect(nameButton()).toHaveAccessibleName('이름 없는 아키텍처')
+    expect(within(canvasRegion()).queryAllByRole('group')).toHaveLength(0)
+    expect(within(canvasRegion()).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
+    expect(noticeText()).toBe('이름 없는 아키텍처 열림')
+  })
+
+  it('손대지 않은 빈 캔버스 줄에 표시가 있다', () => {
+    renderApp()
+    openFromMenu('빈 캔버스')
+    fireEvent.click(nameButton())
+    expect(menuRow('빈 캔버스')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('AC-14 좁은 화면에서도 메뉴로 예시를 열 수 있고, "빈 캔버스"는 없다', () => {
+    renderApp({ screenWidth: manualScreenWidth(false) })
+    fireEvent.click(nameButton())
+    expect(within(docMenu()).queryByRole('button', { name: '빈 캔버스' })).not.toBeInTheDocument()
+
+    fireEvent.click(menuRow('캐시를 둔 API'))
+    expect(nameButton()).toHaveAccessibleName('캐시를 둔 API')
+    expect(blockNames()).toHaveLength(exampleById('cachedApi').architecture.elements.length)
+  })
+
+  it('다른 것을 열면 열려 있던 ＋ 의 종류 판이 남지 않는다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    fireEvent.click(screen.getByRole('button', { name: '이어 놓기' }))
+    expect(screen.getByRole('button', { name: '이어 놓기' })).toHaveAttribute('aria-expanded', 'true')
+
+    openFromMenu('API 서버 + DB')
+    expect(screen.queryByRole('button', { name: '이어 놓기' })).not.toBeInTheDocument()
+  })
+
+  it('문제 목록 화면에서도 이름 메뉴로 예시를 열어 캔버스로 돌아올 수 있다', () => {
+    renderApp({ architecture: BROKEN })
+    openFromMenu('API 서버 + DB')
+    expect(blockNames()).toHaveLength(exampleById('apiDb').architecture.elements.length)
+  })
+})
+
+// 예시의 발생원 처음 초당 요청 수
+function sliderValueOf(architecture: Architecture): number {
+  const source = architecture.elements.find((element) => element.kind === 'source')
+  return source?.kind === 'source' ? source.settings.requestsPerSecond : 0
+}

@@ -256,6 +256,18 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
       await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 2)
     })
 
+    test('AC-38 저장이 실패하는 동안 이름 메뉴에 "저장하지 못하고 있습니다"가 보인다', async ({ page }) => {
+      await page.goto('/')
+      await opened(page)
+      await paletteButton(page, '컴퓨트').click()
+      await expect(noticeOf(page)).toHaveText(SAVE_FAILED)
+
+      await page.getByRole('banner').getByRole('button').first().click()
+      const menu = page.getByRole('group', { name: '이름 메뉴' })
+      await expect(menu.getByText('저장하지 못하고 있습니다')).toBeVisible()
+      await expect(menu.getByText('이 브라우저에 저절로 저장됩니다')).toHaveCount(0)
+    })
+
     test('알림이 떠 있는 동안 그 아래의 블록을 누를 수 있다(알림 면이 포인터를 막지 않는다)', async ({ page }) => {
       await page.goto('/')
       await opened(page)

@@ -24,9 +24,11 @@ import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
 import { NoticeLayer } from './notice/NoticeLayer'
 import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
+import { ExampleRows } from './doc/ExampleRows'
+import { NameMenu } from './doc/NameMenu'
 import { browserPageHide, useWorkspace, type PageHide } from './doc/useWorkspace'
 import { BROWSER_TIMER, type Timer } from './timer'
-import type { WorkDocument } from './workspace/document'
+import { isOpenUntouched, type WorkDocument } from './workspace/document'
 import type { KeyValueStorage } from './workspace/storage'
 import type { WorkspaceStore } from './workspace/workspaceStore'
 import { createPanelActions } from './panel/panelActions'
@@ -52,7 +54,9 @@ type AppProps = {
 
 // 첫 화면: 위 줄, [놓기 줄 · 캔버스 · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
 // 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약과 조작 줄은 두지 않는다.
-// 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다
+// 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다.
+// 이름 메뉴(SPEC-004)로 다른 것을 열면 연 문서를 바꾸고 LiveView 를 연 횟수(key)로 다시 세운다 — 계산 0·고른 것 풂·
+// 되돌리기 기록 비움·전체 보기 자리·슬라이더 끝이 한 번에 새로 된다. 멈춤·빠르기는 그대로라 여기서 갖는다
 export function App({
   initialDocument,
   frames,
@@ -63,41 +67,79 @@ export function App({
   saveTimer = BROWSER_TIMER,
   pageHide = browserPageHide,
 }: AppProps) {
-  // 알림은 다른 것을 열어 LiveView 를 다시 세워도(SPEC-004 기술 메모) 이어지도록 그 바깥에서 갖는다
+  // 알림은 다른 것을 열어 LiveView 를 다시 세워도 이어지도록 그 바깥에서 갖는다
   const [notices] = useState(() => givenNotices ?? createNoticeStore())
   const workspace = useWorkspace({ initialDocument, storage, timer: saveTimer, notices, visibility, pageHide })
-  // 연 문서(계산 고리·편집 상태·슬라이더 끝의 처음 값). 고치는 동안의 문서는 작업 공간에 있다
-  const [opened] = useState(() => workspace.get().workspace.current)
+  // 연 문서(계산 고리·편집 상태·슬라이더 끝의 처음 값)와 연 횟수. 고치는 동안의 문서는 작업 공간에 있다
+  const [opened, setOpened] = useState(() => ({ document: workspace.get().workspace.current, count: 0 }))
   const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)
-  const problems = validateArchitecture(opened.architecture)
+  const saveState = useSyncExternalStore(workspace.subscribe, () => workspace.get().saveState)
+  const wide = useWideScreen(screenWidth)
+  const [running, setRunning] = useState(true)
+  const [speed, setSpeed] = useState(1)
+  const [menuOpen, setMenuOpen] = useState(false)
+  // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
+  const nameButton = useRef<HTMLButtonElement>(null)
+  const [focusName, setFocusName] = useState(0)
+  useEffect(() => {
+    if (focusName > 0) nameButton.current?.focus()
+  }, [focusName])
+
+  // 다른 것 열기(SPEC-004). 지금 열린 손대지 않은 그 문서면 메뉴만 닫는다(AC-30). 작업 공간의 지금 문서는 편집 상태의
+  // 최신 아키텍처를 늘 받아 두고 있어(LiveView 가 구독) 고치던 것이 온전히 방금 것 칸에 들어간다
+  const openDocument = useCallback(
+    (next: WorkDocument) => {
+      setMenuOpen(false)
+      setFocusName((count) => count + 1)
+      if (isOpenUntouched(workspace.get().workspace.current, next)) return
+      workspace.open(next)
+      const document = workspace.get().workspace.current
+      setOpened((current) => ({ document, count: current.count + 1 }))
+      notices.show(`${document.name} 열림`)
+    },
+    [workspace, notices],
+  )
+
+  const menu = (
+    <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
+      <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
+    </NameMenu>
+  )
+  const problems = validateArchitecture(opened.document.architecture)
 
   if (problems.length > 0) {
     return (
       <div className="app">
-        <AppTop name={name} />
+        <AppTop wide={wide} menu={menu} />
         <ProblemList problems={problems} />
       </div>
     )
   }
   return (
     <LiveView
-      initial={opened.architecture}
-      name={name}
+      key={opened.count}
+      initial={opened.document.architecture}
+      menu={menu}
       workspace={workspace}
       frames={frames}
       visibility={visibility}
-      screenWidth={screenWidth}
+      wide={wide}
       notices={notices}
+      running={running}
+      onRunningChange={setRunning}
+      speed={speed}
+      onSpeedChange={setSpeed}
     />
   )
 }
 
-// 위 줄: 왼쪽에 앱 이름과 지금 문서의 이름(글자, 이름 단추는 #89), 오른쪽에 요약(children)
-function AppTop({ name, children }: { name: string; children?: ReactNode }) {
+// 위 줄: 왼쪽에 앱 이름과 이름 단추(이름 메뉴), 오른쪽에 요약(children).
+// 넓은 화면은 한 줄로 두고 모자라면 이름 단추가 먼저 줄어든다(요약을 밀어내지 않는다, AC-15). 좁으면 요약이 아래로 감긴다
+function AppTop({ wide, menu, children }: { wide: boolean; menu: ReactNode; children?: ReactNode }) {
   return (
-    <header className="app-top">
+    <header className="app-top" data-wide={wide}>
       <h1>bottleneck</h1>
-      <p>{name}</p>
+      {menu}
       {children}
     </header>
   )
@@ -105,23 +147,27 @@ function AppTop({ name, children }: { name: string; children?: ReactNode }) {
 
 type LiveViewProps = {
   initial: Architecture
-  name: string
+  // 위 줄의 이름 단추와 이름 메뉴(App 이 만든다)
+  menu: ReactNode
   // 고친 아키텍처를 받는 작업 공간(저절로 저장)
   workspace: WorkspaceStore
   frames?: FrameSource
   visibility?: Visibility
-  screenWidth?: ScreenWidth
-  // 알림을 올리는 길: 이 안의 다른 곳(저장·이름 메뉴·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
+  wide: boolean
+  // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
+  // 멈춤·빠르기. 다른 것을 열어 다시 세워도 그대로라 App 이 갖는다
+  running: boolean
+  onRunningChange(running: boolean): void
+  speed: number
+  onSpeedChange(speed: number): void
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ initial, name, workspace, frames, visibility, screenWidth, notices }: LiveViewProps) {
-  const [running, setRunning] = useState(true)
-  const [speed, setSpeed] = useState(1)
+function LiveView({ initial, menu, workspace, frames, visibility, wide, notices, running, onRunningChange, speed, onSpeedChange }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running })
   const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
@@ -129,7 +175,6 @@ function LiveView({ initial, name, workspace, frames, visibility, screenWidth, n
   const architecture = editor.present
   // 편집 상태의 지금 아키텍처를 작업 공간에 넘긴다(같은 객체면 아무 일도 없다 — 고친 것 표시·저장은 작업 공간이 정한다)
   useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
-  const wide = useWideScreen(screenWidth)
   const [selection, setSelection] = useState<Selection | null>(null)
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 푼다. 되살아난 요소는 고르지 않는다
@@ -193,7 +238,7 @@ function LiveView({ initial, name, workspace, frames, visibility, screenWidth, n
 
   return (
     <div className="app">
-      <AppTop name={name}>
+      <AppTop wide={wide} menu={menu}>
         <Summary loop={loop} />
       </AppTop>
       <div className="app-body">
@@ -226,7 +271,7 @@ function LiveView({ initial, name, workspace, frames, visibility, screenWidth, n
             onSettle={panelActions.settle}
           />
         ))}
-        <TimeControls running={running} onRunningChange={setRunning} onReset={() => loop.reset()} speed={speed} onSpeedChange={setSpeed} />
+        <TimeControls running={running} onRunningChange={onRunningChange} onReset={() => loop.reset()} speed={speed} onSpeedChange={onSpeedChange} />
         <Elapsed loop={loop} />
       </footer>
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
