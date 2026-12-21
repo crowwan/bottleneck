@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { blocksOf, blockNamed, paletteButton, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, opened, openFromMenu } from './docPage'
 
 // SPEC-004 방금 것 남기기와 되살리기: 실제 localStorage 와 새로 고침, 실제 배치(말줄임)로 본다(AC-22·23·24·25·26·27).
 // 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다. 저장을 기다릴 때는 저장소의 값이 바뀔 때까지 expect.poll 로 다시 본다
@@ -10,56 +11,8 @@ const KEPT_NOTE = ' · 방금 것은 메뉴에 남았습니다'
 const RESTORE = '방금 것 되살리기'
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산과 쿠폰 발급과 리뷰 모음을 모두 담은 아주아주 긴 이름의 아키텍처'
 
-type Box = { x: number; y: number; width: number; height: number }
-
-function canvasOf(page: Page): Locator {
-  return page.getByRole('region', { name: '캔버스' })
-}
-
-function blocksOf(page: Page): Locator {
-  return canvasOf(page).getByRole('group')
-}
-
-function blockNamed(page: Page, name: string): Locator {
-  return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
-}
-
-// 위 줄의 첫 단추가 이름 단추다(메뉴가 열리면 그 줄들이 뒤에 온다)
-function nameButtonOf(page: Page): Locator {
-  return page.getByRole('banner').getByRole('button').first()
-}
-
-function menuOf(page: Page): Locator {
-  return page.getByRole('group', { name: '이름 메뉴' })
-}
-
-function rowOf(page: Page, name: string): Locator {
-  return menuOf(page).getByRole('button', { name, exact: true })
-}
-
 function keptRowOf(page: Page): Locator {
   return rowOf(page, RESTORE)
-}
-
-function noticeOf(page: Page): Locator {
-  return canvasOf(page).getByRole('status')
-}
-
-function paletteButton(page: Page, name: string): Locator {
-  return page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name })
-}
-
-async function boxOf(locator: Locator): Promise<Box> {
-  const box = await locator.boundingBox()
-  if (box === null) throw new Error('화면에 그려지지 않았다')
-  return box
-}
-
-async function elapsedSeconds(page: Page): Promise<number> {
-  const text = (await page.getByRole('timer', { name: '지난 시간' }).textContent()) ?? ''
-  const match = /(\d+):(\d+)/.exec(text)
-  if (!match) throw new Error(`지난 시간을 읽지 못했다: ${text}`)
-  return Number(match[1]) * 60 + Number(match[2])
 }
 
 // 저장소에 쓰인 방금 것의 이름과 요소 수(없으면 null)
@@ -73,15 +26,6 @@ async function savedKept(page: Page): Promise<{ name: string; elements: number }
     if (typeof file !== 'object' || file === null || !('name' in file) || !('elements' in file) || !Array.isArray(file.elements)) return null
     return { name: String(file.name), elements: file.elements.length }
   }, KEPT_KEY)
-}
-
-async function opened(page: Page): Promise<void> {
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
-}
-
-async function openFromMenu(page: Page, name: string): Promise<void> {
-  await nameButtonOf(page).click()
-  await rowOf(page, name).click()
 }
 
 async function restoreFromMenu(page: Page): Promise<void> {

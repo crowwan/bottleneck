@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, opened, openFromMenu } from './docPage'
 
 // SPEC-004 이름 메뉴와 예시 열기: 실제 배치(메뉴의 자리·말줄임·위 줄 한 줄), 키보드, 새로 고침으로 본다
 // (AC-8·10·11·12·13·14·15·16·21·28·29·30). 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다
@@ -14,61 +15,8 @@ const EXAMPLES = [
   { name: FIRST_NAME, elements: 8, connections: 7, traffic: 500 },
 ] as const
 
-type Box = { x: number; y: number; width: number; height: number }
-
-function canvasOf(page: Page): Locator {
-  return page.getByRole('region', { name: '캔버스' })
-}
-
-function blocksOf(page: Page): Locator {
-  return canvasOf(page).getByRole('group')
-}
-
-function blockNamed(page: Page, name: string): Locator {
-  return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
-}
-
-// 위 줄의 첫 단추가 이름 단추다(메뉴가 열리면 그 줄들이 뒤에 온다)
-function nameButtonOf(page: Page): Locator {
-  return page.getByRole('banner').getByRole('button').first()
-}
-
-function menuOf(page: Page): Locator {
-  return page.getByRole('group', { name: '이름 메뉴' })
-}
-
-function rowOf(page: Page, name: string): Locator {
-  return menuOf(page).getByRole('button', { name, exact: true })
-}
-
-function noticeOf(page: Page): Locator {
-  return canvasOf(page).getByRole('status')
-}
-
 function sliderOf(page: Page): Locator {
   return page.getByRole('slider', { name: '사용자 트래픽' })
-}
-
-async function boxOf(locator: Locator): Promise<Box> {
-  const box = await locator.boundingBox()
-  if (box === null) throw new Error('화면에 그려지지 않았다')
-  return box
-}
-
-async function elapsedSeconds(page: Page): Promise<number> {
-  const text = (await page.getByRole('timer', { name: '지난 시간' }).textContent()) ?? ''
-  const match = /(\d+):(\d+)/.exec(text)
-  if (!match) throw new Error(`지난 시간을 읽지 못했다: ${text}`)
-  return Number(match[1]) * 60 + Number(match[2])
-}
-
-async function opened(page: Page): Promise<void> {
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
-}
-
-async function openFromMenu(page: Page, name: string): Promise<void> {
-  await nameButtonOf(page).click()
-  await rowOf(page, name).click()
 }
 
 // 이름 칸에 이름을 넣고 Enter

@@ -54,17 +54,15 @@ export function readSavedText(text: string): ReadResult {
 
 // 지금 문서가 손대지 않은 candidate 그대로인가(이름 메뉴의 지금 열린 줄, 다시 골라도 열지 않는 것 — SPEC-004 AC-30).
 // 어느 예시에서 왔는지를 따로 들고 다니지 않고 값에서 끌어낸다: 고친 것이 아니고 저장 형식 글자(이름 포함)가 같으면 같다.
-// 저장했다 읽은 문서(새로 고친 뒤)도 같은 글자라 표시가 남는다. 메뉴를 그릴 때만 부른다(줄 넷)
+// 저장 형식은 필드를 정해진 순서로 쓰므로(serializeArchitecture) 예시·저장했다 읽은 문서(새로 고친 뒤)·불러온 파일이
+// 같은 값이면 같은 글자다. 메뉴를 그릴 때만 부른다(줄 넷)
 export function isOpenUntouched(current: WorkDocument, candidate: WorkDocument): boolean {
   if (current.modified) return false
   return savedTextOf(current) === savedTextOf(candidate)
 }
 
-// 저장 형식 글자를 읽은 모양으로 맞춘 것. 읽기가 필드 순서를 새로 정해 쓰므로(예시는 만든 순서) 한 번 읽어 맞춘다
 function savedTextOf(document: WorkDocument): string {
-  const text = serializeArchitecture(document.architecture, document.name)
-  const read = parseArchitecture(text)
-  return read.ok ? serializeArchitecture(read.architecture, document.name) : text
+  return serializeArchitecture(document.architecture, document.name)
 }
 
 // 이름 칸이 받는 이름: 앞뒤 빈칸을 다듬는다. 비거나 빈칸뿐이면 받지 않는다(null — 칸은 앞 이름으로 돌아간다)

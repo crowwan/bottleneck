@@ -1,0 +1,642 @@
+{
+  "version": 1,
+  "name": "요소 30개",
+  "elements": [
+    {
+      "id": "user",
+      "kind": "source",
+      "name": "사용자",
+      "product": "user",
+      "settings": {
+        "requestsPerSecond": 2000
+      },
+      "x": 0,
+      "y": 540
+    },
+    {
+      "id": "alb",
+      "kind": "loadBalancer",
+      "name": "ALB",
+      "product": "alb",
+      "settings": {
+        "limit": 5000
+      },
+      "x": 200,
+      "y": 540
+    },
+    {
+      "id": "api1",
+      "kind": "compute",
+      "name": "API 서버 1",
+      "product": "eks",
+      "settings": {
+        "autoscale": {
+          "enabled": false,
+          "interval": 15,
+          "max": 30,
+          "min": 2,
+          "startupTime": 30,
+          "targetUtilization": 0.7
+        },
+        "concurrency": 8,
+        "count": 8,
+        "workTime": 0.06
+      },
+      "x": 400,
+      "y": 0
+    },
+    {
+      "id": "cache1",
+      "kind": "cache",
+      "name": "캐시 1",
+      "product": "elasticache",
+      "settings": {
+        "hitRate": 0.7,
+        "limit": 20000,
+        "workTime": 0.002
+      },
+      "x": 600,
+      "y": 0
+    },
+    {
+      "id": "db1",
+      "kind": "db",
+      "name": "DB 1",
+      "product": "rdsSmall",
+      "settings": {
+        "concurrency": 8,
+        "workTime": 0.02
+      },
+      "x": 800,
+      "y": 0
+    },
+    {
+      "id": "pay1",
+      "kind": "externalApi",
+      "name": "결제 API 1",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 1000,
+      "y": 0
+    },
+    {
+      "id": "queue1",
+      "kind": "queue",
+      "name": "큐 1",
+      "product": "sqs",
+      "settings": {
+        "maxWait": 60
+      },
+      "x": 400,
+      "y": 180
+    },
+    {
+      "id": "worker1",
+      "kind": "compute",
+      "name": "작업 처리 1",
+      "product": "lambda",
+      "settings": {
+        "autoscale": null,
+        "concurrency": 1,
+        "count": 1000,
+        "workTime": 0.2
+      },
+      "x": 600,
+      "y": 180
+    },
+    {
+      "id": "ai1",
+      "kind": "externalApi",
+      "name": "외부 AI API 1",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 800,
+      "y": 180
+    },
+    {
+      "id": "api2",
+      "kind": "compute",
+      "name": "API 서버 2",
+      "product": "eks",
+      "settings": {
+        "autoscale": {
+          "enabled": false,
+          "interval": 15,
+          "max": 30,
+          "min": 2,
+          "startupTime": 30,
+          "targetUtilization": 0.7
+        },
+        "concurrency": 8,
+        "count": 8,
+        "workTime": 0.06
+      },
+      "x": 400,
+      "y": 360
+    },
+    {
+      "id": "cache2",
+      "kind": "cache",
+      "name": "캐시 2",
+      "product": "elasticache",
+      "settings": {
+        "hitRate": 0.7,
+        "limit": 20000,
+        "workTime": 0.002
+      },
+      "x": 600,
+      "y": 360
+    },
+    {
+      "id": "db2",
+      "kind": "db",
+      "name": "DB 2",
+      "product": "rdsSmall",
+      "settings": {
+        "concurrency": 8,
+        "workTime": 0.02
+      },
+      "x": 800,
+      "y": 360
+    },
+    {
+      "id": "pay2",
+      "kind": "externalApi",
+      "name": "결제 API 2",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 1000,
+      "y": 360
+    },
+    {
+      "id": "queue2",
+      "kind": "queue",
+      "name": "큐 2",
+      "product": "sqs",
+      "settings": {
+        "maxWait": 60
+      },
+      "x": 400,
+      "y": 540
+    },
+    {
+      "id": "worker2",
+      "kind": "compute",
+      "name": "작업 처리 2",
+      "product": "lambda",
+      "settings": {
+        "autoscale": null,
+        "concurrency": 1,
+        "count": 1000,
+        "workTime": 0.2
+      },
+      "x": 600,
+      "y": 540
+    },
+    {
+      "id": "ai2",
+      "kind": "externalApi",
+      "name": "외부 AI API 2",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 800,
+      "y": 540
+    },
+    {
+      "id": "api3",
+      "kind": "compute",
+      "name": "API 서버 3",
+      "product": "eks",
+      "settings": {
+        "autoscale": {
+          "enabled": false,
+          "interval": 15,
+          "max": 30,
+          "min": 2,
+          "startupTime": 30,
+          "targetUtilization": 0.7
+        },
+        "concurrency": 8,
+        "count": 8,
+        "workTime": 0.06
+      },
+      "x": 400,
+      "y": 720
+    },
+    {
+      "id": "cache3",
+      "kind": "cache",
+      "name": "캐시 3",
+      "product": "elasticache",
+      "settings": {
+        "hitRate": 0.7,
+        "limit": 20000,
+        "workTime": 0.002
+      },
+      "x": 600,
+      "y": 720
+    },
+    {
+      "id": "db3",
+      "kind": "db",
+      "name": "DB 3",
+      "product": "rdsSmall",
+      "settings": {
+        "concurrency": 8,
+        "workTime": 0.02
+      },
+      "x": 800,
+      "y": 720
+    },
+    {
+      "id": "pay3",
+      "kind": "externalApi",
+      "name": "결제 API 3",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 1000,
+      "y": 720
+    },
+    {
+      "id": "queue3",
+      "kind": "queue",
+      "name": "큐 3",
+      "product": "sqs",
+      "settings": {
+        "maxWait": 60
+      },
+      "x": 400,
+      "y": 900
+    },
+    {
+      "id": "worker3",
+      "kind": "compute",
+      "name": "작업 처리 3",
+      "product": "lambda",
+      "settings": {
+        "autoscale": null,
+        "concurrency": 1,
+        "count": 1000,
+        "workTime": 0.2
+      },
+      "x": 600,
+      "y": 900
+    },
+    {
+      "id": "ai3",
+      "kind": "externalApi",
+      "name": "외부 AI API 3",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 800,
+      "y": 900
+    },
+    {
+      "id": "api4",
+      "kind": "compute",
+      "name": "API 서버 4",
+      "product": "eks",
+      "settings": {
+        "autoscale": {
+          "enabled": false,
+          "interval": 15,
+          "max": 30,
+          "min": 2,
+          "startupTime": 30,
+          "targetUtilization": 0.7
+        },
+        "concurrency": 8,
+        "count": 8,
+        "workTime": 0.06
+      },
+      "x": 400,
+      "y": 1080
+    },
+    {
+      "id": "cache4",
+      "kind": "cache",
+      "name": "캐시 4",
+      "product": "elasticache",
+      "settings": {
+        "hitRate": 0.7,
+        "limit": 20000,
+        "workTime": 0.002
+      },
+      "x": 600,
+      "y": 1080
+    },
+    {
+      "id": "db4",
+      "kind": "db",
+      "name": "DB 4",
+      "product": "rdsSmall",
+      "settings": {
+        "concurrency": 8,
+        "workTime": 0.02
+      },
+      "x": 800,
+      "y": 1080
+    },
+    {
+      "id": "pay4",
+      "kind": "externalApi",
+      "name": "결제 API 4",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 1000,
+      "y": 1080
+    },
+    {
+      "id": "queue4",
+      "kind": "queue",
+      "name": "큐 4",
+      "product": "sqs",
+      "settings": {
+        "maxWait": 60
+      },
+      "x": 400,
+      "y": 1260
+    },
+    {
+      "id": "worker4",
+      "kind": "compute",
+      "name": "작업 처리 4",
+      "product": "lambda",
+      "settings": {
+        "autoscale": null,
+        "concurrency": 1,
+        "count": 1000,
+        "workTime": 0.2
+      },
+      "x": 600,
+      "y": 1260
+    },
+    {
+      "id": "ai4",
+      "kind": "externalApi",
+      "name": "외부 AI API 4",
+      "product": "externalAi",
+      "settings": {
+        "limitPerMinute": 1800,
+        "workTime": 2
+      },
+      "x": 800,
+      "y": 1260
+    }
+  ],
+  "connections": [
+    {
+      "from": "user",
+      "id": "c-user",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "alb"
+    },
+    {
+      "from": "alb",
+      "id": "lb-1",
+      "retries": 0,
+      "share": 0.25,
+      "timeout": 3,
+      "to": "api1"
+    },
+    {
+      "from": "api1",
+      "id": "c-cache-1",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "cache1"
+    },
+    {
+      "from": "cache1",
+      "id": "c-db-1",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "db1"
+    },
+    {
+      "from": "api1",
+      "id": "c-pay-1",
+      "retries": 0,
+      "share": 0.01,
+      "timeout": 3,
+      "to": "pay1"
+    },
+    {
+      "from": "api1",
+      "id": "c-queue-1",
+      "retries": 0,
+      "share": 0.02,
+      "timeout": 3,
+      "to": "queue1"
+    },
+    {
+      "from": "queue1",
+      "id": "c-worker-1",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "worker1"
+    },
+    {
+      "from": "worker1",
+      "id": "c-ai-1",
+      "retries": 0,
+      "share": 1,
+      "timeout": 30,
+      "to": "ai1"
+    },
+    {
+      "from": "alb",
+      "id": "lb-2",
+      "retries": 0,
+      "share": 0.25,
+      "timeout": 3,
+      "to": "api2"
+    },
+    {
+      "from": "api2",
+      "id": "c-cache-2",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "cache2"
+    },
+    {
+      "from": "cache2",
+      "id": "c-db-2",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "db2"
+    },
+    {
+      "from": "api2",
+      "id": "c-pay-2",
+      "retries": 0,
+      "share": 0.01,
+      "timeout": 3,
+      "to": "pay2"
+    },
+    {
+      "from": "api2",
+      "id": "c-queue-2",
+      "retries": 0,
+      "share": 0.02,
+      "timeout": 3,
+      "to": "queue2"
+    },
+    {
+      "from": "queue2",
+      "id": "c-worker-2",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "worker2"
+    },
+    {
+      "from": "worker2",
+      "id": "c-ai-2",
+      "retries": 0,
+      "share": 1,
+      "timeout": 30,
+      "to": "ai2"
+    },
+    {
+      "from": "alb",
+      "id": "lb-3",
+      "retries": 0,
+      "share": 0.25,
+      "timeout": 3,
+      "to": "api3"
+    },
+    {
+      "from": "api3",
+      "id": "c-cache-3",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "cache3"
+    },
+    {
+      "from": "cache3",
+      "id": "c-db-3",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "db3"
+    },
+    {
+      "from": "api3",
+      "id": "c-pay-3",
+      "retries": 0,
+      "share": 0.01,
+      "timeout": 3,
+      "to": "pay3"
+    },
+    {
+      "from": "api3",
+      "id": "c-queue-3",
+      "retries": 0,
+      "share": 0.02,
+      "timeout": 3,
+      "to": "queue3"
+    },
+    {
+      "from": "queue3",
+      "id": "c-worker-3",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "worker3"
+    },
+    {
+      "from": "worker3",
+      "id": "c-ai-3",
+      "retries": 0,
+      "share": 1,
+      "timeout": 30,
+      "to": "ai3"
+    },
+    {
+      "from": "alb",
+      "id": "lb-4",
+      "retries": 0,
+      "share": 0.25,
+      "timeout": 3,
+      "to": "api4"
+    },
+    {
+      "from": "api4",
+      "id": "c-cache-4",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "cache4"
+    },
+    {
+      "from": "cache4",
+      "id": "c-db-4",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "db4"
+    },
+    {
+      "from": "api4",
+      "id": "c-pay-4",
+      "retries": 0,
+      "share": 0.01,
+      "timeout": 3,
+      "to": "pay4"
+    },
+    {
+      "from": "api4",
+      "id": "c-queue-4",
+      "retries": 0,
+      "share": 0.02,
+      "timeout": 3,
+      "to": "queue4"
+    },
+    {
+      "from": "queue4",
+      "id": "c-worker-4",
+      "retries": 0,
+      "share": 1,
+      "timeout": 3,
+      "to": "worker4"
+    },
+    {
+      "from": "worker4",
+      "id": "c-ai-4",
+      "retries": 0,
+      "share": 1,
+      "timeout": 30,
+      "to": "ai4"
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from './architecture'
 import { parseArchitecture, serializeArchitecture, type ParseFailureCode } from './format'
+import { BASELINE_ARCHITECTURE } from './baseline'
+import { BLANK_ARCHITECTURE, EXAMPLES } from './examples'
 import { createElement } from './products'
 
 // 종류 일곱 개가 다 들어간 아키텍처. 기본값에서 바꾼 연결도 하나 둔다
@@ -152,6 +154,37 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 이름과 실패의 종
     expect(failureCodeOf(withChange((saved) => (saved.version = -1)))).toBe('otherVersion')
   })
 })
+
+describe('SPEC-004 저장과 예시 — 저장 형식의 필드 순서', () => {
+  const architectures: ReadonlyArray<readonly [string, Architecture]> = [
+    ...EXAMPLES.map((example) => [example.name, example.architecture] as const),
+    ['기준 예시', BASELINE_ARCHITECTURE],
+    ['빈 캔버스', BLANK_ARCHITECTURE],
+    ['종류 일곱 개', ARCHITECTURE],
+  ]
+
+  it.each(architectures)('%s 를 쓴 글자와, 그것을 읽어 다시 쓴 글자가 같다(지금 열린 줄의 비교가 한 번에 된다)', (_, architecture) => {
+    const text = serializeArchitecture(architecture, NAME)
+    const read = parseArchitecture(text)
+    if (!read.ok) throw new Error('읽지 못했다')
+    expect(serializeArchitecture(read.architecture, NAME)).toBe(text)
+  })
+
+  it('필드를 다른 순서로 쓴 파일(예전에 내보낸 파일·사람이 고친 파일)도 같은 값으로 읽고, 다시 쓰면 같은 글자다', () => {
+    const text = serializeArchitecture(ARCHITECTURE, NAME)
+    const reversed = JSON.stringify(JSON.parse(text, (_, value: unknown) => reversedKeys(value)))
+    expect(reversed).not.toBe(text)
+    const read = parseArchitecture(reversed)
+    expect(read).toEqual({ ok: true, name: NAME, architecture: ARCHITECTURE })
+    if (read.ok) expect(serializeArchitecture(read.architecture, NAME)).toBe(text)
+  })
+})
+
+// 객체면 필드 순서를 뒤집은 새 객체(맨 위의 판 번호·이름도 뒤로 간다)
+function reversedKeys(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).reverse())
+}
 
 function failureCodeOf(text: string): ParseFailureCode | 'ok' {
   const result = parseArchitecture(text)

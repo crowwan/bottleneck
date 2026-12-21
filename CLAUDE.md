@@ -45,7 +45,7 @@
   - #63: 되돌리기·다시 하기. 놓기 줄의 단추 둘(`canUndo`·`canRedo`)과 App 의 document 키 처리기의 ⌘Z·⇧⌘Z·Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y(`src/controls/historyKeys.ts` — 키 판정 `historyKeyOf`, 포인터를 누른 손동작 중인지 `watchPointerHeld`). 글자 칸·숫자 칸이면 칸의 것(`typingTarget.ts` 의 `isTextField`, 고르는 칸은 앱이 받음), 손동작 중·되돌릴 것이 없으면 받지 않음(`preventDefault` 는 처리할 때만), 좁은 화면은 없음. 묶음은 그 손동작의 것: `edit`(한 단계)·`undo`·`redo` 는 열린 묶음을 먼저 닫고, 끄는 동안은 `editInBatch`(`moves.ts`·`panelActions.slide`). 트래픽도 패널과 같은 길(숫자 칸 `edit`, 슬라이더 `slide`·`settle`, 끌어 넣은 값은 10 단위 `traffic.ts` 의 `draggedTraffic`). 고른 것이 아키텍처에서 없어지면 App 이 그릴 때 푼다(되살아난 것은 고르지 않음). 사라진 요소의 모양은 `blockStore.get` 이 `null` → `ElementNode` 가 아무것도 그리지 않음(지우기·되돌리기 모두, 길마다 순서를 맞추지 않는다). 슬라이더를 밖에서 놓아도 chromium 은 pointerup 을 슬라이더에 보내 묶음이 닫힌다(`e2e/undo.spec.ts`)
   - #64: 마무리 확인. 전체 흐름(`e2e/flow.spec.ts` — 설정으로 큐에 쌓고, 멈춘 채 큐를 지우고 새로 놓아 물려받지 않는지, 지운 뒤 남은 블록의 보이는 글자, 붙는 자리·＋ 로 다시 잇고 설정을 바꾸는 동안 지난 시간이 오르고 새 요소로 점·게이지)과 키보드(`e2e/keyboard.spec.ts` — 놓기→고르기→옮기기→＋ 잇기→설정→지우기→되돌리기, 놓기 줄·요소/연결 패널·＋ 의 이름과 포커스 링을 찍은 그림의 링 색으로). 고친 것: 이을 수 없는 이유(`ConnectingOverlay`, `placeTip` 을 캔버스 크기로)와 ＋ 의 종류 판(`src/canvas/pickerFlip.ts`, 펼칠 때 한 번 재서 `data-flip-x`·`data-flip-y`)이 캔버스 끝에서 넘치는 축만 뒤집힘, 지운 요소에 떠 있던 뜬 정보가 되살아날 때 다시 뜨지 않게(`TipLayer` 가 대상의 값이 없으면 놓음 — #62·#63 캡처의 "옛 숫자"는 반투명하게 나타나던 이 뜬 정보로 보임), 좁은 화면의 빈 캔버스 문장, 길이 토큰 읽기를 `src/styles/lengthOf.ts` 하나로. 요소 30개에서 끄는 동안 프레임 16.7ms(메인 스레드 4.3~5.2ms, 스펙 기술 메모). 새 요소가 화면 밖에 놓이는 정도는 스펙 열린 질문에(규칙은 그대로)
   - #73: 놓기·＋ 의 비키기는 겹침 기준(`src/edit/footprint.ts` 의 `overlaps` — 블록 116×96 + 이름표 24 + 둘레 틈 20, 왼쪽 위끼리 가로 156·세로 160 미만이면 겹침, 옮기기는 막지 않음). 블록 크기 값은 `tokens.test.ts` 가 `--block-w`·`--block-h` 와 묶는다. 위 줄 요약은 나가는 연결이 없는 발생원을 평균에서 뺀다
-- 진행 중인 스펙: SPEC-004 저장과 예시 (`docs/specs/SPEC-004-save-examples.md`, 승인 2026-12-21, 상위 이슈 #83, 하위 #84~#92). v0.1 의 마지막 스펙. 시안(`docs/sian/save-v1.html`, https://claude.ai/artifact/5d7ynCMFL9GQoDxuFRg3Np)에서 이름 메뉴·처음 방문에는 예시가 바로·브라우저에 하나를 저절로·다른 것을 열면 방금 것 하나를 남기기로 고름
+- 끝난 스펙: SPEC-004 저장과 예시 (`docs/specs/SPEC-004-save-examples.md`, done 2026-12-21, 상위 이슈 #83, 하위 #84~#92). v0.1 의 마지막 스펙. 수동 QA(AC-36 브라우저별 내려받기·다시 불러오기, AC-40 사생활 보호 창, AC-42 요소 30개에서 메뉴·저장 중의 프레임, Safari/Firefox 의 pagehide·말줄임, VoiceOver 로 알림·메뉴 줄, 폰 터치·파일 고르기)는 `docs/qa-checklist.md`(요소 30개 파일은 `docs/qa/thirty-elements.json`). 시안(`docs/sian/save-v1.html`, https://claude.ai/artifact/5d7ynCMFL9GQoDxuFRg3Np)에서 이름 메뉴·처음 방문에는 예시가 바로·브라우저에 하나를 저절로·다른 것을 열면 방금 것 하나를 남기기로 고름
   - 순서: #84 부품(design.md·카탈로그) · #85 저장 형식의 이름과 예시 셋(`src/sim`) → #86 문서·다른 것 열기 규칙·브라우저 저장소(순수 모듈) · #87 알림 한 줄 → #88 저절로 저장과 다시 열기 → #89 이름 메뉴와 예시 열기 → #90 방금 것 · #91 파일로 내보내기·불러오기 → #92 마무리
   - #84: 저장과 예시 부품(모양만, 카탈로그): 이름 단추·이름 메뉴(이름 칸은 설정 패널 FieldInput, 저장 상태 saved|failing, 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow — 받는 쪽이 조립, 줄은 button·지금 열린 줄 aria-current)·예시 작은 그림(`src/doc`, 자리 계산 thumbnail.ts), 알림 한 줄(`src/notice`, 알림 영역은 늘 있고 닫기는 영역 밖, 전체 보기 단추 줄 위). 토큰 --color-notice·--color-on-notice·--doc-menu-w·--doc-thumb-w. 메뉴의 자리(화면 끝에서 비키기)는 #89
   - #85: 저장 형식에 이름 name(판 1 그대로, 없거나 빈칸이면 null), 읽기 실패 코드 notJson·wrongShape·newerVersion·otherVersion(글자는 화면이). 예시 셋 `src/sim/examples.ts`(apiDb 200·cachedApi 500·asyncQueue 500, 숫자는 examples-run.test.ts 로 고정)와 빈 캔버스 BLANK_NAME·BLANK_ARCHITECTURE
@@ -53,6 +53,9 @@
   - #87: 알림 한 줄(`src/notice/noticeStore.ts` — 하나만, `show` 4초·`showUntilClosed` 닫기나 다음 알림까지, 같은 글자가 이어지면 그대로 두고 4초만 다시. 타이머는 넣어 받고 테스트는 `src/test/frames.ts` 의 `manualTimer`). App 이 저장소를 LiveView 바깥에서 갖고(`notices` 받는 자리) LiveView 에 넘긴다. 층은 캔버스 안(`Canvas` 의 children)에만, 문제 목록 화면에는 없다
   - #88: 저절로 저장과 다시 열기. 화면의 문서 쪽은 작업 공간 저장소(`src/workspace/workspaceStore.ts` — 작업 공간·저장 상태 saved|failing, changeArchitecture·flush·saveNow) 하나에 모으고, App 이 `src/doc/useWorkspace.ts` 로 처음 한 번 만든다(저장소 읽기, 읽지 못한 값은 알림 + 바로 덮어쓰기, visibilitychange·pagehide 에 바로 저장, 저장 실패 알림은 실패가 시작될 때만). LiveView 는 편집 상태 저장소를 구독해 지금 아키텍처를 넘긴다. 위 줄 이름은 지금 문서의 이름(글자, 단추는 #89). 뒤 이슈(#89 이름·예시, #90 방금 것, #91 파일)는 이 저장소에 open·rename·restore 를 더하고, 다른 것을 열 때 App 의 `opened`(연 문서)를 바꾸며 LiveView 에 key 를 준다. 타이머 타입은 `src/timer.ts` 하나. 테스트는 App 에 메모리 저장소(`src/test/storage.ts`)를 넣어 실제 localStorage 에 쓰지 않는다. 끄는 동안의 저장은 놓은 뒤 한 번(잰 것은 스펙 열린 질문)
   - #89: 이름 메뉴와 예시 열기. 위 줄의 이름 단추와 메뉴는 `src/doc/NameMenu.tsx`(펼침·첫 줄 포커스·Esc 는 메뉴만 닫고 단추로·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 는 메뉴의 것, 자리는 `menuPlace.ts`), 예시 묶음은 `src/doc/ExampleRows.tsx`(좁은 화면은 빈 캔버스 없음). 작업 공간 저장소에 `open`(→ 방금 것 칸에 넣었는가)·`rename`. App 이 연 문서·연 횟수·멈춤·빠르기·메뉴 열림을 갖고, 열 때 `LiveView` 에 연 횟수 key 를 줘 다시 세운다(계산 0·고른 것·기록·슬라이더 끝·뜬 정보). 지금 열린 줄은 상태를 두지 않고 `isOpenUntouched`(고친 것이 아니고 저장 형식 글자가 같다, 새로 고친 뒤에도). 이름 칸은 `nameFromField`(앞뒤 빈칸 다듬기, 비면 앞 이름). 줄을 고른 뒤 포커스는 이름 단추. 넓은 화면의 위 줄은 한 줄(`data-wide`, 이름 단추 칸이 먼저 줄어듦), 화면 틀의 열은 `minmax(0, 1fr)`. 알림은 "〈이름〉 열림"만(뒷말은 #90). 탭 순서의 처음이 이름 단추가 됐다
+  - #90: 방금 것 남기기와 되살리기. 작업 공간 저장소에 `restore`(→ 방금 것 칸에 넣었는가, 없으면 null). 이름 메뉴의 방금 것 줄은 `src/doc/KeptRows.tsx`(방금 것이 있을 때만 메뉴의 첫 줄이라 메뉴를 열면 포커스가 감, 좁은 화면에도, 긴 이름은 한 줄 말줄임). App 의 여는 길은 `openWith(change)` 하나(메뉴 닫기·포커스는 이름 단추·`opened`·연 횟수·알림), `openDocument(next)`·`restoreKept()` 가 부른다. 알림은 방금 것 칸에 넣었으면 "〈이름〉 열림 · 방금 것은 메뉴에 남았습니다"(되살려 자리를 바꿀 때도). E2E 는 `e2e/kept.spec.ts`
+  - #91: 파일로 내보내기와 불러오기. 메뉴의 "파일" 묶음은 `src/doc/FileRows.tsx`(FileRows — 내보내기는 누를 때의 지금 문서를 저장 형식으로, 내려받기는 download prop 기본값 downloadText). 숨긴 파일 입력 FileInput 은 메뉴 밖(위 줄)에 두고 줄이 click, 고른 직후 값을 비움, 되면 App 의 openDocument. 파일 이름 exportFileName(`src/workspace/fileName.ts`), 열지 못한 알림 문장 fileFailureText(otherVersion·읽기 실패는 "bottleneck 파일이 아닙니다"). 열지 못한 알림을 닫으면 포커스는 이름 단추(NoticeLayer onClosed). 내보내기는 알림 없음. 메뉴 닫기는 App 의 closeMenu 하나. E2E 는 `e2e/file.spec.ts`
+  - #92: 마무리 확인. 전체 흐름(`e2e/save-flow.spec.ts` — 처음 방문 → 놓기 → 새로 고침 → "API 서버 + DB" → 방금 것 되살리기 → 내보내기 → 빈 캔버스 → 불러오기, 다시 내보내면 같은 글자). SPEC-004 E2E 의 도우미(캔버스·이름 단추·메뉴 줄·알림·내보내기·불러오기)는 `e2e/docPage.ts` 하나로. 저장 형식은 요소·연결 안 필드를 이름 순서로 써서(`serializeArchitecture`, 읽기는 순서를 보지 않음) 같은 값이면 같은 글자 — `isOpenUntouched` 가 한 번 쓴 글자로 견준다. 열지 못한 파일 알림의 검사 문장은 알림 말투·id 없이(`fileFailureText` 의 문제 코드별 짧은 문장, "아키텍처에 문제가 있습니다(연결이 순환을 이룹니다)". 문제 목록 화면의 `problemText` 는 그대로). 요소 30개에서 끄는 동안·메뉴를 여닫는 동안 프레임 16.7ms, 저장은 놓은 뒤 한 번·`setItem` 0.1ms 아래(스펙 기술 메모). 수동 QA 용 요소 30개 파일 `docs/qa/thirty-elements.json`(`architectures.test.ts` 가 `thirtyElements` 와 같은지 본다)
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -72,7 +75,7 @@
   - `src/sim/`·`src/edit/`·`src/workspace/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`)
 
 ## 실행
 
@@ -184,6 +187,10 @@ src/
     DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 감싸는 칸의 폭에서 말줄임, 누르는 곳은 위아래 44)
     NameMenu      앱의 이름 단추 + 이름 메뉴(펼침·첫 줄 포커스·Esc·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 막기·이름 칸 초안). 줄은 받는다. menuPlace.ts: 메뉴가 화면 오른쪽 끝을 넘을 때 옮길 거리, 순수 함수
     ExampleRows   메뉴의 "예시" 묶음(예시 셋 + 빈 캔버스, 지금 열린 줄 표시). 열린 동안만 지금 문서를 구독
+    KeptRows      메뉴의 방금 것 줄(방금 것이 있을 때만, 메뉴의 첫 줄). 열린 동안만 작업 공간을 구독
+    FileRows      메뉴의 "파일" 묶음(내보내기·불러오기)과 메뉴 밖의 숨긴 파일 입력 FileInput(고른 파일을 읽어 열거나 열지 못한 알림)
+    download.ts   글자를 파일로 내려받기(Blob + a[download])
+    fileFailureText.ts  열지 못한 파일의 알림 문장(판·모양 실패, 검사에 걸린 첫 문제의 알림용 짧은 문장)
     DocMenu       이름 메뉴(이름 칸·저장 상태 한 줄·받은 줄)와 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow
     ArchitectureThumb  예시 작은 그림(장식). thumbnail.ts: 요소 자리를 같은 배율로 줄인 네모·선, 순수 함수
     useWorkspace.ts  화면의 문서 쪽: 작업 공간 저장소를 처음 한 번 만드는 훅(처음 문서 또는 저장소 읽기, 읽지 못한 값의 알림·덮어쓰기, 탭 가림·pagehide 에 바로 저장, 저장 실패 알림). 브라우저 저장소(browserStorage, 꺼내기가 던지면 null)·페이지 닫힘(PageHide)
@@ -204,12 +211,13 @@ src/
     workspace.ts  작업 공간 { current, kept }와 전이: changeCurrent(같은 값이면 그대로)·openDocument·restoreKept(방금 것 칸에 넣었는가)
     storage.ts    브라우저 저장소(KeyValueStorage) 읽고 쓰기: 키 bottleneck.current·bottleneck.kept, 값 { modified, file }. loadWorkspace(없거나 읽지 못하면 기준 예시, unreadable)·saveWorkspace(실패 값), 던지지 않음
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
-    workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·flush·saveNow, 실패가 시작될 때만 onSaveFailed. #90 이 restore 를 더한다
+    workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·restore(방금 것 되살리기, 없으면 null)·flush·saveNow, 실패가 시작될 때만 onSaveFailed
+    fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
   dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
-    format.ts        저장 형식(판 번호 1 JSON, 이름 name 포함) 내보내기·읽기. 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
+    format.ts        저장 형식(판 번호 1 JSON, 이름 name 포함) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
     examples.ts      예시 셋(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
@@ -221,7 +229,7 @@ src/
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
   test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts)
-e2e/              Playwright 테스트
-docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트, 아이디어
+e2e/              Playwright 테스트(docPage.ts: SPEC-004 E2E 가 같이 쓰는 도우미)
+docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트(qa/: 수동 QA 에 쓰는 파일), 아이디어
 dev/              작업 계획 문서
 ```
