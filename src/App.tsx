@@ -10,7 +10,7 @@ import { isSelected, type Selection } from './canvas/selection'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { sliderMax, sourcesOf } from './controls/traffic'
-import { newElementName, type EditCommand } from './edit/commands'
+import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
 import { createEditor, edit, endBatch, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
@@ -190,6 +190,18 @@ function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAc
       const created: Selection = { type: 'connection', id: result.created.connectionId }
       store.update(() => result.editor)
       setSelection(created)
+    },
+    connectableKinds(from) {
+      return connectableKinds(store.get().present, from)
+    },
+    addConnected(from, kind) {
+      // 요소와 연결이 한 단계로 생기고(addConnected 명령), 새 요소를 고른다
+      const result = edit(store.get(), { type: 'addConnected', from, kind })
+      if (!result.ok || result.created.elementId === null) return null
+      const created = result.created.elementId
+      store.update(() => result.editor)
+      setSelection({ type: 'element', id: created })
+      return created
     },
   }
 }

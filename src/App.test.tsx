@@ -1050,3 +1050,198 @@ describe('SPEC-003 놓고 잇기 — 설정 패널: 요소', () => {
   })
 })
 
+
+describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
+  // 발생원 "사용자" 하나만 있는 아키텍처. 오른쪽 자리가 비어 있다
+  const ONLY_USER: Architecture = { elements: [BASE_ELEMENTS[0]], connections: [] }
+
+  function plusButton(): HTMLElement {
+    return within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: '이어 놓기' })
+  }
+
+  function queryPlusButton(): HTMLElement | null {
+    return within(screen.getByRole('region', { name: '캔버스' })).queryByRole('button', { name: '이어 놓기' })
+  }
+
+  function picker(): HTMLElement {
+    return screen.getByRole('group', { name: '이어 놓을 종류' })
+  }
+
+  function pickerKinds(): string[] {
+    return within(picker())
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '')
+  }
+
+  it('AC-13 고른 블록에만 ＋ 단추가 있다', () => {
+    renderApp()
+    expect(queryPlusButton()).not.toBeInTheDocument()
+
+    fireEvent.click(block('API 서버'))
+
+    expect(plusButton()).toBeInTheDocument()
+    expect(within(block('API 서버').closest<HTMLElement>('.react-flow__node') ?? document.body).getByRole('button', { name: '이어 놓기' })).toBe(
+      plusButton(),
+    )
+  })
+
+  it('AC-13 ＋를 누르면 그 요소 뒤에 이을 수 있는 종류만 담은 판이 뜬다(캐시 → DB 하나, 사용자 → 로드 밸런서·컴퓨트)', () => {
+    renderApp()
+
+    fireEvent.click(block('캐시'))
+    fireEvent.click(plusButton())
+    expect(plusButton()).toHaveAttribute('aria-expanded', 'true')
+    expect(pickerKinds()).toEqual(['DB'])
+
+    fireEvent.click(block('사용자'))
+    fireEvent.click(plusButton())
+    expect(pickerKinds()).toEqual(['로드 밸런서', '컴퓨트'])
+  })
+
+  it('AC-13 종류를 고르면 오른쪽 한 칸(200px)에 새 요소가 연결과 함께 생기고, 새 요소가 고른 상태가 된다', () => {
+    renderApp({ architecture: ONLY_USER })
+    fireEvent.click(block('사용자'))
+    fireEvent.click(plusButton())
+
+    fireEvent.click(within(picker()).getByRole('button', { name: '로드 밸런서' }))
+
+    expect(placed('ALB')).toEqual({ x: 200, y: 0 })
+    expect(connection('호출: 사용자에서 ALB까지')).toBeInTheDocument()
+    expect(selectedNames()).toEqual([expect.stringMatching(/^ALB, .*, 고름$/)])
+    expect(screen.queryByRole('group', { name: '이어 놓을 종류' })).not.toBeInTheDocument()
+  })
+
+  it('AC-13 ＋를 이어 누르면 왼쪽에서 오른쪽으로 한 줄이 만들어진다', () => {
+    renderApp({ architecture: ONLY_USER })
+    fireEvent.click(block('사용자'))
+
+    fireEvent.click(plusButton())
+    fireEvent.click(within(picker()).getByRole('button', { name: '로드 밸런서' }))
+    fireEvent.click(plusButton())
+    fireEvent.click(within(picker()).getByRole('button', { name: '컴퓨트' }))
+
+    expect(placed('EKS')).toEqual({ x: 400, y: 0 })
+    expect(connection('호출: ALB에서 EKS까지')).toBeInTheDocument()
+    expect(selectedNames()).toEqual([expect.stringMatching(/^EKS, .*, 고름$/)])
+  })
+
+  it('AC-13 오른쪽 자리가 차 있으면 아래 줄(180px)로 내려간다(API 서버 → 캐시·작업 처리 자리를 지나 (600, 360))', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    fireEvent.click(plusButton())
+
+    fireEvent.click(within(picker()).getByRole('button', { name: '컴퓨트' }))
+
+    expect(placed('EKS')).toEqual({ x: 600, y: 360 })
+    expect(connection('호출: API 서버에서 EKS까지')).toBeInTheDocument()
+  })
+
+  it('AC-14 뒤에 이을 종류가 없는 DB·외부 API 를 고르면 ＋ 가 없다(캐시에는 있다)', () => {
+    renderApp()
+    fireEvent.click(block('캐시'))
+    expect(plusButton()).toBeInTheDocument()
+
+    fireEvent.click(block('DB'))
+    expect(queryPlusButton()).not.toBeInTheDocument()
+
+    fireEvent.click(block('외부 AI API'))
+    expect(queryPlusButton()).not.toBeInTheDocument()
+  })
+
+  it('판을 열면 첫 종류에 포커스가 가고, 판 안은 화살표로 옮겨 다닌다(Enter 는 단추 그대로, e2e/plus.spec.ts)', () => {
+    renderApp({ architecture: ONLY_USER })
+    fireEvent.click(block('사용자'))
+    fireEvent.click(plusButton())
+    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '로드 밸런서' }))
+
+    press('ArrowRight')
+    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '컴퓨트' }))
+    press('ArrowRight')
+    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '컴퓨트' }))
+    press('ArrowLeft')
+    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '로드 밸런서' }))
+
+    // 화살표는 판 안에서 끝난다: 고른 블록이 옮겨지지 않는다
+    expect(placed('사용자')).toEqual({ x: 0, y: 0 })
+  })
+
+  it('판에서 키보드(Enter)로 고르면 포커스가 새 요소의 블록으로 간다. 포인터로 고르면 옮기지 않는다', () => {
+    renderApp({ architecture: ONLY_USER })
+    fireEvent.click(block('사용자'))
+    fireEvent.click(plusButton())
+    const balancer = within(picker()).getByRole('button', { name: '로드 밸런서' })
+
+    // 단추의 Enter 는 브라우저가 click 으로 바꾼다
+    fireEvent.keyDown(balancer, { key: 'Enter' })
+    fireEvent.click(balancer)
+    expect(document.activeElement).toBe(block('ALB'))
+
+    fireEvent.click(plusButton())
+    const compute = within(picker()).getByRole('button', { name: '컴퓨트' })
+    fireEvent.pointerDown(compute)
+    fireEvent.click(compute)
+    expect(document.activeElement).not.toBe(block('EKS'))
+  })
+
+  it('판의 Esc 는 판만 닫고 고른 것은 그대로이며, 포커스가 ＋로 돌아온다', () => {
+    renderApp()
+    fireEvent.click(block('캐시'))
+    fireEvent.click(plusButton())
+
+    press('Escape')
+
+    expect(screen.queryByRole('group', { name: '이어 놓을 종류' })).not.toBeInTheDocument()
+    expect(plusButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(plusButton())
+    expect(selectedNames()).toEqual([expect.stringMatching(/^캐시, .*, 고름$/)])
+  })
+
+  it('판 밖을 누르면 판이 닫힌다', () => {
+    renderApp()
+    fireEvent.click(block('캐시'))
+    fireEvent.click(plusButton())
+
+    fireEvent.pointerDown(block('캐시'))
+
+    expect(screen.queryByRole('group', { name: '이어 놓을 종류' })).not.toBeInTheDocument()
+  })
+
+  it('＋ 에서 Enter·화살표 키는 ＋ 의 것이다: 블록을 다시 고르거나 옮기지 않는다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    plusButton().focus()
+
+    press('ArrowRight')
+    // Enter 를 막지 않아야(preventDefault 없음) 브라우저가 단추를 누른다
+    const notPrevented = fireEvent.keyDown(plusButton(), { key: 'Enter' })
+
+    expect(placed('API 서버')).toEqual({ x: 400, y: 0 })
+    expect(notPrevented).toBe(true)
+  })
+
+  it('＋ 와 판 위에서는 올리면 뜨는 정보가 뜨지 않는다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+    fireEvent.pointerLeave(block('API 서버'))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.pointerEnter(plusButton(), { pointerType: 'mouse', clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(plusButton(), { pointerType: 'mouse', clientX: 11, clientY: 10 })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.click(plusButton())
+    const kind = within(picker()).getByRole('button', { name: '캐시' })
+    fireEvent.pointerMove(kind, { pointerType: 'mouse', clientX: 30, clientY: 40 })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(within(picker()).getAllByRole('button')).not.toHaveLength(0)
+  })
+
+  it('＋ 에 포커스가 가도 올리면 뜨는 정보가 뜨지 않는다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+
+    fireEvent.focus(plusButton())
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+})

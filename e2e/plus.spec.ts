@@ -1,0 +1,228 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+// SPEC-003 "놓으면서 잇는 ＋" 가운데 실제 배치·포커스가 있어야 확인되는 것: ＋ 의 자리(오른쪽 아래 모서리)와 붙는 자리가
+// 겹치지 않는지, 누르면 판이 뜨고 잇기가 시작되지 않는지, 확대를 따라가는지, 탭 순서(블록 → ＋), 판의 키보드, 잇는 중 숨김.
+// 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·expect.poll 류만 쓴다
+
+const ELEMENT_COUNT = 8
+const BLOCK_W = 116 // --block-w
+const PLUS_SIZE = 24 // --plus-size
+const RING_OFFSET = 3 // --select-ring-offset
+const COLUMN = 200 // ＋ 로 놓는 오른쪽 한 칸
+const ROW = 180 // 차 있으면 내려가는 한 줄
+
+type Box = { x: number; y: number; width: number; height: number }
+type Point = { x: number; y: number }
+
+function canvasOf(page: Page): Locator {
+  return page.getByRole('region', { name: '캔버스' })
+}
+
+function blockNamed(page: Page, name: string): Locator {
+  return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
+}
+
+function connectionNamed(page: Page, name: string): Locator {
+  return canvasOf(page).getByRole('img', { name: new RegExp(`^${name}`) })
+}
+
+function plusOf(page: Page): Locator {
+  return canvasOf(page).getByRole('button', { name: '이어 놓기' })
+}
+
+function pickerOf(page: Page): Locator {
+  return page.getByRole('group', { name: '이어 놓을 종류' })
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('화면에 그려지지 않았다')
+  return box
+}
+
+function centerOf(box: Box): Point {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+function xy(point: Point): [number, number] {
+  return [point.x, point.y]
+}
+
+async function zoomOf(page: Page): Promise<number> {
+  return (await boxOf(blockNamed(page, '사용자'))).width / BLOCK_W
+}
+
+// 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
+async function settled(page: Page): Promise<void> {
+  await expect(canvasOf(page).getByRole('group')).toHaveCount(ELEMENT_COUNT)
+  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  let previous = await boxOf(blockNamed(page, 'DB'))
+  await expect(async () => {
+    const now = await boxOf(blockNamed(page, 'DB'))
+    const same = now.x === previous.x && now.y === previous.y && now.width === previous.width
+    previous = now
+    expect(same).toBe(true)
+  }).toPass()
+}
+
+// 그 점에서 맨 위에 있는 것이 ＋ 판 상자(plus-menu) 안인가. 겹쳐 잘못 눌리는지는 브라우저가 고르는 맨 위의 것으로 본다
+async function plusMenuAt(page: Page, point: Point): Promise<boolean> {
+  return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.plus-menu') != null, point)
+}
+
+// 붙는 자리는 장식(aria-hidden)이라 역할이 없어 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+function connectPointsOf(page: Page, name: string): Locator {
+  return blockNamed(page, name).locator('xpath=..').getByTestId('connect-point')
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await settled(page)
+})
+
+test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
+  test('AC-13 고른 블록의 ＋ 는 오른쪽 아래 모서리(고른 링의 모서리)에 있고, 붙는 자리와 겹쳐 잘못 눌리지 않는다', async ({ page }) => {
+    await blockNamed(page, '캐시').click()
+    await expect(plusOf(page)).toBeVisible()
+    const zoom = await zoomOf(page)
+    const block = await boxOf(blockNamed(page, '캐시'))
+    const plus = centerOf(await boxOf(plusOf(page)))
+
+    expect(plus.x).toBeCloseTo(block.x + block.width + RING_OFFSET * zoom, 0)
+    expect(plus.y).toBeCloseTo(block.y + block.height + RING_OFFSET * zoom, 0)
+    expect(await plusMenuAt(page, plus)).toBe(true)
+    // 붙는 자리 네 곳의 가운데에서는 ＋ 가 잡히지 않는다
+    for (const point of await connectPointsOf(page, '캐시').all()) {
+      expect(await plusMenuAt(page, centerOf(await boxOf(point)))).toBe(false)
+    }
+  })
+
+  test('AC-13 ＋ 를 누르면 잇기가 시작되지 않고 이을 수 있는 종류만 담은 판이 뜬다(API 서버: DB 가 있고 발생원은 없다)', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click()
+
+    await plusOf(page).click()
+
+    await expect(pickerOf(page)).toBeVisible()
+    await expect(pickerOf(page).getByRole('button')).toHaveText(['로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API'])
+    await expect(canvasOf(page).getByTestId('connecting-line')).toHaveCount(0)
+    await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/, 고름$/)
+  })
+
+  test('AC-13 종류를 고르면 오른쪽 한 칸에 새 요소가 연결과 함께 생겨 고른 상태가 된다. 자리가 차 있으면 아래 줄로 내려간다. 캔버스는 밀리지 않는다', async ({
+    page,
+  }) => {
+    await blockNamed(page, '캐시').click()
+    const zoom = await zoomOf(page)
+    const cache = await boxOf(blockNamed(page, '캐시'))
+    await plusOf(page).click()
+
+    await pickerOf(page).getByRole('button', { name: 'DB' }).click()
+
+    // 새 DB 는 첫 제품 이름(RDS 작게). 오른쪽 한 칸(DB)·그 아래 줄(외부 AI API)이 차 있어 두 줄 아래(캐시 + (200, 360))
+    await expect(blockNamed(page, 'RDS 작게')).toHaveAccessibleName(/, 고름$/)
+    await expect(connectionNamed(page, '호출: 캐시에서 RDS 작게까지')).toHaveCount(1)
+    await expect(pickerOf(page)).toHaveCount(0)
+    await expect.poll(async () => (await boxOf(blockNamed(page, 'RDS 작게'))).x).toBeCloseTo(cache.x + COLUMN * zoom, 0)
+    const placed = await boxOf(blockNamed(page, 'RDS 작게'))
+    expect(placed.y).toBeCloseTo(cache.y + ROW * 2 * zoom, 0)
+    // 화면 밖에 놓여도 캔버스를 밀지 않는다: 앞 요소의 화면 자리가 그대로다
+    expect(await boxOf(blockNamed(page, '캐시'))).toEqual(cache)
+    // 이은 다음 걸음부터 새 연결로 양이 흐른다(점)
+    await expect.poll(() => connectionNamed(page, '호출: 캐시에서 RDS 작게까지').locator('.connection-dots circle').count()).toBeGreaterThan(0)
+  })
+
+  test('AC-14 DB·외부 API 를 고르면 ＋ 가 없다', async ({ page }) => {
+    await blockNamed(page, 'DB').click()
+    await expect(blockNamed(page, 'DB')).toHaveAccessibleName(/, 고름$/)
+    await expect(plusOf(page)).toHaveCount(0)
+
+    await blockNamed(page, '외부 AI API').click()
+    await expect(blockNamed(page, '외부 AI API')).toHaveAccessibleName(/, 고름$/)
+    await expect(plusOf(page)).toHaveCount(0)
+  })
+
+  test('키보드: 고른 블록에서 탭으로 ＋ 에 가고, Enter 로 판을 열어 화살표·Enter 로 고르면 포커스가 새 블록으로 간다', async ({ page }) => {
+    await blockNamed(page, '사용자').focus()
+    await page.keyboard.press('Enter')
+    await expect(blockNamed(page, '사용자')).toHaveAccessibleName(/, 고름$/)
+
+    await page.keyboard.press('Tab')
+    await expect(plusOf(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(pickerOf(page).getByRole('button', { name: '로드 밸런서' })).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(pickerOf(page).getByRole('button', { name: '컴퓨트' })).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
+    await expect(connectionNamed(page, '호출: 사용자에서 EKS까지')).toHaveCount(1)
+    await expect(blockNamed(page, 'EKS')).toBeFocused()
+    // 새 블록에서 다시 탭으로 ＋ 에 간다(이어 누르면 한 줄)
+    await page.keyboard.press('Tab')
+    await expect(plusOf(page)).toBeFocused()
+  })
+
+  test('판의 Esc 는 판만 닫고 고른 것은 그대로이며 포커스가 ＋ 로 돌아온다. 빈 곳을 누르면 판이 닫힌다', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click()
+    await plusOf(page).click()
+    await expect(pickerOf(page)).toBeVisible()
+
+    await page.keyboard.press('Escape')
+
+    await expect(pickerOf(page)).toHaveCount(0)
+    await expect(plusOf(page)).toBeFocused()
+    await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/, 고름$/)
+
+    await plusOf(page).click()
+    await expect(pickerOf(page)).toBeVisible()
+    const canvas = await boxOf(canvasOf(page))
+    await page.mouse.click(canvas.x + 24, canvas.y + 24)
+    await expect(pickerOf(page)).toHaveCount(0)
+  })
+
+  test('잇는 중에는 ＋ 가 숨고, 그만두면 다시 보인다', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click()
+    await expect(plusOf(page)).toBeVisible()
+    const right = await boxOf(connectPointsOf(page, 'API 서버').nth(1))
+    await page.mouse.move(...xy(centerOf(right)))
+    await page.mouse.down()
+    await page.mouse.move(right.x + 40, right.y + 40, { steps: 4 })
+
+    await expect(canvasOf(page).getByTestId('connecting-line')).toHaveCount(1)
+    await expect(plusOf(page)).toHaveCount(0)
+
+    // Esc 는 잇기만 그만두고 고른 것은 그대로라 ＋ 가 다시 보인다
+    await page.keyboard.press('Escape')
+    await expect(plusOf(page)).toBeVisible()
+    await page.mouse.up()
+  })
+
+  test('＋ 와 판은 캔버스 확대를 따라간다', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click()
+    const floor = await boxOf(canvasOf(page))
+    await page.mouse.move(floor.x + 40, floor.y + 40)
+    await page.mouse.wheel(0, -400)
+    await expect.poll(() => zoomOf(page)).toBeGreaterThan(1.1)
+
+    const zoom = await zoomOf(page)
+    expect((await boxOf(plusOf(page))).width).toBeCloseTo(PLUS_SIZE * zoom, 0)
+    await plusOf(page).click()
+    const kind = await boxOf(pickerOf(page).getByRole('button').first())
+    const block = await boxOf(blockNamed(page, 'API 서버'))
+    // 판은 블록 아래(＋ 아래)에 붙어 있다
+    expect(kind.y).toBeGreaterThan(block.y + block.height)
+  })
+
+  test('＋ 와 판 위에서는 올리면 뜨는 정보가 뜨지 않는다', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click()
+    await page.mouse.move(...xy(centerOf(await boxOf(blockNamed(page, 'API 서버')))))
+    await expect(page.getByRole('tooltip')).toHaveCount(1)
+
+    await page.mouse.move(...xy(centerOf(await boxOf(plusOf(page)))), { steps: 6 })
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+
+    await plusOf(page).click()
+    await page.mouse.move(...xy(centerOf(await boxOf(pickerOf(page).getByRole('button', { name: 'DB' })))), { steps: 6 })
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+  })
+})
