@@ -2343,7 +2343,7 @@ describe('SPEC-004 저장과 예시 — 예시 열기', () => {
     expect(menuRow('큐로 나눈 비동기 작업')).not.toHaveAttribute('aria-current')
     fireEvent.click(menuRow('큐로 나눈 비동기 작업'))
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
-    expect(noticeText()).toBe('큐로 나눈 비동기 작업 열림')
+    expect(noticeText()).toBe('큐로 나눈 비동기 작업 열림 · 방금 것은 메뉴에 남았습니다')
 
     act(() => saveTimer.advance(SAVE_DELAY_MS))
     expect(storage.items.has(KEPT_KEY)).toBe(true)
@@ -2408,6 +2408,160 @@ describe('SPEC-004 저장과 예시 — 예시 열기', () => {
     renderApp({ architecture: BROKEN })
     openFromMenu('API 서버 + DB')
     expect(blockNames()).toHaveLength(exampleById('apiDb').architecture.elements.length)
+  })
+})
+
+describe('SPEC-004 저장과 예시 — 방금 것', () => {
+  const KEPT_NOTE = ' · 방금 것은 메뉴에 남았습니다'
+
+  function openFromMenu(name: string): void {
+    fireEvent.click(nameButton())
+    fireEvent.click(menuRow(name))
+  }
+
+  // 메뉴를 열고 방금 것 줄을 누른다
+  function restoreFromMenu(): void {
+    fireEvent.click(nameButton())
+    fireEvent.click(keptRow())
+  }
+
+  function keptRow(): HTMLElement {
+    return menuRow('방금 것 되살리기')
+  }
+
+  function queryKeptRow(): HTMLElement | null {
+    return within(docMenu()).queryByRole('button', { name: '방금 것 되살리기' })
+  }
+
+  // 처음 방문 문서에 컴퓨트 하나를 놓고(고친 것) "API 서버 + DB" 를 연다 → 방금 것은 고치던 "큐로 나눈 비동기 작업"
+  function keepPlaced(): void {
+    fireEvent.click(paletteButton('컴퓨트'))
+    openFromMenu('API 서버 + DB')
+  }
+
+  it('AC-22 고친 문서에서 예시를 열면 묻지 않고 열리고, 알림에 "방금 것은 메뉴에 남았습니다"가 붙는다', () => {
+    renderApp()
+    keepPlaced()
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(nameButton()).toHaveAccessibleName('API 서버 + DB')
+    expect(noticeText()).toBe(`API 서버 + DB 열림${KEPT_NOTE}`)
+  })
+
+  it('방금 것이 없으면 메뉴에 방금 것 줄이 없다', () => {
+    renderApp()
+    fireEvent.click(nameButton())
+    expect(queryKeptRow()).not.toBeInTheDocument()
+  })
+
+  it('AC-23 그 뒤 메뉴에 "방금 것 되살리기"(설명은 방금 것의 이름)가 예시보다 먼저 있고, 메뉴가 열리면 포커스가 그 줄로 간다', () => {
+    renderApp()
+    keepPlaced()
+
+    fireEvent.click(nameButton())
+    expect(keptRow()).toHaveAccessibleDescription('큐로 나눈 비동기 작업')
+    expect(keptRow()).toHaveFocus()
+    expect(within(docMenu()).getAllByRole('button')[0]).toBe(keptRow())
+  })
+
+  it('AC-23 방금 것 되살리기를 누르면 고치던 문서(더한 요소 포함)가 돌아오고, 알림 "〈이름〉 열림", 포커스는 이름 단추, 방금 것 칸은 빈다', () => {
+    renderApp()
+    keepPlaced()
+
+    restoreFromMenu()
+    expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
+    expect(nameButton()).toHaveAccessibleName('큐로 나눈 비동기 작업')
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+    expect(blockNames()).toContainEqual(expect.stringMatching(/^EKS,/))
+    expect(noticeText()).toBe('큐로 나눈 비동기 작업 열림')
+    expect(nameButton()).toHaveFocus()
+    fireEvent.click(nameButton())
+    expect(queryKeptRow()).not.toBeInTheDocument()
+  })
+
+  it('AC-28 되살려도 다른 것 열기의 규칙대로 지난 시간이 0:00 이 되고, 고른 것이 풀리고, 되돌리기 단추가 꺼진다', () => {
+    const frames = renderApp()
+    keepPlaced()
+    runFor(frames, 3, 1)
+    fireEvent.click(block('API 서버'))
+    fireEvent.click(paletteButton('컴퓨트'))
+    expect(undoButton()).toBeEnabled()
+
+    restoreFromMenu()
+    expect(elapsed()).toHaveTextContent('0:00')
+    expect(selectedNames()).toEqual([])
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('AC-24 손대지 않은 문서에서 다른 것을 열면 방금 것 칸이 바뀌지 않고 알림에 뒷말이 없다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+    keepPlaced()
+
+    openFromMenu('캐시를 둔 API')
+    expect(noticeText()).toBe('캐시를 둔 API 열림')
+    fireEvent.click(nameButton())
+    expect(keptRow()).toHaveAccessibleDescription('큐로 나눈 비동기 작업')
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    expect(loadWorkspace(storage).workspace.kept?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  it('AC-25 방금 것은 저장되어 새로 고친 뒤에도 메뉴에 있고 되살릴 수 있다', () => {
+    const storage = memoryStorage()
+    const saveTimer = manualTimer()
+    renderApp({ storage, saveTimer })
+    keepPlaced()
+    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    cleanup()
+
+    renderApp({ storage })
+    expect(nameButton()).toHaveAccessibleName('API 서버 + DB')
+    restoreFromMenu()
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  it('AC-26 되살린 문서는 고친 것이라 예시 줄에 표시가 없고, 건드리지 않고 다른 예시를 열어도 방금 것 칸에 다시 들어간다', () => {
+    renderApp()
+    keepPlaced()
+    restoreFromMenu()
+
+    fireEvent.click(nameButton())
+    expect(menuRow('큐로 나눈 비동기 작업')).not.toHaveAttribute('aria-current')
+    fireEvent.click(menuRow('캐시를 둔 API'))
+    expect(noticeText()).toBe(`캐시를 둔 API 열림${KEPT_NOTE}`)
+    restoreFromMenu()
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+  })
+
+  it('AC-27 고친 문서에서 방금 것을 되살리면 둘이 자리를 바꾼다(알림에 뒷말, 메뉴의 방금 것은 고치던 문서)', () => {
+    renderApp()
+    keepPlaced()
+    fireEvent.click(nameButton())
+    typeDocName('우리 서비스')
+    fireEvent.keyDown(docNameField(), { key: 'Enter' })
+    fireEvent.click(nameButton())
+
+    restoreFromMenu()
+    expect(nameButton()).toHaveAccessibleName('큐로 나눈 비동기 작업')
+    expect(noticeText()).toBe(`큐로 나눈 비동기 작업 열림${KEPT_NOTE}`)
+    fireEvent.click(nameButton())
+    expect(keptRow()).toHaveAccessibleDescription('우리 서비스')
+
+    fireEvent.click(keptRow())
+    expect(nameButton()).toHaveAccessibleName('우리 서비스')
+    expect(blockNames()).toHaveLength(exampleById('apiDb').architecture.elements.length)
+  })
+
+  it('좁은 화면에서도 트래픽을 고친 뒤 다른 것을 열면 방금 것 줄이 보이고 되살릴 수 있다', () => {
+    renderApp({ screenWidth: manualScreenWidth(false) })
+    typeTraffic('700')
+    fireEvent.keyDown(trafficInput(), { key: 'Enter' })
+    openFromMenu('API 서버 + DB')
+
+    restoreFromMenu()
+    expect(nameButton()).toHaveAccessibleName('큐로 나눈 비동기 작업')
+    expect(slider()).toHaveValue('700')
   })
 })
 

@@ -2,13 +2,13 @@
 // 쓰는 법: 처음 읽은 작업 공간(loadWorkspace)으로 만들고, 편집 상태의 지금 아키텍처가 바뀔 때마다 changeArchitecture.
 // 바뀐 작업 공간은 미루는 저장기(0.5초)로 저장소에 쓰고, 탭이 가려지거나 닫힐 때는 flush. 화면은 subscribe·get 으로 읽는다.
 // 저장이 실패하면 저장 상태가 'failing' 이 되고 onSaveFailed 를 부른다 — 실패가 이어지는 동안은 한 번만, 저장이 되면 'saved' 로.
-// 이름 메뉴(#89)는 open(다른 것 열기)·rename(이름 바꾸기)을 부른다. 방금 것 되살리기(#90)는 restoreKept 를 더한다
+// 이름 메뉴(#89)는 open(다른 것 열기)·rename(이름 바꾸기)을, 방금 것 줄(#90)은 restore(방금 것 되살리기)를 부른다
 import type { Architecture } from '../sim/architecture'
 import type { Timer } from '../timer'
 import { createDeferredSaver } from './deferredSaver'
 import { saveWorkspace, type KeyValueStorage } from './storage'
 import type { WorkDocument } from './document'
-import { changeCurrent, openDocument, type Workspace } from './workspace'
+import { changeCurrent, openDocument, restoreKept, type Workspace } from './workspace'
 
 // 브라우저에 저장되고 있는가(이름 메뉴의 한 줄 "이 브라우저에 저절로 저장됩니다" / "저장하지 못하고 있습니다")
 export type SaveState = 'saved' | 'failing'
@@ -30,6 +30,9 @@ export type WorkspaceStore = {
   saveNow(): void
   // 다른 것을 연다(예시·빈 캔버스·파일). 지금 문서가 고친 것이면 방금 것 칸에 넣는다. 답: 방금 것 칸에 넣었는가(알림의 뒷말, #90)
   open(document: WorkDocument): boolean
+  // 방금 것을 되살린다(되살린 문서는 고친 것). 지금 문서가 고친 것이면 둘이 자리를 바꾸고, 아니면 방금 것 칸이 빈다.
+  // 답: 방금 것 칸에 넣었는가. 방금 것이 없으면 아무 일도 없이 null
+  restore(): boolean | null
   // 지금 문서의 이름을 바꾼다(고친 것이 된다, 되돌리기 기록에는 들어가지 않는다). 같은 이름이면 아무 일도 없다
   rename(name: string): void
 }
@@ -83,6 +86,12 @@ export function createWorkspaceStore(options: {
       const opened = openDocument(snapshot.workspace, document)
       change(opened.workspace)
       return opened.kept
+    },
+    restore() {
+      const restored = restoreKept(snapshot.workspace)
+      if (restored === null) return null
+      change(restored.workspace)
+      return restored.kept
     },
     flush: saver.flush,
     saveNow() {

@@ -179,6 +179,13 @@
   color: var(--color-ink-sub);
 }
 
+/* 방금 것 줄의 설명은 문서 이름이라 길이 상한이 없다. 한 줄로 두고 넘치면 말줄임(이름은 이름 칸에서 다 보인다, #90) */
+.doc-menu-row[data-kept='true'] .doc-menu-row-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .doc-menu-row-mark {
   flex: none;
   font-weight: var(--weight-bold);
