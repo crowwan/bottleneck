@@ -25,7 +25,7 @@ import { NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchFiel
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import type { Architecture, Kind } from '../sim/architecture'
 import { createConnection, KINDS } from '../sim/architecture'
-import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { BLANK_ARCHITECTURE, EXAMPLES, exampleById } from '../sim/examples'
 import { createElement, type ProductId } from '../sim/products'
 import { readResult, type SimState } from '../sim/step'
 import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
@@ -660,15 +660,12 @@ function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: strin
   )
 }
 
-// 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 셋의 실제 값은 src/sim(#85)이 정하고, 여기서는 자리만 비슷하게 놓는다
+// 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 셋은 src/sim/examples 그대로, 작은 그림의 경계(하나·세로로만)는 여기서 놓는다
 function rowOf(products: readonly ProductId[]): Architecture {
   const elements = products.map((product, index) => createElement(product, { id: `e${index}`, name: product, x: index * 200, y: 0 }))
   const connections = elements.slice(1).map((element, index) => createConnection(`c${index}`, elements[index].id, element.id))
   return { elements, connections }
 }
-const SIMPLE_SAMPLE = rowOf(['user', 'alb', 'eks', 'rdsSmall'])
-const CACHE_SAMPLE = rowOf(['user', 'alb', 'eks', 'elasticache', 'rdsSmall'])
-const EMPTY_SAMPLE: Architecture = { elements: [], connections: [] }
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산을 모두 담은 아주 긴 이름의 아키텍처'
 
 // 저장과 예시(SPEC-004): 이름 단추(위 줄 안에서), 이름 메뉴, 예시 작은 그림, 알림 한 줄. 모양만이라 누르면 단추만 바뀐다
@@ -693,13 +690,14 @@ function SaveSections() {
       </Section>
 
       <Section title="예시 작은 그림">
-        <p className="catalog-caption">요소 자리만 줄인 네모와 선(종류 그림 없음). 요소 없음 · 하나 · 세로로만 · 가로로 넷 · 기준 예시</p>
+        <p className="catalog-caption">요소 자리만 줄인 네모와 선(종류 그림 없음). 요소 없음 · 하나 · 세로로만 · 예시 셋</p>
         <div className="catalog-floor catalog-thumbs">
-          <ArchitectureThumb architecture={EMPTY_SAMPLE} />
+          <ArchitectureThumb architecture={BLANK_ARCHITECTURE} />
           <ArchitectureThumb architecture={rowOf(['eks'])} />
           <ArchitectureThumb architecture={COLUMN_SAMPLE} />
-          <ArchitectureThumb architecture={SIMPLE_SAMPLE} />
-          <ArchitectureThumb architecture={BASELINE_ARCHITECTURE} />
+          {EXAMPLES.map((example) => (
+            <ArchitectureThumb key={example.id} architecture={example.architecture} />
+          ))}
         </div>
       </Section>
 
@@ -714,6 +712,13 @@ function SaveSections() {
       </Section>
     </>
   )
+}
+
+// 방금 것 견본: "API 서버 + DB" 에 요소 하나를 더 놓은 것
+const API_DB = exampleById('apiDb').architecture
+const KEPT_SAMPLE: Architecture = {
+  ...API_DB,
+  elements: [...API_DB.elements, createElement('eks', { id: 'added', name: '컴퓨트 2', x: 400, y: 180 })],
 }
 
 const COLUMN_SAMPLE: Architecture = {
@@ -736,19 +741,21 @@ function TopBarSample({ name, expanded: initial = false }: { name: string; expan
 // 이름 메뉴 견본: 이름 칸은 치는 글자만 바뀐다
 function MenuSample({ saveState, kept = false, current }: { saveState: SaveState; kept?: boolean; current?: string }) {
   const name = useSampleText(current ?? '고치던 아키텍처')
-  const examples = [
-    { name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: SIMPLE_SAMPLE },
-    { name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다', architecture: CACHE_SAMPLE },
-    { name: '큐로 나눈 비동기 작업', description: '느린 외부 API 를 큐 뒤로', architecture: BASELINE_ARCHITECTURE },
-  ]
   return (
     <DocMenu name={name} saveState={saveState}>
-      {kept && <KeptRow name="API 서버 + DB" architecture={rowOf(['user', 'alb', 'eks', 'eks', 'rdsSmall'])} onSelect={() => undefined} />}
+      {kept && <KeptRow name="API 서버 + DB" architecture={KEPT_SAMPLE} onSelect={() => undefined} />}
       <MenuGroup title="예시">
-        {examples.map((example) => (
-          <ExampleRow key={example.name} {...example} current={example.name === current} onSelect={() => undefined} />
+        {EXAMPLES.map((example) => (
+          <ExampleRow
+            key={example.id}
+            name={example.name}
+            description={example.description}
+            architecture={example.architecture}
+            current={example.name === current}
+            onSelect={() => undefined}
+          />
         ))}
-        <ExampleRow name="빈 캔버스" description="처음부터 놓는다" architecture={EMPTY_SAMPLE} onSelect={() => undefined} />
+        <ExampleRow name="빈 캔버스" description="처음부터 놓는다" architecture={BLANK_ARCHITECTURE} onSelect={() => undefined} />
       </MenuGroup>
       <MenuGroup title="파일">
         <FileRow title="파일로 내보내기" description="지금 아키텍처를 .json 으로" onSelect={() => undefined} />
