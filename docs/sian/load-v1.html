@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 부하 테스트 모양과 시간 그래프 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck v0.2 자동 확장 보기의 첫 단계 시안. 트래픽을 시간에 따라 올리는 부하 테스트 모양(일정, 서서히, 갑자기, 계단)을 어디서 고를지(조작 줄, 그래프에서 끌어 다듬기, 발생원 설정 패널), 트래픽과 처리 한도와 응답 시간을 시간 축에 그리는 그래프를 어디에 놓을지(캔버스 아래 띠, 오른쪽 패널 위쪽, 블록마다 작은 선), 그래프에 무엇을 그릴지, 모양이 끝나면 어떻게 할지 넷을 고르고 의견을 적는다. 화면이 실제로 돌아 자동 확장이 늦게 따라오는 모습을 볼 수 있다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 세 가지, 아래로 같은 장면을 세 가지 틀로 세로로. 앱 안은 앱의 토큰 그대로 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --track:#E4E7EA;
+  --warn:#C2570A; --warn-fill:#FFF4DE; --warn-ink:#8A3D06; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 안 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+
+/* 앱 흉내 */
+.app{display:grid;background:#fff;font-size:13px}
+.app[data-v=ga]{grid-template-columns:64px minmax(540px,1fr) 232px;min-width:836px}
+.app[data-v=na],.app[data-v=da]{grid-template-columns:minmax(560px,1fr)}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 14px;min-height:40px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bar b{font-size:15px}.bar .sub{color:var(--muted)}.bar .sum{margin-left:auto;color:var(--muted)}.bar .sum b{font-size:13px;color:var(--ink)}
+.ctl{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:6px 14px;min-height:44px;border-top:1px solid var(--line);white-space:nowrap;color:var(--muted)}
+.ctl .trk{width:120px;height:4px;border-radius:9px;background:linear-gradient(90deg,var(--ink) 50%,var(--track) 50%)}
+.ctl .box{padding:5px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:600}
+.ctl .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ctl .end{margin-left:auto}
+.rail{display:flex;flex-direction:column;gap:2px;padding:8px 6px;border-right:1px solid var(--line);background:#fff}
+.tool{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 3px;border:0;border-radius:8px;background:none;font-size:10.5px;color:var(--muted);cursor:grab}
+.tool:hover{background:var(--soft);color:var(--ink)}
+.tool svg{width:30px;height:25px}
+.cv{position:relative;min-height:330px;background:var(--canvas);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+.cv svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.line{fill:none;stroke:var(--edge);stroke-width:1.5}.line.on{stroke:var(--ink);stroke-width:3}
+.hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
+.ic{fill:none;stroke:currentColor;stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round}
+.blk{position:absolute;width:100px;height:78px;padding:6px 8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-variant-numeric:tabular-nums}
+.blk svg{width:46px;height:38px;flex:none}
+.blk[data-state=warn]{border:2px solid var(--warn)}
+.blk[data-state=down]{border:3px solid var(--down)}.blk[data-state=down] svg{color:var(--down)}
+.blk[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
+.g{display:flex;gap:1.5px;width:100%;height:6px;border-radius:9px;background:var(--track);overflow:hidden}
+.g i{flex:1;background:var(--track)}.g i.f{background:var(--ink)}.g.bar2{display:block}.g.bar2 i{display:block;height:100%;background:var(--ink)}
+.blk[data-state=warn] .g i.f,.blk[data-state=warn] .g.bar2 i{background:var(--warn)}
+.blk[data-state=down] .g i.f{background:var(--down)}
+.g.cells{background:none;border-radius:0}.g.cells i{border-radius:1px}
+.n{display:flex;justify-content:space-between;gap:4px;width:100%;font-size:11px;line-height:1.2;white-space:nowrap}
+.n b{font-weight:600}.n span{color:var(--muted)}
+.lbl{position:absolute;top:100%;left:0;right:0;margin-top:3px;text-align:center;font-size:10.5px;color:var(--muted)}
+.bdg{position:absolute;right:-2px;bottom:100%;margin-bottom:3px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:17px;white-space:nowrap}
+.bdg.warn{border:1px solid var(--warn);background:var(--warn-fill);color:var(--warn-ink)}
+.bdg.down{background:var(--down);color:#fff}
+.plus{position:absolute;z-index:1;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;font-weight:700;line-height:1;cursor:pointer;padding:0}
+.float{position:absolute;right:10px;top:10px;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.float .tool{width:40px}
+.fit{position:absolute;left:10px;bottom:10px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:600}
+.ghost{position:absolute;left:96px;bottom:10px;padding:5px 10px;border:1px dashed #9AA1AB;border-radius:10px;background:#fff;color:var(--muted)}
+
+/* 이 시안의 것 */
+.pick{grid-template-columns:repeat(auto-fit,minmax(225px,1fr))}
+.app{position:relative;grid-template-columns:64px minmax(700px,1fr) 210px;min-width:980px}
+.app{height:720px;grid-template-rows:40px minmax(0,1fr)}
+.app[data-v=drawer]{grid-template-rows:40px minmax(0,1fr) auto}
+.app .cv{min-height:0}
+.app .rail{overflow:hidden}
+.side{border-left:1px solid var(--line);padding:10px 12px;color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.side b{color:var(--ink);font-size:13.5px}
+.side .sg{margin:0 -4px 8px;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.side label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.app select{padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-weight:600}
+.gl{display:inline-flex}.gl svg{width:26px;height:14px;fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.strip{grid-column:1/-1;border-top:1px solid var(--line);padding:4px 14px 2px;min-width:0}
+.strip .sh{display:flex;gap:14px;align-items:center;font-size:11.5px;color:var(--muted);height:20px}
+.strip .sh b{color:var(--ink);font-size:12px}
+.key{display:inline-flex;align-items:center;gap:5px}
+.key i{display:inline-block;width:16px;height:0;border-top:2px solid var(--ink)}
+.key i.plan{border-top:2px dashed #9AA1AB}
+.key i.cap{border-top:1.5px solid var(--edge)}
+.key i.gap{height:9px;border:0;background:var(--down);opacity:.22}
+svg.gr{display:block;overflow:visible}
+.gt{font-size:10.5px;fill:var(--muted)}
+.gv{font-size:11px;fill:var(--ink);font-weight:600}
+.gv.bad{fill:var(--down)}
+.gax{stroke:var(--rule);stroke-width:1}
+.ptr{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.pfu{fill:none;stroke:#9AA1AB;stroke-width:1.5;stroke-dasharray:4 4}
+.pcap{fill:none;stroke:var(--edge);stroke-width:1.5}
+.pgap{fill:var(--down);opacity:.2}
+.prt{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.prt.bad,.put.bad{stroke:var(--down);stroke-width:2}
+.put{fill:none;stroke:var(--edge);stroke-width:1.5}
+.put.a{stroke:var(--ink)}
+.now{stroke:var(--ink);stroke-width:1}
+.hd{fill:#fff;stroke:var(--ink);stroke-width:2;cursor:ns-resize}
+.ctl{gap:8px;flex-wrap:nowrap}
+.ctl input[type=range]{width:110px;accent-color:var(--ink)}
+.ctl button.box{background:#fff;cursor:pointer;font:inherit;font-weight:600}
+.ctl button.box.on{background:var(--ink);color:#fff}
+.ctl .len{font-size:12px}
+.tip{font-size:11.5px;padding:1px 8px;border:1px dashed #9AA1AB;border-radius:999px}
+.blk.tall{height:100px}
+.blk .sp{width:100%;height:16px;flex:none}
+.blk .sp path{fill:none;stroke:var(--ink);stroke-width:1.2}
+.blk[data-state=down] .sp path{stroke:var(--down)}
+.later{display:flex;flex-direction:column;gap:10px}
+.name-btn{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-weight:600}
+.note2{font-size:13.5px;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-source" viewBox="0 0 120 100"><circle cx="60" cy="34" r="16"/><path d="M28 88c0-20 14-32 32-32s32 12 32 32"/></symbol>
+  <symbol id="i-lb" viewBox="0 0 120 100"><circle cx="24" cy="50" r="10"/><path d="M34 50h18M52 50L84 22M52 50h32M52 50l32 28"/><circle cx="92" cy="20" r="7"/><circle cx="92" cy="50" r="7"/><circle cx="92" cy="80" r="7"/></symbol>
+  <symbol id="i-compute" viewBox="0 0 120 100"><rect x="20" y="12" width="80" height="22" rx="4"/><rect x="20" y="39" width="80" height="22" rx="4"/><rect x="20" y="66" width="80" height="22" rx="4"/><path d="M46 23h42M46 50h42M46 77h42M31 23h2M31 50h2M31 77h2"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 120 100"><rect x="8" y="35" width="24" height="30" rx="3"/><rect x="38" y="35" width="24" height="30" rx="3"/><rect x="68" y="35" width="24" height="30" rx="3"/><path d="M98 50h14M106 43l7 7-7 7"/></symbol>
+  <symbol id="i-cache" viewBox="0 0 120 100"><rect x="24" y="16" width="72" height="68" rx="8"/><path d="M66 26L44 54h14l-4 20 22-30H62z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 120 100"><ellipse cx="60" cy="24" rx="34" ry="11"/><path d="M26 24v52c0 6 15 11 34 11s34-5 34-11V24"/><path d="M26 50c0 6 15 11 34 11s34-5 34-11"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 120 100"><path d="M36 78a19 19 0 0 1-3-38 24 24 0 0 1 46-7 21 21 0 0 1 7 45z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="top">
+    <h1>부하 테스트 모양과 시간 그래프 시안</h1>
+    <p class="lead">자동 확장은 늦게 따라옵니다. 그 늦음은 시간 축이 있어야 보입니다. 트래픽을 시간에 따라 올리는 모양과, 그것을 같이 그리는 그래프를 어디에 놓을지 고릅니다. 아래 화면은 실제로 돕니다. 모양을 바꾸고 "처음부터"를 눌러 보세요.</p>
+    <ul class="chips" aria-label="이미 정해 둔 것"><li>가상 계산 그대로(실제 부하를 쏘지 않는다)</li><li>계산 규칙은 그대로, 트래픽만 시간에 따라 바뀐다</li><li>색은 문제에만</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 모양을 고르는 곳</legend>
+      <label class="opt"><input type="radio" name="shape" value="bar"><span>가. 조작 줄에서 고른다<span class="rec">추천</span><small>슬라이더 옆에 모양 하나. 일정·서서히·갑자기·계단에서 고르기만</small></span></label>
+      <label class="opt"><input type="radio" name="shape" value="tune"><span>나. 가 + 그래프에서 끌어 다듬는다<small>고른 모양의 점을 위아래로. 그래프가 있어야 한다(2번이 가·나일 때)</small></span></label>
+      <label class="opt"><input type="radio" name="shape" value="panel"><span>다. 발생원의 설정 패널에서<small>다른 설정과 같은 자리. 모양을 고치는 동안 다른 요소의 줄이 그래프에서 빠진다</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 그래프가 놓이는 곳</legend>
+      <label class="opt"><input type="radio" name="graph" value="drawer"><span>가. 캔버스 아래 띠<span class="rec">추천</span><small>시간 축이 화면 폭만큼 길다. 캔버스가 그만큼 낮아진다(접을 수 있게)</small></span></label>
+      <label class="opt"><input type="radio" name="graph" value="side"><span>나. 오른쪽 패널 위쪽<small>캔버스는 그대로. 좁고, 설정이 아래로 밀린다</small></span></label>
+      <label class="opt"><input type="radio" name="graph" value="block"><span>다. 블록마다 작은 선<small>그래프 자리가 따로 없다. 들어오는 양과 처리 한도를 견줄 수 없다</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 그래프에 그리는 것 <small>(2번이 가·나일 때)</small></legend>
+      <label class="opt"><input type="radio" name="lines" value="picked"><span>트래픽·응답 시간 + 고른 요소<span class="rec">추천</span><small>고른 요소에 들어오는 양 위에 그 처리 한도가 겹쳐진다. 못 따라간 동안이 빨갛게</small></span></label>
+      <label class="opt"><input type="radio" name="lines" value="all"><span>모든 요소의 사용률까지<small>줄이 하나 더 생긴다. 요소가 많으면 선이 엉킨다</small></span></label>
+    </fieldset>
+    <fieldset><legend>4. 모양이 끝나면 <small>("일정"은 끝이 없다)</small></legend>
+      <label class="opt"><input type="radio" name="end" value="stop"><span>멈추고 그래프를 남긴다<span class="rec">추천</span><small>결과가 한 장으로 남는다. 더 보려면 "끝 값으로 이어 가기"(줄어드는 것을 볼 때)</small></span></label>
+      <label class="opt"><input type="radio" name="end" value="hold"><span>끝 값으로 계속 돈다<small>지금처럼 멈출 때까지. 그래프는 옆으로 밀린다</small></span></label>
+      <label class="opt"><input type="radio" name="end" value="loop"><span>되풀이한다<small>같은 모양이 다시 온다. 두 번째에는 이미 늘어난 개수로 받는다</small></span></label>
+    </fieldset>
+    <label class="memo" for="note">의견 (고친 뒤 칸을 벗어나면 저장됩니다)
+      <textarea id="note" placeholder="예: 길이는 30분도 필요, 그래프에 큐 쌓임도 보고 싶다"></textarea>
+    </label>
+    <div id="status" role="status">고른 것을 불러오는 중…</div>
+  </form>
+
+  <section class="look" aria-labelledby="h-drawer">
+    <div class="look-head"><h2 id="h-drawer">가. 캔버스 아래 띠</h2>
+      <ul class="chips"><li>들어오는 양과 처리 한도가 한 축에</li><li>앞으로 올 모양이 점선으로 보인다</li><li>시간 축이 길다</li><li class="minus">캔버스가 그래프만큼 낮아진다</li><li class="minus">모든 요소 줄까지 켜면 더 높아진다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="drawer"></div></div>
+    <p class="hint">처음에는 "갑자기" 모양의 2분 30초에서 멈춰 있습니다. 빨간 면이 못 따라간 동안입니다. "이어 가기"나 "처음부터"를 누르면 돕니다. 화면 높이는 셋 다 720 입니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-side">
+    <div class="look-head"><h2 id="h-side">나. 오른쪽 패널 위쪽</h2>
+      <ul class="chips"><li>캔버스 높이가 그대로</li><li>설정 바로 위에서 결과가 보인다</li><li class="minus">시간 축이 짧아 계단이 뭉친다</li><li class="minus">설정이 긴 요소는 패널이 스크롤된다</li><li class="minus">좁은 화면에는 패널이 없어 자리를 따로 둔다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="side"></div></div>
+    <p class="hint">위와 같은 시각, 같은 값입니다. 조작은 세 화면이 같이 움직입니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-block">
+    <div class="look-head"><h2 id="h-block">다. 블록마다 작은 선</h2>
+      <ul class="chips"><li>화면 틀이 그대로</li><li>요소마다 지난 1분이 보인다</li><li>가·나와 같이 쓸 수도 있다</li><li class="minus">들어오는 양과 처리 한도를 겹쳐 볼 수 없다</li><li class="minus">앞으로 올 모양이 안 보인다</li><li class="minus">끝난 뒤 결과 한 장이 없다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="block"></div></div>
+    <p class="hint" id="block-hint">블록 안의 선은 그 요소의 지난 1분입니다.</p>
+  </section>
+
+  <section class="later" aria-labelledby="h-later">
+    <h2 id="h-later">묻지 않고 스펙에 이렇게 적습니다</h2>
+    <ul class="chips"><li>모양은 발생원마다 하나, 길이는 시험 전체에 하나(5분·10분)</li><li>"일정"은 끝이 없다. 지금의 동작 그대로</li><li>도는 중에 모양·슬라이더·설정을 바꾸면 그 뒤부터 반영된다. 지난 선은 그대로</li><li>모양·길이 바꾸기는 되돌리기 한 단계</li><li>겹쳐 그리는 것은 고른 요소에 들어오는 양과 그 처리 한도. 아무것도 고르지 않으면 트래픽·응답 시간만, 큐를 고르면 쌓인 것</li><li>모양·길이는 아키텍처와 같이 저장된다(저장 형식이 바뀐다). 그래프는 저장하지 않는다</li><li>자동 확장을 켠 예시를 하나 더한다(지금 예시 셋은 꺼져 있다)</li><li>바닥은 꼭대기의 25%, 오르내리는 때는 길이에 맞춰 늘고 준다</li><li>그래프에 포인터를 올리면 그때의 값이 뜬다</li><li>되감기는 없다. "처음부터"만</li><li>좁은 화면(보기만)에서는 그래프가 캔버스 아래에 온다</li></ul>
+    <h2>뒤 단계로 넘깁니다</h2>
+    <ul class="chips"><li class="minus">따라가는 동안도 지금 기준으로는 "먼저 무너짐"이다. "늘리는 중"을 따로 볼지는 클러스터 펼쳐 보기에서</li><li class="minus">바닥을 0 으로(0개까지 줄이기)는 확장 방식 설정에서</li><li class="minus">더 빠른 배속: 16배로 10분이 38초. 노드까지 보려면 더 길어지니 계산이 따라오는지 재 보고 정한다</li></ul>
+    <p class="note2">이 화면의 숫자는 시안용 어림 계산입니다(파드 하나에 초당 100, 15초마다 하나씩 늘림, 뜨는 데 30초). 앱의 계산과 값이 다릅니다. 위 줄(사용자 → ALB → API 서버)이 한 줄이라 "API 서버에 들어오는 양"이 트래픽과 같습니다. 아래 줄(큐 · 작업 처리 · 외부 AI API)은 멈춘 값입니다.</p>
+    <p class="lead">다르게 하고 싶은 것은 위 의견 칸에 적어 주세요.</p>
+  </section>
+</div>
+<script>
+let T=300;
+const SHAPES={
+  flat:{name:'일정',pts:[[0,1],[300,1]]},
+  ramp:{name:'서서히',pts:[[0,.25],[30,.25],[180,1],[240,1],[285,.25],[300,.25]]},
+  spike:{name:'갑자기',pts:[[0,.25],[60,.25],[62,1],[240,1],[242,.25],[300,.25]]},
+  step:{name:'계단',pts:[[0,.25],[60,.25],[61,.5],[120,.5],[121,.75],[180,.75],[181,1],[250,1],[251,.25],[300,.25]]},
+};
+// 끌어 다듬는 값(모양마다, 시각은 5분 기준)
+const PTS=Object.fromEntries(Object.entries(SHAPES).map(([id,s])=>[id,s.pts.map(p=>[...p])]));
+const KEYS=['shape','graph','lines','end'];
+const REC={shape:'bar',graph:'drawer',lines:'picked',end:'stop'};
+const picks={shape:'',graph:'',lines:'',end:'',note:''};
+const pickOf=k=>picks[k]||REC[k];
+// t: 계산의 시각, base: 화면 시각에 더하는 값(끝없이 돌 때 창을 되감는다), over: 끝난 뒤 끝 값으로 이어 가는 중
+const state={shape:'spike',peak:1200,t:150,base:0,playing:false,done:false,over:false,speed:16};
+const KINDS=['source','lb','compute','queue','cache','db','ext'];
+const KIND_NAME={source:'발생원',lb:'로드 밸런서',compute:'컴퓨트',queue:'큐',cache:'캐시',db:'DB',ext:'외부 API'};
+const VS=['drawer','side','block'];
+const num=v=>Math.round(v).toLocaleString('ko-KR');
+const pc=v=>Math.round(v*100)+'%';
+const clock=s=>{s=Math.floor(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const ms=v=>v>=1000?(v/1000).toFixed(1)+'초':Math.round(v)+'ms';
+const icon=k=>`<svg class="ic" viewBox="0 0 120 100" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+const appOf=v=>document.querySelector(`.app[data-v=${v}]`);
+const endless=()=>state.shape==='flat'||pickOf('end')!=='stop'||state.over;
+const panelMode=()=>pickOf('shape')==='panel';
+
+function at(pts,t){
+  for(let i=1;i<pts.length;i++) if(t<=pts[i][0]){const [a,va]=pts[i-1],[b,vb]=pts[i]; return va+(vb-va)*(t-a)/((b-a)||1)}
+  return pts[pts.length-1][1];
+}
+function trafficAt(s){
+  const u=s<=T?s:pickOf('end')==='loop'?s%T:T;
+  return Math.round(at(PTS[state.shape],u/T*300)*state.peak);
+}
+// 시안용 어림 계산: 파드 하나에 초당 100, 15초마다 사용률이 70% 를 넘으면 하나 늘리고(30초 뒤에 일함) 35% 아래면 하나 줄인다.
+// from 초부터만 다시 계산한다(지난 선은 그대로 남는다)
+let S=null, SN=[];
+function simulate(from){
+  const N=T*3;
+  if(!S||!from){S={tr:[],cap:[],pods:[],boot:[],rt:[],q:[],drop:[],err:[]}; SN=[]; from=0}
+  const st=from>0?SN[from-1]:{ready:4,booting:[],q:0};
+  let ready=st.ready, booting=[...st.booting], q=st.q;
+  for(let s=from;s<=N;s++){
+    const tr=trafficAt(s);
+    booting=booting.filter(b=>{if(b<=s){ready++; return false} return true});
+    if(s>0&&s%15===0){
+      const u=tr/(ready*100);
+      if(u>.7&&ready+booting.length<20) booting.push(s+30);
+      else if(u<.35&&ready>2&&!booting.length) ready--;
+    }
+    const cap=ready*100;
+    q=Math.max(0,q+tr-cap);
+    let drop=0; if(q>cap*3){drop=q-cap*3; q=cap*3}
+    S.tr[s]=tr; S.cap[s]=cap; S.pods[s]=ready; S.boot[s]=booting.length; S.q[s]=q; S.drop[s]=drop; S.rt[s]=60+q/cap*1000;
+    SN[s]={ready,booting:[...booting],q};
+  }
+  for(let s=Math.max(0,from-4);s<=N;s++){let d=0,a=0; for(let k=Math.max(0,s-4);k<=s;k++){d+=S.drop[k]; a+=S.tr[k]} S.err[s]=a?Math.min(1,d/a):0}
+}
+const idx=()=>Math.min(Math.floor(state.t),S.tr.length-1);
+const resim=()=>simulate(idx()+1);
+
+function glyph(pts){
+  return `<svg viewBox="0 0 22 12" aria-hidden="true"><path d="${pts.map(([t,v],i)=>(i?'L':'M')+(t/300*22).toFixed(1)+' '+(11-Math.min(1,v)*10).toFixed(1)).join('')}"/></svg>`;
+}
+// 그래프. W·H 는 실제 픽셀. opt: all(사용률 줄), cap(고른 요소의 처리 한도), handles(끌어 다듬는 점), compact(좁은 자리)
+const lane={};
+function graph(v,W,H,opt){
+  const t=state.t, now=idx(), t0=t>T?Math.floor(t-T):0, x=s=>(s-t0)/T*W;
+  const padT=14, padB=15, gap=10, use=H-padT-padB-(opt.all?2:1)*gap;
+  const hA=use*(opt.all?.46:.62), hB=use*(opt.all?.27:.38), hC=opt.all?use*.27:0;
+  const topA=padT, topB=topA+hA+gap, topC=topB+hB+gap;
+  let ymax=0; for(let s=t0;s<=t0+T;s++){ymax=Math.max(ymax,S.tr[s]); if(opt.cap&&s<=now) ymax=Math.max(ymax,S.cap[s])}
+  ymax=Math.max(ymax,state.peak)*1.3;
+  const yA=q=>topA+hA-q/ymax*hA, yB=q=>topB+hB-Math.min(q,3200)/3200*hB, yC=q=>topC+hC-Math.min(q,1.15)/1.15*hC;
+  lane[v]={top:topA,h:hA,ymax};
+  const line=(a,b,f)=>{let d=''; for(let s=a;s<=b;s++) d+=(d?'L':'M')+x(s).toFixed(1)+' '+f(s).toFixed(1); return d};
+  const runs=(bad,draw)=>{let a=-1,o=''; for(let s=t0;s<=now+1;s++){const on=s<=now&&bad(s); if(on&&a<0) a=s; if(!on&&a>=0){o+=draw(a,s-1); a=-1}} return o};
+  let g='';
+  const tick=T/5;
+  for(let s=t0;s<=t0+T;s++){
+    if((s+state.base)%tick) continue;
+    const X=x(s);
+    g+=`<line class="gax" x1="${X}" x2="${X}" y1="${padT}" y2="${H-padB}"/><text class="gt" x="${X}" y="${H-3}" text-anchor="${X<8?'start':X>W-8?'end':'middle'}">${clock(s+state.base)}</text>`;
+  }
+  if(opt.cap){
+    // 못 따라간 동안: 들어오는 양이 처리 한도를 넘은 곳
+    g+=runs(s=>S.tr[s]>S.cap[s],(a,b)=>{let d=line(a,b,s=>yA(S.tr[s])); for(let k=b;k>=a;k--) d+='L'+x(k).toFixed(1)+' '+yA(S.cap[k]).toFixed(1); return `<path class="pgap" d="${d}Z"/>`});
+    g+=`<path class="pcap" d="${line(t0,now,s=>yA(S.cap[s]))}"/>`;
+  }
+  if(now<t0+T) g+=`<path class="pfu" d="${line(now,t0+T,s=>yA(S.tr[s]))}"/>`;
+  g+=`<path class="ptr" d="${line(t0,now,s=>yA(S.tr[s]))}"/>`;
+  g+=`<path class="prt" d="${line(t0,now,s=>yB(S.rt[s]))}"/>`+runs(s=>S.rt[s]>1000,(a,b)=>`<path class="prt bad" d="${line(a,b,s=>yB(S.rt[s]))}"/>`);
+  const U={alb:s=>S.tr[s]/5000, api:s=>S.tr[s]/S.cap[s], db:s=>Math.min(S.tr[s],S.cap[s])/2000};
+  if(opt.all){
+    g+=`<line class="gax" x1="0" x2="${W}" y1="${yC(1)}" y2="${yC(1)}" stroke-dasharray="2 3"/>`;
+    g+=`<path class="put" d="${line(t0,now,s=>yC(U.alb(s)))}"/><path class="put" d="${line(t0,now,s=>yC(U.db(s)))}"/><path class="put a" d="${line(t0,now,s=>yC(U.api(s)))}"/>`;
+    g+=runs(s=>U.api(s)>1,(a,b)=>`<path class="put bad" d="${line(a,b,s=>yC(U.api(s)))}"/>`);
+  }
+  // 지금
+  const X=x(t), right=X<W-(opt.compact?78:170), tx=right?X+6:X-6, anc=right?'start':'end';
+  g+=`<line class="now" x1="${X}" x2="${X}" y1="${padT-4}" y2="${H-padB}"/><text class="gv" x="${X}" y="9" text-anchor="${X<14?'start':X>W-14?'end':'middle'}">${clock(t+state.base)}</text>`;
+  const tr=S.tr[now], cap=S.cap[now], over=tr>cap, yt=yA(tr), yc=yA(cap);
+  if(opt.cap){
+    // 이름표: 넘쳤으면 들어오는 양이 위·한도가 아래, 아니면 한도가 위. 둘은 12px 넘게 떨어뜨린다
+    const yTop=Math.max(topA+9,(over?yt:yc)-4), yBot=Math.min(topA+hA+2,Math.max(yTop+12,(over?yc:yt)+12));
+    const capText=opt.compact?'한도 '+num(cap):'처리 한도 '+num(cap)+' · 파드 '+S.pods[now]+(S.boot[now]?'+'+S.boot[now]:'');
+    g+=`<text class="gv" x="${tx}" y="${over?yTop:yBot}" text-anchor="${anc}">초당 ${num(tr)}</text><text class="gt" x="${tx}" y="${over?yBot:yTop}" text-anchor="${anc}">${capText}</text>`;
+  }else g+=`<text class="gv" x="${tx}" y="${Math.max(topA+9,yt-4)}" text-anchor="${anc}">초당 ${num(tr)}</text>`;
+  const rt=S.rt[now], err=S.err[now];
+  g+=`<text class="gv${rt>1000?' bad':''}" x="${tx}" y="${Math.max(topB+9,yB(rt)-4)}" text-anchor="${anc}">${opt.compact?'':'응답 '}${ms(rt)}${err>0?' · 오류 '+pc(err):''}</text>`;
+  if(opt.all){
+    const u=tr/cap;
+    g+=`<text class="gv${u>1?' bad':''}" x="${tx}" y="${Math.max(topC+9,yC(u)-4)}" text-anchor="${anc}">API 서버 ${pc(u)}</text>`;
+    if(!opt.compact) g+=`<text class="gt" x="${tx}" y="${topC+hC-2}" text-anchor="${anc}">ALB ${pc(tr/5000)} · DB ${pc(Math.min(tr,cap)/2000)}</text>`;
+  }
+  // 끌어 다듬는 점: 아직 오지 않은 것만(지난 선은 바뀌지 않는다)
+  if(opt.handles&&t0===0) PTS[state.shape].forEach(([p,q],i)=>{const s=p/300*T; if(s>t) g+=`<circle class="hd" data-h="${i}" cx="${Math.min(W-6,Math.max(6,x(s)))}" cy="${yA(q*state.peak)}" r="6"/>`});
+  return `<svg class="gr" width="${W}" height="${H}" role="img" aria-label="시간에 따른 들어오는 양, 처리 한도, 응답 시간">${g}</svg>`;
+}
+function spark(f){
+  const now=idx(), a=Math.max(0,now-60); let d='';
+  for(let s=a;s<=now;s++) d+=(d?'L':'M')+((s-(now-60))/60*84).toFixed(1)+' '+(15-Math.min(1.1,f(s))/1.1*14).toFixed(1);
+  return `<svg class="sp" viewBox="0 0 84 16" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+// 무너짐의 기준은 앱과 같게: 처리 한도를 넘었거나 대기열이 있으면 무너짐
+const downAt=i=>S.q[i]>0||S.tr[i]>S.cap[i];
+function canvas(v){
+  const i=idx(), tr=S.tr[i], cap=S.cap[i], u=tr/cap, thr=Math.min(tr,cap), down=downAt(i), warn=!down&&u>.9;
+  const sel=panelMode()?'source':'api', tall=v==='block';
+  const rowA=[
+    {id:'source',k:'source',name:'사용자',big:`초당 ${num(tr)}`,small:'',g:0,f:s=>S.tr[s]/state.peak},
+    {id:'lb',k:'lb',name:'ALB',big:pc(tr/5000),small:`초당 ${num(tr)}`,g:tr/5000,f:s=>S.tr[s]/5000},
+    {id:'api',k:'compute',name:'API 서버',big:pc(u),small:`파드 ${S.pods[i]}${S.boot[i]?'+'+S.boot[i]:''}`,g:u,st:down?'down':warn?'warn':'',f:s=>S.tr[s]/S.cap[s]},
+    {id:'db',k:'db',name:'DB',big:pc(thr/2000),small:`초당 ${num(thr)}`,g:thr/2000,f:s=>Math.min(S.tr[s],S.cap[s])/2000},
+  ];
+  const rowB=[
+    {k:'queue',name:'큐',big:'쌓임 0',small:'대기 없음',g:0,f:()=>0},
+    {k:'compute',name:'작업 처리',big:'40%',small:'2.0초',g:.4,f:()=>.4},
+    {k:'ext',name:'외부 AI API',big:'33%',small:'분당 600',g:.33,f:()=>.33},
+  ];
+  const X=k=>30+k*138, y1=40, bh=tall?100:78, y2=y1+bh+72;
+  let h='<svg class="edges" aria-hidden="true"><defs><marker id="arr-'+v+'" viewBox="0 0 7 7" refX="6.4" refY="3.5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L7 3.5 0 7z" fill="#737A85"/></marker></defs>';
+  const m=`marker-end="url(#arr-${v})"`;
+  for(let k=1;k<4;k++) h+=`<path class="line" d="M${X(k-1)+100} ${y1+39}H${X(k)}" ${m}/>`;
+  h+=`<path class="line" stroke-dasharray="5 4" d="M${X(2)+50} ${y1+bh+20}V${y2}" ${m}/><path class="line" stroke-dasharray="5 4" d="M${X(2)+100} ${y2+39}H${X(3)}" ${m}/><path class="line" d="M${X(3)+100} ${y2+39}H${X(4)}" ${m}/>`;
+  h+='</svg>';
+  const blk=(b,k,y)=>`<div class="blk${tall?' tall':''}" style="left:${X(k)}px;top:${y}px"${b.st?` data-state="${b.st}"`:''}${b.id===sel?' aria-pressed="true"':''}>${icon(b.k)}<div class="g bar2"><i style="width:${Math.min(100,Math.round(b.g*100))}%"></i></div><div class="n"><b>${b.big}</b><span>${b.small}</span></div>${tall?spark(b.f):''}<span class="lbl">${b.name}</span>${b.st==='down'?'<span class="bdg down">먼저 무너짐</span>':''}</div>`;
+  rowA.forEach((b,k)=>{h+=blk(b,k,y1)});
+  rowB.forEach((b,k)=>{h+=blk(b,k+2,y2)});
+  return h+'<span class="fit">전체 보기</span>';
+}
+const shapeSel=()=>`<select data-shape aria-label="모양">${Object.entries(SHAPES).map(([id,s])=>`<option value="${id}"${state.shape===id?' selected':''}>${s.name}</option>`).join('')}</select>`;
+const lenSel=()=>`<select data-len aria-label="길이">${[300,600].map(s=>`<option value="${s}"${T===s?' selected':''}>${s/60}분</option>`).join('')}</select>`;
+const gl=()=>`<span class="gl">${glyph(PTS[state.shape])}</span>`;
+function settings(){
+  if(panelMode()) return `<b>사용자</b><span>발생원</span><label style="margin-top:6px">꼭대기<span data-peakv style="padding:3px 8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:600">${num(state.peak)}</span></label><label>모양<span style="display:inline-flex;align-items:center;gap:6px">${gl()}${shapeSel()}</span></label><label>길이${lenSel()}</label>`;
+  return '<b>API 서버</b><span>컴퓨트 · EKS</span><span style="margin-top:6px">자동 확장 켬</span><span>기준 사용률 70%</span><span>확인 주기 15초</span><span>뜨는 시간 30초</span><span>최소 2 · 최대 20</span>';
+}
+function keys(){
+  const cap=!panelMode();
+  return `<span class="key"><i></i>${cap?'고른 요소에 들어오는 양':'트래픽'}</span><span class="key"><i class="plan"></i>올 모양</span>${cap?'<span class="key"><i class="cap"></i>처리 한도</span><span class="key"><i class="gap"></i>못 따라간 동안</span>':'<span class="tip">발생원을 골라 처리 한도가 없다</span>'}${pickOf('shape')==='tune'?'<span class="tip">아직 오지 않은 점을 끌어 다듬는다</span>':''}`;
+}
+// 틀: 조작 줄처럼 손이 닿는 곳은 여기서만 다시 그린다(도는 동안에는 캔버스·그래프·지난 시간만 바뀐다)
+function frame(v){
+  const play=state.playing?'멈춤':!state.done?'이어 가기':pickOf('end')==='stop'&&state.shape!=='flat'&&!state.over?'끝 값으로 이어 가기':'끝남';
+  const mid=panelMode()?`${gl()}<span class="len">${SHAPES[state.shape].name} · ${T/60}분</span>`:`${gl()}${shapeSel()}${lenSel()}`;
+  const ctl=`<div class="ctl"><b style="color:var(--ink)">사용자</b><input type="range" min="300" max="2000" step="100" value="${state.peak}" data-peak aria-label="꼭대기 트래픽"><span class="box" data-peakv>${num(state.peak)}</span>${mid}<button type="button" class="box" data-play>${play}</button><button type="button" class="box" data-reset>처음부터</button>${[1,4,16].map(s=>`<button type="button" class="box${state.speed===s?' on':''}" data-speed="${s}">${s}배</button>`).join('')}<span class="end">지난 시간 <b data-el style="color:var(--ink)"></b></span></div>`;
+  const rail=`<div class="rail">${KINDS.map(k=>`<span class="tool">${icon(k)}${KIND_NAME[k]}</span>`).join('')}</div>`;
+  const side=`<div class="side">${v==='side'?'<div class="sg" data-g></div>':''}${settings()}</div>`;
+  const strip=v==='drawer'?`<div class="strip"><div class="sh"><b>그래프 ▾</b>${keys()}</div><div data-g></div></div>`:'';
+  appOf(v).innerHTML=`<div class="bar"><b>bottleneck</b><span class="name-btn">큐로 나눈 비동기 작업 ▾</span><span class="sum" data-sum></span></div>${rail}<div class="cv" data-cv></div>${side}${strip}${ctl}`;
+}
+function dyn(v){
+  const el=appOf(v), i=idx(), rt=S.rt[i], err=S.err[i];
+  el.querySelector('[data-cv]').innerHTML=canvas(v);
+  el.querySelector('[data-el]').textContent=clock(state.t+state.base);
+  el.querySelector('[data-sum]').innerHTML=`응답 시간 <b>${ms(rt)}</b> · 오류율 <b>${pc(err)}</b> · 먼저 무너진 곳 <b>${downAt(i)?'API 서버':'없음'}</b>`;
+  const g=el.querySelector('[data-g]');
+  if(g){
+    const all=pickOf('lines')==='all', W=Math.max(120,g.clientWidth), o={all,cap:!panelMode(),handles:pickOf('shape')==='tune'};
+    g.innerHTML=v==='drawer'?graph(v,W,all?200:150,o):graph(v,W,all?250:190,{...o,compact:true});
+  }
+}
+const frames=()=>VS.forEach(v=>{frame(v); dyn(v)});
+const dyns=()=>VS.forEach(dyn);
+function restart(play){state.t=0; state.base=0; state.done=false; state.over=false; state.playing=play; simulate(0); frames()}
+
+let drag=null;
+VS.forEach(v=>{
+  const el=appOf(v);
+  el.addEventListener('click',ev=>{
+    const b=ev.target.closest('button'); if(!b) return;
+    if(b.dataset.reset!==undefined) return restart(true);
+    if(b.dataset.speed){state.speed=+b.dataset.speed; return frames()}
+    if(b.dataset.play!==undefined){
+      if(!state.done){state.playing=!state.playing; return frames()}
+      if(pickOf('end')==='stop'&&state.shape!=='flat'&&!state.over){state.over=true; state.done=false; state.playing=true; return frames()}
+      return restart(true);
+    }
+  });
+  el.addEventListener('change',ev=>{
+    const d=ev.target.dataset;
+    // 모양을 바꾸면 그 뒤부터 반영된다. 끝난 뒤라면 처음부터
+    if(d.shape!==undefined){state.shape=ev.target.value; if(state.done) return restart(true); resim(); return frames()}
+    if(d.len!==undefined){T=+ev.target.value; return restart(false)}
+  });
+  el.addEventListener('input',ev=>{
+    if(ev.target.dataset.peak===undefined) return;
+    state.peak=+ev.target.value; resim();
+    document.querySelectorAll('[data-peakv]').forEach(n=>{n.textContent=num(state.peak)});
+    document.querySelectorAll('[data-peak]').forEach(r=>{if(r!==ev.target) r.value=state.peak});
+    dyns();
+  });
+  // 끌어 다듬기: 점은 도는 동안 다시 그려지므로 누른 점의 번호만 기억하고 창에서 움직임을 받는다
+  el.addEventListener('pointerdown',ev=>{
+    const h=ev.target.closest('[data-h]'); if(!h) return;
+    drag={i:+h.dataset.h,v}; ev.preventDefault();
+  });
+});
+addEventListener('pointermove',ev=>{
+  if(!drag) return;
+  const svg=appOf(drag.v).querySelector('svg.gr'), L=lane[drag.v]; if(!svg||!L) return;
+  const y=ev.clientY-svg.getBoundingClientRect().top;
+  PTS[state.shape][drag.i][1]=Math.min(1.2,Math.max(.05,(L.top+L.h-y)/L.h*L.ymax/state.peak));
+  resim(); dyns();
+});
+addEventListener('pointerup',()=>{if(drag){drag=null; frames()}});
+addEventListener('resize',dyns);
+
+let last=performance.now();
+function tick(now){
+  const dt=Math.min(.1,(now-last)/1000); last=now;
+  if(state.playing){
+    state.t+=dt*state.speed;
+    if(!endless()&&state.t>=T){state.t=T; state.playing=false; state.done=true; frames()}
+    else{
+      // 끝없이 도는 동안은 계산해 둔 끝에 닿기 전에 한 바퀴 되감는다(화면 시각은 이어진다)
+      if(state.t>=T*3-1){state.t-=T; state.base+=T}
+      dyns();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+const form=document.getElementById('pick'), note=document.getElementById('note'), status=document.getElementById('status');
+let doc=null, writing=Promise.resolve();
+function say(text,bad){status.textContent=text; status.classList.toggle('bad',!!bad)}
+function lock(on){form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on)}
+// 고른 것이 바뀌면 화면의 상태도 맞춘다(지난 선은 그대로, 뒤만 다시 계산)
+function apply(){
+  if(!S) simulate(0); else resim();
+  if(!endless()&&state.t>=T){state.t=T; state.playing=false; state.done=true}
+  else if(state.done){state.done=false}
+  const tune=pickOf('shape')==='tune';
+  document.getElementById('block-hint').textContent='블록 안의 선은 그 요소의 지난 1분입니다.'+(tune?' 끌어 다듬을 그래프가 없어, 이 안에서는 1번의 나를 쓸 수 없습니다.':'');
+  frames();
+}
+function show(){
+  for(const k of KEYS) form.querySelectorAll(`input[name=${k}]`).forEach(r=>r.checked=r.value===picks[k]);
+  note.value=picks.note||'';
+  apply();
+}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; apply(); save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+apply();
+requestAnimationFrame(tick);
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/load-v1'), snap=await ref.get();
+    if(snap.exists){const d=snap.data(); for(const k of [...KEYS,'note']) if(typeof d[k]==='string') picks[k]=d[k]}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(snap.exists?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 추천은 조작 줄에서 · 캔버스 아래 띠 · 고른 요소 · 멈추고 남긴다.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
