@@ -733,7 +733,9 @@ function TopBarSample({ name, expanded: initial = false }: { name: string; expan
   return (
     <header className="app-top catalog-top">
       <h1>bottleneck</h1>
-      <DocNameButton name={name} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+      <div className="doc-name-menu">
+        <DocNameButton name={name} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+      </div>
       <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} />
     </header>
   )

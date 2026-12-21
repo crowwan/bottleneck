@@ -5,7 +5,7 @@ import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
-import { blankDocument, documentFromExample, documentFromFile } from './document'
+import { blankDocument, documentFromExample, documentFromFile, isOpenUntouched, nameFromField, readSavedText } from './document'
 
 // 순환이 있는 아키텍처(검사에 걸린다): API 서버 → 작업 처리 → API 서버
 const CYCLE: Architecture = {
@@ -66,5 +66,51 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
     expect(result.failure.code).toBe('invalid')
     if (result.failure.code !== 'invalid') return
     expect(result.failure.problems.map((problem) => problem.code)).toContain('cycle')
+  })
+})
+
+describe('SPEC-004 저장과 예시 — 지금 열린 줄', () => {
+  const apiDb = documentFromExample(exampleById('apiDb'))
+
+  it('AC-30 손대지 않은 그 예시가 열려 있으면 그 예시가 지금 열린 것이다', () => {
+    expect(isOpenUntouched(apiDb, apiDb)).toBe(true)
+  })
+
+  it('다른 예시는 지금 열린 것이 아니다', () => {
+    expect(isOpenUntouched(apiDb, documentFromExample(exampleById('cachedApi')))).toBe(false)
+  })
+
+  it('고친 문서는 그 예시와 아키텍처가 같아도 지금 열린 것이 아니다(고친 예시에서 같은 예시를 고르면 다시 연다)', () => {
+    expect(isOpenUntouched({ ...apiDb, modified: true }, apiDb)).toBe(false)
+  })
+
+  it('저장했다 읽은 문서(새로 고친 뒤)도 손대지 않았으면 그 예시가 지금 열린 것이다', () => {
+    const read = readSavedText(serializeArchitecture(apiDb.architecture, apiDb.name))
+    if (!read.ok || read.name === null) throw new Error('읽지 못했다')
+    const reopened = { name: read.name, architecture: read.architecture, modified: false }
+    expect(isOpenUntouched(reopened, apiDb)).toBe(true)
+  })
+
+  it('이름이 다르면(같은 구성의 파일을 다른 이름으로 열었으면) 그 예시가 아니다', () => {
+    expect(isOpenUntouched({ ...apiDb, name: '우리 서비스' }, apiDb)).toBe(false)
+  })
+
+  it('AC-21 손대지 않은 빈 캔버스가 열려 있으면 빈 캔버스 줄이 지금 열린 것이다', () => {
+    expect(isOpenUntouched(blankDocument(), blankDocument())).toBe(true)
+  })
+})
+
+describe('SPEC-004 저장과 예시 — 이름 칸이 받는 이름', () => {
+  it('AC-12 친 이름을 그대로 받는다', () => {
+    expect(nameFromField('우리 서비스')).toBe('우리 서비스')
+  })
+
+  it('앞뒤 빈칸은 다듬어 받는다', () => {
+    expect(nameFromField('  우리 서비스 ')).toBe('우리 서비스')
+  })
+
+  it('AC-12 비우거나 빈칸뿐이면 받지 않는다(앞 이름으로 돌아간다)', () => {
+    expect(nameFromField('')).toBeNull()
+    expect(nameFromField('   ')).toBeNull()
   })
 })
