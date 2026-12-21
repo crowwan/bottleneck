@@ -14,12 +14,22 @@ import { isProductId, PRODUCTS } from './products'
 
 export const FORMAT_VERSION = 1
 
-export type ParseResult =
-  | { readonly ok: true; readonly architecture: Architecture }
-  | { readonly ok: false; readonly errors: readonly string[] }
+// 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
+export type ParseFailureCode =
+  | 'notJson' // JSON 이 아니다
+  | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
+  | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
+  | 'otherVersion' // 판 번호가 수이지만 더 크지도 같지도 않다
 
-export function serializeArchitecture(architecture: Architecture): string {
-  const saved = { version: FORMAT_VERSION, elements: architecture.elements, connections: architecture.connections }
+// name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
+// 계산은 이름을 모르므로 Architecture 밖에 둔다
+// errors: 개발자가 읽는 자세한 문장(경로 포함). 화면에 그대로 내지 않는다
+export type ParseResult =
+  | { readonly ok: true; readonly name: string | null; readonly architecture: Architecture }
+  | { readonly ok: false; readonly code: ParseFailureCode; readonly errors: readonly string[] }
+
+export function serializeArchitecture(architecture: Architecture, name: string): string {
+  const saved = { version: FORMAT_VERSION, name, elements: architecture.elements, connections: architecture.connections }
   return JSON.stringify(saved, null, 2)
 }
 
@@ -28,23 +38,41 @@ export function parseArchitecture(text: string): ParseResult {
   try {
     data = JSON.parse(text)
   } catch {
-    return { ok: false, errors: ['JSON 이 아니다'] }
+    return failure('notJson', ['JSON 이 아니다'])
   }
-  if (!isRecord(data)) return { ok: false, errors: ['맨 위가 객체가 아니다'] }
+  if (!isRecord(data)) return failure('wrongShape', ['맨 위가 객체가 아니다'])
   // 판이 다르면 필드 모양도 다를 수 있으니 더 읽지 않는다
-  if (data.version !== FORMAT_VERSION) {
-    return { ok: false, errors: [`판 번호가 ${FORMAT_VERSION} 이 아니다: ${String(data.version)}`] }
+  const version = data.version
+  if (version !== FORMAT_VERSION) {
+    const message = `판 번호가 ${FORMAT_VERSION} 이 아니다: ${String(version)}`
+    if (!isFiniteNumber(version)) return failure('wrongShape', [message])
+    return failure(version > FORMAT_VERSION ? 'newerVersion' : 'otherVersion', [message])
   }
 
   const errors: string[] = []
+  const name = readName(data.name, errors)
   const elements = listOf(data.elements, 'elements', errors).flatMap(
     (item, index) => readElement(fieldsOf(item, `elements[${index}]`, errors), errors) ?? [],
   )
   const connections = listOf(data.connections, 'connections', errors).map((item, index) =>
     readConnection(fieldsOf(item, `connections[${index}]`, errors)),
   )
-  if (errors.length > 0) return { ok: false, errors }
-  return { ok: true, architecture: { elements, connections } }
+  if (errors.length > 0) return failure('wrongShape', errors)
+  return { ok: true, name, architecture: { elements, connections } }
+}
+
+function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
+  return { ok: false, code, errors }
+}
+
+// 판 1 에 이름이 없던 파일도 읽는다(없으면 null). 있는데 글자가 아니면 모양이 다른 파일이다
+function readName(value: unknown, errors: string[]): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'string') {
+    errors.push('name: 글자가 아니다')
+    return null
+  }
+  return value.trim() === '' ? null : value
 }
 
 function readElement(fields: Fields, errors: string[]): SimElement | null {
