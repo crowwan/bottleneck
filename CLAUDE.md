@@ -40,6 +40,7 @@
   - #58: 놓기 줄에서 놓기. 누르기·Enter 는 캔버스에 보이는 곳의 가운데, 끌어다 놓기는 놓은 자리(블록 가운데가 포인터, 왼쪽 위는 명령이 20px 격자에)에 `addElement` → 새 요소를 고른다. 끌기는 포인터 이벤트(누른 단추가 포인터를 잡음, 6px 넘게 움직여야 끌기, 캔버스 밖·Esc 면 없음, 끌기 뒤 click 은 삼킴). 끄는 동안의 요소는 화면 좌표의 층(`DragLayer`)에서 `transform` 으로, 놓일 이름은 `newElementName`. 캔버스는 놓을 자리를 ref(`CanvasPlacement`: centerSpot·dropSpot·dragStart·dragEnd)로 내준다
   - #59: 붙는 자리에서 끌어 잇기. 넓은 화면에서 블록에 올리거나 고르면 네 면에 붙는 자리(React Flow Handle 에 `connect-point` 모양, 위·아래는 연결 선이 닿는 곳과 같이 가운데에서 왼쪽), 블록 전체를 덮는 받는 곳(`connect-target`)에 놓으면 `EditActions.connect` → `connect` 명령, 새 연결을 고른다. 이을 수 없는 블록·이유는 `src/edit` 의 `connectBlockers`(끌기 시작에 한 번), 끄는 동안 흐림·포인터 옆 이유(`ConnectingOverlay`, 문장은 `problemText.ts` 의 `connectReasonText`)·잇는 중의 선(`ConnectingFlowLine`). 놓는 곳은 블록 위뿐(`connectionRadius` 0), Esc·빈 곳은 그만두기(Esc 는 고른 것을 풀지 않음)
   - #61: 설정 패널(요소). 요소를 고르면 이름(고칠 수 있음)·종류·제품과 종류마다의 줄(`src/panel/elementLines.ts`), 고침은 명령(rename·changeProduct·setSettings, `src/panel/panelActions.ts` — 슬라이더는 beginBatch·놓을 때/떠날 때 endBatch). 화면 단위(ms·%) ↔ 값은 `src/panel/units.ts` 한 곳. 칸의 초안 규칙은 `src/controls/useDraft.ts` 하나(트래픽 숫자 칸도): Enter 에 받지 않으면 알림, 떠나면 앞 값, 칸의 Esc 는 칸에서 끝남. 개수를 세는 값은 정수만(SPEC-001 범위). 패널은 요소 id, 줄은 제품을 key 로. 높이 720 에서 자동 확장 켠 컴퓨트는 패널만 37px 스크롤
+  - #73: 놓기·＋ 의 비키기는 겹침 기준(`src/edit/footprint.ts` 의 `overlaps` — 블록 116×96 + 이름표 24 + 둘레 틈 20, 왼쪽 위끼리 가로 156·세로 160 미만이면 겹침, 옮기기는 막지 않음). 블록 크기 값은 `tokens.test.ts` 가 `--block-w`·`--block-h` 와 묶는다. 위 줄 요약은 나가는 연결이 없는 발생원을 평균에서 뺀다
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -108,7 +109,7 @@ src/
     TipContext    요소 모양에 트리거 처리기와 aria-describedby 를 건네는 문맥(useTipTrigger)
     TipLayer      화면 좌표에 ElementTip 을 그리는 층(Esc·다른 곳 누르기, transform 으로 자리만 옮김)
   summary/        위 줄 요약
-    summarize.ts  결과 → 응답 시간·오류율(보내는 양으로 무게를 둔 평균)·먼저 무너진 곳 이름. 순수 함수
+    summarize.ts  결과 → 응답 시간·오류율(보내는 양으로 무게를 둔 평균, 이어지지 않은 발생원은 뺀다)·먼저 무너진 곳 이름. 순수 함수
     Summary       요약(값마다 useSimValue). 알림 영역은 먼저 무너진 곳 하나. SummaryView 는 모양만(카탈로그)
   controls/       아래 조작 줄
     traffic.ts    발생원 목록, 슬라이더 끝(처음 값 × 4), 화살표 키 한 번에 10(arrowStep), 숫자 칸에 받는 값(0 이상의 정수)
@@ -161,6 +162,7 @@ src/
     editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit·undo·redo·beginBatch·endBatch·canUndo·canRedo, 50 단계
     commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), ＋ 판의 종류(connectableKinds), 끌어 잇기에서 이을 수 없는 요소와 이유(connectBlockers), 놓으면 붙을 이름(newElementName)
     ids.ts        새 id 받기(e<n>·c<n>, 한 번 쓴 id 는 다시 쓰지 않는다)
+    footprint.ts  블록이 차지하는 자리(블록 크기 값 + 이름표 + 둘레 틈)와 겹침 판정(overlaps). 놓기·＋ 가 비킬 때 쓴다
     values.ts     설정값 하나의 검사와 받는 범위(숫자 칸 알림)
     moves.ts      옮기기 손동작: moveTo(끌기, 묶음을 열고 옮김)·moveBy(화살표 키). 묶음은 손동작이 끝날 때 endBatch
     editorStore.ts  화면이 편집 상태를 받는 작은 저장소: update(편집 상태 → 편집 상태), 아키텍처가 바뀌면 onPresent(계산 고리)를 구독자보다 먼저 부른다
