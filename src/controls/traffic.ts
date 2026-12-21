@@ -1,5 +1,6 @@
-// 트래픽 조작의 규칙 (SPEC-002 "아래 조작 줄"). React 를 모르는 순수 함수
-import type { Architecture, SimElement } from '../sim/architecture'
+// 트래픽 조작의 규칙 (SPEC-002 "아래 조작 줄"). React 를 모르는 순수 함수.
+// 초당 양을 바꾸는 것은 고치는 명령 setSettings(발생원)다(src/edit, SPEC-003 — 되돌리기 기록에 쌓인다)
+import type { Architecture } from '../sim/architecture'
 
 export type TrafficSource = {
   readonly id: string
@@ -14,16 +15,6 @@ export function sourcesOf(architecture: Architecture): TrafficSource[] {
   return architecture.elements.flatMap((element) =>
     element.kind === 'source' ? [{ id: element.id, name: element.name, requestsPerSecond: element.settings.requestsPerSecond }] : [],
   )
-}
-
-// 발생원 하나의 초당 양만 바꾼 새 아키텍처. 다른 요소·연결은 같은 객체 그대로 둔다(상태는 id 로 이어진다, SPEC-001 AC-36)
-export function withTraffic(architecture: Architecture, sourceId: string, requestsPerSecond: number): Architecture {
-  return {
-    ...architecture,
-    elements: architecture.elements.map(
-      (element): SimElement => (element.kind === 'source' && element.id === sourceId ? { ...element, settings: { requestsPerSecond } } : element),
-    ),
-  }
 }
 
 // 슬라이더의 화살표 키 한 번에 움직이는 양. 눈금(step)은 1 이라(숫자 칸의 1505 를 1510 자리에 그리지 않게) 화살표만 따로 10 씩

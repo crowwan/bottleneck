@@ -1,6 +1,7 @@
 // 테스트가 넣어 주는 프레임과 탭 가림. 진짜 시계·requestAnimationFrame 대신 테스트가 "200ms 가 지났다"를 넣는다
 import type { FrameSource, Visibility } from '../loop/simLoop'
 import type { MotionPreference } from '../dots/dotDriver'
+import type { ScreenWidth } from '../layout/wideScreen'
 
 export type ManualFrames = FrameSource & {
   // 시계를 ms 만큼 옮기고, 기다리는 프레임이 있으면 그 시각으로 부른다
@@ -81,6 +82,25 @@ export function manualMotion(reduced = false): ManualMotion {
     },
     setQuietly(next) {
       value = next
+    },
+  }
+}
+
+export type ManualScreenWidth = ScreenWidth & { set(wide: boolean): void }
+
+// 테스트가 넓히고 좁히는 화면 폭(760 이상인가). jsdom 에는 matchMedia 가 없다
+export function manualScreenWidth(wide = true): ManualScreenWidth {
+  let value = wide
+  const listeners = new Set<() => void>()
+  return {
+    wide: () => value,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    set(next) {
+      value = next
+      for (const listener of listeners) listener()
     },
   }
 }

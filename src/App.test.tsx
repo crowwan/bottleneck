@@ -3,12 +3,28 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
-import { manualFrames, manualVisibility, type ManualFrames, type ManualVisibility } from './test/frames'
+import {
+  manualFrames,
+  manualScreenWidth,
+  manualVisibility,
+  type ManualFrames,
+  type ManualScreenWidth,
+  type ManualVisibility,
+} from './test/frames'
 
-// 앱을 넣어 주는 프레임으로 연다. 첫 프레임은 시작 시각만 잡는다
-function renderApp(props: { architecture?: Architecture; visibility?: ManualVisibility } = {}): ManualFrames {
+type RenderOptions = { architecture?: Architecture; visibility?: ManualVisibility; screenWidth?: ManualScreenWidth }
+
+// 앱을 넣어 주는 프레임으로 연다. 첫 프레임은 시작 시각만 잡는다. 화면은 넓은 화면(760 이상)이 기본이다
+function renderApp(props: RenderOptions = {}): ManualFrames {
   const frames = manualFrames()
-  render(<App architecture={props.architecture} frames={frames} visibility={props.visibility ?? manualVisibility()} />)
+  render(
+    <App
+      architecture={props.architecture}
+      frames={frames}
+      visibility={props.visibility ?? manualVisibility()}
+      screenWidth={props.screenWidth ?? manualScreenWidth(true)}
+    />,
+  )
   act(() => frames.advance(0))
   return frames
 }
@@ -509,5 +525,229 @@ describe('SPEC-002 흐름 보기 — 기준 예시가 검사를 통과하지 못
     expect(screen.queryByRole('button', { name: '멈춤' })).not.toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(within(screen.getByRole('banner')).queryByText('응답 시간')).not.toBeInTheDocument()
+  })
+})
+
+// 캔버스의 요소 블록 하나(이름으로)
+function block(name: string): HTMLElement {
+  return within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: new RegExp(`^${name},`) })
+}
+
+// 고른 블록·연결 선의 이름들(이름 끝이 ", 고름")
+function selectedNames(): string[] {
+  const canvas = screen.getByRole('region', { name: '캔버스' })
+  return [...within(canvas).queryAllByRole('group'), ...within(canvas).queryAllByRole('img')]
+    .map((element) => element.getAttribute('aria-label') ?? '')
+    .filter((name) => name.endsWith(', 고름'))
+}
+
+function connection(name: string): HTMLElement {
+  return within(screen.getByRole('region', { name: '캔버스' })).getByRole('img', { name: new RegExp(`^${name}`) })
+}
+
+function panel(): HTMLElement {
+  return screen.getByRole('complementary', { name: '설정' })
+}
+
+// 블록이 캔버스에 놓인 자리(React Flow 가 요소를 감싼 곳의 transform). 자리는 글자·역할로 드러나지 않아 구조로 찾는다.
+// jsdom 은 translate(800px, 0px) 를 translate(800px) 로 줄여 적어 y 가 없으면 0 이다
+function placed(name: string): { x: number; y: number } {
+  const wrapper = block(name).closest<HTMLElement>('.react-flow__node')
+  const match = /translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/.exec(wrapper?.style.transform ?? '')
+  if (!match) throw new Error(`${name} 블록의 자리를 읽지 못했다`)
+  return { x: Number(match[1]), y: Number(match[2] ?? 0) }
+}
+
+function press(key: string): void {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key })
+}
+
+const BASE_ELEMENTS = BASELINE_ARCHITECTURE.elements
+
+describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
+  it('AC-1 넓은 화면에서 왼쪽에 종류 일곱 개의 놓기 줄, 오른쪽에 설정 패널이 보이고, 고른 것이 없으면 패널에 안내 한 줄이 보인다', () => {
+    renderApp()
+    const palette = screen.getByRole('group', { name: '요소 놓기' })
+
+    expect(within(palette).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '발생원',
+      '로드 밸런서',
+      '컴퓨트',
+      '큐',
+      '캐시',
+      'DB',
+      '외부 API',
+    ])
+    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    // 놓기 줄 · 캔버스 · 설정 패널 순서로 놓인다
+    const canvas = screen.getByRole('region', { name: '캔버스' })
+    expect(palette.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(canvas.compareDocumentPosition(panel()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('AC-1 되돌리기·다시 하기 단추는 아직 꺼져 있고(#63), 놓기 줄의 종류를 눌러도 아직 요소가 생기지 않는다(#58)', () => {
+    renderApp()
+
+    expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '다시 하기' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '컴퓨트' }))
+    expect(within(screen.getByRole('region', { name: '캔버스' })).getAllByRole('group')).toHaveLength(BASE_ELEMENTS.length)
+  })
+
+  it('AC-3 화면 폭 760 미만에서는 놓기 줄과 설정 패널이 없고, 블록을 눌러도 고른 상태가 되지 않는다', () => {
+    renderApp({ screenWidth: manualScreenWidth(false) })
+
+    expect(screen.queryByRole('group', { name: '요소 놓기' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: '설정' })).not.toBeInTheDocument()
+    fireEvent.click(block('DB'))
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('AC-3 고른 채로 화면이 760 미만으로 좁아지면 놓기 줄·패널이 사라지고 고른 표시도 없어진다', () => {
+    const screenWidth = manualScreenWidth(true)
+    renderApp({ screenWidth })
+    fireEvent.click(block('DB'))
+    expect(selectedNames()).toEqual(['DB, 괜찮음, 사용률 0%, 고름'])
+
+    act(() => screenWidth.set(false))
+
+    expect(screen.queryByRole('complementary', { name: '설정' })).not.toBeInTheDocument()
+    expect(selectedNames()).toEqual([])
+    // 다시 넓혀도 고른 것은 풀린 채다(보이지 않는 동안 고른 상태가 남지 않는다)
+    act(() => screenWidth.set(true))
+    expect(selectedNames()).toEqual([])
+    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+  })
+})
+
+describe('SPEC-003 놓고 잇기 — 고르기', () => {
+  it('AC-9 블록을 누르면 고른 상태가 되고, 패널에 그 요소의 이름(읽기 전용)과 종류가 보인다', () => {
+    renderApp()
+
+    fireEvent.click(block('API 서버'))
+
+    expect(selectedNames()).toEqual(['API 서버, 괜찮음, 사용률 0%, 고름'])
+    expect(block('API 서버')).toHaveAttribute('data-selected', 'true')
+    const name = within(panel()).getByRole('textbox', { name: '이름' })
+    expect(name).toHaveValue('API 서버')
+    expect(name).toHaveAttribute('readonly')
+    expect(within(panel()).getByText('컴퓨트')).toBeVisible()
+    // 지우기는 #62
+    expect(within(panel()).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
+  })
+
+  it('AC-9 다른 블록을 누르면 앞의 것은 풀리고 하나만 고른 상태다', () => {
+    renderApp()
+    fireEvent.click(block('API 서버'))
+
+    fireEvent.click(block('DB'))
+
+    expect(selectedNames()).toEqual(['DB, 괜찮음, 사용률 0%, 고름'])
+    expect(within(panel()).getByRole('textbox', { name: '이름' })).toHaveValue('DB')
+  })
+
+  it('AC-9 연결 선을 누르면 그 선만 고른 상태(굵은 먹색 선)가 되고, 패널에 "앞 → 뒤"와 방식이 보인다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+
+    fireEvent.click(connection('호출: ALB에서 API 서버까지'))
+
+    expect(selectedNames()).toEqual(['호출: ALB에서 API 서버까지, 고름'])
+    // 선 모양(굵기·색)을 정하는 고른 표시는 글자로 드러나지 않는 상태라 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+    const lines = within(screen.getByRole('region', { name: '캔버스' })).getAllByTestId('connection')
+    expect(lines.filter((line) => line.dataset.selected === 'true')).toHaveLength(1)
+    expect(within(panel()).getByRole('heading', { name: 'ALB에서 API 서버까지' })).toHaveTextContent('ALB → API 서버')
+    expect(within(panel()).getByText('호출')).toBeVisible()
+  })
+
+  it('AC-9 Esc 를 누르면 고른 상태가 풀리고 패널이 안내 한 줄로 돌아간다', () => {
+    renderApp()
+    fireEvent.click(block('DB'))
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+
+    expect(selectedNames()).toEqual([])
+    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+  })
+
+  it('AC-9 키보드: 블록에 포커스를 두고 Enter 를 누르면 고른 상태가 된다', () => {
+    renderApp()
+    block('캐시').focus()
+
+    press('Enter')
+
+    expect(selectedNames()).toEqual(['캐시, 괜찮음, 사용률 0%, 고름'])
+  })
+})
+
+describe('SPEC-003 놓고 잇기 — 옮기기', () => {
+  it('AC-8 고른 블록은 화살표 키로 20px 씩 옮겨진다', () => {
+    renderApp()
+    const db = BASE_ELEMENTS.find((element) => element.id === 'db')
+    if (!db) throw new Error('기준 예시에 DB 가 없다')
+    expect(placed('DB')).toEqual({ x: db.x, y: db.y })
+    fireEvent.click(block('DB'))
+    block('DB').focus()
+
+    press('ArrowRight')
+    press('ArrowRight')
+    press('ArrowDown')
+
+    expect(placed('DB')).toEqual({ x: db.x + 40, y: db.y + 20 })
+    press('ArrowLeft')
+    press('ArrowUp')
+    expect(placed('DB')).toEqual({ x: db.x + 20, y: db.y })
+  })
+
+  it('AC-8 고르지 않은 블록은 화살표 키로 옮겨지지 않는다', () => {
+    renderApp()
+    const before = placed('DB')
+    block('DB').focus()
+
+    press('ArrowRight')
+
+    expect(placed('DB')).toEqual(before)
+  })
+
+  it('AC-3 좁은 화면에서는 블록에서 Enter·화살표 키를 눌러도 고르거나 옮겨지지 않는다', () => {
+    renderApp({ screenWidth: manualScreenWidth(false) })
+    const before = placed('DB')
+    block('DB').focus()
+
+    press('Enter')
+    press('ArrowRight')
+
+    expect(selectedNames()).toEqual([])
+    expect(placed('DB')).toEqual(before)
+  })
+})
+
+describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
+  it('AC-29 발생원이 없으면 위 줄의 응답 시간·오류율이 "—"이고, 아래 조작 줄에 트래픽 줄이 없다', () => {
+    const noSource: Architecture = {
+      elements: BASE_ELEMENTS.filter((element) => element.kind !== 'source'),
+      connections: BASELINE_ARCHITECTURE.connections.filter((connection) => connection.from !== 'user'),
+    }
+    const frames = renderApp({ architecture: noSource })
+    runFor(frames, 1, 1)
+
+    expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 —')
+    expect(summaryItem('오류율')).toHaveTextContent('오류율 —')
+    expect(within(screen.getByRole('contentinfo')).queryByRole('slider')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('contentinfo')).getByRole('button', { name: '멈춤' })).toBeInTheDocument()
+  })
+
+  it('AC-29 요소가 하나도 없으면 캔버스에 "왼쪽 줄에서 요소를 끌어다 놓으세요" 한 줄이 보인다', () => {
+    renderApp({ architecture: { elements: [], connections: [] } })
+    const canvas = screen.getByRole('region', { name: '캔버스' })
+
+    expect(within(canvas).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
+    expect(within(canvas).queryAllByRole('group')).toEqual([])
+  })
+
+  it('요소가 있으면 빈 캔버스 안내는 없다', () => {
+    renderApp()
+
+    expect(screen.queryByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).not.toBeInTheDocument()
   })
 })

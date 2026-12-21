@@ -1,29 +1,39 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { validateArchitecture } from './sim/validate'
 import { Canvas } from './canvas/Canvas'
+import type { EditActions } from './canvas/EditContext'
 import { ProblemList } from './canvas/ProblemList'
+import { isSelected, type Selection } from './canvas/selection'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
-import { sliderMax, sourcesOf, withTraffic } from './controls/traffic'
+import { sliderMax, sourcesOf } from './controls/traffic'
+import type { EditCommand } from './edit/commands'
+import { createEditor, edit, endBatch, type Editor } from './edit/editor'
+import { createEditorStore, type EditorStore } from './edit/editorStore'
+import { moveBy, moveTo } from './edit/moves'
+import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, Visibility } from './loop/simLoop'
 import { useSimLoop } from './loop/useSimLoop'
+import { Palette } from './palette/Palette'
+import { SelectedPanel } from './panel/SelectedPanel'
 import { Summary } from './summary/Summary'
 import './App.css'
 
 type AppProps = {
   // 아키텍처는 밖에서 받을 수 있다(테스트가 고장 낸 아키텍처를 넣는다). 앱은 기준 예시로 연다
   architecture?: Architecture
-  // 계산 고리의 프레임과 탭 가림. 테스트가 넣는다. 없으면 브라우저 것
+  // 계산 고리의 프레임과 탭 가림, 화면 폭(760 이상인가). 테스트가 넣는다. 없으면 브라우저 것
   frames?: FrameSource
   visibility?: Visibility
+  screenWidth?: ScreenWidth
 }
 
-// 첫 화면: 위 줄, 캔버스, 아래 조작 줄(SPEC-002 "첫 화면"). 검사를 통과하면 계산이 바로 돈다.
+// 첫 화면: 위 줄, [놓기 줄 · 캔버스 · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
 // 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약과 조작 줄은 두지 않는다
-export function App({ architecture = BASELINE_ARCHITECTURE, frames, visibility }: AppProps) {
+export function App({ architecture = BASELINE_ARCHITECTURE, frames, visibility, screenWidth }: AppProps) {
   const problems = validateArchitecture(architecture)
 
   if (problems.length > 0) {
@@ -34,7 +44,7 @@ export function App({ architecture = BASELINE_ARCHITECTURE, frames, visibility }
       </div>
     )
   }
-  return <LiveView initial={architecture} frames={frames} visibility={visibility} />
+  return <LiveView initial={architecture} frames={frames} visibility={visibility} screenWidth={screenWidth} />
 }
 
 // 위 줄: 왼쪽에 앱 이름과 아키텍처 이름, 오른쪽에 요약(children)
@@ -53,24 +63,49 @@ type LiveViewProps = {
   initial: Architecture
   frames?: FrameSource
   visibility?: Visibility
+  screenWidth?: ScreenWidth
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·조작 줄에 잇는다.
-// 트래픽을 바꾸면 새 아키텍처 객체를 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다)
-function LiveView({ initial, frames, visibility }: LiveViewProps) {
-  const [architecture, setArchitecture] = useState(initial)
+// 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
+// 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
+// 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
+function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState(1)
-  const loop = useSimLoop(architecture, { frames, visibility, speed, running })
+  // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
+  const loop = useSimLoop(initial, { frames, visibility, speed, running })
+  const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
+  const architecture = useSyncExternalStore(editorStore.subscribe, editorStore.get).present
+  const wide = useWideScreen(screenWidth)
+  const [selection, setSelection] = useState<Selection | null>(null)
+  // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게)
+  if (!wide && selection !== null) setSelection(null)
+  const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
   // 슬라이더의 처음 끝은 처음 값의 4배
   const initialMax = useMemo(() => new Map(sourcesOf(initial).map((source) => [source.id, sliderMax(source.requestsPerSecond)])), [initial])
+
+  // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다)
+  useEffect(() => {
+    if (!wide) return
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') setSelection(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [wide])
 
   return (
     <div className="app">
       <AppTop>
         <Summary loop={loop} />
       </AppTop>
-      <Canvas architecture={architecture} loop={loop} />
+      <div className="app-body">
+        {/* 놓기 줄은 자리와 모양만 있다. 놓기는 #58, 되돌리기 단추는 #63 */}
+        {wide && <Palette onPick={ignore} canUndo={false} canRedo={false} onUndo={ignore} onRedo={ignore} />}
+        <Canvas architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} />
+        {wide && <SelectedPanel architecture={architecture} selection={selection} />}
+      </div>
       <footer className="app-controls">
         {sourcesOf(architecture).map((source) => (
           <TrafficControl
@@ -78,7 +113,11 @@ function LiveView({ initial, frames, visibility }: LiveViewProps) {
             name={source.name}
             value={source.requestsPerSecond}
             initialMax={initialMax.get(source.id) ?? sliderMax(source.requestsPerSecond)}
-            onChange={(value) => setArchitecture((current) => withTraffic(current, source.id, value))}
+            onChange={(value) =>
+              editorStore.update(
+                applying({ type: 'setSettings', id: source.id, change: { kind: 'source', settings: { requestsPerSecond: value } } }),
+              )
+            }
           />
         ))}
         <TimeControls running={running} onRunningChange={setRunning} onReset={() => loop.reset()} speed={speed} onSpeedChange={setSpeed} />
@@ -86,4 +125,35 @@ function LiveView({ initial, frames, visibility }: LiveViewProps) {
       </footer>
     </div>
   )
+}
+
+function ignore(): void {}
+
+// 명령 하나를 적용한다. 받지 않은 명령은 편집 상태 그대로
+function applying(command: EditCommand): (editor: Editor) => Editor {
+  return (editor) => {
+    const result = edit(editor, command)
+    return result.ok ? result.editor : editor
+  }
+}
+
+// 캔버스의 손동작 → 편집 상태·고른 것. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다
+function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAction<Selection | null>>): EditActions {
+  return {
+    select(target) {
+      setSelection((current) => (isSelected(current, target.type, target.id) ? current : target))
+    },
+    unselect(target) {
+      setSelection((current) => (isSelected(current, target.type, target.id) ? null : current))
+    },
+    moveTo(id, x, y) {
+      store.update((editor) => moveTo(editor, id, x, y))
+    },
+    moveBy(id, dx, dy) {
+      store.update((editor) => moveBy(editor, id, dx, dy))
+    },
+    settle() {
+      store.update(endBatch)
+    },
+  }
 }

@@ -409,10 +409,14 @@ function EditSections() {
       </Section>
 
       <Section title="설정 패널">
-        <p className="catalog-caption">고른 것 없음 · 요소(발생원, 컴퓨트 EKS 자동 확장 켬·끔, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
+        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS 자동 확장 켬·끔, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
         <div className="catalog-floor catalog-edit">
           <PanelFrame>
             <SettingsPanel />
+          </PanelFrame>
+          <PanelFrame>
+            {/* 앱의 #57~#60 화면: 머리만, 이름은 읽기 전용, 지우기 없음 */}
+            <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={fixedText('API 서버')} readOnly />} />
           </PanelFrame>
           <PanelFrame>
             <SettingsPanel head={<ElementHead kindLabel="발생원" name={fixedText('사용자')} />} onDelete={() => undefined}>

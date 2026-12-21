@@ -1,7 +1,10 @@
 // 아키텍처 → React Flow 의 요소·연결. 아키텍처 데이터가 기준이고 React Flow 는 그것을 그리는 쪽이다(ADR 001)
-// 요소·연결을 옮기거나 잇거나 고르거나 지울 수 없게 하나하나에 적어 둔다(SPEC-002 "캔버스", 놓기·잇기는 SPEC-003)
+// 무엇을 할 수 있는지(옮기기·고르기)와 고른 상태를 하나하나에 적어 둔다. 보기만 하는 캔버스(SPEC-002, 좁은 화면)는 모두 끈다.
+// 잇기(#59)·지우기(#62)는 아직 끈다
 import type { Edge, Node } from '@xyflow/react'
 import { connectionMode, type Architecture, type ConnectionMode, type SimElement } from '../sim/architecture'
+import { MODE_LABELS } from '../element/kinds'
+import { isSelected, type Selection } from './selection'
 
 // 요소에는 블록 값을 싣지 않는다. 값은 요소 모양(ElementNode)이 자기 id 로 저장소에서 읽는다(blockStore.ts).
 // 그래서 nodes 는 아키텍처가 바뀔 때만 새로 만들어지고, 걸음마다 React Flow 가 요소 전부를 다시 맞추지 않는다
@@ -13,11 +16,17 @@ export type ConnectionEdge = Edge<ConnectionEdgeData, 'connection'> & { data: Co
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
-// 연결 방식의 화면 이름(GLOSSARY). src/sim 은 방식의 코드만 안다
-const MODE_LABELS: Record<ConnectionMode, string> = { call: '호출', enqueue: '넣기', dequeue: '꺼내기' }
+// 캔버스를 어떻게 쓰는가. editable: 넓은 화면(SPEC-003)에서 옮기고 고른다. 좁은 화면은 보기만(SPEC-002)
+export type FlowView = { readonly editable: boolean; readonly selection: Selection | null }
 
-export function architectureToFlow(architecture: Architecture): { nodes: ElementNode[]; edges: ConnectionEdge[] } {
+const VIEW_ONLY: FlowView = { editable: false, selection: null }
+
+export type Flow = { nodes: ElementNode[]; edges: ConnectionEdge[] }
+
+export function architectureToFlow(architecture: Architecture, view: FlowView = VIEW_ONLY): Flow {
   const byId = new Map(architecture.elements.map((element) => [element.id, element]))
+  const { editable } = view
+  const selection = editable ? view.selection : null
 
   const nodes = architecture.elements.map(
     (element): ElementNode => ({
@@ -25,9 +34,10 @@ export function architectureToFlow(architecture: Architecture): { nodes: Element
       type: 'element',
       position: { x: element.x, y: element.y },
       data: {},
-      draggable: false,
+      draggable: editable,
       connectable: false,
-      selectable: false,
+      selectable: editable,
+      selected: isSelected(selection, 'element', element.id),
       deletable: false,
       // 요소 블록이 이미 포커스를 받는다(tabIndex 0). React Flow 의 감싸개가 한 번 더 받지 않게
       focusable: false,
@@ -41,6 +51,7 @@ export function architectureToFlow(architecture: Architecture): { nodes: Element
     if (from === undefined || to === undefined) return []
     const [out, into] = facingSides(from, to)
     const mode = connectionMode(from.kind, to.kind)
+    const selected = isSelected(selection, 'connection', connection.id)
     return [
       {
         id: connection.id,
@@ -51,8 +62,10 @@ export function architectureToFlow(architecture: Architecture): { nodes: Element
         targetHandle: `in-${into}`,
         data: { mode },
         // 선은 그림이라 이름으로 방식과 앞·뒤를 읽힌다. 조사가 이름의 받침에 따라 바뀌지 않게 "에서 … 까지"
-        ariaLabel: `${MODE_LABELS[mode]}: ${from.name}에서 ${to.name}까지`,
-        selectable: false,
+        // 고른 선은 요소 블록처럼 이름 끝에 "고름"
+        ariaLabel: `${MODE_LABELS[mode]}: ${from.name}에서 ${to.name}까지${selected ? ', 고름' : ''}`,
+        selectable: editable,
+        selected,
         deletable: false,
         focusable: false,
       },
@@ -60,6 +73,24 @@ export function architectureToFlow(architecture: Architecture): { nodes: Element
   })
 
   return { nodes, edges }
+}
+
+// 그리는 모양이 같은가: 요소의 id·종류·이름·자리와 연결의 id·앞·뒤. 트래픽·설정값·연결의 값은 보지 않는다.
+// 같으면 캔버스가 React Flow 의 요소·연결을 새로 만들지 않는다(걸음마다 바뀌는 값으로 React Flow 가 다시 맞추지 않게)
+export function sameLayout(a: Architecture, b: Architecture): boolean {
+  if (a === b) return true
+  if (a.elements.length !== b.elements.length || a.connections.length !== b.connections.length) return false
+  const elementsSame = a.elements.every((element, index) => {
+    const other = b.elements[index]
+    return element.id === other.id && element.kind === other.kind && element.name === other.name && element.x === other.x && element.y === other.y
+  })
+  return (
+    elementsSame &&
+    a.connections.every((connection, index) => {
+      const other = b.connections[index]
+      return connection.id === other.id && connection.from === other.from && connection.to === other.to
+    })
+  )
 }
 
 // 두 요소가 놓인 방향에서 마주 보는 면: 가로로 더 떨어졌으면 옆면끼리, 세로로 더 떨어졌으면 위·아래끼리

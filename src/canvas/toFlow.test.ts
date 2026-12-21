@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement } from '../sim/products'
-import { architectureToFlow } from './toFlow'
+import { baselineAt } from '../test/architectures'
+import { architectureToFlow, sameLayout } from './toFlow'
 
 describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결로', () => {
   const { nodes, edges } = architectureToFlow(BASELINE_ARCHITECTURE)
@@ -71,5 +72,88 @@ describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결
     for (const edge of edges) {
       expect(edge).toMatchObject({ selectable: false, deletable: false, focusable: false })
     }
+  })
+})
+
+describe('SPEC-003 놓고 잇기 — 고칠 수 있는 캔버스의 요소·연결', () => {
+  it('AC-8·9 넓은 화면(고칠 수 있음)에서는 요소를 옮기고 고를 수 있고, 연결은 고를 수 있다. 잇기·지우기는 아직 없다', () => {
+    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: null })
+
+    for (const node of flow.nodes) {
+      expect(node).toMatchObject({ draggable: true, selectable: true, connectable: false, deletable: false, selected: false })
+      // 포커스는 여전히 요소 블록 하나만 받는다(화살표 키는 블록이 받는다)
+      expect(node.focusable).toBe(false)
+    }
+    for (const edge of flow.edges) {
+      expect(edge).toMatchObject({ selectable: true, deletable: false, focusable: false, selected: false })
+    }
+  })
+
+  it('AC-9 고른 요소 하나만 selected 이고, 연결은 아무것도 고른 상태가 아니다', () => {
+    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: { type: 'element', id: 'db' } })
+
+    expect(flow.nodes.filter((node) => node.selected).map((node) => node.id)).toEqual(['db'])
+    expect(flow.edges.some((edge) => edge.selected)).toBe(false)
+  })
+
+  it('AC-9 고른 연결 하나만 selected 이고 이름 끝에 ", 고름" 이 붙는다', () => {
+    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: { type: 'connection', id: 'c2' } })
+
+    expect(flow.edges.filter((edge) => edge.selected).map((edge) => edge.ariaLabel)).toEqual(['호출: ALB에서 API 서버까지, 고름'])
+    expect(flow.nodes.some((node) => node.selected)).toBe(false)
+  })
+
+  it('AC-3 좁은 화면(보기만)에서는 고른 것을 받아도 아무것도 고른 상태가 아니다', () => {
+    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: false, selection: { type: 'element', id: 'db' } })
+
+    expect(flow.nodes.some((node) => node.selected)).toBe(false)
+  })
+})
+
+describe('SPEC-003 놓고 잇기 — 캔버스를 다시 맞추는 때(sameLayout)', () => {
+  it('트래픽만 바꾼 아키텍처는 그리는 모양이 같다', () => {
+    expect(sameLayout(BASELINE_ARCHITECTURE, baselineAt(1500))).toBe(true)
+  })
+
+  it('요소의 설정값만 바꾼 아키텍처는 그리는 모양이 같다', () => {
+    const changed: Architecture = {
+      ...BASELINE_ARCHITECTURE,
+      elements: BASELINE_ARCHITECTURE.elements.map((element) =>
+        element.kind === 'cache' ? { ...element, settings: { ...element.settings, hitRate: 0.5 } } : element,
+      ),
+    }
+    expect(sameLayout(BASELINE_ARCHITECTURE, changed)).toBe(true)
+  })
+
+  it('연결의 값(비율·타임아웃)만 바꾼 아키텍처는 그리는 모양이 같다', () => {
+    const changed: Architecture = {
+      ...BASELINE_ARCHITECTURE,
+      connections: BASELINE_ARCHITECTURE.connections.map((connection) => ({ ...connection, timeout: 9 })),
+    }
+    expect(sameLayout(BASELINE_ARCHITECTURE, changed)).toBe(true)
+  })
+
+  it.each([
+    ['자리', (element: Architecture['elements'][number]) => ({ ...element, x: element.x + 20 })],
+    ['이름(연결 이름에 들어간다)', (element: Architecture['elements'][number]) => ({ ...element, name: `${element.name}!` })],
+  ])('요소의 %s 가 바뀌면 그리는 모양이 다르다', (_, change) => {
+    const changed: Architecture = {
+      ...BASELINE_ARCHITECTURE,
+      elements: BASELINE_ARCHITECTURE.elements.map((element) => (element.id === 'api' ? change(element) : element)),
+    }
+    expect(sameLayout(BASELINE_ARCHITECTURE, changed)).toBe(false)
+  })
+
+  it('요소나 연결이 늘거나 줄면 그리는 모양이 다르다', () => {
+    expect(sameLayout(BASELINE_ARCHITECTURE, { ...BASELINE_ARCHITECTURE, connections: BASELINE_ARCHITECTURE.connections.slice(1) })).toBe(false)
+    expect(sameLayout(BASELINE_ARCHITECTURE, { ...BASELINE_ARCHITECTURE, elements: BASELINE_ARCHITECTURE.elements.slice(1) })).toBe(false)
+  })
+
+  it('연결의 앞·뒤가 바뀌면 그리는 모양이 다르다', () => {
+    const changed: Architecture = {
+      ...BASELINE_ARCHITECTURE,
+      connections: BASELINE_ARCHITECTURE.connections.map((connection) => (connection.id === 'c3' ? { ...connection, to: 'db' } : connection)),
+    }
+    expect(sameLayout(BASELINE_ARCHITECTURE, changed)).toBe(false)
   })
 })

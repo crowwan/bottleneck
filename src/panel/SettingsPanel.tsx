@@ -6,7 +6,7 @@ import './Panel.css'
 type EmptyPanelProps = { head?: undefined; onDelete?: undefined; children?: undefined }
 type FilledPanelProps = {
   head: ReactNode // ElementHead 또는 ConnectionHead
-  onDelete(): void
+  onDelete?(): void // 없으면 "지우기" 단추가 없다
   children?: ReactNode // 줄들(fields.tsx)
 }
 
@@ -21,20 +21,22 @@ export function SettingsPanel(props: EmptyPanelProps | FilledPanelProps) {
         <>
           {props.head}
           <div className="panel-rows">{props.children}</div>
-          <button type="button" className="panel-delete" onClick={props.onDelete}>
-            지우기
-          </button>
+          {props.onDelete && (
+            <button type="button" className="panel-delete" onClick={props.onDelete}>
+              지우기
+            </button>
+          )}
         </>
       )}
     </aside>
   )
 }
 
-// 요소의 머리: 이름 칸(Enter·떠날 때 반영) 아래에 종류
-export function ElementHead({ kindLabel, name }: { kindLabel: string; name: FieldText }) {
+// 요소의 머리: 이름 칸(Enter·떠날 때 반영) 아래에 종류. readOnly 면 칸이 보이기만 하고 고칠 수 없다
+export function ElementHead({ kindLabel, name, readOnly }: { kindLabel: string; name: FieldText; readOnly?: boolean }) {
   return (
     <div className="panel-head">
-      <FieldInput {...name} className="panel-name" ariaLabel="이름" />
+      <FieldInput {...name} className="panel-name" ariaLabel="이름" readOnly={readOnly} />
       <span className="panel-kind">{kindLabel}</span>
     </div>
   )

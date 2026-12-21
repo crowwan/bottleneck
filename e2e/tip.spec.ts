@@ -96,27 +96,6 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await expect(tipOf(page)).toBeHidden()
   })
 
-  test('AC-21 화면 오른쪽·아래 끝 가까이에서는 포인터의 왼쪽·위로 뒤집혀 화면 밖으로 나가지 않는다', async ({ page }) => {
-    const viewport = await viewportOf(page)
-    const canvas = await boxOf(canvasOf(page))
-    // 외부 AI API(오른쪽 아래)의 가운데를 캔버스 오른쪽 아래 구석 가까이로 민다.
-    // 구석 바로 위에는 React Flow 글자표시가 있어 그만큼 비켜 둔다
-    const ai = centerOf(await boxOf(blockNamed(page, '외부 AI API')))
-    const corner = { x: viewport.width - 80, y: canvas.y + canvas.height - 60 }
-    await drag(page, await emptyFloorPoint(page), { x: corner.x - ai.x, y: corner.y - ai.y })
-    await expect(async () => {
-      expectNear(centerOf(await boxOf(blockNamed(page, '외부 AI API'))).x, corner.x)
-    }).toPass()
-
-    await page.mouse.move(corner.x, corner.y)
-
-    await expect(tipOf(page)).toContainText('외부 API · 외부 AI API')
-    const tip = await boxOf(tipOf(page))
-    expectNear(tip.x + tip.width, corner.x - GAP)
-    expectNear(tip.y + tip.height, corner.y - GAP)
-    await expectInsideViewport(page)
-  })
-
   test('AC-21 화면 폭 390 에서도 뜬 것이 화면 밖으로 나가지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
@@ -230,24 +209,6 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await expect(tipOf(page)).toContainText('DB · RDS 작게')
   })
 
-  test('블록이 포인터를 받아도 블록 위에서 끌면 캔버스가 밀리고(요소는 그대로), 휠로 확대된다', async ({ page }) => {
-    const before = await boxOf(blockNamed(page, 'DB'))
-    const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
-
-    await drag(page, api, { x: 80, y: 40 })
-    await expect(async () => {
-      const after = await boxOf(blockNamed(page, 'DB'))
-      expect(after.x - before.x).toBeCloseTo(80, 0)
-      expect(after.y - before.y).toBeCloseTo(40, 0)
-    }).toPass()
-
-    const db = centerOf(await boxOf(blockNamed(page, 'DB')))
-    await page.mouse.move(db.x, db.y)
-    await page.mouse.wheel(0, -400)
-    await expect(async () => {
-      expect((await boxOf(blockNamed(page, 'DB'))).width).toBeGreaterThan(before.width + 1)
-    }).toPass()
-  })
 })
 
 test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보(터치)', () => {
@@ -263,5 +224,52 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보(터치)', () =
     const floor = await emptyFloorPoint(page)
     await page.touchscreen.tap(floor.x, floor.y)
     await expect(tipOf(page)).toBeHidden()
+  })
+})
+
+// 좁은 화면(폭 759, SPEC-003 AC-3)은 SPEC-002 화면 그대로다: 블록을 끌면 캔버스가 밀리고, 캔버스가 화면 오른쪽 끝까지 닿는다.
+// 넓은 화면에서는 블록을 끌면 블록이 옮겨지고(e2e/edit.spec.ts), 캔버스 오른쪽에 설정 패널이 있어 화면 끝에 블록을 둘 수 없다
+test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보(좁은 화면, 폭 759)', () => {
+  test.use({ viewport: { width: 759, height: 720 } })
+
+  test('AC-21 화면 오른쪽·아래 끝 가까이에서는 포인터의 왼쪽·위로 뒤집혀 화면 밖으로 나가지 않는다', async ({ page }) => {
+    const viewport = await viewportOf(page)
+    const canvas = await boxOf(canvasOf(page))
+    // 외부 AI API(오른쪽 아래)의 가운데를 캔버스(= 화면) 오른쪽 아래 구석 가까이로 민다.
+    // 구석 바로 위에는 React Flow 글자표시가 있어 그만큼 비켜 둔다
+    const ai = centerOf(await boxOf(blockNamed(page, '외부 AI API')))
+    const corner = { x: viewport.width - 80, y: canvas.y + canvas.height - 60 }
+    await drag(page, await emptyFloorPoint(page), { x: corner.x - ai.x, y: corner.y - ai.y })
+    await expect(async () => {
+      expectNear(centerOf(await boxOf(blockNamed(page, '외부 AI API'))).x, corner.x)
+    }).toPass()
+
+    await page.mouse.move(corner.x, corner.y)
+
+    await expect(tipOf(page)).toContainText('외부 API · 외부 AI API')
+    const tip = await boxOf(tipOf(page))
+    expectNear(tip.x + tip.width, corner.x - GAP)
+    expectNear(tip.y + tip.height, corner.y - GAP)
+    await expectInsideViewport(page)
+  })
+
+  test('AC-3 블록이 포인터를 받아도 블록 위에서 끌면 캔버스가 밀리고(요소는 그대로), 휠로 확대된다', async ({ page }) => {
+    // 좁은 화면은 0.88배에서 왼쪽부터 보여 오른쪽 끝(DB)은 밀면 화면 밖으로 나간다. 왼쪽의 ALB 로 본다
+    const before = await boxOf(blockNamed(page, 'ALB'))
+    const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
+
+    await drag(page, api, { x: 80, y: 40 })
+    await expect(async () => {
+      const after = await boxOf(blockNamed(page, 'ALB'))
+      expect(after.x - before.x).toBeCloseTo(80, 0)
+      expect(after.y - before.y).toBeCloseTo(40, 0)
+    }).toPass()
+
+    const alb = centerOf(await boxOf(blockNamed(page, 'ALB')))
+    await page.mouse.move(alb.x, alb.y)
+    await page.mouse.wheel(0, -400)
+    await expect(async () => {
+      expect((await boxOf(blockNamed(page, 'ALB'))).width).toBeGreaterThan(before.width + 1)
+    }).toPass()
   })
 })

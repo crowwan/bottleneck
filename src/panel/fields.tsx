@@ -19,10 +19,11 @@ type FieldInputProps = FieldText & {
   ariaLabel?: string
   describedBy?: string
   inputMode?: 'decimal'
+  readOnly?: boolean
 }
 
 // 글자 칸 하나. 이름 칸(머리)과 숫자 칸이 같이 쓴다
-export function FieldInput({ text, alert, onTextChange, onCommit, onCancel, id, className, ariaLabel, describedBy, inputMode }: FieldInputProps) {
+export function FieldInput({ text, alert, onTextChange, onCommit, onCancel, id, className, ariaLabel, describedBy, inputMode, readOnly }: FieldInputProps) {
   function onKey(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key === 'Enter') onCommit()
     if (event.key === 'Escape') onCancel?.()
@@ -36,6 +37,7 @@ export function FieldInput({ text, alert, onTextChange, onCommit, onCancel, id, 
       aria-describedby={describedBy || undefined}
       aria-invalid={alert ? true : undefined}
       inputMode={inputMode}
+      readOnly={readOnly}
       value={text}
       onChange={(event: ChangeEvent<HTMLInputElement>) => onTextChange(event.target.value)}
       onKeyDown={onKey}

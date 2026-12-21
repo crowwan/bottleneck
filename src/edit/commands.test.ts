@@ -91,6 +91,13 @@ describe('SPEC-003 요소 옮기기', () => {
     expect(elementById(result.architecture, 'api')).toMatchObject({ x: 420, y: 20 })
   })
 
+  it('AC-8 0 가까이의 음수 자리(-6)는 -0 이 아니라 0 에 맞춘다(제자리 끌기가 값으로 같게)', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'moveElement', id: 'user', x: -6, y: -9 }, NEXT))
+    const user = elementById(result.architecture, 'user')
+    expect(Object.is(user.x, 0)).toBe(true)
+    expect(Object.is(user.y, 0)).toBe(true)
+  })
+
   it('없는 요소는 옮기지 않고 이유를 돌려준다', () => {
     expect(applyCommand(BASE, { type: 'moveElement', id: 'nope', x: 0, y: 0 }, NEXT)).toEqual({
       ok: false,

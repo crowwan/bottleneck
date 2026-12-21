@@ -2,18 +2,11 @@
 // 트래픽 조작의 규칙: 발생원의 초당 양 바꾸기, 숫자 칸에 받는 값, 슬라이더의 끝 (SPEC-002 "아래 조작 줄")
 import { describe, expect, it } from 'vitest'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { arrowStep, parseTraffic, sliderMax, sourcesOf, withTraffic } from './traffic'
+import { arrowStep, parseTraffic, sliderMax, sourcesOf } from './traffic'
 
 describe('SPEC-002 흐름 보기 — 트래픽 바꾸기', () => {
-  it('AC-14 발생원 하나의 초당 양만 바꾼 새 아키텍처를 돌려주고, 처음 것은 그대로 둔다', () => {
-    const next = withTraffic(BASELINE_ARCHITECTURE, 'user', 1500)
-
-    expect(next).not.toBe(BASELINE_ARCHITECTURE)
-    expect(sourcesOf(next)).toEqual([{ id: 'user', name: '사용자', requestsPerSecond: 1500 }])
+  it('발생원 목록은 아키텍처의 발생원마다 id·이름·초당 양이다', () => {
     expect(sourcesOf(BASELINE_ARCHITECTURE)).toEqual([{ id: 'user', name: '사용자', requestsPerSecond: 500 }])
-    // 발생원이 아닌 요소와 연결은 같은 객체 그대로(상태가 id 로 이어진다)
-    expect(next.connections).toBe(BASELINE_ARCHITECTURE.connections)
-    expect(next.elements.slice(1)).toEqual(BASELINE_ARCHITECTURE.elements.slice(1))
   })
 
   it('AC-15 슬라이더의 끝은 처음 값의 4배다(기준 예시 2,000)', () => {
