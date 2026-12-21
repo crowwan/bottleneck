@@ -34,6 +34,8 @@
   - #29: 좁은 화면과 마무리. 처음 자리는 전체를 맞추되, 그러면 블록의 큰 숫자가 11px 아래가 되는 좁은 화면(폭 390)은 0.88배에서 발생원부터(`src/canvas/viewport.ts`, React Flow 의 `fitView` 대신 요소를 잰 뒤 한 번 놓는다). 슬라이더 눈금 1·화살표만 10, 슬라이더를 직접 그려 포커스 링은 손잡이에만, 캔버스가 움직이면 포인터로 뜬 정보도 닫힘, 오류율 표기를 `src/display/format.ts` 로. 16배 숫자·뜬 정보 자리·`nodes` 다시 만들기는 재 보고 그대로 둠(스펙 기술 메모)
 - 진행 중인 스펙: SPEC-003 놓고 잇기 (`docs/specs/SPEC-003-edit.md`, 승인 2026-12-21, 상위 이슈 #54, 하위 #55~#64). 화면 틀은 시안(`docs/sian/edit-v1.html`, https://claude.ai/artifact/Srqyjzaf6wVypnHigCLiX1)에서 옆 패널·놓으면서 잇는 ＋·되돌리기로 고름
   - 순서: #55 부품(design.md·카탈로그) · #56 고치는 명령과 되돌리기 기록(`src/edit`, 순수 함수) → #57 화면 틀과 고르기·옮기기 → #58 놓기 줄에서 놓기, #59 끌어 잇기 → #60 ＋, #61 설정 패널(요소) → #62 설정 패널(연결)·지우기 → #63 되돌리기 단축키·단추 → #64 마무리
+  - #55: 놓고 잇기 부품(모양만, 카탈로그): 놓기 줄·종류 단추·끄는 동안의 요소·＋의 종류 판(`src/palette`), 설정 패널의 틀과 줄(`src/panel`, 칸의 초안·알림 문장은 받는 쪽이 정한다), 요소 블록 `selected`·`dimmed`, 연결 선 `selected`·잇는 중의 선, 붙는 자리·＋·이을 수 없는 이유(`src/element`), 빈 캔버스. 트래픽 슬라이더 모양을 `src/controls/Slider` 로 꺼내 같이 쓴다
+  - #56: 고치는 명령과 되돌리기 기록(`src/edit`, 순수 함수). 명령 열 개(`EditCommand`)는 `(아키텍처, 명령, nextId) → 새 값 | 이유 코드`, 이을 수 있는지·범위는 `validateArchitecture` 를 그대로 써서 바꾼 요소·연결의 첫 문제를 이유로. 편집 상태 `Editor` = 되돌리기 기록(아키텍처 값 목록, 50 단계, 묶음 beginBatch/endBatch, 같은 값이면 단계 없음) + 줄지 않는 id 세는 값(요소 e<n>·연결 c<n>). 트래픽도 `setSettings`(발생원). 범위는 `validate.ts` 의 값 이름 표(`rangeOf`)
 - 배포: Vercel, https://bottleneck-red.vercel.app (2026-12-21). GitHub 과 이어져 main 에 머지하면 다시 올라가고 PR 마다 미리 보기가 생긴다. 스크린샷을 두는 `assets` 브랜치는 그 브랜치의 `vercel.json`(`git.deploymentEnabled: false`)으로 빌드하지 않는다
 - 겉모습: 정함(2026-12-18). 시안 2판의 라 — 흰 블록 안에 종류 그림과 지표, 블록 아래 작은 이름표, 색은 문제에만, 자세한 값은 요소에 올리면 포인터 옆에. 기준은 `docs/design.md`, 시안은 https://claude.ai/artifact/WCvmWFWE6XaXZL59ewNiYv (`docs/sian/look-v2.html`)
 - Projects 보드: 12 (https://github.com/users/crowwan/projects/12)
@@ -50,7 +52,7 @@
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
-  - `src/sim/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+  - `src/sim/`·`src/edit/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
   - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`
@@ -106,6 +108,7 @@ src/
     traffic.ts    발생원 목록, 초당 양만 바꾼 새 아키텍처(withTraffic), 슬라이더 끝(처음 값 × 4), 화살표 키 한 번에 10(arrowStep), 숫자 칸에 받는 값(0 이상의 정수)
     TrafficControl  발생원 하나의 슬라이더(눈금 1, 화살표 10, 길·손잡이를 직접 그려 포커스 링은 손잡이에만) + 숫자 칸(Enter·떠날 때 반영, 늘어난 끝은 줄지 않음)
     TimeControls  멈춤/이어 가기(이름이 바뀜), 처음부터, 빠르기 라디오 묶음
+    Slider        트래픽과 설정 패널이 같이 쓰는 슬라이더(길·손잡이를 직접 그려 포커스 링은 손잡이에만)
   dots/           흐르는 점
     dots.ts       점의 수(√양÷6, 상한 12)·모양(fill/ring, hot)·자리(화살촉 앞 stop 까지)·시계(걸음 알림 뒤 0.1초). 순수 함수
     dotDriver.ts  점을 그리는 고리: 연결 선마다 SVG 무리에 원을 프레임마다 고친다. 프레임·동작 줄이기는 넣어 준다
@@ -118,6 +121,7 @@ src/
     ElementBlock  요소 블록 (그림 + 게이지 + 숫자 둘 + 이름표 + 상태 배지)
     StatusBadge   상태 배지
     ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 자리는 src/tip 이 정한다)
+    ConnectPoints 붙는 자리(네 면의 점), PlusButton ＋, ConnectReason 이을 수 없는 이유 (모양만, SPEC-003)
   canvas/         캔버스. React Flow 와 우리 부품을 잇는 곳
     toFlow.ts     아키텍처 → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름). 블록 값은 싣지 않는다
     blockStore.ts 고리의 결과를 요소 id 마다 블록 값으로. 값이 그대로면 같은 객체를 돌려줘 다시 그리지 않는다
@@ -125,9 +129,17 @@ src/
     Canvas        React Flow 설정(옮기기·잇기·고르기·지우기 끔, 확대 끝), 처음 자리 놓기, 바닥 격자, 전체 보기 단추
     viewport.ts   확대의 끝(0.25~2), 전체 보기(여백 48, 1배까지), 처음 자리(좁으면 읽히는 배율 0.88 에서 왼쪽 끝부터)
     ElementNode   React Flow 의 요소 모양: 요소 블록 + 보이지 않는 붙는 자리(면마다)
-    ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다
+    ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다. 고른 선·잇는 중의 선(ConnectingLine)
+    CanvasEmpty   빈 캔버스 안내 한 줄
     problemText.ts  검사 문제 코드 → 한글 문장
     ProblemList   검사를 통과 못 했을 때 캔버스 대신 보이는 문제 목록
+  palette/        놓기 줄(Palette: 종류 일곱 + 되돌리기·다시 하기), 종류 단추(KindButton, ＋의 종류 판과 같이 씀), 종류 판(KindPicker), 끄는 동안의 요소(DragGhost). 값과 처리기만 받는다
+  panel/          설정 패널의 틀과 머리(SettingsPanel, ElementHead, ConnectionHead)와 줄(fields.tsx: 숫자 칸·슬라이더 + 숫자 칸·고르는 칸·켬/끔·설명·지금 몫). 칸의 초안 글자·알림 문장·반영 시점은 받는 쪽이 정한다
+  edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
+    editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit·undo·redo·beginBatch·endBatch·canUndo·canRedo, 50 단계
+    commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), ＋ 판의 종류(connectableKinds)
+    ids.ts        새 id 받기(e<n>·c<n>, 한 번 쓴 id 는 다시 쓰지 않는다)
+    values.ts     설정값 하나의 검사와 받는 범위(숫자 칸 알림)
   dev/Catalog     디자인 카탈로그 (개발 모드에서만)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 연결 방식 구하기, 연결 기본값
