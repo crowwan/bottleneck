@@ -13,6 +13,10 @@ import { ElementTip } from '../element/ElementTip'
 import { PlusButton } from '../element/PlusButton'
 import { KindIcon } from '../element/KindIcon'
 import { KIND_LABELS } from '../element/kinds'
+import { ArchitectureThumb } from '../doc/ArchitectureThumb'
+import { DocMenu, ExampleRow, FileRow, KeptRow, MenuGroup, type SaveState } from '../doc/DocMenu'
+import { DocNameButton } from '../doc/DocNameButton'
+import { NoticeLine } from '../notice/NoticeLine'
 import { DragGhost } from '../palette/DragGhost'
 import { KindPicker } from '../palette/KindPicker'
 import { Palette } from '../palette/Palette'
@@ -20,12 +24,16 @@ import type { FieldText } from '../controls/useDraft'
 import { NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from '../panel/fields'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import type { Architecture, Kind } from '../sim/architecture'
-import { KINDS } from '../sim/architecture'
+import { createConnection, KINDS } from '../sim/architecture'
+import { BLANK_ARCHITECTURE, EXAMPLES, exampleById } from '../sim/examples'
+import { createElement, type ProductId } from '../sim/products'
 import { readResult, type SimState } from '../sim/step'
 import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { StatusBadge } from '../element/StatusBadge'
 import { SummaryView } from '../summary/Summary'
 import { baselineAt } from '../test/architectures'
+// 이름 단추 견본을 앱의 위 줄(.app-top) 안에 그대로 놓는다
+import '../App.css'
 import './Catalog.css'
 
 // 색 토큰과 역할(docs/design.md "토큰 역할 > 색")
@@ -46,6 +54,8 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-down-ink', '흰 면 위 빨간 글자'],
   ['--color-on-down', '빨간 면 위 글자'],
   ['--color-ring', '포커스 링'],
+  ['--color-notice', '알림 한 줄의 바탕(먹)'],
+  ['--color-on-notice', '알림 한 줄의 글자(흰색)'],
 ]
 
 // 글자 토큰: [크기 토큰, 두께 토큰, 쓰는 곳, 견본]
@@ -357,6 +367,7 @@ export function Catalog() {
       </Section>
 
       <EditSections />
+      <SaveSections />
     </main>
   )
 }
@@ -646,5 +657,110 @@ function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: strin
         )}
       </SettingsPanel>
     </PanelFrame>
+  )
+}
+
+// 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 셋은 src/sim/examples 그대로, 작은 그림의 경계(하나·세로로만)는 여기서 놓는다
+function rowOf(products: readonly ProductId[]): Architecture {
+  const elements = products.map((product, index) => createElement(product, { id: `e${index}`, name: product, x: index * 200, y: 0 }))
+  const connections = elements.slice(1).map((element, index) => createConnection(`c${index}`, elements[index].id, element.id))
+  return { elements, connections }
+}
+const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산을 모두 담은 아주 긴 이름의 아키텍처'
+
+// 저장과 예시(SPEC-004): 이름 단추(위 줄 안에서), 이름 메뉴, 예시 작은 그림, 알림 한 줄. 모양만이라 누르면 단추만 바뀐다
+function SaveSections() {
+  return (
+    <>
+      <Section title="이름 단추">
+        <p className="catalog-caption">위 줄의 아키텍처 이름(평소 · 펼침 · 긴 이름은 위 줄 폭의 반에서 말줄임). 누르면 펼침이 바뀐다. Tab 으로 포커스 링</p>
+        <TopBarSample name="큐로 나눈 비동기 작업" />
+        <TopBarSample name="API 서버 + DB" expanded />
+        <TopBarSample name={LONG_NAME} />
+      </Section>
+
+      <Section title="이름 메뉴">
+        <p className="catalog-caption">
+          저절로 저장 중 · 방금 것이 있고 지금 열린 예시에 ✓ / 저장하지 못하고 있음 · 방금 것 없음. 폭은 --doc-menu-w, 좁은 화면에서는 화면 폭에 맞춰 줄어든다
+        </p>
+        <div className="catalog-floor catalog-edit">
+          <MenuSample saveState="saved" kept current="큐로 나눈 비동기 작업" />
+          <MenuSample saveState="failing" />
+        </div>
+      </Section>
+
+      <Section title="예시 작은 그림">
+        <p className="catalog-caption">요소 자리만 줄인 네모와 선(종류 그림 없음). 요소 없음 · 하나 · 세로로만 · 예시 셋</p>
+        <div className="catalog-floor catalog-thumbs">
+          <ArchitectureThumb architecture={BLANK_ARCHITECTURE} />
+          <ArchitectureThumb architecture={rowOf(['eks'])} />
+          <ArchitectureThumb architecture={COLUMN_SAMPLE} />
+          {EXAMPLES.map((example) => (
+            <ArchitectureThumb key={example.id} architecture={example.architecture} />
+          ))}
+        </div>
+      </Section>
+
+      <Section title="알림 한 줄">
+        <p className="catalog-caption">캔버스 아래 가운데, 전체 보기 단추 줄 위. 닫기 없음(4초 뒤 사라짐) / 닫기 있음(열지 못한 알림)</p>
+        <div className="catalog-floor catalog-notice">
+          <NoticeLine text="API 서버 + DB 열림 · 방금 것은 메뉴에 남았습니다" />
+        </div>
+        <div className="catalog-floor catalog-notice">
+          <NoticeLine text="파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다" onClose={() => undefined} />
+        </div>
+      </Section>
+    </>
+  )
+}
+
+// 방금 것 견본: "API 서버 + DB" 에 요소 하나를 더 놓은 것
+const API_DB = exampleById('apiDb').architecture
+const KEPT_SAMPLE: Architecture = {
+  ...API_DB,
+  elements: [...API_DB.elements, createElement('eks', { id: 'added', name: '컴퓨트 2', x: 400, y: 180 })],
+}
+
+const COLUMN_SAMPLE: Architecture = {
+  elements: [0, 1, 2].map((index) => createElement('eks', { id: `e${index}`, name: `컴퓨트 ${index + 1}`, x: 0, y: index * 180 })),
+  connections: [createConnection('c0', 'e0', 'e1'), createConnection('c1', 'e1', 'e2')],
+}
+
+// 앱의 위 줄 그대로: 앱 이름, 이름 단추, 요약
+function TopBarSample({ name, expanded: initial = false }: { name: string; expanded?: boolean }) {
+  const [expanded, setExpanded] = useState(initial)
+  return (
+    <header className="app-top catalog-top">
+      <h1>bottleneck</h1>
+      <DocNameButton name={name} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+      <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} />
+    </header>
+  )
+}
+
+// 이름 메뉴 견본: 이름 칸은 치는 글자만 바뀐다
+function MenuSample({ saveState, kept = false, current }: { saveState: SaveState; kept?: boolean; current?: string }) {
+  const name = useSampleText(current ?? '고치던 아키텍처')
+  return (
+    <DocMenu name={name} saveState={saveState}>
+      {kept && <KeptRow name="API 서버 + DB" architecture={KEPT_SAMPLE} onSelect={() => undefined} />}
+      <MenuGroup title="예시">
+        {EXAMPLES.map((example) => (
+          <ExampleRow
+            key={example.id}
+            name={example.name}
+            description={example.description}
+            architecture={example.architecture}
+            current={example.name === current}
+            onSelect={() => undefined}
+          />
+        ))}
+        <ExampleRow name="빈 캔버스" description="처음부터 놓는다" architecture={BLANK_ARCHITECTURE} onSelect={() => undefined} />
+      </MenuGroup>
+      <MenuGroup title="파일">
+        <FileRow title="파일로 내보내기" description="지금 아키텍처를 .json 으로" onSelect={() => undefined} />
+        <FileRow title="파일 불러오기" onSelect={() => undefined} />
+      </MenuGroup>
+    </DocMenu>
   )
 }

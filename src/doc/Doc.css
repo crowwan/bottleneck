@@ -1,0 +1,185 @@
+/* 저장과 예시(SPEC-004): 이름 단추, 이름 메뉴(이름 칸·저장 상태·묶음·줄), 예시 작은 그림 */
+
+/* 이름 단추: 위 줄 왼쪽, 앱 이름 옆. 흰 면·평소 테두리, 이름(굵게) + ▾. 위 줄 폭의 반까지만 차지하고 넘치면 말줄임(AC-15).
+ * 보이는 높이는 위 줄 글자에 맞춰 작고, 누르는 곳은 위아래로 넓혀 --touch-min(＋ 와 같은 방식) */
+.doc-name-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  min-width: 0;
+  max-width: 50%;
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+}
+
+.doc-name-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+.doc-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-name-chevron {
+  flex: none;
+  color: var(--color-ink-sub);
+}
+
+.doc-name-button:hover {
+  border-color: var(--color-edge);
+}
+
+/* 펼침: 테두리를 먹으로(시안 그대로) */
+.doc-name-button[aria-expanded='true'] {
+  border-color: var(--color-ink);
+}
+
+/* 메뉴: 떠 있는 흰 면(＋ 의 종류 판과 같은 테두리·그림자). 폭은 --doc-menu-w, 좁은 화면에서는 화면 폭 − 양쪽 --tip-edge.
+ * 높이는 화면 높이에서 위 줄과 끝 여백을 뺀 만큼까지, 넘으면 메뉴만 세로로 스크롤 */
+.doc-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-tight);
+  width: min(var(--doc-menu-w), calc(100vw - var(--tip-edge) * 2));
+  max-height: calc(100dvh - var(--control-h) - var(--space-stack) * 2 - var(--tip-edge));
+  padding: var(--space-stack-tight);
+  overflow-y: auto;
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  text-align: left;
+}
+
+/* 이름 칸 줄: "이름"(보조 글자) 왼쪽, 설정 패널의 이름 칸(.panel-input.panel-name) 오른쪽 */
+.doc-menu-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack);
+  padding: var(--space-stack-tight) var(--space-stack);
+}
+
+.doc-menu-label {
+  flex: none;
+  color: var(--color-ink-sub);
+}
+
+.doc-menu-name .panel-name {
+  min-width: 0;
+}
+
+/* 저장 상태 한 줄(보조 글자). 저장하지 못하면 먹 글자 + 먹 "!" 동그라미(설정 패널의 알림 기호) */
+.doc-menu-save {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  margin: 0;
+  padding: 0 var(--space-stack) var(--space-stack-tight);
+  color: var(--color-ink-sub);
+}
+
+.doc-menu-save[data-failing='true'] {
+  color: var(--color-ink);
+}
+
+/* 묶음: 위에 구분선, 작은 제목(보조 글자) */
+.doc-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-tight);
+  padding-top: var(--space-stack-tight);
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
+.doc-menu-title {
+  margin: 0;
+  padding: var(--space-stack-tight) var(--space-stack) 0;
+  color: var(--color-ink-sub);
+}
+
+/* 줄: 작은 그림 + 이름(굵게)·한 줄 설명(보조 글자) + 지금 열린 표시. 높이 --control-h 이상 */
+.doc-menu-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-stack);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: var(--border-w-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.doc-menu-row:hover,
+.doc-menu-row[aria-current='true'] {
+  background: var(--color-canvas);
+}
+
+/* 방금 것 줄: 점선 테두리(끄는 동안의 종류 단추와 같은 선) */
+.doc-menu-row[data-kept='true'] {
+  border: var(--border-w-thin) dashed var(--color-edge);
+}
+
+.doc-menu-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.doc-menu-row-title {
+  font-weight: var(--weight-bold);
+}
+
+.doc-menu-row-description {
+  color: var(--color-ink-sub);
+}
+
+.doc-menu-row-mark {
+  flex: none;
+  font-weight: var(--weight-bold);
+}
+
+/* 예시 작은 그림: 바닥 색 칸에 흰 네모와 연결 선. 높이는 그림 좌표의 비율(64×36)을 따른다 */
+.doc-thumb {
+  flex: none;
+  width: var(--doc-thumb-w);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+}
+
+.doc-thumb-box {
+  fill: var(--color-block);
+  stroke: var(--color-edge);
+  stroke-width: var(--border-w-thin);
+}
+
+.doc-thumb-line {
+  stroke: var(--color-edge);
+  stroke-width: var(--border-w-thin);
+}

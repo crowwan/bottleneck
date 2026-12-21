@@ -200,3 +200,21 @@
   position: relative;
   min-height: calc(var(--block-h) * 2);
 }
+
+/* 저장과 예시(SPEC-004) 견본 */
+/* 위 줄: 앱의 .app-top 그대로, 카탈로그 묶음 안에서 테두리만 둘러 보인다 */
+.catalog-top {
+  border: var(--border-w-thin) solid var(--color-line);
+}
+
+.catalog-thumbs {
+  align-items: center;
+  gap: var(--space-gutter);
+  padding: var(--space-gutter);
+}
+
+/* 알림 한 줄: 캔버스 아래쪽처럼 높이를 두고 그 안의 자리에 뜬다 */
+.catalog-notice {
+  position: relative;
+  min-height: calc(var(--touch-min) * 3);
+}
