@@ -6,7 +6,8 @@ import { isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import type { ValueField } from '../sim/validate'
 import type { Unit } from './units'
 
-export type NumberLine = {
+// 숫자 줄 하나. Change 는 값을 바꾸면 돌려주는 것(요소는 종류와 설정값 통째로, 연결은 연결 값 통째로)
+export type NumberLine<Change = KindSettings> = {
   readonly type: 'number'
   readonly field: ValueField // 범위를 찾는 값 이름(src/sim/validate.ts)
   readonly label: string
@@ -14,7 +15,7 @@ export type NumberLine = {
   // 숫자 칸 위에 슬라이더를 더 두는가: 개수(0 ~ 처음 값의 4배), 비율(0~100%). 없으면 null
   readonly slider: 'count' | 'percent' | null
   readonly value: number // 아키텍처 값
-  change(value: number): KindSettings
+  change(value: number): Change
 }
 
 export type SwitchLine = {
@@ -30,9 +31,11 @@ export type PanelLine = NumberLine | SwitchLine | NoteLine
 
 export const SOURCE_NOTE = '초당 요청 수는 아래 조작 줄에서 바꿉니다'
 
-type NumberLineSpec = Pick<NumberLine, 'field' | 'label' | 'unit' | 'value' | 'change'> & { slider?: NumberLine['slider'] }
+type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'unit' | 'value' | 'change'> & {
+  slider?: NumberLine['slider']
+}
 
-function numberLine({ slider = null, ...spec }: NumberLineSpec): NumberLine {
+export function numberLine<Change = KindSettings>({ slider = null, ...spec }: NumberLineSpec<Change>): NumberLine<Change> {
   return { type: 'number', slider, ...spec }
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import type { Architecture, Kind } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { validateArchitecture } from './sim/validate'
@@ -10,6 +11,7 @@ import { isSelected, type Selection } from './canvas/selection'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { sliderMax, sourcesOf } from './controls/traffic'
+import { isTypingTarget } from './controls/typingTarget'
 import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
 import { createEditor, edit, endBatch, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
@@ -102,15 +104,27 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
   // 슬라이더의 처음 끝은 처음 값의 4배
   const initialMax = useMemo(() => new Map(sourcesOf(initial).map((source) => [source.id, sliderMax(source.requestsPerSecond)])), [initial])
 
-  // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다). 패널 칸의 Esc 는 칸에서 끝나 여기까지 오지 않는다(친 글자만 버린다)
+  // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로.
+  // 포커스를 먼저 옮기고 그 처리(블록의 떠남 → 뜬 정보 닫기)를 바로 그려 둔다(flushSync). 지우기와 한 번에 그리면
+  // 포커스가 있던 블록이 고리에서 이미 빠진 id 로 다시 그려져 블록 값을 묻다 깨진다(blockStore 는 없는 id 에 던진다)
+  const deleteSelected = useCallback(() => {
+    if (selection === null) return
+    flushSync(() => canvas.current?.focus())
+    editorStore.update(applying(removeCommandOf(selection)))
+    setSelection(null)
+  }, [editorStore, selection])
+
+  // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다). 패널 칸의 Esc 는 칸에서 끝나 여기까지 오지 않는다(친 글자만 버린다).
+  // Delete·Backspace 는 고른 것을 지운다. 글자 칸·숫자 칸·고르는 칸에 포커스가 있으면 키는 그 칸의 것이다
   useEffect(() => {
     if (!wide) return
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') setSelection(null)
+      if ((event.key === 'Delete' || event.key === 'Backspace') && !isTypingTarget(event.target)) deleteSelected()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [wide])
+  }, [wide, deleteSelected])
 
   return (
     <div className="app">
@@ -131,7 +145,7 @@ function LiveView({ initial, frames, visibility, screenWidth }: LiveViewProps) {
           />
         )}
         <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} />
-        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} />}
+        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
       <footer className="app-controls">
         {sourcesOf(architecture).map((source) => (
@@ -163,6 +177,11 @@ function applying(command: EditCommand): (editor: Editor) => Editor {
     const result = edit(editor, command)
     return result.ok ? result.editor : editor
   }
+}
+
+// 고른 것을 지우는 명령. 요소를 지우면 닿은 연결도 같이 지워진다(명령 하나, 되돌리기 한 단계)
+function removeCommandOf(selection: Selection): EditCommand {
+  return selection.type === 'element' ? { type: 'removeElement', id: selection.id } : { type: 'removeConnection', id: selection.id }
 }
 
 // 캔버스의 손동작 → 편집 상태·고른 것. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다

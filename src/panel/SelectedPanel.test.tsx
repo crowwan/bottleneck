@@ -1,27 +1,39 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useMemo, useSyncExternalStore } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Selection } from '../canvas/selection'
 import { createEditor } from '../edit/editor'
 import { createEditorStore, type EditorStore } from '../edit/editorStore'
-import type { Architecture, SimElement } from '../sim/architecture'
+import { createConnection, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { createElement } from '../sim/products'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
 
-// 패널을 실제 편집 상태 저장소와 명령에 잇는다(App 과 같은 길). 고른 것은 바꿔 그릴 수 있다
-function renderPanel(selectedId: string, architecture: Architecture = BASELINE_ARCHITECTURE) {
+// 패널을 실제 편집 상태 저장소와 명령에 잇는다(App 과 같은 길). 고른 것은 바꿔 그릴 수 있다.
+// 글자만 주면 요소를 고른 것이다
+function renderPanel(selected: string | Selection, architecture: Architecture = BASELINE_ARCHITECTURE, onDelete?: () => void) {
   const store = createEditorStore(createEditor(architecture), () => undefined)
   function Harness({ selection }: { selection: Selection }) {
     const editor = useSyncExternalStore(store.subscribe, store.get)
     const actions = useMemo(() => createPanelActions(store), [])
-    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} />
+    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} onDelete={onDelete} />
   }
-  const view = render(<Harness selection={{ type: 'element', id: selectedId }} />)
+  const view = render(<Harness selection={typeof selected === 'string' ? { type: 'element', id: selected } : selected} />)
   return {
     store,
     select: (id: string) => view.rerender(<Harness selection={{ type: 'element', id }} />),
   }
+}
+
+function connectionPanel(id: string, architecture: Architecture = BASELINE_ARCHITECTURE, onDelete?: () => void) {
+  return renderPanel({ type: 'connection', id }, architecture, onDelete)
+}
+
+function connectionOf(store: EditorStore, id: string): Connection {
+  const connection = store.get().present.connections.find((candidate) => candidate.id === id)
+  if (!connection) throw new Error(`${id} 연결이 없다`)
+  return connection
 }
 
 function elementOf(store: EditorStore, id: string): SimElement {
@@ -57,7 +69,7 @@ function enter(name: string): void {
 // 칸의 이름·값을 줄 순서대로(이름·제품 아래의 줄만)
 function numberFields(): Array<[string, string]> {
   return within(panel())
-    .getAllByRole('textbox')
+    .queryAllByRole('textbox')
     .filter((field) => field instanceof HTMLInputElement && field.getAttribute('aria-label') !== '이름')
     .map((field) => (field instanceof HTMLInputElement ? [field.labels?.[0]?.textContent ?? '', field.value] : ['', '']))
 }
@@ -119,10 +131,13 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
     expect(numberFields().map(([label]) => label)).toEqual(['개수', '하나당 동시 처리 수', '자기 일 시간'])
   })
 
-  it('지우기 단추는 아직 없다(#62)', () => {
-    renderPanel('api')
+  it('AC-23 요소 패널의 맨 아래 "지우기"를 누르면 지우기 처리기를 부른다', () => {
+    const onDelete = vi.fn()
+    renderPanel('api', BASELINE_ARCHITECTURE, onDelete)
 
-    expect(within(panel()).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
+    fireEvent.click(within(panel()).getByRole('button', { name: '지우기' }))
+
+    expect(onDelete).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -335,5 +350,140 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
     expect(textbox('이름')).toHaveValue('작업 처리')
     expect(textbox('개수')).toHaveValue('30')
     expect(within(panel()).getByRole('slider', { name: '개수' })).toHaveAttribute('max', '120')
+  })
+})
+
+// 기준 예시에 ALB 에서 나가는 호출을 둘 더한 것(ALB → API 서버 셋)
+const ALB_TO_THREE: Architecture = {
+  elements: [
+    ...BASELINE_ARCHITECTURE.elements,
+    createElement('eks', { id: 'api2', name: 'API 서버 2', x: 400, y: 360 }),
+    createElement('eks', { id: 'api3', name: 'API 서버 3', x: 400, y: 540 }),
+  ],
+  connections: [...BASELINE_ARCHITECTURE.connections, createConnection('c8', 'alb', 'api2'), createConnection('c9', 'alb', 'api3')],
+}
+
+describe('SPEC-003 설정 패널: 연결 — 보이는 것', () => {
+  it('AC-21 호출을 고르면 머리("앞 → 뒤"·호출) 아래에 비율(%, 슬라이더)·타임아웃(초)·재시도(번)가 그 연결의 값으로 보인다', () => {
+    connectionPanel('c7')
+
+    expect(within(panel()).getByRole('heading', { name: '작업 처리에서 외부 AI API까지' })).toHaveTextContent('작업 처리 → 외부 AI API')
+    expect(within(panel()).getByText('호출')).toBeVisible()
+    expect(numberFields()).toEqual([
+      ['비율', '100'],
+      ['타임아웃', '30'],
+      ['재시도', '0'],
+    ])
+    expect(textbox('타임아웃')).toHaveAccessibleDescription('초')
+    expect(textbox('재시도')).toHaveAccessibleDescription('번')
+    const slider = within(panel()).getByRole('slider', { name: '비율' })
+    expect(slider).toHaveAttribute('max', '100')
+    expect(slider).toHaveAttribute('aria-valuetext', '100%')
+  })
+
+  it('AC-21 넣기를 고르면 비율과 "넣기에는 타임아웃·재시도가 없습니다" 한 줄만 보인다', () => {
+    connectionPanel('c5')
+
+    expect(within(panel()).getByText('넣기')).toBeVisible()
+    expect(numberFields()).toEqual([['비율', '2']])
+    expect(within(panel()).getByText('넣기에는 타임아웃·재시도가 없습니다')).toBeVisible()
+  })
+
+  it('AC-21 꺼내기를 고르면 값 없이 "꺼내는 쪽이 자기 처리 한도만큼 가져갑니다" 한 줄만 보인다', () => {
+    connectionPanel('c6')
+
+    expect(within(panel()).getByText('꺼내기')).toBeVisible()
+    expect(numberFields()).toEqual([])
+    expect(within(panel()).queryByRole('slider')).not.toBeInTheDocument()
+    expect(within(panel()).getByText('꺼내는 쪽이 자기 처리 한도만큼 가져갑니다')).toBeVisible()
+  })
+
+  it('AC-21 로드 밸런서에서 나가는 호출에는 비율 줄 아래에 지금 몫이 보이고, 비율을 바꾸면 몫이 따라 바뀐다', () => {
+    connectionPanel('c2', ALB_TO_THREE)
+    const share = () => within(panel()).getByText(/나가는 호출 \d+개 가운데 이 연결의 몫/)
+    expect(share()).toHaveTextContent('나가는 호출 3개 가운데 이 연결의 몫 33%')
+
+    type('비율', '50')
+    enter('비율')
+
+    // 0.5 : 1 : 1
+    expect(share()).toHaveTextContent('나가는 호출 3개 가운데 이 연결의 몫 20%')
+  })
+
+  it('AC-21 로드 밸런서가 아닌 앞에서 나가는 호출에는 지금 몫이 없다', () => {
+    connectionPanel('c3')
+
+    expect(within(panel()).queryByText(/이 연결의 몫/)).not.toBeInTheDocument()
+  })
+
+  it('AC-23 연결 패널의 맨 아래 "지우기"를 누르면 지우기 처리기를 부른다', () => {
+    const onDelete = vi.fn()
+    connectionPanel('c6', BASELINE_ARCHITECTURE, onDelete)
+
+    fireEvent.click(within(panel()).getByRole('button', { name: '지우기' }))
+
+    expect(onDelete).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SPEC-003 설정 패널: 연결 — 값 바꾸기', () => {
+  it('AC-21 숫자 칸은 Enter 에 반영되고 화면 단위(%)를 아키텍처 값(0~1)으로 바꿔 넣는다. 다른 값은 그대로다', () => {
+    const { store } = connectionPanel('c7')
+
+    type('비율', '40')
+    enter('비율')
+    type('타임아웃', '1.5')
+    enter('타임아웃')
+    type('재시도', '2')
+    enter('재시도')
+
+    expect(connectionOf(store, 'c7')).toEqual({ id: 'c7', from: 'worker', to: 'ai', share: 0.4, timeout: 1.5, retries: 2 })
+    expect(steps(store)).toBe(3)
+  })
+
+  it('AC-21 비율 슬라이더를 움직이는 동안 바로 반영되고, 놓으면 한 단계다', () => {
+    const { store } = connectionPanel('c5')
+    const slider = within(panel()).getByRole('slider', { name: '비율' })
+
+    fireEvent.change(slider, { target: { value: '10' } })
+    expect(connectionOf(store, 'c5').share).toBe(0.1)
+    fireEvent.change(slider, { target: { value: '12' } })
+    fireEvent.pointerUp(slider)
+
+    expect(connectionOf(store, 'c5').share).toBe(0.12)
+    expect(steps(store)).toBe(1)
+  })
+
+  it.each([
+    ['비율', '120', '0~100 사이의 값만 받습니다'],
+    ['타임아웃', '0', '0.1~60 사이의 값만 받습니다'],
+    ['타임아웃', '61', '0.1~60 사이의 값만 받습니다'],
+    ['재시도', '6', '0~5 사이의 정수만 받습니다'],
+    ['재시도', '1.5', '0~5 사이의 정수만 받습니다'],
+    ['재시도', 'abc', '0~5 사이의 정수만 받습니다'],
+  ])('AC-17 연결의 %s 에 "%s" 를 넣으면 반영되지 않고 %s 가 보이며, 떠나면 앞 값으로 돌아간다', (label, text, alert) => {
+    const { store } = connectionPanel('c7')
+    const before = connectionOf(store, 'c7')
+
+    type(label, text)
+    enter(label)
+
+    expect(connectionOf(store, 'c7')).toEqual(before)
+    expect(within(panel()).getByText(alert)).toBeVisible()
+    expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.blur(textbox(label))
+    expect(within(panel()).queryByText(alert)).not.toBeInTheDocument()
+    expect(steps(store)).toBe(0)
+  })
+
+  it('다른 연결을 고르면 칸이 그 연결의 것으로 바뀐다(앞 연결에서 치던 글자가 남지 않는다)', () => {
+    const store = createEditorStore(createEditor(BASELINE_ARCHITECTURE), () => undefined)
+    const actions = createPanelActions(store)
+    const view = render(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c7' }} actions={actions} />)
+    type('타임아웃', '9')
+
+    view.rerender(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c2' }} actions={actions} />)
+
+    expect(textbox('타임아웃')).toHaveValue('3')
   })
 })

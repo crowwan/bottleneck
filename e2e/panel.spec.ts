@@ -89,3 +89,101 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
     expect(sizes.panel).toBeGreaterThan(0)
   })
 })
+
+function connectionNamed(page: Page, name: string): Locator {
+  return canvasOf(page).getByRole('img', { name: new RegExp(`^${name}`) })
+}
+
+// 연결 선의 그어진 선(경로) 가운데를 누른다. 선은 그림이라 역할이 없어 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+async function clickConnection(page: Page, name: string): Promise<void> {
+  const box = await connectionNamed(page, name).getByTestId('connection').boundingBox()
+  if (box === null) throw new Error(`${name} 선이 그려지지 않았다`)
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+}
+
+// 지난 시간(분:초)을 초로
+async function elapsedSeconds(page: Page): Promise<number> {
+  const text = (await page.getByRole('timer', { name: '지난 시간' }).textContent()) ?? ''
+  const match = /(\d+):(\d+)/.exec(text)
+  return match ? Number(match[1]) * 60 + Number(match[2]) : Number.NaN
+}
+
+// 페이지의 오류(던진 것·콘솔 오류)를 모은다
+function collectErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  return errors
+}
+
+test.describe('SPEC-003 설정 패널: 연결', () => {
+  test('AC-21 호출 연결 선을 누르면 패널에 비율·타임아웃·재시도가 그 연결의 값으로 보인다', async ({ page }) => {
+    await clickConnection(page, '호출: 작업 처리에서 외부 AI API까지')
+
+    await expect(panelOf(page).getByRole('heading', { name: '작업 처리에서 외부 AI API까지' })).toBeVisible()
+    await expect(fieldOf(page, '비율')).toHaveValue('100')
+    await expect(fieldOf(page, '타임아웃')).toHaveValue('30')
+    await expect(fieldOf(page, '재시도')).toHaveValue('0')
+    await expect(panelOf(page).getByRole('slider', { name: '비율' })).toBeVisible()
+  })
+})
+
+test.describe('SPEC-003 지우기', () => {
+  test('AC-23 블록에 포커스를 두고 Delete 를 누르면 그 요소와 닿은 연결이 지워지고, 포커스는 캔버스로 가며 오류가 없다', async ({ page }) => {
+    const errors = collectErrors(page)
+    await blockNamed(page, '캐시').click()
+    await blockNamed(page, '캐시').focus()
+
+    await page.keyboard.press('Delete')
+
+    await expect(blockNamed(page, '캐시')).toHaveCount(0)
+    await expect(connectionNamed(page, '호출: API 서버에서 캐시까지')).toHaveCount(0)
+    await expect(connectionNamed(page, '호출: 캐시에서 DB까지')).toHaveCount(0)
+    await expect(panelOf(page)).toContainText('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    // 사라진 블록에 포커스가 남지 않는다(문서 몸이 아니라 캔버스)
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('캔버스')
+    // 계산은 이어지고, 남은 연결 위로 점이 계속 흐른다
+    const before = await elapsedSeconds(page)
+    await expect.poll(() => elapsedSeconds(page)).toBeGreaterThan(before)
+    await expect.poll(() => connectionNamed(page, '호출: ALB에서 API 서버까지').locator('.connection-dots circle').count()).toBeGreaterThan(0)
+    expect(errors).toEqual([])
+  })
+
+  test('AC-23 패널의 "지우기"를 누르면 고른 연결이 지워지고 포커스는 캔버스로 간다', async ({ page }) => {
+    const errors = collectErrors(page)
+    await clickConnection(page, '넣기: API 서버에서 큐까지')
+
+    await panelOf(page).getByRole('button', { name: '지우기' }).click()
+
+    await expect(connectionNamed(page, '넣기: API 서버에서 큐까지')).toHaveCount(0)
+    await expect(canvasOf(page)).toBeFocused()
+    expect(errors).toEqual([])
+  })
+
+  test('AC-23 숫자 칸에 포커스가 있을 때 Backspace 는 칸의 글자만 지우고 요소는 남는다', async ({ page }) => {
+    await blockNamed(page, 'DB').click()
+    await fieldOf(page, '동시 처리 수').click()
+    await page.keyboard.press('End')
+
+    await page.keyboard.press('Backspace')
+
+    await expect(fieldOf(page, '동시 처리 수')).toHaveValue('')
+    await expect(blockNamed(page, 'DB')).toHaveCount(1)
+  })
+
+  test('AC-7 마지막 발생원을 지우면 아래 조작 줄의 트래픽 줄이 없어지고 위 줄 응답 시간이 "—"다', async ({ page }) => {
+    const errors = collectErrors(page)
+    await blockNamed(page, '사용자').click()
+
+    await page.keyboard.press('Delete')
+
+    // 캔버스는 포커스를 받아 두기만 하고 링을 그리지 않는다(키보드로 지웠어도)
+    await expect(canvasOf(page)).toBeFocused()
+    await expect(canvasOf(page)).toHaveCSS('outline-style', 'none')
+    await expect(page.getByRole('slider', { name: '사용자 트래픽' })).toHaveCount(0)
+    await expect(page.getByRole('banner')).toContainText('응답 시간 —')
+    expect(errors).toEqual([])
+  })
+})

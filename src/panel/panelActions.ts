@@ -1,5 +1,6 @@
 // 설정 패널이 아키텍처를 고치는 길 (SPEC-003 "설정 패널: 요소"). 모두 src/edit 의 명령으로 고치고 편집 상태 저장소에 넣는다.
 // 받지 않은 명령은 이유를 돌려줘 패널이 알림 문장을 붙인다(최소 > 최대 같은 규칙은 검사 한 곳에만 있다)
+import type { DraftResult } from '../controls/useDraft'
 import type { EditCommand, RejectReason } from '../edit/commands'
 import { beginBatch, edit, endBatch, type Editor } from '../edit/editor'
 import type { EditorStore } from '../edit/editorStore'
@@ -34,4 +35,9 @@ export function createPanelActions(store: EditorStore): PanelActions {
       store.update(endBatch)
     },
   }
+}
+
+// 명령의 답 → 칸의 답. 받지 않았으면 이유에 맞는 알림(null 이면 알림 없이 떠날 때 앞 값으로)
+export function accepted(outcome: EditOutcome, alertOf: (reason: RejectReason) => string | null): DraftResult {
+  return outcome.ok ? { ok: true } : { ok: false, alert: alertOf(outcome.reason) }
 }

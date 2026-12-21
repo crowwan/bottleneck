@@ -76,7 +76,7 @@ describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결
 })
 
 describe('SPEC-003 놓고 잇기 — 고칠 수 있는 캔버스의 요소·연결', () => {
-  it('AC-8·9·10 넓은 화면(고칠 수 있음)에서는 요소를 옮기고 잇고 고를 수 있고, 연결은 고를 수 있다. 지우기는 아직 없다', () => {
+  it('AC-8·9·10 넓은 화면(고칠 수 있음)에서는 요소를 옮기고 잇고 고를 수 있고, 연결은 고를 수 있다. 지우기는 React Flow 가 하지 않는다(앱이 명령으로)', () => {
     const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: null })
 
     for (const node of flow.nodes) {

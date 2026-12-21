@@ -14,6 +14,8 @@ export type CanvasPlacement = {
   // 놓기 줄에서 끄는 동안: 올리면 뜨는 정보를 닫고 띄우지 않는다
   dragStart(): void
   dragEnd(): void
+  // 고른 것을 지운 뒤 포커스를 캔버스로(사라진 단추·블록에 남지 않게, SPEC-003 "지우기")
+  focus(): void
 }
 
 export function isInside(rect: ScreenRect, x: number, y: number): boolean {

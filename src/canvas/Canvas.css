@@ -6,6 +6,13 @@
   min-height: 0;
 }
 
+/* 캔버스는 고른 것을 지운 뒤 포커스를 받아 두는 자리(tabindex -1)일 뿐 조작하는 곳이 아니라 링을 그리지 않는다(#62).
+   블록·단추의 포커스 링은 그대로다 */
+.canvas:focus,
+.canvas:focus-visible {
+  outline: none;
+}
+
 .canvas .react-flow {
   /* React Flow 는 어두운 판을 따라가려 한다(light-dark). v0.1 은 밝은 판만 있다 */
   color-scheme: light;
