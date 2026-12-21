@@ -21,6 +21,10 @@ export function sourcesOf(architecture: Architecture): TrafficSource[] {
 const ARROW_STEP = 10
 const ARROW_DIRECTIONS: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }
 
+// 슬라이더를 끌어 넣은 값의 단위(SPEC-003 AC-30). 눈금이 1 이라 끌면 1,487 같은 값이 나오므로 끈 값만 10 단위로 맞춘다.
+// 화살표 키(arrowStep)와 숫자 칸의 값은 맞추지 않는다(1505 는 그대로)
+const DRAG_STEP = 10
+
 export function sliderMax(initial: number): number {
   return initial * SLIDER_RANGE
 }
@@ -37,4 +41,9 @@ export function arrowStep(key: string, value: number, max: number): number | nul
   const direction = ARROW_DIRECTIONS[key]
   if (direction === undefined) return null
   return Math.min(max, Math.max(0, value + direction * ARROW_STEP))
+}
+
+// 슬라이더를 끌어 넣은 값 → 10 단위. 끝이 10 의 배수가 아니면(숫자 칸으로 늘어난 끝) 끝을 넘지 않는다
+export function draggedTraffic(value: number, max: number): number {
+  return Math.min(max, Math.round(value / DRAG_STEP) * DRAG_STEP)
 }

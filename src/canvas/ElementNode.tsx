@@ -38,7 +38,7 @@ const NUDGES: Readonly<Record<string, { readonly x: number; readonly y: number }
 // 붙는 자리의 기준이다(＋ 도 여기에 놓는다).
 // 고른 블록의 오른쪽 아래에는 ＋(PlusMenu, #60). 잇는 중에는 숨고, 뒤에 이을 종류가 없는 요소(DB·외부 API)에는 없다.
 // ＋ 와 판 위의 포인터·포커스로는 올리면 뜨는 정보를 띄우지 않고, 그 안의 키는 블록의 키로 받지 않는다.
-// 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts).
+// 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts). 사라진 요소면 아무것도 그리지 않는다.
 // 블록에 포인터를 올리거나 누르거나 포커스를 주면 자세한 값이 뜬다(src/tip). 감싸는 곳이 그 처리기를 받는다.
 // 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter·Space 로 고르고, 고른 블록은 화살표 키로 옮긴다.
 // 화살표로 잇달아 옮긴 것은 블록을 떠날 때 한 단계가 된다
@@ -110,6 +110,9 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
     tip.handlers.onPointerLeave()
     setHovered(false)
   }
+
+  // 아키텍처에서 사라진 요소(지우기·되돌리기)가 React Flow 가 목록을 따라잡기 전에 한 번 더 그려지면 아무것도 그리지 않는다(blockStore.ts)
+  if (block === null) return null
 
   return (
     <>

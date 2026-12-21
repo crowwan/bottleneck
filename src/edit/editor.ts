@@ -6,7 +6,8 @@
 //   if (result.ok) { editor = result.editor; select(result.created.elementId) }   // 실패면 result.reason
 //   loop.setArchitecture(editor.present)                                             // 계산에는 present 를 넘긴다
 //   editor = undo(editor) / redo(editor);  canUndo(editor) / canRedo(editor)          // 단추를 끄고 켤 때
-//   끌기 한 번: beginBatch → 끄는 동안 edit 여러 번(기록에 안 쌓임) → endBatch(한 단계, 값이 그대로면 단계 없음)
+//   끌기 한 번: 끄는 동안 editInBatch 여러 번(묶음을 열고, 기록에 안 쌓임) → endBatch(한 단계, 값이 그대로면 단계 없음)
+//   묶음은 그 손동작의 것이다: 묶음이 열린 채 edit(한 단계 고치기)·undo·redo 가 오면 묶음을 먼저 닫는다
 //
 // 파일
 //   commands.ts  명령의 타입(EditCommand)과 적용(applyCommand), ＋ 판의 종류 목록(connectableKinds)
@@ -36,8 +37,19 @@ export function createEditor(architecture: Architecture): Editor {
   return { present: architecture, past: [], future: [], batchStart: null, nextId: firstUnusedNumber(architecture) }
 }
 
-// 명령을 적용하고 한 단계로 기록한다. 받지 않은 명령은 기록을 바꾸지 않고 이유를 돌려준다
+// 명령을 적용하고 한 단계로 기록한다. 열린 묶음은 먼저 닫는다(화살표 키로 옮기던 블록에서 Delete 를 눌러도 두 단계).
+// 받지 않은 명령은 기록을 바꾸지 않고 이유를 돌려준다
 export function edit(editor: Editor, command: EditCommand): EditResult {
+  return applyAndRecord(endBatch(editor), command)
+}
+
+// 묶음 안에서 명령을 적용한다(끄는 동안·화살표 키를 잇달아). 묶음이 없으면 연다. 기록에는 endBatch 에서 한 단계로 쌓인다
+export function editInBatch(editor: Editor, command: EditCommand): EditResult {
+  return applyAndRecord(beginBatch(editor), command)
+}
+
+// 받지 않은 명령이면 편집 상태(닫거나 연 묶음 포함)를 바꾸지 않는다
+function applyAndRecord(editor: Editor, command: EditCommand): EditResult {
   const result = applyCommand(editor.present, command, editor.nextId)
   if (!result.ok) return result
   return { ok: true, editor: record(editor, result.architecture, result.nextId), created: result.created }
@@ -55,7 +67,7 @@ function remember(past: readonly Architecture[], architecture: Architecture): re
 }
 
 // 묶음 시작. 이미 열려 있으면 그대로
-export function beginBatch(editor: Editor): Editor {
+function beginBatch(editor: Editor): Editor {
   return editor.batchStart === null ? { ...editor, batchStart: editor.present } : editor
 }
 
