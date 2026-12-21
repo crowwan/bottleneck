@@ -232,4 +232,30 @@ describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
       expect(validateArchitecture(after), name).toEqual([])
     }
   })
+
+  it('불러온 파일의 id 가 e<n>·c<n> 모양이 아니어도(e01·이름 같은 id) 새로 놓은 요소·연결의 id 는 겹치지 않는다', () => {
+    // 요소·연결 id 가 e<n>·c<n> 과 0 붙은 숫자·글자로 섞인 파일(앞에서부터 기준 예시의 요소·연결 자리에)
+    const elementIds = ['e01', 'e9x', 'svc', 'e2', 'api-1', 'db', 'e05', 'w']
+    const connectionIds = ['c3', 'c02', 'link-a', 'c03x', 'flow', 'c7', 'zz']
+    const renamed = new Map(BASELINE_ARCHITECTURE.elements.map((element, index) => [element.id, elementIds[index]]))
+    const idOf = (id: string): string => renamed.get(id) ?? id
+    const file: Architecture = {
+      elements: BASELINE_ARCHITECTURE.elements.map((element) => ({ ...element, id: idOf(element.id) })),
+      connections: BASELINE_ARCHITECTURE.connections.map((connection, index) => ({
+        ...connection,
+        id: connectionIds[index],
+        from: idOf(connection.from),
+        to: idOf(connection.to),
+      })),
+    }
+    expect(validateArchitecture(file)).toEqual([])
+
+    const after = placeTwo(file)
+    const placedElements = after.elements.map((element) => element.id)
+    const placedConnections = after.connections.map((connection) => connection.id)
+    expect(after.elements).toHaveLength(file.elements.length + 2)
+    expect(new Set(placedElements).size).toBe(placedElements.length)
+    expect(new Set(placedConnections).size).toBe(placedConnections.length)
+    expect(validateArchitecture(after)).toEqual([])
+  })
 })

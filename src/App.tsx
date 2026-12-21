@@ -25,6 +25,7 @@ import { usePaletteDrop } from './palette/usePaletteDrop'
 import { NoticeLayer } from './notice/NoticeLayer'
 import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
 import { ExampleRows } from './doc/ExampleRows'
+import { FileInput, FileRows } from './doc/FileRows'
 import { KeptRows } from './doc/KeptRows'
 import { NameMenu } from './doc/NameMenu'
 import { browserPageHide, useWorkspace, type PageHide } from './doc/useWorkspace'
@@ -85,6 +86,14 @@ export function App({
   useEffect(() => {
     if (focusName > 0) nameButton.current?.focus()
   }, [focusName])
+  // 파일 줄(#91): 줄을 고르면 메뉴를 닫고 포커스는 이름 단추로. 열지 못한 알림을 닫아도 이름 단추로(불러오기를 시작한 곳)
+  const focusNameButton = useCallback(() => setFocusName((count) => count + 1), [])
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false)
+    focusNameButton()
+  }, [focusNameButton])
+  // "파일 불러오기"가 누르는 숨긴 파일 입력. 메뉴가 닫혀도 남게 메뉴 밖에 둔다
+  const fileInput = useRef<HTMLInputElement>(null)
 
   // 다른 것 열기의 같은 길(SPEC-004): 메뉴를 닫고 포커스를 이름 단추로 보낸 뒤 작업 공간을 바꾼다(change).
   // change 의 답은 방금 것 칸에 넣었는가, 아무것도 열지 않았으면 null. 열었으면 연 문서로 LiveView 를 다시 세우고 알림 한 줄.
@@ -110,10 +119,14 @@ export function App({
   const restoreKept = useCallback(() => openWith(workspace.restore), [openWith, workspace])
 
   const menu = (
-    <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
-      <KeptRows workspace={workspace} onRestore={restoreKept} />
-      <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
-    </NameMenu>
+    <>
+      <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
+        <KeptRows workspace={workspace} onRestore={restoreKept} />
+        <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
+        <FileRows workspace={workspace} onChoose={() => fileInput.current?.click()} onDone={closeMenu} />
+      </NameMenu>
+      <FileInput ref={fileInput} onOpen={openDocument} notices={notices} />
+    </>
   )
   const problems = validateArchitecture(opened.document.architecture)
 
@@ -135,6 +148,7 @@ export function App({
       visibility={visibility}
       wide={wide}
       notices={notices}
+      onNoticeClosed={focusNameButton}
       running={running}
       onRunningChange={setRunning}
       speed={speed}
@@ -166,6 +180,8 @@ type LiveViewProps = {
   wide: boolean
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
+  // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
+  onNoticeClosed(): void
   // 멈춤·빠르기. 다른 것을 열어 다시 세워도 그대로라 App 이 갖는다
   running: boolean
   onRunningChange(running: boolean): void
@@ -177,7 +193,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ initial, menu, workspace, frames, visibility, wide, notices, running, onRunningChange, speed, onSpeedChange }: LiveViewProps) {
+function LiveView({ initial, menu, workspace, frames, visibility, wide, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running })
   const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
@@ -264,7 +280,7 @@ function LiveView({ initial, menu, workspace, frames, visibility, wide, notices,
           />
         )}
         <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
-          <NoticeLayer notices={notices} />
+          <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
         </Canvas>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
