@@ -19,6 +19,12 @@ function canvasOf(page: Page): Locator {
   return page.getByRole('region', { name: '캔버스' })
 }
 
+// 이을 수 없는 이유 문장(알림 영역). 캔버스에는 알림 한 줄의 알림 영역(SPEC-004)도 늘 비운 채 있어 글자가 있는 것만 본다.
+// 이 테스트들에서는 알림이 뜨지 않는다
+function connectReasonOf(page: Page): Locator {
+  return canvasOf(page).getByRole('status').filter({ hasText: /./ })
+}
+
 function blockNamed(page: Page, name: string): Locator {
   return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
 }
@@ -391,7 +397,7 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     await expect(canvasOf(page).getByTestId('connecting-line')).toHaveCount(1)
     await expect.poll(async () => (await dimmedNames(page)).sort()).toEqual(['ALB', '사용자', '캐시', '큐'].sort())
 
-    const reason = canvasOf(page).getByRole('status')
+    const reason = connectReasonOf(page)
     await moveOver(page, '사용자')
     await expect(reason).toHaveText('이 종류로는 이을 수 없습니다')
     await moveOver(page, '캐시')
@@ -426,7 +432,7 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     await startConnecting(page, '작업 처리')
     await page.mouse.move(pointer.x, pointer.y, { steps: 8 })
 
-    const reason = canvasOf(page).getByRole('status')
+    const reason = connectReasonOf(page)
     await expect(reason).toHaveText('이미 이어져 있습니다')
     const box = await boxOf(reason)
     expect(box.x).toBeGreaterThanOrEqual(canvas.x)
@@ -445,7 +451,7 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     const pointer = { x: cache.x + 10, y: cache.y + 10 }
     await page.mouse.move(pointer.x, pointer.y, { steps: 8 })
 
-    const box = await boxOf(canvasOf(page).getByRole('status'))
+    const box = await boxOf(connectReasonOf(page))
     // 포인터 자리는 React Flow 가 캔버스 기준으로 다시 구해 1px 안쪽에서 어긋날 수 있다
     expect(Math.abs(box.x - (pointer.x + 16))).toBeLessThan(2)
     expect(Math.abs(box.y - (pointer.y + 16))).toBeLessThan(2)

@@ -4,16 +4,23 @@ import { App } from './App'
 import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
+import { createNoticeStore, NOTICE_MS, type NoticeStore } from './notice/noticeStore'
 import {
   manualFrames,
   manualScreenWidth,
+  manualTimer,
   manualVisibility,
   type ManualFrames,
   type ManualScreenWidth,
   type ManualVisibility,
 } from './test/frames'
 
-type RenderOptions = { architecture?: Architecture; visibility?: ManualVisibility; screenWidth?: ManualScreenWidth }
+type RenderOptions = {
+  architecture?: Architecture
+  visibility?: ManualVisibility
+  screenWidth?: ManualScreenWidth
+  notices?: NoticeStore
+}
 
 // 앱을 넣어 주는 프레임으로 연다. 첫 프레임은 시작 시각만 잡는다. 화면은 넓은 화면(760 이상)이 기본이다
 function renderApp(props: RenderOptions = {}): ManualFrames {
@@ -24,6 +31,7 @@ function renderApp(props: RenderOptions = {}): ManualFrames {
       frames={frames}
       visibility={props.visibility ?? manualVisibility()}
       screenWidth={props.screenWidth ?? manualScreenWidth(true)}
+      notices={props.notices}
     />,
   )
   act(() => frames.advance(0))
@@ -227,7 +235,8 @@ describe('SPEC-002 흐름 보기 — 위 줄', () => {
 
   it('AC-13 스크린 리더는 먼저 무너진 곳만 읽는다: 알림 영역(status)에는 먼저 무너진 곳만 있고, 숫자가 바뀌어도 그 영역은 바뀌지 않는다', () => {
     const frames = renderApp()
-    const status = screen.getByRole('status')
+    // 캔버스에는 알림 한 줄의 알림 영역이 따로 있다(SPEC-004)
+    const status = within(screen.getByRole('banner')).getByRole('status')
     expect(status).toBe(summaryItem('먼저 무너진 곳'))
     expect(status).toHaveTextContent('먼저 무너진 곳 없음')
     expect(status).not.toContainElement(within(screen.getByRole('banner')).getByText('응답 시간'))
@@ -1797,5 +1806,52 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
     fireEvent.click(undoButton())
 
     expect(panelField('동시 처리 수')).toHaveValue('12')
+  })
+})
+
+describe('SPEC-004 저장과 예시 — 알림 한 줄', () => {
+  // 캔버스 안의 알림 한 줄의 알림 영역
+  function noticeRegion(): HTMLElement {
+    return within(screen.getByRole('region', { name: '캔버스' })).getByRole('status')
+  }
+
+  it('AC-37 알림은 캔버스 안의 알림 영역(role="status")에 뜨고 4초 뒤 사라진다', () => {
+    const timer = manualTimer()
+    const notices = createNoticeStore(timer)
+    renderApp({ notices })
+    const region = noticeRegion()
+    expect(region).toBeEmptyDOMElement()
+
+    act(() => notices.show('캐시를 둔 API 열림'))
+    expect(noticeRegion()).toBe(region)
+    expect(region).toHaveTextContent('캐시를 둔 API 열림')
+    expect(screen.queryByRole('button', { name: '알림 닫기' })).not.toBeInTheDocument()
+
+    act(() => timer.advance(NOTICE_MS))
+    expect(region).toBeEmptyDOMElement()
+  })
+
+  it('AC-37 열지 못한 알림은 시간이 지나도 남고 "알림 닫기"를 누르면 없어진다', () => {
+    const timer = manualTimer()
+    const notices = createNoticeStore(timer)
+    renderApp({ notices })
+
+    act(() => notices.showUntilClosed('파일을 열지 못했습니다 — bottleneck 파일이 아닙니다'))
+    act(() => timer.advance(NOTICE_MS * 3))
+    expect(noticeRegion()).toHaveTextContent('파일을 열지 못했습니다 — bottleneck 파일이 아닙니다')
+
+    fireEvent.click(screen.getByRole('button', { name: '알림 닫기' }))
+    expect(noticeRegion()).toBeEmptyDOMElement()
+    expect(screen.queryByRole('button', { name: '알림 닫기' })).not.toBeInTheDocument()
+  })
+
+  it('알림이 떠 있어도 계산은 그대로 간다(지난 시간이 흐른다)', () => {
+    const notices = createNoticeStore(manualTimer())
+    const frames = renderApp({ notices })
+
+    act(() => notices.showUntilClosed('파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다'))
+    runFor(frames, 3, 1)
+    expect(noticeRegion()).toHaveTextContent('파일을 열지 못했습니다')
+    expect(elapsed()).toHaveTextContent('0:03')
   })
 })
