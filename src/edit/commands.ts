@@ -151,14 +151,18 @@ function isProductName(name: string, productName: string): boolean {
   return name.startsWith(`${productName} `) && /^\d+$/.test(name.slice(productName.length + 1))
 }
 
+// 그 종류를 놓으면 붙을 이름(첫 제품 이름, 같은 이름이 있으면 번호). 놓기 줄에서 끄는 동안의 요소도 이 이름을 보인다
+export function newElementName(architecture: Architecture, kind: Kind): string {
+  return uniqueName(
+    architecture.elements.map((element) => element.name),
+    PRODUCTS[firstProductOf(kind)].name,
+  )
+}
+
 function placeElement(architecture: Architecture, kind: Kind, spot: Spot, nextId: number) {
   const product = firstProductOf(kind)
   const id = elementId(nextId)
-  const name = uniqueName(
-    architecture.elements.map((element) => element.name),
-    PRODUCTS[product].name,
-  )
-  const element = createElement(product, { id, name, ...spot })
+  const element = createElement(product, { id, name: newElementName(architecture, kind), ...spot })
   return { id, architecture: { ...architecture, elements: [...architecture.elements, element] } }
 }
 

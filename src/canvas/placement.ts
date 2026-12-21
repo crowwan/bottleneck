@@ -1,0 +1,30 @@
+// 놓기 줄에서 놓을 자리 (SPEC-003 "요소 놓기"). 캔버스가 밖(App)에 내주는 작은 길이다.
+// 화면 좌표 → 캔버스 좌표는 React Flow 의 screenToFlowPosition 이라 ReactFlowProvider 안에서만 구할 수 있다.
+// 자리는 블록의 가운데가 그 점(포인터·보이는 곳의 가운데)에 오는 블록 왼쪽 위다. 20px 격자에는 놓기 명령이 맞춘다
+
+export type Spot = { readonly x: number; readonly y: number }
+export type Size = { readonly width: number; readonly height: number }
+export type ScreenRect = { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
+
+export type CanvasPlacement = {
+  // 보이는 곳의 가운데(밀고 확대한 지금 화면 그대로). 캔버스가 아직 없으면 null
+  centerSpot(): Spot | null
+  // 화면 좌표의 포인터 자리. 캔버스 밖이면 null(아무것도 놓지 않는다)
+  dropSpot(clientX: number, clientY: number): Spot | null
+  // 놓기 줄에서 끄는 동안: 올리면 뜨는 정보를 닫고 띄우지 않는다
+  dragStart(): void
+  dragEnd(): void
+}
+
+export function isInside(rect: ScreenRect, x: number, y: number): boolean {
+  return x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height
+}
+
+export function centerOf(rect: ScreenRect): Spot {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+// 캔버스 좌표의 한 점에 가운데가 오는 블록의 왼쪽 위
+export function blockSpotAround(center: Spot, block: Size): Spot {
+  return { x: center.x - block.width / 2, y: center.y - block.height / 2 }
+}

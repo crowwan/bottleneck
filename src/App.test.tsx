@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
@@ -585,13 +585,11 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
     expect(canvas.compareDocumentPosition(panel()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('AC-1 되돌리기·다시 하기 단추는 아직 꺼져 있고(#63), 놓기 줄의 종류를 눌러도 아직 요소가 생기지 않는다(#58)', () => {
+  it('AC-1 되돌리기·다시 하기 단추는 아직 꺼져 있다(#63)', () => {
     renderApp()
 
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '다시 하기' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: '컴퓨트' }))
-    expect(within(screen.getByRole('region', { name: '캔버스' })).getAllByRole('group')).toHaveLength(BASE_ELEMENTS.length)
   })
 
   it('AC-3 화면 폭 760 미만에서는 놓기 줄과 설정 패널이 없고, 블록을 눌러도 고른 상태가 되지 않는다', () => {
@@ -749,5 +747,154 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
     renderApp()
 
     expect(screen.queryByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).not.toBeInTheDocument()
+  })
+})
+
+// 놓기 줄의 종류 단추(이름으로)
+function paletteButton(name: string): HTMLElement {
+  return within(screen.getByRole('group', { name: '요소 놓기' })).getByRole('button', { name })
+}
+
+// 캔버스가 화면의 이 자리에 있는 것으로 한다. jsdom 에는 배치가 없어 캔버스의 화면 자리가 늘 0 이다
+function canvasAt(left: number, top: number, width: number, height: number): void {
+  vi.spyOn(screen.getByRole('region', { name: '캔버스' }), 'getBoundingClientRect').mockReturnValue(new DOMRect(left, top, width, height))
+}
+
+// 놓기 줄의 종류를 포인터로 눌러 to 까지 끌고 놓는다(포인터 이벤트, 놓은 뒤 브라우저가 보내는 click 까지)
+function dragFromPalette(name: string, to: { x: number; y: number }): void {
+  const button = paletteButton(name)
+  fireEvent.pointerDown(button, { pointerId: 1, button: 0, clientX: 30, clientY: 100 })
+  fireEvent.pointerMove(button, { pointerId: 1, clientX: (30 + to.x) / 2, clientY: (100 + to.y) / 2 })
+  fireEvent.pointerMove(button, { pointerId: 1, clientX: to.x, clientY: to.y })
+  fireEvent.pointerUp(button, { pointerId: 1, clientX: to.x, clientY: to.y })
+  fireEvent.click(button)
+}
+
+describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
+  // 새 블록은 계산의 다음 걸음 전까지 처음 값(들어오는 것 없음: "사용률 없음", 발생원 "초당 0")이다(#57)
+  it('AC-5 놓기 줄의 종류를 누르면 그 종류의 첫 제품으로 요소가 생기고 고른 상태가 된다(패널에 이름·종류)', () => {
+    renderApp()
+
+    fireEvent.click(paletteButton('컴퓨트'))
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+    expect(selectedNames()).toEqual(['EKS, 괜찮음, 사용률 없음, 고름'])
+    expect(within(panel()).getByRole('textbox', { name: '이름' })).toHaveValue('EKS')
+    expect(within(panel()).getByText('컴퓨트')).toBeVisible()
+  })
+
+  it('AC-6 같은 종류를 두 번 누르면 이름에 번호가 붙고(EKS, EKS 2), 같은 자리라 한 칸(20, 20) 비켜 놓인다', () => {
+    renderApp()
+
+    fireEvent.click(paletteButton('컴퓨트'))
+    fireEvent.click(paletteButton('컴퓨트'))
+
+    const first = placed('EKS')
+    expect(placed('EKS 2')).toEqual({ x: first.x + 20, y: first.y + 20 })
+    expect(selectedNames()).toEqual(['EKS 2, 괜찮음, 사용률 없음, 고름'])
+  })
+
+  it('AC-6 이미 있는 제품 이름이면 번호가 붙는다(기준 예시의 발생원 "사용자" → "사용자 2")', () => {
+    renderApp()
+
+    fireEvent.click(paletteButton('발생원'))
+
+    expect(selectedNames()).toEqual(['사용자 2, 괜찮음, 초당 0, 고름'])
+  })
+
+  it('AC-7 발생원을 놓으면 아래 조작 줄에 그 발생원의 트래픽 줄이 생기고(줄이 둘), 슬라이더의 끝은 그 값의 4배다', () => {
+    renderApp()
+    const controls = within(screen.getByRole('contentinfo'))
+    expect(controls.getAllByRole('slider')).toHaveLength(1)
+
+    fireEvent.click(paletteButton('발생원'))
+
+    expect(controls.getAllByRole('slider').map((slider) => slider.getAttribute('aria-label'))).toEqual([
+      '사용자 트래픽',
+      '사용자 2 트래픽',
+    ])
+    expect(controls.getByRole('slider', { name: '사용자 2 트래픽' })).toHaveAttribute('max', '2000')
+    expect(controls.getByRole('textbox', { name: '사용자 2 초당 요청 수' })).toHaveValue('500')
+  })
+
+  it('놓는 동안에도 계산은 계속 돌고(지난 시간이 올라간다), 이어지기 전의 새 요소는 게이지가 비어 있다', () => {
+    const frames = renderApp()
+    runFor(frames, 1, 1)
+    expect(elapsed()).toHaveTextContent('0:01')
+
+    fireEvent.click(paletteButton('DB'))
+    runFor(frames, 1, 1)
+
+    expect(elapsed()).toHaveTextContent('0:02')
+    expect(block('RDS 작게')).toHaveAccessibleName('RDS 작게, 괜찮음, 사용률 0%, 고름')
+  })
+
+  it('AC-4 놓기 줄의 종류를 캔버스 위로 끌어다 놓으면 요소가 하나 생기고 고른 상태가 된다(놓은 뒤의 click 으로 가운데에 하나 더 생기지 않는다)', () => {
+    renderApp()
+    canvasAt(64, 60, 800, 500)
+
+    dragFromPalette('캐시', { x: 400, y: 300 })
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+    expect(selectedNames()).toEqual(['ElastiCache, 괜찮음, 사용률 없음, 고름'])
+  })
+
+  it('끄는 동안 포인터를 따라다니는 요소에 놓일 이름이 보이고, 놓으면 사라진다', () => {
+    renderApp()
+    canvasAt(64, 60, 800, 500)
+    const button = paletteButton('발생원')
+
+    fireEvent.pointerDown(button, { pointerId: 1, button: 0, clientX: 30, clientY: 100 })
+    fireEvent.pointerMove(button, { pointerId: 1, clientX: 300, clientY: 200 })
+
+    // 끄는 동안의 요소는 장식(aria-hidden)이라 역할로 찾지 않고 글자로 찾는다
+    expect(screen.getByText('사용자 2', { selector: '.drag-ghost span' })).toBeInTheDocument()
+    expect(button).toHaveAttribute('data-dragging', 'true')
+
+    fireEvent.pointerUp(button, { pointerId: 1, clientX: 300, clientY: 200 })
+
+    expect(screen.queryByText('사용자 2', { selector: '.drag-ghost span' })).not.toBeInTheDocument()
+    expect(button).not.toHaveAttribute('data-dragging')
+  })
+
+  it('캔버스 밖에서 놓으면 아무것도 생기지 않는다', () => {
+    renderApp()
+    canvasAt(64, 60, 800, 500)
+
+    dragFromPalette('캐시', { x: 900, y: 300 })
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('끄는 중 Esc 를 누르면 그만두고 아무것도 생기지 않으며, 고른 것도 그대로다', () => {
+    renderApp()
+    canvasAt(64, 60, 800, 500)
+    fireEvent.click(block('DB'))
+    const button = paletteButton('큐')
+
+    fireEvent.pointerDown(button, { pointerId: 1, button: 0, clientX: 30, clientY: 100 })
+    fireEvent.pointerMove(button, { pointerId: 1, clientX: 400, clientY: 300 })
+    fireEvent.keyDown(button, { key: 'Escape' })
+    fireEvent.pointerUp(button, { pointerId: 1, clientX: 400, clientY: 300 })
+    fireEvent.click(button)
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
+    expect(screen.queryByText('SQS', { selector: '.drag-ghost span' })).not.toBeInTheDocument()
+    expect(selectedNames()).toEqual(['DB, 괜찮음, 사용률 0%, 고름'])
+  })
+
+  it('조금(문턱 아래) 움직이고 놓은 것은 누르기다: 보이는 곳의 가운데에 생긴다', () => {
+    renderApp()
+    canvasAt(64, 60, 800, 500)
+    const button = paletteButton('외부 API')
+
+    fireEvent.pointerDown(button, { pointerId: 1, button: 0, clientX: 30, clientY: 100 })
+    fireEvent.pointerMove(button, { pointerId: 1, clientX: 32, clientY: 101 })
+    fireEvent.pointerUp(button, { pointerId: 1, clientX: 32, clientY: 101 })
+    fireEvent.click(button)
+
+    expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
+    expect(selectedNames()).toEqual(['외부 AI API 2, 괜찮음, 사용률 없음, 고름'])
   })
 })

@@ -11,7 +11,7 @@ import {
   type OnNodesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, type ReactNode, type Ref, type RefObject } from 'react'
 import type { Architecture } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
@@ -22,6 +22,7 @@ import { ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
 import { ElementNode } from './ElementNode'
 import { CanvasEmpty } from './CanvasEmpty'
 import { EditContext, type EditActions } from './EditContext'
+import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
 import type { Selection } from './selection'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useFlow } from './useFlow'
@@ -61,6 +62,8 @@ type CanvasProps = {
   // 고치는 처리기(넓은 화면, SPEC-003). 없으면 보기만 하는 캔버스(좁은 화면, SPEC-002): 옮기기·고르기가 꺼진다
   editActions?: EditActions | null
   selection?: Selection | null
+  // 놓기 줄이 놓을 자리를 묻는 길(SPEC-003 "요소 놓기")
+  ref?: Ref<CanvasPlacement>
 }
 
 // 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대는 늘 되고, 고치는 처리기를 받으면 블록을 끌어 옮기고(20px 격자)
@@ -69,7 +72,7 @@ type CanvasProps = {
 // 처리기로 넘겨 앱이 명령으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
-export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null }: CanvasProps) {
+export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, ref }: CanvasProps) {
   const editable = editActions !== null
   const { nodes, edges } = useFlow(architecture, editable, selection)
   const blocks = useMemo(() => createBlockStore(loop), [loop])
@@ -80,9 +83,10 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const tipLink = useMemo(() => ({ tips, tipId }), [tips, tipId])
   const dots = useDotDriver(loop, dotSources)
   const handlers = useMemo(() => (editActions ? flowHandlers(editActions) : null), [editActions])
+  const section = useRef<HTMLElement>(null)
 
   return (
-    <section className="canvas" aria-label="캔버스">
+    <section ref={section} className="canvas" aria-label="캔버스">
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions}>
         <DotContext value={dots}>
         <ReactFlowProvider>
@@ -114,6 +118,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
             <InitialView />
+            <PlacementHandle ref={ref} section={section} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             <Panel position="bottom-left">
               <FitViewButton />
             </Panel>
@@ -149,6 +154,51 @@ function InitialView() {
   }, [viewportInitialized, measured, width, height, getNodes, getNodesBounds, setViewport])
 
   return null
+}
+
+type PlacementHandleProps = {
+  ref?: Ref<CanvasPlacement>
+  section: RefObject<HTMLElement | null>
+  dragStart(): void
+  dragEnd(): void
+}
+
+// 놓기 줄이 놓을 자리를 묻는 길(placement.ts). 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
+// 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
+function PlacementHandle({ ref, section, dragStart, dragEnd }: PlacementHandleProps) {
+  const { screenToFlowPosition } = useReactFlow()
+
+  useImperativeHandle(ref, () => {
+    function spotAt(element: HTMLElement, x: number, y: number) {
+      return blockSpotAround(screenToFlowPosition({ x, y }, { snapToGrid: false }), blockSize(element))
+    }
+    return {
+      centerSpot() {
+        const element = section.current
+        if (!element) return null
+        const center = centerOf(element.getBoundingClientRect())
+        return spotAt(element, center.x, center.y)
+      },
+      dropSpot(x, y) {
+        const element = section.current
+        if (!element || !isInside(element.getBoundingClientRect(), x, y)) return null
+        return spotAt(element, x, y)
+      },
+      dragStart,
+      dragEnd,
+    }
+  }, [screenToFlowPosition, section, dragStart, dragEnd])
+
+  return null
+}
+
+function blockSize(element: HTMLElement): Size {
+  const style = getComputedStyle(element)
+  return { width: lengthOf(style, '--block-w'), height: lengthOf(style, '--block-h') }
+}
+
+function lengthOf(style: CSSStyleDeclaration, name: string): number {
+  return Number.parseFloat(style.getPropertyValue(name)) || 0
 }
 
 function FitViewButton() {

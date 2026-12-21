@@ -4,7 +4,7 @@ import { KINDS, type Architecture, type Kind, type SimElement } from '../sim/arc
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS } from '../sim/products'
 import { validateArchitecture } from '../sim/validate'
-import { applyCommand, connectableKinds, type CommandResult, type Created, type EditCommand } from './commands'
+import { applyCommand, connectableKinds, newElementName, type CommandResult, type Created, type EditCommand } from './commands'
 import { firstUnusedNumber } from './ids'
 
 const BASE = BASELINE_ARCHITECTURE
@@ -82,6 +82,16 @@ describe('SPEC-003 요소 놓기', () => {
     expect(result.created).toEqual({ elementId: `e${NEXT}`, connectionId: null })
     expect(result.nextId).toBe(NEXT + 1)
     expect(result.architecture.elements).toHaveLength(BASE.elements.length + 1)
+  })
+})
+
+describe('SPEC-003 놓일 이름(끄는 동안의 요소)', () => {
+  it.each(KINDS)('%s: 끄는 동안 보이는 이름은 놓았을 때 붙는 이름과 같다(번호 포함)', (kind) => {
+    const once = succeeded(applyCommand(BASE, { type: 'addElement', kind, x: 1000, y: 600 }, NEXT))
+
+    expect(newElementName(BASE, kind)).toBe(elementById(once.architecture, once.created.elementId).name)
+    const twice = succeeded(applyCommand(once.architecture, { type: 'addElement', kind, x: 1000, y: 600 }, once.nextId))
+    expect(newElementName(once.architecture, kind)).toBe(elementById(twice.architecture, twice.created.elementId).name)
   })
 })
 
