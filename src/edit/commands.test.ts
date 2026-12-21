@@ -4,7 +4,15 @@ import { KINDS, type Architecture, type Kind, type SimElement } from '../sim/arc
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS } from '../sim/products'
 import { validateArchitecture } from '../sim/validate'
-import { applyCommand, connectableKinds, newElementName, type CommandResult, type Created, type EditCommand } from './commands'
+import {
+  applyCommand,
+  connectableKinds,
+  connectBlockers,
+  newElementName,
+  type CommandResult,
+  type Created,
+  type EditCommand,
+} from './commands'
 import { firstUnusedNumber } from './ids'
 
 const BASE = BASELINE_ARCHITECTURE
@@ -160,6 +168,30 @@ describe('SPEC-003 잇기', () => {
       ok: false,
       reason: 'selfConnection',
     })
+  })
+
+  it('AC-11·12 끌어 잇는 동안 이을 수 없는 요소와 그 이유: 짝이 안 됨·이미 이어짐·순환·자기 자신', () => {
+    // API 서버에서 끈다: 사용자(컴퓨트 → 발생원 짝 없음), ALB(ALB → API 서버가 있어 되돌아옴), 캐시·큐(이미 이어짐), 자기 자신
+    expect(Object.fromEntries(connectBlockers(BASE, 'api'))).toEqual({
+      user: 'pairNotAllowed',
+      alb: 'cycle',
+      api: 'selfConnection',
+      cache: 'duplicateConnection',
+      queue: 'duplicateConnection',
+    })
+  })
+
+  it('AC-10 이을 수 있는 요소는 이을 수 없는 목록에 없다(DB·작업 처리·외부 AI API 는 API 서버 뒤에 이을 수 있다)', () => {
+    const blockers = connectBlockers(BASE, 'api')
+    for (const id of ['db', 'worker', 'ai']) expect(blockers.has(id)).toBe(false)
+  })
+
+  it('AC-11 뒤에 이을 종류가 없는 DB 에서 끌면 자기 자신 말고 모두 짝이 안 된다', () => {
+    const blockers = connectBlockers(BASE, 'db')
+    expect(blockers.get('db')).toBe('selfConnection')
+    for (const element of BASE.elements.filter((candidate) => candidate.id !== 'db')) {
+      expect(blockers.get(element.id)).toBe('pairNotAllowed')
+    }
   })
 
   it('없는 요소로는 잇지 않는다', () => {

@@ -181,5 +181,13 @@ function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAc
     settle() {
       store.update(endBatch)
     },
+    connect(from, to) {
+      // 새 연결을 고른다(패널에 그 연결이 나온다). 받지 않은 짝이면 아무 일도 없다
+      const result = edit(store.get(), { type: 'connect', from, to })
+      if (!result.ok || result.created.connectionId === null) return
+      const created: Selection = { type: 'connection', id: result.created.connectionId }
+      store.update(() => result.editor)
+      setSelection(created)
+    },
   }
 }

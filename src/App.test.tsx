@@ -720,6 +720,58 @@ describe('SPEC-003 놓고 잇기 — 옮기기', () => {
   })
 })
 
+describe('SPEC-003 놓고 잇기 — 붙는 자리', () => {
+  // 붙는 자리는 글자·역할이 없는 끌기 손잡이(장식)라 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외). 끌어 잇기는 e2e/edit.spec.ts
+  function connectPoints(name: string): HTMLElement[] {
+    const node = block(name).closest<HTMLElement>('.react-flow__node')
+    if (!node) throw new Error(`${name} 블록을 감싼 곳이 없다`)
+    return within(node).getAllByTestId('connect-point')
+  }
+
+  function shownSides(name: string): Array<string | undefined> {
+    return connectPoints(name)
+      .filter((point) => point.dataset.shown === 'true')
+      .map((point) => point.dataset.side)
+  }
+
+  it('AC-10 블록에 포인터를 올리면 네 면 가운데에 붙는 자리가 보이고, 벗어나면 숨는다', () => {
+    renderApp()
+    expect(shownSides('API 서버')).toEqual([])
+
+    fireEvent.pointerEnter(block('API 서버'))
+    expect(shownSides('API 서버')).toEqual(['top', 'right', 'bottom', 'left'])
+    expect(shownSides('DB')).toEqual([])
+
+    fireEvent.pointerLeave(block('API 서버'))
+    expect(shownSides('API 서버')).toEqual([])
+  })
+
+  it('AC-10 블록을 고르면 포인터가 없어도 붙는 자리가 보인다', () => {
+    renderApp()
+
+    fireEvent.click(block('캐시'))
+
+    expect(shownSides('캐시')).toEqual(['top', 'right', 'bottom', 'left'])
+  })
+
+  it('AC-10 붙는 자리는 장식이라 보조 기술에서 숨기고 탭 순서에 들지 않는다', () => {
+    renderApp()
+
+    for (const point of connectPoints('ALB')) {
+      expect(point).toHaveAttribute('aria-hidden', 'true')
+      expect(point).not.toHaveAttribute('tabindex')
+    }
+  })
+
+  it('AC-3 좁은 화면에서는 블록에 올려도 붙는 자리가 보이지 않는다', () => {
+    renderApp({ screenWidth: manualScreenWidth(false) })
+
+    fireEvent.pointerEnter(block('API 서버'))
+
+    expect(shownSides('API 서버')).toEqual([])
+  })
+})
+
 describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
   it('AC-29 발생원이 없으면 위 줄의 응답 시간·오류율이 "—"이고, 아래 조작 줄에 트래픽 줄이 없다', () => {
     const noSource: Architecture = {

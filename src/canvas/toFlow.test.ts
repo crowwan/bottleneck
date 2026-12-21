@@ -76,11 +76,11 @@ describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결
 })
 
 describe('SPEC-003 놓고 잇기 — 고칠 수 있는 캔버스의 요소·연결', () => {
-  it('AC-8·9 넓은 화면(고칠 수 있음)에서는 요소를 옮기고 고를 수 있고, 연결은 고를 수 있다. 잇기·지우기는 아직 없다', () => {
+  it('AC-8·9·10 넓은 화면(고칠 수 있음)에서는 요소를 옮기고 잇고 고를 수 있고, 연결은 고를 수 있다. 지우기는 아직 없다', () => {
     const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: null })
 
     for (const node of flow.nodes) {
-      expect(node).toMatchObject({ draggable: true, selectable: true, connectable: false, deletable: false, selected: false })
+      expect(node).toMatchObject({ draggable: true, selectable: true, connectable: true, deletable: false, selected: false })
       // 포커스는 여전히 요소 블록 하나만 받는다(화살표 키는 블록이 받는다)
       expect(node.focusable).toBe(false)
     }

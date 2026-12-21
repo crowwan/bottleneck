@@ -1,6 +1,6 @@
 // 아키텍처 → React Flow 의 요소·연결. 아키텍처 데이터가 기준이고 React Flow 는 그것을 그리는 쪽이다(ADR 001)
-// 무엇을 할 수 있는지(옮기기·고르기)와 고른 상태를 하나하나에 적어 둔다. 보기만 하는 캔버스(SPEC-002, 좁은 화면)는 모두 끈다.
-// 잇기(#59)·지우기(#62)는 아직 끈다
+// 무엇을 할 수 있는지(옮기기·잇기·고르기)와 고른 상태를 하나하나에 적어 둔다. 보기만 하는 캔버스(SPEC-002, 좁은 화면)는 모두 끈다.
+// 지우기(#62)는 아직 끈다
 import type { Edge, Node } from '@xyflow/react'
 import { connectionMode, type Architecture, type ConnectionMode, type SimElement } from '../sim/architecture'
 import { MODE_LABELS } from '../element/kinds'
@@ -35,7 +35,7 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
       position: { x: element.x, y: element.y },
       data: {},
       draggable: editable,
-      connectable: false,
+      connectable: editable,
       selectable: editable,
       selected: isSelected(selection, 'element', element.id),
       deletable: false,

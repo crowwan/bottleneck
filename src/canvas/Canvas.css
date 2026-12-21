@@ -17,9 +17,9 @@
   margin: var(--space-gutter);
 }
 
-/* 연결 선이 붙는 자리: 보이지 않는 점. 블록 테두리에서 틈만큼 떨어져 선이 블록에 닿지 않는다.
+/* 연결 선이 닿는 곳: 보이지 않는 점. 블록 테두리에서 틈만큼 떨어져 선이 블록에 닿지 않는다.
  * 위·아래로 잇는 선은 가운데에서 비켜 나 블록 아래 이름표와 위 배지를 가로지르지 않는다 */
-.react-flow__node-element .react-flow__handle {
+.react-flow__node-element .edge-anchor {
   min-width: 0;
   min-height: 0;
   width: 0;
@@ -28,22 +28,44 @@
   opacity: 0;
 }
 
-.react-flow__node-element .react-flow__handle-right {
+.react-flow__node-element .edge-anchor.react-flow__handle-right {
   right: calc(-1 * var(--edge-gap));
 }
 
-.react-flow__node-element .react-flow__handle-left {
+.react-flow__node-element .edge-anchor.react-flow__handle-left {
   left: calc(-1 * var(--edge-gap));
 }
 
-.react-flow__node-element .react-flow__handle-top {
+.react-flow__node-element .edge-anchor.react-flow__handle-top {
   top: calc(-1 * var(--edge-gap));
   left: calc(50% - var(--edge-port-shift));
 }
 
-.react-flow__node-element .react-flow__handle-bottom {
+.react-flow__node-element .edge-anchor.react-flow__handle-bottom {
   bottom: calc(-1 * var(--edge-gap));
   left: calc(50% - var(--edge-port-shift));
+}
+
+/* 블록과 붙는 자리·받는 곳을 감싸는 상자. 붙는 자리(ConnectPoints.css 의 .connect-point)와 ＋ 의 기준이다 */
+.element-node {
+  position: relative;
+}
+
+/* 받는 곳: 블록 전체를 덮는 보이지 않는 곳. React Flow 가 잇는 중에만 포인터를 받게 한다(connectionindicator) */
+.react-flow__node-element .connect-target {
+  inset: 0;
+  z-index: 2;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  transform: none;
+}
+
+/* 잇는 중에는 블록 위에서도 십자 포인터(붙는다는 표시) */
+.react-flow__node-element .connect-target.connectionindicator {
+  cursor: crosshair;
 }
 
 /* 캔버스 위 단추(전체 보기): 흰 면, 평소 테두리, 손가락 하나 크기 */

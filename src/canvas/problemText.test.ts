@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Problem } from '../sim/validate'
-import { problemText } from './problemText'
+import type { RejectReason } from '../edit/commands'
+import { connectReasonText, problemText } from './problemText'
 
 describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
   it.each<[Problem, string]>([
@@ -22,5 +23,19 @@ describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
     ],
   ])('AC-25 문제 %o 는 "%s" 로 읽힌다', (problem, text) => {
     expect(problemText(problem)).toBe(text)
+  })
+})
+
+describe('SPEC-003 놓고 잇기 — 이을 수 없는 이유를 글자로', () => {
+  it.each<[RejectReason, string]>([
+    ['pairNotAllowed', '이 종류로는 이을 수 없습니다'],
+    ['duplicateConnection', '이미 이어져 있습니다'],
+    ['cycle', '되돌아오는 길이 생깁니다'],
+  ])('AC-12 이유 %s 는 "%s" 로 보인다', (reason, text) => {
+    expect(connectReasonText(reason)).toBe(text)
+  })
+
+  it('AC-12 자기 자신(selfConnection)과 그 밖의 이유에는 문장이 없다', () => {
+    for (const reason of ['selfConnection', 'unknownElement', 'duplicateId'] as const) expect(connectReasonText(reason)).toBeNull()
   })
 })

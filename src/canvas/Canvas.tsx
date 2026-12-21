@@ -18,13 +18,16 @@ import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
-import { ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
+import { ConnectContext, type ConnectSession } from './ConnectContext'
+import { ConnectingOverlay } from './ConnectingOverlay'
+import { ConnectingFlowLine, ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
 import { ElementNode } from './ElementNode'
 import { CanvasEmpty } from './CanvasEmpty'
 import { EditContext, type EditActions } from './EditContext'
 import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
 import type { Selection } from './selection'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
+import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
 import { FIT_VIEW, initialViewport, MAX_ZOOM, MIN_ZOOM } from './viewport'
 import { TipContext, type TipLink } from '../tip/TipContext'
@@ -67,7 +70,7 @@ type CanvasProps = {
 }
 
 // 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대는 늘 되고, 고치는 처리기를 받으면 블록을 끌어 옮기고(20px 격자)
-// 블록·연결 선을 누르면 고른다. 잇기·지우기는 꺼져 있다(#59·#62).
+// 블록·연결 선을 누르면 고르며, 붙는 자리에서 끌어 다른 블록에 놓으면 잇는다(useConnecting). 지우기는 꺼져 있다(#62).
 // React Flow 는 통제 모드다: 넘기는 nodes·edges 는 아키텍처와 고른 것에서만 나오고, React Flow 의 바뀜(자리·고르기)은
 // 처리기로 넘겨 앱이 명령으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
@@ -84,10 +87,11 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const dots = useDotDriver(loop, dotSources)
   const handlers = useMemo(() => (editActions ? flowHandlers(editActions) : null), [editActions])
   const section = useRef<HTMLElement>(null)
+  const connecting = useConnecting(architecture, editActions, tips)
 
   return (
     <section ref={section} className="canvas" aria-label="캔버스">
-      <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions}>
+      <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} connecting={connecting.session}>
         <DotContext value={dots}>
         <ReactFlowProvider>
           <ConnectionArrow />
@@ -97,7 +101,11 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             nodeTypes={NODE_TYPES}
             edgeTypes={EDGE_TYPES}
             nodesDraggable={editable}
-            nodesConnectable={false}
+            nodesConnectable={editable}
+            // 잇기는 붙는 자리에서 끌어서만(누르기로 시작하지 않는다). 놓는 곳은 포인터 아래의 블록뿐이다(가까운 곳에 끌려 붙지 않는다)
+            connectOnClick={false}
+            connectionRadius={0}
+            connectionLineComponent={ConnectingFlowLine}
             nodesFocusable={false}
             edgesFocusable={false}
             elementsSelectable={editable}
@@ -115,6 +123,10 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             // 끄는 동안에는 올리면 뜨는 정보가 뜨지 않는다(SPEC-003)
             onNodeDragStart={tips.dragStart}
             onNodeDragStop={tips.dragEnd}
+            onConnectStart={connecting.handlers?.onConnectStart}
+            onConnectEnd={connecting.handlers?.onConnectEnd}
+            onConnect={connecting.handlers?.onConnect}
+            isValidConnection={connecting.handlers?.isValidConnection}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
             <InitialView />
@@ -122,6 +134,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             <Panel position="bottom-left">
               <FitViewButton />
             </Panel>
+            {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
           </ReactFlow>
         </ReactFlowProvider>
         </DotContext>
@@ -239,14 +252,22 @@ function selectChange(actions: EditActions, target: Selection, selected: boolean
   else actions.unselect(target)
 }
 
-type ElementContextsProps = { blocks: BlockStore; tipLink: TipLink; editActions: EditActions | null; children: ReactNode }
+type ElementContextsProps = {
+  blocks: BlockStore
+  tipLink: TipLink
+  editActions: EditActions | null
+  connecting: ConnectSession | null
+  children: ReactNode
+}
 
-// 요소 모양(ElementNode)이 읽는 문맥 셋: 블록 값, 올리면 뜨는 정보, 고치는 처리기(좁은 화면은 null)
-function ElementContexts({ blocks, tipLink, editActions, children }: ElementContextsProps) {
+// 요소 모양(ElementNode)이 읽는 문맥 넷: 블록 값, 올리면 뜨는 정보, 고치는 처리기(좁은 화면은 null), 잇는 중(아니면 null)
+function ElementContexts({ blocks, tipLink, editActions, connecting, children }: ElementContextsProps) {
   return (
     <BlockContext value={blocks}>
       <TipContext value={tipLink}>
-        <EditContext value={editActions}>{children}</EditContext>
+        <EditContext value={editActions}>
+          <ConnectContext value={connecting}>{children}</ConnectContext>
+        </EditContext>
       </TipContext>
     </BlockContext>
   )
