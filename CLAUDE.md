@@ -30,7 +30,7 @@
   - #165: 본 버전의 판단과 알림의 단추(앱에 붙이기는 #167). `src/release/seen.ts` 의 `seenOnOpen`(본 버전·지금 버전·저장된 문서가 있는가 → notify·write)은 저장을 시작하기 전에 한 번 묻는다. 처음 온 사람·알 수 없는 값은 지금 버전을 적고, v0.1 을 쓰던 사람은 "0.1" 을 적고 알린다. `noticeStore.showWithAction` 은 닫기나 다음 알림까지 남고, 단추는 알림 사라짐 → action.run → onClosedByPerson 차례, 다른 알림에 밀리면 아무것도 부르지 않는다
   - #166: 버전 단추와 창. 위 줄의 앱 이름 뒤 버전 단추(넓은·좁은·문제 목록 화면) → "새로운 기능" 창. App 이 떠 있는 창을 값 하나(`dialog`)로 갖고, 떠 있는 동안 document 키 처리기를 달지 않는다(계산은 돈다). 본 버전은 아직 null(#167). 가끔 실패하던 `e2e/edit.spec.ts` 의 폭 759 테스트는 두 자리를 한 번에 읽게 고침(#194)
   - #167(PR #206): 새 버전 알림과 본 버전. `src/release/useNewVersion.ts` 가 열 때의 판단(`seen.ts`)·알림·본 버전 적기를 App 에 잇고, 창에는 연 순간의 옛 값(`seenAtOpen`)을 넘긴다. 본 버전은 브라우저 저장소 `bottleneck.seenVersion` 이고 처음 방문에도 적는다("저장소가 비어 있다"는 `bottleneck.current` 가 없는지로 본다). 저장된 것을 읽지 못했다는 알림이 먼저(`held`), 쓸 수 없는 브라우저에는 알리지 않는다. `useWorkspace` 는 `{ workspace, unreadable }`, App 은 `version` prop(테스트용). 던지지 않는 쓰기는 `storage.ts` 의 `writeSafely` 하나. 창의 몸은 `group "내용"`, E2E 에서 알림의 "보기"는 `exact: true`. 자동 AC 는 다 찼고 수동 QA AC-29~31 이 남음. 버전을 올릴 때 `src/release/notes.ts` 맨 위에 글 묶음을 더한다(쓰지 않으면 테스트가 실패)
-- 진행 중인 스펙: SPEC-008 확장 방식 설정 (`docs/specs/SPEC-008-scale-methods.md`, in-progress, 상위 이슈 #172, 하위 #173~#180). v0.2 의 셋째 단계. 시안 `docs/sian/scale-v1.html`(https://claude.ai/artifact/BBU8QpNMuxoNYqxsXfSZLu)에서 넷 다 추천안: 방식을 고르면 값이 채워진다 · 접는 묶음 · 앞 시험의 선 · 0개까지. 기본값 조사 `docs/ideas/autoscale-defaults.md`
+- 끝난 스펙: SPEC-008 확장 방식 설정 (`docs/specs/SPEC-008-scale-methods.md`, done 2026-12-22, 상위 이슈 #172, 하위 #173~#180·#200, 수동 QA AC-35(실제 브라우저)·36·37·38 이 남음 — `docs/qa-checklist.md`). v0.2 의 셋째 단계. 시안 `docs/sian/scale-v1.html`(https://claude.ai/artifact/BBU8QpNMuxoNYqxsXfSZLu)에서 넷 다 추천안: 방식을 고르면 값이 채워진다 · 접는 묶음 · 앞 시험의 선 · 0개까지. 기본값 조사 `docs/ideas/autoscale-defaults.md`
   - 순서: #173 부품 · #174 값·방식 바꾸기 명령·저장 형식 판 4 → #175 파드 계산 → #176 노드 계산, #177 설정 패널, #178 앞 시험과 견주어 보기 → #179 "쉬는 중" 배지와 예시 "쉬다가 깨어나는 워커" → #180 마무리
   - #173: 확장 방식 부품(모양만): 접는 묶음(`FieldGroup` 의 `fold`) · "쉬는 중" 배지(괜찮음 + badge) · 앞 시험의 선(`GraphData.previous`) · 띠 머리의 못 따라간 동안의 길이(`GraphStrip` 의 `behindTime`). 카탈로그에만 있고 앱에는 #177 · #178 · #179 에서 붙인다
   - #174: 확장 방식의 값(값·검사·명령·저장 형식, 계산은 #175·#176). `AutoscaleSettings` 에 method(utilization|queue)·perPod·wakeInterval·step(one|double)·scaleDownWait, `NodeSettings` 에 method(karpenter|clusterAutoscaler)·callInterval·emptyWait — 방식에 없는 값도 늘 있고 검사한다. 방식의 기본값과 출처는 `src/sim/methods.ts` 하나(제품 표·명령·판 옮기기가 읽음). 명령 `setScaleMethod`(target pods|nodes, 표의 값만 채움, 같은 방식이면 그대로), 새 문제 `podMinZero`(사용률 기준의 파드 최소 0). 저장 형식 판 4: 판 1 → 2 → 3 → 4(`MIGRATIONS`), 앞 판의 파드 최소 0 은 1 로 올려 연다. SPEC-006 이 쓴 글자는 `src/test/savedV3.ts` — 다시 쓰지 않는다
@@ -40,13 +40,17 @@
   - #178(PR #202): 앞 시험과 견주어 보기. 10초 이상 돌고 처음부터 다시 시작하면 그때까지의 기록이 앞 시험(하나만, 저장 안 함, `history.ts` 의 `readPrevious`). 고른 요소의 앞 시험 처리 한도(큐면 쌓인 것)가 점선, 눈금은 앞 시험의 보이는 값까지. 띠 머리의 길이 둘은 그래프의 면과 같은 구간의 합(`graphView.ts` 의 `stripHeadOf`), 큐·한도 없는 요소는 글자 없음. 띠는 `LiveStrip` 이 기록을 읽어 초마다 띠만 다시 그린다(그래프 띠에 더할 것은 App 이 아니라 여기에). 요소 30개·16배에서 프레임 16.7ms
   - #200(PR #209): 큐 기준의 원하는 수에 처리 중인 건수를 더함 — `올림((쌓인 건수 + 처리 중인 건수) ÷ 맡을 건수)`. 처리 중인 건수는 `step.ts` 의 `inFlightOf`(앞 걸음의 초당 처리한 양 × 한 건에 걸리는 시간, 뒤 요소를 기다리는 시간도). 일을 받는 동안에는 큐가 비어도 0개로 줄지 않는다(초당 100·파드 셋은 5:00 에 2 가 되어 머묾). 맡을 건수가 파드당 동시 처리보다 크면 줄었다 느는 되풀이가 남는다(스펙의 경계 상황)
   - #179(PR #212): "쉬는 중" 배지(`blocks.ts` 의 `stateOf`: 괜찮음 + EKS 의 파드 세 상태 모두 0)와 예시 다섯째 "쉬다가 깨어나는 워커"(`idleWorker`: 초당 300 "몰아서", 워커 큐 기준 0~8, RDS 크게. 1:30 깨움 · 2:15 에 21,000건 · 3:28 다 비움 · 이어 가면 8:15 에 0개). 부하 테스트 모양이 다섯("몰아서" `burst`: 20~60% 만 꼭대기, 앞뒤와 끝 값 0, 판 4 그대로). 판 2·3 의 옛 글자 테스트는 `OLD_EXAMPLES`(예시 넷). 이 예시의 워커를 고르면 띠 머리가 "못 따라간 동안 없음"인 것은 #180 에서 정한다
-- 진행 중인 스펙: SPEC-009 빠르게 고치기 (`docs/specs/SPEC-009-quick-edit.md`, in-progress, 상위 이슈 #181, 하위 #182~#189). `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기. 시안 `docs/sian/quick-v1.html`(https://claude.ai/artifact/VmVeXG9mKipi4gwmcjpCLm)에서 셋 다 추천안: 숫자 1~7 로 이어 놓기 · 여럿은 옮기기·지우기 + 복제(⌘D) · ? 목록 창. 보는 키(멈춤 Space · 처음부터 R · 빠르기 ] [ · 전체 보기 F · 그래프 G)
+  - #180(PR #216): 마무리. 전체 흐름(AC-33)은 `e2e/load-flow.spec.ts` — 5분 시험에서 Cluster Autoscaler 180초 대 Karpenter 105초, 앞 시험의 선·길이·새로 고침도 여기서 같이 본다(`previous-run.spec.ts` 는 띠 머리의 자리만). 들어오는 연결이 모두 큐에서 오는 요소는 띠 머리에 못 따라간 동안의 글자가 없다(`stripHeadOf`). "부르기까지"는 확인 주기를 나누어떨어지게 하는 값(15초에 1·3·5·15초)이면 바꿔도 결과가 같다. 프레임은 끈·켠 EKS 모두 16.7ms(요소 30개 파일의 EKS 넷으로 잼)
+- 끝난 스펙: SPEC-009 빠르게 고치기 (`docs/specs/SPEC-009-quick-edit.md`, done 2026-12-22, 상위 이슈 #181, 하위 #182~#189, 수동 QA AC-33(실제 브라우저)·34·35·36 이 남음 — `docs/qa-checklist.md`). `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기. 시안 `docs/sian/quick-v1.html`(https://claude.ai/artifact/VmVeXG9mKipi4gwmcjpCLm)에서 셋 다 추천안: 숫자 1~7 로 이어 놓기 · 여럿은 옮기기·지우기 + 복제(⌘D) · ? 목록 창. 보는 키(멈춤 Space · 처음부터 R · 빠르기 ] [ · 전체 보기 F · 그래프 G)
   - 순서: #182 부품(SPEC-007 #163 뒤) · #183 여럿짜리 명령 · #184 단축키 표와 보는 키(SPEC-007 #166 뒤) → #185 숫자 키로 이어 놓기, #186 여럿 고르기 → #187 여럿을 골랐을 때, #188 단축키 목록 창 → #189 마무리
   - #182: 빠르게 고치기 부품(모양만). `Palette` 의 `showDigits?`(종류 단추에 1~7, 장식)·`onShowShortcuts?`(줄 때만 맨 끝에 "단축키" 단추), 여럿을 고른 패널 `src/panel/ElementsPanel`(kinds·onDuplicate·onDelete, 글자는 `elementsText`), 단축키 목록 `src/controls/ShortcutList`(groups → rows → label·keys, keys 의 안쪽은 같이 누르는 키, `TitledDialog` 의 몸), 고르는 네모는 `Canvas.css`(React Flow 의 무리 상자는 숨김). 카탈로그 `src/dev/QuickSections.tsx`. 앱에는 #185~#188 에서 붙인다
   - #183: 여럿짜리 명령(`src/edit/commands.ts`). `moveElements`(ids + dx·dy, 첫 id 의 요소를 20px 격자에 맞추고 나머지는 같은 차이만큼 — 끄는 블록을 맨 앞에)·`removeElements`(닿은 연결도)·`duplicate`(요소와 그 사이의 연결을 설정째, (40, 40)씩 겹치지 않을 때까지, 이름은 번호를 이음, 생긴 요소는 `created.duplicatedIds`). 하나짜리 moveElement·removeElement 는 없앰. 목록이 비었거나 없는 id 가 섞이면 unknownElement
-  - #184(PR #205): 단축키 표와 보는 키(Space·R·]·[·F·G). 어떤 키를 언제 받는지는 `src/controls/shortcuts.ts` 의 표가 정하고(`shortcutOf`: 자판의 자리 `code` 로 가림, 칸의 것인가·무엇이 떠 있어도 받는가·되풀이), App 의 `runShortcut` 이 실행한다(떠 있는 것은 `overlay` 로 넘긴다. 했을 때만 `true` 를 돌려줘 브라우저 기본 동작을 막는다). 숫자·⌘D 는 표에만 있고 일은 #185·#187 이 잇는다. 단축키 목록은 `shortcutGroups` 로 같은 표를 그린다. 블록을 키보드로 고르는 키는 Enter 하나(Space 는 멈춤), React Flow 의 Space + 끌기는 끔. ⌘/Ctrl 은 App 의 prop `mac`(#188)
-  - #186(PR #211): 여럿 고르기. 고른 것은 `{ type: 'elements', ids } | { type: 'connection', id }`(`src/canvas/selection.ts`), 하나일 때만 쓰는 곳은 `onlyElementId` 로 묻는다. 네모는 React Flow 가 그리고(`selectionKeyCode="Shift"`) 걸친 요소는 `SelectBox` 가 네모에서 구한다(React Flow 의 select 바뀜은 받지 않는다. 누르기는 onNodeClick·onEdgeClick·onPaneClick). 그리는 동안은 블록의 표시만, 고른 것은 놓을 때. 블록의 `nokey` 클래스가 블록 위의 Shift + 끌기를 네모로 만들지 않는다. 여럿이면 toFlow 가 connectable 을 꺼 ＋·붙는 자리가 없다. 여럿의 지우기·화살표·복제는 #187
+  - #184(PR #205): 단축키 표와 보는 키(Space·R·]·[·F·G). 어떤 키를 언제 받는지는 `src/controls/shortcuts.ts` 의 표가 정하고(`shortcutOf`: 자판의 자리 `code` 로 가림, 칸의 것인가·무엇이 떠 있어도 받는가·되풀이), App 의 `runShortcut` 이 실행한다(떠 있는 것은 `overlay` 로 넘긴다. 했을 때만 `true` 를 돌려줘 브라우저 기본 동작을 막는다). 단축키 목록은 `shortcutGroups` 로 같은 표를 그린다. 블록을 키보드로 고르는 키는 Enter 하나(Space 는 멈춤), React Flow 의 Space + 끌기는 끔. ⌘/Ctrl 은 App 의 prop `mac`(#188)
+  - #186(PR #211): 여럿 고르기. 고른 것은 `{ type: 'elements', ids } | { type: 'connection', id }`(`src/canvas/selection.ts`), 하나일 때만 쓰는 곳은 `onlyElementId` 로 묻는다. 네모는 React Flow 가 그리고(`selectionKeyCode="Shift"`) 걸친 요소는 `SelectBox` 가 네모에서 구한다(React Flow 의 select 바뀜은 받지 않는다. 누르기는 onNodeClick·onEdgeClick·onPaneClick). 그리는 동안은 블록의 표시만, 고른 것은 놓을 때. 블록의 `nokey` 클래스가 블록 위의 Shift + 끌기를 네모로 만들지 않는다. 여럿이면 toFlow 가 connectable 을 꺼 ＋·붙는 자리가 없다
   - #188(PR #210): 단축키 목록 창. App 의 `dialog` 가 'whatsNew' | 'shortcuts' | null. "?" 키와 놓기 줄의 ? 단추가 `toggleShortcuts` 로 여닫고, 줄은 `shortcutGroups` 에서 온다. 닫힌 뒤의 포커스는 브라우저의 dialog 가 돌려주므로 닫는 길은 모두 `close()` 를 지난다(상태만 바꿔 치우면 포커스를 잃는다). ⌘·Ctrl 은 App 의 prop `mac`. 문제 목록 화면은 "?" 를 받지 않는다. 놓기 줄은 1280×720 에 약 4px 남는다(e2e/graph.spec.ts 가 지킨다)
+  - #185(PR #213): 숫자 키로 이어 놓기. App 의 `placeByDigit`: 요소 하나를 골랐으면 `EditActions.addConnected`(＋ 와 같은 길), 고른 것이 없으면 `centerSpot` 에 놓기, 연결·여럿이면 받지 않음. 이을 수 없으면 `placeAfterReasonText`(`src/canvas/problemText.ts`)를 알림 한 줄로. 새 요소는 포커스도 받는다(`CanvasPlacement.focusElement`). 손동작 중(포인터를 누름)에는 숫자를 받지 않는다(표의 `whileHeld: false`). 놓기 줄의 `showDigits` 를 켬(1280×720 에 남는 높이 약 4px 그대로). 놓은 요소가 화면 밖이어도 화면은 밀지 않는다(＋ 와 같음)
+  - #187(PR #214): 여럿을 골랐을 때. 끌기는 `onNodesChange` 의 바뀜을 모아 `moveTo(ids…)` 한 번(끄는 블록이 맨 앞 = 격자의 기준, `withLead`), 화살표는 포커스가 있는 고른 블록에서 고른 것 모두(`SelectedIdsContext`), 지우기·복제는 App 의 `deleteSelected`·`duplicateSelected`. ⌘D 뒤 포커스는 복제한 첫 블록(`CanvasPlacement.focusElement`)
+  - #189(PR #217): 마무리. 키보드만의 흐름은 `e2e/quick-flow.spec.ts`. 복제한 것이 화면 밖이면 `CanvasPlacement.reveal`(`viewport.ts` 의 `revealViewport`)이 따라간다. 블록 밖의 화살표는 표의 `nudge`(`moves.ts` 의 `nudgeOf` 를 블록과 같이 씀, 받는 조건은 `typingTarget.ts` 의 `takesArrows`), 묶음은 포커스·고른 것이 바뀔 때 닫힌다(App 의 `onFocus={settle}`, 고른 것을 바꾸는 `EditActions` 는 열린 묶음을 먼저 닫는다). 앱이 넘긴 포커스(숫자 키·복제·＋ 판)는 `tipController.quietly` 로 정보를 띄우지 않는다. 프레임은 30개를 끌어도 16.7ms. CI 시간 제한 20분
 - 끝난 스펙: SPEC-006 클러스터 펼쳐 보기 (`docs/specs/SPEC-006-cluster-view.md`, done 2026-12-22, 상위 이슈 #134, 하위 #135~#143). v0.2 의 둘째 단계. 수동 QA(AC-42·43 실제 브라우저의 프레임, AC-44 실제 폰, AC-45 VoiceOver, AC-46 Safari/Firefox)는 `docs/qa-checklist.md`. 시안(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`)에서 넷 다 추천안으로 고름: 그래프 옆·노드당 파드 수 하나·빨강 그대로 배지만 "늘리는 중"·노드도 저절로
   - 순서: #135 부품(design.md·카탈로그) · #136 노드 설정(값·검사·저장 형식 판 3) → #137 파드·노드 계산 · #140 설정 패널의 노드 묶음 → #138 예시 넷째 · #139 "늘리는 중" 배지·올리면 뜨는 정보 · #141 클러스터 칸 붙이기 → #142 그래프 이름표·노드가 뜬 시각 → #143 마무리
   - #135: 클러스터 부품(모양만, 카탈로그) — 클러스터 칸 `src/cluster`(`<Cluster data={ClusterData} />`, 그릴 값은 `clusterData.ts`: 이름·도는 중 수·뜬 노드 수·걸린 까닭 `cappedBy`·노드 목록(`slots` 는 노드당 파드 수만큼, 놓인 파드가 앞)·자리 없는 수·무너짐·요약 문장. "파드 N · 노드 N"·"파드 최대"·"자리 없음 N" 글자는 칸이 붙인다), 그래프의 노드가 뜬 시각(`GraphData.nodeUps`, 글자가 null 이면 선만. `graphView.ts` 는 아직 빈 목록), 띠의 몸통(`GraphStrip` 에 그래프 뒤로 칸을 넣으면 오른쪽, `stacked` 면 아래. 오른쪽 폭 280px), 배지 "늘리는 중"(`StatusBadge` 는 글자를 받는다), 패널 묶음 제목 `FieldGroup`(`src/panel/fields.tsx`). 파드 칸 10px·한 줄에 넷(노드당 파드 수가 8 을 넘으면 여덟), 아주 많으면 칸 안 스크롤. 앱에 붙이는 것은 #139~#142
@@ -187,7 +191,7 @@ src/
     loadTest.ts   부하 테스트의 고르는 목록(모양·시험 길이), 모양의 작은 그림의 점(shapeRatioAt 에서), 끝난 알림 문장. 순수 함수
     Slider        트래픽과 설정 패널이 같이 쓰는 슬라이더(길·손잡이를 직접 그려 포커스 링은 손잡이에만)
     useDraft.ts   숫자·글자 칸의 초안 규칙(Enter·떠날 때 반영, 받지 않으면 Enter 는 알림·떠나면 앞 값, Esc 버림)과 칸이 받는 값의 타입 FieldText. 트래픽 숫자 칸과 설정 패널이 같이 쓴다
-    typingTarget.ts  키가 칸의 것인가: isTypingTarget(글자·숫자 칸·고르는 칸, Delete·Backspace), isTextField(글자·숫자 칸, ⌘Z), takesSpace(Space 로 눌리는 단추·칸)
+    typingTarget.ts  키가 칸의 것인가: isTypingTarget(글자·숫자 칸·고르는 칸, Delete·Backspace), isTextField(글자·숫자 칸, ⌘Z), takesSpace(Space 로 눌리는 단추·칸), takesArrows(Tab 으로 가는 것이면 화살표는 그것의 것)
     shortcuts.ts     단축키 표 하나(SPEC-009): shortcutOf(지금 이 키가 무슨 일인가), shortcutGroups(단축키 목록에 보일 묶음)
     speeds.ts        고를 수 있는 빠르기와 한 칸 바꾸기(stepSpeed)
     historyKeys.ts  되돌리기·다시 하기 단축키 판정(historyKeyOf)과 포인터를 누른 손동작 중인지(watchPointerHeld, 창의 캡처 단계)
@@ -212,22 +216,22 @@ src/
     selection.ts  고른 것(요소 여럿 또는 연결 하나)과 더하고 빼는 순수 함수, onlyElementId
     SelectBox     고르는 네모(SPEC-009): 걸친 요소 구하기, Esc 로 그만두기
     inPlusMenu.ts ＋ 와 판 안에서 일어난 일인가
-    EditContext   고치는 처리기(EditActions: select·toggleElement·addElements·moveTo·moveBy·settle·connect·connectableKinds·addConnected)와 그것을 요소 모양에 건네는 문맥. 좁은 화면은 null
+    EditContext   고치는 처리기(EditActions: select·toggleElement·addElements·moveTo·moveBy(id 여럿)·settle·connect·connectableKinds·addConnected)와 그것을 요소 모양에 건네는 문맥, 고른 요소들(SelectedIdsContext). 좁은 화면은 null
     blockStore.ts 고리의 결과를 요소 id 마다 블록 값으로. 값이 그대로면 같은 객체를 돌려줘 다시 그리지 않는다. 아키텍처에 없는 id 는 null(사라진 요소의 모양이 한 번 더 그려져도 깨지지 않게)
     BlockContext  블록 저장소를 요소 모양에 건네는 문맥, useBlock(id)
     Canvas        React Flow 설정(넓은 화면은 옮기기 20px 격자·고르기·잇기 켬, 지우기 끔, 확대 끝), 바뀜 → EditActions, 끄는 동안 뜬 정보 막기, 처음 자리 놓기(좁은 화면은 크기가 바뀌면 다시), 바닥 격자, 전체 보기 단추, 요소가 없으면 빈 캔버스 안내. 놓기 줄이 놓을 자리를 묻는 ref(PlacementHandle)
-    viewport.ts   확대의 끝(0.25~2), 전체 보기(여백 48, 1배까지), 처음 자리(좁으면 읽히는 배율 0.88 에서 왼쪽 끝부터)
+    viewport.ts   확대의 끝(0.25~2), 전체 보기(여백 48, 1배까지), 처음 자리(좁으면 읽히는 배율 0.88 에서 왼쪽 끝부터), 복제한 것 따라가기(revealViewport)
     ElementNode   React Flow 의 요소 모양(블록 값이 null 이면 아무것도 그리지 않음): 요소 블록(고름 표시·잇는 중 흐림) + 붙는 자리(connect-point)·받는 곳(connect-target)·선 닿는 곳(edge-anchor), 블록을 감싸는 position: relative 상자. 넓은 화면에서 Enter·Space 로 고르기, 고른 블록의 화살표 키로 옮기기, 블록을 떠나면 묶음 닫기
     ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다. 고른 선·잇는 중의 선(ConnectingLine)
-    placement.ts  놓을 자리(CanvasPlacement: 보이는 곳의 가운데·포인터 자리 → 블록 왼쪽 위, 캔버스 밖이면 null). 순수 함수와 타입, 지운 뒤 포커스(focus)
+    placement.ts  놓을 자리(CanvasPlacement: 보이는 곳의 가운데·포인터 자리 → 블록 왼쪽 위, 캔버스 밖이면 null). 순수 함수와 타입, 지운 뒤 포커스(focus), 새 요소에 포커스(focusElement), 복제한 것 따라가기(reveal)
     useConnecting.ts  끌어 잇기의 React Flow 처리기(onConnectStart·End·onConnect·isValidConnection)와 잇는 중 상태
     ConnectContext    잇는 중(끈 블록·이을 수 없는 블록과 이유)을 요소 모양에 건네는 문맥
     ConnectingOverlay 잇는 중 이을 수 없는 블록 위의 이유 한 줄(포인터 옆, 캔버스 끝을 넘는 축만 뒤집기 — placeTip)과 Esc 그만두기
     PlusMenu      고른 블록의 ＋ 와 종류 판(펼침·첫 종류 포커스·Esc 는 판만 닫고 ＋ 로·밖 누르기 닫기, 캔버스 끝에서 뒤집기). nodrag nopan
     pickerFlip.ts ＋ 의 종류 판이 캔버스 끝을 넘는 축(가로는 ＋ 오른쪽 끝에, 세로는 ＋ 위로). 순수 함수
-    focusRequest.ts  ＋ 판에서 키보드로 고른 새 요소의 블록에 포커스를 넘기는 길(React Flow 가 재기 전 숨김이라 그려질 때마다 시도)
+    focusRequest.ts  키보드로 만든 새 요소(＋ 판·숫자 키·복제)의 블록에 포커스를 넘기는 길(React Flow 가 재기 전 숨김이라 그려질 때마다 시도)
     CanvasEmpty   빈 캔버스 안내 한 줄(좁은 화면은 놓기 줄을 말하지 않는 문장)
-    problemText.ts  검사 문제 코드 → 한글 문장, 끌어 잇기의 이을 수 없는 이유 문장(connectReasonText)
+    problemText.ts  검사 문제 코드 → 한글 문장, 끌어 잇기의 이을 수 없는 이유 문장(connectReasonText), 숫자 키로 이어 놓을 수 없는 이유(placeAfterReasonText)
     ProblemList   검사를 통과 못 했을 때 캔버스 대신 보이는 문제 목록
   palette/        놓기 줄(Palette: 종류 일곱 + 되돌리기·다시 하기), 종류 단추(KindButton, ＋의 종류 판과 같이 씀), 종류 판(KindPicker), 끄는 동안의 요소(DragGhost). 값과 처리기만 받는다
     paletteDrag.ts  놓기 줄에서 끄는 동작의 상태(문턱 6px, 끄는 동안의 요소 자리, 끌기 뒤 click 삼키기). React 를 모르는 작은 저장소
@@ -284,7 +288,7 @@ src/
     ids.ts        새 id 받기(e<n>·c<n>, 한 번 쓴 id 는 다시 쓰지 않는다)
     footprint.ts  블록이 차지하는 자리(블록 크기 값 + 이름표 + 둘레 틈)와 겹침 판정(overlaps). 놓기·＋ 가 비킬 때 쓴다
     values.ts     설정값 하나의 검사와 받는 범위(숫자 칸 알림)
-    moves.ts      옮기기 손동작: moveTo(끌기, 묶음을 열고 옮김)·moveBy(화살표 키). 묶음은 손동작이 끝날 때 endBatch
+    moves.ts      옮기기 손동작: moveTo(끌기, 묶음을 열고 옮김)·moveBy(화살표 키), id 여럿(첫 id 가 격자의 기준), 화살표 한 칸(nudgeOf). 묶음은 손동작이 끝날 때 endBatch
     editorStore.ts  화면이 편집 상태를 받는 작은 저장소: update(편집 상태 → 편집 상태), 아키텍처가 바뀌면 onPresent(계산 고리)를 구독자보다 먼저 부른다
   workspace/      문서와 저장 규칙(SPEC-004). React·브라우저를 모르는 순수 TypeScript (린트로 막음). 저장소·타이머는 넣어 받는다
     document.ts   문서 { name, architecture, modified }와 만드는 함수(예시·빈 캔버스·파일), 저장 형식 글자 읽기 + 검사(readSavedText), 지금 열린 손대지 않은 그 문서인가(isOpenUntouched), 이름 칸이 받는 이름(nameFromField)
