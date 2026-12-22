@@ -27,15 +27,11 @@ export type LoadResult = {
 
 // 지금 문서와 방금 것을 쓴다. 방금 것이 없으면 그 키를 지운다. 하나라도 던지면 실패
 export function saveWorkspace(storage: KeyValueStorage | null, workspace: Workspace): SaveResult {
-  if (storage === null) return { ok: false }
-  try {
-    storage.setItem(CURRENT_KEY, storedText(workspace.current))
-    if (workspace.kept === null) storage.removeItem(KEPT_KEY)
-    else storage.setItem(KEPT_KEY, storedText(workspace.kept))
-    return { ok: true }
-  } catch {
-    return { ok: false }
-  }
+  return writeSafely(storage, (to) => {
+    to.setItem(CURRENT_KEY, storedText(workspace.current))
+    if (workspace.kept === null) to.removeItem(KEPT_KEY)
+    else to.setItem(KEPT_KEY, storedText(workspace.kept))
+  })
 }
 
 // 저장된 작업 공간을 읽는다. 저장된 것이 없거나 읽지 못하면 기준 예시 "큐로 나눈 비동기 작업"을 연다.
@@ -88,6 +84,17 @@ export function getItemSafely(storage: KeyValueStorage | null, key: string): str
     return storage.getItem(key)
   } catch {
     return null
+  }
+}
+
+// 던지지 않는 쓰기: 저장소가 없거나 쓰다가 하나라도 던지면 실패. 본 버전(src/release/seen.ts)도 쓴다
+export function writeSafely(storage: KeyValueStorage | null, write: (storage: KeyValueStorage) => void): SaveResult {
+  if (storage === null) return { ok: false }
+  try {
+    write(storage)
+    return { ok: true }
+  } catch {
+    return { ok: false }
   }
 }
 

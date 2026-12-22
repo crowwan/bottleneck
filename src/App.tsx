@@ -19,14 +19,13 @@ import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
 import { firstClusterOf, pickedClusterOf } from './cluster/clusterView'
 import { LiveCluster } from './cluster/LiveCluster'
-import { GraphStrip } from './graph/GraphStrip'
-import { legendOf, pickedElementOf } from './graph/graphView'
+import { pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
-import { LiveGraph } from './graph/LiveGraph'
+import { LiveStrip } from './graph/LiveStrip'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
-import { documentVisibility, useSimLoop, useSimValue } from './loop/useSimLoop'
+import { documentVisibility, useSimLoop } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
@@ -36,17 +35,19 @@ import { ExampleRows } from './doc/ExampleRows'
 import { FileInput, FileRows } from './doc/FileRows'
 import { KeptRows } from './doc/KeptRows'
 import { NameMenu } from './doc/NameMenu'
-import { browserPageHide, useWorkspace, type PageHide } from './doc/useWorkspace'
+import { browserPageHide, browserStorage, useWorkspace, type PageHide } from './doc/useWorkspace'
 import { BROWSER_TIMER, type Timer } from './timer'
 import { isOpenUntouched, type WorkDocument } from './workspace/document'
 import type { KeyValueStorage } from './workspace/storage'
 import type { WorkspaceStore } from './workspace/workspaceStore'
 import { RELEASE_NOTES, WHATS_NEW } from './release/notes'
 import { APP_VERSION, versionLabel } from './release/version'
+import { useNewVersion } from './release/useNewVersion'
 import { VersionButton } from './release/VersionButton'
 import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
+import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
 import { Summary } from './summary/Summary'
 import './App.css'
 
@@ -67,6 +68,8 @@ type AppProps = {
   storage?: KeyValueStorage | null
   saveTimer?: Timer
   pageHide?: PageHide
+  // 앱의 버전. 테스트가 옛것·새것을 본 브라우저를 가르려고 넣는다. 없으면 package.json 의 것
+  version?: string
 }
 
 // 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005, 클러스터 칸은 SPEC-006) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
@@ -83,10 +86,12 @@ export function App({
   storage,
   saveTimer = BROWSER_TIMER,
   pageHide = browserPageHide,
+  version = APP_VERSION,
 }: AppProps) {
   // 알림은 다른 것을 열어 LiveView 를 다시 세워도 이어지도록 그 바깥에서 갖는다
   const [notices] = useState(() => givenNotices ?? createNoticeStore())
-  const workspace = useWorkspace({ initialDocument, storage, timer: saveTimer, notices, visibility, pageHide })
+  const [usedStorage] = useState(() => (storage === undefined ? browserStorage() : storage))
+  const { workspace, unreadable } = useWorkspace({ initialDocument, storage: usedStorage, timer: saveTimer, notices, visibility, pageHide })
   // 연 문서(계산 고리·편집 상태·슬라이더 끝의 처음 값)와 연 횟수. 고치는 동안의 문서는 작업 공간에 있다
   const [opened, setOpened] = useState(() => ({ document: workspace.get().workspace.current, count: 0 }))
   const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)
@@ -98,6 +103,7 @@ export function App({
   const loop = useRef<SimLoop>(null)
   // 그래프 띠의 펼침. 처음에만 화면 폭을 따른다(좁으면 접힘). 저장하지 않는다
   const [graphOpen, setGraphOpen] = useState(wide)
+  const folds = useGroupFolds()
   const [menuOpen, setMenuOpen] = useState(false)
   // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
   const nameButton = useRef<HTMLButtonElement>(null)
@@ -140,6 +146,9 @@ export function App({
 
   // 지금 떠 있는 창(없으면 null). 닫으면 포커스는 버전 단추로(누른 단추에 포커스를 주지 않는 브라우저에서도)
   const [dialog, setDialog] = useState<'whatsNew' | null>(null)
+  const showWhatsNew = useCallback(() => setDialog('whatsNew'), [])
+  // 새 버전 알림과 본 버전. 저장된 것을 읽지 못했다는 알림이 먼저다(SPEC-007 AC-20)
+  const whatsNew = useNewVersion({ storage: usedStorage, version, notices, held: unreadable, onOpen: showWhatsNew })
   const versionButton = useRef<HTMLButtonElement>(null)
   const closeWhatsNew = useCallback(() => {
     setDialog(null)
@@ -150,9 +159,9 @@ export function App({
     <>
       <VersionButton
         ref={versionButton}
-        text={versionLabel(APP_VERSION)}
-        name={`${WHATS_NEW}, ${versionLabel(APP_VERSION)}`}
-        onOpen={() => setDialog('whatsNew')}
+        text={versionLabel(version)}
+        name={`${WHATS_NEW}, ${versionLabel(version)}`}
+        onOpen={whatsNew.open}
       />
       <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
         <KeptRows workspace={workspace} onRestore={restoreKept} />
@@ -164,8 +173,7 @@ export function App({
   )
   const problems = validateArchitecture(opened.document.architecture)
 
-  // 본 버전을 읽고 쓰는 것은 #167. 그때까지는 없는 것(null)이라 "새로"가 붙지 않는다
-  const whatsNew = dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={null} onClose={closeWhatsNew} />
+  const whatsNewDialog = dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={whatsNew.seenAtOpen} onClose={closeWhatsNew} />
 
   if (problems.length > 0) {
     return (
@@ -174,7 +182,7 @@ export function App({
           <AppTop wide={wide} start={topStart} />
           <ProblemList problems={problems} />
         </div>
-        {whatsNew}
+        {whatsNewDialog}
       </>
     )
   }
@@ -198,9 +206,10 @@ export function App({
         onSpeedChange={setSpeed}
         graphOpen={graphOpen}
         onGraphToggle={() => setGraphOpen((open) => !open)}
+        folds={folds}
         overlay={dialog ?? (menuOpen ? 'nameMenu' : null)}
       />
-      {whatsNew}
+      {whatsNewDialog}
     </>
   )
 }
@@ -241,6 +250,8 @@ type LiveViewProps = {
   // 그래프 띠의 펼침. 다른 것을 열어도 그대로라 App 이 갖는다
   graphOpen: boolean
   onGraphToggle(): void
+  // 설정 패널에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
+  folds: GroupFolds
   // 앱 위에 떠 있는 것(이름 메뉴·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
   overlay: Overlay | null
 }
@@ -249,7 +260,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, overlay }: LiveViewProps) {
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -274,9 +285,8 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 푼다. 되살아난 요소는 고르지 않는다
   if (selection !== null && (!wide || !existsIn(architecture, selection))) setSelection(null)
-  // 그래프에 선을 더 그릴 고른 요소와, 범례가 가르는 처리 한도의 있고 없음(놓고 아직 돌지 않은 요소는 있는 것으로 본다)
+  // 그래프에 선을 더 그릴 고른 요소
   const picked = pickedElementOf(architecture, selection?.type === 'element' ? selection.id : null)
-  const hasLimit = useSimValue(loop, (result) => picked !== null && result.elements.get(picked.id)?.capacity !== null)
   // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
   const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
@@ -390,13 +400,11 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
           <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
             <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
           </Canvas>
-          <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={legendOf(picked, hasLimit)} stacked={!roomy}>
-            {/* 칸이 옆에 오면 그래프가 짧아진다(화면 폭 1024 에서 412px) */}
-            <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} narrow={!roomy || clustered !== null} />
+          <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
             {clustered && <LiveCluster loop={loop} element={clustered} />}
-          </GraphStrip>
+          </LiveStrip>
         </div>
-        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
+        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} folds={folds} onDelete={deleteSelected} />}
       </div>
       <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (

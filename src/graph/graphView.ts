@@ -8,7 +8,7 @@ import { SHAPE_CORNERS, sourceRateAt } from '../sim/shape'
 import type { SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
 import { axisRatio, nodeUpPlace } from './geometry'
-import type { GraphAxis, GraphData, GraphMarkerData, GraphNodeUp, GraphPoint, GraphSpan, LegendItem, PickedLines } from './graphData'
+import type { BehindTime, GraphAxis, GraphData, GraphMarkerData, GraphNodeUp, GraphPoint, GraphSpan, LegendItem, PickedLines } from './graphData'
 import { elementValuesOf, type ElementPoint, type GraphHistory, type HistoryPoint, type NodeUp } from './history'
 
 const TICK_CELLS = 5
@@ -31,38 +31,56 @@ export function pickedElementOf({ elements }: Architecture, pickedId: string | n
   return picked === undefined || picked.kind === 'source' ? null : picked
 }
 
-// 범례: 고른 것에 따라 그리는 선만. hasLimit 은 고른 요소에 처리 한도가 있는가(큐면 보지 않는다)
-export function legendOf(picked: SimElement | null, hasLimit: boolean): readonly LegendItem[] {
+// 범례: 고른 것에 따라 그리는 선만. hasLimit 은 고른 요소에 처리 한도가 있는가(큐면 보지 않는다), hasPrevious 는 앞 시험의 선이 있는가
+export function legendOf(picked: SimElement | null, hasLimit: boolean, hasPrevious = false): readonly LegendItem[] {
   if (picked === null) return TRAFFIC_LEGEND
-  if (picked.kind === 'queue') return [...TRAFFIC_LEGEND, { line: 'waiting', label: '쌓인 것' }]
+  const previous: readonly LegendItem[] = hasPrevious ? [{ line: 'previous', label: '앞 시험' }] : []
+  if (picked.kind === 'queue') return [...TRAFFIC_LEGEND, { line: 'waiting', label: '쌓인 것' }, ...previous]
   const incoming: LegendItem = { line: 'incoming', label: '들어오는 양' }
-  if (!hasLimit) return [...TRAFFIC_LEGEND, incoming]
-  return [...TRAFFIC_LEGEND, incoming, { line: 'limit', label: '처리 한도' }, { line: 'behind', label: '못 따라간 동안' }]
+  if (!hasLimit) return [...TRAFFIC_LEGEND, incoming, ...previous]
+  return [...TRAFFIC_LEGEND, incoming, { line: 'limit', label: '처리 한도' }, { line: 'behind', label: '못 따라간 동안' }, ...previous]
 }
 
-// points·pickedPoints·pickedNodeUps 는 기록이 가진 것 모두(시험 길이만큼). 뒤의 둘은 고른 요소(picked)의 것이다
+// 띠의 머리가 보이는 것: 범례와 못 따라간 동안의 길이(SPEC-008). 그래프를 접어도 보이므로 GraphData 와 따로 만든다.
+// 길이는 처리 한도가 있는 요소에만 있다(큐와 한도 없는 요소는 못 따라간다는 말이 없다)
+export function stripHeadOf(architecture: Architecture, history: GraphHistory, picked: SimElement | null, hasLimit: boolean): { readonly legend: readonly LegendItem[]; readonly behindTime: BehindTime | null } {
+  if (picked === null) return { legend: legendOf(null, false), behindTime: null }
+  const now = history.readPoints(0, Infinity).at(-1)?.at ?? 0
+  const past = history.readPrevious(picked.id)
+  const legend = legendOf(picked, hasLimit, previousLineOf(picked, past, axisAt(now, architecture.duration)) !== undefined)
+  if (picked.kind === 'queue' || !hasLimit) return { legend, behindTime: null }
+  return {
+    legend,
+    behindTime: { now: behindSecondsOf(history.readElement(picked.id, 0, Infinity)), previous: past.length === 0 ? null : behindSecondsOf(past) },
+  }
+}
+
+// points·pickedPoints·pickedNodeUps 는 기록이 가진 것 모두(시험 길이만큼). 뒤의 셋은 고른 요소(picked)의 것이고, previousPoints 는 앞 시험의 점이다
 export function graphDataOf(
   architecture: Architecture,
   points: readonly HistoryPoint[],
   picked: SimElement | null = null,
   pickedPoints: readonly ElementPoint[] = [],
   pickedNodeUps: readonly NodeUp[] = [],
+  previousPoints: readonly ElementPoint[] = [],
 ): GraphData {
   const { duration } = architecture
   const now = points.at(-1)?.at ?? 0
   const axis = axisAt(now, duration)
   const traffic = points.map(({ at, traffic }): GraphPoint => [at, traffic])
   const upcoming = upcomingOf(connectedSettingsOf(architecture), duration, now)
-  const lines = picked && pickedLinesOf(picked, pickedPoints)
+  const previous = picked ? previousLineOf(picked, previousPoints, axis) : undefined
+  const lines = picked && pickedLinesOf(picked, pickedPoints, previous)
   const response = responseLinesOf(points)
   return {
     axis,
-    max: lines?.kind === 'load' ? scaleOf(traffic, upcoming, lines.incoming, lines.limit) : scaleOf(traffic, upcoming),
+    max: lines?.kind === 'load' ? scaleOf(traffic, upcoming, lines.incoming, lines.limit, previous ?? []) : scaleOf(traffic, upcoming),
     traffic,
     upcoming,
     picked: lines,
     response: { lines: response, max: scaleOf(...response), down: spansOf(points, ({ down }) => down) },
     nodeUps: labeledNodeUps(pickedNodeUps, axis),
+    previous,
   }
 }
 
@@ -110,7 +128,8 @@ export function createGraphReader(history: GraphHistory): (architecture: Archite
     if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && sameItems(last.sources, sources)) return last.data
     const pickedPoints = pickedId === null ? [] : history.readElement(pickedId, 0, Infinity)
     const pickedNodeUps = pickedId === null ? [] : history.readNodeUps(pickedId, 0, Infinity)
-    const data = graphDataOf(architecture, history.readPoints(0, Infinity), picked, pickedPoints, pickedNodeUps)
+    const previousPoints = pickedId === null ? [] : history.readPrevious(pickedId)
+    const data = graphDataOf(architecture, history.readPoints(0, Infinity), picked, pickedPoints, pickedNodeUps, previousPoints)
     last = { revision, duration, sources, pickedId, data }
     return last.data
   }
@@ -134,18 +153,42 @@ function axisAt(now: number, duration: number): GraphAxis {
   return { start, end, ticks }
 }
 
-// 고른 요소의 선. 처리 한도는 한도가 있던 때의 점만 있다
-function pickedLinesOf({ kind }: SimElement, points: readonly ElementPoint[]): PickedLines {
+// 고른 요소의 선. 큐의 눈금은 앞 시험의 쌓인 것도 담는다
+function pickedLinesOf({ kind }: SimElement, points: readonly ElementPoint[], previous: readonly GraphPoint[] = []): PickedLines {
   if (kind === 'queue') {
-    const waiting = points.map(({ at, queue }): GraphPoint => [at, queue])
-    return { kind: 'queue', waiting, max: scaleOf(waiting) }
+    const waiting = waitingOf(points)
+    return { kind: 'queue', waiting, max: scaleOf(waiting, previous) }
   }
   return {
     kind: 'load',
     incoming: points.map(({ at, incoming }): GraphPoint => [at, incoming]),
-    limit: points.flatMap(({ at, capacity }): GraphPoint[] => (capacity === null ? [] : [[at, capacity]])),
-    behind: spansOf(points, ({ incoming, capacity }) => capacity !== null && isOver(incoming, capacity)),
+    limit: limitOf(points),
+    behind: behindSpansOf(points),
   }
+}
+
+// 앞 시험의 선(SPEC-008): 처리 한도, 큐면 쌓인 것. 지금 축에 드는 점만 — 보이지 않는 값이 눈금을 키우지 않는다. 그릴 점이 없으면 undefined
+function previousLineOf({ kind }: SimElement, points: readonly ElementPoint[], { start, end }: GraphAxis): readonly GraphPoint[] | undefined {
+  const line = (kind === 'queue' ? waitingOf(points) : limitOf(points)).filter(([at]) => at >= start && at <= end)
+  return line.length === 0 ? undefined : line
+}
+
+function waitingOf(points: readonly ElementPoint[]): GraphPoint[] {
+  return points.map(({ at, queue }) => [at, queue])
+}
+
+// 처리 한도는 한도가 있던 때의 점만 있다
+function limitOf(points: readonly ElementPoint[]): GraphPoint[] {
+  return points.flatMap(({ at, capacity }): GraphPoint[] => (capacity === null ? [] : [[at, capacity]]))
+}
+
+// 못 따라간 동안: 들어오는 양이 처리 한도를 넘은 구간들. 그래프의 면과 띠 머리의 길이가 같은 것을 쓴다
+function behindSpansOf(points: readonly ElementPoint[]): GraphSpan[] {
+  return spansOf(points, ({ incoming, capacity }) => capacity !== null && isOver(incoming, capacity))
+}
+
+function behindSecondsOf(points: readonly ElementPoint[]): number {
+  return behindSpansOf(points).reduce((sum, { from, to }) => sum + (to - from), 0)
 }
 
 // 노드가 뜬 시각의 표시. 글자를 놓을 자리가 앞에 적은 글자와 겹치면 글자 없이 선만

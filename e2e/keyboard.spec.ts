@@ -203,33 +203,41 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
   test('AC-31 요소 패널(자동 확장을 켠 컴퓨트)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
+    await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
+    await panelOf(page).getByRole('button', { name: '노드 확장' }).click()
     await panelOf(page).getByText('자동 확장').click()
     await expect(panelOf(page).getByRole('textbox', { name: '파드가 뜨는 시간' })).toBeVisible()
 
     await tabTo(page, panelOf(page).getByRole('textbox', { name: '이름' }))
     const visited = await walkWithTab(page, panelOf(page))
 
-    // 이름·제품·개수(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·자동 확장·파드 최소·파드 최대·기준 사용률·확인 주기·파드가 뜨는 시간·
-    // 노드 묶음 넷(노드당 파드 수·노드 최소·노드 최대·노드가 뜨는 시간, SPEC-006 AC-34)·지우기
-    expect(visited).toBe(17)
+    // 이름·제품·개수(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간,
+    // 파드 확장(머리·자동 확장·방식·파드 최소·파드 최대·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림·파드가 뜨는 시간),
+    // 노드 확장(머리·방식·노드당 파드 수·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지), 지우기
+    expect(visited).toBe(25)
   })
 
-  test('SPEC-006 AC-34 키보드만으로 노드 설정을 바꿀 수 있고(받지 않는 값은 알림 뒤 고쳐 넣기) 네 칸에 포커스 링이 보인다', async ({ page }) => {
+  test('SPEC-006 AC-34 키보드만으로 노드 설정을 바꿀 수 있고(받지 않는 값은 알림 뒤 고쳐 넣기) 칸마다 포커스 링이 보인다', async ({ page }) => {
     await tabTo(page, blockNamed(page, 'API 서버'))
     await page.keyboard.press('Enter')
-    const nodes = panelOf(page).getByRole('group', { name: '노드' })
+    const nodes = panelOf(page).getByRole('group', { name: '노드 확장' })
     const typeOver = async (text: string) => {
       await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.type(text)
       await page.keyboard.press('Enter')
     }
 
+    await tabTo(page, nodes.getByRole('button', { name: '노드 확장' }))
+    await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
     await tabTo(page, nodes.getByRole('textbox', { name: '노드당 파드 수' }))
     for (const [name, value] of [
       ['노드당 파드 수', '8'],
       ['노드 최소', '2'],
       ['노드 최대', '20'],
+      ['부르기까지', '5'],
       ['노드가 뜨는 시간', '20'],
+      ['빈 노드를 지우기까지', '30'],
     ]) {
       const field = nodes.getByRole('textbox', { name })
       await expect(field).toBeFocused()
@@ -249,8 +257,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
     // ⌘Z 한 번에 줄 하나씩 돌아온다
     await page.keyboard.press('ControlOrMeta+z')
-    await expect(nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveValue('60')
-    await expect(nodes.getByRole('textbox', { name: '노드 최대' })).toHaveValue('20')
+    await expect(nodes.getByRole('textbox', { name: '빈 노드를 지우기까지' })).toHaveValue('0')
+    await expect(nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveValue('20')
   })
 
   test('AC-31 연결 패널(호출)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {

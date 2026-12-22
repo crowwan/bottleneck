@@ -1,9 +1,16 @@
 // "새로운 기능"의 글 (SPEC-007 "글"). React·브라우저를 모른다
 // 릴리스할 때 맨 위에 그 버전의 글 묶음을 더한다. CHANGELOG 를 옮기지 않고 무엇을 할 수 있게 됐는지로 새로 쓴다.
 // 영어로 옮길 때 이 파일만 옮기면 되게 글은 여기에만 둔다
+import { versionLabel } from './version'
 
 /** 창의 제목이자 버전 단추 이름의 앞말 */
 export const WHATS_NEW = '새로운 기능'
+
+/** 새 버전 알림의 글("0.2")과 단추 */
+export function newVersionText(version: string): string {
+  return `${versionLabel(version)} 에 새 기능이 있습니다`
+}
+export const VIEW = '보기'
 
 export type ReleaseNote = {
   /** 앞 두 자리("0.2") */
