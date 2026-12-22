@@ -41,8 +41,9 @@ function renderApp({ wide = true }: { wide?: boolean } = {}): Rendered {
   return { storage, saveTimer }
 }
 
+// 위 줄에서 버전 단추 다음이 이름 단추다
 function nameButton(): HTMLElement {
-  return within(screen.getByRole('banner')).getAllByRole('button')[0]
+  return within(screen.getByRole('banner')).getAllByRole('button')[1]
 }
 
 function docMenu(): HTMLElement {

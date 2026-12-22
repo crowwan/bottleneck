@@ -626,7 +626,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
     expect(strip().queryByRole('img')).not.toBeInTheDocument()
 
-    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[0])
+    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[1])
     fireEvent.click(screen.getByRole('button', { name: 'API 서버 + DB' }))
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
 
@@ -684,7 +684,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
     runFor(frames, 5, 1)
     expect(line('traffic')).not.toBe('')
-    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[0])
+    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[1])
     fireEvent.click(screen.getByRole('button', { name: 'API 서버 + DB' }))
     expect([line('traffic'), line('response')]).toEqual(['', ''])
   })
@@ -2270,9 +2270,9 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
   })
 })
 
-// 위 줄의 이름 단추(위 줄의 첫 단추. 메뉴가 열리면 그 줄들이 뒤에 온다)
+// 위 줄의 이름 단추(위 줄에서 버전 단추 다음. 메뉴가 열리면 그 줄들이 뒤에 온다)
 function nameButton(): HTMLElement {
-  return within(screen.getByRole('banner')).getAllByRole('button')[0]
+  return within(screen.getByRole('banner')).getAllByRole('button')[1]
 }
 
 function docMenu(): HTMLElement {

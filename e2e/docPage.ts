@@ -25,9 +25,14 @@ export function paletteButton(page: Page, name: string): Locator {
   return page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name })
 }
 
-// 위 줄의 첫 단추가 이름 단추다(메뉴가 열리면 그 줄들이 뒤에 온다)
+// 앱 이름 뒤의 버전 단추. 이름은 "새로운 기능, v0.1"처럼 버전으로 끝난다(SPEC-007)
+export function versionButtonOf(page: Page): Locator {
+  return page.getByRole('banner').getByRole('button', { name: /^새로운 기능, v\d+\.\d+$/ })
+}
+
+// 위 줄에서 버전 단추 다음이 이름 단추다(메뉴가 열리면 그 줄들이 뒤에 온다)
 export function nameButtonOf(page: Page): Locator {
-  return page.getByRole('banner').getByRole('button').first()
+  return page.getByRole('banner').getByRole('button').nth(1)
 }
 
 export function menuOf(page: Page): Locator {
