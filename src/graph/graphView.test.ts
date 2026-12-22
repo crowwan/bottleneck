@@ -2,7 +2,7 @@
 // 기록과 아키텍처 → 그래프가 그릴 값 (SPEC-005 "그래프 띠")
 import { describe, expect, it } from 'vitest'
 import { createSimLoop } from '../loop/simLoop'
-import type { Architecture, LoadShape } from '../sim/architecture'
+import type { Architecture, LoadShape, SimElement } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { compute, connect, db, HUNDRED, loadBalancer, queue, source } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
@@ -10,7 +10,7 @@ import { manualFrames, manualVisibility } from '../test/frames'
 import { linePath } from './geometry'
 import type { GraphData } from './graphData'
 import { createGraphHistory, type ElementPoint, type GraphHistory, type HistoryPoint, type NodeUp } from './history'
-import { createGraphReader, graphDataOf, legendOf, nowMarkerOf, pickedElementOf, pointerMarkerOf } from './graphView'
+import { createGraphReader, graphDataOf, legendOf, nowMarkerOf, pickedElementOf, pointerMarkerOf, stripHeadOf } from './graphView'
 
 function userAndServer(rate = 1000, shape: LoadShape = 'flat', duration: Architecture['duration'] = 300): Architecture {
   return { duration, elements: [source('사용자', rate, shape), compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
@@ -486,5 +486,129 @@ describe('SPEC-006 그래프가 그릴 값 — 노드가 뜬 시각', () => {
     // 5:50 까지 돌면 축이 0:50~5:50 이라 60 의 글자가 오른쪽으로 넘어가 100 의 글자와 겹친다
     expect(labels([[60, 2], [100, 3]])).toEqual([[60, '노드 2', 'left'], [100, '노드 3', 'left']])
     expect(labels([[60, 2], [100, 3]], points(51, 350))).toEqual([[60, '노드 2', 'right'], [100, null, 'left']])
+  })
+})
+
+describe('SPEC-008 그래프가 그릴 값 — 앞 시험', () => {
+  const server = compute('서버', HUNDRED)
+  const line = (architecture: Architecture, picked: SimElement, previous: ElementPoint[], now = 1) => graphDataOf(architecture, points(1, now), picked, [], [], previous)
+
+  it('AC-23 고른 요소의 앞 시험 처리 한도가 선이 되고, 눈금이 앞 시험의 값도 담는다', () => {
+    const data = line(userAndServer(100), server, [elementPoint(1, { capacity: 200 }), elementPoint(2, { capacity: 9000 })])
+
+    expect(data.previous).toEqual([[1, 200], [2, 9000]])
+    expect(data.max).toBeGreaterThan(9000)
+  })
+
+  it('AC-23 큐면 앞 시험의 쌓인 것이고, 큐의 눈금이 그 값도 담는다. 초당 양의 눈금은 그대로다', () => {
+    const data = line(userAndServer(), queue('큐'), [elementPoint(1, { queue: 50_000, capacity: null })])
+
+    expect(data.previous).toEqual([[1, 50_000]])
+    expect(data.picked?.kind === 'queue' && data.picked.max).toBeGreaterThan(50_000)
+    expect(data.max).toBe(graphDataOf(userAndServer(), points(1, 1)).max)
+  })
+
+  it('AC-26 앞 시험에 없던 요소거나 한도가 없었으면 선이 없고, 고르지 않았어도 없다', () => {
+    expect(line(userAndServer(), server, []).previous).toBeUndefined()
+    expect(line(userAndServer(), server, [elementPoint(1, { capacity: null })]).previous).toBeUndefined()
+    expect(graphDataOf(userAndServer(), points(1, 1)).previous).toBeUndefined()
+  })
+
+  it('앞 시험이 더 길었으면 지금 축에 드는 데까지이고, 보이지 않는 값은 눈금을 키우지 않는다', () => {
+    const longer = [elementPoint(1), elementPoint(300), elementPoint(301, { capacity: 90_000 })]
+    const data = line(userAndServer(100), server, longer)
+
+    expect(data.previous).toEqual([[1, 200], [300, 200]])
+    expect(data.max).toBeLessThan(90_000)
+    // 축이 밀리면 왼쪽으로 나간 점도 뺀다
+    expect(line(userAndServer(100), server, longer, 380).previous).toEqual([[300, 200], [301, 90_000]])
+  })
+
+  describe('앱처럼 두 번 돌리면', () => {
+    // 사용자 → 서버(초당 100) → 큐, 사용자 → DB(한도 없음). "갑자기"라 꼭대기 동안(1:00~4:00) 서버가 못 따라간다
+    function twice(peak: number, next: number) {
+      const at = (rate: number): Architecture => ({
+        duration: 300,
+        elements: [source('사용자', rate, 'spike'), server, queue('큐'), db('DB', { workTime: 0 })],
+        connections: [connect('사용자', '서버'), connect('서버', '큐'), connect('사용자', 'DB')],
+      })
+      const parts = setup(at(peak))
+      parts.pass(250)
+      const first = createGraphReader(parts.history)(at(peak), server)
+      const architecture = at(next)
+      parts.loop.setArchitecture(architecture)
+      parts.history.setArchitecture(architecture)
+      parts.loop.reset()
+      const head = (picked: SimElement | null, hasLimit = true) => stripHeadOf(architecture, parts.history, picked, hasLimit)
+      return { ...parts, architecture, first, head, read: createGraphReader(parts.history) }
+    }
+
+    function lengthOf({ picked }: GraphData): number {
+      return picked?.kind === 'load' ? picked.behind.reduce((sum, { from, to }) => sum + to - from, 0) : 0
+    }
+
+    it('AC-23 앞 시험의 처리 한도가 그대로 겹치고, 새 점이 없으면 같은 객체다', () => {
+      const { architecture, first, read, pass } = twice(300, 300)
+      pass(2)
+      const data = read(architecture, server)
+
+      expect(data.previous).toEqual(first.picked?.kind === 'load' && first.picked.limit)
+      expect(read(architecture, server)).toBe(data)
+    })
+
+    it('처음부터를 누르기 전에 읽은 값이 남지 않는다', () => {
+      const { architecture, loop, read, pass } = twice(300, 300)
+      pass(20)
+      expect(read(architecture, server).previous).toHaveLength(250)
+      loop.reset()
+      expect(read(architecture, server).previous).toHaveLength(20)
+    })
+
+    it('AC-24 못 따라간 동안의 길이 둘이 저마다의 그래프의 구간 길이와 같다', () => {
+      const { architecture, first, head, read, pass } = twice(300, 300)
+      expect(lengthOf(first)).toBe(180)
+      expect(head(server).behindTime).toEqual({ now: 0, previous: 180 })
+
+      pass(100)
+      const now = lengthOf(read(architecture, server))
+      expect(now).toBe(40)
+      expect(head(server).behindTime).toEqual({ now, previous: 180 })
+    })
+
+    it('AC-24 넘은 적이 없으면 0 이다', () => {
+      const { head, pass } = twice(300, 80)
+      pass(100)
+      expect(head(server).behindTime).toEqual({ now: 0, previous: 180 })
+    })
+
+    it('AC-24 고른 것이 없거나 큐거나 처리 한도가 없으면 길이가 없다', () => {
+      const { head } = twice(300, 300)
+
+      expect(head(null).behindTime).toBeNull()
+      expect(head(queue('큐')).behindTime).toBeNull()
+      expect(head(db('DB', { workTime: 0 }), false).behindTime).toBeNull()
+    })
+
+    it('AC-23 AC-26 범례의 "앞 시험"은 선이 있을 때만 있다', () => {
+      const { head } = twice(300, 300)
+      const labels = (picked: SimElement | null, hasLimit?: boolean) => head(picked, hasLimit).legend.map(({ label }) => label)
+
+      expect(labels(server)).toEqual(['트래픽', '올 모양', '들어오는 양', '처리 한도', '못 따라간 동안', '앞 시험'])
+      expect(labels(queue('큐'))).toEqual(['트래픽', '올 모양', '쌓인 것', '앞 시험'])
+      expect(labels(db('DB', { workTime: 0 }), false)).toEqual(['트래픽', '올 모양', '들어오는 양'])
+      expect(labels(null)).toEqual(['트래픽', '올 모양'])
+      expect(labels(compute('새 서버'))).toEqual(['트래픽', '올 모양', '들어오는 양', '처리 한도', '못 따라간 동안'])
+      expect(head(compute('새 서버')).behindTime).toEqual({ now: 0, previous: null })
+    })
+
+    it('AC-27 포인터 값은 지금 시험의 값이고, 지나지 않은 시각에 앞 시험의 값이 나오지 않는다', () => {
+      const { architecture, history, read, pass } = twice(300, 80)
+      pass(100)
+      const { axis } = read(architecture, server)
+      const rateAt = (at: number) => pointerMarkerOf(architecture, history, axis, at / 300, server).rate
+
+      expect(rateAt(90)[0]).toBe('초당 80')
+      expect(rateAt(200)).toEqual(['초당 80'])
+    })
   })
 })

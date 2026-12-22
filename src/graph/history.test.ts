@@ -402,3 +402,71 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
     expect(nodeUpsOf('api')).toEqual([])
   })
 })
+
+describe('SPEC-008 그래프의 기록 — 앞 시험', () => {
+  it('AC-23 10초 넘게 돌린 뒤 처음부터를 누르면 그때까지의 기록이 앞 시험이 되고, 다시 도는 동안 그대로다', () => {
+    const { loop, history, pass, of } = setup(userAndServer())
+    pass(12)
+    expect(history.readPrevious('서버')).toEqual([])
+    const first = of('서버')
+    expect(first).toHaveLength(12)
+
+    loop.reset()
+    expect(history.readPrevious('서버')).toEqual(first)
+    pass(5)
+    expect(history.readPrevious('서버')).toEqual(first)
+    expect(of('서버')).toHaveLength(5)
+  })
+
+  it('AC-25 10초가 안 되어 다시 시작하면 앞 시험이 바뀌지 않는다. 꼭 10초면 바뀐다', () => {
+    const { loop, history, pass } = setup(userAndServer())
+    pass(9.95)
+    loop.reset()
+    expect(history.readPrevious('서버')).toEqual([])
+
+    pass(10)
+    loop.reset()
+    expect(history.readPrevious('서버')).toHaveLength(10)
+
+    pass(9.95)
+    loop.reset()
+    loop.reset()
+    expect(history.readPrevious('서버')).toHaveLength(10)
+  })
+
+  it('앞 시험은 하나만 둔다: 다시 넉넉히 돌리고 시작하면 바로 앞의 것으로 바뀐다', () => {
+    const { loop, history, pass } = setup(userAndServer())
+    for (const length of [15, 11]) {
+      pass(length)
+      loop.reset()
+      expect(timesOf(history.readPrevious('서버'))).toEqual(seconds(1, length))
+    }
+  })
+
+  it('시험 길이를 바꿔 처음부터 시작해도 그때까지의 기록이 앞 시험이 된다', () => {
+    const architecture = userAndServer()
+    const { loop, history, pass } = setup(architecture)
+    pass(12)
+    const longer: Architecture = { ...architecture, duration: 600 }
+    loop.setArchitecture(longer)
+    history.setArchitecture(longer)
+
+    expect(history.readPrevious('서버')).toHaveLength(12)
+  })
+
+  it('AC-26 앞 시험에 없던 요소는 점이 없다. 앞 시험에 있던 요소는 지웠다 되살려도 남는다', () => {
+    const architecture = userAndServer()
+    const added: Architecture = { ...architecture, elements: [...architecture.elements, compute('새 서버', HUNDRED)] }
+    const { loop, history, pass } = setup(architecture)
+    pass(12)
+    loop.reset()
+
+    for (const next of [without(architecture, '서버'), added]) {
+      loop.setArchitecture(next)
+      history.setArchitecture(next)
+      pass(1)
+    }
+    expect(history.readPrevious('새 서버')).toEqual([])
+    expect(history.readPrevious('서버')).toHaveLength(12)
+  })
+})

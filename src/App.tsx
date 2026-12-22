@@ -18,14 +18,13 @@ import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
 import { firstClusterOf, pickedClusterOf } from './cluster/clusterView'
 import { LiveCluster } from './cluster/LiveCluster'
-import { GraphStrip } from './graph/GraphStrip'
-import { legendOf, pickedElementOf } from './graph/graphView'
+import { pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
-import { LiveGraph } from './graph/LiveGraph'
+import { LiveStrip } from './graph/LiveStrip'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
-import { documentVisibility, useSimLoop, useSimValue } from './loop/useSimLoop'
+import { documentVisibility, useSimLoop } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
@@ -240,9 +239,8 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 푼다. 되살아난 요소는 고르지 않는다
   if (selection !== null && (!wide || !existsIn(architecture, selection))) setSelection(null)
-  // 그래프에 선을 더 그릴 고른 요소와, 범례가 가르는 처리 한도의 있고 없음(놓고 아직 돌지 않은 요소는 있는 것으로 본다)
+  // 그래프에 선을 더 그릴 고른 요소
   const picked = pickedElementOf(architecture, selection?.type === 'element' ? selection.id : null)
-  const hasLimit = useSimValue(loop, (result) => picked !== null && result.elements.get(picked.id)?.capacity !== null)
   // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
   const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
@@ -323,11 +321,9 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
           <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
             <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
           </Canvas>
-          <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={legendOf(picked, hasLimit)} stacked={!roomy}>
-            {/* 칸이 옆에 오면 그래프가 짧아진다(화면 폭 1024 에서 412px) */}
-            <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} narrow={!roomy || clustered !== null} />
+          <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
             {clustered && <LiveCluster loop={loop} element={clustered} />}
-          </GraphStrip>
+          </LiveStrip>
         </div>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
