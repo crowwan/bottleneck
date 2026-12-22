@@ -661,6 +661,16 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect([line('traffic'), line('response')]).toEqual(['', ''])
   })
 
+  it('AC-10 시험 길이를 10분으로 바꾸면 지난 선이 비고 축의 끝이 10:00 이다', () => {
+    const frames = renderApp({ architecture: SPIKE })
+    runFor(frames, 5, 1)
+    expect(line('traffic')).not.toBe('')
+    fireEvent.change(screen.getByRole('combobox', { name: '시험 길이' }), { target: { value: '600' } })
+
+    expect([line('traffic'), line('response')]).toEqual(['', ''])
+    expect(within(graph()).getByText('10:00')).toBeInTheDocument()
+  })
+
   it('AC-28 시험 길이를 넘어 돌면 축이 밀려 지금 선이 오른쪽 끝이고 눈금이 이어진다', () => {
     const frames = renderApp()
     chooseSpeed('16배')
