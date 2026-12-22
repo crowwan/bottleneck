@@ -208,12 +208,12 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소', () => {
     expect(data.picked).toMatchObject({ behind: [{ from: 2, to: 4 }, { from: 6, to: 7 }] })
   })
 
-  it('AC-20 "자동 확장하는 API"의 API 서버는 1:00 에 뛰어 2:15 에 따라잡을 때까지 못 따라간다', () => {
+  it('AC-20 "자동 확장하는 API"의 API 서버는 1:00 에 뛰어 3:00 에 따라잡을 때까지 못 따라간다', () => {
     const { architecture } = exampleById('autoscaleApi')
     const { history, pass } = setup(architecture)
     pass(300)
 
-    expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'api')).picked).toMatchObject({ behind: [{ from: 60, to: 135 }] })
+    expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'api')).picked).toMatchObject({ behind: [{ from: 60, to: 180 }] })
     expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'db')).picked).toMatchObject({ behind: [] })
   })
 

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // 예시를 돌려 처음 트래픽 값을 고정한다. 앞의 셋은 SPEC-004 AC-17~19(재는 방법은 baseline-run.test.ts 와 같다: 60초 돌리기·firstDown),
-// 넷째 "자동 확장하는 API" 는 SPEC-005 AC-42(모양 "갑자기"를 끝까지, 끝 값으로 더 돌리기)
+// 넷째 "자동 확장하는 API" 는 SPEC-005 AC-42(모양 "갑자기"를 끝까지, 끝 값으로 더 돌리기). 숫자는 노드를 기다리는 계산(SPEC-006 #137)으로 다시 쟀다
 // 계산을 고쳐 여기가 깨지면 예시의 처음 트래픽을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-005 "예시 넷째")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Architecture } from './architecture'
@@ -107,7 +107,7 @@ describe('SPEC-005 부하 테스트 — 예시 넷째 "자동 확장하는 API"'
   const JUMP = 60 // "갑자기"가 뛰는 시각(5분의 20%)
   const DROP = 240 // 바닥으로 내리는 시각(80%)
   const END = 300
-  const AFTER_END = END + 120 // 끝 값으로 이어 돌리는 시간까지
+  const AFTER_END = END + 150 // 끝 값으로 이어 돌리는 시간까지
 
   // 걸음마다의 값. 시각은 걸은 수로 세어 소수 오차가 쌓이지 않게 한다
   type Moment = { readonly time: number; readonly api: ElementResult; readonly db: ElementResult; readonly result: SimResult }
@@ -146,38 +146,48 @@ describe('SPEC-005 부하 테스트 — 예시 넷째 "자동 확장하는 API"'
     expect(at(59).api.utilization ?? 0).toBeCloseTo(0.5, 2)
   })
 
-  it('AC-42 뛴 뒤(초당 600) API 서버가 1:00 부터 2:15 까지 못 따라가고 먼저 무너진 곳이 된다', () => {
-    expect(between(JUMP, 135).every(isBehind)).toBe(true)
+  it('AC-42 뛴 뒤(초당 600) API 서버가 1:00 부터 3:00 까지 못 따라가고 먼저 무너진 곳이 된다', () => {
+    expect(between(JUMP, 180).every(isBehind)).toBe(true)
     expect(at(JUMP).result.firstDown).toBe('api')
-    // 처음 늘린 것은 뜨는 시간(30초) 뒤에야 처리 한도에 들어간다
+    // 넷째는 노드 1 의 빈자리에 놓여 뜨는 시간(30초) 뒤에 처리 한도에 들어간다
     expect(at(104).api).toMatchObject({ count: 3 })
     expect(at(105).api).toMatchObject({ count: 4 })
+    // 다섯째부터는 노드를 기다린다(SPEC-006): 1:30 에 만들어 2:30 에 노드 2 에 놓이고 3:00 에 들어간다
+    expect(at(90).api.cluster?.unplaced).toBe(1)
+    expect(at(149).api).toMatchObject({ count: 4, starting: 0, cluster: { unplaced: 4 } })
+    expect(at(150).api).toMatchObject({ count: 4, starting: 4, cluster: { unplaced: 1 } })
   })
 
-  it('AC-42 꼭대기가 끝나기 전(2:15)에 처리 한도가 들어오는 양을 따라잡고 3:00 부터는 괜찮음이다', () => {
-    expect(at(135).api.count).toBe(6)
-    expect(between(136, DROP).some(isBehind)).toBe(false)
-    // 여섯째는 한도가 들어오는 양과 같고, 일곱째부터 넘는다
-    expect(at(150).api.capacity ?? 0).toBeGreaterThan(at(150).api.incoming)
-    // 밀린 대기열까지 비우면 무너진 곳이 없다
-    expect(between(165, AFTER_END).every(({ result }) => result.firstDown === null)).toBe(true)
-    expect(between(180, DROP).every(({ api }) => api.status === 'ok')).toBe(true)
+  it('AC-42 꼭대기가 끝나기 전(3:00)에 처리 한도가 들어오는 양을 따라잡고 3:06 부터는 무너진 곳이 없다', () => {
+    expect(at(180).api.count).toBe(8)
+    expect(between(180, DROP).some(isBehind)).toBe(false)
+    expect(at(180).api.capacity ?? 0).toBeGreaterThan(at(180).api.incoming)
+    // 밀린 대기열까지 비우면 무너진 곳이 없다. 여덟의 사용률이 75% 라 꼭대기 동안은 아슬아슬이다
+    expect(between(186, AFTER_END).every(({ result }) => result.firstDown === null)).toBe(true)
+    expect(between(186, DROP).every(({ api }) => api.status === 'warn')).toBe(true)
+    expect(between(DROP, AFTER_END).every(({ api }) => api.status === 'ok')).toBe(true)
   })
 
-  it('응답 시간은 가장 클 때 3초(타임아웃), 개수는 가장 많을 때 11 이다', () => {
+  it('응답 시간은 가장 클 때 3초(타임아웃), 개수는 가장 많을 때 12, 노드는 4 다', () => {
     expect(Math.max(...moments.map(responseTimeOf))).toBeCloseTo(3, 2)
-    expect(Math.max(...moments.map(({ api }) => api.count ?? 0))).toBe(11)
+    expect(Math.max(...moments.map(({ api }) => api.count ?? 0))).toBe(12)
+    expect(Math.max(...moments.map(({ api }) => api.cluster?.nodes.length ?? 0))).toBe(4)
   })
 
-  it('AC-42 끝 값으로 이어 가면 개수가 7 에서 4 까지 줄어든다', () => {
-    expect(at(END).api.count).toBe(7)
-    expect(at(345).api.count).toBe(4)
-    expect(at(AFTER_END).api.count).toBe(4)
+  it('AC-42 끝 값으로 이어 가면 개수가 11 에서 4 까지, 노드가 4 에서 1 까지 줄어든다', () => {
+    const nodesAt = (time: number) => at(time).api.cluster?.nodes.length
+    expect([at(END).api.count, nodesAt(END)]).toEqual([11, 4])
+    expect([at(405).api.count, nodesAt(405)]).toEqual([4, 2])
+    expect([at(435).api.count, nodesAt(435)]).toEqual([4, 1])
+    expect([at(AFTER_END).api.count, nodesAt(AFTER_END)]).toEqual([4, 1])
   })
 
-  it('AC-42 DB 는 끝까지 무너지지 않는다(사용률은 가장 클 때 87.5%, 꼭대기에서 75%)', () => {
-    expect(moments.every(({ db }) => db.status !== 'down')).toBe(true)
-    expect(Math.max(...moments.map(({ db }) => db.utilization ?? 0))).toBeCloseTo(0.875, 2)
+  // 처리 한도가 한 번에 400 → 800 으로 뛰어, 밀린 대기열을 비우는 동안 DB 의 처리 한도(초당 800)가 꽉 찬다
+  // 끝까지 무너지지 않게 예시의 값을 맞추는 것은 #138(SPEC-006 AC-39)이다
+  it('DB 는 API 서버가 밀린 것을 비우는 3:00~3:06 에만 무너지고, 그 밖에는 꼭대기에서 75% 까지다', () => {
+    expect(moments.filter(({ db }) => db.status === 'down').map(({ time }) => time)).toEqual(between(180, 186).map(({ time }) => time))
+    expect(at(180).result.firstDown).toBe('db')
+    expect(Math.max(...moments.map(({ db }) => db.utilization ?? 0))).toBeCloseTo(1, 2)
     expect(at(239).db.utilization ?? 0).toBeCloseTo(0.75, 2)
   })
 })

@@ -406,7 +406,14 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     })
     const eksAndSmall = readResult(run(withProducts('eks', 'rdsSmall'), ONE_SECOND * 5))
     const lambdaAndLarge = readResult(run(withProducts('lambda', 'rdsLarge'), ONE_SECOND * 5))
-    expect(lambdaAndLarge).toEqual(eksAndSmall)
+    // 노드는 EKS 에만 있어(SPEC-006) 파드·노드의 모습만 빼고 견준다. 파드 4 가 노드 하나에 다 놓여 개수는 같다
+    const withoutCluster = (result: SimResult) => ({
+      ...result,
+      elements: new Map([...result.elements].map(([id, element]) => [id, { ...element, cluster: null }])),
+    })
+    expect(withoutCluster(lambdaAndLarge)).toEqual(withoutCluster(eksAndSmall))
+    expect(elementOf(lambdaAndLarge, 'c').cluster).toBeNull()
+    expect(elementOf(eksAndSmall, 'c').cluster).not.toBeNull()
     // 넘친 상태에서도 같은지 본다
     expect(elementOf(eksAndSmall, 'c').queue).toBeGreaterThan(0)
   })

@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { Architecture, AutoscaleSettings, ComputeSettings } from './architecture'
+import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } from './architecture'
 import { createState, readResult, step, type SimState } from './step'
-import { compute, connect, elementOf, HUNDRED, ONE_SECOND, run, source } from './testing'
+import { compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source } from './testing'
 
 // 확인 주기 1초(20걸음), 뜨는 시간 2초(40걸음)
 const AUTOSCALE: AutoscaleSettings = {
@@ -164,5 +164,156 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
       connections: [connect('s', 'w', { timeout: 60 })],
     }
     expect(elementOf(readResult(run(architecture, ONE_SECOND * 60)), 'w').count).toBe(30)
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', () => {
+  const NODES: NodeSettings = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  // 제품 기본값과 같은 시간: 확인 15초, 파드가 뜨는 시간 30초
+  const DEFAULTS = { max: 30, interval: 15, startupTime: 30 }
+  const BUSY = 100_000
+
+  function clustered(
+    requestsPerSecond: number,
+    settings: Partial<ComputeSettings> = {},
+    autoscale: Partial<AutoscaleSettings> = {},
+    nodes: Partial<NodeSettings> = {},
+  ): Architecture {
+    return scaled(requestsPerSecond, { ...settings, nodes: { ...NODES, ...nodes } }, { ...DEFAULTS, ...autoscale })
+  }
+
+  const seconds = (value: number) => value * ONE_SECOND
+  const at = (architecture: Architecture, time: number, from?: SimState) => run(architecture, seconds(time), from)
+
+  // [도는 중, 뜨는 중, 자리 없음, 노드(뜨는 중이면 ~)]
+  function view(state: SimState) {
+    const { count, starting, cluster } = elementOf(readResult(state), 'c')
+    if (cluster === null) throw new Error('클러스터가 없다')
+    return [count, starting, cluster.unplaced, cluster.nodes.map(({ number, up, pods }) => `${number}${up ? '' : '~'}:${pods.length}`).join(' ')]
+  }
+
+  it('AC-2 처음에는 파드가 모두 도는 중이고 노드는 다 들어갈 만큼이다. 자동 확장을 꺼도 같고, 저절로 바뀌지 않는다', () => {
+    expect(view(createState(clustered(BUSY, { count: 6 })))).toEqual([6, 0, 0, '1:4 2:2'])
+    const off = clustered(BUSY, { count: 6 }, { enabled: false }, { min: 3 })
+    expect(view(createState(off))).toEqual([6, 0, 0, '1:4 2:2 3:0'])
+    expect(view(at(off, 60))).toEqual([6, 0, 0, '1:4 2:2 3:0'])
+  })
+
+  it('AC-3 처음에 자리가 없는 파드는 처리 한도에 들지 않는다', () => {
+    const result = elementOf(readResult(at(clustered(BUSY, { count: 11 }, { enabled: false }, { max: 2 }), 1)), 'c')
+    expect(result).toMatchObject({ count: 8, cluster: { unplaced: 3 } })
+    expect(result.capacity).toBeCloseTo(800, 10)
+  })
+
+  it('AC-4 빈자리가 있으면 새 파드가 바로 놓이고 파드가 뜨는 시간 뒤에 처리 한도에 든다', () => {
+    const architecture = clustered(BUSY, { count: 3 }, { max: 4 })
+    expect(view(at(architecture, 15))).toEqual([3, 1, 0, '1:4'])
+    const before = run(architecture, seconds(45) - 1)
+    expect(view(before)).toEqual([3, 1, 0, '1:4'])
+    expect(elementOf(readResult(step(architecture, before)), 'c').capacity).toBeCloseTo(400, 10)
+  })
+
+  it('AC-5 빈자리가 없으면 자리 없음이고 그 걸음에 노드가 뜨기 시작한다. 노드가 뜬 걸음에 놓이고 만든 지 90초 뒤에 처리 한도에 든다', () => {
+    const architecture = clustered(BUSY, { count: 4 }, { max: 5 })
+    expect(view(run(architecture, seconds(15) - 1))).toEqual([4, 0, 0, '1:4'])
+    expect(view(at(architecture, 15))).toEqual([4, 0, 1, '1:4 2~:0'])
+    expect(view(run(architecture, seconds(75) - 1))).toEqual([4, 0, 1, '1:4 2~:0'])
+    expect(view(at(architecture, 75))).toEqual([4, 1, 0, '1:4 2:1'])
+    const before = run(architecture, seconds(105) - 1)
+    expect(elementOf(readResult(before), 'c').capacity).toBeCloseTo(400, 10)
+    expect(elementOf(readResult(step(architecture, before)), 'c').capacity).toBeCloseTo(500, 10)
+  })
+
+  it('노드를 기다리는 동안 쌓인 파드가 노드가 뜨면 한꺼번에 놓인다. 뜨는 중인 노드에 다 들어가면 노드를 더 띄우지 않는다(AC-6)', () => {
+    const architecture = clustered(BUSY, { count: 4 })
+    expect(view(at(architecture, 60))).toEqual([4, 0, 4, '1:4 2~:0'])
+    // 다섯째는 1:15 에 만든다. 그 걸음에 넷이 놓여 하나만 남고 노드 3 이 뜨기 시작한다
+    expect(view(at(architecture, 75))).toEqual([4, 4, 1, '1:4 2:4 3~:0'])
+    expect(view(at(architecture, 105))).toEqual([8, 0, 3, '1:4 2:4 3~:0'])
+  })
+
+  it('노드가 뜨는 시간이 0 이면 자리 없음이 생긴 걸음에 노드가 뜨고 파드가 놓인다', () => {
+    const architecture = clustered(BUSY, { count: 4 }, {}, { startupTime: 0 })
+    expect(view(at(architecture, 15))).toEqual([4, 1, 0, '1:4 2:1'])
+  })
+
+  it('노드당 파드 수가 1 이면 파드마다 노드를 기다린다', () => {
+    expect(view(at(clustered(BUSY, { count: 2 }, {}, { podsPerNode: 1 }), 30))).toEqual([2, 0, 2, '1:1 2:1 3~:0 4~:0'])
+  })
+
+  it('AC-7 파드 최대에는 뜨는 중·자리 없는 파드도 센다', () => {
+    const architecture = clustered(BUSY, { count: 3 }, { max: 5 })
+    // 15초에 넷째(뜨는 중), 30초에 다섯째(자리 없음). 45초에는 만들지 않는다
+    expect(view(at(architecture, 30))).toEqual([3, 1, 1, '1:4 2~:0'])
+    expect(view(at(architecture, 74))).toEqual([4, 0, 1, '1:4 2~:0'])
+  })
+
+  it('AC-8 줄일 때 자리 없는 파드가 도는 중인 파드보다 먼저 없어지고, 기다리던 파드가 없어져도 노드는 끝까지 뜬다', () => {
+    const quiet = clustered(1, { count: 4 }, {}, { startupTime: 60 })
+    const waiting = at(clustered(BUSY, { count: 4 }), 15)
+    expect(view(waiting)).toEqual([4, 0, 1, '1:4 2~:0'])
+    // 대기열이 비어야 사용률이 내려간다. 밀린 것이 없는 상태에서 이어 가도록 타임아웃을 0.1초로 둔다
+    const drained: Architecture = { ...quiet, connections: [connect('s', 'c', { timeout: 0.1 })] }
+    const reduced = at(drained, 15, waiting)
+    expect(view(reduced)).toEqual([4, 0, 0, '1:4 2~:0'])
+    // 75초에 뜨고, 그 사이 파드는 하나로 준다. 비어 있는 채 30초(105초)면 사라진다
+    expect(view(at(drained, 45, reduced))).toEqual([1, 0, 0, '1:1 2:0'])
+    expect(view(run(drained, seconds(75) - 1, reduced))).toEqual([1, 0, 0, '1:1 2:0'])
+    expect(view(at(drained, 75, reduced))).toEqual([1, 0, 0, '1:1'])
+  })
+
+  it('AC-9 노드 최소가 필요한 수보다 많으면 빈 노드가 남아 있고, 30초가 지나도 노드 최소 아래로 줄지 않는다', () => {
+    expect(view(at(clustered(50, { count: 1 }, {}, { min: 3 }), 60))).toEqual([1, 0, 0, '1:1 2:0 3:0'])
+  })
+
+  it('사용률이 없으면(처리 한도 없음) 늘리지도 줄이지도 않는다', () => {
+    expect(view(at(clustered(BUSY, { count: 4, workTime: 0 }), 60))).toEqual([4, 0, 0, '1:4'])
+  })
+
+  it('EKS 컴퓨트가 둘이면 저마다 제 노드를 갖는다', () => {
+    const first = clustered(BUSY, { count: 4 })
+    const architecture: Architecture = {
+      ...first,
+      elements: [...first.elements, source('s2', 1), compute('d', { ...HUNDRED, count: 2 })],
+      connections: [...first.connections, connect('s2', 'd')],
+    }
+    const result = readResult(at(architecture, 15))
+    expect(elementOf(result, 'c').cluster?.nodes).toHaveLength(2)
+    expect(elementOf(result, 'd').cluster?.nodes).toEqual([{ number: 1, up: true, pods: ['running', 'running'] }])
+  })
+
+  it('큐 뒤의 EKS 도 같은 규칙으로 파드와 노드가 는다', () => {
+    const base = clustered(BUSY, { count: 4 })
+    const architecture: Architecture = {
+      ...base,
+      elements: [...base.elements, compute('w', { count: 1, concurrency: 1000, workTime: 0.01 }, 'lambda'), queue('q')],
+      connections: [connect('s', 'w'), connect('w', 'q'), connect('q', 'c')],
+    }
+    expect(view(at(architecture, 75))).toEqual([4, 4, 1, '1:4 2:4 3~:0'])
+  })
+
+  it('AC-12 EKS 가 아닌 요소(Lambda 포함)는 클러스터가 없다', () => {
+    const base = clustered(BUSY)
+    const result = readResult(createState({ ...base, elements: [...base.elements, compute('w', {}, 'lambda'), queue('q'), db('d')] }))
+    expect(['s', 'w', 'q', 'd'].map((id) => elementOf(result, id).cluster)).toEqual([null, null, null, null])
+    expect(elementOf(result, 'w')).toMatchObject({ count: 1000, starting: 0 })
+  })
+
+  it('모습이 바뀌지 않은 걸음에는 앞 걸음과 같은 객체를 준다', () => {
+    const changesOver = (architecture: Architecture, time: number) => {
+      let state = createState(architecture)
+      let last = elementOf(readResult(state), 'c').cluster
+      const changes: number[] = []
+      for (let i = 1; i <= seconds(time); i += 1) {
+        state = step(architecture, state)
+        const { cluster } = elementOf(readResult(state), 'c')
+        if (cluster !== last) changes.push(i / ONE_SECOND)
+        last = cluster
+      }
+      return changes
+    }
+    // 15초 만듦(빈자리) · 30초 자리 없음 · 45초 넷째가 도는 중. 파드 최대라 그 뒤는 90초에 노드, 120초에 다섯째
+    expect(changesOver(clustered(BUSY, { count: 3 }, { max: 5 }), 130)).toEqual([15, 30, 45, 90, 120])
+    expect(changesOver(clustered(BUSY, { count: 3 }, { enabled: false }), 60)).toEqual([])
   })
 })
