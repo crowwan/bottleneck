@@ -97,6 +97,13 @@ describe('SPEC-005 그래프가 그릴 값 — 트래픽과 올 모양', () => {
     expect(upcoming.filter(([at]) => at === 60)).toEqual([[60, 350], [60, 1100]])
   })
 
+  it('SPEC-005 "몰아서"의 올 모양은 0 에서 바로 뛰었다가 0 으로 바로 내려와 축 끝까지 0 이다', () => {
+    const { upcoming } = graphDataOf(userAndServer(300, 'burst'), [])
+    expect(upcoming.filter(([at]) => at === 60 || at === 180)).toEqual([[60, 0], [60, 300], [180, 300], [180, 0]])
+    expect(upcoming.at(0)).toEqual([0, 0])
+    expect(upcoming.at(-1)).toEqual([300, 0])
+  })
+
   it('시험 길이에 닿았거나 넘었으면 올 모양이 없다', () => {
     expect(graphDataOf(userAndServer(1000, 'spike'), points(1, 300)).upcoming).toEqual([])
     expect(graphDataOf(userAndServer(1000, 'spike'), points(81, 380)).upcoming).toEqual([])
@@ -265,6 +272,12 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소의 이름표', () =
   it('AC-19 뜨는 중인 것이 있으면 파드가 "N+M" 이다', () => {
     // 1:00 에 뛰고 15초 뒤 첫 확인에서 넷을 만들어, 빈자리에 놓인 하나가 뜨기 시작한다
     expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1', '자리 없음 3'])
+  })
+
+  it('SPEC-008 AC-8 파드가 0개로 쉬는 중이면 "파드 0", 깨어나는 중이면 "파드 0+1" 이다', () => {
+    const { architecture: idle } = exampleById('idleWorker')
+    expect(rateOf(idle, 'worker', 30)).toEqual(['초당 0', '처리 한도 0 · 파드 0'])
+    expect(rateOf(idle, 'worker', 100)).toEqual(['초당 0', '처리 한도 0 · 파드 0+1'])
   })
 
   it('AC-21 큐면 "쌓임 N" 이다', () => {

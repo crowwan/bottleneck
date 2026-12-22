@@ -1,12 +1,12 @@
 // @vitest-environment node
-// 모양 넷과 발생원이 보내는 양 (SPEC-005 "모양 넷")
+// 모양 다섯과 발생원이 보내는 양 (SPEC-005 "모양 다섯")
 import { describe, expect, it } from 'vitest'
 import { DURATIONS, SHAPES, type Architecture, type LoadShape } from './architecture'
 import { SHAPE_CORNERS, shapeRatioAt, sourceRateAt } from './shape'
 import { createState, readResult, step, STEP_SECONDS } from './step'
 import { compute, connect, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, run, source } from './testing'
 
-// 스펙 "모양 넷" 표: [모양, 시각의 비율, 꼭대기에 대한 비율]. 구간 안과 경계
+// 스펙 "모양 다섯" 표: [모양, 시각의 비율, 꼭대기에 대한 비율]. 구간 안과 경계
 const SPEC_POINTS: ReadonlyArray<readonly [LoadShape, number, number]> = [
   ['flat', 0, 1],
   ['flat', 0.5, 1],
@@ -37,7 +37,17 @@ const SPEC_POINTS: ReadonlyArray<readonly [LoadShape, number, number]> = [
   ['step', 0.7, 1],
   ['step', 0.8, 0.25],
   ['step', 0.9, 0.25],
+  ['burst', 0, 0],
+  ['burst', 0.19, 0],
+  ['burst', 0.2, 1],
+  ['burst', 0.4, 1],
+  ['burst', 0.59, 1],
+  ['burst', 0.6, 0],
+  ['burst', 0.9, 0],
 ]
+
+// 시험 길이에 닿은 뒤의 값
+const END_RATIOS: Readonly<Record<LoadShape, number>> = { flat: 1, ramp: 0.25, spike: 0.25, step: 0.25, burst: 0 }
 
 function sending(shape: LoadShape, duration: number, peak = 400): Architecture {
   return { duration, elements: [source('s', peak, shape), compute('c', LARGE)], connections: [connect('s', 'c')] }
@@ -48,9 +58,8 @@ describe('SPEC-005 부하 테스트 모양 — 모양 값', () => {
     expect(shapeRatioAt(shape, progress)).toBeCloseTo(ratio, 12)
   })
 
-  it.each(SHAPES)('AC-3 %s 는 시험 길이에 닿은 때부터 끝 값이다(일정은 꼭대기, 나머지는 바닥)', (shape) => {
-    const end = shape === 'flat' ? 1 : 0.25
-    for (const progress of [1, 1.0001, 2, 100]) expect(shapeRatioAt(shape, progress)).toBe(end)
+  it.each(SHAPES)('AC-3 %s 는 시험 길이에 닿은 때부터 끝 값이다(일정은 꼭대기, 몰아서는 0, 나머지는 바닥)', (shape) => {
+    for (const progress of [1, 1.0001, 2, 100]) expect(shapeRatioAt(shape, progress)).toBe(END_RATIOS[shape])
   })
 
   it('그 시각의 양은 꼭대기 × 모양 값이고 반올림하지 않는다', () => {
@@ -68,8 +77,8 @@ describe('SPEC-005 부하 테스트 모양 — 한 걸음이 보내는 양', () 
       const expected = new Map(
         SPEC_POINTS.filter(([name]) => name === shape).map(([, progress, ratio]) => [Math.round((progress * duration) / STEP_SECONDS), ratio * 400]),
       )
-      expected.set(duration / STEP_SECONDS, shape === 'flat' ? 400 : 100)
-      expected.set((duration + 30) / STEP_SECONDS, shape === 'flat' ? 400 : 100)
+      expected.set(duration / STEP_SECONDS, END_RATIOS[shape] * 400)
+      expected.set((duration + 30) / STEP_SECONDS, END_RATIOS[shape] * 400)
       let state = createState(architecture)
       for (let steps = 0; steps <= (duration + 30) / STEP_SECONDS; steps += 1) {
         if (steps > 0) state = step(architecture, state)
@@ -137,7 +146,7 @@ describe('SPEC-005 부하 테스트 모양 — 한 걸음이 보내는 양', () 
     expect(elementOf(result, 'c').incoming).toBe(240)
   })
 
-  it('이웃한 꺾이는 시각 사이에서는 네 모양 모두 곧은 선이다', () => {
+  it('이웃한 꺾이는 시각 사이에서는 모양 모두 곧은 선이다', () => {
     const corners = [0, ...SHAPE_CORNERS, 1]
     for (const shape of SHAPES) {
       for (let index = 1; index < corners.length; index += 1) {

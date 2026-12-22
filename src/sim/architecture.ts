@@ -7,8 +7,8 @@ export const KINDS = ['source', 'loadBalancer', 'compute', 'queue', 'cache', 'db
 
 export type Kind = (typeof KINDS)[number]
 
-// 부하 테스트의 모양(SPEC-005): 일정 · 서서히 · 갑자기 · 계단. 이름은 저장 형식과 같다. 시각마다의 값은 shape.ts
-export const SHAPES = ['flat', 'ramp', 'spike', 'step'] as const
+// 부하 테스트의 모양(SPEC-005): 일정 · 서서히 · 갑자기 · 계단 · 몰아서. 이름은 저장 형식과 같다. 시각마다의 값은 shape.ts
+export const SHAPES = ['flat', 'ramp', 'spike', 'step', 'burst'] as const
 
 export type LoadShape = (typeof SHAPES)[number]
 

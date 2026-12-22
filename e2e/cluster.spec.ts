@@ -2,17 +2,18 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
 
 // 그래프 띠의 클러스터 칸의 실제 배치(SPEC-006 #141): 그래프의 오른쪽·아래, 기본값의 범위가 스크롤 없이 드는지, 넘칠 때, 색과 대비,
-// 폭 1024 미만과 390(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 넷의 블록.
+// 폭 1024 미만과 390(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 다섯의 블록.
 // 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성과 클래스로 찾는다("요소 찾기"의 예외).
 // 예시의 정확한 시각에 기대지 않고 그 모습이 되기를 기다린다
 
 const AUTOSCALE = '자동 확장하는 API'
-// EKS 컴퓨트를 가진 예시 넷과 요소의 수
+// EKS 컴퓨트를 가진 예시 다섯과 요소의 수
 const EXAMPLE_SIZES = [
   ['큐로 나눈 비동기 작업', 8],
   ['API 서버 + DB', 4],
   ['캐시를 둔 API', 5],
   [AUTOSCALE, 4],
+  ['쉬다가 깨어나는 워커', 5],
 ] as const
 
 type ComputeChange = { count?: number; podsPerNode?: number; nodeMax?: number }
@@ -282,7 +283,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(await boxOf(user)).toEqual(moved)
   })
 
-  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 넷의 블록이 처음 화면에 다 보인다', async ({ page }) => {
+  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 다섯의 블록이 처음 화면에 다 보인다', async ({ page }) => {
     await visit(page, 1280, 720)
     for (const [name, count] of EXAMPLE_SIZES) {
       if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것

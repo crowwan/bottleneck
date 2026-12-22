@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 예시 넷의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째"). 돌렸을 때의 숫자는 examples-run.test.ts
+// 예시 다섯의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008 "예시"). 돌렸을 때의 숫자는 examples-run.test.ts
 import { describe, expect, it } from 'vitest'
 import type { Architecture, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
@@ -30,12 +30,13 @@ function withoutPlace({ name, product, kind, settings }: SimElement) {
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
-  it('AC-16 예시는 넷이고(넷째는 SPEC-005 AC-41) 표의 순서·이름·한 줄 설명 그대로다', () => {
+  it('AC-16 예시는 다섯이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32) 표의 순서·이름·한 줄 설명 그대로다', () => {
     expect(EXAMPLES.map(({ id, name, description }) => ({ id, name, description }))).toEqual([
       { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
       { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
       { id: 'asyncQueue', name: '큐로 나눈 비동기 작업', description: '느린 외부 API 를 큐 뒤로' },
       { id: 'autoscaleApi', name: '자동 확장하는 API', description: '몰리면 늘어나는 동안 밀린다' },
+      { id: 'idleWorker', name: '쉬다가 깨어나는 워커', description: '쌓이면 깨어나고 비우면 쉰다' },
     ])
   })
 
@@ -78,7 +79,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
   })
 
   it('AC-16 요소는 기준 예시의 가로 간격(200)으로 왼쪽에서 오른쪽 한 줄에 놓인다', () => {
-    for (const id of ['apiDb', 'cachedApi', 'autoscaleApi'] as const) {
+    for (const id of ['apiDb', 'cachedApi', 'autoscaleApi', 'idleWorker'] as const) {
       const elements = exampleById(id).architecture.elements
       expect(elements.map((element) => element.y), id).toEqual(elements.map(() => 0))
       expect(elements.map((element) => element.x), id).toEqual(elements.map((_, index) => index * 200))
@@ -125,12 +126,47 @@ describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
   })
 })
 
+describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
+  const example = exampleById('idleWorker')
+
+  it('AC-31 "쉬다가 깨어나는 워커" 는 사용자 → API 서버(EKS) → 큐(SQS) → 워커(EKS) → DB(RDS 크게) 다', () => {
+    expect(linksOf(example.architecture)).toEqual(['사용자(user) → API 서버(eks)', 'API 서버(eks) → 큐(sqs)', '큐(sqs) → 워커(eks)', '워커(eks) → DB(rdsLarge)'])
+  })
+
+  it('AC-31 사용자의 모양은 "몰아서", 꼭대기는 초당 300, 시험 길이는 5분이다', () => {
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 300, shape: 'burst' })
+    expect(example.architecture.duration).toBe(300)
+  })
+
+  it('AC-31 워커는 큐에 쌓인 것 기준·개수 0·파드 최대 8 이고 나머지는 그 방식과 EKS 의 기본값이다', () => {
+    expect(elementNamed(example, '워커').settings).toEqual({
+      count: 0,
+      concurrency: 8,
+      workTime: 0.06,
+      autoscale: {
+        enabled: true,
+        method: 'queue',
+        min: 0,
+        max: 8,
+        targetUtilization: 0.7,
+        perPod: 5,
+        interval: 15,
+        wakeInterval: 30,
+        step: 'double',
+        scaleDownWait: 300,
+        startupTime: 30,
+      },
+      nodes: { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 },
+    })
+  })
+})
+
 describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () => {
-  it('예시 넷의 EKS 컴퓨트는 노드 기본값이고 Lambda 는 노드가 없다(null)', () => {
+  it('예시 다섯의 EKS 컴퓨트는 노드 기본값이고 Lambda 는 노드가 없다(null)', () => {
     const nodes = EXAMPLES.flatMap(({ architecture }) =>
       architecture.elements.flatMap((element) => (element.kind === 'compute' ? [[element.product, element.settings.nodes] as const] : [])),
     )
-    expect(nodes).toHaveLength(5)
+    expect(nodes).toHaveLength(7)
     for (const [product, value] of nodes) {
       expect(value).toEqual(product === 'lambda' ? null : { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
     }

@@ -7,7 +7,7 @@ import { BLANK_ARCHITECTURE, exampleById, EXAMPLES } from './examples'
 import { createElement, PRODUCTS } from './products'
 import { validateArchitecture } from './validate'
 import { V1_API_DB_TEXT } from '../test/savedV1'
-import { exampleInV2 } from '../test/examplesInV2'
+import { exampleInV2, OLD_EXAMPLES } from '../test/examplesInV2'
 import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
 import { V3_EXAMPLE_TEXTS } from '../test/savedV3'
 
@@ -206,6 +206,15 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: SPIKE })
   })
 
+  it('SPEC-008 AC-31 모양 "몰아서"(burst)와 큐 기준의 0개까지가 든 "쉬다가 깨어나는 워커"도 판 4 로 쓰고 다시 읽으면 같은 값이다', () => {
+    const { name, architecture } = exampleById('idleWorker')
+    const text = serializeArchitecture(architecture, name)
+    const saved = JSON.parse(text)
+    expect(saved.version).toBe(4)
+    expect(saved.elements[0].settings).toEqual({ requestsPerSecond: 300, shape: 'burst' })
+    expect(parseArchitecture(text)).toEqual({ ok: true, name, architecture })
+  })
+
   it('AC-39 v0.1.0 이 쓴 판 1 의 글자를 읽으면 모양은 일정, 길이는 5분이고 나머지는 그대로다', () => {
     const read = parseArchitecture(V1_API_DB_TEXT)
     if (!read.ok) throw new Error('읽지 못했다')
@@ -268,7 +277,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 저장 형식의 노드 설정
     expect(nodesOf(V1_API_DB_TEXT, 'api')).toEqual(DEFAULT_NODES)
   })
 
-  it.each(EXAMPLES)('AC-36 SPEC-005 가 쓴 판 2 의 "$name" 을 읽으면 노드 기본값이 든 그 예시와 같다', ({ id, name }) => {
+  it.each(OLD_EXAMPLES)('AC-36 SPEC-005 가 쓴 판 2 의 "$name" 을 읽으면 노드 기본값이 든 그 예시와 같다', ({ id, name }) => {
     expect(JSON.parse(V2_EXAMPLE_TEXTS[id]).version).toBe(2)
     expect(parseArchitecture(V2_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture: exampleInV2(id).architecture })
   })
@@ -369,7 +378,7 @@ describe('SPEC-008 확장 방식 설정 — 저장 형식 판 4', () => {
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: edited })
   })
 
-  it.each(EXAMPLES)('AC-29 SPEC-006 이 쓴 판 3 의 "$name" 을 읽으면 사용률 기준·Karpenter 의 기본값이 든 그 예시와 같다', ({ id, name, architecture }) => {
+  it.each(OLD_EXAMPLES)('AC-29 SPEC-006 이 쓴 판 3 의 "$name" 을 읽으면 사용률 기준·Karpenter 의 기본값이 든 그 예시와 같다', ({ id, name, architecture }) => {
     expect(JSON.parse(V3_EXAMPLE_TEXTS[id]).version).toBe(3)
     expect(parseArchitecture(V3_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture })
     expect(computeOf(V3_EXAMPLE_TEXTS[id], 'api')).toMatchObject({ autoscale: NEW_AUTOSCALE, nodes: NEW_NODES })

@@ -2310,16 +2310,16 @@ describe('SPEC-004 저장과 예시 — 이름 메뉴', () => {
     expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
   })
 
-  it('AC-9 메뉴에 이름 칸(지금 이름), 저장 상태, 예시 넷과 한 줄 설명, 빈 캔버스가 있다', () => {
+  it('AC-9 메뉴에 이름 칸(지금 이름), 저장 상태, 예시 다섯과 한 줄 설명, 빈 캔버스가 있다', () => {
     renderApp()
     fireEvent.click(nameButton())
 
     expect(docNameField()).toHaveValue('큐로 나눈 비동기 작업')
     expect(within(docMenu()).getByText('이 브라우저에 저절로 저장됩니다')).toBeInTheDocument()
     const examples = within(docMenu()).getByRole('group', { name: '예시' })
-    // 넷째 "자동 확장하는 API"는 셋째 다음, 빈 캔버스 앞이다(SPEC-005 AC-41)
+    // 넷째 "자동 확장하는 API"는 셋째 다음, 그다음이 "쉬다가 깨어나는 워커", 빈 캔버스가 끝이다(SPEC-005 AC-41, SPEC-008 AC-32)
     const names = [...EXAMPLES.map((example) => example.name), '빈 캔버스']
-    expect(names.slice(2)).toEqual(['큐로 나눈 비동기 작업', '자동 확장하는 API', '빈 캔버스'])
+    expect(names.slice(2)).toEqual(['큐로 나눈 비동기 작업', '자동 확장하는 API', '쉬다가 깨어나는 워커', '빈 캔버스'])
     const rows = within(examples).getAllByRole('button')
     expect(rows).toHaveLength(names.length)
     rows.forEach((row, index) => expect(row).toHaveAccessibleName(names[index]))

@@ -270,3 +270,30 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(findCluster()).toBeNull()
   })
 })
+
+describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
+  function worker(): HTMLElement {
+    return within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: /^워커,/ })
+  }
+
+  it('AC-31 "쉬다가 깨어나는 워커"를 열면 워커가 "쉬는 중"이고, 칸의 머리는 "파드 0 · 노드 1", 노드 상자에는 빈칸만 있다', () => {
+    const frames = renderApp({ id: 'idleWorker' })
+    expect(worker()).toHaveAccessibleName(/쉬는 중/)
+    runFor(frames, 6)
+    pick('워커')
+
+    expect(worker()).toHaveAccessibleName(/쉬는 중/)
+    expect(within(cluster()).getByText('파드 0 · 노드 1')).toBeInTheDocument()
+    expect(boxes()).toEqual([{ box: 'ready', pods: ['empty', 'empty', 'empty', 'empty'] }])
+    expect(summary()).toBe('워커 클러스터. 노드 1. 파드 도는 중 0')
+  })
+
+  it('AC-8 큐에 쌓이면 "늘리는 중"으로 바뀌고 칸에 뜨는 중인 파드가 생긴다', () => {
+    const frames = renderApp({ id: 'idleWorker' })
+    pick('워커')
+    runUntil(frames, () => boxes().some(({ pods }) => pods.includes('starting')))
+
+    expect(worker()).toHaveAccessibleName(/늘리는 중/)
+    expect(within(cluster()).getByText('파드 0 · 노드 1')).toBeInTheDocument()
+  })
+})

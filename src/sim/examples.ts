@@ -1,11 +1,12 @@
-// 예시 넷과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
+// 예시 다섯과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
 import { createConnection, DEFAULT_DURATION, type Architecture, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
+import { POD_METHOD_DEFAULTS } from './methods'
 import { createElement, PRODUCTS } from './products'
 
-export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi'
+export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker'
 
 export type Example = {
   readonly id: ExampleId
@@ -93,6 +94,48 @@ const AUTOSCALE_API: Architecture = {
   connections: [createConnection('c1', 'user', 'alb'), createConnection('c2', 'alb', 'api'), createConnection('c3', 'api', 'db')],
 }
 
+// 사용자(모양 "몰아서") → API 서버(EKS) → 큐(SQS) → 워커(EKS, 큐에 쌓인 것 기준, 파드 최소 0) → DB(RDS 크게). SPEC-008 "예시"
+// 1:00~3:00 에만 초당 300 이 온다. 그 앞뒤로 워커는 파드 0개로 쉰다. 쌓이면 1:30 에 하나가 깨어나 2:00 부터 비우고, 3:28 에 다 비운다
+// 파드 최대가 8 인 까닭: 노드 둘(하나에 넷)을 꽉 채운 수다. 기본값 30 이면 대부분 큐가 빈 뒤에 떠, 깨어난 몇 개가 비웠는지 읽히지 않는다
+// 워커 파드 하나가 초당 100(동시 처리 8 ÷ (자기 일 60ms + DB 20ms))이라 여덟이면 800 이 DB 로 간다. RDS 보통(800)이면 100% 라 크게(1,600)다
+const IDLE_WORKER: Architecture = {
+  duration: DEFAULT_DURATION,
+  elements: [
+    {
+      id: 'user',
+      name: '사용자',
+      x: 0,
+      y: 0,
+      product: 'user',
+      kind: 'source',
+      settings: { requestsPerSecond: 300, shape: 'burst' },
+    },
+    createElement('eks', { id: 'api', name: 'API 서버', x: COLUMN, y: 0 }),
+    createElement('sqs', { id: 'queue', name: '큐', x: COLUMN * 2, y: 0 }),
+    // 큐 기준의 기본값에서 파드 최대만 8. 0개로 시작한다
+    {
+      id: 'worker',
+      name: '워커',
+      x: COLUMN * 3,
+      y: 0,
+      product: 'eks',
+      kind: 'compute',
+      settings: {
+        ...PRODUCTS.eks.settings,
+        count: 0,
+        autoscale: { ...PRODUCTS.eks.settings.autoscale, ...POD_METHOD_DEFAULTS.queue.values, enabled: true, method: 'queue', max: 8 },
+      },
+    },
+    createElement('rdsLarge', { id: 'db', name: 'DB', x: COLUMN * 4, y: 0 }),
+  ],
+  connections: [
+    createConnection('c1', 'user', 'api'),
+    createConnection('c2', 'api', 'queue'),
+    createConnection('c3', 'queue', 'worker'),
+    createConnection('c4', 'worker', 'db'),
+  ],
+}
+
 export const EXAMPLES: readonly Example[] = [
   { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: API_DB },
   { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다', architecture: CACHED_API },
@@ -107,6 +150,12 @@ export const EXAMPLES: readonly Example[] = [
     name: '자동 확장하는 API',
     description: '몰리면 늘어나는 동안 밀린다',
     architecture: AUTOSCALE_API,
+  },
+  {
+    id: 'idleWorker',
+    name: '쉬다가 깨어나는 워커',
+    description: '쌓이면 깨어나고 비우면 쉰다',
+    architecture: IDLE_WORKER,
   },
 ]
 
