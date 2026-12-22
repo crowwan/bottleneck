@@ -226,8 +226,9 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
   })
 
   it('AC-10 파드 최소를 높이면 모자란 파드를 바로 만들어 놓기로 보낸다', () => {
-    // 9 → 14: 자리 없음 6. 뜨는 중인 노드 3 의 자리 넷을 넘어 노드 4 도 띄운다
-    expect(view(after({ autoscale: { min: 14 } }))).toEqual([4, 4, 6, '1:4 2:4 3~:0 4~:0'])
+    // 9 → 14: 자리 없음 6. 뜨는 중인 노드 3 의 자리 넷을 넘어, 부르기까지(1초)가 되면 노드 4 도 띄운다
+    expect(view(after({ autoscale: { min: 14 } }))).toEqual([4, 4, 6, '1:4 2:4 3~:0'])
+    expect(view(after({ autoscale: { min: 14 } }, 0.95))).toEqual([4, 4, 6, '1:4 2:4 3~:0 4~:0'])
   })
 
   it('AC-10 노드 최대를 낮추면 번호가 높은 노드부터 없애고, 도는 중이던 파드도 자리 없음이 된다', () => {
@@ -266,10 +267,28 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
     expect(view(on)).toEqual([6, 0, 0, '1:4 2:2'])
   })
 
-  it('자동 확장을 끈 채 노드 최대를 낮추면 그 설정의 처음 상태다', () => {
+  it('자동 확장을 끈 채 노드 최대를 낮추면 켠 것과 같이 번호가 높은 노드부터 없애고 파드가 자리를 잃는다', () => {
     const off = (max: number) => clustered({ settings: { count: 8 }, autoscale: { enabled: false }, nodes: { max } })
     const changed = step(off(1), run(off(10), ONE_SECOND))
     expect(view(changed)).toEqual([4, 0, 4, '1:4'])
+  })
+
+  it('SPEC-008 자동 확장을 꺼도 노드는 방식의 값을 따른다: 부르기까지에 부르고, 뜨는 시간 뒤에 놓이고, 빈 노드를 지우기까지에 사라진다', () => {
+    const off = (nodes: Partial<NodeSettings>) =>
+      clustered({ settings: { count: 8 }, autoscale: { enabled: false }, nodes: { callInterval: 10, startupTime: 20, emptyWait: 5, ...nodes } })
+    const seconds = (value: number) => value * ONE_SECOND
+    // 노드 최대 1 이라 넷이 자리 없음. 12초에 노드 최대를 올리면 간격(10초)이 되는 20초에 부른다
+    const stuck = run(off({ max: 1 }), seconds(12))
+    expect(view(stuck)).toEqual([4, 0, 4, '1:4'])
+    const raised = (time: number) => run(off({}), seconds(time - 12), stuck)
+    expect(view(raised(19.95))).toEqual([4, 0, 4, '1:4'])
+    expect(view(raised(20))).toEqual([4, 0, 4, '1:4 2~:0'])
+    expect(view(raised(40))).toEqual([4, 4, 0, '1:4 2:4'])
+    expect(view(raised(70))).toEqual([8, 0, 0, '1:4 2:4'])
+    // 노드 최소 3 으로 떠 있던 빈 노드는 노드 최소를 내리면 사라진다(빈 지 5초가 넘었다)
+    const spare = run(off({ min: 3 }), seconds(10))
+    expect(view(spare)).toEqual([8, 0, 0, '1:4 2:4 3:0'])
+    expect(view(step(off({}), spare))).toEqual([8, 0, 0, '1:4 2:4'])
   })
 
   it('제품을 바꾸면 처음 상태다: Lambda 는 클러스터가 없고, 다시 EKS 로 바꾸면 새로 시작한다', () => {
@@ -321,6 +340,20 @@ describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () 
     const resting = createState(empty({ method: 'queue', min: 0 }))
     expect(podsOf(resting)).toEqual([0, 0, 0, 1])
     expect(podsOf(step(empty({ min: 2 }), resting))).toEqual([0, 2, 0, 1])
+  })
+
+  it('AC-22 노드 방식의 값을 바꾸면 노드는 그대로 이어지고, 마지막으로 본 때에서부터 새 간격으로 센다', () => {
+    const withNodes = (nodes: Partial<NodeSettings>): Architecture => {
+      const base = api()
+      return { ...base, elements: base.elements.map((element) => (element.kind === 'compute' ? { ...element, settings: { ...element.settings, nodes: { ...NODES, ...nodes } } } : element)) }
+    }
+    // 40초마다 보면 15초에 만든 넷이 40초까지 노드를 부르지 못한다
+    const before = run(withNodes({ callInterval: 40 }), ONE_SECOND * 20)
+    expect(podsOf(before)).toEqual([4, 0, 4, 1])
+    expect(podsOf(run(withNodes({ callInterval: 25 }), ONE_SECOND * 5 - 1, before))).toEqual([4, 0, 4, 1])
+    expect(podsOf(run(withNodes({ callInterval: 25 }), ONE_SECOND * 5, before))).toEqual([4, 0, 4, 2])
+    // 이미 새 간격이 지났으면 다음 걸음에 본다
+    expect(podsOf(step(withNodes({ callInterval: 10 }), before))).toEqual([4, 0, 4, 2])
   })
 
   it('줄이기 전 기다림을 줄이면 다음 확인부터 짧은 창으로 본다', () => {

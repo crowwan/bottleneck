@@ -27,7 +27,7 @@ export type ElementResult = {
   readonly utilization: number | null // 들어오는 양 ÷ 처리 한도. 한도가 없으면 null
   readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
   readonly count: number | null // 컴퓨트의 지금 개수. EKS 는 도는 중인 파드 수. 다른 종류는 null
-  readonly starting: number | null // 뜨는 중인 파드 수(지금 개수에는 들지 않는다). 자동 확장이 꺼져 있거나 Lambda 면 0, 다른 종류는 null
+  readonly starting: number | null // 뜨는 중인 파드 수(지금 개수에는 들지 않는다). Lambda 면 0, 다른 종류는 null
   // 파드·노드의 모습(SPEC-006). 노드가 없는 요소(Lambda, 다른 종류)는 null. 모습이 그대로인 걸음에는 앞 걸음과 같은 객체다
   readonly cluster: ClusterResult | null
   readonly status: Status // 괜찮음 · 아슬아슬 · 무너짐 (status.ts)
