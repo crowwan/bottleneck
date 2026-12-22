@@ -33,6 +33,9 @@ describe('디자인 카탈로그', () => {
       '모양·길이 고르는 칸',
       '그래프 띠',
       '그래프',
+      '클러스터 칸',
+      '그래프 띠의 클러스터 칸',
+      '그래프의 노드가 뜬 시각',
     ])
   })
 
@@ -88,6 +91,29 @@ describe('디자인 카탈로그', () => {
     expect(strips.getAllByRole('button', { name: '그래프' }).map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     expect(strips.getAllByRole('img')).toHaveLength(1)
     expect(graphs.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(9)
+  })
+
+  it('SPEC-006 클러스터 칸을 상태마다, 그래프 옆·아래·좁은 폭의 띠 안에서 보인다', () => {
+    render(<Catalog />)
+    const cells = within(screen.getByRole('region', { name: '클러스터 칸' })).getAllByRole('img', { name: /클러스터/ })
+    const strips = within(screen.getByRole('region', { name: '그래프 띠의 클러스터 칸' }))
+
+    expect(cells).toHaveLength(9)
+    expect(cells.some((cell) => cell.textContent?.includes('파드 최대'))).toBe(true)
+    expect(cells.some((cell) => cell.textContent?.includes('노드 최대'))).toBe(true)
+    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(3)
+    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(3)
+  })
+
+  it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드" 묶음 네 줄을 EKS 견본에 보인다', () => {
+    render(<Catalog />)
+    const nodeUps = within(screen.getByRole('region', { name: '그래프의 노드가 뜬 시각' }))
+    const groups = within(screen.getByRole('region', { name: '설정 패널' })).getAllByRole('group', { name: '노드' })
+
+    expect(nodeUps.getAllByRole('img')).toHaveLength(3)
+    expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 5', '노드 100'])
+    expect(groups).toHaveLength(2)
+    for (const name of ['노드당 파드 수', '노드 최소', '노드 최대', '노드가 뜨는 시간']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
   })
 
   it('색 견본마다 토큰 이름이 붙는다', () => {
@@ -147,11 +173,11 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getByRole('group', { name: /^빠지지 않는 큐,/ })).toHaveTextContent('막힘')
   })
 
-  it('배지 여섯 가지(아슬아슬, 밀림, 쌓이는 중·밀려 있음, 먼저 무너짐·무너짐, 따라 무너짐)를 보인다', () => {
+  it('배지 글자 여덟(아슬아슬, 밀림, 쌓이는 중·밀려 있음, 먼저 무너짐·무너짐·늘리는 중, 따라 무너짐)를 보인다', () => {
     render(<Catalog />)
     const badges = screen.getByRole('region', { name: '상태 배지' })
 
-    for (const label of ['아슬아슬', '밀림', '쌓이는 중', '밀려 있음', '먼저 무너짐', '무너짐', '따라 무너짐']) {
+    for (const label of ['아슬아슬', '밀림', '쌓이는 중', '밀려 있음', '먼저 무너짐', '무너짐', '늘리는 중', '따라 무너짐']) {
       expect(within(badges).getByText(label)).toBeInTheDocument()
     }
   })

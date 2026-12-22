@@ -8,6 +8,9 @@ export type GraphPoint = readonly [at: number, value: number]
 // 시각의 구간(못 따라간 동안, 먼저 무너진 곳이 있는 동안). to 는 그친 시각, 아직 그치지 않았으면 마지막 점의 시각
 export type GraphSpan = { readonly from: number; readonly to: number }
 
+// 노드가 뜬 시각의 표시(SPEC-006). 글자("노드 2")가 앞의 것과 겹치면 받는 쪽이 null 로 주고, 선만 긋는다
+export type GraphNodeUp = { readonly at: number; readonly label: string | null }
+
 // 시간 축: 왼쪽 끝과 오른쪽 끝의 시각, 눈금의 시각. 시험 길이를 넘어 도는 동안은 받는 쪽이 셋을 함께 민다
 export type GraphAxis = { readonly start: number; readonly end: number; readonly ticks: readonly number[] }
 
@@ -35,6 +38,7 @@ export type GraphData = {
     readonly max: number // 아래 칸 세로 눈금의 끝
     readonly down: readonly GraphSpan[] // 먼저 무너진 곳이 있는 동안
   }
+  readonly nodeUps: readonly GraphNodeUp[] // 고른 컴퓨트의 노드가 뜬 시각(SPEC-006). 표시할 것이 없으면 빈 목록
 }
 
 // 범례 한 항목: 그래프의 어느 선인가와 그 이름

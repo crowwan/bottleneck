@@ -1,41 +1,16 @@
 import { useState } from 'react'
 import { DURATION_OPTIONS, SHAPE_OPTIONS, shapePoints } from '../controls/loadTest'
 import { Graph } from '../graph/Graph'
-import type { GraphAxis, GraphData, GraphMarkerData, GraphPoint, LegendItem } from '../graph/graphData'
+import type { GraphData, GraphMarkerData, LegendItem } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
 import { ShapeSelect } from '../graph/ShapeSelect'
 import { SelectBox } from '../panel/fields'
 import { DEFAULT_DURATION, isLoadShape, type LoadShape } from '../sim/architecture'
+import { GRAPH_LABEL, NOW, PICKED, PICKED_LEGEND, PICKED_NOW, RESPONSE, TRAFFIC, TRAFFIC_LEGEND, TRAFFIC_NOW, TRAFFIC_ONLY } from './graphSamples'
 import { Section } from './Section'
 
 // 부하 테스트(SPEC-005)의 부품 견본: 모양·길이 고르는 칸, 그래프 띠, 그래프. 그래프의 값은 계산에서 오지 않고 여기서 적은 것이다
 
-const LABEL = '시간에 따른 트래픽과 응답 시간'
-const AXIS: GraphAxis = { start: 0, end: 300, ticks: [0, 60, 120, 180, 240, 300] }
-
-// "갑자기", 꼭대기 1,200, 2:15 까지 돈 것
-const NOW = 135
-const TRAFFIC: readonly GraphPoint[] = [[0, 300], [59, 300], [60, 1200], [NOW, 1200]]
-const TRAFFIC_ONLY: GraphData = {
-  axis: AXIS,
-  max: 1500,
-  traffic: TRAFFIC,
-  upcoming: [[NOW, 1200], [240, 1200], [240, 300], [300, 300]],
-  picked: null,
-  response: { lines: [[[0, 0.06], [NOW, 0.06]]], max: 3.5, down: [] },
-}
-const RESPONSE: readonly GraphPoint[] = [[0, 0.06], [59, 0.06], [64, 1.4], [72, 3], [NOW, 3]]
-// API 서버를 골랐을 때: 1:00 부터 못 따라가고 개수가 15초마다 는다. 따라잡지 못한 채 무너져 있다
-const PICKED: GraphData = {
-  ...TRAFFIC_ONLY,
-  picked: {
-    kind: 'load',
-    incoming: TRAFFIC,
-    limit: [[0, 500], [90, 600], [105, 700], [120, 900], [NOW, 1000]],
-    behind: [{ from: 59, to: NOW }],
-  },
-  response: { lines: [RESPONSE], max: 3.5, down: [{ from: 60, to: NOW }] },
-}
 const QUEUE: GraphData = {
   ...TRAFFIC_ONLY,
   picked: { kind: 'queue', waiting: [[0, 0], [60, 0], [NOW, 15_000]], max: 20_000 },
@@ -53,6 +28,7 @@ const SHIFTED: GraphData = {
     behind: [{ from: 80, to: 195 }],
   },
   response: { lines: [[[80, 3], [195, 3], [215, 0.06], [380, 0.06]]], max: 3.5, down: [{ from: 80, to: 215 }] },
+  nodeUps: [],
 }
 
 // 좁은 폭: 2:50, 축의 반을 넘은 때
@@ -62,20 +38,6 @@ const NARROW: GraphData = {
   upcoming: [[170, 1200], [240, 1200], [240, 300], [300, 300]],
   response: { lines: [[...RESPONSE, [170, 3]]], max: 3.5, down: [{ from: 60, to: 170 }] },
 }
-
-const TRAFFIC_NOW: GraphMarkerData = { at: NOW, rate: ['초당 1,200'], response: '응답 60ms', down: false }
-const PICKED_NOW: GraphMarkerData = { at: NOW, rate: ['초당 1,200', '처리 한도 1,000 · 개수 10+2'], response: '응답 3.0초 · 오류 20%', down: true }
-
-const TRAFFIC_LEGEND: readonly LegendItem[] = [
-  { line: 'traffic', label: '트래픽' },
-  { line: 'upcoming', label: '올 모양' },
-]
-const PICKED_LEGEND: readonly LegendItem[] = [
-  ...TRAFFIC_LEGEND,
-  { line: 'incoming', label: '들어오는 양' },
-  { line: 'limit', label: '처리 한도' },
-  { line: 'behind', label: '못 따라간 동안' },
-]
 
 type Sample = { caption: string; legend: readonly LegendItem[]; data: GraphData; now: GraphMarkerData | null; pointer?: GraphMarkerData }
 const GRAPHS: readonly Sample[] = [
@@ -149,7 +111,7 @@ export function LoadSections() {
           <div key={caption}>
             <p className="catalog-caption">{caption}</p>
             <GraphStrip open onToggle={() => undefined} legend={legend}>
-              <Graph label={LABEL} data={data} now={now} pointer={pointer} />
+              <Graph label={GRAPH_LABEL} data={data} now={now} pointer={pointer} />
             </GraphStrip>
           </div>
         ))}
@@ -157,7 +119,7 @@ export function LoadSections() {
         <div className="catalog-narrow">
           <GraphStrip open onToggle={() => undefined} legend={TRAFFIC_LEGEND}>
             <Graph
-              label={LABEL}
+              label={GRAPH_LABEL}
               data={NARROW}
               now={{ at: 170, rate: ['초당 1,200'], response: '응답 3.0초 · 오류 20%', down: true }}
               narrow
@@ -183,7 +145,7 @@ function StripSample({ folded = false }: { folded?: boolean }) {
   const [open, setOpen] = useState(!folded)
   return (
     <GraphStrip open={open} onToggle={() => setOpen(!open)} legend={PICKED_LEGEND}>
-      <Graph label={LABEL} data={PICKED} now={PICKED_NOW} />
+      <Graph label={GRAPH_LABEL} data={PICKED} now={PICKED_NOW} />
     </GraphStrip>
   )
 }

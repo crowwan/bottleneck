@@ -60,6 +60,7 @@ export function graphDataOf(
     upcoming,
     picked: lines,
     response: { lines: response, max: scaleOf(...response), down: spansOf(points, ({ down }) => down) },
+    nodeUps: [], // 기록에서 채우는 것은 #142
   }
 }
 

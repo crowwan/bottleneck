@@ -13,7 +13,8 @@ const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url),
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
 const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
   // 블록·올리면 뜨는 정보: 숫자·이름(먹), 보조 숫자·설명(보조), 따라 무너짐 배지 글자(흰 면 위 빨강)
-  ['--color-block', ['--color-ink', '--color-ink-sub', '--color-down-ink']],
+  // 클러스터 칸(SPEC-006 AC-27)의 머리(먹·보조), 상자의 글자·범례(보조), "자리 없음 N"(진한 주황)
+  ['--color-block', ['--color-ink', '--color-ink-sub', '--color-down-ink', '--color-warn-ink']],
   // 바닥: 블록 아래 이름표(보조), 카탈로그 글자
   ['--color-canvas', ['--color-ink', '--color-ink-sub']],
   // 주황 배지: 옅은 주황 면 위 진한 주황 글자
@@ -61,6 +62,11 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   // 흰 띠 위의 선(먹·회색·빨강)은 위의 --color-block 쌍과 같다
   ['--color-down', '--color-behind'],
   ['--color-ink', '--color-behind'],
+  // 그래프의 노드가 뜬 시각(SPEC-006 AC-27): 흰 띠(위의 --color-edge 쌍)와 못 따라간 동안의 면 위의 점선
+  ['--color-edge', '--color-behind'],
+  // 클러스터 칸(SPEC-006 AC-27): 자리 없음 칸의 주황 점선과 그 안의 옅은 주황 면. 노드 상자·빈자리의 테두리(--color-edge),
+  // 도는 중·빗금(먹), 무너진 동안(빨강), 주황 점선의 바깥은 흰 띠 위라 위의 --color-block 쌍과 같다
+  ['--color-warn', '--color-warn-fill'],
 ]
 // 3:1 을 재지 않는 색과 이유는 docs/design.md "접근성 > 대비" 에 있다:
 // 평소 테두리(--color-line), 게이지 빈 자리(--color-track), 바닥 점(--color-grid), 면끼리(바닥·블록)
@@ -101,6 +107,11 @@ describe('디자인 토큰', () => {
 
   it('SPEC-005 고른 요소의 선·무너진 동안의 선(--graph-line-w-strong)은 다른 선(--graph-line-w)보다 굵다', () => {
     expect(pixels('--graph-line-w')).toBeLessThan(pixels('--graph-line-w-strong'))
+  })
+
+  it('SPEC-006 뜨는 중인 칸의 빗금은 칠이 되풀이 간격보다 좁아 틈이 보이고, 칸 안에서 되풀이된다', () => {
+    expect(pixels('--pod-hatch-w')).toBeLessThan(pixels('--pod-hatch-step'))
+    expect(pixels('--pod-hatch-step') * 2).toBeLessThan(pixels('--pod-size'))
   })
 
   it('SPEC-004 알림 한 줄의 바탕은 요소의 무너짐 빨강이 아니다(앱의 알림에는 빨강을 쓰지 않는다)', () => {

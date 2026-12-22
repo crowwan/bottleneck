@@ -12,6 +12,7 @@ const TRAFFIC_ONLY: GraphData = {
   upcoming: [[150, 300], [300, 300]],
   picked: null,
   response: { lines: [[[0, 0.1], [150, 0.1]]], max: 1, down: [] },
+  nodeUps: [],
 }
 const NOW: GraphMarkerData = { at: 150, rate: ['초당 300'], response: '응답 100ms', down: false }
 
@@ -153,6 +154,34 @@ describe('SPEC-005 그래프', () => {
   })
 })
 
+describe('SPEC-006 그래프의 노드가 뜬 시각', () => {
+  // 글자가 없는 선도 있어 선은 클래스로 찾는다
+  const lines = () => [...graph().querySelectorAll<HTMLElement>('.graph-node-up')]
+
+  it('AC-29 노드가 뜬 시각마다 그 자리에 선과 글자가 있고, 글자가 null 이면 선만 있다. 축의 끝에 가까우면 글자가 왼쪽이다', () => {
+    const nodeUps = [{ at: 75, label: '노드 2' }, { at: 78, label: null }, { at: 285, label: '노드 4' }]
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, nodeUps }} now={NOW} />)
+
+    expect(lines().map((line) => [line.style.left, line.textContent, line.dataset.side])).toEqual([
+      ['25%', '노드 2', 'right'],
+      ['26%', '', 'right'],
+      ['95%', '노드 4', 'left'],
+    ])
+  })
+
+  it('AC-29 목록이 비면 표시가 없다', () => {
+    render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} />)
+
+    expect(lines()).toEqual([])
+  })
+
+  it('지금 이름표가 노드 글자보다 뒤에 그려져, 겹치면 지금 이름표가 위다', () => {
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, nodeUps: [{ at: 150, label: '노드 2' }] }} now={NOW} />)
+
+    expect(lines()[0].compareDocumentPosition(within(graph()).getByText('2:30'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+})
+
 describe('SPEC-005 그래프 띠', () => {
   const legend = [{ line: 'traffic', label: '트래픽' }, { line: 'behind', label: '못 따라간 동안' }] as const
 
@@ -178,6 +207,27 @@ describe('SPEC-005 그래프 띠', () => {
     const items = within(screen.getByRole('list', { name: '범례' })).getAllByRole('listitem')
 
     expect(items.map((item) => item.textContent)).toEqual(['트래픽', '못 따라간 동안'])
+  })
+})
+
+describe('SPEC-006 그래프 띠의 몸통', () => {
+  it('AC-22 그래프 뒤에 클러스터 칸을 받으면 몸통에 차례로 놓이고, 접으면 둘 다 그리지 않는다', () => {
+    const body = [<p key="graph">그래프 자리</p>, <p key="cluster">클러스터 자리</p>]
+    const { rerender } = render(<GraphStrip open onToggle={() => undefined} legend={[]}>{body}</GraphStrip>)
+    const controlled = document.getElementById(screen.getByRole('button', { name: '그래프' }).getAttribute('aria-controls') ?? '')
+
+    expect([...(controlled?.children ?? [])].map((child) => child.textContent)).toEqual(['그래프 자리', '클러스터 자리'])
+    rerender(<GraphStrip open={false} onToggle={() => undefined} legend={[]}>{body}</GraphStrip>)
+    expect(screen.queryByText('그래프 자리')).not.toBeInTheDocument()
+    expect(screen.queryByText('클러스터 자리')).not.toBeInTheDocument()
+  })
+
+  it('AC-24 받지 않으면 나란히, stacked 면 아래로 놓는 표시가 몸통에 붙는다', () => {
+    const { rerender } = render(<GraphStrip open onToggle={() => undefined} legend={[]}>몸통</GraphStrip>)
+    expect(screen.getByText('몸통')).toHaveAttribute('data-stacked', 'false')
+
+    rerender(<GraphStrip open onToggle={() => undefined} legend={[]} stacked>몸통</GraphStrip>)
+    expect(screen.getByText('몸통')).toHaveAttribute('data-stacked', 'true')
   })
 })
 

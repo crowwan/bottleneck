@@ -22,7 +22,7 @@ import { DragGhost } from '../palette/DragGhost'
 import { KindPicker } from '../palette/KindPicker'
 import { Palette } from '../palette/Palette'
 import type { FieldText } from '../controls/useDraft'
-import { NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from '../panel/fields'
+import { FieldGroup, NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from '../panel/fields'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import type { Architecture, Kind, LoadShape } from '../sim/architecture'
 import { createConnection, DEFAULT_DURATION, KINDS } from '../sim/architecture'
@@ -35,6 +35,7 @@ import { SummaryView } from '../summary/Summary'
 import { baselineAt } from '../test/architectures'
 // 이름 단추 견본을 앱의 위 줄(.app-top) 안에 그대로 놓는다
 import '../App.css'
+import { ClusterSections } from './ClusterSections'
 import { LoadSections } from './LoadSections'
 import { Section } from './Section'
 import './Catalog.css'
@@ -299,6 +300,7 @@ export function Catalog() {
           <StatusBadge state="warn" label="밀려 있음" />
           <StatusBadge state="down" label="먼저 무너짐" />
           <StatusBadge state="down" label="무너짐" />
+          <StatusBadge state="down" label="늘리는 중" />
           <StatusBadge state="follow" label="따라 무너짐" />
         </div>
       </Section>
@@ -367,6 +369,7 @@ export function Catalog() {
       <EditSections />
       <SaveSections />
       <LoadSections />
+      <ClusterSections />
     </main>
   )
 }
@@ -440,7 +443,7 @@ function EditSections() {
       </Section>
 
       <Section title="설정 패널">
-        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS 자동 확장 켬·끔, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
+        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS 자동 확장 켬·끔 — 끝에 "노드" 묶음, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
         <div className="catalog-floor catalog-edit">
           <PanelFrame>
             <SettingsPanel />
@@ -674,6 +677,12 @@ function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: strin
             <NumberField label="뜨는 시간" unit="초" {...fixedText('30')} />
           </>
         )}
+        <FieldGroup title="노드">
+          <NumberField label="노드당 파드 수" {...fixedText('4')} />
+          <NumberField label="노드 최소" {...fixedText('1')} />
+          <NumberField label="노드 최대" {...fixedText('10')} />
+          <NumberField label="노드가 뜨는 시간" unit="초" {...fixedText('60')} />
+        </FieldGroup>
       </SettingsPanel>
     </PanelFrame>
   )

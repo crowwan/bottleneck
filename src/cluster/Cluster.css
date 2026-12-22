@@ -1,0 +1,134 @@
+/* 클러스터 칸(SPEC-006). 상자와 칸은 먹과 회색, 빨강은 무너진 동안의 도는 중인 파드, 주황은 자리 없음뿐이다. 움직임 효과는 없다 */
+
+/* 그래프의 오른쪽: 폭은 토큰, 높이는 그래프와 같다. 머리·범례는 남고 가운데만 스크롤한다 */
+.cluster {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-stack-tight);
+  width: var(--cluster-w);
+  height: var(--graph-h);
+  padding-left: var(--space-gutter);
+  border-left: var(--border-w-thin) solid var(--color-line);
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+/* 그래프의 아래: 폭 전체에 낮게(기본값의 범위가 상자 두 줄에 든다) */
+.graph-body[data-stacked='true'] > .cluster {
+  width: 100%;
+  height: calc(var(--cluster-h-low) + var(--space-stack) + var(--border-w-thin));
+  padding-top: var(--space-stack);
+  padding-left: 0;
+  border-top: var(--border-w-thin) solid var(--color-line);
+  border-left: 0;
+}
+
+/* 머리: 자리가 모자라면 이름이 말줄임으로 준다 */
+.cluster-head {
+  display: flex;
+  flex: none;
+  gap: var(--space-stack);
+}
+
+.cluster-head b {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+.cluster-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.cluster-nodes {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: var(--space-stack-tight);
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+/* 노드 상자: 그래프 높이에 세 줄이 들게 글자 줄의 높이를 글자만큼으로 줄인다. 뜬 것은 실선, 뜨는 중은 점선. 폭은 칸의 수가 아니라 한 줄의 자리로 정해져 상태가 바뀌어도 그대로다 */
+.cluster-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pod-gap);
+  padding: var(--pod-gap) var(--space-stack-tight);
+  border: var(--border-w-thin) solid var(--color-edge);
+  border-radius: calc(var(--radius-sm) * 2);
+  line-height: 1;
+}
+
+.cluster-box[data-box='starting'] {
+  border-style: dashed;
+}
+
+/* 자리 없음 묶음: 노드 밖이라 상자가 없다 */
+.cluster-box[data-box='waiting'] {
+  border-color: transparent;
+}
+
+.cluster-box[data-box='waiting'] .cluster-box-label {
+  color: var(--color-warn-ink);
+  font-weight: var(--weight-bold);
+}
+
+.cluster-pods {
+  display: grid;
+  grid-template-columns: repeat(4, var(--pod-size));
+  gap: var(--pod-gap);
+}
+
+.cluster-pods[data-wide='true'] {
+  grid-template-columns: repeat(8, var(--pod-size));
+}
+
+/* 파드 칸: 채움 / 빗금 / 테두리만 / 주황 점선. 색을 못 봐도 모양으로 갈린다 */
+.pod {
+  flex: none;
+  width: var(--pod-size);
+  height: var(--pod-size);
+  border: var(--border-w-thin) solid var(--color-edge);
+  border-radius: var(--radius-sm);
+}
+
+.pod[data-pod='running'] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+}
+
+/* 무너진 동안. 범례의 견본은 먹 그대로다 */
+.cluster-nodes[data-down='true'] .pod[data-pod='running'] {
+  border-color: var(--color-down);
+  background: var(--color-down);
+}
+
+.pod[data-pod='starting'] {
+  border-color: var(--color-ink);
+  background: repeating-linear-gradient(135deg, var(--color-ink) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
+}
+
+.pod[data-pod='waiting'] {
+  border: var(--border-w-thin) dashed var(--color-warn);
+  background: var(--color-warn-fill);
+}
+
+.cluster-legend {
+  display: flex;
+  flex: none;
+  gap: var(--space-gutter);
+}
+
+.cluster-legend span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+}

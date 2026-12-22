@@ -84,6 +84,26 @@
   height: var(--space-gutter);
 }
 
+/* 몸통: 그래프, 고른 컴퓨트가 있으면 그 옆이나 아래에 클러스터 칸(SPEC-006). 그래프가 남는 폭을 다 쓴다 */
+.graph-body {
+  display: flex;
+  gap: var(--space-gutter);
+}
+
+.graph-body[data-stacked='true'] {
+  flex-direction: column;
+  gap: var(--space-stack);
+}
+
+.graph-body > .graph {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.graph-body[data-stacked='true'] > .graph {
+  flex: none;
+}
+
 /* 그래프: 높이는 토큰, 폭은 받은 만큼. 누른 채 옆으로 끌어 값을 읽으므로 글자가 골라지거나 화면이 옆으로 밀리지 않게 한다 */
 .graph {
   touch-action: pan-y;
@@ -178,6 +198,28 @@
 [data-line='response-down'] {
   stroke: var(--color-down);
   stroke-width: var(--graph-line-w-strong);
+}
+
+/* 노드가 뜬 시각(SPEC-006): 시각 이름표의 줄과 위 칸을 지나는 가는 점선, 글자는 시각 이름표의 줄에 */
+.graph-node-up {
+  position: absolute;
+  grid-row: 1 / 3;
+  inset-block: 0;
+  padding: 0 var(--space-stack-tight);
+  border-left: var(--border-w-thin) dashed var(--color-edge);
+  color: var(--color-ink-sub);
+  white-space: nowrap;
+}
+
+/* 글자가 겹쳐 선만 긋는 것은 위 칸만 지난다(앞의 글자를 가로지르지 않게) */
+.graph-node-up:empty {
+  grid-row: 2 / 3;
+}
+
+.graph-node-up[data-side='left'] {
+  border-right: var(--border-w-thin) dashed var(--color-edge);
+  border-left: 0;
+  transform: translateX(-100%);
 }
 
 /* 지금 선·포인터 선과 이름표: 그래프 폭의 층을 옮긴다. 포인터를 가로막지 않는다 */

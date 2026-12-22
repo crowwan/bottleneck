@@ -13,6 +13,8 @@ const FLIP_AT = 0.7
 const FLIP_AT_NARROW = 0.5
 // 눈금 글자를 선 가운데에 두면 띠 밖으로 잘리는 양 끝(축의 비율)
 const TICK_EDGE = 0.02
+// 노드가 뜬 시각의 글자를 왼쪽으로 넘기는 자리(축의 비율). "노드 100" 이 선까지 60px 이라 폭 440 의 그래프(화면 폭 760)에도 든다
+const NODE_UP_FLIP_AT = 0.86
 
 // 축에서 시각이 놓이는 자리(0 왼쪽 끝, 1 오른쪽 끝)
 export function axisRatio({ start, end }: GraphAxis, at: number): number {
@@ -21,6 +23,11 @@ export function axisRatio({ start, end }: GraphAxis, at: number): number {
 
 export function markerSide(ratio: number, narrow: boolean): 'left' | 'right' {
   return ratio > (narrow ? FLIP_AT_NARROW : FLIP_AT) ? 'left' : 'right'
+}
+
+// 노드가 뜬 시각의 글자가 선의 어느 쪽에 놓이는가: 오른쪽, 축의 끝에 가까우면 왼쪽(그래프 밖으로 나가지 않게)
+export function nodeUpSide(ratio: number): 'left' | 'right' {
+  return ratio > NODE_UP_FLIP_AT ? 'left' : 'right'
 }
 
 // 눈금 글자의 자리: 가운데, 축의 양 끝에서는 안쪽으로

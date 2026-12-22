@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { axisRatio, behindPath, LANE_VIEW, linePath, markerSide, sectionOf, stepPath, tickAlign } from './geometry'
+import { axisRatio, behindPath, LANE_VIEW, linePath, markerSide, nodeUpSide, sectionOf, stepPath, tickAlign } from './geometry'
 import type { GraphPoint } from './graphData'
 
 const AXIS = { start: 0, end: 300, ticks: [] }
@@ -130,5 +130,14 @@ describe('SPEC-005 이름표가 놓이는 쪽', () => {
   it('그래프가 짧으면 반을 넘을 때 왼쪽으로 간다', () => {
     expect(markerSide(0.4, true)).toBe('right')
     expect(markerSide(0.6, true)).toBe('left')
+  })
+})
+
+describe('SPEC-006 노드가 뜬 시각의 글자', () => {
+  it('AC-29 선의 오른쪽에 놓이고, 축의 끝에 가까우면 왼쪽으로 간다', () => {
+    expect(nodeUpSide(0)).toBe('right')
+    expect(nodeUpSide(0.8)).toBe('right')
+    expect(nodeUpSide(0.95)).toBe('left')
+    expect(nodeUpSide(1)).toBe('left')
   })
 })
