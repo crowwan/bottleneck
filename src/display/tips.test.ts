@@ -2,6 +2,7 @@
 // 계산 결과 → 올리면 뜨는 정보의 내용(이름, 종류·제품·설정 한 줄, 값 목록). 화면 없이 계산을 실제로 돌려 확인한다
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
+import { exampleById } from '../sim/examples'
 import { PRODUCTS } from '../sim/products'
 import { readResult } from '../sim/step'
 import { compute, connect, externalApi, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
@@ -320,5 +321,20 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보의 파
     if (!text || !block) throw new Error('api 가 없다')
 
     expect(withBlockState(text, block)).toMatchObject({ state: 'down', badge: '늘리는 중' })
+  })
+})
+
+describe('SPEC-008 확장 방식 설정 — 쉬는 중인 컴퓨트의 올리면 뜨는 정보', () => {
+  it('파드가 0개이면 파드 줄이 "0" 하나이고, 배지는 블록과 같은 "쉬는 중"이다', () => {
+    const { architecture } = exampleById('idleWorker')
+    const result = readResult(run(architecture, 30 * ONE_SECOND))
+    const text = tipOf(architecture, result, 'worker')
+    const block = blocksOf(architecture, result).get('worker')
+    if (!text || !block) throw new Error('worker 가 없다')
+
+    expect(text.rows).toContainEqual(['파드', '0'])
+    expect(text.rows).toContainEqual(['노드', '1'])
+    expect(text.description).toBe('컴퓨트 · EKS · 파드 0~8 자동 확장')
+    expect(withBlockState(text, block)).toMatchObject({ state: 'ok', badge: '쉬는 중' })
   })
 })

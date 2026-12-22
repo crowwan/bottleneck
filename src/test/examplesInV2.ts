@@ -3,6 +3,9 @@
 import { exampleById, type Example, type ExampleId } from '../sim/examples'
 import { createElement } from '../sim/products'
 
+// 판 2·3 이 쓴 글자(savedV2·savedV3)가 있는 예시. 다섯째 "쉬다가 깨어나는 워커"는 판 4 부터 있다(SPEC-008 #179)
+export const OLD_EXAMPLES = (['apiDb', 'cachedApi', 'asyncQueue', 'autoscaleApi'] as const).map((id) => ({ ...exampleById(id), id }))
+
 export function exampleInV2(id: ExampleId): Example {
   const example = exampleById(id)
   if (id !== 'autoscaleApi') return example

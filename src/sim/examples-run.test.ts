@@ -1,11 +1,12 @@
 // @vitest-environment node
 // 예시를 돌려 처음 트래픽 값을 고정한다. 앞의 셋은 SPEC-004 AC-17~19(재는 방법은 baseline-run.test.ts 와 같다: 60초 돌리기·firstDown),
 // 넷째 "자동 확장하는 API" 는 SPEC-008 AC-30(모양 "갑자기"를 끝까지, 끝 값으로 이어 노드가 하나 남을 때까지). SPEC-005 AC-42·SPEC-006 AC-39 도 여기서 지킨다
+// 다섯째 "쉬다가 깨어나는 워커" 는 SPEC-008 AC-31(모양 "몰아서"를 끝까지, 끝 값으로 이어 다시 0개가 될 때까지)
 // 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Architecture } from './architecture'
 import { exampleById, type ExampleId } from './examples'
-import { createState, readResult, step, type ElementResult, type SimResult } from './step'
+import { createState, readResult, step, type ElementResult, type QueueResult, type SimResult } from './step'
 import { elementOf, ONE_SECOND, run } from './testing'
 
 // 슬라이더 끝은 처음 값의 4배다(src/controls/traffic.ts 의 sliderMax). src/sim 은 화면 쪽(controls)을 가져올 수 없어 여기에 적는다
@@ -35,6 +36,13 @@ function runSixtySeconds(id: ExampleId, requestsPerSecond: number): SimResult {
 
 function downIds(result: SimResult): string[] {
   return [...result.elements].flatMap(([id, element]) => (element.status === 'down' ? [id] : []))
+}
+
+// 스펙의 표와 같은 차례: [도는 중, 뜨는 중, 자리 없음, 뜬 노드, 뜨는 중인 노드]
+function podRowOf({ count, starting, cluster }: ElementResult): number[] {
+  if (cluster === null) throw new Error('클러스터가 없다')
+  const up = cluster.nodes.filter((node) => node.up).length
+  return [count ?? 0, starting ?? 0, cluster.unplaced, up, cluster.nodes.length - up]
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 처음 트래픽', () => {
@@ -139,11 +147,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     return api.cluster
   }
 
-  // 스펙의 표와 같은 차례: [도는 중, 뜨는 중, 자리 없음, 뜬 노드, 뜨는 중인 노드]
-  function rowOf(moment: Moment): number[] {
-    const up = clusterOf(moment).nodes.filter((node) => node.up).length
-    return [moment.api.count ?? 0, moment.api.starting ?? 0, clusterOf(moment).unplaced, up, clusterOf(moment).nodes.length - up]
-  }
+  const rowOf = ({ api }: Moment) => podRowOf(api)
 
   const rowAt = (time: number) => rowOf(at(time))
 
@@ -225,5 +229,100 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     expect(at(CAUGHT_UP).db.utilization ?? 0).toBeCloseTo(0.5, 2)
     expect(Math.max(...moments.map(({ db }) => db.utilization ?? 0))).toBeCloseTo(0.5, 2)
     expect(at(239).db.utilization ?? 0).toBeCloseTo(0.375, 2)
+  })
+})
+
+describe('SPEC-008 확장 방식 설정 — 예시 다섯째 "쉬다가 깨어나는 워커"', () => {
+  const ARRIVE = 60 // "몰아서"가 뛰는 시각(5분의 20%)
+  const STOP = 180 // 0 으로 끊기는 시각(60%)
+  const END = 300
+  const WAKE = 90 // 0개에서 깨우는 확인(30초마다)
+  const FIRST_POD = 120 // 깨어난 파드가 도는 시각
+  const DRAINED = 208.1 // 큐가 다 빈 시각
+  const ASLEEP = 495 // 줄이기 전 기다림이 지나 다시 0개가 되는 확인
+  const AFTER_END = 510
+
+  type Moment = {
+    readonly time: number
+    readonly api: ElementResult
+    readonly worker: ElementResult
+    readonly db: ElementResult
+    readonly queue: ElementResult
+    readonly store: QueueResult
+    readonly result: SimResult
+  }
+  let moments: Moment[]
+
+  beforeAll(() => {
+    const architecture = exampleById('idleWorker').architecture
+    let state = createState(architecture)
+    moments = Array.from({ length: AFTER_END * ONE_SECOND }, (_, index) => {
+      state = step(architecture, state)
+      const result = readResult(state)
+      const store = result.queues.get('queue')
+      if (store === undefined) throw new Error('큐의 결과가 없다')
+      const [api, worker, db, queue] = ['api', 'worker', 'db', 'queue'].map((id) => elementOf(result, id))
+      return { time: (index + 1) / ONE_SECOND, api, worker, db, queue, store, result }
+    })
+  })
+
+  const between = (from: number, to: number) => moments.filter(({ time }) => time >= from && time < to)
+
+  function at(time: number): Moment {
+    const found = moments.find((moment) => moment.time === time)
+    if (found === undefined) throw new Error(`${time}초의 값이 없다`)
+    return found
+  }
+
+  it('AC-31 처음 1분은 아무것도 오지 않아 워커가 파드 0개로 괜찮음이고, 무너진 곳도 쌓인 것도 없다', () => {
+    const before = between(0, ARRIVE)
+    expect(before.every(({ worker }) => podRowOf(worker).join() === '0,0,0,1,0' && worker.status === 'ok')).toBe(true)
+    expect(before.every(({ result, store }) => result.firstDown === null && store.stored === 0)).toBe(true)
+  })
+
+  it('AC-31 1:00 에 초당 300 이 몰려와 큐에 쌓이고, 파드가 도는 2:00 까지 하나도 꺼내지 못한다. 먼저 무너진 곳은 워커, 큐는 따라 무너짐이다', () => {
+    const waking = between(ARRIVE, FIRST_POD)
+    expect(waking.every(({ store }) => store.outgoing === 0 && store.waitTime === null)).toBe(true)
+    expect(waking.every(({ result, worker }) => result.firstDown === 'worker' && worker.cluster?.canGrow === true)).toBe(true)
+    expect(waking.every(({ queue }) => queue.downRole?.role === 'follow')).toBe(true)
+    expect(at(WAKE).store.stored).toBeCloseTo(9_015, 0)
+  })
+
+  it('AC-31 큐는 2:15 에 약 2만 1천 건까지 쌓였다가 줄기 시작하고, 요청이 끊긴 뒤 3:28 에 다 비워진다. 시험이 끝날 때까지 비어 있다', () => {
+    expect(Math.max(...moments.map(({ store }) => store.stored))).toBeCloseTo(21_000, 0)
+    expect(at(135).store.growth).toBeLessThan(0)
+    expect(at(STOP).store.stored).toBeCloseTo(16_480, 0)
+    expect(at(208.05).store.stored).toBeGreaterThan(0)
+    expect(between(DRAINED, AFTER_END).every(({ store }) => store.stored === 0)).toBe(true)
+    expect(DRAINED).toBeLessThan(END)
+  })
+
+  it('AC-31 2:15 부터는 무너진 곳이 없다(대기 시간이 기다려도 되는 시간 60초 안이다)', () => {
+    expect(at(134.95).result.firstDown).toBe('worker')
+    expect(between(135, AFTER_END).every(({ result }) => result.firstDown === null)).toBe(true)
+    expect(at(135).store.waitTime ?? Infinity).toBeCloseTo(52.5, 1)
+  })
+
+  it('AC-31 파드와 노드의 수는 스펙의 표에 적힌 때에만 바뀐다. 이어 가면 8:15 에 다시 0개가 된다', () => {
+    const changed = moments.flatMap(({ time, worker }, index) =>
+      index > 0 && podRowOf(worker).join() !== podRowOf(moments[index - 1].worker).join() ? [[time, ...podRowOf(worker)]] : [],
+    )
+    expect(changed).toEqual([
+      [WAKE, 0, 1, 0, 1, 0],
+      [105, 0, 4, 1, 1, 1], // 1 → 5. 넷은 노드 1 에 놓이고 하나는 노드 2 를 부른다
+      [FIRST_POD, 1, 3, 4, 1, 1], // 5 → 8(파드 최대)
+      [135, 4, 0, 4, 1, 1],
+      [165, 4, 4, 0, 2, 0],
+      [195, 8, 0, 0, 2, 0],
+      [ASLEEP, 0, 0, 0, 2, 0],
+      [ASLEEP + 0.05, 0, 0, 0, 1, 0], // 빈 노드를 지우기까지가 0 이라 바로 다음 걸음. 노드 최소 하나는 남는다
+    ])
+    expect(at(ASLEEP).worker.status).toBe('ok')
+  })
+
+  it('AC-31 API 서버와 DB 는 끝까지 괜찮음이다(가장 바쁠 때 28%, 50%)', () => {
+    expect(moments.every(({ api, db }) => api.status === 'ok' && db.status === 'ok')).toBe(true)
+    expect(Math.max(...moments.map(({ api }) => api.utilization ?? 0))).toBeCloseTo(0.28, 2)
+    expect(Math.max(...moments.map(({ db }) => db.utilization ?? 0))).toBeCloseTo(0.5, 2)
   })
 })
