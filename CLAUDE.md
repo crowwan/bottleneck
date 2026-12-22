@@ -142,7 +142,7 @@ npm run test:e2e   # Playwright: 빌드 → 미리 보기 7841 을 띄워 확인
 
 디자인 카탈로그(`/dev/catalog`)는 개발 서버에서만 열린다. `src/main.tsx` 가 `import.meta.env.DEV` 일 때만 `src/dev/Catalog` 를 동적으로 불러와, 빌드 결과(`dist`)에는 카탈로그 코드가 없다(E2E 가 미리 보기에서 `/dev/catalog` 가 첫 화면인지 확인한다). 부품을 더하거나 상태가 늘면 카탈로그에도 넣는다.
 
-CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검사 → 테스트 → 빌드 → E2E 를 같은 명령으로 돌린다.
+CI(`.github/workflows/ci.yml`)는 PR 에서 린트 → 타입 검사 → 테스트 → 빌드 → E2E 를 같은 명령으로 돌린다. Actions 시간(비공개 레포 월 2,000분, 한 번 10분쯤)을 아끼려고 draft PR 과 main 푸시에는 돌지 않는다(2026-12-22): PR 은 로컬 전체 검사를 통과시킨 뒤 draft 로 열고, 리뷰가 끝나 main 을 합친 상태에서 ready 로 바꿀 때 한 번 돈다. 그래서 main 에 뒤처진 PR 은 합친 뒤에 머지한다(합친 상태의 검사가 main 의 검사다). 손으로 돌리려면 Actions 탭의 Run workflow.
 
 ## 폴더 구조
 
