@@ -128,7 +128,7 @@ export function createState(architecture: Architecture): SimState {
   return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), autoscale, statuses }
 }
 
-// 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 앞 걸음의 사용률로 맞춘다(autoscale.ts)
+// 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 앞 걸음의 사용률·쌓인 건수로 맞춘다(autoscale.ts)
 //
 // 도는 중에 아키텍처가 바뀌어도(새 객체) 상태는 요소·연결 id 로 이어진다. 새 요소는 처음 상태(대기열·쌓인 것 0)로
 // 시작하고, 빠진 요소의 상태는 이번 걸음의 상태에 넣지 않아 사라진다
@@ -169,6 +169,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       steps,
       stepSeconds: STEP_SECONDS,
       utilization: previous.elements.get(element.id)?.utilization ?? null,
+      backlog: backlogOf(element, pulled, previous),
     })
     if (scaling) autoscale.set(element.id, scaling)
     const reading = readingOf(element, scaling)
@@ -397,6 +398,16 @@ function sourcesOf(architecture: Architecture, elements: ReadonlyMap<string, Ele
 function readingOf(element: SimElement, scaling: AutoscaleState | undefined): Reading {
   if (element.kind !== 'compute') return NO_READING
   return scaling?.reading ?? { count: element.settings.count, starting: 0, cluster: null }
+}
+
+// 쌓인 건수(SPEC-008): 앞 걸음 끝에 꺼내 오는 큐마다 쌓인 것 + 이 요소의 대기열
+// 도는 중인 파드가 없으면 처리 한도가 0 이라 대기열에도 서지 못하고 버려진다. 그때 들어오는 것이 있으면 적어도 1건으로 본다(깨어날 수 있게)
+function backlogOf(element: SimElement, pulled: readonly Connection[], previous: SimState): number {
+  const before = previous.elements.get(element.id)
+  const stored = sum(pulled.map((connection) => previous.queues.get(connection.from)?.stored ?? 0))
+  const backlog = stored + (before?.queue ?? 0)
+  const turnedAway = before?.count === 0 && before.incoming > 0
+  return turnedAway ? Math.max(backlog, 1) : backlog
 }
 
 // 기다림 한계 = 들어오는 호출의 타임아웃 가운데 가장 짧은 것

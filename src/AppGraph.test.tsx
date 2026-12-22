@@ -256,11 +256,11 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     const frames = renderApp()
     pick('API 서버')
     runFor(frames, 80.4)
-    expect(marker('now')).toHaveTextContent('초당 600처리 한도 300 · 파드 3+1응답')
-    runFor(frames, 57) // 2:17
-    expect(marker('now')).toHaveTextContent('초당 600처리 한도 400 · 파드 4자리 없음 4응답')
-    runFor(frames, 150) // 4:47
-    expect(marker('now')).toHaveTextContent('초당 150처리 한도 1,200 · 파드 12응답')
+    expect(marker('now')).toHaveTextContent('초당 600처리 한도 300 · 파드 3+1자리 없음 3응답')
+    runFor(frames, 39.6) // 2:00
+    expect(marker('now')).toHaveTextContent('초당 600처리 한도 400 · 파드 4자리 없음 5응답')
+    runFor(frames, 167.4) // 4:47
+    expect(marker('now')).toHaveTextContent('초당 150처리 한도 900 · 파드 9응답')
   })
 
   it('AC-28 Lambda 를 고르면 "개수 N" 이고 노드가 뜬 시각이 없다', () => {
@@ -272,13 +272,14 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     expect(nodeUps()).toEqual([])
   })
 
-  it('AC-29 노드가 뜬 시각마다 선과 "노드 N" 이 생기고 처음부터 있던 노드 1 은 없다. 다른 것을 고르거나 처음부터를 누르면 사라진다', () => {
+  it('AC-29 노드가 뜬 시각마다 선과 "노드 N"(앞의 글자와 겹치면 선만)이 생기고 처음부터 있던 노드 1 은 없다. 다른 것을 고르거나 처음부터를 누르면 사라진다', () => {
     const frames = renderApp()
     pick('API 서버')
-    runFor(frames, 148.8)
+    runFor(frames, 133.8)
     expect(nodeUps()).toEqual([])
-    runFor(frames, 151.2)
-    const all = [['노드 2', '50%'], ['노드 3', '70%'], ['노드 4', '90%']]
+    runFor(frames, 166.2)
+    // 노드 3 은 15초 뒤라 글자가 노드 2 와 겹쳐 선만 있다
+    const all = [['노드 2', '45%'], ['', '50%']]
     expect(nodeUps()).toEqual(all)
 
     pick('DB')
@@ -292,12 +293,12 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
   it('AC-30 포인터를 올리면 그 시각의 파드·자리 없음이 뜨고, 클러스터 칸은 지금의 모습 그대로다', () => {
     const frames = renderApp()
     pick('API 서버')
-    runFor(frames, 192) // 3:12
+    runFor(frames, 144) // 2:24
     const before = clusterSummary()
-    expect(before).toBe('API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 8, 자리 없음 3')
+    expect(before).toBe('API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 4, 뜨는 중 4, 자리 없음 1')
 
-    pointAt(135)
-    expect(marker('pointer')).toHaveTextContent('2:15초당 600처리 한도 400 · 파드 4자리 없음 4응답')
+    pointAt(120)
+    expect(marker('pointer')).toHaveTextContent('2:00초당 600처리 한도 400 · 파드 4자리 없음 5응답')
     expect(clusterSummary()).toBe(before)
     pointAt(30)
     expect(marker('pointer')).toHaveTextContent('0:30초당 150처리 한도 300 · 파드 3응답')
@@ -371,7 +372,7 @@ describe('SPEC-008 그래프 띠 — 앞 시험과 견주어 보기', () => {
     pick('API 서버')
     expect(legend()).toContain('앞 시험')
 
-    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[0])
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: /^자동 확장하는 API/ }))
     fireEvent.click(screen.getByRole('button', { name: 'API 서버 + DB' }))
     runFor(frames, 6)
     pick('API 서버')

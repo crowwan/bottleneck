@@ -43,9 +43,9 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
 
     const before = await behindSpans(page)
     expect(before).toHaveLength(1)
-    // 1:00 에 뛰어 3:00 무렵에 따라잡는다(노드가 뜨기를 기다린다, SPEC-006). 점이 초마다라 두 초의 여유
+    // 1:00 에 뛰어 2:45 무렵에 따라잡는다(노드가 뜨기를 기다린다, SPEC-008 "예시"). 점이 초마다라 두 초의 여유
     expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
-    expect(Math.abs(before[0].to - 180)).toBeLessThanOrEqual(2)
+    expect(Math.abs(before[0].to - 165)).toBeLessThanOrEqual(2)
 
     const interval = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '확인 주기' })
     await expect(interval).toHaveValue('15')
@@ -58,11 +58,12 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
     await expect(page.getByRole('button', { name: '멈춤' })).toBeVisible()
     await finished(page)
 
-    // 노드가 뜨는 시간은 그대로라, 노드를 부르는 다섯째 파드가 일찍 만들어진 20초(1:30 → 1:10)만큼 짧아진다
+    // 노드가 뜨는 시간은 그대로라, 노드를 부르는 첫 확인이 이른 10초(1:15 → 1:05)만큼 짧아져 2:35 에 따라잡는다
     const after = await behindSpans(page)
     expect(after).toHaveLength(1)
     expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
-    expect(after[0].to - after[0].from).toBeLessThan(before[0].to - before[0].from - 10)
+    expect(Math.abs(after[0].to - 155)).toBeLessThanOrEqual(2)
+    expect(after[0].to).toBeLessThan(before[0].to - 5)
   })
 })
 
@@ -76,13 +77,13 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     await page.getByRole('radio', { name: '16배' }).check()
     await finished(page)
 
-    // 1:00 ~ 3:00 의 120초(스펙 "예시 자동 확장하는 API"). 점이 초마다라 두 초의 여유
+    // 1:00 ~ 2:45 의 105초(SPEC-008 "예시"). 점이 초마다라 두 초의 여유
     const before = await behindSpans(page)
     expect(before).toHaveLength(1)
     expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
-    expect(Math.abs(before[0].to - 180)).toBeLessThanOrEqual(2)
+    expect(Math.abs(before[0].to - 165)).toBeLessThanOrEqual(2)
     const cluster = page.getByRole('img', { name: /^API 서버 클러스터\. / })
-    await expect(cluster).toHaveAccessibleName(/^API 서버 클러스터\. 노드 4\. /)
+    await expect(cluster).toHaveAccessibleName(/^API 서버 클러스터\. 노드 3\. /)
 
     const startup = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드가 뜨는 시간' })
     await expect(startup).toHaveValue('60')
@@ -92,10 +93,10 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     await expect(page.getByRole('button', { name: '멈춤' })).toBeVisible()
     await finished(page)
 
-    // 노드를 30초 덜 기다려 2:30 에 따라잡는다(90초)
+    // 노드를 30초 덜 기다려 2:15 에 따라잡는다(75초)
     const after = await behindSpans(page)
     expect(after).toHaveLength(1)
     expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
-    expect(Math.abs(after[0].to - 150)).toBeLessThanOrEqual(2)
+    expect(Math.abs(after[0].to - 135)).toBeLessThanOrEqual(2)
   })
 })

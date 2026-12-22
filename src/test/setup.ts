@@ -1,6 +1,7 @@
 // jest-dom 매처(toBeInTheDocument 등)를 Vitest expect 에 등록한다
 import '@testing-library/jest-dom/vitest'
 import './reactFlow'
+import './dialog'
 import { readFileSync } from 'node:fs'
 import { afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'

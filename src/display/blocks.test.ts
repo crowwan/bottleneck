@@ -259,8 +259,8 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () => {
-  // 1초마다 확인하고 파드가 2초 만에 뜬다. 노드 하나에 파드 넷
-  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 2 }
+  // 1초마다 확인해 하나씩 만들고 파드가 2초 만에 뜬다. 노드 하나에 파드 넷
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, step: 'one', startupTime: 2 }
   const NODES = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 
   // 파드 하나가 초당 100 을 처리하는 EKS

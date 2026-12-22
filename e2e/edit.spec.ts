@@ -56,6 +56,17 @@ function centerOf(box: Box): Point {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
+// 두 블록의 왼쪽 위 사이의 거리. 두 자리를 한 번에(같은 프레임에서) 읽는다: 따로 읽으면 그 사이에 캔버스가 움직일 때 거리가 달라진다.
+// 화면 밖의 블록을 누르면 브라우저가 캔버스를 스크롤하고 React Flow 가 다음 프레임에 되돌려 놓아 실제로 그렇게 어긋났다(#194)
+async function distanceOf(page: Page, from: string, to: string): Promise<Point> {
+  const target = await blockNamed(page, to).elementHandle()
+  return blockNamed(page, from).evaluate((element, other) => {
+    if (other === null) throw new Error('화면에 그려지지 않았다')
+    const [a, b] = [element.getBoundingClientRect(), other.getBoundingClientRect()]
+    return { x: Math.round(b.x - a.x), y: Math.round(b.y - a.y) }
+  }, target)
+}
+
 // 연결 선의 그어진 선(경로)의 상자. 선은 그림이라 역할이 없어 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
 async function lineBoxOf(page: Page, name: string): Promise<Box> {
   return boxOf(connectionNamed(page, name).getByTestId('connection'))
@@ -150,19 +161,15 @@ test.describe('SPEC-003 놓고 잇기 — 화면 틀(좁은 화면, 폭 759)', (
   test('AC-3 요소를 끌어도 자리가 바뀌지 않는다(요소끼리의 거리가 그대로다), 누르거나 Esc 로도 고른 상태가 되지 않는다', async ({
     page,
   }) => {
-    const distance = async () => {
-      const [api, db] = await Promise.all([boxOf(blockNamed(page, 'API 서버')), boxOf(blockNamed(page, 'DB'))])
-      return { x: db.x - api.x, y: db.y - api.y }
-    }
-    const before = await distance()
+    const before = await distanceOf(page, 'API 서버', 'DB')
 
     await drag(page, centerOf(await boxOf(blockNamed(page, 'API 서버'))), { x: 80, y: 140 })
-    expect(await distance()).toEqual(before)
+    expect(await distanceOf(page, 'API 서버', 'DB')).toEqual(before)
 
     await blockNamed(page, 'DB').click()
     await page.keyboard.press('ArrowRight')
     await expect(selectedOf(page)).toHaveCount(0)
-    expect(await distance()).toEqual(before)
+    expect(await distanceOf(page, 'API 서버', 'DB')).toEqual(before)
   })
 })
 

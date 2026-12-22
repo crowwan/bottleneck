@@ -2,6 +2,9 @@
 // 릴리스할 때 맨 위에 그 버전의 글 묶음을 더한다. CHANGELOG 를 옮기지 않고 무엇을 할 수 있게 됐는지로 새로 쓴다.
 // 영어로 옮길 때 이 파일만 옮기면 되게 글은 여기에만 둔다
 
+/** 창의 제목이자 버전 단추 이름의 앞말 */
+export const WHATS_NEW = '새로운 기능'
+
 export type ReleaseNote = {
   /** 앞 두 자리("0.2") */
   version: string

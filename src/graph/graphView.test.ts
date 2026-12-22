@@ -208,12 +208,12 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소', () => {
     expect(data.picked).toMatchObject({ behind: [{ from: 2, to: 4 }, { from: 6, to: 7 }] })
   })
 
-  it('AC-20 "자동 확장하는 API"의 API 서버는 1:00 에 뛰어 3:00 에 따라잡을 때까지 못 따라간다', () => {
+  it('AC-20 "자동 확장하는 API"의 API 서버는 1:00 에 뛰어 2:45 에 따라잡을 때까지 못 따라간다', () => {
     const { architecture } = exampleById('autoscaleApi')
     const { history, pass } = setup(architecture)
     pass(300)
 
-    expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'api')).picked).toMatchObject({ behind: [{ from: 60, to: 180 }] })
+    expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'api')).picked).toMatchObject({ behind: [{ from: 60, to: 165 }] })
     expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'db')).picked).toMatchObject({ behind: [] })
   })
 
@@ -263,8 +263,8 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소의 이름표', () =
   })
 
   it('AC-19 뜨는 중인 것이 있으면 파드가 "N+M" 이다', () => {
-    // 1:00 에 뛰고 15초 뒤 첫 확인에서 하나가 뜨기 시작한다
-    expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1'])
+    // 1:00 에 뛰고 15초 뒤 첫 확인에서 넷을 만들어, 빈자리에 놓인 하나가 뜨기 시작한다
+    expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1', '자리 없음 3'])
   })
 
   it('AC-21 큐면 "쌓임 N" 이다', () => {
@@ -296,7 +296,7 @@ describe('SPEC-005 그래프가 그릴 값 — 포인터 값', () => {
     pass(120)
 
     expect(pointed(history, 30.4)).toEqual({ at: 30, rate: ['초당 150', '처리 한도 300 · 파드 3'], response: '응답 80ms', down: false })
-    expect(pointed(history, 80)).toMatchObject({ at: 80, rate: ['초당 600', '처리 한도 300 · 파드 3+1'], response: '응답 3.0초 · 오류 50%', down: true })
+    expect(pointed(history, 80)).toMatchObject({ at: 80, rate: ['초당 600', '처리 한도 300 · 파드 3+1', '자리 없음 3'], response: '응답 3.0초 · 오류 50%', down: true })
     expect(pointed(history, 80, null).rate).toEqual(['초당 600'])
   })
 
@@ -364,9 +364,9 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     const { architecture } = exampleById('autoscaleApi')
     const { read, pass } = reading(architecture)
     const api = pickedElementOf(architecture, 'api')
-    pass(150)
+    pass(140)
     const before = read(architecture, api)
-    expect(before.nodeUps).toEqual([{ at: 150, label: '노드 2', side: 'left' }])
+    expect(before.nodeUps).toEqual([{ at: 135, label: '노드 2', side: 'left' }])
     pass(0.4)
     expect(read(architecture, api)).toBe(before)
 
@@ -442,14 +442,14 @@ describe('SPEC-006 그래프가 그릴 값 — 파드·자리 없음 이름표',
     const pointed = (at: number) => pointerMarkerOf(architecture, history, axis, at / 300, api).rate
 
     pass(76)
-    expect(now()).toEqual(['초당 600', '처리 한도 300 · 파드 3+1'])
-    pass(60) // 2:16
-    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 4'])
-    pass(16) // 2:32
-    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4+4', '자리 없음 1'])
+    expect(now()).toEqual(['초당 600', '처리 한도 300 · 파드 3+1', '자리 없음 3'])
+    pass(44) // 2:00
+    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 5'])
+    pass(32) // 2:32
+    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4+5'])
 
-    expect(pointed(76)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1'])
-    expect(pointed(136)).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 4'])
+    expect(pointed(72)).toEqual(['초당 600', '처리 한도 300 · 파드 3'])
+    expect(pointed(120)).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 5'])
   })
 
   it('AC-28 Lambda 는 지금처럼 "개수 N" 이다', () => {
