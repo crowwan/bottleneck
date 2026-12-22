@@ -43,6 +43,10 @@ describe('디자인 카탈로그', () => {
       '쉬는 중',
       '앞 시험의 선',
       '못 따라간 동안의 길이',
+      '종류 단추의 숫자와 ? 단추',
+      '여럿을 고른 패널',
+      '단축키 목록',
+      '고르는 네모',
     ])
   })
 
@@ -425,5 +429,43 @@ describe('디자인 카탈로그', () => {
       '못 따라간 동안 1:45 · 앞 시험 3:00',
       '못 따라간 동안 1:45 · 앞 시험 3:00',
     ])
+  })
+
+  it('SPEC-009 놓기 줄을 숫자 1~7 과 맨 아래 ? 단추가 있는 모양으로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '종류 단추의 숫자와 ? 단추' }))
+
+    expect(section.getAllByText(/^\d$/).map((digit) => digit.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+    expect(section.getByRole('button', { name: '단축키' })).toBeInTheDocument()
+  })
+
+  it('SPEC-009 여럿을 고른 패널을 두 종류와 일곱 종류로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '여럿을 고른 패널' }))
+
+    expect(section.getAllByRole('heading', { level: 2, name: /^요소 \d+개$/ }).map((title) => title.textContent)).toEqual(['요소 3개', '요소 12개'])
+    expect(section.getByText('컴퓨트 2 · 큐 1')).toBeInTheDocument()
+    expect(section.getAllByRole('button', { name: '복제' })).toHaveLength(2)
+  })
+
+  it('SPEC-009 단축키 목록을 맥 · 그 밖 · 보기 묶음만 있는 좁은 화면으로 보인다', () => {
+    render(<Catalog />)
+    const dialogs = within(screen.getByRole('region', { name: '단축키 목록' })).getAllByRole('dialog', { name: '단축키' })
+
+    expect(dialogs.map((dialog) => within(dialog).getAllByRole('heading', { level: 3 }).map((title) => title.textContent))).toEqual([
+      ['고치기', '보기'],
+      ['고치기', '보기'],
+      ['보기'],
+    ])
+    expect(dialogs.map((dialog) => within(dialog).queryByText(/^복제/)?.closest('li')?.textContent)).toEqual(['복제 ⌘ D', '복제 Ctrl D', undefined])
+  })
+
+  it('SPEC-009 고르는 네모를 고른 블록과 고르지 않은 블록 위에 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '고르는 네모' })
+
+    expect(within(section).getAllByRole('group').map((block) => block.getAttribute('aria-label')?.endsWith('고름'))).toEqual([true, true, false])
+    // 네모는 글자·역할이 없는 그림이라 React Flow 의 클래스로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+    expect(section.querySelectorAll('.react-flow__selection')).toHaveLength(1)
   })
 })

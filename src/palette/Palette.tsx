@@ -14,27 +14,33 @@ type PaletteProps = {
   canRedo: boolean
   onUndo(): void
   onRedo(): void
+  // 종류 단추에 숫자 키 1~7 을 보인다(SPEC-009). 차례는 줄 그대로다
+  showDigits?: boolean
+  // 맨 아래 ? 단추를 누름(단축키 목록). 없으면 단추가 없다
+  onShowShortcuts?(): void
 }
 
-// 놓기 줄(SPEC-003 "화면 틀"): 왼쪽 --rail-w 폭. 종류 일곱 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기.
+// 놓기 줄(SPEC-003 "화면 틀"): 왼쪽 --rail-w 폭. 종류 일곱 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기와 ?(단축키, SPEC-009).
 // 길이가 화면보다 길면 줄만 세로로 스크롤한다
-export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUndo, onRedo }: PaletteProps) {
+export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUndo, onRedo, showDigits = false, onShowShortcuts }: PaletteProps) {
   return (
     <div className="palette">
       <div className="palette-kinds" role="group" aria-label="요소 놓기">
-        {KINDS.map((kind) => (
+        {KINDS.map((kind, index) => (
           <KindButton
             key={kind}
             kind={kind}
             dragging={dragging === kind}
+            digit={showDigits ? index + 1 : undefined}
             onClick={() => onPick(kind)}
             onPointerDown={onDragStart && ((event) => onDragStart(kind, event))}
           />
         ))}
       </div>
-      <div className="palette-history">
-        <HistoryButton label="되돌리기" path={UNDO} disabled={!canUndo} onClick={onUndo} />
-        <HistoryButton label="다시 하기" path={REDO} disabled={!canRedo} onClick={onRedo} />
+      <div className="palette-tools">
+        <ToolButton label="되돌리기" path={UNDO} disabled={!canUndo} onClick={onUndo} />
+        <ToolButton label="다시 하기" path={REDO} disabled={!canRedo} onClick={onRedo} />
+        {onShowShortcuts && <ToolButton label="단축키" path={HELP} onClick={onShowShortcuts} />}
       </div>
     </div>
   )
@@ -43,11 +49,13 @@ export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUnd
 // 되돌리기·다시 하기 그림(좌표 24×24): 꺾여 돌아가는 화살표. 다시 하기는 좌우를 뒤집은 것
 const UNDO = 'M8 4L3 9l5 5M3 9h11a5.5 5.5 0 0 1 0 11h-4'
 const REDO = 'M16 4l5 5-5 5M21 9H10a5.5 5.5 0 0 0 0 11h4'
+// 물음표(같은 좌표). 아래 점은 길이가 거의 없는 선이라 둥근 끝이 점으로 보인다
+const HELP = 'M8 8.5a4 4 0 1 1 6 3.5c-1.3.8-2 1.6-2 3M12 19.5v.01'
 
 // 그림만 있는 단추. 이름은 aria-label, 포인터를 올리면 같은 글자가 뜬다(title)
-function HistoryButton({ label, path, disabled, onClick }: { label: string; path: string; disabled: boolean; onClick(): void }) {
+function ToolButton({ label, path, disabled, onClick }: { label: string; path: string; disabled?: boolean; onClick(): void }) {
   return (
-    <button type="button" className="history-button" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className="tool-button" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d={path} />
       </svg>

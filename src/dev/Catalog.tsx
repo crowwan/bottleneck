@@ -37,6 +37,7 @@ import { baselineAt } from '../test/architectures'
 import '../App.css'
 import { ClusterSections } from './ClusterSections'
 import { LoadSections } from './LoadSections'
+import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
 import { ScaleSections } from './ScaleSections'
 import { Section } from './Section'
@@ -387,6 +388,7 @@ export function Catalog() {
       <ClusterSections />
       <ReleaseSections />
       <ScaleSections />
+      <QuickSections />
     </main>
   )
 }

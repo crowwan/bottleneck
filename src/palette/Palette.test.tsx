@@ -69,6 +69,33 @@ describe('SPEC-003 놓기 줄', () => {
   })
 })
 
+describe('SPEC-009 놓기 줄의 숫자와 ? 단추', () => {
+  it('AC-6 숫자를 켜면 종류 단추에 1~7 이 차례로 보이고, 숫자는 장식이라 단추의 이름은 그대로다', () => {
+    renderPalette({ showDigits: true })
+    const buttons = within(screen.getByRole('group', { name: '요소 놓기' })).getAllByRole('button')
+
+    expect(buttons.map((button) => within(button).getByText(/^\d$/).textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+    buttons.forEach((button, index) => expect(button).toHaveAccessibleName(KIND_NAMES[index]))
+  })
+
+  it('숫자를 켜지 않으면 숫자가 없고, ? 처리기를 주지 않으면 ? 단추가 없다', () => {
+    renderPalette()
+
+    expect(screen.queryByText(/^\d$/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '단축키' })).not.toBeInTheDocument()
+  })
+
+  it('AC-28 줄의 맨 끝에 이름이 "단축키"인 ? 단추가 있고, 누르면 처리기를 부른다', () => {
+    const onShowShortcuts = vi.fn()
+    renderPalette({ onShowShortcuts })
+    const help = screen.getByRole('button', { name: '단축키' })
+
+    expect(screen.getAllByRole('button').at(-1)).toBe(help)
+    fireEvent.click(help)
+    expect(onShowShortcuts).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('SPEC-003 종류 판(＋)', () => {
   it('AC-13 받은 종류만 그림과 이름으로 보이고, 누르면 그 종류를 알린다', () => {
     const onPick = vi.fn()
