@@ -19,8 +19,15 @@ export type SummarySource = Pick<SimResult, 'sources' | 'firstDown'> & {
 // 보낼 요청이 없어(이어진 발생원이 없거나 보내는 양이 모두 0) 평균을 낼 수 없을 때
 const NO_VALUE = '—'
 
-export function summaryOf(architecture: Architecture, result: SummarySource): Summary {
-  let weight = 0
+// 이어진 발생원들이 겪는 값(숫자). 위 줄의 글자와 그래프의 기록(src/graph/history.ts)이 같이 쓴다
+export type ConnectedLoad = {
+  readonly traffic: number // 보내는 양의 합(초당)
+  readonly responseTime: number | null // 초. 보내는 요청이 없으면 null
+  readonly errorRate: number | null // 0~1. 보내는 요청이 없으면 null
+}
+
+export function connectedLoadOf(architecture: Architecture, result: SummarySource): ConnectedLoad {
+  let traffic = 0
   let responseTime = 0
   let errorRate = 0
   const connected = new Set(architecture.connections.map((connection) => connection.from))
@@ -28,13 +35,21 @@ export function summaryOf(architecture: Architecture, result: SummarySource): Su
     const sent = result.sources.get(element.id)
     if (element.kind !== 'source' || !sent || !connected.has(element.id)) continue
     const amount = result.elements.get(element.id)?.outgoing ?? 0
-    weight += amount
+    traffic += amount
     responseTime += amount * sent.responseTime
     errorRate += amount * sent.errorRate
   }
-  const firstDown = result.firstDown === null ? null : nameOf(architecture, result.firstDown)
-  if (weight === 0) return { responseTime: NO_VALUE, errorRate: NO_VALUE, firstDown }
-  return { responseTime: formatDuration(responseTime / weight), errorRate: formatErrorRate(errorRate / weight), firstDown }
+  if (traffic === 0) return { traffic, responseTime: null, errorRate: null }
+  return { traffic, responseTime: responseTime / traffic, errorRate: errorRate / traffic }
+}
+
+export function summaryOf(architecture: Architecture, result: SummarySource): Summary {
+  const { responseTime, errorRate } = connectedLoadOf(architecture, result)
+  return {
+    responseTime: responseTime === null ? NO_VALUE : formatDuration(responseTime),
+    errorRate: errorRate === null ? NO_VALUE : formatErrorRate(errorRate),
+    firstDown: result.firstDown === null ? null : nameOf(architecture, result.firstDown),
+  }
 }
 
 function nameOf(architecture: Architecture, elementId: string): string {
