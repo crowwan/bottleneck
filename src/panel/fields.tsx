@@ -93,31 +93,44 @@ export function SliderField({ label, unit, slider, ...field }: SliderFieldProps)
   )
 }
 
-type SelectFieldProps = {
-  label: string
+type SelectOptions = {
   value: string
   options: ReadonlyArray<{ value: string; label: string }>
   onChange(value: string): void
 }
 
-// 고르는 칸(제품): 표준 select. 화살표 모양만 직접 그린다
-export function SelectField({ label, value, options, onChange }: SelectFieldProps) {
+// 고르는 칸(제품): 레이블 왼쪽, 칸 오른쪽
+export function SelectField({ label, ...select }: SelectOptions & { label: string }) {
   const id = useId()
   return (
     <div className="panel-row">
       <label htmlFor={id} className="panel-label">
         {label}
       </label>
-      <span className="panel-select">
-        <select id={id} className="panel-input" value={value} onChange={(event) => onChange(event.target.value)}>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </span>
+      <Select id={id} {...select} />
     </div>
+  )
+}
+
+export type SelectBoxProps = SelectOptions & { name: string }
+
+// 레이블이 보이지 않는 고르는 칸(조작 줄의 모양·시험 길이). 이름은 보조 기술에만 있다
+export function SelectBox({ name, ...select }: SelectBoxProps) {
+  return <Select ariaLabel={name} {...select} />
+}
+
+// 표준 select. 화살표 모양만 직접 그린다
+function Select({ id, ariaLabel, value, options, onChange }: SelectOptions & { id?: string; ariaLabel?: string }) {
+  return (
+    <span className="panel-select">
+      <select id={id} aria-label={ariaLabel} className="panel-input" value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </span>
   )
 }
 

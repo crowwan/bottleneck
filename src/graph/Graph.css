@@ -1,0 +1,244 @@
+/* 그래프 띠와 그래프(SPEC-005). 선·글자는 먹과 회색, 빨강은 못 따라간 동안의 면과 무너진 동안의 응답 시간뿐이다 */
+
+/* 띠: 캔버스 줄과 조작 줄 사이, 화면 폭 전체의 흰 면.
+ * 옆으로만 자른다: 지금 선의 층은 그래프 폭 그대로 옮겨 가 오른쪽으로 넘친다(보이는 것은 왼쪽 끝의 선과 이름표뿐) */
+.graph-strip {
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-stack-tight) var(--space-gutter);
+  border-top: var(--border-w-thin) solid var(--color-line);
+  background: var(--color-block);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+
+/* 머리 줄: 접는 단추와 범례. 좁으면 범례가 감긴다 */
+.graph-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-stack-tight) var(--space-gutter);
+}
+
+/* 접는 단추: 이름 단추와 같은 방식으로 보이는 높이는 작게, 누르는 곳은 위아래로 --touch-min */
+.graph-toggle {
+  position: relative;
+  z-index: 1;
+  min-width: var(--touch-min);
+  padding: var(--space-stack-tight) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-weight: var(--weight-bold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.graph-toggle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+.graph-chevron {
+  display: inline-block;
+  color: var(--color-ink-sub);
+}
+
+.graph-toggle:hover .graph-chevron {
+  color: var(--color-ink);
+}
+
+/* 접히면 오른쪽을 가리킨다 */
+.graph-toggle[aria-expanded='false'] .graph-chevron {
+  transform: rotate(-90deg);
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-stack-tight) var(--space-gutter);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-sub);
+}
+
+.graph-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  white-space: nowrap;
+}
+
+/* 범례의 견본: 그래프의 선과 같은 규칙(data-line)으로 그린다 */
+.graph-key {
+  flex: none;
+  width: var(--graph-key-w);
+  height: var(--space-gutter);
+}
+
+/* 그래프: 높이는 토큰, 폭은 받은 만큼 */
+.graph {
+  position: relative;
+  height: var(--graph-h);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 네 줄: 시각 이름표 / 위 칸 / 아래 칸 / 눈금 글자. 선의 층과 이름표의 층이 같은 줄을 써서 높이가 맞는다 */
+.graph-rows {
+  --graph-text-h: calc(var(--text-sm) * var(--leading-tight));
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: var(--graph-text-h) minmax(0, 3fr) minmax(0, 2fr) var(--graph-text-h);
+  row-gap: var(--space-stack-tight);
+}
+
+.graph-lane {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-bottom: var(--border-w-thin) solid var(--color-line);
+}
+
+.graph-lane[data-lane='rate'] {
+  grid-row: 2;
+}
+
+.graph-lane[data-lane='response'] {
+  grid-row: 3;
+}
+
+/* 눈금: 두 칸을 지나는 세로 선과 그 아래 시각 */
+.graph-tick {
+  position: absolute;
+  top: calc(var(--text-sm) * var(--leading-tight));
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 0;
+  color: var(--color-ink-sub);
+}
+
+/* 양 끝의 글자는 띠 밖으로 잘리지 않게 안쪽으로 */
+.graph-tick[data-align='start'] {
+  align-items: flex-start;
+}
+
+.graph-tick[data-align='end'] {
+  align-items: flex-end;
+}
+
+.graph-tick::before {
+  content: '';
+  flex: 1;
+  border-left: var(--border-w-thin) solid var(--color-line);
+}
+
+/* 선: 칸 좌표가 늘어나도 굵기와 점선 간격은 화면 단위 그대로 */
+[data-line] {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: var(--graph-line-w);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-line='upcoming'] {
+  stroke: var(--color-edge);
+  stroke-dasharray: var(--graph-dash);
+}
+
+[data-line='limit'] {
+  stroke: var(--color-edge);
+}
+
+[data-line='incoming'],
+[data-line='waiting'] {
+  stroke-width: var(--graph-line-w-strong);
+}
+
+/* 못 따라간 동안: 옅은 면 + 3:1 이 넘는 빨간 테두리 */
+[data-line='behind'] {
+  fill: var(--color-behind);
+  stroke: var(--color-down);
+}
+
+[data-line='response-down'] {
+  stroke: var(--color-down);
+  stroke-width: var(--graph-line-w-strong);
+}
+
+/* 지금 선·포인터 선과 이름표: 그래프 폭의 층을 옮긴다. 포인터를 가로막지 않는다 */
+.graph-marker {
+  pointer-events: none;
+}
+
+.graph-marker::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--graph-text-h) + var(--space-stack-tight));
+  left: 0;
+  border-left: var(--graph-line-w) solid var(--color-ink);
+}
+
+.graph-marker[data-marker='pointer']::before {
+  border-left-color: var(--color-edge);
+}
+
+/* 이름표: 선 바로 옆. 흰 바탕을 깔아 뒤의 선과 섞이지 않는다 */
+.graph-label {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  justify-self: start;
+  margin-left: var(--graph-line-w);
+  padding: 0 var(--space-stack-tight);
+  background: var(--color-block);
+  color: var(--color-ink-sub);
+  white-space: nowrap;
+}
+
+.graph-label b,
+b.graph-label {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+b.graph-label[data-down='true'] {
+  color: var(--color-down-ink);
+}
+
+/* 포인터 값이 떠 있는 동안 지금 선만 남기고 그 이름표는 숨긴다(두 이름표가 겹쳐 읽히지 않게) */
+.graph:has([data-marker='pointer']) [data-marker='now'] .graph-label {
+  visibility: hidden;
+}
+
+/* 오른쪽 끝에 가까우면 선의 왼쪽으로 */
+.graph-marker[data-side='left'] .graph-label {
+  margin-left: 0;
+  transform: translateX(-100%);
+}
+
+/* 모양 고르는 칸: 작은 그림 + 고르는 칸 */
+.shape-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+}
+
+.shape-glyph {
+  flex: none;
+  width: var(--shape-glyph-w);
+  height: calc(var(--shape-glyph-w) / 2);
+}

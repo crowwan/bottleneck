@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from './fields'
+import { NumberField, PanelNote, SelectBox, SelectField, ShareNote, SliderField, SwitchField } from './fields'
 
 const noop = () => undefined
 
@@ -102,6 +102,19 @@ describe('SPEC-003 설정 패널의 고르는 칸', () => {
     expect(select).toHaveValue('eks')
     fireEvent.change(select, { target: { value: 'lambda' } })
     expect(onChange).toHaveBeenCalledWith('lambda')
+  })
+})
+
+describe('SPEC-005 레이블이 보이지 않는 고르는 칸', () => {
+  it('AC-8 받은 이름으로 찾히고 보이는 글자는 고를 것뿐이다. 고르면 고른 값을 알린다', () => {
+    const onChange = vi.fn()
+    render(<SelectBox name="시험 길이" value="300" options={[{ value: '300', label: '5분' }, { value: '600', label: '10분' }]} onChange={onChange} />)
+    const select = screen.getByRole('combobox', { name: '시험 길이' })
+
+    expect(select).toHaveValue('300')
+    expect(screen.queryByText('시험 길이')).not.toBeInTheDocument()
+    fireEvent.change(select, { target: { value: '600' } })
+    expect(onChange).toHaveBeenCalledWith('600')
   })
 })
 

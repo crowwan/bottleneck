@@ -135,9 +135,14 @@
   width: 100%;
 }
 
-/* 고르는 칸: 표준 select 에 화살표만 그린다 */
+/* 고르는 칸: 표준 select 에 화살표만 그린다. 패널의 줄에서는 남는 폭을 채우고, 조작 줄에서는 글자만큼이다 */
 .panel-select {
   position: relative;
+  display: inline-block;
+  font-size: var(--text-sm);
+}
+
+.panel-row > .panel-select {
   flex: 1 1 auto;
   min-width: 0;
 }
