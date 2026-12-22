@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { checkScreenText, rangeText, rejectText, screenText } from './units'
+import { checkScreenText, rangeText, rejectText, screenText, summaryNumber } from './units'
 
 describe('SPEC-003 설정 패널의 화면 단위', () => {
   it('AC-15 자기 일 시간은 ms, 적중률·기준 사용률은 % 로 보인다(아키텍처 값은 초, 0~1)', () => {
@@ -35,6 +35,17 @@ describe('SPEC-003 설정 패널의 화면 단위', () => {
     expect(rejectText('minAboveMax', 'autoscale.max', null)).toBe('파드 최소는 파드 최대보다 클 수 없습니다')
     expect(rejectText('nodeMinAboveMax', 'nodes.max', null)).toBe('노드 최소는 노드 최대보다 클 수 없습니다')
     expect(rejectText('outOfRange', 'nodes.podsPerNode', null)).toBe('1~32 사이의 정수만 받습니다')
+  })
+
+  it('SPEC-008 AC-9 사용률 기준에 맞지 않는 파드 최소 0 은 방식과 함께 알린다', () => {
+    expect(rejectText('podMinZero', 'autoscale.min', null)).toBe('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+  })
+
+  it('SPEC-008 AC-14 요약 속의 값은 화면 단위의 수(큰 수는 쉼표)에 단위를 붙인다', () => {
+    expect(summaryNumber(0.7, '%')).toBe('70%')
+    expect(summaryNumber(3600, '초')).toBe('3,600초')
+    expect(summaryNumber(2.5, '초')).toBe('2.5초')
+    expect(summaryNumber(10_000, '건')).toBe('10,000건')
   })
 
   it('받는 범위 문장: 끝이 있으면 "~ 사이", 정수만이면 "정수만", 큰 수는 쉼표', () => {

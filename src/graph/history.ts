@@ -33,6 +33,9 @@ export type NodeUp = {
   readonly number: number
 }
 
+// 이보다 짧게 돌고 처음부터 다시 시작한 것은 앞 시험으로 남기지 않는다(초, SPEC-008). 잘못 누른 것이 견줄 시험을 밀어내지 않게
+const MIN_PREVIOUS_SECONDS = 10
+
 export type GraphHistory = {
   // 기록이 바뀔 때만 알린다: 점이 들어올 때, 비울 때, 지운 요소의 점을 버릴 때. 프레임마다 알리지 않는다
   subscribe(listener: () => void): () => void
@@ -44,6 +47,9 @@ export type GraphHistory = {
   readElement(elementId: string, from: number, to: number): readonly ElementPoint[]
   // 요소 하나의 노드가 뜬 시각, 시각 순서(같으면 번호 순서). 없으면 빈 목록
   readNodeUps(elementId: string, from: number, to: number): readonly NodeUp[]
+  // 앞 시험(SPEC-008: 처음부터 다시 시작하기 바로 전의 기록)에서 요소 하나의 점 모두, 시각 순서.
+  // 앞 시험이 없거나 그 요소가 없었으면 빈 목록. 앞 시험이 끝난 뒤 지웠다 되살린 요소의 것은 남아 있다
+  readPrevious(elementId: string): readonly ElementPoint[]
   // 고친 아키텍처를 바로 알린다. 고리는 걸음이 있어야 알리므로, 멈춘 동안(또는 프레임 사이에) 지웠다 되돌린 것은 이 길로만 안다
   setArchitecture(architecture: Architecture): void
 }
@@ -62,7 +68,8 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
   let architecture = loop.getArchitecture()
   let last = loop.getResult().time // 앞 알림의 시각
   let points: HistoryPoint[] = []
-  const elements = new Map<string, ElementRecord>()
+  let elements = new Map<string, ElementRecord>()
+  let previousElements: ReadonlyMap<string, ElementRecord> = new Map() // 앞 시험. 하나만 둔다
   let revision = 0
   const listeners = new Set<() => void>()
 
@@ -81,11 +88,12 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     return removed.length > 0
   }
 
-  // 비울 것이 있었으면 true
-  function clear(): boolean {
+  // 처음부터 다시 시작했다: 지난 시간(elapsed)이 넉넉하면 지금 기록을 앞 시험으로 옮기고 비운다. 비울 것이 있었으면 true
+  function clear(elapsed: number): boolean {
     if (points.length === 0) return false
+    if (elapsed >= MIN_PREVIOUS_SECONDS) previousElements = elements
     points = []
-    elements.clear()
+    elements = new Map()
     return true
   }
 
@@ -110,7 +118,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     const previous = last
     last = result.time
     let changed = adopt(loop.getArchitecture())
-    if (result.time < previous) changed = clear() || changed // 처음부터
+    if (result.time < previous) changed = clear(previous) || changed // 처음부터
     const second = Math.floor(result.time)
     if (second > Math.floor(previous)) {
       record(second, result)
@@ -128,6 +136,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     readPoints: (from, to) => between(points, from, to),
     readElement: (elementId, from, to) => between((elements.get(elementId) ?? NO_RECORD).points, from, to),
     readNodeUps: (elementId, from, to) => between((elements.get(elementId) ?? NO_RECORD).nodeUps, from, to),
+    readPrevious: (elementId) => (previousElements.get(elementId) ?? NO_RECORD).points,
     setArchitecture(next) {
       if (adopt(next)) publish()
     },

@@ -43,25 +43,11 @@
   gap: var(--space-stack);
 }
 
-/* 줄의 묶음: 위에 구분선과 작은 제목. 줄 사이는 묶음 밖과 같다 */
-.panel-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack);
-  padding-top: var(--space-gutter);
-  border-top: var(--border-w-thin) solid var(--color-line);
-}
-
-.panel-group-title {
-  margin: 0;
-  font-weight: var(--weight-bold);
-}
-
-/* 접는 묶음(SPEC-008): 머리 단추가 줄 하나의 높이(구분선까지)다. 접히면 제목 아래 요약 한 줄, 펼치면 제목만 */
+/* 접는 묶음(SPEC-008): 머리 단추가 줄 하나의 높이(구분선까지)다. 접히면 제목 아래 요약 한 줄, 펼치면 제목만.
+   머리 안에 제목 아래 빈 곳이 이미 있어 첫 줄과의 사이에 틈을 더하지 않는다 */
 .panel-fold {
   display: flex;
   flex-direction: column;
-  gap: var(--space-stack);
 }
 
 .panel-fold-head {
@@ -77,6 +63,10 @@
   line-height: var(--leading-tight);
   text-align: left;
   cursor: pointer;
+}
+
+.panel-fold-title {
+  font-weight: var(--weight-bold);
 }
 
 .panel-fold-chevron {
@@ -109,6 +99,13 @@
   justify-content: space-between;
   gap: var(--space-stack);
   min-height: var(--control-h);
+}
+
+/* 가장 긴 고를 것("큐에 쌓인 것 기준 (KEDA)")이 레이블 옆에 들지 않으면 칸이 다음 줄에서 줄 폭을 다 쓴다. 글자를 자르지 않는다.
+   칸의 폭은 고른 것이 아니라 가장 긴 것이 정해, 다른 것을 골라도 줄이 튀지 않는다 */
+.panel-row:has(> .panel-select) {
+  flex-wrap: wrap;
+  row-gap: var(--space-stack-tight);
 }
 
 /* 긴 레이블("하나당 동시 처리 수")이 감길 때 한 글자만 다음 줄에 남지 않게 줄 길이를 맞춘다 */
