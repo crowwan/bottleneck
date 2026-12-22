@@ -7,7 +7,7 @@ import { useState } from 'react'
 // 칸 하나가 받는 값과 처리기(설정 패널의 칸 부품 src/panel/fields 와 트래픽 숫자 칸이 쓴다)
 export type FieldText = {
   text: string // 칸에 보이는 글자
-  alert?: string | null // 칸 아래 알림 한 줄(받는 범위, "최소는 최대보다 클 수 없습니다")
+  alert?: string | null // 칸 아래 알림 한 줄(받는 범위, "노드 최소는 노드 최대보다 클 수 없습니다")
   onTextChange(text: string): void
   onCommit(): void // Enter 를 누를 때. onLeave 가 없으면 칸을 떠날 때도
   onLeave?(): void // 칸을 떠날 때(받지 않는 값이면 앞 값으로 돌아가는 쪽)

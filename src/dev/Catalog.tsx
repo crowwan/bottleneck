@@ -670,11 +670,11 @@ function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: strin
         <SwitchField label="자동 확장" checked={autoscale} onChange={setAutoscale} />
         {autoscale && (
           <>
-            <NumberField label="최소" {...fixedText('4')} />
-            <NumberField label="최대" {...fixedText('40')} />
+            <NumberField label="파드 최소" {...fixedText('4')} />
+            <NumberField label="파드 최대" {...fixedText('40')} />
             <NumberField label="기준 사용률" unit="%" {...fixedText('70')} />
             <NumberField label="확인 주기" unit="초" {...fixedText('15')} />
-            <NumberField label="뜨는 시간" unit="초" {...fixedText('30')} />
+            <NumberField label="파드가 뜨는 시간" unit="초" {...fixedText('30')} />
           </>
         )}
         <FieldGroup title="노드">

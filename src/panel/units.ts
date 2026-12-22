@@ -1,7 +1,8 @@
 // 설정 패널의 화면 단위 (SPEC-003 "설정 패널: 요소"). 화면 값 ↔ 아키텍처 값을 바꾸는 곳은 여기 하나다.
 // 아키텍처는 시간이 초, 적중률·기준 사용률이 0~1 이다(SPEC-001). 화면은 자기 일 시간을 ms, 비율을 % 로 보인다
+import type { RejectReason } from '../edit/commands'
 import { checkValue } from '../edit/values'
-import type { Range, ValueField } from '../sim/validate'
+import { rangeOf, type Range, type ValueField } from '../sim/validate'
 
 // 칸 뒤의 단위 글자. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번은 아키텍처 값 그대로다
 export type Unit = 'ms' | '%' | '초' | '번' | null
@@ -50,4 +51,11 @@ export function rangeText(range: Range, unit: Unit): string {
   const min = NUMBER_FORMAT.format(toScreen(range.min, unit))
   if (range.max === Number.POSITIVE_INFINITY) return `${min} 이상의 ${what} 받습니다`
   return `${min}~${NUMBER_FORMAT.format(toScreen(range.max, unit))} 사이의 ${what} 받습니다`
+}
+
+// 명령이 받지 않은 이유 → 칸 아래 알림 문장. 두 줄이 어긋난 것은 어느 두 줄인지를 줄 이름으로, 그 밖은 그 줄이 받는 범위로 알린다
+export function rejectText(reason: RejectReason, field: ValueField, unit: Unit): string {
+  if (reason === 'minAboveMax') return '파드 최소는 파드 최대보다 클 수 없습니다'
+  if (reason === 'nodeMinAboveMax') return '노드 최소는 노드 최대보다 클 수 없습니다'
+  return rangeText(rangeOf(field), unit)
 }
