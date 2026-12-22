@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } from './architecture'
+import { NODE_METHOD_DEFAULTS } from './methods'
 import { PRODUCTS } from './products'
 import { createState, readResult, step, type SimState } from './step'
 import { compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source } from './testing'
@@ -172,7 +173,8 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', () => {
-  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  // 부르기까지 1초는 확인 주기 15초와 늘 겹쳐, 자리 없는 파드가 생긴 걸음에 부른다. 빈 노드는 이 스펙의 30초로 둔다
+  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
   // 제품 기본값과 같은 시간: 확인 15초, 파드가 뜨는 시간 30초
   const DEFAULTS = { max: 30, interval: 15, startupTime: 30 }
   const BUSY = 100_000
@@ -545,5 +547,119 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
       expect(totalsAt(direct, 7)).toEqual([0, 0, 1, 1, 1, 1, 1])
       expect(elementOf(readResult(after(direct, 8)), 'c')).toMatchObject({ count: 1, failureRate: 0 })
     })
+  })
+})
+
+describe('SPEC-008 확장 방식 설정 — 노드 확장의 계산', () => {
+  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  // 파드는 제품 기본값과 같은 시간(확인 15초, 뜨는 시간 30초)으로 두 배까지 는다
+  const PODS: Partial<AutoscaleSettings> = { max: 30, interval: 15, step: 'double', scaleDownWait: 0, startupTime: 30 }
+
+  function clustered(requestsPerSecond: number, count: number, nodes: Partial<NodeSettings>, autoscale: Partial<AutoscaleSettings> = {}): Architecture {
+    return scaled(requestsPerSecond, { count, nodes: { ...NODES, ...nodes } }, { ...PODS, ...autoscale })
+  }
+
+  const at = (architecture: Architecture, seconds: number, from?: SimState) => run(architecture, seconds * ONE_SECOND, from)
+  const justBefore = (architecture: Architecture, seconds: number) => run(architecture, seconds * ONE_SECOND - 1)
+
+  function clusterOf(state: SimState) {
+    const { cluster } = elementOf(readResult(state), 'c')
+    if (cluster === null) throw new Error('클러스터가 없다')
+    return cluster
+  }
+
+  // [자리 없음, 뜬 노드, 뜨는 중인 노드]
+  function nodesOf(state: SimState): number[] {
+    const { unplaced, nodes } = clusterOf(state)
+    const up = nodes.filter((node) => node.up).length
+    return [unplaced, up, nodes.length - up]
+  }
+
+  describe('부르기까지', () => {
+    it('AC-10 자리 없는 파드가 생겨도 간격이 되어야 부르고, 그때 그동안 모인 파드가 다 들어갈 만큼을 한 번에 부른다', () => {
+      // 파드 4 → 15초에 8, 30초에 16. 노드 하나가 가득 차 있어 열둘이 자리 없음. 40초마다 본다
+      const architecture = clustered(100_000, 4, { callInterval: 40 }, { max: 16 })
+      expect(nodesOf(at(architecture, 15))).toEqual([4, 1, 0])
+      expect(nodesOf(at(architecture, 30))).toEqual([12, 1, 0])
+      expect(nodesOf(justBefore(architecture, 40))).toEqual([12, 1, 0])
+      expect(nodesOf(at(architecture, 40))).toEqual([12, 1, 3])
+      // 다 들어갈 만큼 불렀으므로 다음 간격에는 더 부르지 않는다
+      expect(nodesOf(at(architecture, 80))).toEqual([12, 1, 3])
+      expect(nodesOf(at(architecture, 100))).toEqual([0, 4, 0])
+    })
+
+    it('AC-10 노드 최대까지만 부른다', () => {
+      const architecture = clustered(100_000, 4, { callInterval: 40, max: 3 }, { max: 16 })
+      expect(nodesOf(at(architecture, 40))).toEqual([12, 1, 2])
+      expect(nodesOf(at(architecture, 200))).toEqual([4, 3, 0])
+    })
+
+    it('간격은 자리 없는 파드가 생긴 때가 아니라 처음부터 이어 센다: 10초마다면 15초에 생긴 파드는 20초에 부른다', () => {
+      const architecture = clustered(100_000, 4, { callInterval: 10 }, { max: 8 })
+      expect(nodesOf(justBefore(architecture, 20))).toEqual([4, 1, 0])
+      expect(nodesOf(at(architecture, 20))).toEqual([4, 1, 1])
+    })
+
+    it('간격이 된 걸음에 만든 파드는 그 걸음에 부르고, 걸음 크기의 배수가 아니면 올림한다', () => {
+      expect(nodesOf(at(clustered(100_000, 4, { callInterval: 15 }), 15))).toEqual([4, 1, 1])
+      // 15.02초 → 301걸음
+      const uneven = clustered(100_000, 4, { callInterval: 15.02 })
+      expect(nodesOf(at(uneven, 15))).toEqual([4, 1, 0])
+      expect(nodesOf(run(uneven, 15 * ONE_SECOND + 1))).toEqual([4, 1, 1])
+    })
+
+    it('노드를 부르기를 기다리는 동안에도 늘어날 것이 남아 있다("늘리는 중")', () => {
+      // 파드 최대(8)에 이미 닿아 남은 것은 노드뿐이다
+      const waiting = (max: number) => clusterOf(at(clustered(100_000, 4, { callInterval: 40, max }, { max: 8 }), 16))
+      expect(waiting(10)).toMatchObject({ unplaced: 4, canGrow: true })
+      expect(waiting(1)).toMatchObject({ unplaced: 4, canGrow: false })
+    })
+  })
+
+  describe('빈 노드를 지우기까지', () => {
+    // 파드 12(노드 3)로 시작해 초당 100 이면 15초 확인에 둘로 준다: 노드 2·3 이 빈다
+    const quiet = (nodes: Partial<NodeSettings>) => clustered(100, 12, nodes)
+
+    it('AC-11 파드가 하나도 없는 채로 그 시간이 지난 뒤에 사라진다', () => {
+      const architecture = quiet({ emptyWait: 20 })
+      expect(nodesOf(at(architecture, 15))).toEqual([0, 3, 0])
+      expect(nodesOf(justBefore(architecture, 35))).toEqual([0, 3, 0])
+      expect(nodesOf(at(architecture, 35))).toEqual([0, 1, 0])
+    })
+
+    it('AC-11 0 이면 빈 다음 걸음에 사라진다', () => {
+      const architecture = quiet({ emptyWait: 0 })
+      const emptied = at(architecture, 15)
+      expect(clusterOf(emptied).nodes.map(({ pods }) => pods.length)).toEqual([2, 0, 0])
+      expect(nodesOf(step(architecture, emptied))).toEqual([0, 1, 0])
+    })
+
+    it('AC-11 노드 최소 아래로 줄지 않는다', () => {
+      expect(nodesOf(at(quiet({ emptyWait: 0, min: 2 }), 60))).toEqual([0, 2, 0])
+      expect(nodesOf(at(quiet({ emptyWait: 20, min: 3 }), 60))).toEqual([0, 3, 0])
+    })
+
+    it('AC-11 0 이어도 기다리던 파드가 놓이는 노드는 뜨자마자 사라지지 않는다', () => {
+      const architecture = clustered(600, 4, { emptyWait: 0 })
+      expect(nodesOf(at(architecture, 75))).toEqual([1, 2, 1])
+      expect(nodesOf(run(architecture, 75 * ONE_SECOND + 1))).toEqual([1, 2, 1])
+    })
+  })
+
+  it('AC-12 같은 구성·같은 트래픽에서 Cluster Autoscaler 가 Karpenter 보다 늦게 따라잡는다', () => {
+    // 파드 셋(노드 하나에 빈자리 하나)이 초당 600 을 받는다. 노드 방식의 값만 다르다
+    const caughtUpAt = (method: NodeSettings['method']): number => {
+      const architecture = clustered(600, 3, { method, ...NODE_METHOD_DEFAULTS[method].values })
+      let state = createState(architecture)
+      for (let steps = 1; steps <= 300 * ONE_SECOND; steps += 1) {
+        state = step(architecture, state)
+        const { incoming, capacity } = elementOf(readResult(state), 'c')
+        if (capacity !== null && capacity >= incoming) return steps / ONE_SECOND
+      }
+      throw new Error('300초 안에 따라잡지 못했다')
+    }
+    // 15초에 만든 파드가 노드를 부르고(0초 · 5초 뒤), 노드(60 · 180초)와 파드(30초)가 뜬다
+    expect(caughtUpAt('karpenter')).toBe(105)
+    expect(caughtUpAt('clusterAutoscaler')).toBe(230)
   })
 })

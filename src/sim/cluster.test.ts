@@ -16,7 +16,7 @@ import {
   type ClusterState,
 } from './cluster'
 
-const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
 const POD_STARTUP = 30
 const STEP = 0.05
 const MINUTE = 60 / STEP
@@ -132,25 +132,35 @@ describe('SPEC-006 클러스터 — 노드 늘리기와 줄이기', () => {
     expect(growNodes(createPods(state, 10), settings, at(20)).nodes).toHaveLength(3)
   })
 
-  it('AC-9 빈 노드는 30초 뒤에 사라지고, 사라질 수 있는 것이 남길 수보다 많으면 번호가 높은 것부터다', () => {
+  it('AC-9 빈 노드는 빈 노드를 지우기까지(30초) 뒤에 사라지고, 사라질 수 있는 것이 남길 수보다 많으면 번호가 높은 것부터다', () => {
     const state = initialCluster(1, { ...NODES, min: 4 }, 0)
-    expect(shrinkNodes(state, 2, at(HALF_MINUTE - 1))).toBe(state)
-    expect(layout(shrinkNodes(state, 2, at(HALF_MINUTE)))).toEqual([[1, 1], [2, 0]])
-    expect(layout(shrinkNodes(state, 1, at(HALF_MINUTE)))).toEqual([[1, 1]])
-    expect(shrinkNodes(state, 4, at(HALF_MINUTE))).toBe(state)
+    expect(shrinkNodes(state, { ...NODES, min: 2 }, at(HALF_MINUTE - 1))).toBe(state)
+    expect(layout(shrinkNodes(state, { ...NODES, min: 2 }, at(HALF_MINUTE)))).toEqual([[1, 1], [2, 0]])
+    expect(layout(shrinkNodes(state, { ...NODES, min: 1 }, at(HALF_MINUTE)))).toEqual([[1, 1]])
+    expect(shrinkNodes(state, { ...NODES, min: 4 }, at(HALF_MINUTE))).toBe(state)
   })
 
   it('AC-9 그 사이 파드가 놓이면 남고, 다시 비면 새로 30초를 센다', () => {
     const empty = initialCluster(4, { ...NODES, min: 2 }, 0)
-    const used = shrinkNodes(place(createPods(empty, 1), HALF_MINUTE), 1, at(HALF_MINUTE))
+    const used = shrinkNodes(place(createPods(empty, 1), HALF_MINUTE), { ...NODES, min: 1 }, at(HALF_MINUTE))
     expect(layout(used)).toEqual([[1, 4], [2, 1]])
-    const again = shrinkNodes(removePods(used, 1), 1, at(1000))
-    expect(shrinkNodes(again, 1, at(1000 + HALF_MINUTE - 1)).nodes).toHaveLength(2)
-    expect(shrinkNodes(again, 1, at(1000 + HALF_MINUTE)).nodes).toHaveLength(1)
+    const again = shrinkNodes(removePods(used, 1), { ...NODES, min: 1 }, at(1000))
+    expect(shrinkNodes(again, { ...NODES, min: 1 }, at(1000 + HALF_MINUTE - 1)).nodes).toHaveLength(2)
+    expect(shrinkNodes(again, { ...NODES, min: 1 }, at(1000 + HALF_MINUTE)).nodes).toHaveLength(1)
+  })
+
+  it('SPEC-008 AC-11 빈 노드를 지우기까지가 0 이면 빈 걸음에는 남고 다음 걸음에 사라진다. 노드 최소까지는 남는다', () => {
+    const settings = { ...NODES, emptyWait: 0 }
+    const full = initialCluster(12, settings, 0)
+    // 100걸음째에 둘째·셋째 노드의 파드가 없어진다
+    const emptied = shrinkNodes(removePods(full, 8), settings, at(100))
+    expect(layout(emptied)).toEqual([[1, 4], [2, 0], [3, 0]])
+    expect(layout(shrinkNodes(emptied, settings, at(101)))).toEqual([[1, 4]])
+    expect(layout(shrinkNodes(emptied, { ...settings, min: 2 }, at(101)))).toEqual([[1, 4], [2, 0]])
   })
 
   it('노드 번호는 다시 쓰지 않는다', () => {
-    const shrunk = shrinkNodes(initialCluster(4, { ...NODES, min: 2 }, 0), 1, at(HALF_MINUTE))
+    const shrunk = shrinkNodes(initialCluster(4, { ...NODES, min: 2 }, 0), { ...NODES, min: 1 }, at(HALF_MINUTE))
     const grown = growNodes(createPods(shrunk, 1), NODES, at(HALF_MINUTE + 1))
     expect(grown.nodes.map(({ number }) => number)).toEqual([1, 3])
   })
@@ -223,12 +233,14 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
       expect(canGrow(state, NODES, 4, HALF_MINUTE)).toBe(false)
     })
 
-    it('자리 없는 파드가 있으면 노드가 뜨는 중일 때 남아 있다', () => {
+    it('자리 없는 파드가 있으면 노드가 뜨는 중이거나 더 부를 수 있을 때 남아 있다', () => {
       const settings = { ...NODES, max: 2 }
       const waiting = createPods(initialCluster(4, settings, 0), 1)
       const grown = growNodes(waiting, settings, at(0))
       expect(canGrow(grown, settings, 5)).toBe(true)
-      expect(canGrow(waiting, settings, 5)).toBe(false)
+      // SPEC-008: 부르기까지를 기다리는 동안이다. 노드 최대면 부를 것이 없다
+      expect(canGrow(waiting, settings, 5)).toBe(true)
+      expect(canGrow(waiting, { ...settings, max: 1 }, 5)).toBe(false)
     })
 
     it('파드를 더 만들 수 있으면 빈자리가 있거나 노드를 더 띄울 수 있을 때 남아 있다', () => {

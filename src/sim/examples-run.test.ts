@@ -109,7 +109,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
   const END = 300
   const CAUGHT_UP = 165 // 처리 한도가 들어오는 양을 넘는 시각. 꼭대기가 끝나기 75초 전
   const DRAINED = 171 // 밀린 대기열까지 비운 시각
-  const AFTER_END = 585 // 끝 값으로 이어 가 노드가 하나만 남은(570) 뒤까지
+  const AFTER_END = 555 // 끝 값으로 이어 가 노드가 하나만 남은(540.05) 뒤까지
 
   // 걸음마다의 값. 시각은 걸은 수로 세어 소수 오차가 쌓이지 않게 한다
   type Moment = { readonly time: number; readonly api: ElementResult; readonly db: ElementResult; readonly result: SimResult }
@@ -191,7 +191,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     expect(at(239).api.utilization ?? 0).toBeCloseTo(600 / 900, 2)
   })
 
-  it('AC-30 내린 뒤 300초(줄이기 전 기다림) 동안 파드가 그대로이고, 지나면 한 번에 셋까지 줄고 빈 노드가 사라져 하나만 남는다', () => {
+  it('AC-30 내린 뒤 300초(줄이기 전 기다림) 동안 파드가 그대로이고, 지나면 한 번에 셋까지 줄고 바로 다음 걸음에 빈 노드가 사라져 하나만 남는다', () => {
     expect(between(180, DROP + 300).every((moment) => rowOf(moment).join() === '9,0,0,3,0')).toBe(true)
     expect(rowAt(END)).toEqual([9, 0, 0, 3, 0])
     expect(rowAt(DROP + 300)).toEqual([3, 0, 0, 3, 0])
@@ -211,7 +211,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
       [165, 8, 1, 0, 3, 0],
       [180, 9, 0, 0, 3, 0],
       [540, 3, 0, 0, 3, 0],
-      [570, 3, 0, 0, 1, 0],
+      [540.05, 3, 0, 0, 1, 0], // 빈 노드를 지우기까지가 0 이라 바로 다음 걸음
     ])
   })
 
