@@ -21,10 +21,10 @@ function renderPanel(selected: string | Selection, architecture: Architecture = 
     const folds = useGroupFolds()
     return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} onDelete={onDelete} />
   }
-  const view = render(<Harness selection={typeof selected === 'string' ? { type: 'element', id: selected } : selected} />)
+  const view = render(<Harness selection={typeof selected === 'string' ? { type: 'elements', ids: [selected] } : selected} />)
   return {
     store,
-    select: (id: string) => view.rerender(<Harness selection={{ type: 'element', id }} />),
+    select: (id: string) => view.rerender(<Harness selection={{ type: 'elements', ids: [id] }} />),
   }
 }
 

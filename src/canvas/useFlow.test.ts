@@ -44,7 +44,7 @@ describe('SPEC-003 놓고 잇기 — React Flow 의 요소·연결을 새로 만
 
   it('AC-9 고른 것이 바뀌면 새로 만들고, 고른 것이 그대로면 그대로다', () => {
     const { result, rerender } = renderFlow(START)
-    const selection: Selection = { type: 'element', id: 'api' }
+    const selection: Selection = { type: 'elements', ids: ['api'] }
 
     rerender({ ...START, selection })
     const selected = result.current

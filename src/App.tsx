@@ -5,7 +5,16 @@ import { Canvas } from './canvas/Canvas'
 import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, Spot } from './canvas/placement'
 import { ProblemList } from './canvas/ProblemList'
-import { isSelected, type Selection } from './canvas/selection'
+import {
+  addElements,
+  elementsSelection,
+  existingSelection,
+  hasManyElements,
+  isSameSelection,
+  onlyElementId,
+  toggleElement,
+  type Selection,
+} from './canvas/selection'
 import { finishedNotice } from './controls/loadTest'
 import { ShortcutsDialog, type ShortcutsDialogHandle } from './controls/ShortcutsDialog'
 import { TimeControls } from './controls/TimeControls'
@@ -274,7 +283,7 @@ type LiveViewProps = {
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
-// 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
+// 고른 것(요소 여럿 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
 function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
@@ -298,10 +307,11 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
   const [selection, setSelection] = useState<Selection | null>(null)
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
-  // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 푼다. 되살아난 요소는 고르지 않는다
-  if (selection !== null && (!wide || !existsIn(architecture, selection))) setSelection(null)
-  // 그래프에 선을 더 그릴 고른 요소
-  const picked = pickedElementOf(architecture, selection?.type === 'element' ? selection.id : null)
+  // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 남은 것만 고른 채다. 되살아난 요소는 고르지 않는다
+  const remaining = wide ? existingSelection(architecture, selection) : null
+  if (remaining !== selection) setSelection(remaining)
+  // 그래프에 선을 더 그릴 고른 요소. 여럿을 고른 동안은 고른 요소가 없을 때와 같다(SPEC-009 AC-21). 클러스터 칸도 이것을 따른다
+  const picked = pickedElementOf(architecture, onlyElementId(selection))
   // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
   const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
@@ -312,7 +322,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
       const result = edit(editorStore.get(), { type: 'addElement', kind, x: spot.x, y: spot.y })
       if (!result.ok) return
       editorStore.update(() => result.editor)
-      if (result.created.elementId !== null) setSelection({ type: 'element', id: result.created.elementId })
+      if (result.created.elementId !== null) setSelection(elementsSelection([result.created.elementId]))
     },
     [editorStore],
   )
@@ -323,8 +333,9 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
 
   // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로
   // (사라진 단추·블록에 남지 않게). 지운 요소의 모양이 한 번 더 그려져도 깨지지 않는다(blockStore 가 null, 모양은 빈 것)
+  // 여럿을 골랐을 때의 지우기는 #187 이 잇는다. 그때까지는 아무 일도 하지 않는다
   const deleteSelected = useCallback(() => {
-    if (selection === null) return
+    if (selection === null || hasManyElements(selection)) return
     canvas.current?.focus()
     editorStore.update(applying(removeCommandOf(selection)))
     setSelection(null)
@@ -377,9 +388,12 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
         return true
       case 'held':
         return true
-      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘A #186, ⌘D #187
-      case 'placeKind':
       case 'selectAll':
+        // 요소가 없어도 막는다: 브라우저가 화면의 글자를 모두 고르지 않게
+        setSelection(elementsSelection(architecture.elements.map(({ id }) => id)))
+        return true
+      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘D #187
+      case 'placeKind':
       case 'duplicate':
         return false
     }
@@ -471,12 +485,6 @@ function shapeCommand({ id, requestsPerSecond }: TrafficSource, shape: LoadShape
   return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape } } }
 }
 
-// 고른 것이 아키텍처에 있는가
-function existsIn(architecture: Architecture, selection: Selection): boolean {
-  const items: readonly { readonly id: string }[] = selection.type === 'element' ? architecture.elements : architecture.connections
-  return items.some((item) => item.id === selection.id)
-}
-
 // 명령 하나를 적용한다. 받지 않은 명령은 편집 상태 그대로
 function applying(command: EditCommand): (editor: Editor) => Editor {
   return (editor) => {
@@ -487,17 +495,21 @@ function applying(command: EditCommand): (editor: Editor) => Editor {
 
 // 고른 것을 지우는 명령. 요소를 지우면 닿은 연결도 같이 지워진다(명령 하나, 되돌리기 한 단계)
 function removeCommandOf(selection: Selection): EditCommand {
-  return selection.type === 'element' ? { type: 'removeElements', ids: [selection.id] } : { type: 'removeConnection', id: selection.id }
+  return selection.type === 'elements' ? { type: 'removeElements', ids: selection.ids } : { type: 'removeConnection', id: selection.id }
 }
 
 // 캔버스의 손동작 → 편집 상태·고른 것. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다
 function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAction<Selection | null>>): EditActions {
   return {
-    select(target) {
-      setSelection((current) => (isSelected(current, target.type, target.id) ? current : target))
+    select(next) {
+      // 같은 것을 다시 고르면 앞 객체 그대로(캔버스의 요소를 다시 만들지 않는다)
+      setSelection((current) => (isSameSelection(current, next) ? current : next))
     },
-    unselect(target) {
-      setSelection((current) => (isSelected(current, target.type, target.id) ? null : current))
+    toggleElement(id) {
+      setSelection((current) => toggleElement(current, id))
+    },
+    addElements(ids) {
+      setSelection((current) => addElements(current, ids))
     },
     moveTo(id, x, y) {
       store.update((editor) => moveTo(editor, id, x, y))
@@ -525,7 +537,7 @@ function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAc
       if (!result.ok || result.created.elementId === null) return null
       const created = result.created.elementId
       store.update(() => result.editor)
-      setSelection({ type: 'element', id: created })
+      setSelection(elementsSelection([created]))
       return created
     },
   }

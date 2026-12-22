@@ -7,12 +7,14 @@ import {
   useReactFlow,
   useViewportStore,
   type AriaLabelConfig,
-  type OnEdgesChange,
+  type EdgeMouseHandler,
+  type NodeMouseHandler,
+  type OnNodeDrag,
   type OnNodesChange,
   type Viewport,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, type ReactNode, type Ref, type RefObject } from 'react'
+import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import type { Architecture } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
@@ -23,11 +25,13 @@ import { ConnectContext, type ConnectSession } from './ConnectContext'
 import { ConnectingOverlay } from './ConnectingOverlay'
 import { ConnectingFlowLine, ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
 import { ElementNode } from './ElementNode'
+import { inPlusMenu } from './inPlusMenu'
 import { CanvasEmpty } from './CanvasEmpty'
 import { EditContext, type EditActions } from './EditContext'
 import { createFocusRequest, FocusRequestContext } from './focusRequest'
 import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
-import type { Selection } from './selection'
+import { SelectBox } from './SelectBox'
+import { addElements, elementsSelection, type Selection } from './selection'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
@@ -55,8 +59,8 @@ const VIEW_ARIA_LABELS: Partial<AriaLabelConfig> = {
   'edge.a11yDescription.default': '보기만 하는 캔버스다. 연결을 고르거나 지울 수 없다',
 }
 const EDIT_ARIA_LABELS: Partial<AriaLabelConfig> = {
-  'node.a11yDescription.default': 'Enter 로 요소를 고르고, 고른 요소는 화살표 키로 20px 씩 옮긴다',
-  'node.a11yDescription.keyboardDisabled': 'Enter 로 요소를 고르고, 고른 요소는 화살표 키로 20px 씩 옮긴다',
+  'node.a11yDescription.default': 'Enter 로 요소를 고르고 Shift + Enter 로 더하고 뺀다. 고른 요소는 화살표 키로 20px 씩 옮긴다',
+  'node.a11yDescription.keyboardDisabled': 'Enter 로 요소를 고르고 Shift + Enter 로 더하고 뺀다. 고른 요소는 화살표 키로 20px 씩 옮긴다',
   'edge.a11yDescription.default': '연결 선을 누르면 고른다',
 }
 
@@ -75,15 +79,18 @@ type CanvasProps = {
 }
 
 // 캔버스: 아키텍처를 요소 블록과 연결 선으로 그린다. 밀기·확대는 늘 되고, 고치는 처리기를 받으면 블록을 끌어 옮기고(20px 격자)
-// 블록·연결 선을 누르면 고르며, 붙는 자리에서 끌어 다른 블록에 놓으면 잇는다(useConnecting). React Flow 의 지우기는 꺼 두고
+// 블록·연결 선을 누르면 고르며(Shift 를 누르면 더하고 빼고, 빈 곳에서 Shift + 끌기는 네모로 고르기, SPEC-009), 붙는 자리에서 끌어 다른 블록에 놓으면 잇는다(useConnecting). React Flow 의 지우기는 꺼 두고
 // 지우기는 앱이 명령으로 한다(패널의 "지우기"·Delete 키, #62). 지운 뒤 포커스를 받도록 캔버스는 tabIndex -1 이다(탭 순서에는 없다).
-// React Flow 는 통제 모드다: 넘기는 nodes·edges 는 아키텍처와 고른 것에서만 나오고, React Flow 의 바뀜(자리·고르기)은
-// 처리기로 넘겨 앱이 명령으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
+// React Flow 는 통제 모드다: 넘기는 nodes·edges 는 아키텍처와 고른 것에서만 나오고, React Flow 의 자리 바뀜과
+// 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
 export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, ref, children }: CanvasProps) {
   const editable = editActions !== null
-  const { nodes, edges } = useFlow(architecture, editable, selection)
+  // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
+  const [boxed, setBoxed] = useState<readonly string[] | null>(null)
+  const shown = useMemo(() => (boxed === null ? selection : addElements(selection, boxed)), [selection, boxed])
+  const { nodes, edges } = useFlow(architecture, editable, shown)
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
   const tips = useMemo(() => createTipController(), [])
@@ -121,7 +128,8 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             snapToGrid={editable}
             snapGrid={SNAP_GRID}
             deleteKeyCode={null}
-            selectionKeyCode={null}
+            // Shift + 빈 곳에서 끌기: 걸친 요소를 고르는 네모(SelectBox). Shift + 누르기는 우리 처리기(onNodeClick)가 받는다
+            selectionKeyCode={editable ? 'Shift' : null}
             multiSelectionKeyCode={null}
             // Space 는 멈춤이다(SPEC-009). 누른 채 끌어 미는 React Flow 의 것은 끈다
             panActivationKeyCode={null}
@@ -130,9 +138,14 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             ariaLabelConfig={editable ? EDIT_ARIA_LABELS : VIEW_ARIA_LABELS}
             onMoveStart={tips.viewportMoved}
             onNodesChange={handlers?.onNodesChange}
-            onEdgesChange={handlers?.onEdgesChange}
+            onNodeClick={handlers?.onNodeClick}
+            onEdgeClick={handlers?.onEdgeClick}
+            onPaneClick={handlers?.onPaneClick}
             // 끄는 동안에는 올리면 뜨는 정보가 뜨지 않는다(SPEC-003)
-            onNodeDragStart={tips.dragStart}
+            onNodeDragStart={(event, node, dragged) => {
+              tips.dragStart()
+              handlers?.onNodeDragStart(event, node, dragged)
+            }}
             onNodeDragStop={tips.dragEnd}
             onConnectStart={connecting.handlers?.onConnectStart}
             onConnectEnd={connecting.handlers?.onConnectEnd}
@@ -146,6 +159,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
               <FitViewButton />
             </Panel>
             {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
+            {editActions && <SelectBox onChange={setBoxed} onSelect={editActions.addElements} />}
           </ReactFlow>
         </ReactFlowProvider>
         </FocusRequestContext>
@@ -245,33 +259,44 @@ function FitViewButton() {
   )
 }
 
-// React Flow 의 바뀜 → 고치는 처리기. 자리 바뀜은 옮기기(끄는 동안 묶음, 놓으면 dragging 이 false 로 와서 한 단계로 닫는다),
-// 고르기 바뀜은 고른 것. 크기 잼(dimensions) 같은 나머지 바뀜은 React Flow 안에서 끝나므로 받지 않는다
-function flowHandlers(actions: EditActions): {
+type FlowHandlers = {
   onNodesChange: OnNodesChange<ElementNodeType>
-  onEdgesChange: OnEdgesChange<ConnectionEdgeType>
-} {
+  onNodeClick: NodeMouseHandler<ElementNodeType>
+  onNodeDragStart: OnNodeDrag<ElementNodeType>
+  onEdgeClick: EdgeMouseHandler<ConnectionEdgeType>
+  onPaneClick(): void
+}
+
+// React Flow 의 일 → 고치는 처리기. 자리 바뀜은 옮기기(끄는 동안 묶음, 놓으면 dragging 이 false 로 와서 한 단계로 닫는다),
+// 누르기는 고른 것. 고르기 바뀜(select)은 받지 않는다: 이미 고른 블록을 누르면 오지 않아 "그 하나만"이 되지 않는다.
+// 크기 잼(dimensions) 같은 나머지 바뀜은 React Flow 안에서 끝난다
+function flowHandlers(actions: EditActions): FlowHandlers {
   return {
     onNodesChange(changes) {
       for (const change of changes) {
-        if (change.type === 'position') {
-          if (change.position) actions.moveTo(change.id, change.position.x, change.position.y)
-          if (change.dragging !== true) actions.settle()
-        }
-        if (change.type === 'select') selectChange(actions, { type: 'element', id: change.id }, change.selected)
+        if (change.type !== 'position') continue
+        if (change.position) actions.moveTo(change.id, change.position.x, change.position.y)
+        if (change.dragging !== true) actions.settle()
       }
     },
-    onEdgesChange(changes) {
-      for (const change of changes) {
-        if (change.type === 'select') selectChange(actions, { type: 'connection', id: change.id }, change.selected)
-      }
+    onNodeClick(event, { id }) {
+      // ＋ 판에서 고르면 새 요소가 고른 상태가 된다. 같은 누르기로 이 블록을 다시 고르지 않는다
+      if (inPlusMenu(event)) return
+      if (event.shiftKey) actions.toggleElement(id)
+      else actions.select(elementsSelection([id]))
+    },
+    // 고르지 않은 블록을 끌면 그 하나를 고른다. Shift 를 누른 채면 더하고 빼는 것은 누르기의 몫이다
+    // (조금 흔들린 누르기도 끌기로 시작해, 여기서 고르면 이어지는 누르기가 도로 뺀다)
+    onNodeDragStart(event, { id, selected }) {
+      if (!selected && !event.shiftKey) actions.select(elementsSelection([id]))
+    },
+    onEdgeClick(_event, { id }) {
+      actions.select({ type: 'connection', id })
+    },
+    onPaneClick() {
+      actions.select(null)
     },
   }
-}
-
-function selectChange(actions: EditActions, target: Selection, selected: boolean): void {
-  if (selected) actions.select(target)
-  else actions.unselect(target)
 }
 
 type ElementContextsProps = {
