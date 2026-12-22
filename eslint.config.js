@@ -6,8 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 // 계산 모듈(src/sim)·고치는 명령(src/edit)·문서와 저장 규칙(src/workspace)은 화면도 브라우저도 모른다
-// (ADR 001, SPEC-003·SPEC-004 기술 메모). 저장소·타이머는 넣어 받는다
-const SIM_RULE_MESSAGE = 'src/sim·src/edit·src/workspace 는 화면과 떨어진 순수 TypeScript 다 (ADR 001). 화면 쪽에서 결과를 받아 쓴다'
+// (ADR 001, SPEC-003·SPEC-004 기술 메모). 저장소·타이머는 넣어 받는다. 그래프의 기록(src/graph/history*)도 같다(SPEC-005)
+const SIM_RULE_MESSAGE = 'src/sim·src/edit·src/workspace·src/graph/history 는 화면과 떨어진 순수 TypeScript 다 (ADR 001). 화면 쪽에서 결과를 받아 쓴다'
 
 // 브라우저에만 있는 전역(window, document, localStorage …). Math·Date 같은 언어 기본 전역은 뺀다
 const browserOnlyGlobals = Object.keys(globals.browser).filter((name) => !(name in globals.builtin))
@@ -37,7 +37,7 @@ export default defineConfig([
   },
   {
     // TS 파일은 no-undef 가 꺼져 있어 globals 설정으로는 브라우저 전역을 막지 못한다 → 이름으로 막는다
-    files: ['src/sim/**/*.{ts,tsx}', 'src/edit/**/*.{ts,tsx}', 'src/workspace/**/*.{ts,tsx}'],
+    files: ['src/sim/**/*.{ts,tsx}', 'src/edit/**/*.{ts,tsx}', 'src/workspace/**/*.{ts,tsx}', 'src/graph/history*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
