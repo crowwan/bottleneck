@@ -20,6 +20,7 @@ export type ProblemCode =
   | 'cycle' // 순환을 이루는 연결이다
   | 'outOfRange' // 설정값이 범위를 벗어났다
   | 'minAboveMax' // 자동 확장의 최소가 최대보다 크다
+  | 'podMinZero' // 사용률 기준인데 파드 최소가 0 이다(0개까지는 큐 기준만, SPEC-008)
   | 'nodeMinAboveMax' // 노드 최소가 노드 최대보다 크다
   | 'unknownShape' // 발생원의 모양이 넷(SHAPES) 가운데 하나가 아니다
   | 'unknownDuration' // 시험 길이가 고를 수 있는 것(DURATIONS)이 아니다
@@ -51,10 +52,13 @@ const NON_NEGATIVE: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: fa
 const COUNT: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: true } // 개수를 세는 값
 const PODS_PER_NODE: Range = { min: 1, max: 32, integer: true }
 const NODE_COUNT: Range = { min: 1, max: 100, integer: true }
+const PER_POD: Range = { min: 1, max: 10_000, integer: true }
+const CALL_SECONDS: Range = { min: 1, max: 600, integer: false } // 깨우는 주기·노드를 부르기까지
+const WAIT_SECONDS: Range = { min: 0, max: 3600, integer: false } // 줄이기 전 기다림·빈 노드를 지우기까지
 const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
 
-// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수는 따로(SPEC-006), 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
+// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수(SPEC-006)와 확장 방식의 값(SPEC-008)은 따로, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
 const RANGE_OF_FIELD = {
   requestsPerSecond: NON_NEGATIVE,
   limit: NON_NEGATIVE,
@@ -67,12 +71,17 @@ const RANGE_OF_FIELD = {
   'autoscale.min': COUNT,
   'autoscale.max': COUNT,
   'autoscale.targetUtilization': RATIO,
+  'autoscale.perPod': PER_POD,
   'autoscale.interval': NON_NEGATIVE,
+  'autoscale.wakeInterval': CALL_SECONDS,
+  'autoscale.scaleDownWait': WAIT_SECONDS,
   'autoscale.startupTime': NON_NEGATIVE,
   'nodes.podsPerNode': PODS_PER_NODE,
   'nodes.min': NODE_COUNT,
   'nodes.max': NODE_COUNT,
+  'nodes.callInterval': CALL_SECONDS,
   'nodes.startupTime': NON_NEGATIVE,
+  'nodes.emptyWait': WAIT_SECONDS,
   share: RATIO,
   timeout: TIMEOUT,
   retries: RETRIES,
@@ -125,7 +134,8 @@ function elementProblems(element: SimElement): Problem[] {
     .map(([field]) => problemOf('outOfRange', 'element', element.id, field))
   if (element.kind === 'source' && !isLoadShape(element.settings.shape)) problems.push(unknownShape(element.id))
   if (element.kind === 'compute' && element.settings.autoscale !== null) {
-    const { min, max } = element.settings.autoscale
+    const { method, min, max } = element.settings.autoscale
+    if (method === 'utilization' && min === 0) problems.push(problemOf('podMinZero', 'element', element.id, 'autoscale.min'))
     if (min > max) problems.push(problemOf('minAboveMax', 'element', element.id, 'autoscale.min'))
   }
   if (element.kind === 'compute' && element.settings.nodes !== null) {
@@ -140,7 +150,7 @@ export function unknownShape(elementId: string): Problem {
   return problemOf('unknownShape', 'element', elementId, 'shape')
 }
 
-// 종류마다 범위를 볼 설정값
+// 종류마다 범위를 볼 설정값. 자동 확장이 꺼져 있거나 지금 방식에 없는 값도 본다(켜거나 방식을 바꾸면 쓰이는 값이다)
 function settingValues(element: SimElement): readonly CheckedValue[] {
   switch (element.kind) {
     case 'source':
@@ -189,7 +199,10 @@ function autoscaleValues(autoscale: AutoscaleSettings): readonly CheckedValue[] 
     ['autoscale.min', autoscale.min],
     ['autoscale.max', autoscale.max],
     ['autoscale.targetUtilization', autoscale.targetUtilization],
+    ['autoscale.perPod', autoscale.perPod],
     ['autoscale.interval', autoscale.interval],
+    ['autoscale.wakeInterval', autoscale.wakeInterval],
+    ['autoscale.scaleDownWait', autoscale.scaleDownWait],
     ['autoscale.startupTime', autoscale.startupTime],
   ]
 }
@@ -199,7 +212,9 @@ function nodeValues(nodes: NodeSettings): readonly CheckedValue[] {
     ['nodes.podsPerNode', nodes.podsPerNode],
     ['nodes.min', nodes.min],
     ['nodes.max', nodes.max],
+    ['nodes.callInterval', nodes.callInterval],
     ['nodes.startupTime', nodes.startupTime],
+    ['nodes.emptyWait', nodes.emptyWait],
   ]
 }
 

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { manualTimer } from '../test/frames'
-import { createNoticeStore, NOTICE_MS } from './noticeStore'
+import { createNoticeStore, NOTICE_MS, type NoticeStore } from './noticeStore'
 
 describe('SPEC-004 알림 한 줄의 저장소', () => {
   it('AC-37 보통 알림은 4초 뒤 사라진다', () => {
@@ -102,5 +102,103 @@ describe('SPEC-004 알림 한 줄의 저장소', () => {
     notices.show('기준 예시 열림')
     notices.close()
     expect(timer.pending).toBe(0)
+  })
+})
+
+describe('SPEC-007 단추 달린 알림의 저장소', () => {
+  const TEXT = 'v0.2 에 새 기능이 있습니다'
+
+  // 단추 달린 알림 하나를 띄운다. 부른 차례와 그때 알림이 떠 있었는지를 적는다
+  function openWithAction() {
+    const timer = manualTimer()
+    const notices = createNoticeStore(timer)
+    const calls: string[] = []
+    const record = (name: string) => () => calls.push(`${name}, 알림 ${notices.get() === null ? '없음' : '있음'}`)
+    notices.showWithAction(TEXT, { label: '보기', run: record('단추의 일') }, record('사람이 닫음'))
+    return { timer, notices, calls }
+  }
+
+  it('AC-14 단추의 글자와 닫기가 있고, 시간이 지나도 사라지지 않는다', () => {
+    const { timer, notices, calls } = openWithAction()
+
+    expect(notices.get()).toMatchObject({ text: TEXT, closable: true, action: { label: '보기' } })
+    expect(timer.pending).toBe(0)
+    timer.advance(NOTICE_MS * 10)
+    expect(notices.get()?.text).toBe(TEXT)
+    expect(calls).toEqual([])
+  })
+
+  it('AC-14 앞 알림의 4초가 단추 달린 알림을 지우지 않는다', () => {
+    const timer = manualTimer()
+    const notices = createNoticeStore(timer)
+
+    notices.show('기준 예시 열림')
+    notices.showWithAction(TEXT, { label: '보기', run: () => undefined }, () => undefined)
+    timer.advance(NOTICE_MS)
+    expect(notices.get()?.text).toBe(TEXT)
+  })
+
+  it('AC-15 단추를 누르면 알림이 사라진 뒤 단추의 일을 하고, 그다음 사람이 닫았다고 알린다', () => {
+    const { notices, calls } = openWithAction()
+
+    notices.get()?.action?.run()
+    expect(notices.get()).toBeNull()
+    expect(calls).toEqual(['단추의 일, 알림 없음', '사람이 닫음, 알림 없음'])
+  })
+
+  it('AC-16 닫기(×)를 누르면 단추의 일은 하지 않고 사람이 닫았다고 한 번만 알린다', () => {
+    const { notices, calls } = openWithAction()
+
+    notices.close()
+    notices.close()
+    expect(notices.get()).toBeNull()
+    expect(calls).toEqual(['사람이 닫음, 알림 없음'])
+  })
+
+  it.each([
+    ['보통 알림', (notices: NoticeStore) => notices.show('끝났습니다')],
+    ['닫을 때까지 남는 알림', (notices: NoticeStore) => notices.showUntilClosed(TEXT)],
+    ['단추 달린 알림', (notices: NoticeStore) => notices.showWithAction(TEXT, { label: '보기', run: () => undefined }, () => undefined)],
+  ])('AC-17 다른 알림(%s)에 밀려 사라지면 사람이 닫았다고 알리지 않고, 뒤에 온 알림을 닫아도 그렇다', (_name, push) => {
+    const { notices, calls } = openWithAction()
+
+    push(notices)
+    notices.close()
+    expect(notices.get()).toBeNull()
+    expect(calls).toEqual([])
+  })
+
+  it('AC-17 이미 밀려난 알림의 단추를 눌러도 아무 일이 없고 떠 있는 알림은 그대로다', () => {
+    const { notices, calls } = openWithAction()
+    const pushedOut = notices.get()
+
+    notices.show('끝났습니다')
+    pushedOut?.action?.run()
+    expect(notices.get()?.text).toBe('끝났습니다')
+    expect(calls).toEqual([])
+  })
+
+  it('글자가 같아도 뒤에 온 알림의 단추로 바뀌고, 단추 없는 알림이면 단추가 없어진다', () => {
+    const { notices, calls } = openWithAction()
+    const later = vi.fn()
+
+    notices.showWithAction(TEXT, { label: '보기', run: later }, () => undefined)
+    notices.get()?.action?.run()
+    expect(later).toHaveBeenCalledOnce()
+    expect(calls).toEqual([])
+
+    notices.showWithAction(TEXT, { label: '보기', run: later }, () => undefined)
+    notices.showUntilClosed(TEXT)
+    expect(notices.get()).toEqual({ text: TEXT, closable: true })
+  })
+
+  it('단추의 일이 새 알림을 띄우면 그 알림이 남는다', () => {
+    const notices = createNoticeStore(manualTimer())
+    const onClosedByPerson = vi.fn()
+
+    notices.showWithAction(TEXT, { label: '보기', run: () => notices.show('기준 예시 열림') }, onClosedByPerson)
+    notices.get()?.action?.run()
+    expect(notices.get()?.text).toBe('기준 예시 열림')
+    expect(onClosedByPerson).toHaveBeenCalledOnce()
   })
 })

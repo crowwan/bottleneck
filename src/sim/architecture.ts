@@ -32,22 +32,45 @@ export type LoadBalancerSettings = {
   readonly limit: number // 초당 한도
 }
 
-// 컴퓨트의 자동 확장
+// 파드를 늘리는 방식(SPEC-008): 사용률 기준(HPA) · 큐에 쌓인 것 기준(KEDA). 이름은 저장 형식과 같다. 기본값은 methods.ts
+export const POD_SCALE_METHODS = ['utilization', 'queue'] as const
+
+export type PodScaleMethod = (typeof POD_SCALE_METHODS)[number]
+
+// 노드를 늘리는 방식(SPEC-008)
+export const NODE_SCALE_METHODS = ['karpenter', 'clusterAutoscaler'] as const
+
+export type NodeScaleMethod = (typeof NODE_SCALE_METHODS)[number]
+
+// 한 번에 늘리기(SPEC-008): 하나씩 · 두 배까지
+export const SCALE_STEPS = ['one', 'double'] as const
+
+export type ScaleStep = (typeof SCALE_STEPS)[number]
+
+// 컴퓨트의 자동 확장. 방식에 없는 값(사용률 기준의 perPod·wakeInterval, 큐 기준의 targetUtilization)도 늘 들어 있다
 export type AutoscaleSettings = {
   readonly enabled: boolean
+  readonly method: PodScaleMethod
   readonly min: number
   readonly max: number
-  readonly targetUtilization: number // 기준 사용률
+  readonly targetUtilization: number // 기준 사용률(사용률 기준)
+  readonly perPod: number // 파드 하나가 맡을 건수(큐 기준)
   readonly interval: number // 확인 주기
+  readonly wakeInterval: number // 0개에서 깨우는 주기(큐 기준)
+  readonly step: ScaleStep // 한 번에 늘리기
+  readonly scaleDownWait: number // 줄이기 전 기다림
   readonly startupTime: number // 뜨는 시간
 }
 
 // 컴퓨트의 노드(SPEC-006): 파드가 놓이는 자리의 묶음. 범위는 validate.ts, 기본값은 제품 표
 export type NodeSettings = {
+  readonly method: NodeScaleMethod
   readonly podsPerNode: number // 노드당 파드 수
   readonly min: number
   readonly max: number
+  readonly callInterval: number // 부르기까지: 이 간격마다 자리 없는 파드를 보고 노드를 부른다
   readonly startupTime: number // 노드가 뜨는 시간
+  readonly emptyWait: number // 빈 노드를 지우기까지
 }
 
 // 컴퓨트: 처리 한도 = 개수 × 동시 처리 수 ÷ 한 건에 걸리는 시간

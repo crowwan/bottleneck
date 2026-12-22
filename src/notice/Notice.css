@@ -58,3 +58,42 @@
   background: var(--color-on-notice);
   color: var(--color-notice);
 }
+
+/* 단추 하나(SPEC-007 "보기"): 흰 테두리와 글자. 보이는 높이는 글자에 맞추고 누르는 곳은 위아래로 --touch-min.
+ * 올리거나 포커스면 흰 칸으로 뒤집히고, 링은 닫기처럼 흰 칸 안쪽에 */
+.notice-action {
+  position: relative;
+  flex: none;
+  min-width: var(--touch-min);
+  margin-left: var(--space-stack);
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-on-notice);
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.notice-action::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+.notice-action:hover,
+.notice-action:focus-visible {
+  background: var(--color-on-notice);
+  color: var(--color-notice);
+}
+
+.notice-action:focus-visible {
+  outline-offset: calc(var(--ring-w) * -1 - var(--border-w-thin));
+}

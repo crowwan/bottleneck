@@ -5,17 +5,26 @@ import {
   createConnection,
   KINDS,
   type Architecture,
+  type ComputeSettings,
   type Connection,
   type Kind,
   type KindSettings,
+  type NodeScaleMethod,
+  type PodScaleMethod,
   type SimElement,
 } from '../sim/architecture'
+import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from '../sim/methods'
 import { createElement, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import { validateArchitecture, type Problem, type ProblemCode } from '../sim/validate'
 import { overlaps } from './footprint'
 import { connectionId, elementId, firstUnusedNumber } from './ids'
 
 export type ConnectionValues = Pick<Connection, 'share' | 'timeout' | 'retries'>
+
+// 파드 쪽인가 노드 쪽인가와 그쪽의 방식
+export type ScaleMethodChange =
+  | { readonly target: 'pods'; readonly method: PodScaleMethod }
+  | { readonly target: 'nodes'; readonly method: NodeScaleMethod }
 
 export type EditCommand =
   // 놓기 줄에서 놓기: 그 종류의 첫 제품, 이름에 번호, 20px 격자, 이미 있는 블록과 겹치면 (20, 20)씩 비킴
@@ -36,6 +45,8 @@ export type EditCommand =
   | { readonly type: 'changeProduct'; readonly id: string; readonly product: ProductId }
   // 설정값 바꾸기(발생원의 초당 양도 이 명령). 종류와 설정값을 통째로 준다
   | { readonly type: 'setSettings'; readonly id: string; readonly change: KindSettings }
+  // 확장 방식 바꾸기(SPEC-008): 그 방식의 표에 있는 값만 기본값으로 채운다. 이미 그 방식이면 그대로. 자동 확장·노드가 없으면 kindMismatch
+  | ({ readonly type: 'setScaleMethod'; readonly id: string } & ScaleMethodChange)
   // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 모양은 setSettings(발생원)로 바꾼다
   | { readonly type: 'setDuration'; readonly duration: number }
   | { readonly type: 'setConnectionValues'; readonly id: string; readonly values: ConnectionValues }
@@ -96,6 +107,8 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       return changeProduct(architecture, command.id, command.product, nextId)
     case 'setSettings':
       return setSettings(architecture, command.id, command.change, nextId)
+    case 'setScaleMethod':
+      return setScaleMethod(architecture, command.id, command, nextId)
     case 'setDuration':
       return checked({ ...architecture, duration: command.duration }, 'architecture', null, NOTHING_CREATED, nextId)
     case 'setConnectionValues':
@@ -328,6 +341,30 @@ function setSettings(architecture: Architecture, id: string, change: KindSetting
   if (element.kind !== change.kind) return rejected('kindMismatch')
   const { product, name, x, y } = element
   return checked(replaceElement(architecture, { id, product, name, x, y, ...change }), 'element', id, NOTHING_CREATED, nextId)
+}
+
+function setScaleMethod(architecture: Architecture, id: string, change: ScaleMethodChange, nextId: number): CommandResult {
+  const element = architecture.elements.find((candidate) => candidate.id === id)
+  if (element === undefined) return rejected('unknownElement')
+  const settings = element.kind === 'compute' ? withScaleMethod(element.settings, change) : null
+  if (settings === null) return rejected('kindMismatch')
+  return setSettings(architecture, id, { kind: 'compute', settings }, nextId)
+}
+
+// 방식을 바꾼 설정값. 바꿀 자동 확장·노드가 없으면(Lambda) null
+function withScaleMethod(settings: ComputeSettings, change: ScaleMethodChange): ComputeSettings | null {
+  if (change.target === 'pods') {
+    const { autoscale } = settings
+    if (autoscale === null) return null
+    if (autoscale.method === change.method) return settings
+    const { values } = POD_METHOD_DEFAULTS[change.method]
+    // 파드 최대는 그대로 두므로, 기본 최소가 그보다 크면 최대에 맞춘다
+    return { ...settings, autoscale: { ...autoscale, ...values, method: change.method, min: Math.min(values.min, autoscale.max) } }
+  }
+  const { nodes } = settings
+  if (nodes === null) return null
+  if (nodes.method === change.method) return settings
+  return { ...settings, nodes: { ...nodes, ...NODE_METHOD_DEFAULTS[change.method].values, method: change.method } }
 }
 
 function setConnectionValues(architecture: Architecture, id: string, values: ConnectionValues, nextId: number): CommandResult {

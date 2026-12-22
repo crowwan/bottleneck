@@ -27,7 +27,7 @@ import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPan
 import type { Architecture, Kind, LoadShape } from '../sim/architecture'
 import { createConnection, DEFAULT_DURATION, KINDS } from '../sim/architecture'
 import { BLANK_ARCHITECTURE, EXAMPLES, exampleById } from '../sim/examples'
-import { createElement, type ProductId } from '../sim/products'
+import { createElement, PRODUCTS, type ProductId } from '../sim/products'
 import { readResult, type SimState } from '../sim/step'
 import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { StatusBadge } from '../element/StatusBadge'
@@ -37,6 +37,7 @@ import { baselineAt } from '../test/architectures'
 import '../App.css'
 import { ClusterSections } from './ClusterSections'
 import { LoadSections } from './LoadSections'
+import { ReleaseSections } from './ReleaseSections'
 import { Section } from './Section'
 import './Catalog.css'
 
@@ -61,6 +62,7 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-ring', '포커스 링'],
   ['--color-notice', '알림 한 줄의 바탕(먹)'],
   ['--color-on-notice', '알림 한 줄의 글자(흰색)'],
+  ['--color-scrim', '뜬 창의 뒤 가림'],
 ]
 
 // 글자 토큰: [크기 토큰, 두께 토큰, 쓰는 곳, 견본]
@@ -130,7 +132,7 @@ const TIP_ROWS: ReadonlyArray<readonly [string, Tip[]]> = [
 
 // 1초마다 파드를 하나씩 만드는 EKS. 12초 뒤에는 빈자리 둘을 채운 파드가 뜨는 중이고 나머지는 노드를 기다린다
 function growingApi(): Architecture {
-  const autoscale = { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 1, startupTime: 30 }
+  const autoscale = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 1, startupTime: 30 }
   return {
     duration: 300,
     elements: [source('사용자', 5000), compute('API 서버', { count: 14, autoscale })],
@@ -381,6 +383,7 @@ export function Catalog() {
       <SaveSections />
       <LoadSections />
       <ClusterSections />
+      <ReleaseSections />
     </main>
   )
 }
@@ -741,12 +744,15 @@ function SaveSections() {
       </Section>
 
       <Section title="알림 한 줄">
-        <p className="catalog-caption">캔버스 아래 가운데, 전체 보기 단추 줄 위. 닫기 없음(4초 뒤 사라짐) / 닫기 있음(열지 못한 알림)</p>
+        <p className="catalog-caption">캔버스 아래 가운데, 전체 보기 단추 줄 위. 닫기 없음(4초 뒤 사라짐) / 닫기 있음(열지 못한 알림) / 단추와 닫기(새 버전 알림)</p>
         <div className="catalog-floor catalog-notice">
           <NoticeLine text="API 서버 + DB 열림 · 방금 것은 메뉴에 남았습니다" />
         </div>
         <div className="catalog-floor catalog-notice">
           <NoticeLine text="파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다" onClose={() => undefined} />
+        </div>
+        <div className="catalog-floor catalog-notice">
+          <NoticeLine text="v0.2 에 새 기능이 있습니다" action={{ label: '보기', run: () => undefined }} onClose={() => undefined} />
         </div>
       </Section>
     </>

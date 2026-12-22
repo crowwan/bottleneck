@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, DURATIONS, KINDS, SHAPES, type Architecture, type Connection, type Kind, type NodeSettings, type SimElement } from './architecture'
+import { createConnection, DURATIONS, KINDS, POD_SCALE_METHODS, SHAPES, type Architecture, type AutoscaleSettings, type Connection, type Kind, type NodeSettings, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { createElement, type ProductId } from './products'
 import { validateArchitecture, type Problem } from './validate'
@@ -322,6 +322,53 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     })
   })
 
+  describe('SPEC-008 확장 방식의 값', () => {
+    it.each([
+      ['perPod', 0],
+      ['perPod', 10_001],
+      ['perPod', 2.5],
+      ['wakeInterval', 0.5],
+      ['wakeInterval', 601],
+      ['scaleDownWait', -1],
+      ['scaleDownWait', 3601],
+      ['scaleDownWait', Number.NaN],
+    ] as const)('AC-21 자동 확장의 %s 가 %s 이면 방식과 상관없이 autoscale 아래 값 이름으로 알려 준다', (field, value) => {
+      for (const method of POD_SCALE_METHODS) {
+        expect(validateArchitecture(withAutoscale({ method, [field]: value }))).toEqual([problem('outOfRange', 'element', 'api', `autoscale.${field}`)])
+      }
+    })
+
+    it.each([
+      ['callInterval', 0.5],
+      ['callInterval', 601],
+      ['emptyWait', -1],
+      ['emptyWait', 3601],
+    ] as const)('AC-21 노드의 %s 가 %s 이면 nodes 아래 값 이름으로 알려 준다', (field, value) => {
+      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'element', 'api', `nodes.${field}`)])
+    })
+
+    it('AC-21 경계값은 통과한다', () => {
+      expect(validateArchitecture(withAutoscale({ perPod: 1, wakeInterval: 1, scaleDownWait: 0 }))).toEqual([])
+      expect(validateArchitecture(withAutoscale({ perPod: 10_000, wakeInterval: 600, scaleDownWait: 3600 }))).toEqual([])
+      expect(validateArchitecture(withNodes({ callInterval: 1, emptyWait: 0 }))).toEqual([])
+      expect(validateArchitecture(withNodes({ callInterval: 600, emptyWait: 3600 }))).toEqual([])
+    })
+
+    it('AC-9 파드 최소 0 은 사용률 기준이면 자동 확장이 꺼져 있어도 문제이고, 큐 기준이면 통과한다', () => {
+      for (const enabled of [true, false]) {
+        expect(validateArchitecture(withAutoscale({ enabled, method: 'utilization', min: 0 }))).toEqual([
+          problem('podMinZero', 'element', 'api', 'autoscale.min'),
+        ])
+        expect(validateArchitecture(withAutoscale({ enabled, method: 'queue', min: 0 }))).toEqual([])
+      }
+      expect(validateArchitecture(withAutoscale({ method: 'utilization', min: 1 }))).toEqual([])
+    })
+
+    it('AC-9 음수인 파드 최소는 범위 문제 하나로만 알린다', () => {
+      expect(validateArchitecture(withAutoscale({ min: -1 }))).toEqual([problem('outOfRange', 'element', 'api', 'autoscale.min')])
+    })
+  })
+
   describe('스펙이 문제로 보지 않는 것', () => {
     it('아무 데도 이어지지 않은 요소는 문제가 아니다', () => {
       const architecture: Architecture = {
@@ -391,7 +438,7 @@ function settingsChanged(element: SimElement, field: string, value: number): Sim
 }
 
 // API 서버(EKS)의 자동 확장 값을 바꾼다
-function withAutoscale(change: Record<string, number>): Architecture {
+function withAutoscale(change: Partial<AutoscaleSettings>): Architecture {
   return withElement('api', (element) => {
     if (element.kind !== 'compute' || element.settings.autoscale === null) return element
     return { ...element, settings: { ...element.settings, autoscale: { ...element.settings.autoscale, ...change } } }

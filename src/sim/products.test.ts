@@ -4,7 +4,7 @@ import { createElement, isProductId, PRODUCTS, type ProductId } from './products
 
 const PLACE = { id: 'e1', name: '요소', x: 10, y: 20 }
 
-// 스펙 "제품 (v0.1)" 표와 SPEC-006 "노드 설정" 표 그대로. 시간은 초, 비율은 0~1
+// 스펙 "제품 (v0.1)" 표와 SPEC-006 "노드 설정", SPEC-008 "파드 확장"·"노드 확장" 표 그대로. 시간은 초, 비율은 0~1
 const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
   user: { kind: 'source', settings: { requestsPerSecond: 500, shape: 'flat' } },
   alb: { kind: 'loadBalancer', settings: { limit: 5000 } },
@@ -14,8 +14,20 @@ const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
       count: 8,
       concurrency: 8,
       workTime: 0.06,
-      autoscale: { enabled: false, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
-      nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
+      autoscale: {
+        enabled: false,
+        method: 'utilization',
+        min: 2,
+        max: 30,
+        targetUtilization: 0.7,
+        perPod: 5,
+        interval: 15,
+        wakeInterval: 30,
+        step: 'double',
+        scaleDownWait: 300,
+        startupTime: 30,
+      },
+      nodes: { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 },
     },
   },
   lambda: { kind: 'compute', settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null, nodes: null } },

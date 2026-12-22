@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { PRODUCTS } from '../sim/products'
 import { createState, readResult, step, type SimResult } from '../sim/step'
 import {
   compute,
@@ -259,8 +260,8 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
 
 describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () => {
   // 1초마다 확인하고 파드가 2초 만에 뜬다. 노드 하나에 파드 넷
-  const AUTOSCALE: AutoscaleSettings = { enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 2 }
-  const NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 2 }
+  const NODES = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 
   // 파드 하나가 초당 100 을 처리하는 EKS
   function growing(id: string, autoscale: Partial<AutoscaleSettings> = {}, settings: Partial<ComputeSettings> = {}) {

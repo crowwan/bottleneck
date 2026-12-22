@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement } from '../sim/products'
+import { createElement, PRODUCTS } from '../sim/products'
 import { linesOf, productOptions, type PanelLine } from './elementLines'
 import { screenText } from './units'
 
@@ -22,8 +22,8 @@ function shown(lines: readonly PanelLine[]): string[] {
   })
 }
 
-const AUTOSCALE = { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
-const NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
+const NODES = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 const NODE_LINES = ['[노드]', '노드당 파드 수 4', '노드 최소 1', '노드 최대 10', '노드가 뜨는 시간 60 초']
 const AUTOSCALE_ON = {
   id: 'api',

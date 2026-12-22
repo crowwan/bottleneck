@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
+import { PRODUCTS } from './products'
 import { readResult, step, STEP_SECONDS, type SimState } from './step'
 import { compute, connect, db, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, queue, run, source } from './testing'
 
@@ -67,7 +68,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   })
 
   it('자동 확장이 켜진 채 설정값의 개수를 바꾸면 지금 개수를 새 설정값으로 다시 맞춘다', () => {
-    const autoscale: AutoscaleSettings = { enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
+    const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
       duration: 300,
       elements: [source('s', 1000), compute('c', { ...HUNDRED, autoscale })],
@@ -82,7 +83,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   })
 
   it('자동 확장의 최대를 지금 개수 아래로 낮추면 다음 걸음부터 최대로 줄인다', () => {
-    const autoscale: AutoscaleSettings = { enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
+    const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
       duration: 300,
       elements: [source('s', 1000), compute('c', { ...HUNDRED, autoscale })],
@@ -172,8 +173,8 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸기', () => {
-  const NODES: NodeSettings = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
-  const AUTOSCALE: AutoscaleSettings = { enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
+  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
 
   type Change = {
     readonly settings?: Partial<ComputeSettings>

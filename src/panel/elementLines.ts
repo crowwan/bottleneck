@@ -90,7 +90,7 @@ export function linesOf(element: SimElement): PanelLine[] {
   }
 }
 
-type AutoscaleValue = Exclude<keyof AutoscaleSettings, 'enabled'>
+type AutoscaleValue = 'min' | 'max' | 'targetUtilization' | 'interval' | 'startupTime'
 
 // 자동 확장을 켜면 더 보이는 다섯 줄의 이름과 단위
 const AUTOSCALE_LINES: ReadonlyArray<{ key: AutoscaleValue; label: string; unit: Unit }> = [
@@ -102,7 +102,7 @@ const AUTOSCALE_LINES: ReadonlyArray<{ key: AutoscaleValue; label: string; unit:
 ]
 
 // "노드" 묶음의 네 줄
-const NODE_LINES: ReadonlyArray<{ key: keyof NodeSettings; label: string; unit: Unit }> = [
+const NODE_LINES: ReadonlyArray<{ key: 'podsPerNode' | 'min' | 'max' | 'startupTime'; label: string; unit: Unit }> = [
   { key: 'podsPerNode', label: '노드당 파드 수', unit: null },
   { key: 'min', label: '노드 최소', unit: null },
   { key: 'max', label: '노드 최대', unit: null },
