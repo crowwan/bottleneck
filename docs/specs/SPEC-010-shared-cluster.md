@@ -1,9 +1,9 @@
 ---
 id: SPEC-010
 title: 클러스터 하나에 워크로드 여럿 — Deployment 들이 같은 노드를 나눠 쓰기
-status: draft
+status: in-progress
 milestone: v0.3
-issue:
+issue: "#225"
 prototype: https://claude.ai/artifact/5oPAQyye2DSnXhgt79BVrq
 updated: 2026-12-23
 ---
@@ -255,3 +255,5 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 |---|---|
 | 2026-12-23 | 초안. 시안의 셋은 고르지 않아 추천안으로 씀 |
 | 2026-12-23 | 시안의 셋을 추천안으로 고름(`picks/workloads-v1`). 열린 질문 1 닫음 |
+| 2026-12-23 | 승인("시안봤고 추천대로 가자"). 열린 질문 2~4 는 추천안대로 간다 |
+| 2026-12-23 | 이슈 분해: 상위 #225, 하위 #226~#234(계산과 저장 판 5 → 도는 중 설정 · 클러스터 칸 · 말 · 틀과 고르기 · 클러스터 패널 · Service 이름표 · 예시 → 마무리) |
