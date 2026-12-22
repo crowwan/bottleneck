@@ -181,7 +181,7 @@ type LiveViewProps = {
   notices: NoticeStore
   // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
   onNoticeClosed(): void
-  // 멈춤·빠르기. 다른 것을 열어 다시 세워도 그대로라 App 이 갖는다
+  // 멈춤·빠르기. 다른 것을 열어 다시 세워도 그대로라 App 이 갖는다. 고리가 스스로 멈춘 것(부하 테스트의 끝)도 onRunningChange 로 온다
   running: boolean
   onRunningChange(running: boolean): void
   speed: number
@@ -194,7 +194,7 @@ type LiveViewProps = {
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
 function LiveView({ initial, menu, workspace, frames, visibility, wide, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
-  const loop = useSimLoop(initial, { frames, visibility, speed, running })
+  const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
   const editor = useSyncExternalStore(editorStore.subscribe, editorStore.get)
   const architecture = editor.present

@@ -549,6 +549,41 @@ describe('SPEC-002 흐름 보기 — 아래 조작 줄의 시간', () => {
   })
 })
 
+// 기준 예시의 발생원을 "갑자기"로 바꾼 것(5분에 끝난다)
+const SPIKE: Architecture = {
+  ...BASELINE_ARCHITECTURE,
+  elements: BASELINE_ARCHITECTURE.elements.map((element) =>
+    element.kind === 'source' ? { ...element, settings: { ...element.settings, shape: 'spike' as const } } : element,
+  ),
+}
+
+describe('SPEC-005 부하 테스트 — 끝에서 멈춘 것과 멈춤 단추', () => {
+  it('시험이 끝나 고리가 저절로 멈추면 단추도 멈춘 것을 알고, 누르면 이어 돌고, 끝난 뒤 처음부터는 바로 돈다', () => {
+    const frames = renderApp({ architecture: SPIKE })
+    chooseSpeed('16배')
+    expect(screen.getByRole('button', { name: '멈춤' })).toBeInTheDocument()
+
+    runFor(frames, 310, 16)
+    expect(elapsed()).toHaveTextContent('5:00')
+
+    // 단추가 어긋나 있으면(아직 "멈춤") 한 번 눌러서는 이어지지 않는다
+    fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
+    act(() => frames.advance(0))
+    runFor(frames, 10, 16)
+    expect(elapsed()).toHaveTextContent('5:10')
+
+    fireEvent.click(screen.getByRole('button', { name: '처음부터' }))
+    runFor(frames, 310, 16)
+    expect(elapsed()).toHaveTextContent('5:00')
+    fireEvent.click(screen.getByRole('button', { name: '처음부터' }))
+    expect(elapsed()).toHaveTextContent('0:00')
+    expect(screen.getByRole('button', { name: '멈춤' })).toBeInTheDocument()
+    act(() => frames.advance(0))
+    runFor(frames, 6, 16)
+    expect(elapsed()).toHaveTextContent('0:06')
+  })
+})
+
 describe('SPEC-002 흐름 보기 — 기준 예시가 검사를 통과하지 못할 때', () => {
   it('AC-25 캔버스 대신 문제 목록이 글자로 보인다', () => {
     renderApp({ architecture: BROKEN })
