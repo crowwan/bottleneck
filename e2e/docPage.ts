@@ -53,6 +53,22 @@ export async function boxOf(locator: Locator): Promise<Box> {
   return box
 }
 
+// 블록들이 이름표까지 캔버스 안에 다 보일 때까지. 이름표는 블록의 상자 밖이라 따로 본다(장식이라 글자로 찾는다)
+export async function expectInView(page: Page, names: readonly string[]): Promise<void> {
+  await expect(async () => {
+    const canvas = await boxOf(canvasOf(page))
+    for (const name of names) {
+      const block = blockNamed(page, name)
+      for (const box of [await boxOf(block), await boxOf(block.getByText(name, { exact: true }))]) {
+        expect(box.x, name).toBeGreaterThanOrEqual(canvas.x)
+        expect(box.y, name).toBeGreaterThanOrEqual(canvas.y)
+        expect(box.x + box.width, name).toBeLessThanOrEqual(canvas.x + canvas.width)
+        expect(box.y + box.height, name).toBeLessThanOrEqual(canvas.y + canvas.height)
+      }
+    }
+  }).toPass({ timeout: 5000 })
+}
+
 // 지난 시간(분:초)을 초로
 export async function elapsedSeconds(page: Page): Promise<number> {
   const text = (await page.getByRole('timer', { name: '지난 시간' }).textContent()) ?? ''

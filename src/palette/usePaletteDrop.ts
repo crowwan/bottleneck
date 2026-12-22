@@ -10,11 +10,15 @@ export type PaletteDrop = {
   onDragStart(kind: Kind, event: ReactPointerEvent<HTMLButtonElement>): void
 }
 
-// 놓기 줄에서 놓기 (SPEC-003 "요소 놓기"): 누르기·Enter 는 캔버스에 보이는 곳의 가운데에, 끌어다 놓기는 놓은 자리에 place 를 부른다.
+// 놓기 줄에서 놓기 (SPEC-003 "요소 놓기"): 누르기·Enter 는 캔버스에 보이는 곳의 가운데에(placeAtCenter), 끌어다 놓기는 놓은 자리에(placeAt) 놓는다.
 // 끌기는 포인터 이벤트로 만든다(HTML 끌어다 놓기 API 는 터치에서 안 된다). 누른 단추가 포인터를 잡아(setPointerCapture)
 // 끄는 동안 캔버스의 블록·바닥이 포인터 이벤트를 받지 않는다. 그래서 뗀 뒤의 click 은 늘 그 단추로 오고, 끌기 뒤의 그 click 은 삼킨다.
 // 캔버스 밖에서 놓거나 Esc 면 아무것도 놓지 않는다
-export function usePaletteDrop(canvas: RefObject<CanvasPlacement | null>, place: (kind: Kind, spot: Spot) => void): PaletteDrop {
+export function usePaletteDrop(
+  canvas: RefObject<CanvasPlacement | null>,
+  placeAtCenter: (kind: Kind) => void,
+  placeAt: (kind: Kind, spot: Spot) => void,
+): PaletteDrop {
   const [drag] = useState(createPaletteDrag)
   const dragging = useSyncExternalStore(drag.subscribe, () => drag.getGhost()?.kind ?? null)
   // 지금 끌기의 창 이벤트 떼기. 끌기가 없으면 null
@@ -24,8 +28,7 @@ export function usePaletteDrop(canvas: RefObject<CanvasPlacement | null>, place:
 
   function onPick(kind: Kind): void {
     if (drag.takeClick()) return
-    const spot = canvas.current?.centerSpot()
-    if (spot) place(kind, spot)
+    placeAtCenter(kind)
   }
 
   function onDragStart(kind: Kind, event: ReactPointerEvent<HTMLButtonElement>): void {
@@ -51,7 +54,7 @@ export function usePaletteDrop(canvas: RefObject<CanvasPlacement | null>, place:
       const dropped = drag.release()
       end(dropped !== null)
       const spot = dropped && canvas.current?.dropSpot(up.clientX, up.clientY)
-      if (dropped && spot) place(dropped.kind, spot)
+      if (dropped && spot) placeAt(dropped.kind, spot)
     }
     function onLost(lost: PointerEvent): void {
       if (lost.pointerId !== pointerId) return

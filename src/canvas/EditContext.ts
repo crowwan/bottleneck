@@ -13,7 +13,7 @@ export type EditActions = {
   settle(): void // 끌기를 놓음·블록을 떠남: 묶음을 닫아 한 단계로. 고른 것을 바꾸는 처리기(select 등)도 먼저 닫는다
   connect(from: string, to: string): void // 붙는 자리에서 끌어 놓음: from → to 연결(받으면 새 연결을 고른다)
   connectableKinds(from: string): readonly Kind[] // ＋ 판: from 뒤에 이을 수 있는 종류(src/edit). 비어 있으면 ＋ 가 없다
-  addConnected(from: string, kind: Kind): string | null // ＋ 판에서 고름: 오른쪽 한 칸에 놓고 이어 새 요소를 고른다. 새 요소 id
+  addConnected(from: string, kind: Kind): string | null // ＋ 판에서 고름: 오른쪽 한 칸에 놓고 이어 새 요소를 고른다(화면 밖이면 따라간다). 새 요소 id
 }
 
 // 요소 모양(ElementNode)이 블록의 키(Enter·화살표)와 포커스 떠남에 쓴다. 처리기는 늘 같은 객체라 요소가 다시 그려지지 않는다
