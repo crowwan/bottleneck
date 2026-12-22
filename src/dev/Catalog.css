@@ -223,3 +223,19 @@
 .catalog-narrow {
   width: min(100%, calc(var(--tip-w) + var(--traffic-slider-w)));
 }
+
+/* 클러스터 펼쳐 보기(SPEC-006) 견본: 칸을 띠처럼 흰 면에 늘어놓는다 */
+.catalog-clusters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-gutter) * 2);
+}
+
+.catalog-clusters figure {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-stack);
+  width: var(--cluster-w);
+  margin: 0;
+}

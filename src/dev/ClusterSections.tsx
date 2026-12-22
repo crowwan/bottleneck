@@ -1,0 +1,113 @@
+import { Cluster } from '../cluster/Cluster'
+import type { ClusterData, ClusterNode, PodSlot } from '../cluster/clusterData'
+import { Graph } from '../graph/Graph'
+import type { GraphNodeUp } from '../graph/graphData'
+import { GraphStrip } from '../graph/GraphStrip'
+import { GRAPH_LABEL, PICKED, PICKED_LEGEND, PICKED_NOW } from './graphSamples'
+import { Section } from './Section'
+
+// 클러스터 펼쳐 보기(SPEC-006)의 부품 견본: 클러스터 칸, 그래프의 노드가 뜬 시각. 값은 계산에서 오지 않고 여기서 적은 것이다
+
+type Counts = { running?: number; starting?: number; perNode?: number }
+
+// 뜬 노드 하나: 도는 중, 뜨는 중, 나머지는 빈자리
+function up(number: number, { running = 0, starting = 0, perNode = 4 }: Counts): ClusterNode {
+  const slots = Array.from({ length: perNode }, (_, index): PodSlot => {
+    if (index < running) return 'running'
+    return index < running + starting ? 'starting' : 'empty'
+  })
+  return { number, ready: true, slots }
+}
+
+// 뜨는 중인 노드: 모두 빈자리
+function booting(number: number, perNode = 4): ClusterNode {
+  return { ...up(number, { perNode }), ready: false }
+}
+
+function fullNodes(count: number, perNode = 4): ClusterNode[] {
+  return Array.from({ length: count }, (_, index) => up(index + 1, { running: perNode, perNode }))
+}
+
+type Extra = Partial<Pick<ClusterData, 'name' | 'waiting' | 'down' | 'cappedBy'>>
+
+function clusterOf(nodes: readonly ClusterNode[], { name = 'API 서버', waiting = 0, down = false, cappedBy = null }: Extra = {}): ClusterData {
+  const slots = nodes.flatMap((node) => node.slots)
+  const count = (state: PodSlot) => slots.filter((slot) => slot === state).length
+  const readyNodes = nodes.filter(({ ready }) => ready).length
+  const summary = `${name} 클러스터. 노드 ${readyNodes}, 뜨는 중 ${nodes.length - readyNodes}. 파드 도는 중 ${count('running')}, 뜨는 중 ${count('starting')}, 자리 없음 ${waiting}`
+  return { name, running: count('running'), readyNodes, cappedBy, nodes, waiting, down, summary }
+}
+
+const GROWING = clusterOf([up(1, { running: 4 }), up(2, { running: 1, starting: 2 }), booting(3)], { waiting: 3, down: true })
+const DEFAULT_RANGE = clusterOf(fullNodes(10), { waiting: 4, down: true, cappedBy: 'nodes' })
+
+const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
+  { caption: '노드 하나, 빈자리 하나', data: clusterOf([up(1, { running: 3 })]) },
+  { caption: '노드 여럿, 뜨는 중인 파드', data: clusterOf([up(1, { running: 4 }), up(2, { running: 1, starting: 2 })]) },
+  { caption: '무너진 동안: 뜨는 중인 노드, 자리 없음', data: GROWING },
+  { caption: '파드 최대', data: clusterOf([...fullNodes(2), up(3, { running: 2 })], { down: true, cappedBy: 'pods' }) },
+  { caption: '노드 최대, 기본값의 범위(노드 10 × 4 + 자리 없음 4): 스크롤 없이', data: DEFAULT_RANGE },
+  { caption: '긴 이름과 천 단위: 이름만 말줄임', data: { ...DEFAULT_RANGE, name: '주문을 받아 결제까지 처리하는 API 서버', running: 3200, readyNodes: 100 } },
+  { caption: '넘침: 노드 30, 노드당 파드 8. 가운데만 스크롤', data: clusterOf(fullNodes(30, 8), { waiting: 12, down: true, cappedBy: 'nodes' }) },
+  { caption: '노드당 파드 1', data: clusterOf([...fullNodes(3, 1), up(4, { starting: 1, perNode: 1 }), booting(5, 1)], { waiting: 1 }) },
+  { caption: '노드당 파드 32: 한 줄에 여덟', data: clusterOf([up(1, { running: 32, perNode: 32 }), up(2, { running: 9, starting: 5, perNode: 32 })]) },
+]
+
+const NODE_UPS: ReadonlyArray<{ caption: string; nodeUps: readonly GraphNodeUp[] }> = [
+  { caption: '하나', nodeUps: [{ at: 90, label: '노드 2' }] },
+  {
+    caption: '글자가 겹쳐 선만 남은 것(1:32), 지금 이름표 뒤에 놓인 글자(2:12): 지금 이름표가 위',
+    nodeUps: [{ at: 90, label: '노드 2' }, { at: 92, label: null }, { at: 110, label: '노드 4' }, { at: 132, label: '노드 5' }],
+  },
+  { caption: '축의 끝에 가까우면 글자가 선의 왼쪽', nodeUps: [{ at: 280, label: '노드 100' }] },
+]
+
+export function ClusterSections() {
+  return (
+    <>
+      <Section title="클러스터 칸">
+        <p className="catalog-caption">그래프 띠에서 고른 EKS 컴퓨트의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 도는 중, 빗금 뜨는 중, 테두리만 빈자리, 주황 점선 자리 없음)</p>
+        <div className="catalog-clusters">
+          {CLUSTERS.map(({ caption, data }) => (
+            <figure key={caption}>
+              <figcaption className="catalog-caption">{caption}</figcaption>
+              <Cluster data={data} />
+            </figure>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="그래프 띠의 클러스터 칸">
+        <p className="catalog-caption">그래프의 오른쪽(화면 폭 1024 이상)</p>
+        <StripSample data={DEFAULT_RANGE} />
+        <p className="catalog-caption">그래프의 아래(화면 폭 1024 미만): 낮고 넓게</p>
+        <StripSample data={GROWING} stacked />
+        <p className="catalog-caption">좁은 폭: 기본값의 범위</p>
+        <div className="catalog-narrow">
+          <StripSample data={DEFAULT_RANGE} stacked />
+        </div>
+      </Section>
+
+      <Section title="그래프의 노드가 뜬 시각">
+        {NODE_UPS.map(({ caption, nodeUps }) => (
+          <div key={caption}>
+            <p className="catalog-caption">{caption}</p>
+            <GraphStrip open onToggle={() => undefined} legend={PICKED_LEGEND}>
+              <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps }} now={PICKED_NOW} />
+            </GraphStrip>
+          </div>
+        ))}
+      </Section>
+    </>
+  )
+}
+
+// 고른 컴퓨트가 있을 때의 그래프는 짧아 이름표가 반에서 넘어간다
+function StripSample({ data, stacked }: { data: ClusterData; stacked?: boolean }) {
+  return (
+    <GraphStrip open onToggle={() => undefined} legend={PICKED_LEGEND} stacked={stacked}>
+      <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps: [{ at: 90, label: '노드 2' }] }} now={PICKED_NOW} narrow />
+      <Cluster data={data} />
+    </GraphStrip>
+  )
+}

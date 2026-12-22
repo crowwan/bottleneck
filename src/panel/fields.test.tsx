@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { NumberField, PanelNote, SelectBox, SelectField, ShareNote, SliderField, SwitchField } from './fields'
+import { FieldGroup, NumberField, PanelNote, SelectBox, SelectField, ShareNote, SliderField, SwitchField } from './fields'
 
 const noop = () => undefined
 
@@ -146,5 +146,23 @@ describe('SPEC-003 설정 패널의 설명 줄', () => {
     render(<ShareNote count={3} share={1 / 3} />)
 
     expect(screen.getByText(/나가는 호출 3개 가운데 이 연결의 몫/)).toHaveTextContent('나가는 호출 3개 가운데 이 연결의 몫 33%')
+  })
+})
+
+describe('SPEC-006 설정 패널의 묶음', () => {
+  it('AC-31 작은 제목이 이름인 묶음 안에 줄들이 차례로 있고, 묶음 밖의 줄은 들지 않는다', () => {
+    render(
+      <>
+        <NumberField label="파드가 뜨는 시간" text="30" onTextChange={noop} onCommit={noop} />
+        <FieldGroup title="노드">
+          <NumberField label="노드 최소" text="1" onTextChange={noop} onCommit={noop} />
+          <NumberField label="노드 최대" text="10" onTextChange={noop} onCommit={noop} />
+        </FieldGroup>
+      </>,
+    )
+    const group = within(screen.getByRole('group', { name: '노드' }))
+
+    expect(group.getByText('노드')).toBeVisible()
+    expect(group.getAllByRole('textbox')).toEqual([screen.getByRole('textbox', { name: '노드 최소' }), screen.getByRole('textbox', { name: '노드 최대' })])
   })
 })

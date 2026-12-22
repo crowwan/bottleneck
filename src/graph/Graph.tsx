@@ -1,6 +1,6 @@
 import { memo, type PointerEvent, type ReactNode } from 'react'
 import { formatElapsed } from '../display/format'
-import { axisRatio, behindPath, LANE_VIEW, linePath, markerSide, sectionOf, stepPath, tickAlign } from './geometry'
+import { axisRatio, behindPath, LANE_VIEW, linePath, markerSide, nodeUpSide, sectionOf, stepPath, tickAlign } from './geometry'
 import type { GraphData, GraphMarkerData, PickedLines } from './graphData'
 import './Graph.css'
 
@@ -31,7 +31,7 @@ export function Graph({ label, data, now, pointer = null, narrow = false, onPoin
 
 // 눈금과 두 칸의 선. 점이 수백 개라 지금 선만 움직일 때는 다시 그리지 않는다
 const GraphLines = memo(function GraphLines({ data }: { data: GraphData }) {
-  const { axis, max, traffic, upcoming, picked, response } = data
+  const { axis, max, traffic, upcoming, picked, response, nodeUps } = data
   return (
     <>
       {axis.ticks.map((at) => {
@@ -56,6 +56,17 @@ const GraphLines = memo(function GraphLines({ data }: { data: GraphData }) {
             <path key={span.from} data-line="response-down" d={response.lines.map((line) => linePath(sectionOf(line, span), axis, response.max)).join('')} />
           ))}
         </Lane>
+      </div>
+      {/* 못 따라간 동안의 면에 묻히지 않게 선들 위에 그린다. 지금·포인터 이름표는 더 뒤에 그려져 글자가 겹치면 그것이 위다 */}
+      <div className="graph-rows">
+        {nodeUps.map(({ at, label }, index) => {
+          const ratio = axisRatio(axis, at)
+          return (
+            <span key={index} className="graph-node-up" data-side={nodeUpSide(ratio)} style={{ left: percent(ratio) }}>
+              {label}
+            </span>
+          )
+        })}
       </div>
     </>
   )

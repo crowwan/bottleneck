@@ -1,4 +1,4 @@
-import { useId, type ChangeEvent, type KeyboardEvent } from 'react'
+import { useId, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Slider } from '../controls/Slider'
 import type { FieldText } from '../controls/useDraft'
 import { formatPercent } from '../display/format'
@@ -156,6 +156,19 @@ export function SwitchField({ label, checked, onChange }: SwitchFieldProps) {
         </span>
       </span>
     </label>
+  )
+}
+
+// 줄의 묶음(SPEC-006 "노드"): 작은 제목 아래의 줄들. 제목이 묶음의 이름으로 읽힌다
+export function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div className="panel-group" role="group" aria-labelledby={id}>
+      <p id={id} className="panel-group-title">
+        {title}
+      </p>
+      {children}
+    </div>
   )
 }
 
