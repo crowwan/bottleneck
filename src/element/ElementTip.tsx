@@ -1,4 +1,3 @@
-import { Fragment } from 'react'
 import { STATE_LABELS, type ElementState } from './kinds'
 import { StatusBadge } from './StatusBadge'
 import './ElementTip.css'
@@ -27,10 +26,10 @@ export function ElementTip({ id, name, state, badge, description, rows }: Elemen
       <p className="element-tip-description">{description}</p>
       <dl className="element-tip-values">
         {rows.map(([term, value]) => (
-          <Fragment key={term}>
+          <div key={term} className="element-tip-row">
             <dt>{term}</dt>
             <dd>{value}</dd>
-          </Fragment>
+          </div>
         ))}
       </dl>
     </div>

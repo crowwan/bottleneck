@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { importFile } from './docPage'
 
 // 올리면 뜨는 정보를 실제 배치에서 본다: 포인터 옆 간격, 따라오기, 화면 끝에서 뒤집힘(화면 밖으로 나가지 않음),
 // 키보드 포커스·Esc, 터치, 그리고 블록이 포인터를 받아도 캔버스 밀기·확대가 그대로인지.
@@ -120,7 +121,7 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     const expected: Record<string, string[]> = {
       사용자: ['보내는 양', '응답 시간', '오류율'],
       ALB: ['들어오는 양', '처리 한도', '사용률'],
-      'API 서버': ['들어오는 양', '처리 한도', '사용률', '쌓임', '응답 시간'],
+      'API 서버': ['들어오는 양', '처리 한도', '사용률', '쌓임', '응답 시간', '파드', '노드'],
       큐: ['들어오는 양', '꺼내 가는 양', '쌓임', '대기 시간', '기다려도 되는 시간'],
       캐시: ['들어오는 양', '처리 한도', '사용률', '적중률'],
       DB: ['들어오는 양', '처리 한도', '사용률', '쌓임', '응답 시간'],
@@ -209,6 +210,49 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await expect(tipOf(page)).toContainText('DB · RDS 작게')
   })
 
+})
+
+// 파드가 최대 30 까지 만들어진 뒤 그대로 있는 구성: 빈자리 둘을 채운 파드는 끝내 뜨는 중이고, 나머지 14 는 끝내 뜨지 않는 노드를 기다린다
+const GROWING = {
+  version: 3,
+  name: '늘리는 중',
+  duration: 300,
+  elements: [
+    { id: 'user', kind: 'source', product: 'user', name: '사용자', x: 0, y: 0, settings: { requestsPerSecond: 5000, shape: 'flat' } },
+    {
+      id: 'api',
+      kind: 'compute',
+      product: 'eks',
+      name: 'API 서버',
+      x: 200,
+      y: 0,
+      settings: {
+        count: 14,
+        concurrency: 8,
+        workTime: 0.06,
+        autoscale: { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 0.1, startupTime: 9999 },
+        nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 9999 },
+      },
+    },
+  ],
+  connections: [{ id: 'c1', from: 'user', to: 'api', share: 1, timeout: 3, retries: 0 }],
+}
+
+test.describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보', () => {
+  test('AC-16 배지가 블록과 같은 "늘리는 중"이고, 파드 줄이 가장 길 때도 줄마다 이름과 값이 한 줄에 놓인다', async ({ page }) => {
+    await importFile(page, { name: 'growing.json', text: JSON.stringify(GROWING) })
+    await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/^API 서버, 늘리는 중,/)
+    const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
+    await page.mouse.move(api.x, api.y)
+
+    const tip = tipOf(page)
+    await expect(tip.getByText('늘리는 중', { exact: true })).toBeVisible()
+    await expect(tip.getByRole('definition').filter({ hasText: '자리 없음' })).toHaveText('14 · 뜨는 중 2 · 자리 없음 14')
+    await expect(tip.getByRole('definition').last()).toHaveText('4 · 뜨는 중 4')
+    // 값이 긴 줄이 다른 줄의 이름을 좁혀 두 줄로 만들지 않는다: 이름과 값의 높이가 모두 한 줄이다
+    const heights = await tip.locator('dt, dd').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().height)))
+    expect(new Set(heights).size).toBe(1)
+  })
 })
 
 test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보(터치)', () => {

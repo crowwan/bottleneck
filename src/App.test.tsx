@@ -5,6 +5,7 @@ import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { EXAMPLES, exampleById } from './sim/examples'
+import { compute, connect, HUNDRED, source } from './sim/testing'
 import { createNoticeStore, NOTICE_MS, type NoticeStore } from './notice/noticeStore'
 import type { Timer } from './timer'
 import {
@@ -280,6 +281,32 @@ describe('SPEC-002 흐름 보기 — 위 줄', () => {
     observer.disconnect()
 
     expect(summaryItem('응답 시간').textContent).not.toBe(responseBefore)
+    expect(mutations).toEqual([])
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — 늘리는 동안의 표시', () => {
+  it('AC-13 늘리는 중인 컴퓨트는 굵은 빨강 그대로이고 위 줄의 먼저 무너진 곳이다. 파드 최대에 걸려 배지가 바뀌어도 알림 영역은 다시 읽지 않는다', () => {
+    // 1초마다 확인하고 3초 만에 뜬다. 1초에 파드 최대 2 가 되고, 4초에 둘 다 돌아 더 늘 것이 없다
+    const api = compute('API 서버', {
+      ...HUNDRED,
+      autoscale: { enabled: true, min: 1, max: 2, targetUtilization: 0.7, interval: 1, startupTime: 3 },
+    })
+    const architecture: Architecture = { duration: 300, elements: [source('사용자', 1000), api], connections: [connect('사용자', 'API 서버')] }
+    const frames = renderApp({ architecture })
+    runFor(frames, 2, 1)
+
+    expect(screen.getByRole('group', { name: /^API 서버, 늘리는 중,/ })).toHaveAttribute('data-state', 'down')
+    const status = within(screen.getByRole('banner')).getByRole('status')
+    expect(status).toHaveTextContent('먼저 무너진 곳 API 서버')
+
+    const observer = new MutationObserver(() => undefined)
+    observer.observe(status, { subtree: true, childList: true, characterData: true, attributes: true })
+    runFor(frames, 3, 1)
+    const mutations = observer.takeRecords()
+    observer.disconnect()
+
+    expect(screen.getByRole('group', { name: /^API 서버, 먼저 무너짐,/ })).toHaveAttribute('data-state', 'down')
     expect(mutations).toEqual([])
   })
 })

@@ -71,6 +71,7 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
 }
 
 // 블록 상태와 배지 글자 ("상태와 배지" 표)
+// 원인인 무너짐: 늘어날 파드·노드가 남아 있으면 "늘리는 중"(SPEC-006). 상태는 무너짐 그대로이고 글자만 다르다
 function stateOf(element: SimElement, result: ElementResult, context: BlockContext): { state: ElementState; badge?: string } {
   switch (result.status) {
     case 'ok':
@@ -79,6 +80,7 @@ function stateOf(element: SimElement, result: ElementResult, context: BlockConte
       return { state: 'warn', badge: warnBadge(element, context) }
     case 'down':
       if (result.downRole?.role === 'follow') return { state: 'follow', badge: '따라 무너짐' }
+      if (result.cluster?.canGrow) return { state: 'down', badge: '늘리는 중' }
       return { state: 'down', badge: context.result.firstDown === element.id ? '먼저 무너짐' : '무너짐' }
   }
 }
