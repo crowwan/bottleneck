@@ -2,13 +2,10 @@ import { useState } from 'react'
 import { sliderMax } from '../controls/traffic'
 import { useDraft } from '../controls/useDraft'
 import type { EditCommand } from '../edit/commands'
-import { rangeOf } from '../sim/validate'
 import type { NumberLine } from './elementLines'
 import { NumberField, SliderField } from './fields'
 import { accepted, type PanelActions } from './panelActions'
-import { checkScreenText, fromScreen, rangeText, screenText, toScreen } from './units'
-
-const MIN_ABOVE_MAX = '최소는 최대보다 클 수 없습니다'
+import { checkScreenText, fromScreen, rejectText, screenText, toScreen } from './units'
 
 type NumberLineFieldProps = {
   // 줄의 모양(값 이름·레이블·단위·슬라이더·값). 요소의 줄과 연결의 줄이 같이 쓴다
@@ -27,9 +24,7 @@ export function NumberLineField({ line, command, actions }: NumberLineFieldProps
   const text = useDraft(screenText(line.value, unit), (typed) => {
     const check = checkScreenText(field, unit, typed)
     if (!check.ok) return { ok: false, alert: check.alert }
-    return accepted(actions.edit(command(check.value)), (reason) =>
-      reason === 'minAboveMax' ? MIN_ABOVE_MAX : rangeText(rangeOf(field), unit),
-    )
+    return accepted(actions.edit(command(check.value)), (reason) => rejectText(reason, field, unit))
   })
   // 받은 값이 끝보다 크면 끝을 늘린다(받은 값은 곧 line.value 로 돌아온다)
   if (slider === 'count' && screenValue > countMax) setCountMax(screenValue)

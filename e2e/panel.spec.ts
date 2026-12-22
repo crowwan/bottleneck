@@ -72,7 +72,7 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
     // 진짜 체크박스는 그린 길 아래에 투명하게 깔려 있어, 사람이 누르듯 줄(레이블)을 누른다
     await panelOf(page).getByText('자동 확장').click()
     await expect(panelOf(page).getByRole('switch', { name: '자동 확장' })).toBeChecked()
-    await expect(fieldOf(page, '뜨는 시간')).toBeAttached()
+    await expect(fieldOf(page, '파드가 뜨는 시간')).toBeAttached()
 
     const sizes = await panelOf(page).evaluate((panel) => ({
       panel: panel.scrollHeight - panel.clientHeight,
@@ -80,13 +80,36 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
     }))
     expect(sizes.page).toBe(0)
     // 마지막 줄까지 패널 안에서 스크롤해 닿는다
-    await fieldOf(page, '뜨는 시간').scrollIntoViewIfNeeded()
-    const [panelBox, lastBox] = await Promise.all([panelOf(page).boundingBox(), fieldOf(page, '뜨는 시간').boundingBox()])
+    await fieldOf(page, '파드가 뜨는 시간').scrollIntoViewIfNeeded()
+    const [panelBox, lastBox] = await Promise.all([panelOf(page).boundingBox(), fieldOf(page, '파드가 뜨는 시간').boundingBox()])
     if (panelBox === null || lastBox === null) throw new Error('패널이 그려지지 않았다')
     // 소수점 아래 배치(0.3px 등)는 넘친 것으로 보지 않는다
     expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height + 1)
-    // 720 에서는 넘친다(열 줄 + 머리·제품): 패널 안에 스크롤할 길이가 있다
+    // 720 에서는 넘친다(열 줄 + 노드 묶음 네 줄 + 머리·제품): 패널 안에 스크롤할 길이가 있다
     expect(sizes.panel).toBeGreaterThan(0)
+  })
+})
+
+test.describe('SPEC-006 설정 패널의 노드 묶음', () => {
+  test('높이 720 에서 자동 확장을 켠 EKS 의 패널을 휠로 끝까지 내리면 노드 묶음과 맨 아래 "지우기"가 다 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await blockNamed(page, 'API 서버').click()
+    const rowHeight = async () => (await fieldOf(page, '자기 일 시간').boundingBox())?.height
+    const before = await rowHeight()
+    await panelOf(page).getByText('자동 확장').click()
+    const nodes = panelOf(page).getByRole('group', { name: '노드' })
+    const remove = panelOf(page).getByRole('button', { name: '지우기' })
+    await expect(remove).not.toBeInViewport()
+
+    await panelOf(page).hover()
+    await page.mouse.wheel(0, 2000)
+
+    await expect(remove).toBeInViewport({ ratio: 1 })
+    await expect(nodes).toBeInViewport({ ratio: 1 })
+    expect(await rowHeight()).toBe(before)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBe(0)
+    await remove.click()
+    await expect(blockNamed(page, 'API 서버')).toHaveCount(0)
   })
 })
 

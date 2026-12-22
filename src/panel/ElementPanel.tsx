@@ -2,8 +2,8 @@ import { useDraft } from '../controls/useDraft'
 import { KIND_LABELS } from '../element/kinds'
 import type { KindSettings, SimElement } from '../sim/architecture'
 import { isProductId } from '../sim/products'
-import { linesOf, productOptions } from './elementLines'
-import { PanelNote, SelectField, SwitchField } from './fields'
+import { linesOf, productOptions, type PanelLine } from './elementLines'
+import { FieldGroup, PanelNote, SelectField, SwitchField } from './fields'
 import { NumberLineField } from './NumberLineField'
 import { accepted, type PanelActions } from './panelActions'
 import { ElementHead, SettingsPanel } from './SettingsPanel'
@@ -32,11 +32,19 @@ export function ElementPanel({ element, actions, onDelete }: ElementPanelProps) 
 
 function ElementLines({ element, actions }: Omit<ElementPanelProps, 'onDelete'>) {
   const setSettings = (change: KindSettings) => ({ type: 'setSettings', id: element.id, change }) as const
-  return linesOf(element).map((line) => {
+  const renderLine = (line: PanelLine) => {
+    if (line.type === 'group') {
+      return (
+        <FieldGroup key={line.title} title={line.title}>
+          {line.lines.map(renderLine)}
+        </FieldGroup>
+      )
+    }
     if (line.type === 'note') return <PanelNote key="note">{line.text}</PanelNote>
     if (line.type === 'switch') {
       return <SwitchField key={line.label} label={line.label} checked={line.checked} onChange={(checked) => actions.edit(setSettings(line.change(checked)))} />
     }
     return <NumberLineField key={line.field} line={line} command={(value) => setSettings(line.change(value))} actions={actions} />
-  })
+  }
+  return linesOf(element).map(renderLine)
 }

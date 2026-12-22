@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { checkScreenText, rangeText, screenText } from './units'
+import { checkScreenText, rangeText, rejectText, screenText } from './units'
 
 describe('SPEC-003 설정 패널의 화면 단위', () => {
   it('AC-15 자기 일 시간은 ms, 적중률·기준 사용률은 % 로 보인다(아키텍처 값은 초, 0~1)', () => {
@@ -29,6 +29,12 @@ describe('SPEC-003 설정 패널의 화면 단위', () => {
     for (const text of ['', 'abc', '1,000', '1e3', '0x10']) {
       expect(checkScreenText('limit', null, text)).toEqual({ ok: false, alert: '0 이상의 값만 받습니다' })
     }
+  })
+
+  it('SPEC-006 AC-32 최소가 최대보다 커서 받지 않은 것은 파드·노드의 줄 이름으로, 범위 밖은 그 줄의 범위로 알린다', () => {
+    expect(rejectText('minAboveMax', 'autoscale.max', null)).toBe('파드 최소는 파드 최대보다 클 수 없습니다')
+    expect(rejectText('nodeMinAboveMax', 'nodes.max', null)).toBe('노드 최소는 노드 최대보다 클 수 없습니다')
+    expect(rejectText('outOfRange', 'nodes.podsPerNode', null)).toBe('1~32 사이의 정수만 받습니다')
   })
 
   it('받는 범위 문장: 끝이 있으면 "~ 사이", 정수만이면 "정수만", 큰 수는 쉼표', () => {
