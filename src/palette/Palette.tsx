@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react'
+import type { MouseEvent, PointerEvent } from 'react'
 import { KINDS, type Kind } from '../sim/architecture'
 import { KindButton } from './KindButton'
 import './Palette.css'
@@ -16,7 +16,7 @@ type PaletteProps = {
   onRedo(): void
   // 종류 단추에 숫자 키 1~7 을 보인다(SPEC-009). 차례는 줄 그대로다
   showDigits?: boolean
-  // 맨 아래 ? 단추를 누름(단축키 목록). 없으면 단추가 없다
+  // 맨 아래 ? 단추를 누름(단축키 목록). 부르기 전에 단추가 포커스를 받는다. 없으면 단추가 없다
   onShowShortcuts?(): void
 }
 
@@ -40,7 +40,7 @@ export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUnd
       <div className="palette-tools">
         <ToolButton label="되돌리기" path={UNDO} disabled={!canUndo} onClick={onUndo} />
         <ToolButton label="다시 하기" path={REDO} disabled={!canRedo} onClick={onRedo} />
-        {onShowShortcuts && <ToolButton label="단축키" path={HELP} onClick={onShowShortcuts} />}
+        {onShowShortcuts && <ToolButton label="단축키" path={HELP} onClick={onShowShortcuts} focusOnClick />}
       </div>
     </div>
   )
@@ -53,9 +53,14 @@ const REDO = 'M16 4l5 5-5 5M21 9H10a5.5 5.5 0 0 0 0 11h4'
 const HELP = 'M8 8.5a4 4 0 1 1 6 3.5c-1.3.8-2 1.6-2 3M12 19.5v.01'
 
 // 그림만 있는 단추. 이름은 aria-label, 포인터를 올리면 같은 글자가 뜬다(title)
-function ToolButton({ label, path, disabled, onClick }: { label: string; path: string; disabled?: boolean; onClick(): void }) {
+// focusOnClick: 누르면 먼저 포커스를 받는다. 창을 여는 단추는 닫힌 창이 포커스를 여기로 돌려주는데, Safari 는 누른 단추에 포커스를 주지 않는다
+function ToolButton({ label, path, disabled, onClick, focusOnClick = false }: { label: string; path: string; disabled?: boolean; onClick(): void; focusOnClick?: boolean }) {
+  function onButtonClick(event: MouseEvent<HTMLButtonElement>): void {
+    if (focusOnClick) event.currentTarget.focus()
+    onClick()
+  }
   return (
-    <button type="button" className="tool-button" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className="tool-button" aria-label={label} title={label} disabled={disabled} onClick={onButtonClick}>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d={path} />
       </svg>
