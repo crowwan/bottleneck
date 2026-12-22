@@ -3,6 +3,9 @@
 import type { Connection, SimElement } from './architecture'
 import { sourceRateAt } from './shape'
 
+// 뜬 노드가 빈 채 이만큼 지나면 사라진다(SPEC-006). 설정이 아닌 고정값이다. 줄이기 전 기다림은 확장 방식 설정에서 정한다
+export const EMPTY_NODE_SECONDS = 30
+
 // 자기 일 시간. 발생원·로드 밸런서·큐는 자기 일이 없다
 export function workTimeOf(element: SimElement): number {
   switch (element.kind) {

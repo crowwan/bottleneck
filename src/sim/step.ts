@@ -4,6 +4,7 @@
 import type { Architecture, Connection, ConnectionMode, SimElement } from './architecture'
 import { initialAutoscale, nextAutoscale, type AutoscaleState } from './autoscale'
 import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, type CallOutcome } from './calls'
+import type { ClusterResult } from './cluster'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
 import { sourceRateAt } from './shape'
 import { judgeStatuses, NO_STATUSES, OK, type DownRole, type Statuses, type Status } from './status'
@@ -24,8 +25,10 @@ export type ElementResult = {
   readonly responseTime: number // 대기열 ÷ 처리 한도 + 한 건에 걸리는 시간
   readonly utilization: number | null // 들어오는 양 ÷ 처리 한도. 한도가 없으면 null
   readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
-  readonly count: number | null // 컴퓨트의 지금 개수. 다른 종류는 null
-  readonly starting: number | null // 컴퓨트의 뜨는 중인 개수(지금 개수에는 들지 않는다). 자동 확장이 꺼져 있으면 0, 다른 종류는 null
+  readonly count: number | null // 컴퓨트의 지금 개수. EKS 는 도는 중인 파드 수. 다른 종류는 null
+  readonly starting: number | null // 뜨는 중인 파드 수(지금 개수에는 들지 않는다). 자동 확장이 꺼져 있거나 Lambda 면 0, 다른 종류는 null
+  // 파드·노드의 모습(SPEC-006). 노드가 없는 요소(Lambda, 다른 종류)는 null. 모습이 그대로인 걸음에는 앞 걸음과 같은 객체다
+  readonly cluster: ClusterResult | null
   readonly status: Status // 괜찮음 · 아슬아슬 · 무너짐 (status.ts)
   readonly downAt: number | null // 무너짐이 된 시각(초). 무너짐이 아니면 null
   readonly downRole: DownRole | null // 무너짐일 때만: 원인, 또는 따라 무너짐과 따라간 원인들
@@ -74,10 +77,15 @@ export type SimState = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult>
   readonly sources: ReadonlyMap<string, SourceResult>
-  // 자동 확장이 켜진 컴퓨트마다 지금 개수·뜨는 중인 것·마지막 확인(autoscale.ts). 결과에는 지금 개수와 뜨는 중인 개수만 나간다
+  // 노드가 있는 컴퓨트마다 파드·노드·마지막 확인(autoscale.ts). 결과에는 그 가운데 reading 만 나간다
   readonly autoscale: ReadonlyMap<string, AutoscaleState>
   readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
 }
+
+type Reading = Pick<ElementResult, 'count' | 'starting' | 'cluster'>
+
+// 컴퓨트가 아닌 요소
+const NO_READING: Reading = { count: null, starting: null, cluster: null }
 
 const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }
 
@@ -93,8 +101,8 @@ export function createState(architecture: Architecture): SimState {
     const serviceTime = serviceTimeOf(element, calls)
     const scaling = initialAutoscale(element, 0)
     if (scaling) autoscale.set(element.id, scaling)
-    const count = countOf(element, scaling)
-    const capacity = capacityOf(element, serviceTime, count ?? 0)
+    const reading = readingOf(element, scaling)
+    const capacity = capacityOf(element, serviceTime, reading.count ?? 0)
     elements.set(element.id, {
       incoming: 0,
       capacity,
@@ -105,8 +113,7 @@ export function createState(architecture: Architecture): SimState {
       responseTime: serviceTime,
       utilization: capacity === null ? null : 0,
       failureRate: 0,
-      count,
-      starting: startingOf(element, scaling),
+      ...reading,
       serviceTime,
     })
   }
@@ -163,8 +170,8 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       utilization: previous.elements.get(element.id)?.utilization ?? null,
     })
     if (scaling) autoscale.set(element.id, scaling)
-    const count = countOf(element, scaling)
-    const capacity = capacityOf(element, serviceTime, count ?? 0)
+    const reading = readingOf(element, scaling)
+    const capacity = capacityOf(element, serviceTime, reading.count ?? 0)
 
     const handled = handleInflow(element, {
       incoming: pushedIn,
@@ -202,8 +209,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       responseTime: waitTimeOf(handled.queue, capacity) + serviceTime,
       utilization: utilizationOf(incoming, capacity, handled.queue),
       failureRate: combineFailures(ownFailure, downstreamFailure),
-      count,
-      starting: startingOf(element, scaling),
+      ...reading,
       serviceTime,
     })
   }
@@ -250,6 +256,7 @@ export function readResult(state: SimState): SimResult {
       failureRate: element.failureRate,
       count: element.count,
       starting: element.starting,
+      cluster: element.cluster,
       ...(state.statuses.elements.get(id) ?? OK),
     })
   }
@@ -348,8 +355,7 @@ function queueElementState(queue: QueueResult): ElementState {
     responseTime: 0,
     utilization: null,
     failureRate: 0,
-    count: null,
-    starting: null,
+    ...NO_READING,
     serviceTime: 0,
   }
 }
@@ -365,16 +371,10 @@ function sourcesOf(architecture: Architecture, elements: ReadonlyMap<string, Ele
   return sources
 }
 
-// 컴퓨트의 지금 개수. 자동 확장이 켜져 있으면 그 상태의 개수, 아니면 설정값의 개수
-function countOf(element: SimElement, scaling: AutoscaleState | undefined): number | null {
-  if (element.kind !== 'compute') return null
-  return scaling ? scaling.count : element.settings.count
-}
-
-// 컴퓨트의 뜨는 중인 개수. 자동 확장이 없거나 꺼져 있으면 0
-function startingOf(element: SimElement, scaling: AutoscaleState | undefined): number | null {
-  if (element.kind !== 'compute') return null
-  return scaling ? scaling.starting.length : 0
+// 컴퓨트의 개수와 파드·노드의 모습. 노드가 없는 컴퓨트(Lambda)는 설정값의 개수 그대로다
+function readingOf(element: SimElement, scaling: AutoscaleState | undefined): Reading {
+  if (element.kind !== 'compute') return NO_READING
+  return scaling?.reading ?? { count: element.settings.count, starting: 0, cluster: null }
 }
 
 // 기다림 한계 = 들어오는 호출의 타임아웃 가운데 가장 짧은 것

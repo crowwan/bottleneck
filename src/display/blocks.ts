@@ -163,6 +163,7 @@ const IDLE: ElementResult = {
   failureRate: 0,
   count: null,
   starting: null,
+  cluster: null,
   status: 'ok',
   downAt: null,
   downRole: null,

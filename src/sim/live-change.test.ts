@@ -2,9 +2,9 @@
 // 도는 중에 설정값을 바꾸기 (SPEC-001 "한 걸음" 아래, AC-36)
 // 화면은 설정이 바뀌면 새 아키텍처 객체를 만들어 step(새 아키텍처, 상태) 를 부른다
 import { describe, expect, it } from 'vitest'
-import type { Architecture, AutoscaleSettings, SimElement } from './architecture'
+import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { readResult, step, STEP_SECONDS } from './step'
+import { readResult, step, STEP_SECONDS, type SimState } from './step'
 import { compute, connect, db, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, queue, run, source } from './testing'
 
 // 아키텍처에서 요소 하나의 설정값을 바꾼 새 아키텍처
@@ -168,5 +168,113 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
     expect(before.queues.get('q')?.stored).toBeCloseTo(100, 6)
     const readded = readResult(step(withQueue, step(removed, before)))
     expect(readded.queues.get('q')?.stored).toBeCloseTo(100 * STEP_SECONDS, 6)
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸기', () => {
+  const NODES: NodeSettings = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const AUTOSCALE: AutoscaleSettings = { enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
+
+  type Change = {
+    readonly settings?: Partial<ComputeSettings>
+    readonly autoscale?: Partial<AutoscaleSettings>
+    readonly nodes?: Partial<NodeSettings>
+  }
+
+  // 늘 넘치는 컴퓨트. 파드 4(노드 하나가 가득)에서 시작한다
+  function clustered({ settings, autoscale, nodes }: Change = {}): Architecture {
+    const all = { ...HUNDRED, count: 4, ...settings, autoscale: { ...AUTOSCALE, ...autoscale }, nodes: { ...NODES, ...nodes } }
+    return {
+      duration: 300,
+      elements: [source('s', 100_000), compute('c', all)],
+      connections: [connect('s', 'c', { timeout: 60 })],
+    }
+  }
+
+  function view(state: SimState) {
+    const { count, starting, cluster } = elementOf(readResult(state), 'c')
+    return [count, starting, cluster?.unplaced, cluster?.nodes.map(({ number, up, pods }) => `${number}${up ? '' : '~'}:${pods.length}`).join(' ')]
+  }
+
+  // 80초: 도는 중 4, 뜨는 중 4(75초에 노드 2 에 놓임), 자리 없음 1, 노드 3 뜨는 중(135초까지)
+  const middle = run(clustered(), ONE_SECOND * 80)
+  const after = (change: Change, seconds = 0) => run(clustered(change), 1 + ONE_SECOND * seconds, middle)
+
+  it('바꾸기 전의 모습', () => {
+    expect(view(middle)).toEqual([4, 4, 1, '1:4 2:4 3~:0'])
+  })
+
+  it('AC-10 개수를 바꾸면 처음 상태로 다시 맞추고 확인 주기를 새로 센다. 시각과 대기열은 이어진다', () => {
+    const changed = after({ settings: { count: 6 } })
+    expect(view(changed)).toEqual([6, 0, 0, '1:4 2:2'])
+    expect(readResult(changed).time).toBeCloseTo(80 + STEP_SECONDS, 10)
+    const queueOf = (state: SimState) => elementOf(readResult(state), 'c').queue
+    expect(queueOf(middle)).toBeGreaterThan(0)
+    expect(queueOf(changed)).toBeGreaterThan(queueOf(middle))
+    // 앞의 주기라면 90초에 확인하지만, 새로 세어 95초(와 한 걸음)다
+    expect(view(after({ settings: { count: 6 } }, 14.95))).toEqual([6, 0, 0, '1:4 2:2'])
+    expect(view(after({ settings: { count: 6 } }, 15))).toEqual([6, 1, 0, '1:4 2:3'])
+  })
+
+  it('AC-10 노드당 파드 수를 바꾸면 처음 상태(설정값의 개수)로 다시 맞춘다', () => {
+    expect(view(after({ nodes: { podsPerNode: 3 } }))).toEqual([4, 0, 0, '1:3 2:1'])
+  })
+
+  it('AC-10 파드 최대를 낮추면 가장 나중에 만든 파드부터 없앤다', () => {
+    expect(view(after({ autoscale: { max: 6 } }))).toEqual([4, 2, 0, '1:4 2:2 3~:0'])
+  })
+
+  it('AC-10 파드 최소를 높이면 모자란 파드를 바로 만들어 놓기로 보낸다', () => {
+    // 9 → 14: 자리 없음 6. 뜨는 중인 노드 3 의 자리 넷을 넘어 노드 4 도 띄운다
+    expect(view(after({ autoscale: { min: 14 } }))).toEqual([4, 4, 6, '1:4 2:4 3~:0 4~:0'])
+  })
+
+  it('AC-10 노드 최대를 낮추면 번호가 높은 노드부터 없애고, 도는 중이던 파드도 자리 없음이 된다', () => {
+    expect(view(after({ nodes: { max: 1 } }))).toEqual([4, 0, 5, '1:4'])
+    const running = run(clustered(), ONE_SECOND * 110)
+    expect(view(running)).toEqual([8, 0, 3, '1:4 2:4 3~:0'])
+    expect(view(step(clustered({ nodes: { max: 1 } }), running))).toEqual([4, 0, 7, '1:4'])
+  })
+
+  it('AC-10 노드 최소를 높이면 모자란 노드를 띄운다(노드가 뜨는 시간이 걸린다)', () => {
+    expect(view(after({ nodes: { min: 5 } }))).toEqual([4, 4, 1, '1:4 2:4 3~:0 4~:0 5~:0'])
+  })
+
+  it('파드·노드가 뜨는 시간을 바꾸면 이미 뜨는 중인 것의 시각은 그대로이고 그 뒤의 것부터 바뀐다', () => {
+    const change = { autoscale: { startupTime: 5 }, nodes: { startupTime: 10 } }
+    // 75초에 놓인 넷은 그대로 105초에, 노드 3 은 135초에 뜬다
+    expect(view(after(change, 24.9))).toEqual([4, 4, 2, '1:4 2:4 3~:0'])
+    expect(view(after(change, 25))).toEqual([8, 0, 3, '1:4 2:4 3~:0'])
+    expect(view(after(change, 54.9))).toEqual([8, 0, 4, '1:4 2:4 3~:0'])
+    // 135초에 놓인 것은 5초 뒤에 도는 중이고, 그때 띄운 노드 4 는 10초 뒤(145초)에 뜬다
+    expect(view(after(change, 55))).toEqual([8, 4, 1, '1:4 2:4 3:4 4~:0'])
+    expect(view(after(change, 60))).toEqual([12, 0, 1, '1:4 2:4 3:4 4~:0'])
+    expect(view(after(change, 65))).toEqual([12, 1, 0, '1:4 2:4 3:4 4:1'])
+  })
+
+  it('확인 주기를 바꾸면 마지막 확인에서부터 새 주기로 센다', () => {
+    // 마지막 확인은 75초. 5초로 줄이면 다음 걸음에 확인한다
+    expect(view(after({ autoscale: { interval: 5 } }))).toEqual([4, 4, 2, '1:4 2:4 3~:0'])
+  })
+
+  it('자동 확장을 끄거나 켜면 처음 상태로 다시 맞춘다', () => {
+    const off = after({ autoscale: { enabled: false } }, 20)
+    expect(view(off)).toEqual([4, 0, 0, '1:4'])
+    expect(elementOf(readResult(off), 'c').cluster?.canGrow).toBe(false)
+    const on = step(clustered({ autoscale: { min: 6 } }), off)
+    expect(view(on)).toEqual([6, 0, 0, '1:4 2:2'])
+  })
+
+  it('자동 확장을 끈 채 노드 최대를 낮추면 그 설정의 처음 상태다', () => {
+    const off = (max: number) => clustered({ settings: { count: 8 }, autoscale: { enabled: false }, nodes: { max } })
+    const changed = step(off(1), run(off(10), ONE_SECOND))
+    expect(view(changed)).toEqual([4, 0, 4, '1:4'])
+  })
+
+  it('제품을 바꾸면 처음 상태다: Lambda 는 클러스터가 없고, 다시 EKS 로 바꾸면 새로 시작한다', () => {
+    const lambda: Architecture = { ...clustered(), elements: [source('s', 100_000), compute('c', {}, 'lambda')] }
+    const changed = step(lambda, middle)
+    expect(elementOf(readResult(changed), 'c')).toMatchObject({ count: 1000, starting: 0, cluster: null })
+    expect(view(step(clustered(), changed))).toEqual([4, 0, 0, '1:4'])
   })
 })

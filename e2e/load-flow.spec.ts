@@ -43,9 +43,9 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
 
     const before = await behindSpans(page)
     expect(before).toHaveLength(1)
-    // 1:00 에 뛰어 2:15 무렵에 따라잡는다. 점이 초마다라 두 초의 여유
+    // 1:00 에 뛰어 3:00 무렵에 따라잡는다(노드가 뜨기를 기다린다, SPEC-006). 점이 초마다라 두 초의 여유
     expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
-    expect(Math.abs(before[0].to - 135)).toBeLessThanOrEqual(2)
+    expect(Math.abs(before[0].to - 180)).toBeLessThanOrEqual(2)
 
     const interval = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '확인 주기' })
     await expect(interval).toHaveValue('15')
@@ -58,6 +58,7 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
     await expect(page.getByRole('button', { name: '멈춤' })).toBeVisible()
     await finished(page)
 
+    // 노드가 뜨는 시간은 그대로라, 노드를 부르는 다섯째 파드가 일찍 만들어진 20초(1:30 → 1:10)만큼 짧아진다
     const after = await behindSpans(page)
     expect(after).toHaveLength(1)
     expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
