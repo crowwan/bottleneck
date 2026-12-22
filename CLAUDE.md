@@ -34,15 +34,19 @@
   - 순서: #173 부품 · #174 값·방식 바꾸기 명령·저장 형식 판 4 → #175 파드 계산 → #176 노드 계산, #177 설정 패널, #178 앞 시험과 견주어 보기 → #179 "쉬는 중" 배지와 예시 "쉬다가 깨어나는 워커" → #180 마무리
   - #173: 확장 방식 부품(모양만): 접는 묶음(`FieldGroup` 의 `fold`) · "쉬는 중" 배지(괜찮음 + badge) · 앞 시험의 선(`GraphData.previous`) · 띠 머리의 못 따라간 동안의 길이(`GraphStrip` 의 `behindTime`). 카탈로그에만 있고 앱에는 #177 · #178 · #179 에서 붙인다
   - #174: 확장 방식의 값(값·검사·명령·저장 형식, 계산은 #175·#176). `AutoscaleSettings` 에 method(utilization|queue)·perPod·wakeInterval·step(one|double)·scaleDownWait, `NodeSettings` 에 method(karpenter|clusterAutoscaler)·callInterval·emptyWait — 방식에 없는 값도 늘 있고 검사한다. 방식의 기본값과 출처는 `src/sim/methods.ts` 하나(제품 표·명령·판 옮기기가 읽음). 명령 `setScaleMethod`(target pods|nodes, 표의 값만 채움, 같은 방식이면 그대로), 새 문제 `podMinZero`(사용률 기준의 파드 최소 0). 저장 형식 판 4: 판 1 → 2 → 3 → 4(`MIGRATIONS`), 앞 판의 파드 최소 0 은 1 로 올려 연다. SPEC-006 이 쓴 글자는 `src/test/savedV3.ts` — 다시 쓰지 않는다
-  - #175: 파드 쪽 계산. `autoscale.ts` 의 `checkPods` 가 원하는 수(`desiredPods`: 사용률 기준·큐 기준) → 한 번에 늘리기(`stepLimitOf`) → 줄이기 창(`AutoscaleState.desires`, 시작할 때의 파드 수도 든다) 차례. 0개면 확인 주기 대신 `wakeInterval` 로 확인해 하나를 만든다. 쌓인 건수는 `step.ts` 의 `backlogOf`(앞 걸음의 큐 + 대기열, 받을 파드가 없어 버려지면 적어도 1건). 예시 넷째는 값 그대로 2:45 에 따라잡는다(105초, 노드 2:15·2:30, 파드 9·노드 3, 5분 안에는 줄지 않음), 숫자는 SPEC-008 "예시" 표. 늘어나는 차례를 하나씩 보는 테스트는 `step: 'one'`(줄이는 것까지면 `scaleDownWait: 0`). 큐 기준이 처리 중인 것을 세지 않는 것은 #200 에서 고친다
+  - #175: 파드 쪽 계산. `autoscale.ts` 의 `checkPods` 가 원하는 수(`desiredPods`: 사용률 기준·큐 기준) → 한 번에 늘리기(`stepLimitOf`) → 줄이기 창(`AutoscaleState.desires`, 시작할 때의 파드 수도 든다) 차례. 0개면 확인 주기 대신 `wakeInterval` 로 확인해 하나를 만든다. 쌓인 건수는 `step.ts` 의 `backlogOf`(앞 걸음의 큐 + 대기열, 받을 파드가 없어 버려지면 적어도 1건). 예시 넷째는 값 그대로 2:45 에 따라잡는다(105초, 노드 2:15·2:30, 파드 9·노드 3, 5분 안에는 줄지 않음), 숫자는 SPEC-008 "예시" 표. 늘어나는 차례를 하나씩 보는 테스트는 `step: 'one'`(줄이는 것까지면 `scaleDownWait: 0`)
   - #176(PR #204): 노드 쪽 계산. 부르기까지(`callInterval`)는 처음 상태부터 이어 세고(`AutoscaleState.lastCall`) 간격이 된 걸음에 모자란 노드를 한 번에 부른다. 빈 노드는 `emptyWait` 뒤(0 이면 다음 걸음)에 사라진다(`EMPTY_NODE_SECONDS` 는 없앰). 자동 확장을 끈 EKS 도 파드 수 확인만 빼고 같은 길(설정이 그대로면 처음 상태 그대로). `canGrow` 는 노드를 부르기를 기다리는 동안도 참. 예시 "자동 확장하는 API"는 5분 안이 그대로(2:45, 105초)이고 Cluster Autoscaler 는 5분 안에 못 따라잡음(10분 시험에서 5:50, 230초)
   - #177(PR #203): 설정 패널의 접는 묶음 "파드 확장"·"노드 확장"과 방식 고르기. 줄·요약은 `src/panel/elementLines.ts`(고르는 줄 `type: 'select'` 는 명령을 만든다, 요약은 `podSummary`·`nodeSummary`), 펼침은 App 의 `useGroupFolds`(제목마다, 저장·되돌리기 없음, 다른 것을 열어도 이어짐). `FieldGroup` 은 늘 접는 묶음. 고르는 칸은 레이블 옆에 들지 않으면 다음 줄. 받지 않은 방식은 칸 아래 알림(`SelectLineField`). E2E 에서 확장 줄을 만지려면 묶음 단추를 먼저 누르고, "방식" 칸은 둘이라 묶음 안에서 찾는다
   - #178(PR #202): 앞 시험과 견주어 보기. 10초 이상 돌고 처음부터 다시 시작하면 그때까지의 기록이 앞 시험(하나만, 저장 안 함, `history.ts` 의 `readPrevious`). 고른 요소의 앞 시험 처리 한도(큐면 쌓인 것)가 점선, 눈금은 앞 시험의 보이는 값까지. 띠 머리의 길이 둘은 그래프의 면과 같은 구간의 합(`graphView.ts` 의 `stripHeadOf`), 큐·한도 없는 요소는 글자 없음. 띠는 `LiveStrip` 이 기록을 읽어 초마다 띠만 다시 그린다(그래프 띠에 더할 것은 App 이 아니라 여기에). 요소 30개·16배에서 프레임 16.7ms
+  - #200(PR #209): 큐 기준의 원하는 수에 처리 중인 건수를 더함 — `올림((쌓인 건수 + 처리 중인 건수) ÷ 맡을 건수)`. 처리 중인 건수는 `step.ts` 의 `inFlightOf`(앞 걸음의 초당 처리한 양 × 한 건에 걸리는 시간, 뒤 요소를 기다리는 시간도). 일을 받는 동안에는 큐가 비어도 0개로 줄지 않는다(초당 100·파드 셋은 5:00 에 2 가 되어 머묾). 맡을 건수가 파드당 동시 처리보다 크면 줄었다 느는 되풀이가 남는다(스펙의 경계 상황)
+  - #179(PR #212): "쉬는 중" 배지(`blocks.ts` 의 `stateOf`: 괜찮음 + EKS 의 파드 세 상태 모두 0)와 예시 다섯째 "쉬다가 깨어나는 워커"(`idleWorker`: 초당 300 "몰아서", 워커 큐 기준 0~8, RDS 크게. 1:30 깨움 · 2:15 에 21,000건 · 3:28 다 비움 · 이어 가면 8:15 에 0개). 부하 테스트 모양이 다섯("몰아서" `burst`: 20~60% 만 꼭대기, 앞뒤와 끝 값 0, 판 4 그대로). 판 2·3 의 옛 글자 테스트는 `OLD_EXAMPLES`(예시 넷). 이 예시의 워커를 고르면 띠 머리가 "못 따라간 동안 없음"인 것은 #180 에서 정한다
 - 진행 중인 스펙: SPEC-009 빠르게 고치기 (`docs/specs/SPEC-009-quick-edit.md`, in-progress, 상위 이슈 #181, 하위 #182~#189). `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기. 시안 `docs/sian/quick-v1.html`(https://claude.ai/artifact/VmVeXG9mKipi4gwmcjpCLm)에서 셋 다 추천안: 숫자 1~7 로 이어 놓기 · 여럿은 옮기기·지우기 + 복제(⌘D) · ? 목록 창. 보는 키(멈춤 Space · 처음부터 R · 빠르기 ] [ · 전체 보기 F · 그래프 G)
   - 순서: #182 부품(SPEC-007 #163 뒤) · #183 여럿짜리 명령 · #184 단축키 표와 보는 키(SPEC-007 #166 뒤) → #185 숫자 키로 이어 놓기, #186 여럿 고르기 → #187 여럿을 골랐을 때, #188 단축키 목록 창 → #189 마무리
   - #182: 빠르게 고치기 부품(모양만). `Palette` 의 `showDigits?`(종류 단추에 1~7, 장식)·`onShowShortcuts?`(줄 때만 맨 끝에 "단축키" 단추), 여럿을 고른 패널 `src/panel/ElementsPanel`(kinds·onDuplicate·onDelete, 글자는 `elementsText`), 단축키 목록 `src/controls/ShortcutList`(groups → rows → label·keys, keys 의 안쪽은 같이 누르는 키, `TitledDialog` 의 몸), 고르는 네모는 `Canvas.css`(React Flow 의 무리 상자는 숨김). 카탈로그 `src/dev/QuickSections.tsx`. 앱에는 #185~#188 에서 붙인다
   - #183: 여럿짜리 명령(`src/edit/commands.ts`). `moveElements`(ids + dx·dy, 첫 id 의 요소를 20px 격자에 맞추고 나머지는 같은 차이만큼 — 끄는 블록을 맨 앞에)·`removeElements`(닿은 연결도)·`duplicate`(요소와 그 사이의 연결을 설정째, (40, 40)씩 겹치지 않을 때까지, 이름은 번호를 이음, 생긴 요소는 `created.duplicatedIds`). 하나짜리 moveElement·removeElement 는 없앰. 목록이 비었거나 없는 id 가 섞이면 unknownElement
-  - #184(PR #205): 단축키 표와 보는 키(Space·R·]·[·F·G). 어떤 키를 언제 받는지는 `src/controls/shortcuts.ts` 의 표가 정하고(`shortcutOf`: 자판의 자리 `code` 로 가림, 칸의 것인가·무엇이 떠 있어도 받는가·되풀이), App 의 `runShortcut` 이 실행한다(떠 있는 것은 `overlay` 로 넘긴다. 했을 때만 `true` 를 돌려줘 브라우저 기본 동작을 막는다). 숫자·⌘A·⌘D·? 는 표에만 있고 일은 #185~#188 이 잇는다. 단축키 목록은 `shortcutGroups` 로 같은 표를 그린다. 블록을 키보드로 고르는 키는 Enter 하나(Space 는 멈춤), React Flow 의 Space + 끌기는 끔. ⌘/Ctrl 은 App 의 `MAC` 상수(앱 테스트에서 둘 다 보려면 prop 으로)
+  - #184(PR #205): 단축키 표와 보는 키(Space·R·]·[·F·G). 어떤 키를 언제 받는지는 `src/controls/shortcuts.ts` 의 표가 정하고(`shortcutOf`: 자판의 자리 `code` 로 가림, 칸의 것인가·무엇이 떠 있어도 받는가·되풀이), App 의 `runShortcut` 이 실행한다(떠 있는 것은 `overlay` 로 넘긴다. 했을 때만 `true` 를 돌려줘 브라우저 기본 동작을 막는다). 숫자·⌘D 는 표에만 있고 일은 #185·#187 이 잇는다. 단축키 목록은 `shortcutGroups` 로 같은 표를 그린다. 블록을 키보드로 고르는 키는 Enter 하나(Space 는 멈춤), React Flow 의 Space + 끌기는 끔. ⌘/Ctrl 은 App 의 prop `mac`(#188)
+  - #186(PR #211): 여럿 고르기. 고른 것은 `{ type: 'elements', ids } | { type: 'connection', id }`(`src/canvas/selection.ts`), 하나일 때만 쓰는 곳은 `onlyElementId` 로 묻는다. 네모는 React Flow 가 그리고(`selectionKeyCode="Shift"`) 걸친 요소는 `SelectBox` 가 네모에서 구한다(React Flow 의 select 바뀜은 받지 않는다. 누르기는 onNodeClick·onEdgeClick·onPaneClick). 그리는 동안은 블록의 표시만, 고른 것은 놓을 때. 블록의 `nokey` 클래스가 블록 위의 Shift + 끌기를 네모로 만들지 않는다. 여럿이면 toFlow 가 connectable 을 꺼 ＋·붙는 자리가 없다. 여럿의 지우기·화살표·복제는 #187
+  - #188(PR #210): 단축키 목록 창. App 의 `dialog` 가 'whatsNew' | 'shortcuts' | null. "?" 키와 놓기 줄의 ? 단추가 `toggleShortcuts` 로 여닫고, 줄은 `shortcutGroups` 에서 온다. 닫힌 뒤의 포커스는 브라우저의 dialog 가 돌려주므로 닫는 길은 모두 `close()` 를 지난다(상태만 바꿔 치우면 포커스를 잃는다). ⌘·Ctrl 은 App 의 prop `mac`. 문제 목록 화면은 "?" 를 받지 않는다. 놓기 줄은 1280×720 에 약 4px 남는다(e2e/graph.spec.ts 가 지킨다)
 - 끝난 스펙: SPEC-006 클러스터 펼쳐 보기 (`docs/specs/SPEC-006-cluster-view.md`, done 2026-12-22, 상위 이슈 #134, 하위 #135~#143). v0.2 의 둘째 단계. 수동 QA(AC-42·43 실제 브라우저의 프레임, AC-44 실제 폰, AC-45 VoiceOver, AC-46 Safari/Firefox)는 `docs/qa-checklist.md`. 시안(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`)에서 넷 다 추천안으로 고름: 그래프 옆·노드당 파드 수 하나·빨강 그대로 배지만 "늘리는 중"·노드도 저절로
   - 순서: #135 부품(design.md·카탈로그) · #136 노드 설정(값·검사·저장 형식 판 3) → #137 파드·노드 계산 · #140 설정 패널의 노드 묶음 → #138 예시 넷째 · #139 "늘리는 중" 배지·올리면 뜨는 정보 · #141 클러스터 칸 붙이기 → #142 그래프 이름표·노드가 뜬 시각 → #143 마무리
   - #135: 클러스터 부품(모양만, 카탈로그) — 클러스터 칸 `src/cluster`(`<Cluster data={ClusterData} />`, 그릴 값은 `clusterData.ts`: 이름·도는 중 수·뜬 노드 수·걸린 까닭 `cappedBy`·노드 목록(`slots` 는 노드당 파드 수만큼, 놓인 파드가 앞)·자리 없는 수·무너짐·요약 문장. "파드 N · 노드 N"·"파드 최대"·"자리 없음 N" 글자는 칸이 붙인다), 그래프의 노드가 뜬 시각(`GraphData.nodeUps`, 글자가 null 이면 선만. `graphView.ts` 는 아직 빈 목록), 띠의 몸통(`GraphStrip` 에 그래프 뒤로 칸을 넣으면 오른쪽, `stacked` 면 아래. 오른쪽 폭 280px), 배지 "늘리는 중"(`StatusBadge` 는 글자를 받는다), 패널 묶음 제목 `FieldGroup`(`src/panel/fields.tsx`). 파드 칸 10px·한 줄에 넷(노드당 파드 수가 8 을 넘으면 여덟), 아주 많으면 칸 안 스크롤. 앱에 붙이는 것은 #139~#142
@@ -188,6 +192,7 @@ src/
     speeds.ts        고를 수 있는 빠르기와 한 칸 바꾸기(stepSpeed)
     historyKeys.ts  되돌리기·다시 하기 단축키 판정(historyKeyOf)과 포인터를 누른 손동작 중인지(watchPointerHeld, 창의 캡처 단계)
     ShortcutList    단축키 목록(묶음 → 줄 → 이름·키, 모양만. 값은 shortcuts.ts 의 shortcutGroups)
+    ShortcutsDialog "단축키" 창(SPEC-009): release/TitledDialog + useModalDialog 에 ShortcutList 를 담는다
   dots/           흐르는 점
     dots.ts       점의 수(√양÷6, 상한 12)·모양(fill/ring, hot)·자리(화살촉 앞 stop 까지)·시계(걸음 알림 뒤 0.1초). 순수 함수
     dotDriver.ts  점을 그리는 고리: 연결 선마다 SVG 무리에 원을 프레임마다 고친다. 프레임·동작 줄이기는 넣어 준다
@@ -204,8 +209,10 @@ src/
   canvas/         캔버스. React Flow 와 우리 부품을 잇는 곳
     toFlow.ts     아키텍처 + 보기(고칠 수 있는지·고른 것) → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름, 옮기기·고르기 켬, selected). 블록 값은 싣지 않는다. sameLayout: 그리는 모양이 같은가(트래픽·설정값은 보지 않는다)
     useFlow.ts    toFlow 를 그리는 모양·고른 것·고칠 수 있는지가 바뀔 때만 다시 부르는 훅(트래픽만 바뀌면 같은 nodes·edges)
-    selection.ts  고른 것의 타입(요소 또는 연결 하나)
-    EditContext   고치는 처리기(EditActions: select·unselect·moveTo·moveBy·settle·connect·connectableKinds·addConnected)와 그것을 요소 모양에 건네는 문맥. 좁은 화면은 null
+    selection.ts  고른 것(요소 여럿 또는 연결 하나)과 더하고 빼는 순수 함수, onlyElementId
+    SelectBox     고르는 네모(SPEC-009): 걸친 요소 구하기, Esc 로 그만두기
+    inPlusMenu.ts ＋ 와 판 안에서 일어난 일인가
+    EditContext   고치는 처리기(EditActions: select·toggleElement·addElements·moveTo·moveBy·settle·connect·connectableKinds·addConnected)와 그것을 요소 모양에 건네는 문맥. 좁은 화면은 null
     blockStore.ts 고리의 결과를 요소 id 마다 블록 값으로. 값이 그대로면 같은 객체를 돌려줘 다시 그리지 않는다. 아키텍처에 없는 id 는 null(사라진 요소의 모양이 한 번 더 그려져도 깨지지 않게)
     BlockContext  블록 저장소를 요소 모양에 건네는 문맥, useBlock(id)
     Canvas        React Flow 설정(넓은 화면은 옮기기 20px 격자·고르기·잇기 켬, 지우기 끔, 확대 끝), 바뀜 → EditActions, 끄는 동안 뜬 정보 막기, 처음 자리 놓기(좁은 화면은 크기가 바뀌면 다시), 바닥 격자, 전체 보기 단추, 요소가 없으면 빈 캔버스 안내. 놓기 줄이 놓을 자리를 묻는 ref(PlacementHandle)
@@ -293,7 +300,7 @@ src/
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
     methods.ts       확장 방식(파드·노드)의 기본값 표와 값마다의 출처(SPEC-008)
     format.ts        저장 형식(판 번호 4 JSON — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes·확장 방식과 그 값, 판 1·2·3 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
-    examples.ts      예시 넷(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
+    examples.ts      예시 다섯(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
     step.ts          한 걸음: 처음 상태 만들기·한 걸음(아키텍처, 상태) → 상태·결과 꺼내기 셋과, 고리가 쓰는 지운 요소의 상태 빼기(withoutRemoved)만 밖에 낸다. 걸음 0.05초 상수, 상태는 새 값으로 돌려준다. 큐 맞추기·발생원 결과도 여기
