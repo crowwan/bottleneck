@@ -298,12 +298,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 지우기: 맨 아래, 조작 단추와 같은 모양(빨강을 쓰지 않는다. 되돌리기로 되살린다) */
-.panel-delete {
+/* 지우기와 복제(SPEC-009): 조작 단추와 같은 모양(지우기에 빨강을 쓰지 않는다. 되돌리기로 되살린다) */
+.panel-delete,
+.panel-duplicate {
   align-self: flex-start;
   min-width: var(--touch-min);
   min-height: var(--control-h);
-  margin-top: auto;
   padding: 0 var(--space-gutter);
   border: var(--border-w-thin) solid var(--color-line);
   border-radius: var(--radius-md);
@@ -314,6 +314,12 @@
   cursor: pointer;
 }
 
-.panel-delete:hover {
+/* 지우기는 맨 아래 */
+.panel-delete {
+  margin-top: auto;
+}
+
+.panel-delete:hover,
+.panel-duplicate:hover {
   border-color: var(--color-edge);
 }

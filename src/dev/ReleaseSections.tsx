@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react'
 import type { ReleaseNote } from '../release/notes'
 import { ReleaseNoteView } from '../release/ReleaseNoteView'
-import { TitledDialog } from '../release/TitledDialog'
 import { VersionButton } from '../release/VersionButton'
+import { DialogSample } from './DialogSample'
 import { Section } from './Section'
 
 // 새로운 기능 보기(SPEC-007)의 부품 견본: 버전 단추, 글 묶음, 제목 있는 창. 글은 스펙의 초안을 옮긴 견본이다(앱의 글은 src/release/notes)
@@ -51,20 +50,20 @@ export function ReleaseSections() {
 
       <Section title="제목 있는 창">
         <p className="catalog-caption">글 묶음 하나</p>
-        <DialogSample>
+        <DialogSample title="새로운 기능">
           <ReleaseNoteView note={OLD_NOTE} fresh={false} />
         </DialogSample>
         <p className="catalog-caption">글 묶음 둘</p>
-        <DialogSample>
+        <DialogSample title="새로운 기능">
           <BothNotes />
         </DialogSample>
         <p className="catalog-caption">낮은 화면: 몸만 스크롤하고 머리는 그대로</p>
-        <DialogSample low>
+        <DialogSample title="새로운 기능" low>
           <BothNotes />
         </DialogSample>
         <p className="catalog-caption">좁은 화면(폭 390 안팎): 양옆 16 을 남긴 폭</p>
         <div className="catalog-narrow">
-          <DialogSample low>
+          <DialogSample title="새로운 기능" low>
             <BothNotes />
           </DialogSample>
         </div>
@@ -79,16 +78,5 @@ function BothNotes() {
       <ReleaseNoteView note={NEW_NOTE} fresh />
       <ReleaseNoteView note={OLD_NOTE} fresh={false} />
     </>
-  )
-}
-
-// 창을 화면 가운데에 띄우지 않고 뒤 가림 색의 틀 안에 펼쳐 둔다. low 면 틀의 높이가 정해져 있어 창이 넘친다
-function DialogSample({ low = false, children }: { low?: boolean; children: ReactNode }) {
-  return (
-    <div className="catalog-dialog" data-low={low}>
-      <TitledDialog open title="새로운 기능" onClose={() => undefined}>
-        {children}
-      </TitledDialog>
-    </div>
   )
 }
