@@ -61,7 +61,7 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
         ['쌓임', `${formatWhole(values.queue)}건`],
         ['응답 시간', formatDuration(values.responseTime)],
         ...when(values.timedOut, ['타임아웃', perSecond(values.timedOut)]),
-        ...(element.settings.autoscale?.enabled && values.count !== null ? [countRow(values.count)] : []),
+        ...podRows(values),
       ]
     case 'queue': {
       const queue = result.queues.get(element.id) ?? EMPTY_QUEUE
@@ -132,8 +132,19 @@ function usageOf(values: ElementResult): string {
   return values.utilization === null ? NONE : formatUsage(values.utilization)
 }
 
-function countRow(count: number): TipRow {
-  return ['지금 개수', `${formatWhole(count)}개`]
+// EKS 컴퓨트의 파드와 노드(SPEC-006 "올리면 뜨는 정보"). 앞의 수는 도는 중인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
+// 클러스터가 없는 컴퓨트(Lambda, 계산 전)는 줄이 없다
+function podRows({ count, starting, cluster }: ElementResult): TipRow[] {
+  if (cluster === null) return []
+  const upNodes = cluster.nodes.filter(({ up }) => up).length
+  return [
+    ['파드', countsOf(count ?? 0, ['뜨는 중', starting ?? 0], ['자리 없음', cluster.unplaced])],
+    ['노드', countsOf(upNodes, ['뜨는 중', cluster.nodes.length - upNodes])],
+  ]
+}
+
+function countsOf(ready: number, ...others: ReadonlyArray<readonly [string, number]>): string {
+  return [formatWhole(ready), ...others.filter(([, count]) => count > 0).map(([label, count]) => `${label} ${formatWhole(count)}`)].join(' · ')
 }
 
 // 값이 보일 만큼(소수 한 자리에서 0 이 아님) 있을 때만 그 줄

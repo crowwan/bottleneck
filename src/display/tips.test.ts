@@ -6,7 +6,7 @@ import { readResult } from '../sim/step'
 import { compute, connect, externalApi, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { blocksOf } from './blocks'
-import { tipOf, withBlockState, type TipText } from './tips'
+import { tipOf, withBlockState, type TipRow, type TipText } from './tips'
 
 // 아키텍처를 seconds 초 돌린 뒤 요소 id 의 내용
 function tipAfter(architecture: Architecture, seconds: number, id: string): TipText {
@@ -67,6 +67,8 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
           ['사용률', '27%'],
           ['쌓임', '0건'],
           ['응답 시간', '68ms'],
+          ['파드', '16'],
+          ['노드', '4'],
         ],
       })
       expect(tipAfter(baseline, 10, 'worker')).toMatchObject({ description: '컴퓨트 · Lambda · 동시 30' })
@@ -158,22 +160,11 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
         ['쌓임', '4,000건'],
         ['응답 시간', '3.1초'],
         ['타임아웃', '초당 167'],
+        ['파드', '16'],
+        ['노드', '4'],
         ['원인', 'DB'],
       ])
       expect(rowsOf(baselineAt(500), 10, 'api').map(([term]) => term)).not.toContain('타임아웃')
-    })
-
-    it('AC-22 컴퓨트는 자동 확장이 켜져 있을 때만 "지금 개수" 줄이 붙고, 한 줄 설정은 개수의 범위다', () => {
-      const scaled = compute('api', {
-        count: 2,
-        autoscale: { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
-      })
-      const architecture: Architecture = { duration: 300, elements: [source('user', 10), scaled], connections: [connect('user', 'api')] }
-      const tip = tipAfter(architecture, 1, 'api')
-
-      expect(tip.description).toBe('컴퓨트 · EKS · 파드 2~30 자동 확장')
-      expect(tip.rows).toContainEqual(['지금 개수', '2개'])
-      expect(rowsOf(baselineAt(500), 10, 'api').map(([term]) => term)).not.toContain('지금 개수')
     })
   })
 
@@ -282,5 +273,51 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     expect(tipWithState('db')).toMatchObject({ state: 'down', badge: '먼저 무너짐' })
     expect(tipWithState('user')).toMatchObject({ state: 'ok' })
     expect(tipWithState('user')).not.toHaveProperty('badge')
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보의 파드·노드', () => {
+  // 파드 6 이 노드 2(자리 8)에서 돈다. 1초마다 하나씩 만들어 1·2초의 것은 뜨는 중, 3초의 것은 자리가 없어 노드를 하나 띄운다
+  function growingApi(enabled: boolean): Architecture {
+    const api = compute('api', {
+      count: 6,
+      autoscale: { enabled, min: 2, max: 30, targetUtilization: 0.7, interval: 1, startupTime: 30 },
+      nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
+    })
+    return { duration: 300, elements: [source('user', 5000), api], connections: [connect('user', 'api')] }
+  }
+
+  function clusterRows(rows: readonly TipRow[]): TipRow[] {
+    return rows.filter(([term]) => ['지금 개수', '파드', '노드'].includes(term))
+  }
+
+  it('AC-16 모두 돌고 떠 있으면 파드 줄과 노드 줄은 수만이고, 한 줄 설정은 파드의 범위 그대로다', () => {
+    const tip = tipAfter(growingApi(true), 0.5, 'api')
+
+    expect(clusterRows(tip.rows)).toEqual([['파드', '6'], ['노드', '2']])
+    expect(tip.description).toBe('컴퓨트 · EKS · 파드 2~30 자동 확장')
+  })
+
+  it('AC-16 뜨는 중·자리 없음은 있는 것만 붙는다', () => {
+    expect(clusterRows(rowsOf(growingApi(true), 2, 'api'))).toEqual([['파드', '6 · 뜨는 중 2'], ['노드', '2']])
+    expect(clusterRows(rowsOf(growingApi(true), 3, 'api'))).toEqual([['파드', '6 · 뜨는 중 2 · 자리 없음 1'], ['노드', '2 · 뜨는 중 1']])
+  })
+
+  it('AC-16 자동 확장을 꺼도 파드 줄과 노드 줄이 보인다', () => {
+    expect(clusterRows(rowsOf(growingApi(false), 3, 'api'))).toEqual([['파드', '6'], ['노드', '2']])
+  })
+
+  it('AC-16 Lambda 에는 파드 줄과 노드 줄이 없다', () => {
+    expect(clusterRows(rowsOf(baselineAt(500), 10, 'worker'))).toEqual([])
+  })
+
+  it('AC-16 배지는 블록과 같은 "늘리는 중"이다', () => {
+    const architecture = growingApi(true)
+    const result = readResult(run(architecture, 3 * ONE_SECOND))
+    const text = tipOf(architecture, result, 'api')
+    const block = blocksOf(architecture, result).get('api')
+    if (!text || !block) throw new Error('api 가 없다')
+
+    expect(withBlockState(text, block)).toMatchObject({ state: 'down', badge: '늘리는 중' })
   })
 })

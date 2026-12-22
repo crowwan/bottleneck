@@ -31,14 +31,21 @@
 
 .element-tip-values {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--space-stack-tight) var(--space-gutter);
+  gap: var(--space-stack-tight);
   margin: var(--space-stack) 0 0;
   padding-top: var(--space-stack);
   border-top: var(--border-w-thin) solid var(--color-line);
 }
 
+/* 줄마다 폭을 따로 나눈다: 값이 긴 줄(파드, SPEC-006)이 다른 줄의 이름을 좁혀 두 줄로 만들지 않게 */
+.element-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-gutter);
+}
+
 .element-tip-values dt {
+  flex: none;
   color: var(--color-ink-sub);
 }
 

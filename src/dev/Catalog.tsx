@@ -125,7 +125,18 @@ function tipsAfter(architecture: Architecture, seconds: number): Tip[] {
 const TIP_ROWS: ReadonlyArray<readonly [string, Tip[]]> = [
   ['기준 예시 초당 1,500 · 60초', tipsAfter(baselineAt(1500), 60)],
   ['기준 예시 초당 1,000 · 200초: 큐가 작업 처리를 따라 무너짐', tipsAfter(baselineAt(1000), 200).filter((tip) => tip.name === '큐')],
+  ['늘리는 중인 EKS: 파드 줄과 노드 줄(가장 긴 글자)', tipsAfter(growingApi(), 12).filter((tip) => tip.name === 'API 서버')],
 ]
+
+// 1초마다 파드를 하나씩 만드는 EKS. 12초 뒤에는 빈자리 둘을 채운 파드가 뜨는 중이고 나머지는 노드를 기다린다
+function growingApi(): Architecture {
+  const autoscale = { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 1, startupTime: 30 }
+  return {
+    duration: 300,
+    elements: [source('사용자', 5000), compute('API 서버', { count: 14, autoscale })],
+    connections: [connect('사용자', 'API 서버')],
+  }
+}
 
 // 기준 예시에 없는 경계를 작은 아키텍처로 만든 것
 function boundaryBlocks(): ElementBlockProps[] {

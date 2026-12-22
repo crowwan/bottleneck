@@ -1,12 +1,14 @@
 // @vitest-environment node
 // 계산 결과 → 요소 블록의 화면 값(게이지·큰 숫자·보조 숫자·상태·배지). 화면 없이 계산을 실제로 돌려 확인한다
 import { describe, expect, it } from 'vitest'
-import type { Architecture } from '../sim/architecture'
+import type { Architecture, AutoscaleSettings, ComputeSettings } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { readResult } from '../sim/step'
+import { createState, readResult, step, type SimResult } from '../sim/step'
 import {
   compute,
   connect,
+  db,
+  elementOf,
   HUNDRED,
   LARGE,
   loadBalancer,
@@ -252,5 +254,106 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
       expect(blockOf(blocks, 'worker')).toMatchObject({ state: 'down', badge: '먼저 무너짐' })
       expect(blockOf(blocks, 'queue')).toMatchObject({ state: 'follow', badge: '따라 무너짐' })
     })
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () => {
+  // 1초마다 확인하고 파드가 2초 만에 뜬다. 노드 하나에 파드 넷
+  const AUTOSCALE: AutoscaleSettings = { enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 2 }
+  const NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+
+  // 파드 하나가 초당 100 을 처리하는 EKS
+  function growing(id: string, autoscale: Partial<AutoscaleSettings> = {}, settings: Partial<ComputeSettings> = {}) {
+    return compute(id, { ...HUNDRED, nodes: NODES, ...settings, autoscale: { ...AUTOSCALE, ...autoscale } })
+  }
+
+  // 초당 1,000 을 곧장 받는 컴퓨트 하나
+  function overloaded(api: Architecture['elements'][number]): Architecture {
+    return { duration: 300, elements: [source('user', 1000), api], connections: [connect('user', 'api')] }
+  }
+
+  function resultAfter(architecture: Architecture, seconds: number): SimResult {
+    return readResult(run(architecture, seconds * ONE_SECOND))
+  }
+
+  it('AC-13 무너짐이고 원인인 EKS 에 늘어날 것이 남아 있으면 굵은 빨강(down) 그대로 "늘리는 중"이고, 먼저 무너진 곳은 그 요소다', () => {
+    const architecture = overloaded(growing('api'))
+    const result = resultAfter(architecture, 2)
+
+    expect(blockOf(blocksOf(architecture, result), 'api')).toMatchObject({ state: 'down', badge: '늘리는 중' })
+    expect(result.firstDown).toBe('api')
+  })
+
+  it('AC-13·AC-14 확인 주기가 파드가 뜨는 시간보다 길어 뜨는 중인 파드가 없는 때에도 "늘리는 중"이 깜빡이지 않고, 파드 최대가 다 뜨면 "먼저 무너짐"이 된다', () => {
+    // 5초마다 확인하고 1초 만에 뜬다: 뜨는 중인 것은 5~6·10~11·15~16초뿐이고, 16초에 파드 최대 4 가 모두 돈다
+    const architecture = overloaded(growing('api', { interval: 5, startupTime: 1, max: 4 }))
+    const seen: Array<{ badge: string | undefined; starting: number | null }> = []
+    let state = createState(architecture)
+    for (let i = 0; i < 20 * ONE_SECOND; i += 1) {
+      state = step(architecture, state)
+      const result = readResult(state)
+      const block = blockOf(blocksOf(architecture, result), 'api')
+      seen.push({ badge: block.kind === 'source' ? undefined : block.badge, starting: elementOf(result, 'api').starting })
+    }
+    const full = 16 * ONE_SECOND - 1
+
+    expect(seen.slice(0, full).filter(({ badge }) => badge !== '늘리는 중')).toEqual([])
+    expect(seen.slice(0, full).some(({ starting }) => starting === 0)).toBe(true)
+    expect(seen.slice(full).filter(({ badge }) => badge !== '먼저 무너짐')).toEqual([])
+  })
+
+  it('AC-14 노드 최대에 걸려 자리 없는 파드만 남으면 "먼저 무너짐"이다', () => {
+    const architecture = overloaded(growing('api', {}, { nodes: { ...NODES, podsPerNode: 2, max: 1 } }))
+    const result = resultAfter(architecture, 6)
+
+    expect(elementOf(result, 'api').cluster?.unplaced).toBeGreaterThan(0)
+    expect(blockOf(blocksOf(architecture, result), 'api')).toMatchObject({ state: 'down', badge: '먼저 무너짐' })
+  })
+
+  it('AC-14 먼저 무너진 곳이 아닌 원인은 늘어날 것이 있으면 "늘리는 중", 없으면 "무너짐"이다', () => {
+    // 같은 걸음에 무너지면 연결 방향 순서에서 뒤의 것(last)이 먼저 무너진 곳이다
+    const architecture: Architecture = {
+      duration: 300,
+      elements: [source('a', 1000), source('b', 1000), source('c', 1000), growing('full', { max: 1 }), growing('api'), growing('last', { max: 1 })],
+      connections: [connect('a', 'full'), connect('b', 'api'), connect('c', 'last')],
+    }
+
+    expect(badges(blocksAfter(architecture, 2)).slice(3)).toEqual([
+      ['full', 'down', '무너짐'],
+      ['api', 'down', '늘리는 중'],
+      ['last', 'down', '먼저 무너짐'],
+    ])
+  })
+
+  it('AC-15 따라 무너짐인 컴퓨트는 뜨는 중인 파드가 있어도 "따라 무너짐"이다', () => {
+    const architecture: Architecture = {
+      duration: 300,
+      elements: [source('user', 1000), growing('api'), db('db', { concurrency: 1 })],
+      connections: [connect('user', 'api'), connect('api', 'db')],
+    }
+    const result = resultAfter(architecture, 2)
+
+    expect(elementOf(result, 'api')).toMatchObject({ starting: 2, cluster: { canGrow: true } })
+    expect(blockOf(blocksOf(architecture, result), 'api')).toMatchObject({ state: 'follow', badge: '따라 무너짐' })
+  })
+
+  it('AC-15 자동 확장을 끈 컴퓨트와 Lambda 에는 "늘리는 중"이 붙지 않는다', () => {
+    const off = overloaded(growing('api', { enabled: false }))
+    const lambda = overloaded(compute('api', HUNDRED, 'lambda'))
+
+    expect(blockOf(blocksAfter(off, 2), 'api')).toMatchObject({ state: 'down', badge: '먼저 무너짐' })
+    expect(blockOf(blocksAfter(lambda, 2), 'api')).toMatchObject({ state: 'down', badge: '먼저 무너짐' })
+  })
+
+  it('큐 뒤에서 가득 찬 EKS 는 늘어날 것이 있어도 "밀림" 그대로다', () => {
+    const architecture: Architecture = {
+      duration: 300,
+      elements: [source('user', 1000), compute('api', LARGE), queue('queue'), growing('worker')],
+      connections: [connect('user', 'api'), connect('api', 'queue'), connect('queue', 'worker')],
+    }
+    const result = resultAfter(architecture, 2)
+
+    expect(elementOf(result, 'worker').cluster?.canGrow).toBe(true)
+    expect(blockOf(blocksOf(architecture, result), 'worker')).toMatchObject({ state: 'warn', badge: '밀림' })
   })
 })
