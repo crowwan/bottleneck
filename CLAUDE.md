@@ -22,6 +22,9 @@
   - 순서: #110 부품(design.md·카탈로그) · #111 모양과 시험 길이(값·계산·검사·저장 형식 판 2) → #112 끝에서 멈추는 고리 · #113 그래프 기록 저장소 · #114 예시 넷째 → #115 조작 줄 · #116 그래프 띠 → #117 고른 요소·포인터 값 → #118 마무리
   - #110: 부하 테스트 부품(모양만, `src/graph`) — 그래프 띠·시간 그래프·모양 고르는 칸, 레이블 없는 고르는 칸 `SelectBox`. 그릴 값은 `GraphData`(graphData.ts, 새 점이 들어오거나 올 모양이 바뀔 때만 새 객체로), 폭은 재지 않고 CSS 가 늘린다(지금 선은 `translateX(비율%)`). `Graph` 는 `GraphStrip` 안에 둔다(옆으로 넘치는 층을 띠가 자른다). 앱에 붙이는 것은 #115~#117, 배치를 지키는 E2E 는 #116 에서
   - #111: 모양과 시험 길이(값·계산·검사). `SourceSettings.shape`·`Architecture.duration`(목록 `SHAPES`·`DURATIONS`), 모양 값은 `src/sim/shape.ts` 하나(`shapeRatioAt`·`sourceRateAt`, 걸음의 시각은 걸음의 끝이라 결과의 시각과 같다), 처음 결과(시각 0)의 발생원은 시각 0 의 양, 결과에 뜨는 중인 개수 `starting`, 명령 `setDuration`(모양은 `setSettings`), 검사 `unknownShape`·`unknownDuration`(`Problem.target` 에 `architecture`, id 는 null), 위 줄 요약의 무게는 그 시각의 양. 저장 형식 판 2(판 1 은 일정·5분으로 옮겨 읽음, v0.1.0 이 쓴 글자는 `src/test/savedV1.ts` 와 `docs/qa/thirty-elements.json` — 다시 쓰지 않는다)
+  - #112: 모양이 끝나면 멈추는 고리 — 이어진 발생원 가운데 "일정"이 아닌 것이 있으면 시험 길이의 걸음에서 정확히 멈춘다(16배에서도, 남는 시간은 버림). 끝남은 `loop.isFinished()`(바뀌면 subscribe 로 알림), 끝난 뒤 `setRunning(true)` 는 끝 값으로 이어 가기(시각이 길이에 닿았으면 다시 멈추지 않음), 끝난 뒤 `reset()` 은 바로 돈다. 길이가 바뀌거나 길이를 지난 뒤 모양이 바뀐 아키텍처를 받으면 고리가 처음부터(멈춤·빠르기 그대로). 고리가 스스로 멈추거나 돌면 `onRunningChange` 로 App 의 멈춤 상태에 알린다. 단추 이름·알림은 #115
+  - #113: 그래프 기록 저장소 `src/graph/history.ts`(React 를 모름, 고리를 구독만). 계산의 시각 1초마다 한 점을 시험 길이만큼(첫 점 0:01), `readPoints`·`readElement`(시각 구간, 양 끝 포함), 바뀌었는지는 `getRevision`. 응답 시간·오류율·트래픽 합은 위 줄 요약과 같은 `connectedLoadOf`(summarize.ts, 보내는 요청이 없으면 null). 고친 아키텍처는 고리와 함께 `history.setArchitecture` 에도 넘긴다(멈춘 동안 지웠다 되돌린 요소). 앱에 붙이는 것은 #116
+  - #114: 예시 넷째 "자동 확장하는 API"(`autoscaleApi`, `src/sim/examples.ts`) — 사용자(갑자기, 꼭대기 초당 600) → ALB → API 서버(EKS 파드 3, 자동 확장 켬) → DB(RDS 보통). 1:00 에 뛰어 2:15 에 따라잡고(가장 많을 때 11개) 끝 값으로 이어 가면 4개까지 준다. 숫자는 `examples-run.test.ts` 와 스펙 "예시 넷째" 표에 고정. 처음 방문에 열리는 것은 그대로 "큐로 나눈 비동기 작업"
 - 끝난 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, done 2026-12-20, 상위 이슈 #14, 하위 #15~#21). 계산은 `src/sim`, 화면이 아는 것은 `createState`·`step`·`readResult` 셋
   - #15: 값의 타입·연결 방식·제품 표·저장 형식(`src/sim`)
   - #16: 검사(`validateArchitecture`, 문제 코드 여덟 개 — 스펙의 짝·자기 자신·두 번째 연결·순환·범위 + 겹치는 id·없는 요소·자동 확장 최소>최대)와 기준 예시(`BASELINE_ARCHITECTURE`)
@@ -77,7 +80,7 @@
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
-  - `src/sim/`·`src/edit/`·`src/workspace/` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+  - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
   - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`)
@@ -116,7 +119,7 @@ src/
     tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
     lengthOf.ts   길이 토큰(px)을 계산된 스타일에서 읽기. 자리를 JS 가 구하는 곳(놓기·뜬 정보·잇는 중의 이유·＋ 의 종류 판)이 같이 쓴다
   loop/           계산 고리. 계산(src/sim)을 프레임마다 돌리고 결과를 알린다
-    simLoop.ts    고리: 고정 걸음·남는 시간 넘기기·걸음 상한(12)·탭 가림·빠르기·멈춤·처음부터·아키텍처 바꾸기. 프레임·탭 가림은 넣어 준다
+    simLoop.ts    고리: 고정 걸음·남는 시간 넘기기·걸음 상한(12)·탭 가림·빠르기·멈춤·처음부터·아키텍처 바꾸기·부하 테스트의 끝(시험 길이에서 멈춤, 끝남, 길이·모양이 바뀌면 처음부터). 프레임·탭 가림은 넣어 준다
     useSimLoop.ts React 연결(브라우저 프레임·탭 가림, 고리 만들기, 결과에서 고른 값 구독 useSimValue)
     Elapsed       지난 시간(분:초, role="timer")
   display/        계산 결과 → 화면용 값. React 를 모르는 순수 함수
@@ -194,6 +197,7 @@ src/
     Graph         시간 그래프(선은 data 가 바뀔 때만, 지금 선·포인터 선은 transform 만). 폭은 재지 않고 CSS 가 늘린다
     GraphStrip    그래프 띠(접는 단추·범례·그래프 자리). 옆으로 넘치는 것을 자른다
     ShapeSelect   모양 고르는 칸(작은 그림 + SelectBox)
+    history.ts    그래프의 기록(초마다 한 점, 고리 구독). React·브라우저 전역 금지(린트)
   doc/            저장과 예시 부품(SPEC-004). 값과 처리기만 받는다
     DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 감싸는 칸의 폭에서 말줄임, 누르는 곳은 위아래 44)
     NameMenu      앱의 이름 단추 + 이름 메뉴(펼침·첫 줄 포커스·Esc·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 막기·이름 칸 초안). 줄은 받는다. menuPlace.ts: 메뉴가 화면 오른쪽 끝을 넘을 때 옮길 거리, 순수 함수
@@ -230,7 +234,7 @@ src/
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
     format.ts        저장 형식(판 번호 2 JSON — 이름 name·시험 길이 duration·발생원의 shape, 판 1 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
-    examples.ts      예시 셋(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
+    examples.ts      예시 넷(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
     step.ts          한 걸음: 처음 상태 만들기·한 걸음(아키텍처, 상태) → 상태·결과 꺼내기 셋만 밖에 낸다. 걸음 0.05초 상수, 상태는 새 값으로 돌려준다. 큐 맞추기·발생원 결과도 여기
