@@ -124,6 +124,8 @@ async function setField(page: Page, label: string, value: string): Promise<void>
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await settled(page)
+  // 그래프 띠를 접어 캔버스를 높인다(눌러 놓은 요소가 아래로 비켜 가도 보이는 곳에 있게)
+  await page.getByRole('button', { name: '그래프' }).click()
   // 계산의 4배로 돌려 쌓임·지난 시간을 빨리 본다(기다림은 값으로 한다)
   await page.getByRole('radio', { name: '4배' }).check()
 })

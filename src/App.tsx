@@ -16,6 +16,9 @@ import { connectableKinds, newElementName, type EditCommand } from './edit/comma
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
+import { GraphStrip, type LegendItem } from './graph/GraphStrip'
+import { createGraphHistory } from './graph/history'
+import { LiveGraph } from './graph/LiveGraph'
 import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
@@ -55,8 +58,8 @@ type AppProps = {
   pageHide?: PageHide
 }
 
-// 첫 화면: 위 줄, [놓기 줄 · 캔버스 · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
-// 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약과 조작 줄은 두지 않는다.
+// 첫 화면: 위 줄, [놓기 줄 · 캔버스 · 설정 패널], 그래프 띠(SPEC-005), 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
+// 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약·그래프 띠·조작 줄은 두지 않는다.
 // 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다.
 // 이름 메뉴(SPEC-004)로 다른 것을 열면 연 문서를 바꾸고 LiveView 를 연 횟수(key)로 다시 세운다 — 계산 0·고른 것 풂·
 // 되돌리기 기록 비움·전체 보기 자리·슬라이더 끝이 한 번에 새로 된다. 멈춤·빠르기는 그대로라 여기서 갖는다
@@ -82,6 +85,8 @@ export function App({
   const [speed, setSpeed] = useState(1)
   // 지금 도는 계산 고리(문제 목록 화면이면 null). 다른 것을 열 때 끝나서 멈춘 것인지 묻는다
   const loop = useRef<SimLoop>(null)
+  // 그래프 띠의 펼침. 처음에만 화면 폭을 따른다(좁으면 접힘). 저장하지 않는다
+  const [graphOpen, setGraphOpen] = useState(wide)
   const [menuOpen, setMenuOpen] = useState(false)
   // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
   const nameButton = useRef<HTMLButtonElement>(null)
@@ -158,6 +163,8 @@ export function App({
       onRunningChange={setRunning}
       speed={speed}
       onSpeedChange={setSpeed}
+      graphOpen={graphOpen}
+      onGraphToggle={() => setGraphOpen((open) => !open)}
     />
   )
 }
@@ -194,17 +201,32 @@ type LiveViewProps = {
   onRunningChange(running: boolean): void
   speed: number
   onSpeedChange(speed: number): void
+  // 그래프 띠의 펼침. 다른 것을 열어도 그대로라 App 이 갖는다
+  graphOpen: boolean
+  onGraphToggle(): void
 }
 
-// 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·조작 줄에 잇는다.
+const GRAPH_LEGEND: readonly LegendItem[] = [
+  { line: 'traffic', label: '트래픽' },
+  { line: 'upcoming', label: '올 모양' },
+]
+
+// 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange }: LiveViewProps) {
+function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
-  const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
+  // 그래프의 기록. 화면(useSyncExternalStore)보다 먼저 고리를 구독해, 화면이 걸음을 알 때는 점이 이미 들어 있다
+  const [history] = useState(() => createGraphHistory(loop))
+  const [editorStore] = useState(() =>
+    createEditorStore(createEditor(initial), (next) => {
+      loop.setArchitecture(next)
+      history.setArchitecture(next)
+    }),
+  )
   const editor = useSyncExternalStore(editorStore.subscribe, editorStore.get)
   const architecture = editor.present
   // 부하 테스트가 끝나서 멈췄는가. 끝난 순간 알림 한 줄(SPEC-005 "모양이 끝나면")
@@ -297,6 +319,9 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
         </Canvas>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
+      <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={GRAPH_LEGEND}>
+        <LiveGraph loop={loop} history={history} architecture={architecture} narrow={!wide} />
+      </GraphStrip>
       <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (
           <TrafficControl

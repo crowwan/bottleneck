@@ -2,7 +2,7 @@
 // React 를 모르는 작은 저장소다: 화면은 subscribe·getResult 로 결과를 받는다(useSyncExternalStore).
 // 시계와 프레임 요청(FrameSource), 탭 가림(Visibility)은 밖에서 넣어 테스트가 진짜 시간에 기대지 않는다
 // 부하 테스트의 끝도 여기서 안다(SPEC-005 "모양이 끝나면"): 시험 길이의 걸음에서 스스로 멈추고, 길이·모양이 바뀌면 처음부터 돈다
-import type { Architecture } from '../sim/architecture'
+import { connectedSourcesOf, type Architecture } from '../sim/architecture'
 import { createState, readResult, step, STEP_SECONDS, type SimResult, type SimState } from '../sim/step'
 
 // 한 프레임에 도는 걸음의 끝. 넘게 밀린 시간은 버린다(화면이 얼지 않게, 스펙 "예외와 경계 상황").
@@ -190,11 +190,8 @@ function lastStepOf(architecture: Architecture): number {
 }
 
 // 끝이 있는 시험인가: 이어진(나가는 연결이 있는) 발생원 가운데 "일정"이 아닌 것이 있다
-function hasLoadTest({ elements, connections }: Architecture): boolean {
-  return elements.some(
-    (element) =>
-      element.kind === 'source' && element.settings.shape !== 'flat' && connections.some((connection) => connection.from === element.id),
-  )
+function hasLoadTest(architecture: Architecture): boolean {
+  return connectedSourcesOf(architecture).some(({ settings }) => settings.shape !== 'flat')
 }
 
 // 둘 다에 있는 발생원의 모양이 바뀌었는가. 발생원을 놓거나 지운 것은 모양 바꾸기가 아니다

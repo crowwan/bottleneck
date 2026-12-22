@@ -115,6 +115,14 @@ export type Architecture = {
   readonly connections: readonly Connection[]
 }
 
+export type SourceElement = Extract<SimElement, { readonly kind: 'source' }>
+
+// 이어진(나가는 연결이 있는) 발생원. 보낼 곳이 없는 발생원은 트래픽으로 세지 않는다
+export function connectedSourcesOf({ elements, connections }: Architecture): SourceElement[] {
+  const connected = new Set(connections.map((connection) => connection.from))
+  return elements.filter((element): element is SourceElement => element.kind === 'source' && connected.has(element.id))
+}
+
 // 연결의 방식: 호출 · 넣기 · 꺼내기
 export type ConnectionMode = 'call' | 'enqueue' | 'dequeue'
 
