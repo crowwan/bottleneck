@@ -126,6 +126,68 @@ describe('SPEC-009 여럿을 골랐을 때 — 같이 옮기기', () => {
   })
 })
 
+describe('SPEC-009 여럿을 골랐을 때 — 블록 밖에서 누른 화살표', () => {
+  it('AC-37 포커스가 캔버스나 문서에 있어도 고른 것이 모두 20px 옮겨지고, 이어서 누른 것은 한 단계다', () => {
+    const architecture = renderApp()
+    pick('API 서버', '큐')
+    expect(document.body).toHaveFocus()
+
+    expect(press({ key: 'ArrowRight' })).toBe(false)
+    expect(press({ key: 'ArrowRight', repeat: true })).toBe(false)
+    expect(moved(architecture())).toEqual({ api: [40, 0], queue: [40, 0] })
+    // 포커스가 옮겨 가면 닫힌다
+    act(() => canvas().focus())
+    press({ key: 'ArrowDown' })
+    expect(moved(architecture())).toEqual({ api: [40, 20], queue: [40, 20] })
+
+    undo()
+    expect(moved(architecture())).toEqual({ api: [40, 0], queue: [40, 0] })
+    undo()
+    expect(moved(architecture())).toEqual({})
+    expect(canUndo()).toBe(false)
+  })
+
+  it('AC-37 고른 것이 바뀌면 앞에 옮긴 것은 한 단계로 닫힌다', () => {
+    const architecture = renderApp()
+    const selectAll = { key: 'a', code: 'KeyA', ctrlKey: true }
+    pick('API 서버')
+    press({ key: 'ArrowRight' })
+    pick('큐')
+    press({ key: 'ArrowRight' })
+    press(selectAll)
+    press({ key: 'ArrowUp' })
+
+    undo()
+    expect(moved(architecture())).toEqual({ api: [20, 0], queue: [20, 0] })
+    undo()
+    expect(moved(architecture())).toEqual({ api: [20, 0] })
+    undo()
+    expect(moved(architecture())).toEqual({})
+  })
+
+  it('AC-37 블록에 포커스가 있으면 블록만 받아 한 번에 한 칸이다', () => {
+    const architecture = renderApp()
+    pick('API 서버', '큐')
+    block('큐').focus()
+
+    press({ key: 'ArrowRight' })
+
+    expect(moved(architecture())).toEqual({ api: [20, 0], queue: [20, 0] })
+  })
+
+  it('AC-37 단추에 포커스가 있거나 고른 요소가 없으면 옮기지 않고, 키를 브라우저에 넘긴다', () => {
+    renderApp()
+    expect(press({ key: 'ArrowRight' })).toBe(true)
+    fireEvent.click(within(canvas()).getByRole('img', { name: /^호출: 사용자에서 ALB까지/ }))
+    expect(press({ key: 'ArrowRight' })).toBe(true)
+
+    pick('API 서버', '큐')
+    within(panel()).getByRole('button', { name: '복제' }).focus()
+    expect(press({ key: 'ArrowRight' })).toBe(true)
+    expect(canUndo()).toBe(false)
+  })
+})
+
 describe('SPEC-009 여럿을 골랐을 때 — 같이 지우기', () => {
   it.each([
     ['Delete', () => press({ key: 'Delete' })],

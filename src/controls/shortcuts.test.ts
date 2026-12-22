@@ -65,11 +65,12 @@ describe('SPEC-009 단축키의 표 — 어떤 키가 무슨 일인가', () => {
     }
   })
 
-  it('숫자 1~7 은 놓기 줄의 차례다. 8·9·0 과 Num Lock 이 꺼진 숫자 패드(화살표)는 아니다', () => {
+  it('숫자 1~7 은 놓기 줄의 차례다. 8·9·0 은 아니고, Num Lock 이 꺼진 숫자 패드는 화살표다', () => {
     const kinds = ['1', '2', '3', '4', '5', '6', '7'].map((key) => shortcutOf(press(`Digit${key}`, { key }), WIDE))
     expect(kinds).toEqual(KINDS.map((kind) => ({ type: 'placeKind', kind })))
     expect(['0', '8', '9'].map((key) => actionOf(`Digit${key}`, { key }))).toEqual([null, null, null])
-    expect(actionOf('Numpad4', { key: 'ArrowLeft' })).toBeNull()
+    expect(actionOf('Numpad4', { key: 'ArrowLeft' })).toBe('nudge')
+    expect(actionOf('Numpad7', { key: 'Home' })).toBeNull()
   })
 
   it('모두 고르기·복제는 맥에서 ⌘, 그 밖에서 Ctrl 이다', () => {
@@ -84,6 +85,34 @@ describe('SPEC-009 단축키의 표 — 어떤 키가 무슨 일인가', () => {
   it('AC-7 새 키는 누르고 있어도 한 번이다. 되돌리기는 되풀이한다', () => {
     for (const [code, change] of NEW_KEYS) expect(actionOf(code, { ...change, repeat: true }), code).toBe('held')
     expect(actionOf('KeyZ', { key: 'z', metaKey: true, repeat: true })).toBe('undo')
+  })
+})
+
+describe('SPEC-009 단축키의 표 — 블록 밖에서 누른 화살표', () => {
+  const ARROW = { key: 'ArrowRight' }
+
+  it('AC-37 화살표마다 한 칸(20px)이고, 누르고 있으면 되풀이한다. Shift 는 같이 눌러도 되고 ⌘ · Ctrl · Alt 는 안 된다', () => {
+    const nudges = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].map((key) => shortcutOf(press(key, { key }), WIDE))
+    expect(nudges).toEqual([
+      { type: 'nudge', dx: 20, dy: 0 },
+      { type: 'nudge', dx: -20, dy: 0 },
+      { type: 'nudge', dx: 0, dy: 20 },
+      { type: 'nudge', dx: 0, dy: -20 },
+    ])
+    expect(actionOf('ArrowRight', { ...ARROW, repeat: true })).toBe('nudge')
+    expect(actionOf('ArrowRight', { ...ARROW, shiftKey: true })).toBe('nudge')
+    for (const modifier of ['metaKey', 'ctrlKey', 'altKey'] as const) expect(actionOf('ArrowRight', { ...ARROW, [modifier]: true })).toBeNull()
+  })
+
+  it('AC-37 칸·단추·블록에 포커스가 있거나, 메뉴·창이 떠 있거나, 손동작 중이거나, 좁은 화면이면 받지 않는다', () => {
+    const block = document.createElement('div')
+    block.tabIndex = 0
+    for (const target of [field('text'), field('range'), field('radio'), document.createElement('select'), document.createElement('button'), block]) {
+      expect(actionOf('ArrowRight', { ...ARROW, target }), target.outerHTML).toBeNull()
+    }
+    for (const overlay of ['nameMenu', 'whatsNew', 'shortcuts'] as const) expect(actionOf('ArrowRight', ARROW, { overlay })).toBeNull()
+    expect(actionOf('ArrowRight', ARROW, { pointerHeld: true })).toBeNull()
+    expect(actionOf('ArrowRight', ARROW, { wide: false })).toBeNull()
   })
 })
 

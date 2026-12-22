@@ -17,7 +17,8 @@ jobs:
   test:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 평소 13~14분. Playwright 브라우저 설치가 느린 날에 15분을 넘겨 취소된 적이 있어 20분으로 둔다
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 

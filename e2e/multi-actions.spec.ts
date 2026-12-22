@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, opened, type Box } from './docPage'
 
 // SPEC-009 여럿을 골랐을 때(#187) 가운데 실제 배치·포인터·포커스가 있어야 확인되는 것: 같이 끌기와 서로의 자리 차이,
-// 복제한 블록이 겹치지 않는지, 이어지는 키의 흐름. 지우기·복제의 규칙과 되돌리기는 src/AppMultiActions.test.tsx
+// 복제한 블록이 겹치지 않는지와 화면이 따라가는지, 네모로 고른 뒤의 화살표, 이어지는 키의 흐름. 지우기·복제의 규칙과 되돌리기는 src/AppMultiActions.test.tsx
 
 type Point = { x: number; y: number }
 type Spots = Record<string, Point>
@@ -118,6 +118,25 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 같이 끌기', () => {
     expect(shiftsBetween(before, await spotsOf(page))).toEqual({ DB: { x: 0, y: 60 } })
   })
 
+  test('끄는 중에 Esc 로 고른 것을 풀어도 끝까지 같이 움직이고 한 단계다', async ({ page }) => {
+    await pick(page, 'API 서버', '큐')
+    const before = await spotsOf(page)
+    await grab(page, '큐', { x: 0, y: 41 })
+    const half = { x: 0, y: 40 }
+    await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({ 'API 서버': half, 큐: half })
+    await page.keyboard.press('Escape')
+    const now = await boxOf(blockNamed(page, '큐'))
+    await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2 + 41 * (await zoomOf(page)), { steps: 4 })
+    await page.mouse.up()
+    const by = { x: 0, y: 80 }
+    await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({ 'API 서버': by, 큐: by })
+
+    await undoButton(page).click()
+
+    await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({})
+    await expect(undoButton(page)).toBeDisabled()
+  })
+
   test('캔버스 밖에서 놓아도 한 단계로 끝난다', async ({ page }) => {
     await pick(page, 'API 서버', '큐')
     const palette = await boxOf(page.getByRole('group', { name: '요소 놓기' }))
@@ -130,6 +149,112 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 같이 끌기', () => {
 
     await expect(undoButton(page)).toBeDisabled()
     expect((await exportFile(page)).text).toBe(file.text)
+  })
+})
+
+test.describe('SPEC-009 여럿을 골랐을 때 — 누르기·네모와 이어지는 옮기기', () => {
+  test('Shift 를 누른 채 고르지 않은 블록을 끌면 그 블록만 움직이고 고른 것은 그대로다', async ({ page }) => {
+    await pick(page, 'API 서버', '큐')
+    const before = await spotsOf(page)
+
+    await page.keyboard.down('Shift')
+    await grab(page, 'DB', { x: 0, y: 61 })
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+
+    await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({ DB: { x: 0, y: 60 } })
+    await expect(page.getByRole('heading', { name: '요소 2개' })).toBeVisible()
+    await expect(blockNamed(page, 'DB')).not.toHaveAccessibleName(/, 고름$/)
+  })
+
+  test('AC-37 네모로 고른 직후(포커스는 캔버스)와 블록 밖에서 모두 고른 뒤에 화살표가 고른 것을 옮긴다. 되돌리기는 하나씩이다', async ({ page }) => {
+    const user = await boxOf(blockNamed(page, '사용자'))
+    const alb = await boxOf(blockNamed(page, 'ALB'))
+    const before = await spotsOf(page)
+    await page.keyboard.down('Shift')
+    await page.mouse.move(user.x - 10, user.y - 40)
+    await page.mouse.down()
+    await page.mouse.move(alb.x + alb.width / 2, alb.y + alb.height / 2, { steps: 6 })
+    await page.mouse.up()
+    // Shift 를 아직 누른 채로도 된다
+    await expect(page.getByRole('heading', { name: '요소 2개' })).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.up('Shift')
+    await page.keyboard.press('ArrowDown')
+    const by = { x: 0, y: 40 }
+    await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({ 사용자: by, ALB: by })
+
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(async () => Object.keys(shiftsBetween(before, await spotsOf(page))).length).toBe(8)
+    await undoButton(page).click()
+    await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({ 사용자: by, ALB: by })
+    await undoButton(page).click()
+    await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({})
+    await expect(undoButton(page)).toBeDisabled()
+  })
+})
+
+test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 따라간다', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  async function expectInside(page: Page, names: readonly string[]): Promise<void> {
+    const canvas = await boxOf(canvasOf(page))
+    for (const name of names) {
+      const box = await boxOf(blockNamed(page, name))
+      expect(box.x, name).toBeGreaterThanOrEqual(canvas.x)
+      expect(box.y, name).toBeGreaterThanOrEqual(canvas.y)
+      expect(box.x + box.width, name).toBeLessThanOrEqual(canvas.x + canvas.width)
+      expect(box.y + box.height, name).toBeLessThanOrEqual(canvas.y + canvas.height)
+    }
+  }
+
+  const DUPLICATES: ReadonlyArray<[string, (page: Page) => Promise<void>]> = [
+    ['⌘D', (page) => page.keyboard.press('ControlOrMeta+d')],
+    ['패널의 "복제"', (page) => page.getByRole('button', { name: '복제' }).click()],
+  ]
+  for (const [how, duplicate] of DUPLICATES) {
+    test(`AC-39 ${how} 로 복제한 것이 화면 밖이면 확대는 그대로 두고 보이게 밀린다`, async ({ page }) => {
+      await pick(page, 'API 서버', '큐')
+      const [before, zoom] = [await boxOf(blockNamed(page, 'API 서버')), await zoomOf(page)]
+
+      await duplicate(page)
+
+      await expect.poll(() => blocksOf(page).count()).toBe(10)
+      await expectInside(page, ['API 서버 2', '큐 2'])
+      expect(await zoomOf(page)).toBeCloseTo(zoom, 5)
+      // 밀리지 않았다면 복제한 것은 캔버스 아래로 나가 있다
+      expect((await boxOf(blockNamed(page, 'API 서버'))).y).toBeLessThan(before.y)
+    })
+  }
+
+  test('AC-39 복제한 것이 이미 다 보이면 화면이 움직이지 않는다', async ({ page }) => {
+    // 멀리서 본다
+    const canvas = await boxOf(canvasOf(page))
+    await page.mouse.move(canvas.x + 10, canvas.y + 10)
+    await page.mouse.wheel(0, 600)
+    await expect.poll(() => zoomOf(page)).toBeLessThan(0.6)
+    await pick(page, 'API 서버', '큐')
+    const before = await boxOf(blockNamed(page, 'API 서버'))
+
+    await page.keyboard.press('ControlOrMeta+d')
+
+    await expect(blockNamed(page, 'API 서버 2')).toBeFocused()
+    await expectInside(page, ['API 서버 2', '큐 2'])
+    expect(await boxOf(blockNamed(page, 'API 서버'))).toEqual(before)
+  })
+
+  test('AC-39 복제한 묶음이 보이는 곳보다 크면 묶음이 다 들어오게 맞춘다', async ({ page }) => {
+    const canvas = await boxOf(canvasOf(page))
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + 10)
+    await page.mouse.wheel(0, -300)
+    await expect.poll(() => zoomOf(page)).toBeGreaterThan(1.1)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+d')
+
+    await expect.poll(() => blocksOf(page).count()).toBe(16)
+    await expectInside(page, ['사용자 2', 'ALB 2', 'API 서버 2', '캐시 2', 'DB 2', '큐 2', '작업 처리 2', '외부 AI API 2'])
+    expect(await zoomOf(page)).toBeLessThanOrEqual(1)
   })
 })
 

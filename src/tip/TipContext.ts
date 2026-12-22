@@ -12,7 +12,7 @@ export const TipContext = createContext<TipLink | null>(null)
 // 요소 하나를 올리면 뜨는 정보에 잇는다: 요소를 감싸는 곳에 달 처리기와, 그 요소의 것이 떠 있을 때의 aria-describedby
 // - 마우스(펜): 들어오고 움직이면 포인터를 따라 뜨고, 벗어나면 사라진다
 // - 누르기: 그 자리에 뜬다. 터치는 손가락을 떼도 남고 다른 곳을 누르면 사라진다(TipLayer)
-// - 포커스: 블록 옆에 뜨고, 포커스가 나가면 사라진다
+// - 포커스: 블록 옆에 뜨고, 포커스가 나가면 사라진다. 앱이 넘긴 포커스(quietly 안에서 옮긴 것)로는 뜨지 않는다
 export function useTipTrigger(elementId: string) {
   const link = useContext(TipContext)
   if (!link) throw new Error('요소 모양은 캔버스(TipContext) 안에서만 그린다')
@@ -44,5 +44,5 @@ export function useTipTrigger(elementId: string) {
     }
   }, [tips, elementId])
 
-  return { handlers, describedBy: shown ? tipId : undefined }
+  return { handlers, quietly: tips.quietly, describedBy: shown ? tipId : undefined }
 }

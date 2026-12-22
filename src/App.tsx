@@ -342,13 +342,15 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     setSelection(null)
   }, [editorStore, selection])
 
-  // 고른 요소와 그 사이의 연결을 복제하고 생긴 것을 고른다(패널의 "복제"·⌘D, SPEC-009). 생긴 요소의 id 를 돌려준다(고른 요소가 없으면 빈 목록)
+  // 고른 요소와 그 사이의 연결을 복제하고 생긴 것을 고르며, 화면 밖이면 보이게 민다(패널의 "복제"·⌘D, SPEC-009). 생긴 요소의 id 를 돌려준다(고른 요소가 없으면 빈 목록)
   const duplicateSelected = useCallback((): readonly string[] => {
     const result = edit(editorStore.get(), { type: 'duplicate', ids: selectedElementIds(selection) })
     if (!result.ok) return []
     editorStore.update(() => result.editor)
-    setSelection(elementsSelection(result.created.duplicatedIds))
-    return result.created.duplicatedIds
+    const { duplicatedIds } = result.created
+    setSelection(elementsSelection(duplicatedIds))
+    canvas.current?.reveal(result.editor.present.elements.filter(({ id }) => duplicatedIds.includes(id)))
+    return duplicatedIds
   }, [editorStore, selection])
 
   // 되돌리기·다시 하기(단추·단축키). 열린 묶음(화살표 키로 옮기던 블록 등)은 먼저 닫혀 한 단계로 되돌려진다(editor.ts).
@@ -381,11 +383,17 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     if (id !== null) canvas.current?.focusElement(id)
   }
 
+  // Esc·⌘A. 블록을 끄는 중에 누르면 끌던 묶음은 그대로 둔다(select 는 묶음을 닫아, 끌기 한 번이 두 단계로 갈린다)
+  function selectByKey(next: Selection | null): void {
+    if (pointer.current?.now()) setSelection(next)
+    else editActions.select(next)
+  }
+
   // 단축키가 시킨 일을 한다. 했으면 true(브라우저 기본 동작을 막는다)
   function runShortcut(action: ShortcutAction): boolean {
     switch (action.type) {
       case 'unselect':
-        setSelection(null)
+        selectByKey(null)
         return false
       case 'deleteSelected':
         deleteSelected()
@@ -419,8 +427,15 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
         return true
       case 'selectAll':
         // 요소가 없어도 막는다: 브라우저가 화면의 글자를 모두 고르지 않게
-        setSelection(elementsSelection(architecture.elements.map(({ id }) => id)))
+        selectByKey(elementsSelection(architecture.elements.map(({ id }) => id)))
         return true
+      case 'nudge': {
+        // 포커스가 블록 밖에 있을 때(네모로 고른 직후 등). 격자의 기준은 고른 것의 첫 요소다
+        const ids = selectedElementIds(selection)
+        if (ids.length === 0) return false
+        editActions.moveBy(ids, action.dx, action.dy)
+        return true
+      }
       case 'placeKind':
         return placeByDigit(action.kind)
       case 'duplicate': {
@@ -446,7 +461,8 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   }, [])
 
   return (
-    <div className="app">
+    // 포커스가 옮겨 가면 블록 밖에서 화살표로 옮기던 묶음을 닫는다(블록에서 옮기던 것은 블록이 닫는다)
+    <div className="app" onFocus={editActions.settle}>
       <AppTop wide={wide} start={topStart}>
         <Summary loop={loop} />
       </AppTop>
@@ -534,18 +550,22 @@ function removeCommandOf(selection: Selection): EditCommand {
   return selection.type === 'elements' ? { type: 'removeElements', ids: selection.ids } : { type: 'removeConnection', id: selection.id }
 }
 
-// 캔버스의 손동작 → 편집 상태·고른 것. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다
+// 캔버스의 손동작 → 편집 상태·고른 것. 고른 것을 바꾸면 화살표로 옮기던 묶음을 먼저 닫는다. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다
 function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAction<Selection | null>>): EditActions {
+  function changeSelection(change: (current: Selection | null) => Selection | null): void {
+    store.update(endBatch)
+    setSelection(change)
+  }
   return {
     select(next) {
       // 같은 것을 다시 고르면 앞 객체 그대로(캔버스의 요소를 다시 만들지 않는다)
-      setSelection((current) => (isSameSelection(current, next) ? current : next))
+      changeSelection((current) => (isSameSelection(current, next) ? current : next))
     },
     toggleElement(id) {
-      setSelection((current) => toggleElement(current, id))
+      changeSelection((current) => toggleElement(current, id))
     },
     addElements(ids) {
-      setSelection((current) => addElements(current, ids))
+      changeSelection((current) => addElements(current, ids))
     },
     moveTo(ids, x, y) {
       store.update((editor) => moveTo(editor, ids, x, y))
