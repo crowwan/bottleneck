@@ -98,3 +98,15 @@
 .react-flow__node-element .element-block {
   pointer-events: auto;
 }
+
+/* 고르는 네모(SPEC-009, Shift + 끌기): React Flow 가 그리는 것에 모양만 준다. 먹 점선에 아주 옅은 막(색은 문제에만 쓴다) */
+.react-flow__selection {
+  border: var(--select-ring-w) dashed var(--color-selected);
+  border-radius: var(--radius-sm);
+  background: var(--color-select-box);
+}
+
+/* React Flow 가 고른 무리 둘레에 그리는 상자는 숨긴다. 고른 것은 블록마다의 링으로 보이고, 같이 옮기기·포커스는 블록이 받는다 */
+.react-flow__nodesselection {
+  display: none;
+}

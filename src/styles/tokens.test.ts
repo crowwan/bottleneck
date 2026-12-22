@@ -15,6 +15,10 @@ const releaseStyles = withoutComments(
 // 확장 방식(SPEC-008)의 "쉬는 중" 배지와 앞 시험의 선. 실제로 쓴 토큰을 읽어 잰다
 const badgeStyles = withoutComments(readFileSync(new URL('../element/StatusBadge.css', import.meta.url), 'utf8'))
 const graphStyles = withoutComments(readFileSync(new URL('../graph/Graph.css', import.meta.url), 'utf8'))
+// 빠르게 고치기(SPEC-009)의 숫자, 단축키 목록, 고르는 네모. 실제로 쓴 토큰을 읽어 잰다
+const paletteStyles = withoutComments(readFileSync(new URL('../palette/Palette.css', import.meta.url), 'utf8'))
+const shortcutStyles = withoutComments(readFileSync(new URL('../controls/ShortcutList.css', import.meta.url), 'utf8'))
+const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css', import.meta.url), 'utf8'))
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
@@ -195,6 +199,67 @@ describe('디자인 토큰', () => {
       expect(ratio(stroke, '--color-block')).toBeGreaterThanOrEqual(3)
       expect(ratio(stroke, '--color-behind')).toBeGreaterThanOrEqual(3)
       expect(inked(dash)).toBeLessThan(inked('--graph-dash'))
+    })
+  })
+
+  describe('SPEC-009 빠르게 고치기', () => {
+    it('AC-6 종류 단추의 숫자는 캔버스 밖 글자 크기이고, 색을 따로 정하지 않아 단추의 상태마다 4.5:1 을 넘는다', () => {
+      const digit = rules(paletteStyles).find(({ selector }) => selector === '.kind-button-digit')
+      expect(tokensIn(digit?.body.get('font-size'))).toEqual(['--text-sm'])
+      expect(digit?.body.has('color')).toBe(false)
+
+      const states = rules(paletteStyles).filter(({ selector, body }) => /^\.kind-button(:|\[|$)/.test(selector) && body.has('color'))
+      expect(states.map(({ selector }) => selector)).toEqual(['.kind-button', '.kind-button:hover', '.kind-button:active', ".kind-button[data-dragging='true']"])
+      for (const { body } of states) {
+        const [text] = tokensIn(body.get('color'))
+        const [surface = '--color-block'] = tokensIn(body.get('background'))
+        expect(ratio(text, surface)).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it('AC-28 단축키 목록의 글자는 창의 면에서 4.5:1, 키의 테두리는 3:1 을 넘는다', () => {
+      const colors = [...new Set(rules(shortcutStyles).flatMap(({ body }) => tokensIn(body.get('color'))))]
+      const key = rules(shortcutStyles).find(({ selector }) => selector === '.shortcut-key')
+      const border = tokensIn(key?.body.get('border')).find((name) => name.startsWith('--color-')) ?? ''
+
+      expect(colors.sort()).toEqual(['--color-ink', '--color-ink-sub'])
+      for (const color of colors) expect(ratio(color, '--color-block')).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(border, '--color-block')).toBeGreaterThanOrEqual(3)
+    })
+
+    describe('AC-9 고르는 네모', () => {
+      const box = rules(canvasStyles).find(({ selector }) => selector === '.react-flow__selection')
+      const line = tokensIn(box?.body.get('border')).find((name) => name.startsWith('--color-')) ?? ''
+      const [fill] = tokensIn(box?.body.get('background'))
+
+      // 막(rgba)을 어떤 색 위에 깐 결과
+      function under(name: string): string {
+        const [r, g, b, alpha] = (tokenValue(sheet, fill).match(/[\d.]+/g) ?? []).map(Number)
+        const base = tokenValue(sheet, name)
+        const mixed = [r, g, b].map((channel, index) => {
+          const below = Number.parseInt(base.slice(1 + index * 2, 3 + index * 2), 16)
+          return Math.round(channel * alpha + below * (1 - alpha))
+        })
+        return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+      }
+
+      it.each(['--color-canvas', '--color-block'])('선은 %s 과 그 위에 막을 깐 면 양쪽에서 3:1 을 넘는다', (surface) => {
+        expect(ratio(line, surface)).toBeGreaterThanOrEqual(3)
+        expect(contrast(tokenValue(sheet, line), under(surface))).toBeGreaterThanOrEqual(3)
+      })
+
+      it.each([
+        ['--color-ink-sub', '--color-canvas'],
+        ['--color-ink-sub', '--color-block'],
+        ['--color-ink', '--color-block'],
+      ])('막에 덮인 글자 %s 는 %s 위에서 여전히 4.5:1 을 넘는다', (text, surface) => {
+        expect(contrast(under(text), under(surface))).toBeGreaterThanOrEqual(4.5)
+      })
+
+      it('React Flow 가 그리는 고른 무리의 상자는 숨긴다(같이 옮기기는 우리 명령으로)', () => {
+        const group = rules(canvasStyles).find(({ selector }) => selector === '.react-flow__nodesselection')
+        expect(group?.body.get('display')).toBe('none')
+      })
     })
   })
 

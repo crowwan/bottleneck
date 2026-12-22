@@ -286,3 +286,21 @@
 .catalog-strip-1024 {
   width: min(100%, calc(var(--touch-min) * 16 + var(--space-gutter) * 2));
 }
+
+/* 빠르게 고치기(SPEC-009) 견본 */
+.catalog-panel-low {
+  height: calc(var(--block-h) * 3);
+}
+
+/* 고르는 네모: 앱에서는 React Flow 가 자리와 크기를 준다. 견본은 첫 블록의 가운데부터 둘째 블록의 가운데까지 */
+.catalog-select-box {
+  position: relative;
+}
+
+.catalog-select-box > .react-flow__selection {
+  position: absolute;
+  top: calc(var(--space-gutter) * 2);
+  bottom: var(--space-gutter);
+  left: calc(var(--space-gutter) + var(--block-w) / 2);
+  width: calc(var(--block-w) + var(--space-gutter) * 3);
+}
