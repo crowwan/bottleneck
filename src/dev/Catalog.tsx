@@ -38,6 +38,7 @@ import '../App.css'
 import { ClusterSections } from './ClusterSections'
 import { LoadSections } from './LoadSections'
 import { ReleaseSections } from './ReleaseSections'
+import { ScaleSections } from './ScaleSections'
 import { Section } from './Section'
 import './Catalog.css'
 
@@ -307,6 +308,7 @@ export function Catalog() {
 
       <Section title="상태 배지">
         <div className="catalog-floor catalog-badges">
+          <StatusBadge state="ok" label="쉬는 중" />
           <StatusBadge state="warn" label="아슬아슬" />
           <StatusBadge state="warn" label="밀림" />
           <StatusBadge state="warn" label="쌓이는 중" />
@@ -384,6 +386,7 @@ export function Catalog() {
       <LoadSections />
       <ClusterSections />
       <ReleaseSections />
+      <ScaleSections />
     </main>
   )
 }

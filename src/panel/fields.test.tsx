@@ -166,3 +166,56 @@ describe('SPEC-006 설정 패널의 묶음', () => {
     expect(group.getAllByRole('textbox')).toEqual([screen.getByRole('textbox', { name: '노드 최소' }), screen.getByRole('textbox', { name: '노드 최대' })])
   })
 })
+
+describe('SPEC-008 접는 묶음', () => {
+  const summary = '사용률 70% · 15초마다'
+  const group = (open: boolean, onToggle: () => void = noop) => (
+    <FieldGroup title="파드 확장" fold={{ summary, open, onToggle }}>
+      <NumberField label="파드 최소" text="2" onTextChange={noop} onCommit={noop} />
+    </FieldGroup>
+  )
+
+  it('AC-13 접히면 머리 단추에 제목과 한 줄 요약이 보이고 줄은 없다. 단추의 이름은 제목, 요약은 설명이다', () => {
+    render(group(false))
+    const head = within(screen.getByRole('group', { name: '파드 확장' })).getByRole('button', { name: '파드 확장', expanded: false })
+
+    expect(within(head).getByText(summary)).toBeVisible()
+    expect(head).toHaveAccessibleDescription(summary)
+    expect(head).not.toHaveAttribute('aria-controls')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('AC-13 펼치면 요약이 사라지고 줄이 보이며, 단추가 줄의 자리를 가리킨다', () => {
+    render(group(true))
+    const head = screen.getByRole('button', { name: '파드 확장', expanded: true })
+    const body = document.getElementById(head.getAttribute('aria-controls') ?? '')
+
+    expect(screen.queryByText(summary)).not.toBeInTheDocument()
+    expect(head).not.toHaveAccessibleDescription()
+    expect(body).toContainElement(screen.getByRole('textbox', { name: '파드 최소' }))
+  })
+
+  it('AC-13 누르면 알리기만 하고, 펼침은 받은 값을 따른다', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(group(false, onToggle))
+
+    fireEvent.click(screen.getByRole('button', { name: '파드 확장' }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '파드 확장' })).toHaveAttribute('aria-expanded', 'false')
+    rerender(group(true, onToggle))
+    expect(screen.getByRole('button', { name: '파드 확장' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('AC-14 말줄임이 되어도 요약 전체를 올려서 볼 수 있다', () => {
+    render(group(false))
+
+    expect(screen.getByText(summary)).toHaveAttribute('title', summary)
+  })
+
+  it('접지 않는 묶음("노드")에는 단추가 없다', () => {
+    render(<FieldGroup title="노드">줄</FieldGroup>)
+
+    expect(screen.getByRole('group', { name: '노드' })).toHaveTextContent('노드줄')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})

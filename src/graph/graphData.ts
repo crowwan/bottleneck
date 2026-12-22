@@ -40,10 +40,16 @@ export type GraphData = {
     readonly down: readonly GraphSpan[] // 먼저 무너진 곳이 있는 동안
   }
   readonly nodeUps: readonly GraphNodeUp[] // 고른 컴퓨트의 노드가 뜬 시각(SPEC-006). 표시할 것이 없으면 빈 목록
+  // 앞 시험의 선(SPEC-008): 고른 요소의 앞 시험 처리 한도(계단), 큐면 쌓인 것. picked 와 같은 눈금이고 picked 가 없으면 그리지 않는다.
+  // 축 밖의 점은 보이지 않는다(앞 시험이 더 길었으면 지금 축에 드는 데까지). 없으면 주지 않는다
+  readonly previous?: readonly GraphPoint[]
 }
 
+// 못 따라간 동안의 길이(초, SPEC-008 띠의 머리). previous 는 앞 시험의 길이, 앞 시험이 없으면 null
+export type BehindTime = { readonly now: number; readonly previous: number | null }
+
 // 범례 한 항목: 그래프의 어느 선인가와 그 이름
-export type LegendItem = { readonly line: 'traffic' | 'upcoming' | 'incoming' | 'limit' | 'behind' | 'waiting'; readonly label: string }
+export type LegendItem = { readonly line: 'traffic' | 'upcoming' | 'incoming' | 'limit' | 'behind' | 'waiting' | 'previous'; readonly label: string }
 
 // 세로 선 하나와 그 옆 이름표. 지금 선과 포인터 선이 같은 모양을 쓴다
 export type GraphMarkerData = {
