@@ -32,7 +32,7 @@ describe('SPEC-003 놓고 잇기 — React Flow 의 요소·연결을 새로 만
   it('AC-8 요소의 자리가 바뀌면 새로 만들고, 그 요소가 새 자리에 놓인다', () => {
     const { result, rerender } = renderFlow(START)
     const before = result.current
-    const moved = moveBy(createEditor(BASELINE_ARCHITECTURE), 'db', 20, 0).present
+    const moved = moveBy(createEditor(BASELINE_ARCHITECTURE), ['db'], 20, 0).present
 
     rerender({ ...START, architecture: moved })
 

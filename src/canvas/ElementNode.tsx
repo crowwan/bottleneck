@@ -6,11 +6,11 @@ import type { Kind } from '../sim/architecture'
 import { useTipTrigger } from '../tip/TipContext'
 import { useBlock } from './BlockContext'
 import { ConnectContext } from './ConnectContext'
-import { EditContext, type EditActions } from './EditContext'
+import { EditContext, SelectedIdsContext, type EditActions } from './EditContext'
 import { FocusRequestContext } from './focusRequest'
 import { inPlusMenu } from './inPlusMenu'
 import { PlusMenu } from './PlusMenu'
-import { elementsSelection } from './selection'
+import { elementsSelection, withLead } from './selection'
 import type { ElementNode as ElementNodeType, Side } from './toFlow'
 // 붙는 자리의 모양(부품 ConnectPoints 와 같은 클래스). 붙는 자리를 React Flow 의 Handle 로 그리므로 CSS 만 가져온다
 import '../element/ConnectPoints.css'
@@ -42,12 +42,13 @@ const NUDGES: Readonly<Record<string, { readonly x: number; readonly y: number }
 // ＋ 와 판 위의 포인터·포커스로는 올리면 뜨는 정보를 띄우지 않고, 그 안의 키는 블록의 키로 받지 않는다.
 // 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts). 사라진 요소면 아무것도 그리지 않는다.
 // 블록에 포인터를 올리거나 누르거나 포커스를 주면 자세한 값이 뜬다(src/tip). 감싸는 곳이 그 처리기를 받는다.
-// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter 로 고르고 Shift + Enter 로 더하고 뺀다(Space 는 앱의 멈춤이다, SPEC-009). 하나만 고른 블록은 화살표 키로 옮긴다.
+// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter 로 고르고 Shift + Enter 로 더하고 뺀다(Space 는 앱의 멈춤이다, SPEC-009). 고른 블록은 화살표 키로 고른 것 모두를 옮긴다.
 // 화살표로 잇달아 옮긴 것은 블록을 떠날 때 한 단계가 된다
 export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNodeType>) {
   const block = useBlock(id)
   const tip = useTipTrigger(id)
   const actions = useContext(EditContext)
+  const selectedIds = useContext(SelectedIdsContext)
   const connecting = useContext(ConnectContext)
   const focusRequest = useContext(FocusRequestContext)
   const [hovered, setHovered] = useState(false)
@@ -88,10 +89,10 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
       return
     }
     const nudge = NUDGES[event.key]
-    if (nudge === undefined || !alone) return
+    if (nudge === undefined || !selected) return
     // 화살표가 캔버스나 페이지를 움직이지 않게
     event.preventDefault()
-    actions.moveBy(id, nudge.x, nudge.y)
+    actions.moveBy(withLead(selectedIds, id), nudge.x, nudge.y)
   }
 
   function onPointerEnter(event: PointerEvent<HTMLElement>): void {

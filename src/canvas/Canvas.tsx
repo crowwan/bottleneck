@@ -27,11 +27,11 @@ import { ConnectingFlowLine, ConnectionArrow, ConnectionEdge } from './Connectio
 import { ElementNode } from './ElementNode'
 import { inPlusMenu } from './inPlusMenu'
 import { CanvasEmpty } from './CanvasEmpty'
-import { EditContext, type EditActions } from './EditContext'
+import { EditContext, SelectedIdsContext, type EditActions } from './EditContext'
 import { createFocusRequest, FocusRequestContext, type FocusRequest } from './focusRequest'
 import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
 import { SelectBox } from './SelectBox'
-import { addElements, elementsSelection, type Selection } from './selection'
+import { addElements, elementsSelection, selectedElementIds, withLead, type Selection } from './selection'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
@@ -101,12 +101,12 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const handlers = useMemo(() => (editActions ? flowHandlers(editActions) : null), [editActions])
   const section = useRef<HTMLElement>(null)
   const connecting = useConnecting(architecture, editActions, tips)
-  // ＋ 판에서 키보드로 고르거나(#60) 숫자 키로 놓은(#185) 새 요소에 포커스를 넘기는 길
+  // 키보드로 만든 새 요소(＋ 판 #60, 숫자 키 #185, 복제 #187)에 포커스를 넘기는 길
   const focusRequest = useMemo(() => createFocusRequest(), [])
 
   return (
     <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1}>
-      <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} connecting={connecting.session}>
+      <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
         <FocusRequestContext value={focusRequest}>
         <ReactFlowProvider>
@@ -269,17 +269,19 @@ type FlowHandlers = {
   onPaneClick(): void
 }
 
-// React Flow 의 일 → 고치는 처리기. 자리 바뀜은 옮기기(끄는 동안 묶음, 놓으면 dragging 이 false 로 와서 한 단계로 닫는다),
+// React Flow 의 일 → 고치는 처리기. 자리 바뀜은 옮기기(끄는 동안 묶음, 놓으면 dragging 이 false 로 와서 한 단계로 닫는다).
+// 여럿을 끌면 한 번에 블록마다의 바뀜이 오므로 모아서 한 번 옮긴다(SPEC-009). 끄는 블록의 자리만 쓰고 나머지는 명령이 같은 차이로 옮긴다.
 // 누르기는 고른 것. 고르기 바뀜(select)은 받지 않는다: 이미 고른 블록을 누르면 오지 않아 "그 하나만"이 되지 않는다.
 // 크기 잼(dimensions) 같은 나머지 바뀜은 React Flow 안에서 끝난다
 function flowHandlers(actions: EditActions): FlowHandlers {
+  let grabbed: string | null = null // 끌기를 시작한 블록
   return {
     onNodesChange(changes) {
-      for (const change of changes) {
-        if (change.type !== 'position') continue
-        if (change.position) actions.moveTo(change.id, change.position.x, change.position.y)
-        if (change.dragging !== true) actions.settle()
-      }
+      const moves = [...changes].filter((change) => change.type === 'position')
+      const lead = moves.find(({ id }) => id === grabbed) ?? moves[0]
+      if (lead === undefined) return
+      if (lead.position) actions.moveTo(withLead(moves.map(({ id }) => id), lead.id), lead.position.x, lead.position.y)
+      if (lead.dragging !== true) actions.settle()
     },
     onNodeClick(event, { id }) {
       // ＋ 판에서 고르면 새 요소가 고른 상태가 된다. 같은 누르기로 이 블록을 다시 고르지 않는다
@@ -290,6 +292,7 @@ function flowHandlers(actions: EditActions): FlowHandlers {
     // 고르지 않은 블록을 끌면 그 하나를 고른다. Shift 를 누른 채면 더하고 빼는 것은 누르기의 몫이다
     // (조금 흔들린 누르기도 끌기로 시작해, 여기서 고르면 이어지는 누르기가 도로 뺀다)
     onNodeDragStart(event, { id, selected }) {
+      grabbed = id
       if (!selected && !event.shiftKey) actions.select(elementsSelection([id]))
     },
     onEdgeClick(_event, { id }) {
@@ -305,17 +308,20 @@ type ElementContextsProps = {
   blocks: BlockStore
   tipLink: TipLink
   editActions: EditActions | null
+  selectedIds: readonly string[]
   connecting: ConnectSession | null
   children: ReactNode
 }
 
-// 요소 모양(ElementNode)이 읽는 문맥 넷: 블록 값, 올리면 뜨는 정보, 고치는 처리기(좁은 화면은 null), 잇는 중(아니면 null)
-function ElementContexts({ blocks, tipLink, editActions, connecting, children }: ElementContextsProps) {
+// 요소 모양(ElementNode)이 읽는 문맥 다섯: 블록 값, 올리면 뜨는 정보, 고치는 처리기(좁은 화면은 null), 고른 요소들, 잇는 중(아니면 null)
+function ElementContexts({ blocks, tipLink, editActions, selectedIds, connecting, children }: ElementContextsProps) {
   return (
     <BlockContext value={blocks}>
       <TipContext value={tipLink}>
         <EditContext value={editActions}>
-          <ConnectContext value={connecting}>{children}</ConnectContext>
+          <SelectedIdsContext value={selectedIds}>
+            <ConnectContext value={connecting}>{children}</ConnectContext>
+          </SelectedIdsContext>
         </EditContext>
       </TipContext>
     </BlockContext>

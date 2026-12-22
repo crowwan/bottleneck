@@ -15,7 +15,7 @@ describe('SPEC-003 놓고 잇기 — 편집 상태 저장소', () => {
     })
     store.subscribe(() => order.push('화면'))
 
-    store.update((editor) => moveBy(editor, 'db', 20, 0))
+    store.update((editor) => moveBy(editor, ['db'], 20, 0))
 
     expect(order).toEqual(['계산:이미 바뀜', '화면'])
   })
@@ -25,7 +25,7 @@ describe('SPEC-003 놓고 잇기 — 편집 상태 저장소', () => {
     let notified = 0
     const store = createEditorStore(createEditor(BASELINE_ARCHITECTURE), (architecture) => presents.push(architecture))
     store.subscribe(() => (notified += 1))
-    store.update((editor) => moveBy(editor, 'db', 20, 0))
+    store.update((editor) => moveBy(editor, ['db'], 20, 0))
 
     store.update(endBatch)
 
@@ -52,7 +52,7 @@ describe('SPEC-003 놓고 잇기 — 편집 상태 저장소', () => {
     const unsubscribe = store.subscribe(() => (notified += 1))
     unsubscribe()
 
-    store.update((editor) => moveBy(editor, 'db', 20, 0))
+    store.update((editor) => moveBy(editor, ['db'], 20, 0))
 
     expect(notified).toBe(0)
   })

@@ -12,13 +12,14 @@ type SelectedPanelProps = {
   selection: Selection | null
   actions: PanelActions // 패널이 아키텍처를 고치는 길(명령)
   folds: GroupFolds // 펼친 묶음. 다른 요소를 골라도 이어지게 받는 쪽이 갖는다
+  onDuplicate?(): void // 고른 요소를 복제한다(여럿을 골랐을 때의 "복제"). 없으면 단추가 없다
   onDelete?(): void // 고른 것을 지운다(맨 아래 "지우기"). 없으면 단추가 없다
 }
 
 // 고른 것의 설정 패널(SPEC-003 "설정 패널"). 요소는 이름·종류·제품과 종류마다의 줄(ElementPanel),
 // 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 맨 아래 "지우기".
-// 요소를 여럿 골랐으면 고른 수와 종류마다의 수(ElementsPanel, SPEC-009). 고른 것이 아키텍처에 없으면 안내 한 줄
-export function SelectedPanel({ architecture, selection, actions, folds, onDelete }: SelectedPanelProps) {
+// 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "복제"(ElementsPanel, SPEC-009). 고른 것이 아키텍처에 없으면 안내 한 줄
+export function SelectedPanel({ architecture, selection, actions, folds, onDuplicate, onDelete }: SelectedPanelProps) {
   const elementId = onlyElementId(selection)
   const element = architecture.elements.find((candidate) => candidate.id === elementId)
   // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
@@ -26,8 +27,7 @@ export function SelectedPanel({ architecture, selection, actions, folds, onDelet
 
   const ids = selectedElementIds(selection)
   const kinds = architecture.elements.filter(({ id }) => ids.includes(id)).map(({ kind }) => kind)
-  // "복제"와 "지우기"는 #187 이 잇는다
-  if (kinds.length > 1) return <ElementsPanel kinds={kinds} />
+  if (kinds.length > 1) return <ElementsPanel kinds={kinds} onDuplicate={onDuplicate} onDelete={onDelete} />
 
   if (selection?.type === 'connection') {
     const connection = architecture.connections.find((candidate) => candidate.id === selection.id)
