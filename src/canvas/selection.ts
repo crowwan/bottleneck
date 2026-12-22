@@ -8,8 +8,15 @@ export function elementsSelection(ids: readonly string[]): Selection | null {
   return ids.length === 0 ? null : { type: 'elements', ids }
 }
 
+const NO_IDS: readonly string[] = []
+
 export function selectedElementIds(selection: Selection | null): readonly string[] {
-  return selection?.type === 'elements' ? selection.ids : []
+  return selection?.type === 'elements' ? selection.ids : NO_IDS
+}
+
+// 손에 잡은 블록(끄는·포커스가 있는)을 맨 앞에. 여럿을 옮길 때 첫 요소가 격자의 기준이다(src/edit/moves)
+export function withLead(ids: readonly string[], lead: string): readonly string[] {
+  return [lead, ...ids.filter((id) => id !== lead)]
 }
 
 // 요소를 하나만 골랐으면 그 id, 아니면 null. 하나일 때만 쓰는 곳(패널의 요소 줄 · ＋ · 붙는 자리 · 그래프 · 클러스터 칸)은 모두 이것으로 묻는다

@@ -8,8 +8,8 @@ export type EditActions = {
   select(selection: Selection | null): void // 이것만 고른다(앞의 것은 풀린다). null 이면 모두 푼다
   toggleElement(id: string): void // Shift + 누르기·Shift + Enter: 고른 것에 더하고, 이미 골랐으면 뺀다
   addElements(ids: readonly string[]): void // 네모에 걸친 요소를 고른 것에 더한다
-  moveTo(id: string, x: number, y: number): void // 끄는 동안: 포인터가 간 자리로(20px 격자, 묶음)
-  moveBy(id: string, dx: number, dy: number): void // 화살표 키: 지금 자리에서(묶음)
+  moveTo(ids: readonly string[], x: number, y: number): void // 끄는 동안: 첫 id(끄는 블록)가 포인터가 간 자리로, 나머지도 같은 만큼(20px 격자, 묶음)
+  moveBy(ids: readonly string[], dx: number, dy: number): void // 화살표 키: 지금 자리에서(묶음). 첫 id 가 격자의 기준이다
   settle(): void // 끌기를 놓음·블록을 떠남: 묶음을 닫아 한 단계로
   connect(from: string, to: string): void // 붙는 자리에서 끌어 놓음: from → to 연결(받으면 새 연결을 고른다)
   connectableKinds(from: string): readonly Kind[] // ＋ 판: from 뒤에 이을 수 있는 종류(src/edit). 비어 있으면 ＋ 가 없다
@@ -18,3 +18,6 @@ export type EditActions = {
 
 // 요소 모양(ElementNode)이 블록의 키(Enter·화살표)와 포커스 떠남에 쓴다. 처리기는 늘 같은 객체라 요소가 다시 그려지지 않는다
 export const EditContext = createContext<EditActions | null>(null)
+
+// 고른 요소들. 화살표 키가 고른 것 모두를 옮긴다(SPEC-009). 고른 것이 바뀔 때만 새 값이라, 옮기는 동안에는 이것으로 요소가 다시 그려지지 않는다
+export const SelectedIdsContext = createContext<readonly string[]>([])

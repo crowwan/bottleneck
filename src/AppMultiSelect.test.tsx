@@ -181,13 +181,14 @@ describe('SPEC-009 여럿 고르기 — 여럿을 고른 동안', () => {
     expect(shownConnectPoints().length).toBeGreaterThan(0)
   })
 
-  it('패널에는 머리만 있다("요소 N개"와 종류마다의 수)', () => {
+  it('AC-14 패널의 머리가 "요소 N개"이고 종류마다의 수, "복제"와 "지우기" 단추가 있다. 설정 줄이 없다', () => {
     renderApp()
     pick('API 서버', '작업 처리', '큐')
 
     expect(within(panel()).getByRole('heading', { name: '요소 3개' })).toBeInTheDocument()
     expect(within(panel()).getByText('컴퓨트 2 · 큐 1')).toBeInTheDocument()
-    for (const role of ['button', 'textbox', 'combobox', 'slider']) expect(within(panel()).queryByRole(role)).not.toBeInTheDocument()
+    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['복제', '지우기'])
+    for (const role of ['textbox', 'combobox', 'slider']) expect(within(panel()).queryByRole(role)).not.toBeInTheDocument()
   })
 
   it('AC-21 그래프와 클러스터 칸이 고른 요소가 없을 때와 같다', () => {

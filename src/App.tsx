@@ -9,9 +9,9 @@ import {
   addElements,
   elementsSelection,
   existingSelection,
-  hasManyElements,
   isSameSelection,
   onlyElementId,
+  selectedElementIds,
   toggleElement,
   type Selection,
 } from './canvas/selection'
@@ -333,12 +333,20 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
 
   // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로
   // (사라진 단추·블록에 남지 않게). 지운 요소의 모양이 한 번 더 그려져도 깨지지 않는다(blockStore 가 null, 모양은 빈 것)
-  // 여럿을 골랐을 때의 지우기는 #187 이 잇는다. 그때까지는 아무 일도 하지 않는다
   const deleteSelected = useCallback(() => {
-    if (selection === null || hasManyElements(selection)) return
+    if (selection === null) return
     canvas.current?.focus()
     editorStore.update(applying(removeCommandOf(selection)))
     setSelection(null)
+  }, [editorStore, selection])
+
+  // 고른 요소와 그 사이의 연결을 복제하고 생긴 것을 고른다(패널의 "복제"·⌘D, SPEC-009). 생긴 요소의 id 를 돌려준다(고른 요소가 없으면 빈 목록)
+  const duplicateSelected = useCallback((): readonly string[] => {
+    const result = edit(editorStore.get(), { type: 'duplicate', ids: selectedElementIds(selection) })
+    if (!result.ok) return []
+    editorStore.update(() => result.editor)
+    setSelection(elementsSelection(result.created.duplicatedIds))
+    return result.created.duplicatedIds
   }, [editorStore, selection])
 
   // 되돌리기·다시 하기(단추·단축키). 열린 묶음(화살표 키로 옮기던 블록 등)은 먼저 닫혀 한 단계로 되돌려진다(editor.ts).
@@ -394,8 +402,15 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
         return true
       // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘D #187
       case 'placeKind':
-      case 'duplicate':
         return false
+      case 'duplicate': {
+        // 고른 요소가 없으면 받지 않는다(브라우저의 북마크 그대로)
+        const [first] = duplicateSelected()
+        if (first === undefined) return false
+        // 원래 블록에 남은 포커스를 복제한 것으로. 이어서 화살표로 옮길 수 있다
+        canvas.current?.focusBlock(first)
+        return true
+      }
     }
   }
 
@@ -436,7 +451,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             {clustered && <LiveCluster loop={loop} element={clustered} />}
           </LiveStrip>
         </div>
-        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} folds={folds} onDelete={deleteSelected} />}
+        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} folds={folds} onDuplicate={duplicateSelected} onDelete={deleteSelected} />}
       </div>
       <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (
@@ -511,11 +526,11 @@ function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAc
     addElements(ids) {
       setSelection((current) => addElements(current, ids))
     },
-    moveTo(id, x, y) {
-      store.update((editor) => moveTo(editor, id, x, y))
+    moveTo(ids, x, y) {
+      store.update((editor) => moveTo(editor, ids, x, y))
     },
-    moveBy(id, dx, dy) {
-      store.update((editor) => moveBy(editor, id, dx, dy))
+    moveBy(ids, dx, dy) {
+      store.update((editor) => moveBy(editor, ids, dx, dy))
     },
     settle() {
       store.update(endBatch)
