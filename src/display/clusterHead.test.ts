@@ -1,0 +1,67 @@
+// 클러스터 틀의 머리(SPEC-010 "캔버스의 틀")의 값과 글자
+import { describe, expect, it } from 'vitest'
+import type { Architecture } from '../sim/architecture'
+import type { ClusterResult } from '../sim/cluster'
+import { createElement, DEFAULT_CLUSTER } from '../sim/products'
+import { createState, readResult, step } from '../sim/step'
+import { clusterHeadLabel, clusterHeadOf, createClusterHeadReader } from './clusterHead'
+
+const NODES = { ...DEFAULT_CLUSTER.nodes, max: 3 }
+
+function cluster(ups: readonly boolean[], pending = 0): ClusterResult {
+  return {
+    podsPerNode: 4,
+    nodes: ups.map((up, index) => ({ number: index + 1, up, upAt: 0, pods: [] })),
+    pending: pending === 0 ? [] : [{ deployment: 'api', count: pending }],
+  }
+}
+
+function architectureWith(...ids: string[]): Architecture {
+  return {
+    duration: 300,
+    cluster: DEFAULT_CLUSTER,
+    elements: ids.map((id, index) => createElement('eks', { id, name: id, x: index * 200, y: 0 })),
+    connections: [],
+  }
+}
+
+describe('SPEC-010 캔버스의 틀 — 머리', () => {
+  it('AC-16 뜬 노드와 뜨는 중인 노드를 따로 센다', () => {
+    expect(clusterHeadOf(cluster([true, true, false]), NODES)).toEqual({ up: 2, starting: 1, capped: false })
+  })
+
+  it('AC-16 자리 없는 파드가 있는데 노드 수가 노드 최대면 걸린 것이다. 뜨는 중인 노드도 센다', () => {
+    expect(clusterHeadOf(cluster([true, true, false], 1), NODES).capped).toBe(true)
+    expect(clusterHeadOf(cluster([true, true], 1), NODES).capped).toBe(false)
+    expect(clusterHeadOf(cluster([true, true, true]), NODES).capped).toBe(false)
+  })
+
+  it('AC-16 이름은 0 인 것을 빼고 읽고, 고른 채면 요소 블록처럼 "고름"으로 끝난다', () => {
+    expect(clusterHeadLabel({ up: 3, starting: 0, capped: false }, false)).toBe('EKS 클러스터, 노드 3')
+    expect(clusterHeadLabel({ up: 3, starting: 1, capped: true }, true)).toBe('EKS 클러스터, 노드 3, 뜨는 중 1, 노드 최대, 고름')
+  })
+
+  it('AC-16 아직 걸음이 없으면 처음 상태의 수다(파드 8개, 노드당 4개)', () => {
+    const architecture = architectureWith('api')
+
+    expect(createClusterHeadReader()({ current: architecture, stepped: architecture }, readResult(createState(architecture)))).toMatchObject({ up: 2, starting: 0 })
+  })
+
+  it('AC-16 멈춘 동안 처음 놓은 Deployment 는 결과에 없어도 처음 상태의 수가 보인다', () => {
+    const before = architectureWith()
+    const current = architectureWith('api')
+
+    expect(createClusterHeadReader()({ current, stepped: before }, readResult(createState(before)))).toMatchObject({ up: 2, starting: 0 })
+    expect(createClusterHeadReader()({ current: before, stepped: before }, readResult(createState(before)))).toBeNull()
+  })
+
+  it('수가 그대로인 걸음에는 같은 객체라 머리를 다시 그리지 않는다', () => {
+    const architecture = architectureWith('api', 'worker')
+    const read = createClusterHeadReader()
+    const first = createState(architecture)
+
+    const head = read({ current: architecture, stepped: architecture }, readResult(first))
+    expect(head).not.toBeNull()
+    expect(read({ current: { ...architecture }, stepped: architecture }, readResult(step(architecture, first)))).toBe(head)
+  })
+})

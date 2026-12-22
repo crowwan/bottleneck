@@ -305,3 +305,13 @@
   width: calc(var(--block-w) + var(--space-gutter) * 3);
   height: calc(var(--block-h) + var(--space-gutter) * 2);
 }
+
+/* 클러스터 틀의 견본: 틀(뒤)과 블록(앞)이 캔버스에서처럼 겹친다 */
+.catalog-frame {
+  position: relative;
+  z-index: 0;
+}
+
+.catalog-frame-block {
+  position: absolute;
+}

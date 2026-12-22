@@ -123,14 +123,15 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 같이 끌기', () => {
   test('끄는 중에 Esc 로 고른 것을 풀어도 끝까지 같이 움직이고 한 단계다', async ({ page }) => {
     await pick(page, 'API 서버', '큐')
     const before = await spotsOf(page)
-    await grab(page, '큐', { x: 0, y: 41 })
-    const half = { x: 0, y: 40 }
+    // 위로 끈다: 아래로 끌면 아랫줄의 블록이 캔버스 끝에 가까워 화면이 저절로 밀린다(처음 자리가 클러스터 틀까지 맞춘다, SPEC-010)
+    await grab(page, '큐', { x: 0, y: -41 })
+    const half = { x: 0, y: -40 }
     await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({ 'API 서버': half, 큐: half })
     await page.keyboard.press('Escape')
     const now = await boxOf(blockNamed(page, '큐'))
-    await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2 + 41 * (await zoomOf(page)), { steps: 4 })
+    await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2 - 41 * (await zoomOf(page)), { steps: 4 })
     await page.mouse.up()
-    const by = { x: 0, y: 80 }
+    const by = { x: 0, y: -80 }
     await expect.poll(async () => shiftsBetween(before, await spotsOf(page))).toEqual({ 'API 서버': by, 큐: by })
 
     await undoButton(page).click()

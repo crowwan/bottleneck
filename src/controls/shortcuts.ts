@@ -37,6 +37,7 @@ export type ShortcutContext = {
   readonly wide: boolean // 고칠 수 있는 넓은 화면인가. 좁으면 보기 묶음만
   readonly overlay: Overlay | null
   readonly pointerHeld: boolean // 포인터를 누른 손동작 중인가
+  readonly clusterPicked: boolean // 클러스터를 골랐는가(SPEC-010)
 }
 
 export type KeyPress = Pick<KeyboardEvent, 'code' | 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'repeat' | 'target'>
@@ -47,6 +48,7 @@ type Rule = {
   during: readonly Overlay[] // 이것이 떠 있어도 받는다
   repeats: boolean // 누르고 있으면 되풀이하는가
   whileHeld: boolean // 포인터를 누른 손동작 중에도 받는가
+  onCluster: boolean // 클러스터를 고른 동안에도 받는가. 요소를 놓고 옮기고 지우는 키는 받지 않는다(SPEC-010)
 }
 
 type Shortcut = {
@@ -57,11 +59,11 @@ type Shortcut = {
 
 // 앞 스펙의 키(Esc · Delete · 되돌리기). 이름 메뉴가 열려 있어도 받는다: 메뉴 안에서 누른 Esc · Delete 는 메뉴가 멈춰 여기까지 오지 않고,
 // 되돌리기는 그대로 된다(SPEC-004)
-const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld'> = { during: ['nameMenu'], repeats: true, whileHeld: true }
+const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld' | 'onCluster'> = { during: ['nameMenu'], repeats: true, whileHeld: true, onCluster: true }
 
 // SPEC-009 의 키: 글자 칸·숫자 칸에서는 칸의 것, 무엇이든 떠 있으면 받지 않고, 누르고 있어도 한 번이다
 function newKey(match: Rule['match'], change: Partial<Rule> = {}): Rule {
-  return { match, ownedBy: isTextField, during: [], repeats: false, whileHeld: true, ...change }
+  return { match, ownedBy: isTextField, during: [], repeats: false, whileHeld: true, onCluster: true, ...change }
 }
 
 // 자판의 자리(code)로 가린다: 한글 입력 상태의 "ㄱ"도 R 자리다. 다른 키를 같이 누르면 그 키가 아니다(⌘R 은 브라우저의 새로 고침)
@@ -109,22 +111,22 @@ const DIGITS = `1~${KINDS.length}`
 
 const EDIT: readonly Shortcut[] = [
   // 끄는 중에 놓으면 끌던 것이 두 단계로 갈리고 고른 것이 바뀌어 손동작 중에는 받지 않는다(되돌리기와 같다)
-  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false }) },
+  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onCluster: false }) },
   { label: '가운데에 놓기(고른 것이 없을 때)', keys: () => [[DIGITS]] },
   { label: '네모로 고르기', keys: () => [['Shift', '끌기']] },
   { label: '더하고 빼기', keys: () => [['Shift', '누르기']] },
   { label: '모두 고르기', keys: (mac) => [[commandKey(mac), 'A']], rule: newKey(command('KeyA', 'selectAll')) },
-  { label: '복제', keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate')) },
+  { label: '복제', keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate'), { onCluster: false }) },
   {
     label: '지우기',
     keys: () => [['Delete'], ['Backspace']],
-    rule: { ...EARLIER, match: keyNamed(['Delete', 'Backspace'], 'deleteSelected'), ownedBy: isTypingTarget },
+    rule: { ...EARLIER, match: keyNamed(['Delete', 'Backspace'], 'deleteSelected'), ownedBy: isTypingTarget, onCluster: false },
   },
   {
     label: '옮기기',
     keys: () => [['←', '↑', '↓', '→']],
     // 끄는 중에 옮기면 끌던 것과 한 묶음이 되어 손동작 중에는 받지 않는다
-    rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false },
+    rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false, onCluster: false },
   },
   // 설정 패널 칸의 Esc 는 칸에서 멈춰 여기까지 오지 않는다(친 글자만 버린다)
   { label: '고른 것 풀기', keys: () => [['Esc']], rule: { ...EARLIER, match: keyNamed(['Escape'], 'unselect'), ownedBy: () => false } },
@@ -146,11 +148,11 @@ const VIEW: readonly Shortcut[] = [
 ]
 
 // 지금 이 키가 하는 일. 단축키가 아니거나 지금 받지 않는 것이면 null
-export function shortcutOf(press: KeyPress, { mac, wide, overlay, pointerHeld }: ShortcutContext): ShortcutAction | null {
+export function shortcutOf(press: KeyPress, { mac, wide, overlay, pointerHeld, clusterPicked }: ShortcutContext): ShortcutAction | null {
   for (const { rule } of wide ? [...EDIT, ...VIEW] : VIEW) {
     const action = rule?.match(press, mac)
     if (!rule || !action) continue
-    if (rule.ownedBy(press.target) || (overlay !== null && !rule.during.includes(overlay)) || (pointerHeld && !rule.whileHeld)) return null
+    if (rule.ownedBy(press.target) || (overlay !== null && !rule.during.includes(overlay)) || (pointerHeld && !rule.whileHeld) || (clusterPicked && !rule.onCluster)) return null
     return press.repeat && !rule.repeats ? { type: 'held' } : action
   }
   return null

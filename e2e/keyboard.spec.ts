@@ -197,7 +197,9 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     }
 
     expect(names.slice(7)).toEqual(['되돌리기', '다시 하기', '단축키'])
-    // 놓기 줄 다음은 캔버스의 첫 블록
+    // 놓기 줄 다음은 클러스터 틀의 머리(SPEC-010), 그다음이 캔버스의 첫 블록
+    await expect(page.getByRole('button', { name: /^EKS 클러스터/ })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(blockNamed(page, '사용자')).toBeFocused()
   })
 

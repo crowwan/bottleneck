@@ -1,5 +1,5 @@
 // 캔버스의 보이는 자리: 확대의 끝, 전체 보기, 처음 보이는 자리 (SPEC-002 "캔버스", AC-3·AC-26), 새 요소 따라가기(SPEC-009)
-import { getViewportForBounds, type FitViewOptions, type Rect, type Viewport } from '@xyflow/react'
+import { getViewportForBounds, type Rect, type Viewport } from '@xyflow/react'
 import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
 import type { Size, Spot } from './placement'
 
@@ -12,16 +12,31 @@ export const MAX_ZOOM = 2
 // 둘레 여백은 블록 위 배지와 아래 이름표(요소 크기에 들어가지 않는다)가 잘리지 않을 만큼
 const FIT_PADDING = 48
 const FIT_MAX_ZOOM = 1
-export const FIT_VIEW: FitViewOptions = { padding: `${FIT_PADDING}px`, maxZoom: FIT_MAX_ZOOM }
+const FIT_VIEW_PADDING = `${FIT_PADDING}px` as const
 
 // 블록의 큰 숫자(--text-canvas-num 12.5px)가 화면에서 11px 아래로 내려가지 않는 배율. 그 아래는 읽기 어렵다(#29)
 export const READABLE_ZOOM = 0.88
+
+// 요소의 범위에 클러스터 틀(머리까지, frameRect.ts)을 더한 것. 전체 보기와 처음 자리가 이것을 맞춘다(SPEC-010 AC-20)
+export function boundsWithFrame(bounds: Rect, frame: Rect | null): Rect {
+  if (frame === null) return bounds
+  const x = Math.min(bounds.x, frame.x)
+  const y = Math.min(bounds.y, frame.y)
+  const right = Math.max(bounds.x + bounds.width, frame.x + frame.width)
+  const bottom = Math.max(bounds.y + bounds.height, frame.y + frame.height)
+  return { x, y, width: right - x, height: bottom - y }
+}
+
+// "전체 보기"의 자리
+export function fitViewport(bounds: Rect, view: Size): Viewport {
+  return getViewportForBounds(bounds, view.width, view.height, MIN_ZOOM, FIT_MAX_ZOOM, FIT_VIEW_PADDING)
+}
 
 // 처음 보이는 자리. 모두 맞춰 넣을 수 있으면 "전체 보기"와 같다.
 // 맞춰 넣으려면 읽히는 배율 아래로 줄여야 하는 좁은 화면(폰)에서는 읽히는 배율에서 왼쪽 끝(발생원 쪽)부터 보이고,
 // 나머지는 밀어서 본다. 세로는 들어가면 가운데, 넘치면 위쪽 끝부터
 export function initialViewport(bounds: Rect, view: Size): Viewport {
-  const fit = getViewportForBounds(bounds, view.width, view.height, MIN_ZOOM, FIT_MAX_ZOOM, FIT_VIEW.padding)
+  const fit = fitViewport(bounds, view)
   if (fit.zoom >= READABLE_ZOOM) return fit
 
   const zoom = READABLE_ZOOM
@@ -43,7 +58,7 @@ export function revealViewport(spots: readonly Spot[], current: Viewport, view: 
   if (left >= 0 && top >= 0 && right <= view.width && bottom + LABEL_SPACE * zoom <= view.height) return null
 
   if (right - left + FIT_PADDING * 2 > view.width || bottom - top + FIT_PADDING * 2 > view.height) {
-    return getViewportForBounds(bounds, view.width, view.height, MIN_ZOOM, FIT_MAX_ZOOM, FIT_VIEW.padding)
+    return fitViewport(bounds, view)
   }
   return { zoom, x: current.x + shiftInside(left, right, view.width), y: current.y + shiftInside(top, bottom, view.height) }
 }

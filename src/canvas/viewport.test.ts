@@ -1,7 +1,7 @@
 // 처음 보이는 자리: 넓으면 모두 맞춰 넣고, 좁아서 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 (SPEC-002 AC-26)
 import { getViewportForBounds } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
-import { initialViewport, READABLE_ZOOM, revealViewport } from './viewport'
+import { boundsWithFrame, fitViewport, initialViewport, READABLE_ZOOM, revealViewport } from './viewport'
 
 // 기준 예시의 요소가 차지하는 자리(블록 116×96, 가로 200·세로 180 간격으로 다섯 칸·두 줄)
 const BASELINE_BOUNDS = { x: 0, y: 0, width: 916, height: 276 }
@@ -85,5 +85,23 @@ describe('SPEC-009 여럿을 골랐을 때 — 복제한 것이 보이게', () =
   it('놓을 것이 없거나 캔버스의 크기를 모르면 움직이지 않는다', () => {
     expect(revealViewport([], { x: 0, y: 0, zoom: 1 }, VIEW)).toBeNull()
     expect(revealViewport([{ x: 9000, y: 0 }], { x: 0, y: 0, zoom: 1 }, { width: 0, height: 0 })).toBeNull()
+  })
+})
+
+describe('SPEC-010 캔버스의 틀 — 전체 보기와 처음 자리', () => {
+  it('AC-20 틀이 요소의 범위를 벗어나면 그만큼 넓히고, 틀이 없거나 안에 있으면 그대로다', () => {
+    expect(boundsWithFrame(BASELINE_BOUNDS, null)).toBe(BASELINE_BOUNDS)
+    expect(boundsWithFrame(BASELINE_BOUNDS, { x: 100, y: 10, width: 200, height: 100 })).toEqual(BASELINE_BOUNDS)
+    expect(boundsWithFrame(BASELINE_BOUNDS, { x: 800, y: -52, width: 200, height: 400 })).toEqual({ x: 0, y: -52, width: 1000, height: 400 })
+  })
+
+  it('AC-20 전체 보기는 틀까지 여백 안에 들어오게 줄인다(React Flow 가 자리를 1px 로 맞춘다)', () => {
+    const frame = { x: 380, y: -52, width: 220, height: 500 }
+    const view = { width: 984, height: 436 }
+
+    const { y, zoom } = fitViewport(boundsWithFrame(BASELINE_BOUNDS, frame), view)
+
+    expect(frame.y * zoom + y).toBeGreaterThanOrEqual(PADDING - 1)
+    expect((frame.y + frame.height) * zoom + y).toBeLessThanOrEqual(view.height - PADDING + 1)
   })
 })

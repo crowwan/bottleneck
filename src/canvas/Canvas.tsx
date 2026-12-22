@@ -5,22 +5,25 @@ import {
   ReactFlowProvider,
   useNodesStore,
   useReactFlow,
+  useReactFlowStoreApi,
   useViewportStore,
   type AriaLabelConfig,
   type EdgeMouseHandler,
   type NodeMouseHandler,
   type OnNodeDrag,
   type OnNodesChange,
+  type Rect,
   type Viewport,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import { useCallback, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import type { Architecture } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
+import { clusterFrameOf } from './frameRect'
 import { ConnectContext, type ConnectSession } from './ConnectContext'
 import { ConnectingOverlay } from './ConnectingOverlay'
 import { ConnectingFlowLine, ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
@@ -35,7 +38,8 @@ import { addElements, elementsSelection, selectedElementIds, withLead, type Sele
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
-import { FIT_VIEW, initialViewport, MAX_ZOOM, MIN_ZOOM, revealViewport } from './viewport'
+import { LiveClusterFrame } from './LiveClusterFrame'
+import { boundsWithFrame, fitViewport, initialViewport, MAX_ZOOM, MIN_ZOOM, revealViewport } from './viewport'
 import { TipContext, type TipLink } from '../tip/TipContext'
 import { TipLayer } from '../tip/TipLayer'
 import { createTipController } from '../tip/tipController'
@@ -91,6 +95,8 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
   const shown = useMemo(() => (boxed === null ? selection : addElements(selection, boxed)), [selection, boxed])
   const { nodes, edges } = useFlow(architecture, editable, shown)
+  // 클러스터의 틀(SPEC-010). 옮기는 동안 아키텍처를 따라 커지고 줄어든다
+  const frame = useMemo(() => clusterFrameOf(architecture.elements), [architecture.elements])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
   const tips = useMemo(() => createTipController(), [])
@@ -153,10 +159,11 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             isValidConnection={connecting.handlers?.isValidConnection}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
-            <InitialView refit={!editable} />
-            <PlacementHandle ref={ref} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
+            {frame && <LiveClusterFrame loop={loop} rect={frame} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
+            <InitialView refit={!editable} frame={frame} />
+            <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             <Panel position="bottom-left">
-              <FitViewButton />
+              <FitViewButton frame={frame} />
             </Panel>
             {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
             {editActions && <SelectBox onChange={setBoxed} onSelect={editActions.addElements} />}
@@ -176,7 +183,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
 // 좁아서 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 보인다.
 // refit(보기만 하는 좁은 화면)이면 캔버스의 크기가 바뀔 때(그래프 띠를 펼치고 접음) 다시 놓는다. 놓은 자리에서 사람이 밀거나 확대했으면
 // 건드리지 않는다. 고칠 수 있는 화면은 처음 한 번뿐이다: 블록을 고르기만 해도 띠의 높이가 바뀌어 누른 블록이 포인터 밑에서 달아난다
-function InitialView({ refit }: { refit: boolean }) {
+function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
   // 요소마다 잰 크기가 있는가. 바뀜 처리기 없는 통제 모드라 React Flow 의 useNodesInitialized 는 늘 false 다(잰 크기가 넘긴 nodes 에 실리지 않는다)
   const measured = useNodesStore(
     (state) => state.nodeLookup.size > 0 && [...state.nodeLookup.values()].every((node) => (node.measured.width ?? 0) > 0),
@@ -192,11 +199,23 @@ function InitialView({ refit }: { refit: boolean }) {
     if (!viewportInitialized || !measured || width === 0 || height === 0) return
     if (placed.current !== null && !(refit && isSameViewport(placed.current, getViewport()))) return
     // id 로 물어야 잰 크기(React Flow 안의 요소)로 범위를 구한다
-    placed.current = initialViewport(getNodesBounds(getNodes().map((node) => node.id)), { width, height })
+    placed.current = initialViewport(boundsWithFrame(getNodesBounds(getNodes().map((node) => node.id)), frame), { width, height })
     void setViewport(placed.current)
-  }, [refit, viewportInitialized, measured, width, height, getNodes, getNodesBounds, getViewport, setViewport])
+  }, [refit, frame, viewportInitialized, measured, width, height, getNodes, getNodesBounds, getViewport, setViewport])
 
   return null
+}
+
+// 전체 보기: 모든 요소와 클러스터의 틀이 들어오게(SPEC-010 AC-20). React Flow 의 fitView 는 요소만 알아 직접 놓는다. 요소가 없으면 그대로 둔다
+function useFitView(frame: Rect | null): () => void {
+  const { getNodes, getNodesBounds, setViewport } = useReactFlow()
+  const { viewportStore } = useReactFlowStoreApi()
+  return useCallback(() => {
+    const ids = getNodes().map((node) => node.id)
+    if (ids.length === 0) return
+    const { width, height } = viewportStore.getState()
+    void setViewport(fitViewport(boundsWithFrame(getNodesBounds(ids), frame), { width, height }))
+  }, [frame, getNodes, getNodesBounds, setViewport, viewportStore])
 }
 
 function isSameViewport(a: Viewport, b: Viewport): boolean {
@@ -205,6 +224,7 @@ function isSameViewport(a: Viewport, b: Viewport): boolean {
 
 type PlacementHandleProps = {
   ref?: Ref<CanvasPlacement>
+  frame: Rect | null
   section: RefObject<HTMLElement | null>
   focusRequest: FocusRequest
   dragStart(): void
@@ -213,8 +233,9 @@ type PlacementHandleProps = {
 
 // 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기, 새 요소 따라가기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
 // 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
-function PlacementHandle({ ref, section, focusRequest, dragStart, dragEnd }: PlacementHandleProps) {
-  const { screenToFlowPosition, fitView, getViewport, setViewport } = useReactFlow()
+function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd }: PlacementHandleProps) {
+  const { screenToFlowPosition, getViewport, setViewport } = useReactFlow()
+  const fitView = useFitView(frame)
 
   useImperativeHandle(ref, () => {
     function spotAt(element: HTMLElement, x: number, y: number) {
@@ -238,9 +259,7 @@ function PlacementHandle({ ref, section, focusRequest, dragStart, dragEnd }: Pla
         section.current?.focus()
       },
       focusElement: focusRequest.request,
-      fitView() {
-        void fitView(FIT_VIEW)
-      },
+      fitView,
       reveal(spots) {
         const element = section.current
         const next = element && revealViewport(spots, getViewport(), { width: element.clientWidth, height: element.clientHeight })
@@ -257,10 +276,10 @@ function blockSize(element: HTMLElement): Size {
   return { width: lengthOf(style, '--block-w'), height: lengthOf(style, '--block-h') }
 }
 
-function FitViewButton() {
-  const { fitView } = useReactFlow()
+function FitViewButton({ frame }: { frame: Rect | null }) {
+  const fitView = useFitView(frame)
   return (
-    <button type="button" className="canvas-button" onClick={() => void fitView(FIT_VIEW)}>
+    <button type="button" className="canvas-button" onClick={fitView}>
       전체 보기
     </button>
   )
