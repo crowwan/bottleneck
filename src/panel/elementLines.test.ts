@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AutoscaleSettings, SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement, PRODUCTS } from '../sim/products'
-import { linesOf, nodeSummary, podSummary, productOptions, type FieldLine, type GroupLine, type PanelLine } from './elementLines'
+import { createElement, DEFAULT_CLUSTER, PRODUCTS } from '../sim/products'
+import { commandOf, linesOf as linesIn, nodeSummary, podSummary, productOptions, type FieldLine, type GroupLine, type PanelLine } from './elementLines'
 import { screenText } from './units'
 
 function baseline(id: string): SimElement {
@@ -24,7 +24,7 @@ function shown(lines: readonly PanelLine[]): string[] {
 }
 
 const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
-const NODES = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+const NODES = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 const NODE_LINES = [
   '[노드 확장]',
   '방식 Karpenter',
@@ -42,8 +42,10 @@ const AUTOSCALE_ON = {
   x: 0,
   y: 0,
   kind: 'compute',
-  settings: { count: 16, concurrency: 8, workTime: 0.06, autoscale: AUTOSCALE, nodes: NODES },
+  settings: { count: 16, concurrency: 8, workTime: 0.06, autoscale: AUTOSCALE },
 } as const satisfies SimElement
+
+const linesOf = (element: SimElement) => linesIn(element, NODES)
 
 function groupsOf(element: SimElement): GroupLine[] {
   return linesOf(element).flatMap((line) => (line.type === 'group' ? [line] : []))
@@ -138,15 +140,15 @@ describe('SPEC-006 설정 패널의 노드 묶음 — 줄 목록', () => {
     for (const id of ['worker', 'user', 'alb', 'queue', 'cache', 'db', 'ai']) expect(groupsOf(baseline(id))).toEqual([])
   })
 
-  it('AC-31 노드 줄의 값을 바꾸면 nodes 안의 그 값만 바꾼 설정값을 통째로 돌려준다', () => {
+  it('AC-31·SPEC-010 노드 줄의 값을 바꾸면 그 값만 바꾼 클러스터의 노드 설정을 통째로 돌려주고, 클러스터의 값을 바꾸는 명령이 된다', () => {
     const changes = groupOf(AUTOSCALE_ON, '노드 확장').lines.flatMap((line) => (line.type === 'number' ? [line.change(7)] : []))
 
     expect(changes).toEqual(
-      [{ podsPerNode: 7 }, { min: 7 }, { max: 7 }, { callInterval: 7 }, { startupTime: 7 }, { emptyWait: 7 }].map((change) => ({
-        kind: 'compute',
-        settings: { ...AUTOSCALE_ON.settings, nodes: { ...NODES, ...change } },
-      })),
+      [{ podsPerNode: 7 }, { min: 7 }, { max: 7 }, { callInterval: 7 }, { startupTime: 7 }, { emptyWait: 7 }].map((change) => ({ nodes: { ...NODES, ...change } })),
     )
+    expect(commandOf('api', { nodes: NODES })).toEqual({ type: 'setNodes', nodes: NODES })
+    const change = { kind: 'compute', settings: AUTOSCALE_ON.settings } as const
+    expect(commandOf('api', change)).toEqual({ type: 'setSettings', id: 'api', change })
   })
 })
 
@@ -197,7 +199,7 @@ describe('SPEC-008 설정 패널의 확장 묶음 — 줄 목록', () => {
     if (pods.type !== 'select' || nodes.type !== 'select' || step.type !== 'select') throw new Error('고르는 줄이 아니다')
 
     expect(pods.command('api', 'queue')).toEqual({ type: 'setScaleMethod', id: 'api', target: 'pods', method: 'queue' })
-    expect(nodes.command('api', 'clusterAutoscaler')).toEqual({ type: 'setScaleMethod', id: 'api', target: 'nodes', method: 'clusterAutoscaler' })
+    expect(nodes.command('api', 'clusterAutoscaler')).toEqual({ type: 'setScaleMethod', target: 'nodes', method: 'clusterAutoscaler' })
     expect(step.options.map((option) => option.label)).toEqual(['하나씩', '두 배까지'])
     expect(step.command('api', 'one')).toEqual({
       type: 'setSettings',

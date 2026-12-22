@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createElement, isProductId, PRODUCTS, type ProductId } from './products'
+import { createElement, DEFAULT_CLUSTER, isDeployment, isProductId, PRODUCTS, type ProductId } from './products'
 
 const PLACE = { id: 'e1', name: '요소', x: 10, y: 20 }
 
@@ -27,10 +27,9 @@ const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
         scaleDownWait: 300,
         startupTime: 30,
       },
-      nodes: { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 },
     },
   },
-  lambda: { kind: 'compute', settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null, nodes: null } },
+  lambda: { kind: 'compute', settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null } },
   sqs: { kind: 'queue', settings: { maxWait: 60 } },
   elasticache: { kind: 'cache', settings: { limit: 20000, workTime: 0.002, hitRate: 0.7 } },
   rdsSmall: { kind: 'db', settings: { concurrency: 8, workTime: 0.02 } },
@@ -43,6 +42,12 @@ describe('SPEC-001 흐름 계산 — 제품', () => {
   it.each(Object.entries(SPEC_TABLE))('AC-6 제품 %s 를 골라 요소를 만들면 그 제품의 기본 설정값을 갖는다', (productId, expected) => {
     if (!isProductId(productId)) throw new Error(`제품 표에 ${productId} 가 없다`)
     expect(createElement(productId, PLACE)).toEqual({ ...PLACE, product: productId, ...expected })
+  })
+
+  it('SPEC-010 클러스터의 기본값은 SPEC-006·008 의 노드 설정 표 그대로이고, 클러스터에 속하는 것은 EKS 컴퓨트뿐이다', () => {
+    expect(DEFAULT_CLUSTER).toEqual({ nodes: { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 } })
+    const products = Object.keys(PRODUCTS).filter(isProductId)
+    expect(products.filter((product) => isDeployment(createElement(product, PLACE)))).toEqual(['eks'])
   })
 
   it('제품 표에는 스펙 표의 제품만 있다', () => {

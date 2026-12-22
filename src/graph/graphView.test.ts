@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimLoop } from '../loop/simLoop'
 import type { Architecture, LoadShape, SimElement } from '../sim/architecture'
+import { DEFAULT_CLUSTER } from '../sim/products'
 import { exampleById } from '../sim/examples'
 import { compute, connect, db, HUNDRED, loadBalancer, queue, source } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
@@ -13,7 +14,7 @@ import { createGraphHistory, type ElementPoint, type GraphHistory, type HistoryP
 import { createGraphReader, graphDataOf, legendOf, nowMarkerOf, pickedElementOf, pointerMarkerOf, stripHeadOf } from './graphView'
 
 function userAndServer(rate = 1000, shape: LoadShape = 'flat', duration: Architecture['duration'] = 300): Architecture {
-  return { duration, elements: [source('사용자', rate, shape), compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
+  return { duration, cluster: DEFAULT_CLUSTER, elements: [source('사용자', rate, shape), compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
 }
 
 function point(at: number, change: Partial<HistoryPoint> = {}): HistoryPoint {
@@ -117,7 +118,7 @@ describe('SPEC-005 그래프가 그릴 값 — 트래픽과 올 모양', () => {
   })
 
   it('꼭대기가 0 이거나 발생원이 없어도 깨지지 않고 선이 바닥에 붙는다', () => {
-    const none: Architecture = { duration: 300, elements: [], connections: [] }
+    const none: Architecture = { duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] }
     for (const architecture of [userAndServer(0, 'spike'), none]) {
       const data = graphDataOf(architecture, points(1, 3, () => ({ traffic: 0, responseTime: null, errorRate: null })))
 
@@ -253,6 +254,7 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소의 이름표', () =
   // 사용자 1,000 → 문 → 서버(초당 100, 파드 1) → 큐, 사용자 → DB(한도 없음)
   const architecture: Architecture = {
     duration: 300,
+    cluster: DEFAULT_CLUSTER,
     elements: [source('사용자', 1000), loadBalancer('문', 5000), compute('서버', { ...HUNDRED, count: 1 }), queue('큐'), db('DB', { workTime: 0 })],
     connections: [connect('사용자', '문'), connect('문', '서버'), connect('서버', '큐'), connect('사용자', 'DB')],
   }
@@ -409,7 +411,7 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     expect(database.picked).toMatchObject({ limit: expect.arrayContaining([[1, expect.closeTo(1600)]]) })
     expect(database.picked?.kind === 'load' && database.picked.incoming).toHaveLength(90)
     // 이름을 바꾸는 것처럼 요소가 새 객체가 되어도 같은 요소면 그대로다
-    expect(read(architecture, compute('db'))).toBe(database)
+    expect(read(architecture, db('db'))).toBe(database)
     expect(read(architecture).picked).toBeNull()
   })
 
@@ -469,7 +471,7 @@ describe('SPEC-006 그래프가 그릴 값 — 파드·자리 없음 이름표',
     const { architecture: queued } = exampleById('asyncQueue')
     const { loop, history, pass } = setup(queued)
     pass(5)
-    const worker = queued.elements.find((element) => element.kind === 'compute' && element.settings.nodes === null)
+    const worker = queued.elements.find((element) => element.product === 'lambda')
     const { axis } = graphDataOf(queued, [])
 
     expect(nowMarkerOf(queued, loop.getResult(), axis, worker)?.rate[1]).toMatch(/^처리 한도 [\d,]+ · 개수 \d+$/)
@@ -542,6 +544,7 @@ describe('SPEC-008 그래프가 그릴 값 — 앞 시험', () => {
     function twice(peak: number, next: number) {
       const at = (rate: number): Architecture => ({
         duration: 300,
+        cluster: DEFAULT_CLUSTER,
         elements: [source('사용자', rate, 'spike'), server, queue('큐'), db('DB', { workTime: 0 })],
         connections: [connect('사용자', '서버'), connect('서버', '큐'), connect('사용자', 'DB')],
       })

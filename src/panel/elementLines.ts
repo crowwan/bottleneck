@@ -1,6 +1,7 @@
 // 요소 하나 → 설정 패널의 줄 (SPEC-003 "설정 패널: 요소" 표, SPEC-008 "파드 확장"·"노드 확장" 묶음). React 를 모르는 순수 함수.
 // 줄은 아키텍처 값(초, 0~1)을 갖고, 화면 단위로 바꾸는 것은 units.ts 가 한다.
-// 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로)
+// 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로).
+// "노드 확장" 묶음의 값은 요소가 아니라 클러스터의 것이라(SPEC-010) 노드 설정 통째로를 돌려준다. 어느 명령인지는 commandOf 가 고른다
 import type { EditCommand } from '../edit/commands'
 import {
   NODE_SCALE_METHODS,
@@ -16,12 +17,19 @@ import {
   type ScaleStep,
   type SimElement,
 } from '../sim/architecture'
-import { isProductId, PRODUCTS, type ProductId } from '../sim/products'
+import { isDeployment, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import type { ValueField } from '../sim/validate'
 import { summaryNumber, type Unit } from './units'
 
-// 숫자 줄 하나. Change 는 값을 바꾸면 돌려주는 것(요소는 종류와 설정값 통째로, 연결은 연결 값 통째로)
-export type NumberLine<Change = KindSettings> = {
+// 요소 패널의 줄이 바꾸는 것: 이 요소의 설정값, 또는 클러스터의 노드 설정
+export type ElementChange = KindSettings | { readonly nodes: NodeSettings }
+
+export function commandOf(id: string, change: ElementChange): EditCommand {
+  return 'nodes' in change ? { type: 'setNodes', nodes: change.nodes } : { type: 'setSettings', id, change }
+}
+
+// 숫자 줄 하나. Change 는 값을 바꾸면 돌려주는 것(요소는 ElementChange, 연결은 연결 값 통째로)
+export type NumberLine<Change = ElementChange> = {
   readonly type: 'number'
   readonly field: ValueField // 범위를 찾는 값 이름(src/sim/validate.ts)
   readonly label: string
@@ -64,11 +72,12 @@ type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'unit
   slider?: NumberLine['slider']
 }
 
-export function numberLine<Change = KindSettings>({ slider = null, ...spec }: NumberLineSpec<Change>): NumberLine<Change> {
+export function numberLine<Change = ElementChange>({ slider = null, ...spec }: NumberLineSpec<Change>): NumberLine<Change> {
   return { type: 'number', slider, ...spec }
 }
 
-export function linesOf(element: SimElement): PanelLine[] {
+// nodes 는 클러스터의 노드 설정. Deployment(EKS)의 줄에만 든다
+export function linesOf(element: SimElement, nodes: NodeSettings): PanelLine[] {
   switch (element.kind) {
     case 'source':
       return [{ type: 'note', text: SOURCE_NOTE }]
@@ -79,7 +88,7 @@ export function linesOf(element: SimElement): PanelLine[] {
       ]
     }
     case 'compute':
-      return computeLines(element.settings)
+      return computeLines(element.settings, isDeployment(element) ? nodes : null)
     case 'queue': {
       const { settings } = element
       return [
@@ -150,15 +159,15 @@ const STEP_NAMES: { readonly [Step in ScaleStep]: string } = { one: '하나씩',
 
 type ChangeCompute = (change: Partial<ComputeSettings>) => KindSettings
 
-// 컴퓨트: 개수(슬라이더), 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장"·"노드 확장". 자동 확장도 노드도 없는 제품(Lambda)은 셋만
-function computeLines(settings: ComputeSettings): PanelLine[] {
+// 컴퓨트: 개수(슬라이더), 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장"·"노드 확장". Lambda 는 자동 확장도 노드도 없어(nodes 가 null) 셋만
+function computeLines(settings: ComputeSettings, nodes: NodeSettings | null): PanelLine[] {
   const compute: ChangeCompute = (change) => ({ kind: 'compute', settings: { ...settings, ...change } })
   return [
     numberLine({ field: 'count', label: '개수', unit: null, slider: 'count', value: settings.count, change: (count) => compute({ count }) }),
     numberLine({ field: 'concurrency', label: '하나당 동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => compute({ concurrency }) }),
     numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => compute({ workTime }) }),
     ...(settings.autoscale === null ? [] : [podGroup(settings.autoscale, compute)]),
-    ...(settings.nodes === null ? [] : [nodeGroup(settings.nodes, compute)]),
+    ...(nodes === null ? [] : [nodeGroup(nodes)]),
   ]
 }
 
@@ -196,8 +205,8 @@ function podLines(autoscale: AutoscaleSettings, compute: ChangeCompute): FieldLi
   ]
 }
 
-// 노드는 자동 확장을 꺼도 있다(파드가 노드에 어떻게 놓였는지는 꺼져 있어도 보인다)
-function nodeGroup(nodes: NodeSettings, compute: ChangeCompute): GroupLine {
+// 클러스터의 노드 설정이라 어느 Deployment 에서 고쳐도 모두에 보인다. 자동 확장을 꺼도 있다(파드가 노드에 어떻게 놓였는지는 꺼져 있어도 보인다)
+function nodeGroup(nodes: NodeSettings): GroupLine {
   return {
     type: 'group',
     title: '노드 확장',
@@ -209,10 +218,10 @@ function nodeGroup(nodes: NodeSettings, compute: ChangeCompute): GroupLine {
         value: nodes.method,
         values: NODE_SCALE_METHODS,
         names: NODE_METHOD_NAMES,
-        command: (id, method) => ({ type: 'setScaleMethod', id, target: 'nodes', method }),
+        command: (_, method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
       }),
       ...NODE_LINES.map(({ key, label, unit }) =>
-        numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => compute({ nodes: { ...nodes, [key]: value } }) }),
+        numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ nodes: { ...nodes, [key]: value } }) }),
       ),
     ],
   }

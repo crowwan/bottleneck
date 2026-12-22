@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Architecture, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { BLANK_ARCHITECTURE, BLANK_NAME, EXAMPLES, exampleById, type Example } from './examples'
-import { PRODUCTS } from './products'
+import { DEFAULT_CLUSTER, isDeployment, PRODUCTS } from './products'
 import { validateArchitecture } from './validate'
 
 // 연결을 "앞 이름(제품) → 뒤 이름(제품)" 글자로
@@ -91,7 +91,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
   })
 
   it('AC-21 빈 캔버스는 요소·연결이 없고 이름은 "이름 없는 아키텍처"다', () => {
-    expect(BLANK_ARCHITECTURE).toEqual({ duration: 300, elements: [], connections: [] })
+    expect(BLANK_ARCHITECTURE).toEqual({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] })
     expect(BLANK_NAME).toBe('이름 없는 아키텍처')
     expect(validateArchitecture(BLANK_ARCHITECTURE)).toEqual([])
   })
@@ -115,7 +115,6 @@ describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
       concurrency: 8,
       workTime: 0.06,
       autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
-      nodes: { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
     })
   })
 
@@ -156,19 +155,16 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
         scaleDownWait: 300,
         startupTime: 30,
       },
-      nodes: { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 },
     })
   })
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () => {
-  it('예시 다섯의 EKS 컴퓨트는 노드 기본값이고 Lambda 는 노드가 없다(null)', () => {
-    const nodes = EXAMPLES.flatMap(({ architecture }) =>
-      architecture.elements.flatMap((element) => (element.kind === 'compute' ? [[element.product, element.settings.nodes] as const] : [])),
-    )
-    expect(nodes).toHaveLength(7)
-    for (const [product, value] of nodes) {
-      expect(value).toEqual(product === 'lambda' ? null : { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
+  it('SPEC-010 예시의 클러스터는 노드 기본값이고, EKS 가 둘인 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다', () => {
+    const DEFAULT_NODES = { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 }
+    for (const { id, architecture } of EXAMPLES) {
+      expect(architecture.cluster.nodes, id).toEqual(id === 'idleWorker' ? { ...DEFAULT_NODES, min: 3, max: 20 } : DEFAULT_NODES)
+      expect(architecture.elements.filter(isDeployment), id).toHaveLength(id === 'idleWorker' ? 2 : 1)
     }
   })
 })

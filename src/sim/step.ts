@@ -3,9 +3,9 @@
 // 계산 고리는 하나 더 쓴다: withoutRemoved(아키텍처, 상태) → 지운 요소를 잊은 상태(걸음 없이 지웠다 되돌릴 때)
 // 상태는 바꾸지 않고 새 값을 돌려준다. 난수와 진짜 시계를 쓰지 않아 같은 입력이면 같은 출력이다
 import type { Architecture, Connection, ConnectionMode, SimElement } from './architecture'
-import { initialAutoscale, nextAutoscale, type AutoscaleState } from './autoscale'
+import { initialAutoscale, nextAutoscale, withoutDeployments, type AutoscaleState } from './autoscale'
 import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, type CallOutcome } from './calls'
-import type { ClusterResult } from './cluster'
+import type { ClusterResult, Clock } from './cluster'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
 import { sourceRateAt } from './shape'
 import { judgeStatuses, NO_STATUSES, OK, type DownRole, type Statuses, type Status } from './status'
@@ -28,8 +28,8 @@ export type ElementResult = {
   readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
   readonly count: number | null // 컴퓨트의 지금 개수. EKS 는 도는 중인 파드 수. 다른 종류는 null
   readonly starting: number | null // 뜨는 중인 파드 수(지금 개수에는 들지 않는다). Lambda 면 0, 다른 종류는 null
-  // 파드·노드의 모습(SPEC-006). 노드가 없는 요소(Lambda, 다른 종류)는 null. 모습이 그대로인 걸음에는 앞 걸음과 같은 객체다
-  readonly cluster: ClusterResult | null
+  readonly unplaced: number | null // 자리 없는 파드 수(Pending). Deployment(EKS)가 아니면 null
+  readonly canGrow: boolean // 늘어날 것이 남아 있는가(SPEC-006 "늘리는 동안의 표시"). Deployment 가 아니면 false
   readonly status: Status // 괜찮음 · 아슬아슬 · 무너짐 (status.ts)
   readonly downAt: number | null // 무너짐이 된 시각(초). 무너짐이 아니면 null
   readonly downRole: DownRole | null // 무너짐일 때만: 원인, 또는 따라 무너짐과 따라간 원인들
@@ -65,6 +65,8 @@ export type SimResult = {
   readonly queues: ReadonlyMap<string, QueueResult> // 큐 요소마다
   readonly sources: ReadonlyMap<string, SourceResult> // 발생원마다
   readonly firstDown: string | null // 먼저 무너진 곳(요소 id). 무너진 요소가 없으면 null
+  // 클러스터의 노드와 거기 놓인 파드(SPEC-010). Deployment 가 없으면 null. 모습이 그대로인 걸음에는 앞 걸음과 같은 객체다
+  readonly cluster: ClusterResult | null
 }
 
 // 계산 중의 요소 상태: 결과의 흐름 값에 한 건에 걸리는 시간(대기열 없는 값)을 더한 것. 문제 신호와 상태는 SimState.statuses 에 따로 둔다
@@ -78,15 +80,15 @@ export type SimState = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult>
   readonly sources: ReadonlyMap<string, SourceResult>
-  // 노드가 있는 컴퓨트마다 파드·노드·마지막 확인(autoscale.ts). 결과에는 그 가운데 reading 만 나간다
-  readonly autoscale: ReadonlyMap<string, AutoscaleState>
+  // 클러스터의 파드·노드와 Deployment 마다의 마지막 확인(autoscale.ts). 결과에는 그 가운데 result 와 reading 만 나간다. Deployment 가 없으면 null
+  readonly autoscale: AutoscaleState | null
   readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
 }
 
-type Reading = Pick<ElementResult, 'count' | 'starting' | 'cluster'>
+type Reading = Pick<ElementResult, 'count' | 'starting' | 'unplaced' | 'canGrow'>
 
 // 컴퓨트가 아닌 요소
-const NO_READING: Reading = { count: null, starting: null, cluster: null }
+const NO_READING: Reading = { count: null, starting: null, unplaced: null, canGrow: false }
 
 const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }
 
@@ -95,14 +97,12 @@ const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned
 export function createState(architecture: Architecture): SimState {
   const topology = topologyOf(architecture)
   const elements = new Map<string, ElementState>()
-  const autoscale = new Map<string, AutoscaleState>()
+  const autoscale = initialAutoscale(architecture, clockAt(0))
   for (const element of [...topology.order].reverse()) {
     // 뒤 요소는 이미 구했다(끝에서부터 오므로). 응답 시간은 한 건에 걸리는 시간, 실패는 0 이다
     const calls = callsOf(element, topology, (id) => elements.get(id))
     const serviceTime = serviceTimeOf(element, calls)
-    const scaling = initialAutoscale(element, { steps: 0, stepSeconds: STEP_SECONDS })
-    if (scaling) autoscale.set(element.id, scaling)
-    const reading = readingOf(element, scaling)
+    const reading = readingOf(element, autoscale)
     const capacity = capacityOf(element, serviceTime, reading.count ?? 0)
     elements.set(element.id, {
       incoming: 0,
@@ -128,7 +128,7 @@ export function createState(architecture: Architecture): SimState {
   return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), autoscale, statuses }
 }
 
-// 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 앞 걸음의 사용률·쌓인 건수·처리 중인 건수로 맞춘다(autoscale.ts)
+// 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 클러스터 전체를 한 번, 앞 걸음의 사용률·쌓인 건수·처리 중인 건수로 맞춘다(autoscale.ts)
 //
 // 도는 중에 아키텍처가 바뀌어도(새 객체) 상태는 요소·연결 id 로 이어진다. 새 요소는 처음 상태(대기열·쌓인 것 0)로
 // 시작하고, 빠진 요소의 상태는 이번 걸음의 상태에 넣지 않아 사라진다
@@ -143,10 +143,16 @@ export function step(architecture: Architecture, previous: SimState): SimState {
   const flows = new Map<string, number>()
   const available = new Map<string, number>() // 큐마다 이번 걸음에 꺼낼 수 있는 것(건)
   const returned = new Map<string, number>() // 큐마다 꺼냈다가 실패해 되돌아온 양(초당)
-  const autoscale = new Map<string, AutoscaleState>()
   const steps = previous.steps + 1
   // 이번 걸음의 시각은 걸음의 끝이다: 결과의 시각(readResult)과 같아, 결과에 보이는 양이 늘 그 시각의 양이다(SPEC-005)
   const time = steps * STEP_SECONDS
+
+  // 6. 자동 확장. Deployment 가 같은 노드를 나눠 쓰므로 요소를 하나씩 지나기 전에 한꺼번에 맞춘다(보는 것이 모두 앞 걸음의 값이다)
+  const autoscale = nextAutoscale(architecture, previous.autoscale, clockAt(steps), (element) => ({
+    utilization: previous.elements.get(element.id)?.utilization ?? null,
+    backlog: backlogOf(element, topology, previous),
+    inFlight: inFlightOf(previous.elements.get(element.id)),
+  }))
 
   // 2. 발생원에서 시작해 연결 방향 순서로
   for (const element of topology.order) {
@@ -164,16 +170,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
     // 1. 한 건에 걸리는 시간과 처리 한도. 뒤 요소는 앞 걸음의 값을 쓴다
     const calls = callsOf(element, topology, (id) => previous.elements.get(id))
     const serviceTime = serviceTimeOf(element, calls)
-    // 6. 자동 확장
-    const scaling = nextAutoscale(element, previous.autoscale.get(element.id), {
-      steps,
-      stepSeconds: STEP_SECONDS,
-      utilization: previous.elements.get(element.id)?.utilization ?? null,
-      backlog: backlogOf(element, pulled, previous),
-      inFlight: inFlightOf(previous.elements.get(element.id)),
-    })
-    if (scaling) autoscale.set(element.id, scaling)
-    const reading = readingOf(element, scaling)
+    const reading = readingOf(element, autoscale)
     const capacity = capacityOf(element, serviceTime, reading.count ?? 0)
 
     const handled = handleInflow(element, {
@@ -259,7 +256,7 @@ export function withoutRemoved(architecture: Architecture, state: SimState): Sim
     elements: kept(state.elements),
     queues: kept(state.queues),
     sources: kept(state.sources),
-    autoscale: kept(state.autoscale),
+    autoscale: withoutDeployments(state.autoscale, ids, clockAt(state.steps)),
     statuses: { elements: kept(elements), firstDown: firstDown !== null && ids.has(firstDown) ? firstDown : null },
   }
 }
@@ -280,7 +277,8 @@ export function readResult(state: SimState): SimResult {
       failureRate: element.failureRate,
       count: element.count,
       starting: element.starting,
-      cluster: element.cluster,
+      unplaced: element.unplaced,
+      canGrow: element.canGrow,
       ...(state.statuses.elements.get(id) ?? OK),
     })
   }
@@ -291,6 +289,7 @@ export function readResult(state: SimState): SimResult {
     queues: new Map(state.queues),
     sources: new Map(state.sources),
     firstDown: state.statuses.firstDown,
+    cluster: state.autoscale?.result ?? null,
   }
 }
 
@@ -395,15 +394,20 @@ function sourcesOf(architecture: Architecture, elements: ReadonlyMap<string, Ele
   return sources
 }
 
-// 컴퓨트의 개수와 파드·노드의 모습. 노드가 없는 컴퓨트(Lambda)는 설정값의 개수 그대로다
-function readingOf(element: SimElement, scaling: AutoscaleState | undefined): Reading {
+// 컴퓨트의 개수와 파드의 상태마다의 수. Deployment 가 아닌 컴퓨트(Lambda)는 설정값의 개수 그대로다
+function readingOf(element: SimElement, autoscale: AutoscaleState | null): Reading {
   if (element.kind !== 'compute') return NO_READING
-  return scaling?.reading ?? { count: element.settings.count, starting: 0, cluster: null }
+  return autoscale?.deployments.get(element.id)?.reading ?? { ...NO_READING, count: element.settings.count, starting: 0 }
+}
+
+function clockAt(steps: number): Clock {
+  return { steps, stepSeconds: STEP_SECONDS }
 }
 
 // 쌓인 건수(SPEC-008): 앞 걸음 끝에 꺼내 오는 큐마다 쌓인 것 + 이 요소의 대기열
 // 도는 중인 파드가 없으면 처리 한도가 0 이라 대기열에도 서지 못하고 버려진다. 그때 들어오는 것이 있으면 적어도 1건으로 본다(깨어날 수 있게)
-function backlogOf(element: SimElement, pulled: readonly Connection[], previous: SimState): number {
+function backlogOf(element: SimElement, topology: Topology, previous: SimState): number {
+  const pulled = topology.incoming(element.id).filter((connection) => topology.modeOf(connection) === 'dequeue')
   const before = previous.elements.get(element.id)
   const stored = sum(pulled.map((connection) => previous.queues.get(connection.from)?.stored ?? 0))
   const backlog = stored + (before?.queue ?? 0)

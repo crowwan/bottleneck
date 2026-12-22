@@ -1,5 +1,5 @@
-// 클러스터: 컴퓨트 하나의 파드와 노드 (SPEC-006 "말"·"처음 상태"·"한 걸음에서"). 노드가 있는 제품(EKS)에만 있다
-// 상태(ClusterState)와 그것을 바꾸는 순수 함수들, 화면이 읽을 모습(ClusterResult)이 여기 있다. 언제 부르는지(차례)는 autoscale.ts 가 정한다
+// 클러스터: 노드와 거기 놓인 모든 Deployment 의 파드 (SPEC-006 "말", SPEC-010 "처음 상태"·"한 걸음에서"). 문서에 하나다
+// 상태(ClusterState)와 그것을 바꾸는 순수 함수들, 화면이 읽을 모습(ClusterResult·PodReading)이 여기 있다. 언제 부르는지(차례)는 autoscale.ts 가 정한다
 // 바뀐 것이 없으면 받은 객체를 그대로 돌려준다
 //
 // 파드·노드가 도는 중인지·뜬 것인지는 따로 적지 않고 그렇게 되는 걸음(readyAt)과 지금 걸음을 견줘 정한다
@@ -7,9 +7,16 @@ import type { NodeSettings } from './architecture'
 
 // 노드에 놓인 파드
 export type PlacedPod = {
+  readonly deployment: string // 어느 Deployment 의 것인가(요소 id)
   readonly node: number // 놓인 노드의 번호
   readonly placedAt: number // 놓인 걸음
   readonly readyAt: number // 도는 중이 되는 걸음
+}
+
+// 자리 없는(Pending) 파드 여럿: 한 Deployment 가 이어서 만든 것. 개수에는 위 끝이 없어(100만도 된다) 하나씩 두지 않고 수로 둔다
+export type PendingPods = {
+  readonly deployment: string
+  readonly count: number // 1 이상
 }
 
 export type ClusterNode = {
@@ -19,27 +26,36 @@ export type ClusterNode = {
 }
 
 export type ClusterState = {
-  // 한 번이라도 놓인 파드, 만든 차례. null 은 노드가 없어져 자리를 잃은 것(자리 없음)
-  readonly pods: readonly (PlacedPod | null)[]
-  // 아직 한 번도 놓이지 않은 파드 수(자리 없음). pods 의 어느 것보다 나중에 만든 것이다
-  // 개수에는 위 끝이 없어(100만도 된다) 목록으로 두지 않는다. pods 는 노드 최대 × 노드당 파드 수를 넘지 않는다
-  readonly waiting: number
+  // 모든 Deployment 의 파드, 만든 차례. 놓인 것은 하나씩이라 노드 최대 × 노드당 파드 수를 넘지 않는다
+  readonly pods: readonly (PlacedPod | PendingPods)[]
   readonly nodes: readonly ClusterNode[] // 번호 차례
   readonly nextNumber: number // 다음에 뜰 노드의 번호
 }
 
 export type PodPhase = 'running' | 'starting'
 
-// 화면이 읽을 클러스터의 모습(ElementResult.cluster). 도는 중·뜨는 중인 파드의 수는 ElementResult 의 count·starting 이다
+// 화면이 읽을 클러스터의 모습(SimResult.cluster)
 export type ClusterResult = {
-  readonly unplaced: number // 자리 없는 파드 수
   readonly podsPerNode: number // 노드당 파드 수. 빈자리 = 이것 − 놓인 파드 수
   readonly nodes: readonly {
     readonly number: number
     readonly up: boolean // 뜬 것인가. 아니면 뜨는 중
     readonly upAt: number // 뜬 것이 되는 시각(초). 처음 상태의 노드는 0
-    readonly pods: readonly PodPhase[] // 놓인 파드의 상태, 놓인 차례
+    readonly pods: readonly PodResult[] // 놓인 파드, 놓인 차례
   }[]
+  readonly pending: readonly PendingPods[] // 자리 없는 파드, 만든 차례. 이웃한 둘은 서로 다른 Deployment 다
+}
+
+export type PodResult = {
+  readonly deployment: string // 요소 id
+  readonly phase: PodPhase
+}
+
+// Deployment 하나의 파드 수와 늘어날 것이 남아 있는가. 요소의 결과(ElementResult)에 그대로 나간다
+export type PodReading = {
+  readonly count: number // 도는 중
+  readonly starting: number // 뜨는 중
+  readonly unplaced: number // 자리 없음
   readonly canGrow: boolean // 늘어날 것이 남아 있는가(SPEC-006 "늘리는 동안의 표시")
 }
 
@@ -49,49 +65,72 @@ export type Clock = {
 }
 
 // 처음 상태: 파드가 다 들어갈 만큼의 노드가 이미 떠 있고, 번호가 낮은 노드부터 채운 파드가 모두 도는 중이다
-// 노드 최대까지 채우고 남은 파드는 자리 없음이다
-export function initialCluster(podCount: number, { podsPerNode, min, max }: NodeSettings, steps: number): ClusterState {
+// 채우는 차례는 받은 차례(요소 목록의 차례)다. 노드 최대까지 채우고 남은 파드는 자리 없음이라, 뒤 Deployment 의 파드부터 자리가 없다
+export function initialCluster(demands: readonly PendingPods[], { podsPerNode, min, max }: NodeSettings, steps: number): ClusterState {
+  const podCount = demands.reduce((total, { count }) => total + count, 0)
   const nodeCount = Math.min(max, Math.max(min, Math.ceil(podCount / podsPerNode)))
-  const placed = Math.min(podCount, nodeCount * podsPerNode)
-  return {
-    pods: Array.from({ length: placed }, (_, index) => ({
-      node: Math.floor(index / podsPerNode) + 1,
-      placedAt: steps,
-      readyAt: steps,
-    })),
-    waiting: podCount - placed,
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      number: index + 1,
-      readyAt: 0,
-      emptySince: index * podsPerNode < placed ? null : steps,
-    })),
-    nextNumber: nodeCount + 1,
-  }
+  const nodes = Array.from({ length: nodeCount }, (_, index) => ({ number: index + 1, readyAt: 0, emptySince: null }))
+  const waiting: ClusterState = { pods: demands.filter(({ count }) => count > 0), nodes, nextNumber: nodeCount + 1 }
+  const placed = placePods(waiting, podsPerNode, () => 0, { steps, stepSeconds: 1 })
+  const used = usedSeatsOf(placed)
+  return { ...placed, nodes: nodes.map((node) => (used.has(node.number) ? node : { ...node, emptySince: steps })) }
 }
 
-// 파드 수. 세 상태를 모두 센다
-export function podCountOf({ pods, waiting }: ClusterState): number {
-  return pods.length + waiting
+// Deployment 하나의 파드 수. 세 상태를 모두 센다
+export function podCountOf({ pods }: ClusterState, deployment: string): number {
+  return pods.reduce((total, pod) => (pod.deployment === deployment ? total + sizeOf(pod) : total), 0)
 }
 
-function unplacedOf({ pods, waiting }: ClusterState): number {
-  return waiting + pods.reduce((total, pod) => (pod === null ? total + 1 : total), 0)
+function isPlaced(pod: PlacedPod | PendingPods): pod is PlacedPod {
+  return 'node' in pod
+}
+
+function sizeOf(pod: PlacedPod | PendingPods): number {
+  return isPlaced(pod) ? 1 : pod.count
+}
+
+// 자리 없는 파드 수. 어느 Deployment 의 것이든 모두 센다
+function unplacedOf({ pods }: ClusterState): number {
+  return pods.reduce((total, pod) => (isPlaced(pod) ? total : total + pod.count), 0)
 }
 
 // 파드를 만든다. 놓기 전이라 자리 없음이다
-export function createPods(cluster: ClusterState, count: number): ClusterState {
-  return { ...cluster, waiting: cluster.waiting + count }
+export function createPods(cluster: ClusterState, deployment: string, count: number): ClusterState {
+  return { ...cluster, pods: withPending(cluster.pods, { deployment, count }) }
 }
 
-// 파드를 없앤다: 가장 나중에 만든 것부터
-export function removePods(cluster: ClusterState, count: number): ClusterState {
-  const fromWaiting = Math.min(cluster.waiting, count)
-  const kept = Math.max(0, cluster.pods.length - (count - fromWaiting))
-  return { ...cluster, waiting: cluster.waiting - fromWaiting, pods: cluster.pods.slice(0, kept) }
+// 만든 차례의 끝에 자리 없는 파드를 더한다. 바로 앞이 같은 Deployment 의 자리 없는 파드면 수로 합친다
+function withPending<T extends PlacedPod | PendingPods>(pods: readonly T[], added: PendingPods): (T | PendingPods)[] {
+  const last = pods.at(-1)
+  if (last === undefined || isPlaced(last) || last.deployment !== added.deployment) return [...pods, added]
+  return [...pods.slice(0, -1), { ...added, count: last.count + added.count }]
 }
 
-// 놓기: 자리 없는 파드를 만든 차례대로, 뜬 노드 가운데 번호가 가장 낮은 노드의 빈자리에
-export function placePods(cluster: ClusterState, podsPerNode: number, podStartupTime: number, { steps, stepSeconds }: Clock): ClusterState {
+// 그 Deployment 의 파드를 없앤다: 가장 나중에 만든 것부터. 다른 Deployment 의 것은 그대로다
+export function removePods(cluster: ClusterState, deployment: string, count: number): ClusterState {
+  let left = count
+  const kept: (PlacedPod | PendingPods)[] = []
+  for (const pod of [...cluster.pods].reverse()) {
+    if (pod.deployment !== deployment || left === 0) {
+      kept.push(pod)
+      continue
+    }
+    const size = sizeOf(pod)
+    const removed = Math.min(size, left)
+    left -= removed
+    if (removed < size) kept.push({ deployment, count: size - removed })
+  }
+  return { ...cluster, pods: kept.reverse() }
+}
+
+// 문서에서 나간 Deployment 의 파드를 모두 없앤다. 있던 자리는 빈자리가 된다
+export function keepDeployments(cluster: ClusterState, stays: (deployment: string) => boolean): ClusterState {
+  return cluster.pods.every(({ deployment }) => stays(deployment)) ? cluster : { ...cluster, pods: cluster.pods.filter(({ deployment }) => stays(deployment)) }
+}
+
+// 놓기: 자리 없는 파드를 어느 Deployment 의 것이든 만든 차례대로, 뜬 노드 가운데 번호가 가장 낮은 노드의 빈자리에
+// 파드가 뜨는 시간은 Deployment 마다 다르다
+export function placePods(cluster: ClusterState, podsPerNode: number, startupTimeOf: (deployment: string) => number, { steps, stepSeconds }: Clock): ClusterState {
   const unplaced = unplacedOf(cluster)
   if (unplaced === 0) return cluster
 
@@ -102,18 +141,16 @@ export function placePods(cluster: ClusterState, podsPerNode: number, podStartup
     .slice(0, unplaced)
   if (seats.length === 0) return cluster
 
-  const readyAt = steps + stepsFor(podStartupTime, stepSeconds)
   let taken = 0
-  const place = (pod: PlacedPod | null): PlacedPod | null => {
-    if (pod !== null || taken >= seats.length) return pod
-    const node = seats[taken]
-    taken += 1
-    return { node, placedAt: steps, readyAt }
-  }
-  // 자리를 잃은 것이 아직 놓이지 않은 것보다 먼저 만든 것이다
-  const placed = cluster.pods.map(place)
-  const fromWaiting = seats.slice(taken).map((node) => ({ node, placedAt: steps, readyAt }))
-  return { ...cluster, pods: [...placed, ...fromWaiting], waiting: cluster.waiting - fromWaiting.length }
+  const pods = cluster.pods.flatMap((pod): (PlacedPod | PendingPods)[] => {
+    if (isPlaced(pod) || taken === seats.length) return [pod]
+    const { deployment, count } = pod
+    const readyAt = steps + stepsFor(startupTimeOf(deployment), stepSeconds)
+    const placed = seats.slice(taken, taken + count).map((node) => ({ deployment, node, placedAt: steps, readyAt }))
+    taken += placed.length
+    return placed.length < count ? [...placed, { deployment, count: count - placed.length }] : placed
+  })
+  return { ...cluster, pods }
 }
 
 // 노드 늘리기(부르기까지의 간격이 된 걸음에만 부른다, autoscale.ts): 자리 없는 파드가 뜨는 중인 노드의 자리보다 많으면 모자란 만큼 들어갈 노드를 띄운다(노드 최대까지)
@@ -125,7 +162,7 @@ export function growNodes(cluster: ClusterState, settings: NodeSettings, clock: 
 }
 
 // 노드 줄이기: 뜬 채 비어 있은 지 "빈 노드를 지우기까지"(emptyWait)가 된 노드를 없앤다. 0 이어도 빈 걸음이 아니라 다음 걸음이다
-// 노드 최소까지(뜨는 중인 노드도 센다), 번호가 높은 것부터
+// 어느 Deployment 의 파드라도 있으면 빈 것이 아니다. 노드 최소까지(뜨는 중인 노드도 센다), 번호가 높은 것부터
 export function shrinkNodes(cluster: ClusterState, { min, emptyWait }: NodeSettings, { steps, stepSeconds }: Clock): ClusterState {
   const used = usedSeatsOf(cluster)
   const nodes = cluster.nodes.map((node) => {
@@ -141,14 +178,15 @@ export function shrinkNodes(cluster: ClusterState, { min, emptyWait }: NodeSetti
   return same ? cluster : { ...cluster, nodes: kept }
 }
 
-// 노드 수를 노드 최소·최대 안으로. 넘친 노드는 번호가 높은 것부터 없애고(그 노드의 파드는 자리를 잃는다), 모자란 노드는 띄운다
+// 노드 수를 노드 최소·최대 안으로. 넘친 노드는 번호가 높은 것부터 없애고(그 노드의 파드는 어느 Deployment 의 것이든 자리를 잃는다), 모자란 노드는 띄운다
 export function fitNodes(cluster: ClusterState, settings: NodeSettings, clock: Clock): ClusterState {
   if (cluster.nodes.length <= settings.max) {
     return startNodes(cluster, settings.min - cluster.nodes.length, settings.startupTime, clock)
   }
   const nodes = cluster.nodes.slice(0, settings.max)
   const numbers = new Set(nodes.map(({ number }) => number))
-  return { ...cluster, nodes, pods: cluster.pods.map((pod) => (pod !== null && numbers.has(pod.node) ? pod : null)) }
+  const pods = cluster.pods.map((pod) => (isPlaced(pod) && !numbers.has(pod.node) ? { deployment: pod.deployment, count: 1 } : pod))
+  return { ...cluster, nodes, pods }
 }
 
 function startNodes(cluster: ClusterState, count: number, startupTime: number, { steps, stepSeconds }: Clock): ClusterState {
@@ -158,71 +196,84 @@ function startNodes(cluster: ClusterState, count: number, startupTime: number, {
   return { ...cluster, nodes: [...cluster.nodes, ...started], nextNumber: cluster.nextNumber + count }
 }
 
-export type ClusterReading = {
-  readonly count: number // 도는 중인 파드 수
-  readonly starting: number // 뜨는 중인 파드 수
-  readonly cluster: ClusterResult
-}
-
-// 상태에서 화면이 읽을 모습을 꺼낸다. podMax 는 파드 최대이고, 자동 확장이 꺼져 있으면 null(늘어날 것이 없다)
-// 모습이 앞의 것(previous)과 같으면 앞의 cluster 객체를 그대로 준다(화면이 다시 그리지 않게)
-export function readCluster(
-  state: ClusterState,
-  { podsPerNode, max }: NodeSettings,
-  podMax: number | null,
-  { steps, stepSeconds }: Clock,
-  previous: ClusterResult | null,
-): ClusterReading {
+// 상태에서 화면이 읽을 클러스터의 모습을 꺼낸다. 앞의 것(previous)과 같으면 앞의 객체를 그대로 준다(화면이 다시 그리지 않게)
+export function readCluster(state: ClusterState, { podsPerNode }: NodeSettings, { steps, stepSeconds }: Clock, previous: ClusterResult | null): ClusterResult {
   const placed = new Map<number, PlacedPod[]>(state.nodes.map(({ number }) => [number, []]))
-  let running = 0
+  let pending: PendingPods[] = []
   for (const pod of state.pods) {
-    if (pod === null) continue
-    placed.get(pod.node)?.push(pod)
-    if (pod.readyAt <= steps) running += 1
+    if (isPlaced(pod)) placed.get(pod.node)?.push(pod)
+    else pending = withPending(pending, pod)
   }
   const nodes = state.nodes.map(({ number, readyAt }) => ({
     number,
     up: readyAt <= steps,
     upAt: readyAt * stepSeconds,
-    pods: (placed.get(number) ?? []).sort((a, b) => a.placedAt - b.placedAt).map((pod): PodPhase => (pod.readyAt <= steps ? 'running' : 'starting')),
+    pods: (placed.get(number) ?? [])
+      .sort((a, b) => a.placedAt - b.placedAt)
+      .map(({ deployment, readyAt }): PodResult => ({ deployment, phase: readyAt <= steps ? 'running' : 'starting' })),
   }))
+  const cluster: ClusterResult = { podsPerNode, nodes, pending }
+  return previous !== null && isSameCluster(previous, cluster) ? previous : cluster
+}
 
-  const unplaced = unplacedOf(state)
-  const starting = podCountOf(state) - unplaced - running
-  const hasSeat = nodes.some(({ up, pods }) => up && pods.length < podsPerNode)
+// 클러스터의 모습에서 Deployment 하나의 파드 수
+export function podsIn({ nodes, pending }: ClusterResult, deployment: string): Omit<PodReading, 'canGrow'> {
+  let count = 0
+  let starting = 0
+  for (const { pods } of nodes) {
+    for (const pod of pods) {
+      if (pod.deployment !== deployment) continue
+      if (pod.phase === 'running') count += 1
+      else starting += 1
+    }
+  }
+  return { count, starting, unplaced: pendingIn(pending.filter((pods) => pods.deployment === deployment)) }
+}
+
+// 자리 없는 파드 묶음들의 파드 수
+export function pendingIn(pending: readonly PendingPods[]): number {
+  return pending.reduce((total, { count }) => total + count, 0)
+}
+
+// Deployment 하나의 파드 수와 늘어날 것이 남아 있는가. podMax 는 파드 최대이고, 자동 확장이 꺼져 있으면 null(늘어날 것이 없다)
+// 놓일 곳이 생길 수 있는가는 클러스터로 본다: 빈자리가 있거나 노드 수가 노드 최대보다 적다(SPEC-010)
+export function readPods(cluster: ClusterResult, deployment: string, podMax: number | null, nodeMax: number): PodReading {
+  const pods = podsIn(cluster, deployment)
+  const { count, starting, unplaced } = pods
+  const { nodes, podsPerNode } = cluster
+  const canAddNode = nodes.length < nodeMax
   const canGrow =
     podMax !== null &&
     (starting > 0 ||
-      (unplaced > 0 && (nodes.some(({ up }) => !up) || nodes.length < max)) || // 노드를 부르기까지 기다리는 동안도
-      (podCountOf(state) < podMax && (hasSeat || nodes.length < max)))
-
-  const cluster: ClusterResult = { unplaced, podsPerNode, nodes, canGrow }
-  return { count: running, starting, cluster: previous !== null && isSameCluster(previous, cluster) ? previous : cluster }
+      (unplaced > 0 && (canAddNode || nodes.some(({ up }) => !up))) || // 노드를 부르기까지 기다리는 동안도
+      (count + starting + unplaced < podMax && (canAddNode || nodes.some(({ up, pods }) => up && pods.length < podsPerNode))))
+  return { ...pods, canGrow }
 }
 
 function isSameCluster(a: ClusterResult, b: ClusterResult): boolean {
   return (
-    a.unplaced === b.unplaced &&
     a.podsPerNode === b.podsPerNode &&
-    a.canGrow === b.canGrow &&
-    a.nodes.length === b.nodes.length &&
-    a.nodes.every((node, index) => {
-      const other = b.nodes[index]
-      return (
+    sameItems(a.pending, b.pending, (pods, other) => pods.deployment === other.deployment && pods.count === other.count) &&
+    sameItems(
+      a.nodes,
+      b.nodes,
+      (node, other) =>
         node.number === other.number &&
         node.up === other.up &&
         node.upAt === other.upAt &&
-        node.pods.length === other.pods.length &&
-        node.pods.every((phase, seat) => phase === other.pods[seat])
-      )
-    })
+        sameItems(node.pods, other.pods, (pod, otherPod) => pod.deployment === otherPod.deployment && pod.phase === otherPod.phase),
+    )
   )
+}
+
+function sameItems<T>(a: readonly T[], b: readonly T[], isSame: (item: T, other: T) => boolean): boolean {
+  return a.length === b.length && a.every((item, index) => isSame(item, b[index]))
 }
 
 // 노드마다 놓인 파드 수. 파드가 없는 노드는 들어 있지 않다
 function usedSeatsOf({ pods }: ClusterState): Map<number, number> {
   const used = new Map<number, number>()
-  for (const pod of pods) if (pod !== null) used.set(pod.node, (used.get(pod.node) ?? 0) + 1)
+  for (const pod of pods) if (isPlaced(pod)) used.set(pod.node, (used.get(pod.node) ?? 0) + 1)
   return used
 }
 

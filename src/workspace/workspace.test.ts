@@ -2,6 +2,7 @@
 // 작업 공간의 전이 (SPEC-004 "다른 것 열기", AC-22~27)
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
+import { DEFAULT_CLUSTER } from '../sim/products'
 import { BLANK_ARCHITECTURE, exampleById } from '../sim/examples'
 import { blankDocument, documentFromExample, type WorkDocument } from './document'
 import { changeCurrent, openDocument, restoreKept, type Workspace } from './workspace'
@@ -15,6 +16,7 @@ function withoutFirstElement(architecture: Architecture): Architecture {
   const [first, ...rest] = architecture.elements
   return {
     duration: 300,
+    cluster: DEFAULT_CLUSTER,
     elements: rest,
     connections: architecture.connections.filter(({ from, to }) => from !== first.id && to !== first.id),
   }

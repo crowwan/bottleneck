@@ -81,14 +81,14 @@ function stateOf(element: SimElement, result: ElementResult, context: BlockConte
       return { state: 'warn', badge: warnBadge(element, context) }
     case 'down':
       if (result.downRole?.role === 'follow') return { state: 'follow', badge: '따라 무너짐' }
-      if (result.cluster?.canGrow) return { state: 'down', badge: '늘리는 중' }
+      if (result.canGrow) return { state: 'down', badge: '늘리는 중' }
       return { state: 'down', badge: context.result.firstDown === element.id ? '먼저 무너짐' : '무너짐' }
   }
 }
 
-// 파드가 세 상태(도는 중·뜨는 중·자리 없음) 모두 0 인가. 노드가 없는 요소(Lambda, 다른 종류)는 아니다
-function isResting({ count, starting, cluster }: ElementResult): boolean {
-  return cluster !== null && count === 0 && starting === 0 && cluster.unplaced === 0
+// 파드가 세 상태(도는 중·뜨는 중·자리 없음) 모두 0 인가. Deployment 가 아닌 요소(Lambda, 다른 종류)는 자리 없는 수가 null 이라 아니다
+function isResting({ count, starting, unplaced }: ElementResult): boolean {
+  return count === 0 && starting === 0 && unplaced === 0
 }
 
 // 아슬아슬의 배지
@@ -171,7 +171,8 @@ const IDLE: ElementResult = {
   failureRate: 0,
   count: null,
   starting: null,
-  cluster: null,
+  unplaced: null,
+  canGrow: false,
   status: 'ok',
   downAt: null,
   downRole: null,

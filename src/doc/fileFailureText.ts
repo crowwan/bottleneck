@@ -32,6 +32,9 @@ function reasonOf(failure: FileFailure): string {
 // 검사에 걸린 첫 문제를 알림의 말투(~습니다)로 짧게. 파일을 고른 사람은 id 를 모르므로 넣지 않는다(#92).
 // 문제 목록 화면의 문장(canvas/problemText.ts — 코드 자리를 알리는 "~다", id 포함)과는 읽는 사람이 달라 따로 둔다.
 // Record 라 코드가 늘면 타입 검사가 문장을 빠뜨린 곳을 알린다
+// 범위를 벗어난 값이 어디 것인가. 아키텍처 전체의 값 가운데 범위가 있는 것은 클러스터의 노드 설정뿐이다(시험 길이는 unknownDuration)
+const VALUE_OWNERS: Record<Problem['target'], string> = { element: '요소', connection: '연결', architecture: '클러스터' }
+
 const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   duplicateId: (problem) => `id 가 같은 ${problem.target === 'element' ? '요소가' : '연결이'} 있습니다`,
   unknownElement: () => '연결이 가리키는 요소가 없습니다',
@@ -39,7 +42,7 @@ const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   pairNotAllowed: () => '이을 수 없는 짝이 이어져 있습니다',
   duplicateConnection: () => '같은 두 요소를 잇는 연결이 둘 있습니다',
   cycle: () => '연결이 순환을 이룹니다',
-  outOfRange: (problem) => `${problem.target === 'element' ? '요소' : '연결'}의 값이 범위를 벗어났습니다`,
+  outOfRange: (problem) => `${VALUE_OWNERS[problem.target]}의 값이 범위를 벗어났습니다`,
   minAboveMax: () => '자동 확장의 최소가 최대보다 큽니다',
   podMinZero: () => '사용률 기준의 파드 최소가 0입니다',
   nodeMinAboveMax: () => '노드 최소가 노드 최대보다 큽니다',

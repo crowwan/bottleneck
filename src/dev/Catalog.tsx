@@ -27,9 +27,9 @@ import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPan
 import type { Architecture, Kind, LoadShape } from '../sim/architecture'
 import { createConnection, DEFAULT_DURATION, KINDS } from '../sim/architecture'
 import { BLANK_ARCHITECTURE, EXAMPLES, exampleById } from '../sim/examples'
-import { createElement, PRODUCTS, type ProductId } from '../sim/products'
+import { createElement, PRODUCTS, type ProductId, DEFAULT_CLUSTER } from '../sim/products'
 import { readResult, type SimState } from '../sim/step'
-import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
+import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, ROOMY_CLUSTER, run, source } from '../sim/testing'
 import { StatusBadge } from '../element/StatusBadge'
 import { SummaryView } from '../summary/Summary'
 import { baselineAt } from '../test/architectures'
@@ -137,6 +137,7 @@ function growingApi(): Architecture {
   const autoscale = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 1, step: 'one' as const, startupTime: 30 }
   return {
     duration: 300,
+    cluster: DEFAULT_CLUSTER,
     elements: [source('사용자', 5000), compute('API 서버', { count: 14, autoscale })],
     connections: [connect('사용자', 'API 서버')],
   }
@@ -149,6 +150,7 @@ function boundaryBlocks(): ElementBlockProps[] {
   const cells = blocksAfter(
     {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('사용자', 1500), compute('파드 24', { ...HUNDRED, count: 24 }), compute('파드 25', { ...HUNDRED, count: 25 })],
       connections: [connect('사용자', '파드 24', { share: 0.5 }), connect('사용자', '파드 25', { share: 0.5 })],
     },
@@ -156,13 +158,14 @@ function boundaryBlocks(): ElementBlockProps[] {
   )
   // 처리 한도가 없는 컴퓨트(자기 일 0, 나가는 호출 없음) → "—"
   const unlimited = blocksAfter(
-    { duration: 300, elements: [source('사용자', 100), compute('한도 없음', { count: 4, workTime: 0 })], connections: [connect('사용자', '한도 없음')] },
+    { duration: 300, cluster: ROOMY_CLUSTER, elements: [source('사용자', 100), compute('한도 없음', { count: 4, workTime: 0 })], connections: [connect('사용자', '한도 없음')] },
     1,
   )
   // 꺼내 가는 요소가 없는 큐 → 대기 시간 끝없음
   const stuck = blocksAfter(
     {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('사용자', 100), compute('넣는 곳', LARGE), queue('빠지지 않는 큐')],
       connections: [connect('사용자', '넣는 곳'), connect('넣는 곳', '빠지지 않는 큐')],
     },
@@ -174,6 +177,7 @@ function boundaryBlocks(): ElementBlockProps[] {
   const twoCauses = blocksAfter(
     {
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: [source('가', 100), source('나', 100), loadBalancer('앞 로드 밸런서', 10), loadBalancer('뒤 로드 밸런서', 10)],
       connections: [connect('가', '앞 로드 밸런서'), connect('나', '뒤 로드 밸런서')],
     },
@@ -736,7 +740,7 @@ function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
 function rowOf(products: readonly ProductId[]): Architecture {
   const elements = products.map((product, index) => createElement(product, { id: `e${index}`, name: product, x: index * 200, y: 0 }))
   const connections = elements.slice(1).map((element, index) => createConnection(`c${index}`, elements[index].id, element.id))
-  return { duration: 300, elements, connections }
+  return { duration: 300, cluster: DEFAULT_CLUSTER, elements, connections }
 }
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산을 모두 담은 아주 긴 이름의 아키텍처'
 
@@ -798,6 +802,7 @@ const KEPT_SAMPLE: Architecture = {
 
 const COLUMN_SAMPLE: Architecture = {
   duration: 300,
+  cluster: DEFAULT_CLUSTER,
   elements: [0, 1, 2].map((index) => createElement('eks', { id: `e${index}`, name: `컴퓨트 ${index + 1}`, x: 0, y: index * 180 })),
   connections: [createConnection('c0', 'e0', 'e1'), createConnection('c1', 'e1', 'e2')],
 }

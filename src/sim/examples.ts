@@ -1,10 +1,10 @@
 // 예시 다섯과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
-import { createConnection, DEFAULT_DURATION, type Architecture, type SimElement } from './architecture'
+import { createConnection, DEFAULT_DURATION, type Architecture, type ClusterSettings, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
-import { createElement, PRODUCTS } from './products'
+import { createElement, DEFAULT_CLUSTER, PRODUCTS } from './products'
 
 export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker'
 
@@ -33,6 +33,7 @@ function withTraffic(element: SimElement, requestsPerSecond: number): SimElement
 // 캐시가 없어 DB 가 모든 요청을 받는다(처리 한도 초당 400). 처음 200 은 사용률 50%, 슬라이더 끝 800 에서 DB 가 먼저 무너진다
 const API_DB: Architecture = {
   duration: DEFAULT_DURATION,
+  cluster: DEFAULT_CLUSTER,
   elements: [
     withTraffic(fromBaseline('user', 0), 200),
     fromBaseline('alb', 1),
@@ -46,6 +47,7 @@ const API_DB: Architecture = {
 // DB 로 가는 것은 적중률 70% 에서 남은 30%: 첫 예시의 끝 800 에서도 DB 는 240(60%)
 const CACHED_API: Architecture = {
   duration: DEFAULT_DURATION,
+  cluster: DEFAULT_CLUSTER,
   elements: [
     fromBaseline('user', 0),
     fromBaseline('alb', 1),
@@ -68,6 +70,7 @@ const CACHED_API: Architecture = {
 // RDS 보통(800)이면 그 6초에 무너진다. 크게면 그때 50%, 꼭대기에서 37.5% 다
 const AUTOSCALE_API: Architecture = {
   duration: DEFAULT_DURATION,
+  cluster: DEFAULT_CLUSTER,
   elements: [
     {
       id: 'user',
@@ -98,8 +101,12 @@ const AUTOSCALE_API: Architecture = {
 // 1:00~3:00 에만 초당 300 이 온다. 그 앞뒤로 워커는 파드 0개로 쉰다. 쌓이면 1:30 에 하나가 깨어나 2:00 부터 비우고, 3:28 에 다 비운다
 // 파드 최대가 8 인 까닭: 노드 둘(하나에 넷)을 꽉 채운 수다. 기본값 30 이면 대부분 큐가 빈 뒤에 떠, 깨어난 몇 개가 비웠는지 읽히지 않는다
 // 워커 파드 하나가 초당 100(동시 처리 8 ÷ (자기 일 60ms + DB 20ms))이라 여덟이면 800 이 DB 로 간다. RDS 보통(800)이면 100% 라 크게(1,600)다
+// 두 EKS 가 한 클러스터를 나눠 쓴다(SPEC-010 "예시"). 노드 최대는 합치는 규칙대로 더한 20
+// 노드 최소가 3 인 까닭: API 서버의 파드 여덟이 노드 둘을 채운다. 1 이면 깨어난 워커가 놓일 자리가 없어 노드가 뜨는 1분을 더 기다린다(2:00 이 아니라 3:00 부터 비운다)
+const IDLE_WORKER_CLUSTER: ClusterSettings = { nodes: { ...DEFAULT_CLUSTER.nodes, min: 3, max: 20 } }
 const IDLE_WORKER: Architecture = {
   duration: DEFAULT_DURATION,
+  cluster: IDLE_WORKER_CLUSTER,
   elements: [
     {
       id: 'user',
@@ -167,4 +174,4 @@ export function exampleById(id: ExampleId): Example {
 
 // 빈 캔버스: 요소가 하나도 없는 문서
 export const BLANK_NAME = '이름 없는 아키텍처'
-export const BLANK_ARCHITECTURE: Architecture = { duration: DEFAULT_DURATION, elements: [], connections: [] }
+export const BLANK_ARCHITECTURE: Architecture = { duration: DEFAULT_DURATION, cluster: DEFAULT_CLUSTER, elements: [], connections: [] }

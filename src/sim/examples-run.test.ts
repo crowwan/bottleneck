@@ -8,7 +8,7 @@ import type { Architecture, NodeSettings } from './architecture'
 import { exampleById, type ExampleId } from './examples'
 import { NODE_METHOD_DEFAULTS } from './methods'
 import { createState, readResult, step, type ElementResult, type QueueResult, type SimResult } from './step'
-import { elementOf, ONE_SECOND, run } from './testing'
+import { clusterOf, elementOf, ONE_SECOND, run } from './testing'
 
 // 슬라이더 끝은 처음 값의 4배다(src/controls/traffic.ts 의 sliderMax). src/sim 은 화면 쪽(controls)을 가져올 수 없어 여기에 적는다
 const SLIDER_RANGE = 4
@@ -31,16 +31,9 @@ function withTraffic(architecture: Architecture, requestsPerSecond: number): Arc
   }
 }
 
-// 컴퓨트의 노드 설정값 몇 개만 바꾼 아키텍처
+// 클러스터의 노드 설정값 몇 개만 바꾼 아키텍처
 function withNodes(architecture: Architecture, change: Partial<NodeSettings>): Architecture {
-  return {
-    ...architecture,
-    elements: architecture.elements.map((element) =>
-      element.kind === 'compute' && element.settings.nodes !== null
-        ? { ...element, settings: { ...element.settings, nodes: { ...element.settings.nodes, ...change } } }
-        : element,
-    ),
-  }
+  return { ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, ...change } } }
 }
 
 function runSixtySeconds(id: ExampleId, requestsPerSecond: number): SimResult {
@@ -52,10 +45,11 @@ function downIds(result: SimResult): string[] {
 }
 
 // 스펙의 표와 같은 차례: [도는 중, 뜨는 중, 자리 없음, 뜬 노드, 뜨는 중인 노드]
-function podRowOf({ count, starting, cluster }: ElementResult): number[] {
-  if (cluster === null) throw new Error('클러스터가 없다')
-  const up = cluster.nodes.filter((node) => node.up).length
-  return [count ?? 0, starting ?? 0, cluster.unplaced, up, cluster.nodes.length - up]
+function podRowOf(result: SimResult, id: string): number[] {
+  const { count, starting, unplaced } = elementOf(result, id)
+  const { nodes } = clusterOf(result)
+  const up = nodes.filter((node) => node.up).length
+  return [count ?? 0, starting ?? 0, unplaced ?? 0, up, nodes.length - up]
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 처음 트래픽', () => {
@@ -146,12 +140,12 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     })
   })
 
-  // 값을 바꾼 예시를 시험이 끝날 때까지 돌린 API 서버의 걸음마다의 값
-  function apiUntilEnd(architecture: Architecture): ElementResult[] {
+  // 값을 바꾼 예시를 시험이 끝날 때까지 돌린 걸음마다의 결과
+  function untilEnd(architecture: Architecture): SimResult[] {
     let state = createState(architecture)
     return Array.from({ length: END * ONE_SECOND }, () => {
       state = step(architecture, state)
-      return elementOf(readResult(state), 'api')
+      return readResult(state)
     })
   }
 
@@ -164,12 +158,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     return found
   }
 
-  function clusterOf({ api }: Moment) {
-    if (api.cluster === null) throw new Error('API 서버에 클러스터가 없다')
-    return api.cluster
-  }
-
-  const rowOf = ({ api }: Moment) => podRowOf(api)
+  const rowOf = ({ result }: Moment) => podRowOf(result, 'api')
 
   const rowAt = (time: number) => rowOf(at(time))
 
@@ -182,7 +171,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
   it('AC-30 뛰기 전(바닥, 초당 150)에는 노드 하나에 파드 셋(빈자리 하나)이고 무너진 곳이 없다', () => {
     const before = between(0, JUMP)
     expect(before.every(({ result }) => result.firstDown === null && downIds(result).length === 0)).toBe(true)
-    expect(before.every((moment) => clusterOf(moment).nodes.length === 1)).toBe(true)
+    expect(before.every(({ result }) => clusterOf(result).nodes.length === 1)).toBe(true)
     expect(rowAt(59)).toEqual([3, 0, 0, 1, 0])
     expect(at(59).api).toMatchObject({ status: 'ok' })
     expect(at(59).api.incoming).toBeCloseTo(150, 5)
@@ -196,7 +185,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     expect(rowAt(105)).toEqual([4, 0, 5, 1, 2])
     expect(rowAt(134)).toEqual([4, 0, 5, 1, 2]) // 이미 만든 것으로 세어 더 만들지 않는다
     expect(rowAt(135)).toEqual([4, 4, 1, 2, 1]) // 노드 2 가 떠 기다리던 넷이 한꺼번에 놓인다
-    expect(Math.max(...moments.map((moment) => clusterOf(moment).unplaced))).toBe(5)
+    expect(Math.max(...moments.map(({ api }) => api.unplaced ?? 0))).toBe(5)
   })
 
   it('AC-30 못 따라간 동안은 1:00 부터 2:45 까지 105초이고, 꼭대기가 끝나기 75초 전에 처리 한도가 들어오는 양을 넘는다', () => {
@@ -243,14 +232,14 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
 
   it('AC-33 노드 방식만 Cluster Autoscaler 로 바꾸면 꼭대기가 끝날 때까지 따라잡지 못해, 못 따라간 동안이 105초가 아니라 180초다', () => {
     const changed = withNodes(exampleById('autoscaleApi').architecture, { method: 'clusterAutoscaler', ...NODE_METHOD_DEFAULTS.clusterAutoscaler.values })
-    const behind = apiUntilEnd(changed).flatMap(({ incoming, capacity }, index) => (incoming > (capacity ?? Infinity) ? [(index + 1) / ONE_SECOND] : []))
+    const behind = untilEnd(changed).map((result) => elementOf(result, 'api')).flatMap(({ incoming, capacity }, index) => (incoming > (capacity ?? Infinity) ? [(index + 1) / ONE_SECOND] : []))
 
     expect(behind).toEqual(between(JUMP, DROP).map(({ time }) => time))
   })
 
   it('확인 주기 15초를 나누어떨어지게 하는 부르기까지(1·3·5·15초)는 바꿔도 결과가 같고, 10초는 다르다', () => {
     const { architecture } = exampleById('autoscaleApi')
-    const rowsWith = (callInterval: number) => apiUntilEnd(withNodes(architecture, { callInterval })).map((api) => podRowOf(api).join())
+    const rowsWith = (callInterval: number) => untilEnd(withNodes(architecture, { callInterval })).map((result) => podRowOf(result, 'api').join())
     const asIs = rowsWith(1)
 
     for (const callInterval of [3, 5, 15]) expect(rowsWith(callInterval), `${callInterval}초`).toEqual(asIs)
@@ -312,16 +301,24 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째 "쉬다가 깨어�
     return found
   }
 
+  const API_NODES = 2 // API 서버의 파드 여덟이 채운 노드. 두 EKS 가 한 클러스터에 있어(SPEC-010) 워커의 노드는 나머지다
+
+  // 스펙의 표와 같은 차례이고, 뜬 노드는 API 서버의 것을 뺀 수다
+  function rowOf(result: SimResult): number[] {
+    const [count, starting, unplaced, up, startingNodes] = podRowOf(result, 'worker')
+    return [count, starting, unplaced, up - API_NODES, startingNodes]
+  }
+
   it('AC-31 처음 1분은 아무것도 오지 않아 워커가 파드 0개로 괜찮음이고, 무너진 곳도 쌓인 것도 없다', () => {
     const before = between(0, ARRIVE)
-    expect(before.every(({ worker }) => podRowOf(worker).join() === '0,0,0,1,0' && worker.status === 'ok')).toBe(true)
+    expect(before.every(({ worker, result }) => rowOf(result).join() === '0,0,0,1,0' && worker.status === 'ok')).toBe(true)
     expect(before.every(({ result, store }) => result.firstDown === null && store.stored === 0)).toBe(true)
   })
 
   it('AC-31 1:00 에 초당 300 이 몰려와 큐에 쌓이고, 파드가 도는 2:00 까지 하나도 꺼내지 못한다. 먼저 무너진 곳은 워커, 큐는 따라 무너짐이다', () => {
     const waking = between(ARRIVE, FIRST_POD)
     expect(waking.every(({ store }) => store.outgoing === 0 && store.waitTime === null)).toBe(true)
-    expect(waking.every(({ result, worker }) => result.firstDown === 'worker' && worker.cluster?.canGrow === true)).toBe(true)
+    expect(waking.every(({ result, worker }) => result.firstDown === 'worker' && worker.canGrow)).toBe(true)
     expect(waking.every(({ queue }) => queue.downRole?.role === 'follow')).toBe(true)
     expect(at(WAKE).store.stored).toBeCloseTo(9_015, 0)
   })
@@ -342,8 +339,8 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째 "쉬다가 깨어�
   })
 
   it('AC-31 파드와 노드의 수는 스펙의 표에 적힌 때에만 바뀐다. 이어 가면 8:15 에 다시 0개가 된다', () => {
-    const changed = moments.flatMap(({ time, worker }, index) =>
-      index > 0 && podRowOf(worker).join() !== podRowOf(moments[index - 1].worker).join() ? [[time, ...podRowOf(worker)]] : [],
+    const changed = moments.flatMap(({ time, result }, index) =>
+      index > 0 && rowOf(result).join() !== rowOf(moments[index - 1].result).join() ? [[time, ...rowOf(result)]] : [],
     )
     expect(changed).toEqual([
       [WAKE, 0, 1, 0, 1, 0],

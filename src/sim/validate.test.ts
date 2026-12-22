@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, DURATIONS, KINDS, POD_SCALE_METHODS, SHAPES, type Architecture, type AutoscaleSettings, type Connection, type Kind, type NodeSettings, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { createElement, type ProductId } from './products'
+import { createElement, DEFAULT_CLUSTER, type ProductId } from './products'
 import { validateArchitecture, type Problem } from './validate'
 
 // 종류마다 아무 제품 하나. 짝 검사는 종류만 본다
@@ -31,7 +31,7 @@ function elementOf(kind: Kind, id: string): SimElement {
   return createElement(PRODUCT_OF_KIND[kind], { id, name: id, x: 0, y: 0 })
 }
 
-function problem(code: Problem['code'], target: Problem['target'], id: string, field: string | null = null): Problem {
+function problem(code: Problem['code'], target: Problem['target'], id: string | null, field: string | null = null): Problem {
   return { code, target, id, field }
 }
 
@@ -69,6 +69,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it.each(PAIRS)('AC-3 %s → %s 연결은 "이을 수 있는 짝" 표에 있을 때만 통과한다', (fromKind, toKind) => {
       const architecture: Architecture = {
         duration: 300,
+        cluster: DEFAULT_CLUSTER,
         elements: [elementOf(fromKind, 'a'), elementOf(toKind, 'b')],
         connections: [createConnection('c1', 'a', 'b')],
       }
@@ -89,6 +90,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it('AC-3 방향이 반대인 연결은 같은 짝이 아니다', () => {
       const architecture: Architecture = {
         duration: 300,
+        cluster: DEFAULT_CLUSTER,
         elements: [elementOf('compute', 'a'), elementOf('compute', 'b')],
         connections: [createConnection('c1', 'a', 'b'), createConnection('c2', 'b', 'a')],
       }
@@ -100,6 +102,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it('AC-4 두 요소가 서로 부르면 순환을 이루는 연결 둘을 알려 준다', () => {
       const architecture: Architecture = {
         duration: 300,
+        cluster: DEFAULT_CLUSTER,
         elements: [elementOf('source', 'user'), elementOf('compute', 'a'), elementOf('compute', 'b')],
         connections: [
           createConnection('in', 'user', 'a'),
@@ -292,7 +295,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       ['startupTime', Number.POSITIVE_INFINITY],
       ['startupTime', Number.NaN],
     ] as const)('AC-11 노드의 %s 가 %s 이면 nodes 아래 값 이름으로 알려 준다', (field, value) => {
-      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'element', 'api', `nodes.${field}`)])
+      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'architecture', null, `nodes.${field}`)])
     })
 
     // 최소·최대가 저마다 범위 밖이면서 서로 어긋나면 두 문제가 함께 나온다
@@ -301,13 +304,13 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       ['max', 0],
     ] as const)('AC-11 노드의 %s 가 %s 이면 범위와 최소 > 최대를 함께 알려 준다', (field, value) => {
       expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([
-        problem('outOfRange', 'element', 'api', `nodes.${field}`),
-        problem('nodeMinAboveMax', 'element', 'api', 'nodes.min'),
+        problem('outOfRange', 'architecture', null, `nodes.${field}`),
+        problem('nodeMinAboveMax', 'architecture', null, 'nodes.min'),
       ])
     })
 
     it('AC-11 노드 최소가 최대보다 크면 자동 확장의 것과 다른 문제로 알려 준다', () => {
-      expect(validateArchitecture(withNodes({ min: 5, max: 4 }))).toEqual([problem('nodeMinAboveMax', 'element', 'api', 'nodes.min')])
+      expect(validateArchitecture(withNodes({ min: 5, max: 4 }))).toEqual([problem('nodeMinAboveMax', 'architecture', null, 'nodes.min')])
     })
 
     it.each([
@@ -344,7 +347,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       ['emptyWait', -1],
       ['emptyWait', 3601],
     ] as const)('AC-21 노드의 %s 가 %s 이면 nodes 아래 값 이름으로 알려 준다', (field, value) => {
-      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'element', 'api', `nodes.${field}`)])
+      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'architecture', null, `nodes.${field}`)])
     })
 
     it('AC-21 경계값은 통과한다', () => {
@@ -381,11 +384,12 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it('발생원이 없는 아키텍처는 문제가 아니다', () => {
       const architecture: Architecture = {
         duration: 300,
+        cluster: DEFAULT_CLUSTER,
         elements: [elementOf('compute', 'a'), elementOf('db', 'b')],
         connections: [createConnection('c1', 'a', 'b')],
       }
       expect(validateArchitecture(architecture)).toEqual([])
-      expect(validateArchitecture({ duration: 300, elements: [], connections: [] })).toEqual([])
+      expect(validateArchitecture({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] })).toEqual([])
     })
   })
 
@@ -445,10 +449,7 @@ function withAutoscale(change: Partial<AutoscaleSettings>): Architecture {
   })
 }
 
-// API 서버(EKS)의 노드 설정을 바꾼다
+// 클러스터의 노드 설정을 바꾼다
 function withNodes(change: Partial<NodeSettings>): Architecture {
-  return withElement('api', (element) => {
-    if (element.kind !== 'compute' || element.settings.nodes === null) throw new Error('API 서버는 노드가 있는 컴퓨트다')
-    return { ...element, settings: { ...element.settings, nodes: { ...element.settings.nodes, ...change } } }
-  })
+  return { ...BASELINE_ARCHITECTURE, cluster: { nodes: { ...BASELINE_ARCHITECTURE.cluster.nodes, ...change } } }
 }

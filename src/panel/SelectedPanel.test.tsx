@@ -6,7 +6,7 @@ import { createEditor, undo } from '../edit/editor'
 import { createEditorStore, type EditorStore } from '../edit/editorStore'
 import { createConnection, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement, PRODUCTS } from '../sim/products'
+import { createElement, PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
 import { useGroupFolds } from './useGroupFolds'
@@ -343,7 +343,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     expect(within(panel()).queryByRole('group', { name: '노드 확장' })).not.toBeInTheDocument()
   })
 
-  it('AC-31 제품을 EKS 에서 Lambda 로 바꾸면 묶음이 사라지고, Lambda 에서 EKS 로 바꾸면 기본값으로 생긴다', () => {
+  it('AC-31·SPEC-010 제품을 EKS 에서 Lambda 로 바꾸면 묶음이 사라지고, 다시 EKS 로 바꾸면 클러스터의 고친 값 그대로 생긴다', () => {
     renderPanel('api')
     toggleGroup('노드 확장')
     type('노드 최대', '20')
@@ -353,7 +353,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     expect(within(panel()).queryByRole('group', { name: '노드 확장' })).not.toBeInTheDocument()
 
     changeProduct('eks')
-    for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(value)
+    for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(label === '노드 최대' ? '20' : value)
   })
 
   it.each([
@@ -418,7 +418,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
       enter(label)
       expect(steps(store)).toBe(index + 1)
     }
-    expect(settingsOf(store, 'api').nodes).toEqual({ ...PRODUCTS.eks.settings.nodes, podsPerNode: 8, min: 2, max: 20, startupTime: 15.5 })
+    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, podsPerNode: 8, min: 2, max: 20, startupTime: 15.5 })
 
     const before = new Map(NODE_FIELDS)
     for (const index of [3, 2, 1, 0]) {
@@ -426,7 +426,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
       expect(textbox(changed[index][0])).toHaveValue(before.get(changed[index][0]))
       expect(steps(store)).toBe(index)
     }
-    expect(settingsOf(store, 'api').nodes).toEqual({ ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
+    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
   })
 })
 
@@ -686,7 +686,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
     fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: 'lambda' } })
 
     const after = elementOf(store, 'api')
-    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, autoscale: null, nodes: null })
+    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, autoscale: null })
     expect(after).toMatchObject({ name: 'API 서버', x: before.x, y: before.y })
     expect(store.get().present.connections).toBe(BASELINE_ARCHITECTURE.connections)
     expect(numberFields()).toEqual([
@@ -727,6 +727,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
 // 기준 예시에 ALB 에서 나가는 호출을 둘 더한 것(ALB → API 서버 셋)
 const ALB_TO_THREE: Architecture = {
   duration: 300,
+  cluster: DEFAULT_CLUSTER,
   elements: [
     ...BASELINE_ARCHITECTURE.elements,
     createElement('eks', { id: 'api2', name: 'API 서버 2', x: 400, y: 360 }),

@@ -5,6 +5,7 @@ import {
   isLoadShape,
   type Architecture,
   type AutoscaleSettings,
+  type ClusterSettings,
   type Connection,
   type Kind,
   type NodeSettings,
@@ -28,8 +29,8 @@ export type ProblemCode =
 export type Problem = {
   readonly code: ProblemCode
   readonly target: 'element' | 'connection' | 'architecture'
-  readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이)이면 null
-  // 값 이름. 아키텍처는 duration, 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장·노드 안은 autoscale.min·nodes.min 처럼)
+  readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이, 클러스터의 노드)이면 null
+  // 값 이름. 아키텍처는 duration 과 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장 안은 autoscale.min 처럼)
   readonly field: string | null
 }
 
@@ -106,6 +107,7 @@ export function validateArchitecture(architecture: Architecture): readonly Probl
 
   return [
     ...durationProblems(architecture.duration),
+    ...clusterProblems(architecture.cluster),
     ...duplicateIds('element', elements),
     ...elements.flatMap(elementProblems),
     ...duplicateIds('connection', connections),
@@ -120,6 +122,15 @@ function problemOf(code: ProblemCode, target: Problem['target'], id: string | nu
 
 function durationProblems(duration: number): Problem[] {
   return DURATIONS.some((allowed) => allowed === duration) ? [] : [problemOf('unknownDuration', 'architecture', null, 'duration')]
+}
+
+// 클러스터의 값(SPEC-010). Deployment 가 없어도 본다(놓으면 바로 쓰이는 값이다)
+function clusterProblems({ nodes }: ClusterSettings): Problem[] {
+  const problems = nodeValues(nodes)
+    .filter(([field, value]) => !isInRange(value, rangeOf(field)))
+    .map(([field]) => problemOf('outOfRange', 'architecture', null, field))
+  if (nodes.min > nodes.max) problems.push(problemOf('nodeMinAboveMax', 'architecture', null, 'nodes.min'))
+  return problems
 }
 
 function duplicateIds(target: 'element' | 'connection', items: readonly { readonly id: string }[]): Problem[] {
@@ -138,10 +149,6 @@ function elementProblems(element: SimElement): Problem[] {
     if (method === 'utilization' && min === 0) problems.push(problemOf('podMinZero', 'element', element.id, 'autoscale.min'))
     if (min > max) problems.push(problemOf('minAboveMax', 'element', element.id, 'autoscale.min'))
   }
-  if (element.kind === 'compute' && element.settings.nodes !== null) {
-    const { min, max } = element.settings.nodes
-    if (min > max) problems.push(problemOf('nodeMinAboveMax', 'element', element.id, 'nodes.min'))
-  }
   return problems
 }
 
@@ -158,13 +165,12 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
     case 'loadBalancer':
       return [['limit', element.settings.limit]]
     case 'compute': {
-      const { count, concurrency, workTime, autoscale, nodes } = element.settings
+      const { count, concurrency, workTime, autoscale } = element.settings
       return [
         ['count', count],
         ['concurrency', concurrency],
         ['workTime', workTime],
         ...(autoscale === null ? [] : autoscaleValues(autoscale)),
-        ...(nodes === null ? [] : nodeValues(nodes)),
       ]
     }
     case 'queue':

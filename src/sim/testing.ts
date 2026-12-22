@@ -4,15 +4,18 @@ import {
   createConnection,
   type Architecture,
   type CacheSettings,
+  type ClusterSettings,
   type ComputeSettings,
   type Connection,
   type DbSettings,
   type ExternalApiSettings,
   type LoadShape,
+  type NodeSettings,
   type QueueSettings,
   type SimElement,
 } from './architecture'
-import { createElement, PRODUCTS, type ProductId } from './products'
+import type { ClusterResult } from './cluster'
+import { createElement, DEFAULT_CLUSTER, type ProductId } from './products'
 import { createState, step, STEP_SECONDS, type ElementResult, type SimResult, type SimState } from './step'
 
 function place(id: string) {
@@ -73,8 +76,16 @@ export function connect(
 export const HUNDRED = { count: 1, concurrency: 10, workTime: 0.1 }
 
 // 한도가 넉넉한 컴퓨트: 100 × 10 ÷ 0.01초 = 초당 100,000 (호출 시간이 더해져도 충분하다)
-// 노드 최대는 파드 100 이 다 놓이는 25(기본값 10 으로는 40 까지라 나머지가 자리 없음이 된다, SPEC-006)
-export const LARGE = { count: 100, concurrency: 10, workTime: 0.01, nodes: { ...PRODUCTS.eks.settings.nodes, max: 25 } }
+// 파드 100 이 다 놓이려면 노드 최대가 25 이상이어야 한다(기본값 10 으로는 40 까지라 나머지가 자리 없음이 된다, SPEC-006). ROOMY_CLUSTER 와 같이 쓴다
+export const LARGE = { count: 100, concurrency: 10, workTime: 0.01 }
+
+// 노드가 모자라지 않는 클러스터(파드 400 까지). 파드·노드를 보지 않는 테스트가 쓴다
+export const ROOMY_CLUSTER = clusterWith({ max: 100 })
+
+// 기본값에서 노드 설정 몇 개만 바꾼 클러스터
+export function clusterWith(nodes: Partial<NodeSettings>): ClusterSettings {
+  return { nodes: { ...DEFAULT_CLUSTER.nodes, ...nodes } }
+}
 
 // 1초 = 20걸음
 export const ONE_SECOND = Math.round(1 / STEP_SECONDS)
@@ -89,6 +100,12 @@ export function elementOf(result: SimResult, id: string): ElementResult {
   const found = result.elements.get(id)
   if (!found) throw new Error(`결과에 ${id} 가 없다`)
   return found
+}
+
+// 클러스터의 모습. Deployment 가 없으면 던진다
+export function clusterOf({ cluster }: SimResult): ClusterResult {
+  if (cluster === null) throw new Error('클러스터가 없다')
+  return cluster
 }
 
 export function flowOf(result: SimResult, connectionId: string): number {

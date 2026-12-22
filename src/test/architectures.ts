@@ -1,7 +1,7 @@
 // 테스트·측정용 아키텍처. 앱에는 들어가지 않는다
 import { createConnection, DEFAULT_DURATION, type Architecture, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement } from '../sim/products'
+import { createElement, DEFAULT_CLUSTER } from '../sim/products'
 
 // 기준 예시에서 발생원의 초당 요청 수만 바꾼 것(계산·블록 값 테스트와 카탈로그가 쓴다. 화면 테스트는 슬라이더로 바꾼다)
 export function baselineAt(requestsPerSecond: number): Architecture {
@@ -51,5 +51,7 @@ export function thirtyElements(requestsPerSecond = 2000): Architecture {
     )
   }
   connections.unshift(createConnection('c-user', 'user', 'alb'))
-  return { duration: DEFAULT_DURATION, elements, connections }
+  // 노드 최대는 갈래마다의 기본값 10 을 더한 것(판 4 까지의 파일을 열 때와 같다)
+  const cluster = { nodes: { ...DEFAULT_CLUSTER.nodes, max: DEFAULT_CLUSTER.nodes.max * branches.length } }
+  return { duration: DEFAULT_DURATION, cluster, elements, connections }
 }

@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from './architecture'
 import { readResult, step, type QueueResult, type SimResult, type SourceResult } from './step'
-import {
-  compute,
+import { compute,
   connect,
   db,
   elementOf,
@@ -15,8 +14,7 @@ import {
   ONE_SECOND,
   queue,
   run,
-  source,
-} from './testing'
+  source, ROOMY_CLUSTER } from './testing'
 
 function queueOf(result: SimResult, id: string): QueueResult {
   const found = result.queues.get(id)
@@ -35,6 +33,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     // c 의 한 건 = 자기 일 0.1초 + 비율 0.5 × DB 의 응답 시간. DB 는 초당 80 까지라 넘쳐서 대기열이 쌓인다
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 500), compute('c', { count: 1, concurrency: 100, workTime: 0.1 }), db('d', { workTime: 0.1 })],
       connections: [connect('s', 'c'), connect('c', 'd', { share: 0.5, timeout: 60 })],
     }
@@ -57,6 +56,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     // DB 는 초당 40, 기다림 한계 0.5초 → 응답 시간 0.5 + 0.2 = 0.7초. c 는 0.5초에서 끊는다
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 500), compute('c', { count: 1, concurrency: 1000, workTime: 0.1 }), db('d', { workTime: 0.2 })],
       connections: [connect('s', 'c'), connect('c', 'd', { timeout: 0.5 })],
     }
@@ -78,6 +78,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     const worker = compute('worker', { count: 1, concurrency: 10, workTime: 0 })
     const withQueue: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('api', LARGE), queue('q'), worker, externalApi('ext', { limitPerMinute: 0 })],
       connections: [
         connect('s', 'api'),
@@ -89,6 +90,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     }
     const withoutQueue: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('api', LARGE)],
       connections: [connect('s', 'api')],
     }
@@ -114,6 +116,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     // 작업 처리(초당 100)는 호출로 60 을 먼저 받고, 남는 40 만큼 큐에서 꺼낸다. 큐에는 초당 100 이 들어온다
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('caller', 60), source('s', 1000), compute('api', LARGE), queue('q'), compute('worker', HUNDRED)],
       connections: [connect('caller', 'worker'), connect('s', 'api'), connect('api', 'q', { share: 0.1 }), connect('q', 'worker')],
     }
@@ -139,6 +142,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
   it('AC-20 한 큐를 여럿이 꺼내면 연결 방향 순서에서 먼저 오는 요소가 먼저 남는 한도만큼 꺼낸다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('api', LARGE), queue('q'), compute('w1', HUNDRED), compute('w2', HUNDRED)],
       connections: [connect('s', 'api'), connect('api', 'q', { share: 0.15 }), connect('q', 'w1'), connect('q', 'w2')],
     }
@@ -152,6 +156,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     // 작업 처리는 초당 1,000 까지 꺼내지만 외부 API 는 초당 50 만 받는다. 거절된 950 은 큐로 돌아간다
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [
         source('s', 100),
         compute('api', LARGE),
@@ -180,6 +185,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
   it('AC-22 재시도 r 번, 뒤 요소 실패 비율 f 일 때 그 호출에 흐르는 양은 (1 + f + … + f^r) 배이고 끝내 실패하는 비율은 f^(r+1) 이다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 100), compute('c', LARGE), externalApi('ext', { limitPerMinute: 3000, workTime: 0.1 })],
       connections: [connect('s', 'c'), connect('c', 'ext', { retries: 2 })],
     }
@@ -209,6 +215,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     // 로드 밸런서가 100 가운데 20 을 거절하고, 남은 80 가운데 외부 API 가 30 을 거절한다 → 성공 50, 오류율 50%
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [
         source('s', 100),
         loadBalancer('lb', 80),
@@ -230,6 +237,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
     // c 의 한 요청은 두 외부 API 를 모두 부르고 둘 다 모두 거절한다. 로드 밸런서는 절반을 거절한다
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [
         source('s', 100),
         loadBalancer('lb', 50),
@@ -248,6 +256,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
   it('AC-23 실패 비율은 1 을 넘지 않는다: 처리 한도가 줄어 쌓인 대기열이 한꺼번에 타임아웃될 때', () => {
     const before: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', { count: 10, concurrency: 1, workTime: 0.1 })],
       connections: [connect('s', 'c', { timeout: 2 })],
     }
@@ -262,6 +271,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
   it('큐 결과: 꺼내는 요소가 없으면 대기 시간은 끝이 없음(null)이고, 쌓인 것이 없으면 0 이다', () => {
     const noConsumer: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('api', LARGE), queue('q')],
       connections: [connect('s', 'api'), connect('api', 'q', { share: 0.02 })],
     }
@@ -280,6 +290,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 연결', () => {
   it('발생원마다 응답 시간과 오류율을 낸다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('a', 100), source('b', 100), compute('c', HUNDRED), compute('other', LARGE)],
       connections: [connect('a', 'c'), connect('b', 'other')],
     }

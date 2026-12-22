@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest'
 import { formatDuration, formatErrorRate } from '../display/format'
 import { createSimLoop } from '../loop/simLoop'
-import type { Architecture, ComputeSettings, NodeSettings, SimElement } from '../sim/architecture'
+import type { Architecture } from '../sim/architecture'
 import { sourceRateAt } from '../sim/shape'
 import { exampleById } from '../sim/examples'
-import { PRODUCTS } from '../sim/products'
+import { PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
 import { readResult } from '../sim/step'
 import { compute, connect, db, HUNDRED, LARGE, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
@@ -18,7 +18,7 @@ const FRAME = 50 // 1배에서 한 걸음
 
 // 사용자 → 서버(처리 한도 초당 100)
 function userAndServer(user = source('사용자', 50)): Architecture {
-  return { duration: 300, elements: [user, compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
+  return { duration: 300, cluster: DEFAULT_CLUSTER, elements: [user, compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
 }
 
 function without(architecture: Architecture, id: string): Architecture {
@@ -49,7 +49,7 @@ function setup(architecture: Architecture, speed = 1) {
     },
     all: () => history.readPoints(0, Infinity),
     of: (id: string) => history.readElement(id, 0, Infinity),
-    nodeUpsOf: (id: string) => history.readNodeUps(id, 0, Infinity),
+    nodeUps: () => history.readNodeUps(0, Infinity),
   }
 }
 
@@ -84,6 +84,7 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
   it('점의 값은 그 시각까지 걸은 결과의 값이다(들어오는 양·처리 한도·개수·뜨는 중·쌓인 것)', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: [
         source('사용자', 500),
         compute('서버', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 5, startupTime: 10 } }),
@@ -99,8 +100,8 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
     for (const at of [1, 7, 20]) {
       const result = readResult(run(architecture, at * ONE_SECOND))
       for (const { id } of architecture.elements) {
-        const { incoming, capacity, count, starting, cluster, queue: stored } = result.elements.get(id) ?? expect.fail(id)
-        expect(of(id)[at - 1]).toEqual({ at, incoming, capacity, count, starting, unplaced: cluster?.unplaced ?? null, queue: stored })
+        const { incoming, capacity, count, starting, unplaced, queue: stored } = result.elements.get(id) ?? expect.fail(id)
+        expect(of(id)[at - 1]).toEqual({ at, incoming, capacity, count, starting, unplaced, queue: stored })
       }
     }
     // 늘 0 인 값을 견준 것이 아니다: 뜨는 중인 것과 쌓인 것이 있던 때가 있다
@@ -133,6 +134,7 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
     const flat = source('일정', 30)
     const { pass, all } = setup({
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: [spike, flat, source('혼자', 1000), compute('서버', LARGE)],
       connections: [connect('갑자기', '서버'), connect('일정', '서버')],
     })
@@ -312,16 +314,6 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
   const NODE_UPS = [{ at: 135, number: 2 }, { at: 150, number: 3 }]
   const EIGHT_X = 8
 
-  function apiWith(change: (settings: ComputeSettings & { nodes: NodeSettings }) => ComputeSettings, base = architecture): Architecture {
-    return {
-      ...base,
-      elements: base.elements.map((element): SimElement => {
-        if (element.kind !== 'compute' || element.settings.nodes === null) return element
-        return { ...element, settings: change({ ...element.settings, nodes: element.settings.nodes }) }
-      }),
-    }
-  }
-
   it('AC-28 점마다 그때 자리 없는 파드의 수가 있고, 노드가 없는 요소는 null 이다', () => {
     const { pass, of } = setup(architecture, EIGHT_X)
     pass(150)
@@ -331,67 +323,68 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
   })
 
   it('AC-29 노드가 뜬 시각이 번호와 함께 남고, 처음부터 있던 노드와 뜨는 중인 노드는 없다', () => {
-    const { history, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
+    const { history, pass, nodeUps } = setup(architecture, EIGHT_X)
     pass(134)
-    expect(nodeUpsOf('api')).toEqual([])
+    expect(nodeUps()).toEqual([])
     pass(1)
-    expect(nodeUpsOf('api')).toEqual(NODE_UPS.slice(0, 1))
+    expect(nodeUps()).toEqual(NODE_UPS.slice(0, 1))
     pass(155)
-    expect(nodeUpsOf('api')).toEqual(NODE_UPS)
-    expect(history.readNodeUps('api', 136, 150)).toEqual(NODE_UPS.slice(1))
-    expect(nodeUpsOf('db')).toEqual([])
-    expect(nodeUpsOf('없는 요소')).toEqual([])
+    expect(nodeUps()).toEqual(NODE_UPS)
+    expect(history.readNodeUps(136, 150)).toEqual(NODE_UPS.slice(1))
   })
 
   it.each([
     ['1배', 50, 1],
     ['16배, 걸음 상한에 걸리는 초당 10프레임', 100, 16],
   ])('AC-29 초 사이에 뜬 노드도 뜬 걸음의 시각이다(%s)', (_, frame, speed) => {
-    const { loop, frames, nodeUpsOf } = setup(apiWith((settings) => ({ ...settings, nodes: { ...settings.nodes, startupTime: 12.35 } })), speed)
+    const { loop, frames, nodeUps } = setup({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, startupTime: 12.35 } } }, speed)
     while (loop.getResult().time < 110) frames.advance(frame)
 
     // 1:15 와 1:30 에 띄운다
-    expect(nodeUpsOf('api')).toEqual([{ at: expect.closeTo(87.35), number: 2 }, { at: expect.closeTo(102.35), number: 3 }])
+    expect(nodeUps()).toEqual([{ at: expect.closeTo(87.35), number: 2 }, { at: expect.closeTo(102.35), number: 3 }])
   })
 
   it('처음부터를 누르거나 시험 길이를 바꾸면 비고, 다시 돌면 다시 쌓인다', () => {
-    const { loop, history, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
+    const { loop, history, pass, nodeUps } = setup(architecture, EIGHT_X)
     pass(140)
     loop.reset()
-    expect(nodeUpsOf('api')).toEqual([])
+    expect(nodeUps()).toEqual([])
     pass(140)
-    expect(nodeUpsOf('api')).toEqual(NODE_UPS.slice(0, 1))
+    expect(nodeUps()).toEqual(NODE_UPS.slice(0, 1))
 
     const longer: Architecture = { ...architecture, duration: 600 }
     loop.setArchitecture(longer)
     history.setArchitecture(longer)
-    expect(nodeUpsOf('api')).toEqual([])
+    expect(nodeUps()).toEqual([])
   })
 
   it('시험 길이보다 오래된 것은 점처럼 버린다', () => {
-    const { loop, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
+    const { loop, pass, nodeUps } = setup(architecture, EIGHT_X)
     pass(300)
     loop.setRunning(true) // 끝 값으로 이어 간다
     pass(134)
-    expect(nodeUpsOf('api')).toEqual(NODE_UPS)
+    expect(nodeUps()).toEqual(NODE_UPS)
     pass(2)
-    expect(nodeUpsOf('api')).toEqual(NODE_UPS.slice(1))
+    expect(nodeUps()).toEqual(NODE_UPS.slice(1))
   })
 
   it('AC-29 도는 중에 설정을 바꿔 처음 상태로 다시 맞춰도 지난 것은 남고, 그때 바로 생긴 노드는 없다', () => {
-    const { loop, history, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
+    const { loop, history, pass, nodeUps } = setup(architecture, EIGHT_X)
     pass(140)
-    const doubled = apiWith((settings) => ({ ...settings, count: 12 }))
+    const doubled: Architecture = {
+      ...architecture,
+      elements: architecture.elements.map((element) => (element.kind === 'compute' ? { ...element, settings: { ...element.settings, count: 12 } } : element)),
+    }
     loop.setArchitecture(doubled)
     history.setArchitecture(doubled)
     pass(5)
 
-    expect(loop.getResult().elements.get('api')?.cluster?.nodes).toHaveLength(3)
-    expect(nodeUpsOf('api')).toEqual(NODE_UPS.slice(0, 1))
+    expect(loop.getResult().cluster?.nodes).toHaveLength(3)
+    expect(nodeUps()).toEqual(NODE_UPS.slice(0, 1))
   })
 
-  it('지운 요소의 것은 멈춘 동안 지웠다 되돌려도 돌아오지 않는다', () => {
-    const { loop, history, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
+  it('Deployment 가 모두 없어지면 클러스터도 없어져, 멈춘 동안 지웠다 되돌려도 돌아오지 않는다', () => {
+    const { loop, history, pass, nodeUps } = setup(architecture, EIGHT_X)
     pass(160)
     loop.setRunning(false)
     for (const next of [without(architecture, 'api'), architecture]) {
@@ -399,7 +392,20 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
       history.setArchitecture(next)
     }
 
-    expect(nodeUpsOf('api')).toEqual([])
+    expect(nodeUps()).toEqual([])
+  })
+
+  it('SPEC-010 Deployment 가 남아 있으면 하나를 지워도 노드가 뜬 시각은 남는다(클러스터의 것이다)', () => {
+    const second = compute('둘째', { count: 1 })
+    const { loop, history, pass, nodeUps } = setup({ ...architecture, elements: [...architecture.elements, second] }, EIGHT_X)
+    pass(160)
+    const before = nodeUps()
+    expect(before.length).toBeGreaterThan(0)
+    loop.setRunning(false)
+    loop.setArchitecture(architecture)
+    history.setArchitecture(architecture)
+
+    expect(nodeUps()).toEqual(before)
   })
 })
 

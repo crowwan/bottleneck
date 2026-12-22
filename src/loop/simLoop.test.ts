@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import type { Architecture, LoadShape } from '../sim/architecture'
-import { PRODUCTS } from '../sim/products'
+import { PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
 import { connect, compute, HUNDRED, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
@@ -190,6 +190,7 @@ describe('SPEC-002 흐름 보기 — 계산 고리', () => {
     const scaled = compute('c', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1 } })
     const architecture: Architecture = {
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: [source('s', 300), scaled, source('t', 150), compute('other', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 }), connect('t', 'other', { timeout: 60 })],
     }
@@ -259,7 +260,7 @@ describe('SPEC-002 흐름 보기 — 계산 고리', () => {
 
 // 발생원 하나 → 처리 한도 초당 100 인 컴퓨트. 꼭대기 200 이면 바닥(50)에서는 버티고 꼭대기에서는 쌓인다
 function loadTest(shape: LoadShape, duration = 300): Architecture {
-  return { duration, elements: [source('user', 200, shape), compute('api', HUNDRED)], connections: [connect('user', 'api')] }
+  return { duration, cluster: DEFAULT_CLUSTER, elements: [source('user', 200, shape), compute('api', HUNDRED)], connections: [connect('user', 'api')] }
 }
 
 function startTest(architecture: Architecture, speed = 16) {
@@ -404,7 +405,7 @@ describe('SPEC-005 부하 테스트 — 모양이 끝나면 멈추는 고리', (
       calls += 1
     })
 
-    loop.setArchitecture({ duration: 300, elements: [compute('api', HUNDRED)], connections: [] })
+    loop.setArchitecture({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [compute('api', HUNDRED)], connections: [] })
 
     expect(loop.isFinished()).toBe(false)
     expect(calls).toBe(1)

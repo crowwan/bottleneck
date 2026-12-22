@@ -7,7 +7,7 @@ import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { EXAMPLES, exampleById } from './sim/examples'
-import { PRODUCTS } from './sim/products'
+import { PRODUCTS, DEFAULT_CLUSTER } from './sim/products'
 import { compute, connect, HUNDRED, source } from './sim/testing'
 import { createNoticeStore, NOTICE_MS, type NoticeStore } from './notice/noticeStore'
 import type { Timer } from './timer'
@@ -123,6 +123,7 @@ function blockNames(): Array<string | null> {
 // 기준 예시에서 연결 하나의 뒤를 없는 요소로, 다른 하나를 자기 자신으로 바꾼 고장 난 아키텍처
 const BROKEN: Architecture = {
   duration: 300,
+  cluster: DEFAULT_CLUSTER,
   elements: BASELINE_ARCHITECTURE.elements,
   connections: BASELINE_ARCHITECTURE.connections.map((connection) => {
     if (connection.id === 'c1') return { ...connection, to: 'nowhere' }
@@ -298,7 +299,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 늘리는 동안의 표시', (
       ...HUNDRED,
       autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 2, targetUtilization: 0.7, interval: 1, startupTime: 3 },
     })
-    const architecture: Architecture = { duration: 300, elements: [source('사용자', 1000), api], connections: [connect('사용자', 'API 서버')] }
+    const architecture: Architecture = { duration: 300, cluster: DEFAULT_CLUSTER, elements: [source('사용자', 1000), api], connections: [connect('사용자', 'API 서버')] }
     const frames = renderApp({ architecture })
     runFor(frames, 2, 1)
 
@@ -1002,6 +1003,7 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
   it('AC-29 발생원이 없으면 위 줄의 응답 시간·오류율이 "—"이고, 아래 조작 줄에 트래픽 줄이 없다', () => {
     const noSource: Architecture = {
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: BASE_ELEMENTS.filter((element) => element.kind !== 'source'),
       connections: BASELINE_ARCHITECTURE.connections.filter((connection) => connection.from !== 'user'),
     }
@@ -1015,7 +1017,7 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
   })
 
   it('AC-29 요소가 하나도 없으면 캔버스에 "왼쪽 줄에서 요소를 끌어다 놓으세요" 한 줄이 보인다', () => {
-    renderApp({ architecture: { duration: 300, elements: [], connections: [] } })
+    renderApp({ architecture: { duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] } })
     const canvas = screen.getByRole('region', { name: '캔버스' })
 
     expect(within(canvas).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
@@ -1023,7 +1025,7 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
   })
 
   it('AC-29 좁은 화면(760 미만)에서는 요소가 하나도 없어도 놓기 줄을 말하지 않는다(보기만 하는 화면)', () => {
-    renderApp({ architecture: { duration: 300, elements: [], connections: [] }, screenWidth: manualScreenWidth(false) })
+    renderApp({ architecture: { duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] }, screenWidth: manualScreenWidth(false) })
     const canvas = screen.getByRole('region', { name: '캔버스' })
 
     expect(within(canvas).getByText('요소가 없습니다. 넓은 화면에서 놓을 수 있습니다')).toBeInTheDocument()
@@ -1289,7 +1291,7 @@ describe('SPEC-003 놓고 잇기 — 설정 패널: 요소', () => {
 
 describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   // 발생원 "사용자" 하나만 있는 아키텍처. 오른쪽 자리가 비어 있다
-  const ONLY_USER: Architecture = { duration: 300, elements: [BASE_ELEMENTS[0]], connections: [] }
+  const ONLY_USER: Architecture = { duration: 300, cluster: DEFAULT_CLUSTER, elements: [BASE_ELEMENTS[0]], connections: [] }
 
   function plusButton(): HTMLElement {
     return within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: '이어 놓기' })
@@ -1847,7 +1849,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   })
 
   it('AC-25 ＋ 로 같이 생긴 요소와 연결은 한 단계로 되돌려지고, 고른 새 요소가 없어져 고른 상태가 풀린다', () => {
-    renderApp({ architecture: { duration: 300, elements: [BASE_ELEMENTS[0]], connections: [] } })
+    renderApp({ architecture: { duration: 300, cluster: DEFAULT_CLUSTER, elements: [BASE_ELEMENTS[0]], connections: [] } })
     fireEvent.click(block('사용자'))
     fireEvent.click(within(canvasRegion()).getByRole('button', { name: '이어 놓기' }))
     fireEvent.click(within(screen.getByRole('group', { name: '이어 놓을 종류' })).getByRole('button', { name: '로드 밸런서' }))
@@ -2264,7 +2266,7 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('처음 문서를 넘기면 저장소를 읽지 않고 그것으로 연다(테스트가 특정 아키텍처로 시작하는 길)', () => {
     const storage = memoryStorage({ ...SEEN_CURRENT, [CURRENT_KEY]: '{깨짐' })
-    renderApp({ storage, architecture: { duration: 300, elements: [BASE_ELEMENTS[0]], connections: [] } })
+    renderApp({ storage, architecture: { duration: 300, cluster: DEFAULT_CLUSTER, elements: [BASE_ELEMENTS[0]], connections: [] } })
 
     expect(blockNames()).toHaveLength(1)
     expect(noticeRegion()).toBeEmptyDOMElement()

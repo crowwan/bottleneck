@@ -5,6 +5,7 @@ import { createSimLoop } from '../loop/simLoop'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { createBlockStore } from './blockStore'
+import { DEFAULT_CLUSTER } from '../sim/products'
 
 function setup(requestsPerSecond: number) {
   const frames = manualFrames()
@@ -74,6 +75,7 @@ describe('SPEC-002 흐름 보기 — 요소마다의 블록 값', () => {
 
     loop.setArchitecture({
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: baseline.elements.filter((element) => element.id !== 'db'),
       connections: baseline.connections.filter((connection) => connection.to !== 'db'),
     })

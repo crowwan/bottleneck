@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement } from '../sim/products'
+import { createElement, DEFAULT_CLUSTER } from '../sim/products'
 import { THUMB_VIEW, thumbnailOf, type Thumbnail } from './thumbnail'
 
 function at(id: string, x: number, y: number): SimElement {
@@ -11,7 +11,7 @@ function at(id: string, x: number, y: number): SimElement {
 
 function architectureOf(elements: readonly SimElement[]): Architecture {
   const connections = elements.slice(1).map((element, index) => createConnection(`c${index}`, elements[index].id, element.id))
-  return { duration: 300, elements, connections }
+  return { duration: 300, cluster: DEFAULT_CLUSTER, elements, connections }
 }
 
 // 그린 것이 모두 그림 칸 안에 있고 숫자가 유한한가(0 으로 나누면 Infinity·NaN 이 나온다)
@@ -36,7 +36,7 @@ function centerOf(boxes: Thumbnail['boxes']): { x: number; y: number } {
 
 describe('SPEC-004 예시 작은 그림', () => {
   it('요소가 없으면 아무것도 그리지 않는다(빈 칸)', () => {
-    expect(thumbnailOf({ duration: 300, elements: [], connections: [] })).toEqual({ boxes: [], lines: [] })
+    expect(thumbnailOf({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] })).toEqual({ boxes: [], lines: [] })
   })
 
   it('요소 하나여도 0 으로 나누지 않고 그림 칸 가운데에 작게 그린다', () => {

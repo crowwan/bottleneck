@@ -4,9 +4,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { PRODUCTS } from './products'
+import { DEFAULT_CLUSTER, PRODUCTS } from './products'
 import { createState, readResult, step, STEP_SECONDS, type SimState } from './step'
-import { compute, connect, db, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, queue, run, source } from './testing'
+import { clusterOf, compute, connect, db, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, queue, run, source, ROOMY_CLUSTER } from './testing'
 
 // 아키텍처에서 요소 하나의 설정값을 바꾼 새 아키텍처
 function withElement(architecture: Architecture, id: string, change: (element: SimElement) => SimElement): Architecture {
@@ -31,6 +31,7 @@ function withRequests(architecture: Architecture, id: string, requestsPerSecond:
 // 초당 150 → 처리 한도 초당 100 인 컴퓨트. 1초 뒤 대기열 50
 const OVERLOADED: Architecture = {
   duration: 300,
+  cluster: ROOMY_CLUSTER,
   elements: [source('s', 150), compute('c', HUNDRED)],
   connections: [connect('s', 'c', { timeout: 60 })],
 }
@@ -71,6 +72,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
     const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('c', { ...HUNDRED, autoscale })],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -86,6 +88,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
     const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('c', { ...HUNDRED, autoscale })],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -118,6 +121,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   it('비율을 바꾸면 다음 걸음부터 그 연결에 흐르는 양이 바뀐다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 100), compute('c', LARGE), db('d', { concurrency: 1000 })],
       connections: [connect('s', 'c'), connect('c', 'd')],
     }
@@ -132,6 +136,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
     const before = run(OVERLOADED, ONE_SECOND)
     const added: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [...OVERLOADED.elements, compute('d', LARGE)],
       connections: [...OVERLOADED.connections, connect('c', 'd')],
     }
@@ -150,12 +155,14 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
     // 꺼내는 요소가 없어 큐에 쌓이기만 한다(1초에 100)
     const withQueue: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', HUNDRED), queue('q')],
       connections: [connect('s', 'c', { timeout: 60 }), connect('c', 'q')],
     }
     const before = run(withQueue, ONE_SECOND)
     const removed: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -173,7 +180,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸기', () => {
-  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
   const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, step: 'one', scaleDownWait: 0, startupTime: 30 }
 
   type Change = {
@@ -184,17 +191,19 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
 
   // 늘 넘치는 컴퓨트. 파드 4(노드 하나가 가득)에서 시작한다
   function clustered({ settings, autoscale, nodes }: Change = {}): Architecture {
-    const all = { ...HUNDRED, count: 4, ...settings, autoscale: { ...AUTOSCALE, ...autoscale }, nodes: { ...NODES, ...nodes } }
+    const all = { ...HUNDRED, count: 4, ...settings, autoscale: { ...AUTOSCALE, ...autoscale } }
     return {
       duration: 300,
+      cluster: { nodes: { ...NODES, ...nodes } },
       elements: [source('s', 100_000), compute('c', all)],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
   }
 
   function view(state: SimState) {
-    const { count, starting, cluster } = elementOf(readResult(state), 'c')
-    return [count, starting, cluster?.unplaced, cluster?.nodes.map(({ number, up, pods }) => `${number}${up ? '' : '~'}:${pods.length}`).join(' ')]
+    const result = readResult(state)
+    const { count, starting, unplaced } = elementOf(result, 'c')
+    return [count, starting, unplaced, clusterOf(result).nodes.map(({ number, up, pods }) => `${number}${up ? '' : '~'}:${pods.length}`).join(' ')]
   }
 
   // 80초: 도는 중 4, 뜨는 중 4(75초에 노드 2 에 놓임), 자리 없음 1, 노드 3 뜨는 중(135초까지)
@@ -262,7 +271,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
   it('자동 확장을 끄거나 켜면 처음 상태로 다시 맞춘다', () => {
     const off = after({ autoscale: { enabled: false } }, 20)
     expect(view(off)).toEqual([4, 0, 0, '1:4'])
-    expect(elementOf(readResult(off), 'c').cluster?.canGrow).toBe(false)
+    expect(elementOf(readResult(off), 'c').canGrow).toBe(false)
     const on = step(clustered({ autoscale: { min: 6 } }), off)
     expect(view(on)).toEqual([6, 0, 0, '1:4 2:2'])
   })
@@ -294,27 +303,30 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
   it('제품을 바꾸면 처음 상태다: Lambda 는 클러스터가 없고, 다시 EKS 로 바꾸면 새로 시작한다', () => {
     const lambda: Architecture = { ...clustered(), elements: [source('s', 100_000), compute('c', {}, 'lambda')] }
     const changed = step(lambda, middle)
-    expect(elementOf(readResult(changed), 'c')).toMatchObject({ count: 1000, starting: 0, cluster: null })
+    expect(elementOf(readResult(changed), 'c')).toMatchObject({ count: 1000, starting: 0, unplaced: null })
+    expect(readResult(changed).cluster).toBeNull()
     expect(view(step(clustered(), changed))).toEqual([4, 0, 0, '1:4'])
   })
 })
 
 describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () => {
-  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
   const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 15, scaleDownWait: 0, startupTime: 30 }
 
   // 넷이 초당 600 을 받는다: 사용률 기준이면 원하는 수 9, 대기열 기준이면 (쌓인 것 + 처리 중인 것) ÷ 맡을 건수
   function api(autoscale: Partial<AutoscaleSettings> = {}): Architecture {
     return {
       duration: 300,
-      elements: [source('s', 600), compute('c', { ...HUNDRED, count: 4, autoscale: { ...AUTOSCALE, ...autoscale }, nodes: NODES })],
+      cluster: { nodes: NODES },
+      elements: [source('s', 600), compute('c', { ...HUNDRED, count: 4, autoscale: { ...AUTOSCALE, ...autoscale } })],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
   }
 
   function podsOf(state: SimState) {
-    const { count, starting, cluster } = elementOf(readResult(state), 'c')
-    return [count, starting, cluster?.unplaced, cluster?.nodes.length]
+    const result = readResult(state)
+    const { count, starting, unplaced } = elementOf(result, 'c')
+    return [count, starting, unplaced, clusterOf(result).nodes.length]
   }
 
   it('AC-22 방식을 바꾸면 파드·노드·시각이 그대로 이어지고, 다음 확인부터 새 방식으로 늘린다', () => {
@@ -343,10 +355,7 @@ describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () 
   })
 
   it('AC-22 노드 방식의 값을 바꾸면 노드는 그대로 이어지고, 마지막으로 본 때에서부터 새 간격으로 센다', () => {
-    const withNodes = (nodes: Partial<NodeSettings>): Architecture => {
-      const base = api()
-      return { ...base, elements: base.elements.map((element) => (element.kind === 'compute' ? { ...element, settings: { ...element.settings, nodes: { ...NODES, ...nodes } } } : element)) }
-    }
+    const withNodes = (nodes: Partial<NodeSettings>): Architecture => ({ ...api(), cluster: { nodes: { ...NODES, ...nodes } } })
     // 40초마다 보면 15초에 만든 넷이 40초까지 노드를 부르지 못한다
     const before = run(withNodes({ callInterval: 40 }), ONE_SECOND * 20)
     expect(podsOf(before)).toEqual([4, 0, 4, 1])

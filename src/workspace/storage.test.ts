@@ -9,6 +9,7 @@ import { V1_API_DB_TEXT } from '../test/savedV1'
 import { exampleInV2 } from '../test/examplesInV2'
 import { V2_STORED_CURRENT, V2_STORED_KEPT } from '../test/savedV2'
 import { V3_STORED_CURRENT, V3_STORED_KEPT } from '../test/savedV3'
+import { V4_STORED_CURRENT, V4_STORED_KEPT } from '../test/savedV4'
 import { memoryStorage } from '../test/storage'
 import { documentFromExample, isOpenUntouched, type WorkDocument } from './document'
 import { CURRENT_KEY, KEPT_KEY, hasSavedDocument, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
@@ -66,7 +67,7 @@ describe('SPEC-004 저장과 예시 — 브라우저에 쓰기', () => {
     const saved = recordOf(JSON.parse(storage.items.get(CURRENT_KEY) ?? ''))
     expect(Object.keys(saved).sort()).toEqual(['file', 'modified'])
     const file = recordOf(JSON.parse(String(saved.file)))
-    expect(Object.keys(file).sort()).toEqual(['connections', 'duration', 'elements', 'name', 'version'])
+    expect(Object.keys(file).sort()).toEqual(['cluster', 'connections', 'duration', 'elements', 'name', 'version'])
     const elements: unknown = file.elements
     if (!Array.isArray(elements)) throw new Error('elements 가 목록이 아니다')
     const elementKeys = new Set(elements.flatMap((element) => Object.keys(recordOf(element))))
@@ -104,7 +105,7 @@ describe('SPEC-004 저장과 예시 — 브라우저에서 읽기', () => {
     ['JSON 이 아님', '이건 JSON 이 아니다'],
     ['모양이 다름', JSON.stringify({ modified: 'yes', file: 3 })],
     ['저장 형식이 JSON 이 아님', JSON.stringify({ modified: true, file: '{' })],
-    ['더 새 판', JSON.stringify({ modified: true, file: JSON.stringify({ version: 5, name: 'x', ...BASELINE_ARCHITECTURE }) })],
+    ['더 새 판', JSON.stringify({ modified: true, file: JSON.stringify({ version: 6, name: 'x', ...BASELINE_ARCHITECTURE }) })],
     ['검사에 걸림(순환)', JSON.stringify({ modified: true, file: serializeArchitecture(CYCLE, '순환') })],
   ])('AC-39 저장된 지금 문서가 %s 이면 읽지 못한 것으로 알리고 기준 예시를 연다(던지지 않는다)', (_, value) => {
     const kept = { ...CACHED_API, modified: true }
@@ -151,11 +152,11 @@ describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', (
     expect(isOpenUntouched(current, CACHED_API)).toBe(false)
   })
 
-  it('판 1 로 저장된 것을 읽어 다시 저장하면 지금 판(4)으로 쓴다', () => {
+  it('판 1 로 저장된 것을 읽어 다시 저장하면 지금 판(5)으로 쓴다', () => {
     const storage = memoryStorage({ [CURRENT_KEY]: v1Value(false) })
     saveWorkspace(storage, loadWorkspace(storage).workspace)
     const saved = recordOf(JSON.parse(storage.items.get(CURRENT_KEY) ?? ''))
-    expect(recordOf(JSON.parse(String(saved.file)))).toMatchObject({ version: 4, duration: 300 })
+    expect(recordOf(JSON.parse(String(saved.file)))).toMatchObject({ version: 5, duration: 300 })
   })
 })
 
@@ -163,14 +164,13 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
   const AUTOSCALE_API = documentFromExample(exampleInV2('autoscaleApi')) // 그때의 값(DB 는 RDS 보통)
   const storedV2 = () => memoryStorage({ [CURRENT_KEY]: V2_STORED_CURRENT, [KEPT_KEY]: V2_STORED_KEPT })
 
-  it('AC-36 판 2 로 저장된 지금 문서와 방금 것이 알림 없이 열리고, EKS 컴퓨트에 노드 기본값이 들어 있다', () => {
+  it('AC-36 판 2 로 저장된 지금 문서와 방금 것이 알림 없이 열리고, 클러스터에 노드 기본값이 들어 있다', () => {
     const { workspace, unreadable } = loadWorkspace(storedV2())
     expect(unreadable).toBe(false)
     expect(workspace.current).toEqual(AUTOSCALE_API)
     expect(workspace.kept).toEqual({ ...ASYNC_QUEUE, name: '고친 비동기 작업', modified: true })
     for (const document of [workspace.current, workspace.kept]) {
-      const api = document?.architecture.elements.find((element) => element.id === 'api')
-      expect(api?.settings).toMatchObject({ nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 } })
+      expect(document?.architecture.cluster.nodes).toMatchObject({ podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
     }
   })
 
@@ -180,12 +180,12 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
     expect(isOpenUntouched(current, ASYNC_QUEUE)).toBe(false)
   })
 
-  it('판 2 로 저장된 것을 읽어 다시 저장하면 지금 문서와 방금 것 모두 지금 판(4)으로 쓴다', () => {
+  it('판 2 로 저장된 것을 읽어 다시 저장하면 지금 문서와 방금 것 모두 지금 판(5)으로 쓴다', () => {
     const storage = storedV2()
     saveWorkspace(storage, loadWorkspace(storage).workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
-      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(4)
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(5)
     }
   })
 })
@@ -233,6 +233,8 @@ describe('SPEC-008 확장 방식 설정 — SPEC-006 이 저장한 것 읽기', 
         step: 'double',
         scaleDownWait: 300,
       },
+    })
+    expect(workspace.current.architecture.cluster).toEqual({
       nodes: { podsPerNode: 8, min: 2, max: 20, startupTime: 45, method: 'karpenter', callInterval: 1, emptyWait: 0 },
     })
   })
@@ -243,13 +245,39 @@ describe('SPEC-008 확장 방식 설정 — SPEC-006 이 저장한 것 읽기', 
     expect(kept !== null && isOpenUntouched(kept, ASYNC_QUEUE)).toBe(true)
   })
 
-  it('AC-28 판 3 으로 저장된 것을 읽어 다시 저장하면 판 4 로 쓰고, 다시 읽으면 같은 값이다', () => {
+  it('AC-28 판 3 으로 저장된 것을 읽어 다시 저장하면 지금 판(5)으로 쓰고, 다시 읽으면 같은 값이다', () => {
     const storage = storedV3()
     const { workspace } = loadWorkspace(storage)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
-      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(4)
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(5)
+    }
+    expect(loadWorkspace(storage)).toEqual({ workspace, unreadable: false })
+  })
+})
+
+describe('SPEC-010 클러스터 하나에 워크로드 여럿 — v0.2 가 저장한 것 읽기', () => {
+  const storedV4 = () => memoryStorage({ [CURRENT_KEY]: V4_STORED_CURRENT, [KEPT_KEY]: V4_STORED_KEPT })
+
+  it('AC-37·38 판 4 로 저장된 지금 문서가 알림 없이 열리고, EKS 둘의 노드 설정이 클러스터 하나로 합쳐져 있다', () => {
+    const { workspace, unreadable } = loadWorkspace(storedV4())
+    expect(unreadable).toBe(false)
+    expect(workspace.current).toMatchObject({ name: '고친 워커', modified: true })
+    // API 서버(첫째)는 노드 최대 12, 워커는 7 이었다
+    expect(workspace.current.architecture.cluster).toEqual({
+      nodes: { method: 'clusterAutoscaler', podsPerNode: 6, min: 2, max: 19, callInterval: 20, startupTime: 90, emptyWait: 300 },
+    })
+  })
+
+  it('AC-38 손대지 않은 방금 것은 지금의 그 예시와 같고, 다시 저장하면 판 5 로 쓰고 다시 읽으면 같은 값이다', () => {
+    const storage = storedV4()
+    const { workspace } = loadWorkspace(storage)
+    expect(workspace.kept).toEqual(ASYNC_QUEUE)
+    saveWorkspace(storage, workspace)
+    for (const key of [CURRENT_KEY, KEPT_KEY]) {
+      const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(5)
     }
     expect(loadWorkspace(storage)).toEqual({ workspace, unreadable: false })
   })
