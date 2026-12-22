@@ -6,15 +6,17 @@ import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, 
 
 const FIRST_NAME = '큐로 나눈 비동기 작업'
 const AUTOSCALE_NAME = '자동 확장하는 API'
+const IDLE_NAME = '쉬다가 깨어나는 워커'
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산과 쿠폰 발급과 리뷰 모음을 모두 담은 아주아주 긴 이름의 아키텍처'
 const EDGE = 8 // --tip-edge
 
-// 예시 넷: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표, SPEC-005 "예시 넷째".
+// 예시 다섯: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표, SPEC-005 "예시 넷째", SPEC-008 "예시".
 // 여는 순서다(메뉴의 순서가 아니다). 처음 방문의 것을 마지막에 둔다
 const EXAMPLES = [
   { name: 'API 서버 + DB', elements: 4, connections: 3, traffic: 200 },
   { name: '캐시를 둔 API', elements: 5, connections: 4, traffic: 500 },
   { name: AUTOSCALE_NAME, elements: 4, connections: 3, traffic: 600 },
+  { name: IDLE_NAME, elements: 5, connections: 4, traffic: 300 },
   { name: FIRST_NAME, elements: 8, connections: 7, traffic: 500 },
 ] as const
 
@@ -31,7 +33,7 @@ async function rename(page: Page, name: string): Promise<void> {
 }
 
 test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
-  test('AC-16·28·29 예시 넷을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
+  test('AC-16·28·29 예시 다섯을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     await page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name: '컴퓨트' }).click()
@@ -275,16 +277,18 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
     await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('spike')
   })
 
-  test('"자동 확장하는 API"가 열려 있어 줄 끝에 표시가 붙어도 설명이 한 줄이다(예시 넷의 줄 높이가 같다)', async ({ page }) => {
-    await page.goto('/')
-    await opened(page)
-    await openFromMenu(page, AUTOSCALE_NAME)
-    await nameButtonOf(page).click()
-    await expect(rowOf(page, AUTOSCALE_NAME)).toHaveAttribute('aria-current', 'true')
-    const heights = new Set<number>()
-    for (const { name } of EXAMPLES) heights.add(Math.round((await boxOf(rowOf(page, name))).height))
-    expect(heights.size).toBe(1)
-  })
+  for (const openName of [AUTOSCALE_NAME, IDLE_NAME]) {
+    test(`"${openName}"가 열려 있어 줄 끝에 표시가 붙어도 설명이 한 줄이다(예시 다섯의 줄 높이가 같다)`, async ({ page }) => {
+      await page.goto('/')
+      await opened(page)
+      await openFromMenu(page, openName)
+      await nameButtonOf(page).click()
+      await expect(rowOf(page, openName)).toHaveAttribute('aria-current', 'true')
+      const heights = new Set<number>()
+      for (const { name } of EXAMPLES) heights.add(Math.round((await boxOf(rowOf(page, name))).height))
+      expect(heights.size).toBe(1)
+    })
+  }
 
   for (const size of [
     { width: 390, height: 844 },
@@ -307,4 +311,19 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
       await expect(rowOf(page, '파일 불러오기')).toBeInViewport({ ratio: 1 })
     })
   }
+})
+
+test.describe('SPEC-008 확장 방식 설정 — 예시 다섯째', () => {
+  test('AC-31·AC-32 이름 메뉴의 예시 다섯 가운데 마지막이 "쉬다가 깨어나는 워커"이고, 열면 모양 칸이 "몰아서", 워커가 "쉬는 중"이다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await nameButtonOf(page).click()
+    const examples = menuOf(page).getByRole('group', { name: '예시' }).getByRole('button')
+    await expect(examples).toHaveCount(EXAMPLES.length + 1) // 빈 캔버스까지
+    await expect(examples.nth(EXAMPLES.length - 1)).toHaveAccessibleName(IDLE_NAME)
+
+    await rowOf(page, IDLE_NAME).click()
+    await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('burst')
+    await expect(blockNamed(page, '워커')).toHaveAccessibleName(/^워커, 쉬는 중,/)
+  })
 })

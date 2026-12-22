@@ -22,7 +22,7 @@ export type ProblemCode =
   | 'minAboveMax' // 자동 확장의 최소가 최대보다 크다
   | 'podMinZero' // 사용률 기준인데 파드 최소가 0 이다(0개까지는 큐 기준만, SPEC-008)
   | 'nodeMinAboveMax' // 노드 최소가 노드 최대보다 크다
-  | 'unknownShape' // 발생원의 모양이 넷(SHAPES) 가운데 하나가 아니다
+  | 'unknownShape' // 발생원의 모양이 다섯(SHAPES) 가운데 하나가 아니다
   | 'unknownDuration' // 시험 길이가 고를 수 있는 것(DURATIONS)이 아니다
 
 export type Problem = {

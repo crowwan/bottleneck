@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { BLANK_NAME, exampleById, EXAMPLES } from '../sim/examples'
+import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { V1_API_DB_TEXT } from '../test/savedV1'
-import { exampleInV2 } from '../test/examplesInV2'
+import { exampleInV2, OLD_EXAMPLES } from '../test/examplesInV2'
 import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
 import { blankDocument, documentFromExample, documentFromFile, isOpenUntouched, nameFromField, readSavedText } from './document'
 
@@ -64,7 +64,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   })
 
   it.each([
-    ['모양이 넷 밖', '"flat"', '"wave"', { code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }],
+    ['모양이 다섯 밖', '"flat"', '"wave"', { code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }],
     ['길이가 5분·10분 밖', '"duration": 300', '"duration": 420', { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' }],
   ])('SPEC-005 AC-6 %s인 파일은 열리지 않고 검사 문제를 준다', (_, from, to, problem) => {
     const text = serializeArchitecture(BASELINE_ARCHITECTURE, 'x').replace(from, to)
@@ -81,7 +81,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   })
 
   it('SPEC-006 AC-36 판 1·2 의 파일을 불러오면 노드 기본값이 든 문서가 열리고, 손대지 않은 그 예시와 같다', () => {
-    const texts = [['apiDb', V1_API_DB_TEXT], ...EXAMPLES.map(({ id }) => [id, V2_EXAMPLE_TEXTS[id]] as const)] as const
+    const texts = [['apiDb', V1_API_DB_TEXT], ...OLD_EXAMPLES.map(({ id }) => [id, V2_EXAMPLE_TEXTS[id]] as const)] as const
     for (const [id, text] of texts) {
       const file = documentFromFile(text, 'a.json')
       if (!file.ok) throw new Error('열지 못했다')

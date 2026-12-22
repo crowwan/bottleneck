@@ -92,11 +92,11 @@ function openFromMenu(name: string): void {
 }
 
 describe('SPEC-005 부하 테스트 — 조작 줄에서 모양 고르기', () => {
-  it('AC-7 발생원마다 이름이 든 모양 칸이 있고 일정·서서히·갑자기·계단 가운데 고른다', () => {
+  it('AC-7 발생원마다 이름이 든 모양 칸이 있고 일정·서서히·갑자기·계단·몰아서 가운데 고른다', () => {
     const second = createElement('user', { id: 'second', name: '배치', x: 0, y: 600 })
     renderApp({ architecture: { ...BASELINE_ARCHITECTURE, elements: [...BASELINE_ARCHITECTURE.elements, second] } })
 
-    expect(within(shapeBox()).getAllByRole('option').map((option) => option.textContent)).toEqual(['일정', '서서히', '갑자기', '계단'])
+    expect(within(shapeBox()).getAllByRole('option').map((option) => option.textContent)).toEqual(['일정', '서서히', '갑자기', '계단', '몰아서'])
     expect(shapeBox()).toHaveDisplayValue('일정')
 
     choose(shapeBox('배치'), '계단')

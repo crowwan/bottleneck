@@ -86,11 +86,11 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getByRole('button', { name: '보기' })).toBeInTheDocument()
   })
 
-  it('SPEC-005 모양 넷과 시험 길이를 고르는 칸으로 보인다', () => {
+  it('SPEC-005 모양 다섯과 시험 길이를 고르는 칸으로 보인다', () => {
     render(<Catalog />)
     const selects = within(screen.getByRole('region', { name: '모양·길이 고르는 칸' })).getAllByRole('combobox')
 
-    expect(selects.map((select) => within(select).getByRole('option', { selected: true }).textContent)).toEqual(['일정', '서서히', '갑자기', '계단', '5분'])
+    expect(selects.map((select) => within(select).getByRole('option', { selected: true }).textContent)).toEqual(['일정', '서서히', '갑자기', '계단', '몰아서', '5분'])
   })
 
   it('SPEC-005 그래프 띠를 펼침과 접힘으로, 그래프를 아홉 가지 상태로 보인다', () => {

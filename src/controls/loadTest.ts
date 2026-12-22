@@ -4,7 +4,7 @@ import type { GraphPoint } from '../graph/graphData'
 import { DURATIONS, SHAPES, type LoadShape } from '../sim/architecture'
 import { shapeRatioAt } from '../sim/shape'
 
-const SHAPE_LABELS: Readonly<Record<LoadShape, string>> = { flat: '일정', ramp: '서서히', spike: '갑자기', step: '계단' }
+const SHAPE_LABELS: Readonly<Record<LoadShape, string>> = { flat: '일정', ramp: '서서히', spike: '갑자기', step: '계단', burst: '몰아서' }
 
 export const SHAPE_OPTIONS = SHAPES.map((shape) => ({ value: shape, label: SHAPE_LABELS[shape] }))
 
@@ -18,6 +18,7 @@ const SHAPE_POINTS: Readonly<Record<LoadShape, readonly GraphPoint[]>> = {
   ramp: sampled('ramp'),
   spike: sampled('spike'),
   step: sampled('step'),
+  burst: sampled('burst'),
 }
 
 // 모양 → 작은 그림의 점들: (시험 길이에 대한 시각 비율, 꼭대기에 대한 값 비율)
