@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
 import type { Architecture, Kind, LoadShape } from './sim/architecture'
 import { validateArchitecture } from './sim/validate'
 import { Canvas } from './canvas/Canvas'
@@ -9,9 +9,10 @@ import { isSelected, type Selection } from './canvas/selection'
 import { finishedNotice } from './controls/loadTest'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
-import { historyKeyOf, watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
+import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
+import { shortcutOf, usesCommandKey, type Overlay, type ShortcutAction } from './controls/shortcuts'
+import { stepSpeed } from './controls/speeds'
 import { sliderMax, sourcesOf, type TrafficSource } from './controls/traffic'
-import { isTextField, isTypingTarget } from './controls/typingTarget'
 import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
@@ -48,6 +49,9 @@ import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { Summary } from './summary/Summary'
 import './App.css'
+
+// 단축키가 ⌘ 인가 Ctrl 인가
+const MAC = usesCommandKey(navigator.platform)
 
 type AppProps = {
   // 처음 문서. 넘기면 저장소를 읽지 않고 이것으로 연다(테스트가 특정·고장 낸 아키텍처로 시작한다).
@@ -194,7 +198,7 @@ export function App({
         onSpeedChange={setSpeed}
         graphOpen={graphOpen}
         onGraphToggle={() => setGraphOpen((open) => !open)}
-        dialogOpen={dialog !== null}
+        overlay={dialog ?? (menuOpen ? 'nameMenu' : null)}
       />
       {whatsNew}
     </>
@@ -237,15 +241,15 @@ type LiveViewProps = {
   // 그래프 띠의 펼침. 다른 것을 열어도 그대로라 App 이 갖는다
   graphOpen: boolean
   onGraphToggle(): void
-  // 창이 떠 있는가. 떠 있는 동안 앱의 단축키를 받지 않는다(계산은 그대로 돈다)
-  dialogOpen: boolean
+  // 앱 위에 떠 있는 것(이름 메뉴·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
+  overlay: Overlay | null
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, dialogOpen }: LiveViewProps) {
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, overlay }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -304,7 +308,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   // 되돌리기·다시 하기(단추·단축키). 열린 묶음(화살표 키로 옮기던 블록 등)은 먼저 닫혀 한 단계로 되돌려진다(editor.ts).
   // 고른 것이 없어지면 위에서 풀린다. 계산은 멈추지 않고 되살아난 요소는 처음 상태다(고리가 id 로 상태를 잇는다)
   const travel = useCallback((key: HistoryKey) => editorStore.update(key === 'undo' ? undo : redo), [editorStore])
-  // 포인터를 누른 손동작 중인가. 키 처리기와 따로 화면이 있는 동안 내내 본다(누르면서 고른 것이 바뀌어 키 처리기를 다시 달아도 잊지 않게)
+  // 포인터를 누른 손동작 중인가. 화면이 있는 동안 내내 본다
   const pointer = useRef<PointerHeld | null>(null)
   useEffect(() => {
     const watch = watchPointerHeld(window)
@@ -312,26 +316,58 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     return () => watch.stop()
   }, [])
 
-  // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다). 패널 칸의 Esc 는 칸에서 끝나 여기까지 오지 않는다(친 글자만 버린다).
-  // Delete·Backspace 는 고른 것을 지운다. 글자 칸·숫자 칸·고르는 칸에 포커스가 있으면 키는 그 칸의 것이다.
-  // ⌘Z·⇧⌘Z(Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y)는 되돌리기·다시 하기. 글자 칸·숫자 칸에서는 칸의 것(브라우저의 글자 되돌리기),
-  // 포인터를 누른 손동작 중에는 받지 않는다. 되돌릴 것이 있을 때만 브라우저 기본 동작을 막는다.
-  // 창이 떠 있는 동안에는 하나도 받지 않는다(SPEC-007): 키는 창의 것이고 Esc 는 창만 닫는다
-  useEffect(() => {
-    if (!wide || dialogOpen) return
-    function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === 'Escape') setSelection(null)
-      if ((event.key === 'Delete' || event.key === 'Backspace') && !isTypingTarget(event.target)) deleteSelected()
-      const history = historyKeyOf(event)
-      if (history === null || isTextField(event.target) || pointer.current?.now()) return
-      const current = editorStore.get()
-      if (!(history === 'undo' ? canUndo(current) : canRedo(current))) return
-      event.preventDefault()
-      travel(history)
+  // 단축키가 시킨 일을 한다. 했으면 true(브라우저 기본 동작을 막는다)
+  function runShortcut(action: ShortcutAction): boolean {
+    switch (action.type) {
+      case 'unselect':
+        setSelection(null)
+        return false
+      case 'deleteSelected':
+        deleteSelected()
+        return false
+      case 'undo':
+      case 'redo':
+        // 되돌릴 것이 있을 때만 브라우저 기본 동작을 막는다
+        if (!(action.type === 'undo' ? canUndo : canRedo)(editorStore.get())) return false
+        travel(action.type)
+        return true
+      case 'toggleRunning':
+        onRunningChange(!running)
+        return true
+      case 'reset':
+        loop.reset()
+        return true
+      case 'speedUp':
+      case 'speedDown':
+        onSpeedChange(stepSpeed(speed, action.type === 'speedUp' ? 1 : -1))
+        return true
+      case 'fitView':
+        canvas.current?.fitView()
+        return true
+      case 'toggleGraph':
+        onGraphToggle()
+        return true
+      case 'held':
+        return true
+      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘A #186, ⌘D #187, ? #188
+      case 'placeKind':
+      case 'selectAll':
+      case 'duplicate':
+      case 'toggleShortcuts':
+        return false
     }
+  }
+
+  // 앱의 단축키. 어떤 키를 언제 받는지(칸의 키인가, 메뉴·창이 떠 있는가, 좁은 화면인가)는 표가 정한다(src/controls/shortcuts)
+  const onShortcutKey = useEffectEvent((event: KeyboardEvent) => {
+    const action = shortcutOf(event, { mac: MAC, wide, overlay, pointerHeld: pointer.current?.now() ?? false })
+    if (action !== null && runShortcut(action)) event.preventDefault()
+  })
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => onShortcutKey(event)
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [wide, dialogOpen, deleteSelected, editorStore, travel])
+  }, [])
 
   return (
     <div className="app">

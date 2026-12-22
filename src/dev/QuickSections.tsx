@@ -1,5 +1,6 @@
 import '../canvas/Canvas.css'
-import { ShortcutList, type ShortcutGroup } from '../controls/ShortcutList'
+import { ShortcutList } from '../controls/ShortcutList'
+import { shortcutGroups } from '../controls/shortcuts'
 import { ElementBlock } from '../element/ElementBlock'
 import { Palette } from '../palette/Palette'
 import { ElementsPanel } from '../panel/ElementsPanel'
@@ -8,7 +9,7 @@ import { DialogSample } from './DialogSample'
 import { Section } from './Section'
 
 // 빠르게 고치기(SPEC-009)의 부품 견본: 종류 단추의 숫자와 ? 단추, 여럿을 고른 패널, 단축키 목록, 고르는 네모.
-// 단축키는 스펙의 표를 옮긴 견본이다(앱의 표는 #184 의 src/controls/shortcuts)
+// 단축키 목록은 앱의 표(src/controls/shortcuts)를 그대로 그린다
 
 const noop = () => undefined
 
@@ -16,38 +17,6 @@ const TWO_KINDS: readonly Kind[] = ['compute', 'queue', 'compute']
 const ALL_KINDS: readonly Kind[] = [
   'source', 'loadBalancer', 'loadBalancer', 'compute', 'compute', 'compute', 'compute', 'queue', 'cache', 'db', 'db', 'externalApi',
 ]
-
-const VIEW_GROUP: ShortcutGroup = {
-  title: '보기',
-  rows: [
-    { label: '멈춤 · 이어 가기', keys: [['Space']] },
-    { label: '처음부터', keys: [['R']] },
-    { label: '빠르기 올리기 · 내리기', keys: [[']'], ['[']] },
-    { label: '전체 보기', keys: [['F']] },
-    { label: '그래프 접기 · 펼치기', keys: [['G']] },
-    { label: '단축키 보기', keys: [['?']] },
-  ],
-}
-
-function editGroup(command: string, redo: readonly string[]): ShortcutGroup {
-  return {
-    title: '고치기',
-    rows: [
-      { label: '이어 놓기(요소 하나를 고른 채)', keys: [['1~7']] },
-      { label: '가운데에 놓기(고른 것이 없을 때)', keys: [['1~7']] },
-      { label: '네모로 고르기', keys: [['Shift', '끌기']] },
-      { label: '더하고 빼기', keys: [['Shift', '누르기']] },
-      { label: '모두 고르기', keys: [[command, 'A']] },
-      { label: '복제', keys: [[command, 'D']] },
-      { label: '지우기', keys: [['Delete'], ['Backspace']] },
-      { label: '옮기기', keys: [['←', '↑', '↓', '→']] },
-      { label: '고른 것 풀기', keys: [['Esc']] },
-      { label: '되돌리기 · 다시 하기', keys: [[command, 'Z'], redo] },
-    ],
-  }
-}
-const MAC = [editGroup('⌘', ['⇧', '⌘', 'Z']), VIEW_GROUP]
-const OTHER = [editGroup('Ctrl', ['Ctrl', 'Shift', 'Z']), VIEW_GROUP]
 
 export function QuickSections() {
   return (
@@ -75,16 +44,16 @@ export function QuickSections() {
       <Section title="단축키 목록">
         <p className="catalog-caption">맥(⌘)</p>
         <DialogSample title="단축키">
-          <ShortcutList groups={MAC} />
+          <ShortcutList groups={shortcutGroups({ mac: true, wide: true })} />
         </DialogSample>
         <p className="catalog-caption">그 밖(Ctrl)</p>
         <DialogSample title="단축키">
-          <ShortcutList groups={OTHER} />
+          <ShortcutList groups={shortcutGroups({ mac: false, wide: true })} />
         </DialogSample>
         <p className="catalog-caption">좁은 화면(폭 390 안팎): 보기 묶음만</p>
         <div className="catalog-narrow">
           <DialogSample title="단축키">
-            <ShortcutList groups={[VIEW_GROUP]} />
+            <ShortcutList groups={shortcutGroups({ mac: true, wide: false })} />
           </DialogSample>
         </div>
       </Section>
