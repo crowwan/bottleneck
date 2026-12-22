@@ -91,7 +91,7 @@ export function LoadSections() {
   return (
     <>
       <Section title="모양·길이 고르는 칸">
-        <p className="catalog-caption">조작 줄에서 부하 테스트의 모양(일정·서서히·갑자기·계단)과 시험 길이. 레이블은 보이지 않고 이름만 있다. 골라 보면 그림이 바뀐다</p>
+        <p className="catalog-caption">조작 줄에서 부하 테스트의 모양(일정·서서히·갑자기·계단·몰아서)과 시험 길이. 레이블은 보이지 않고 이름만 있다. 골라 보면 그림이 바뀐다</p>
         <div className="catalog-floor catalog-controls">
           {SHAPE_OPTIONS.map((shape) => (
             <ShapeSample key={shape.value} initial={shape.value} name={`${shape.label} 견본 모양`} />

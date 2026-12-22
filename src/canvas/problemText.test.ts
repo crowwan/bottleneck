@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Problem } from '../sim/validate'
 import type { RejectReason } from '../edit/commands'
-import { connectReasonText, problemText } from './problemText'
+import { KINDS, type Kind } from '../sim/architecture'
+import { connectReasonText, placeAfterReasonText, problemText } from './problemText'
 
 describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
   it.each<[Problem, string]>([
@@ -50,5 +51,19 @@ describe('SPEC-003 놓고 잇기 — 이을 수 없는 이유를 글자로', () 
 
   it('AC-12 자기 자신(selfConnection)과 그 밖의 이유에는 문장이 없다', () => {
     for (const reason of ['selfConnection', 'unknownElement', 'duplicateId'] as const) expect(connectReasonText(reason)).toBeNull()
+  })
+})
+
+describe('SPEC-009 숫자 키로 이어 놓기 — 이어 놓을 수 없는 이유를 글자로', () => {
+  it('AC-3 그 종류만 이을 수 없으면 종류의 이름을 조사와 함께 적는다', () => {
+    const texts = KINDS.map((kind) => placeAfterReasonText('API 서버', kind, ['loadBalancer']))
+    expect(texts).toEqual(
+      ['발생원은', '로드 밸런서는', '컴퓨트는', '큐는', '캐시는', 'DB는', '외부 API는'].map((topic) => `API 서버 뒤에 ${topic} 이어 놓을 수 없습니다`),
+    )
+  })
+
+  it('AC-3 뒤에 이을 종류가 하나도 없으면 종류를 적지 않는다', () => {
+    const none: readonly Kind[] = []
+    expect(placeAfterReasonText('DB', 'compute', none)).toBe('DB 뒤에는 이어 놓을 수 없습니다')
   })
 })

@@ -50,7 +50,7 @@ describe('SPEC-004 저장과 예시 — 파일을 열지 못한 알림의 문장
     ['최소>최대', { code: 'minAboveMax', target: 'element', id: 'api', field: 'autoscale.min' }, '자동 확장의 최소가 최대보다 큽니다'],
     ['사용률 기준의 파드 최소 0', { code: 'podMinZero', target: 'element', id: 'api', field: 'autoscale.min' }, '사용률 기준의 파드 최소가 0입니다'],
     ['노드 최소>최대', { code: 'nodeMinAboveMax', target: 'element', id: 'api', field: 'nodes.min' }, '노드 최소가 노드 최대보다 큽니다'],
-    ['모양', { code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }, '트래픽의 모양이 일정·서서히·갑자기·계단 가운데 하나가 아닙니다'],
+    ['모양', { code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }, '트래픽의 모양이 일정·서서히·갑자기·계단·몰아서 가운데 하나가 아닙니다'],
     ['시험 길이', { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' }, '시험 길이가 5분이나 10분이 아닙니다'],
   ])('검사에 걸린 문제: %s', (_, problem, reason) => {
     const text = fileFailureText({ code: 'invalid', problems: [problem] })

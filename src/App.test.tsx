@@ -799,15 +799,11 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
     renderApp()
     const palette = screen.getByRole('group', { name: '요소 놓기' })
 
-    expect(within(palette).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      '발생원',
-      '로드 밸런서',
-      '컴퓨트',
-      '큐',
-      '캐시',
-      'DB',
-      '외부 API',
-    ])
+    // 단추의 글자에는 장식인 숫자(SPEC-009)도 있어 이름으로 본다
+    const names = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']
+    const buttons = within(palette).getAllByRole('button')
+    expect(buttons).toHaveLength(names.length)
+    buttons.forEach((button, index) => expect(button).toHaveAccessibleName(names[index]))
     expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
     // 놓기 줄 · 캔버스 · 설정 패널 순서로 놓인다
     const canvas = screen.getByRole('region', { name: '캔버스' })
@@ -2314,16 +2310,16 @@ describe('SPEC-004 저장과 예시 — 이름 메뉴', () => {
     expect(screen.queryByRole('group', { name: '이름 메뉴' })).not.toBeInTheDocument()
   })
 
-  it('AC-9 메뉴에 이름 칸(지금 이름), 저장 상태, 예시 넷과 한 줄 설명, 빈 캔버스가 있다', () => {
+  it('AC-9 메뉴에 이름 칸(지금 이름), 저장 상태, 예시 다섯과 한 줄 설명, 빈 캔버스가 있다', () => {
     renderApp()
     fireEvent.click(nameButton())
 
     expect(docNameField()).toHaveValue('큐로 나눈 비동기 작업')
     expect(within(docMenu()).getByText('이 브라우저에 저절로 저장됩니다')).toBeInTheDocument()
     const examples = within(docMenu()).getByRole('group', { name: '예시' })
-    // 넷째 "자동 확장하는 API"는 셋째 다음, 빈 캔버스 앞이다(SPEC-005 AC-41)
+    // 넷째 "자동 확장하는 API"는 셋째 다음, 그다음이 "쉬다가 깨어나는 워커", 빈 캔버스가 끝이다(SPEC-005 AC-41, SPEC-008 AC-32)
     const names = [...EXAMPLES.map((example) => example.name), '빈 캔버스']
-    expect(names.slice(2)).toEqual(['큐로 나눈 비동기 작업', '자동 확장하는 API', '빈 캔버스'])
+    expect(names.slice(2)).toEqual(['큐로 나눈 비동기 작업', '자동 확장하는 API', '쉬다가 깨어나는 워커', '빈 캔버스'])
     const rows = within(examples).getAllByRole('button')
     expect(rows).toHaveLength(names.length)
     rows.forEach((row, index) => expect(row).toHaveAccessibleName(names[index]))

@@ -5,6 +5,7 @@ import { Canvas } from './canvas/Canvas'
 import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, Spot } from './canvas/placement'
 import { ProblemList } from './canvas/ProblemList'
+import { placeAfterReasonText } from './canvas/problemText'
 import {
   addElements,
   elementsSelection,
@@ -315,14 +316,15 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
   const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
-  // 놓기 줄에서 놓기: 그 자리에 놓기 명령, 새 요소를 고른다
+  // 놓기 줄과 숫자 키로 놓기: 그 자리에 놓기 명령, 새 요소를 고른다. 새 요소 id(받지 않았으면 null)
   const canvas = useRef<CanvasPlacement>(null)
   const placeElement = useCallback(
-    (kind: Kind, spot: Spot) => {
+    (kind: Kind, spot: Spot): string | null => {
       const result = edit(editorStore.get(), { type: 'addElement', kind, x: spot.x, y: spot.y })
-      if (!result.ok) return
+      if (!result.ok || result.created.elementId === null) return null
       editorStore.update(() => result.editor)
-      if (result.created.elementId !== null) setSelection(elementsSelection([result.created.elementId]))
+      setSelection(elementsSelection([result.created.elementId]))
+      return result.created.elementId
     },
     [editorStore],
   )
@@ -359,6 +361,25 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     pointer.current = watch
     return () => watch.stop()
   }, [])
+
+  // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없으면 놓기 줄의 단추처럼 가운데에 놓는다.
+  // 이을 수 없는 종류면 이유를 알린다. 연결이나 여럿을 골랐으면 받지 않는다(false). 새 요소는 고른 상태가 되고 포커스도 받는다
+  function placeByDigit(kind: Kind): boolean {
+    const from = architecture.elements.find(({ id }) => id === onlyElementId(selection))
+    if (from === undefined) {
+      const spot = selection === null ? canvas.current?.centerSpot() : null
+      if (!spot) return false
+      focusPlaced(placeElement(kind, spot))
+      return true
+    }
+    const kinds = editActions.connectableKinds(from.id)
+    if (kinds.includes(kind)) focusPlaced(editActions.addConnected(from.id, kind))
+    else notices.show(placeAfterReasonText(from.name, kind, kinds))
+    return true
+  }
+  function focusPlaced(id: string | null): void {
+    if (id !== null) canvas.current?.focusElement(id)
+  }
 
   // 단축키가 시킨 일을 한다. 했으면 true(브라우저 기본 동작을 막는다)
   function runShortcut(action: ShortcutAction): boolean {
@@ -400,15 +421,14 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
         // 요소가 없어도 막는다: 브라우저가 화면의 글자를 모두 고르지 않게
         setSelection(elementsSelection(architecture.elements.map(({ id }) => id)))
         return true
-      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘D #187
       case 'placeKind':
-        return false
+        return placeByDigit(action.kind)
       case 'duplicate': {
         // 고른 요소가 없으면 받지 않는다(브라우저의 북마크 그대로)
         const [first] = duplicateSelected()
         if (first === undefined) return false
         // 원래 블록에 남은 포커스를 복제한 것으로. 이어서 화살표로 옮길 수 있다
-        canvas.current?.focusBlock(first)
+        canvas.current?.focusElement(first)
         return true
       }
     }
@@ -440,6 +460,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             canRedo={canRedo(editor)}
             onUndo={() => travel('undo')}
             onRedo={() => travel('redo')}
+            showDigits
             onShowShortcuts={onToggleShortcuts}
           />
         )}

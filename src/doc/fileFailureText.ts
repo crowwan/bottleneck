@@ -43,7 +43,7 @@ const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   minAboveMax: () => '자동 확장의 최소가 최대보다 큽니다',
   podMinZero: () => '사용률 기준의 파드 최소가 0입니다',
   nodeMinAboveMax: () => '노드 최소가 노드 최대보다 큽니다',
-  unknownShape: () => '트래픽의 모양이 일정·서서히·갑자기·계단 가운데 하나가 아닙니다',
+  unknownShape: () => '트래픽의 모양이 일정·서서히·갑자기·계단·몰아서 가운데 하나가 아닙니다',
   unknownDuration: () => '시험 길이가 5분이나 10분이 아닙니다',
 }
 

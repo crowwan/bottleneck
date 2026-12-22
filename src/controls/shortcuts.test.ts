@@ -122,9 +122,10 @@ describe('SPEC-009 단축키의 표 — 지금 받는가', () => {
     expect(received.filter((action) => action !== null)).toEqual(['toggleShortcuts'])
   })
 
-  it('포인터를 누른 손동작 중에는 되돌리기만 받지 않는다', () => {
+  it('포인터를 누른 손동작 중에는 되돌리기와 숫자를 받지 않는다', () => {
     const context = { pointerHeld: true }
     expect(actionOf('KeyZ', { key: 'z', metaKey: true }, context)).toBeNull()
+    expect(actionOf('Digit3', { key: '3' }, context)).toBeNull()
     expect(actionOf('Escape', { key: 'Escape' }, context)).toBe('unselect')
     expect(actionOf('Space', {}, context)).toBe('toggleRunning')
   })

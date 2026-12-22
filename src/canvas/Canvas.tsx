@@ -28,7 +28,7 @@ import { ElementNode } from './ElementNode'
 import { inPlusMenu } from './inPlusMenu'
 import { CanvasEmpty } from './CanvasEmpty'
 import { EditContext, SelectedIdsContext, type EditActions } from './EditContext'
-import { createFocusRequest, FocusRequestContext } from './focusRequest'
+import { createFocusRequest, FocusRequestContext, type FocusRequest } from './focusRequest'
 import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
 import { SelectBox } from './SelectBox'
 import { addElements, elementsSelection, selectedElementIds, withLead, type Selection } from './selection'
@@ -101,7 +101,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const handlers = useMemo(() => (editActions ? flowHandlers(editActions) : null), [editActions])
   const section = useRef<HTMLElement>(null)
   const connecting = useConnecting(architecture, editActions, tips)
-  // 키보드로 만든 새 요소(＋ 판, 복제)에 포커스를 넘기는 길(#60, #187)
+  // 키보드로 만든 새 요소(＋ 판 #60, 숫자 키 #185, 복제 #187)에 포커스를 넘기는 길
   const focusRequest = useMemo(() => createFocusRequest(), [])
 
   return (
@@ -154,7 +154,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
             <InitialView refit={!editable} />
-            <PlacementHandle ref={ref} section={section} dragStart={tips.dragStart} dragEnd={tips.dragEnd} focusBlock={focusRequest.request} />
+            <PlacementHandle ref={ref} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             <Panel position="bottom-left">
               <FitViewButton />
             </Panel>
@@ -206,14 +206,14 @@ function isSameViewport(a: Viewport, b: Viewport): boolean {
 type PlacementHandleProps = {
   ref?: Ref<CanvasPlacement>
   section: RefObject<HTMLElement | null>
+  focusRequest: FocusRequest
   dragStart(): void
   dragEnd(): void
-  focusBlock(id: string): void
 }
 
 // 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
 // 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
-function PlacementHandle({ ref, section, dragStart, dragEnd, focusBlock }: PlacementHandleProps) {
+function PlacementHandle({ ref, section, focusRequest, dragStart, dragEnd }: PlacementHandleProps) {
   const { screenToFlowPosition, fitView } = useReactFlow()
 
   useImperativeHandle(ref, () => {
@@ -237,12 +237,12 @@ function PlacementHandle({ ref, section, dragStart, dragEnd, focusBlock }: Place
       focus() {
         section.current?.focus()
       },
-      focusBlock,
+      focusElement: focusRequest.request,
       fitView() {
         void fitView(FIT_VIEW)
       },
     }
-  }, [screenToFlowPosition, fitView, section, dragStart, dragEnd, focusBlock])
+  }, [screenToFlowPosition, fitView, section, focusRequest, dragStart, dragEnd])
 
   return null
 }

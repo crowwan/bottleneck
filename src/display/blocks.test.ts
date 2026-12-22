@@ -358,3 +358,68 @@ describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () =>
     expect(blockOf(blocksOf(architecture, result), 'worker')).toMatchObject({ state: 'warn', badge: '밀림' })
   })
 })
+
+describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
+  const RESTING = { state: 'ok', badge: '쉬는 중', usage: 0, primary: '0%' }
+
+  // 큐 기준·파드 최소 0 인 컴퓨트. 깨우는 주기 5초, 파드가 뜨는 시간 5초
+  function sleeping(id: string, autoscale: Partial<AutoscaleSettings> = {}) {
+    return compute(id, {
+      ...HUNDRED,
+      count: 0,
+      autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, method: 'queue', min: 0, max: 8, wakeInterval: 5, startupTime: 5, ...autoscale },
+    })
+  }
+
+  // 1:00 에 초당 200 이 몰려온다
+  const behindQueue: Architecture = {
+    duration: 300,
+    elements: [source('user', 200, 'burst'), compute('api', LARGE), queue('queue'), sleeping('worker')],
+    connections: [connect('user', 'api'), connect('api', 'queue'), connect('queue', 'worker')],
+  }
+
+  it('AC-8 파드가 0개이고 들어오는 것·대기열이 없으면 괜찮음에 "쉬는 중"이다. 걷기 전(시각 0)에도 같다', () => {
+    expect(blockOf(blocksAfter(behindQueue, 0), 'worker')).toMatchObject(RESTING)
+    expect(blockOf(blocksAfter(behindQueue, 59), 'worker')).toMatchObject(RESTING)
+    // 파드가 있는 API 서버와 노드가 없는 요소에는 붙지 않는다
+    expect(badges(blocksAfter(behindQueue, 59)).filter(([, , badge]) => badge !== undefined)).toEqual([['worker', 'ok', '쉬는 중']])
+  })
+
+  it('AC-8 큐에 쌓이기 시작한 걸음부터 파드가 돌 때까지 무너짐에 "늘리는 중"이고, 큐는 따라 무너짐이다', () => {
+    for (const seconds of [60, 64, 66]) {
+      const blocks = blocksAfter(behindQueue, seconds)
+      expect(blockOf(blocks, 'worker'), `${seconds}초`).toMatchObject({ state: 'down', badge: '늘리는 중' })
+      expect(blockOf(blocks, 'queue'), `${seconds}초`).toMatchObject({ state: 'follow', badge: '따라 무너짐' })
+    }
+  })
+
+  it('AC-8 호출을 받는 컴퓨트도 0개면 들어오는 것이 없을 때 "쉬는 중", 있으면 "늘리는 중"이다', () => {
+    const called: Architecture = {
+      duration: 300,
+      elements: [source('user', 50, 'burst'), sleeping('api')],
+      connections: [connect('user', 'api')],
+    }
+    expect(blockOf(blocksAfter(called, 59), 'api')).toMatchObject(RESTING)
+    expect(blockOf(blocksAfter(called, 60), 'api')).toMatchObject({ state: 'down', badge: '늘리는 중' })
+  })
+
+  it('도는 파드가 없어도 뜨는 중이거나 자리를 기다리는 파드가 있으면 "쉬는 중"이 아니다', () => {
+    const starting: Architecture = { duration: 300, elements: [sleeping('worker')], connections: [] }
+    const raised: Architecture = { duration: 300, elements: [sleeping('worker', { min: 1 })], connections: [] }
+    const state = run(starting, ONE_SECOND)
+    const result = readResult(step(raised, state)) // 파드 최소를 올려 하나가 뜨는 중
+
+    expect(elementOf(result, 'worker')).toMatchObject({ count: 0, starting: 1, status: 'ok' })
+    expect(blockOf(blocksOf(raised, result), 'worker')).not.toHaveProperty('badge')
+
+    const worker = elementOf(result, 'worker')
+    if (worker.cluster === null) throw new Error('클러스터가 없다')
+    const waiting: SimResult = { ...result, elements: new Map([['worker', { ...worker, starting: 0, cluster: { ...worker.cluster, unplaced: 1 } }]]) }
+    expect(blockOf(blocksOf(raised, waiting), 'worker')).not.toHaveProperty('badge')
+  })
+
+  it('Lambda 는 개수가 0 이어도 "쉬는 중"이 붙지 않는다', () => {
+    const lambda: Architecture = { duration: 300, elements: [compute('api', { count: 0 }, 'lambda')], connections: [] }
+    expect(blockOf(blocksAfter(lambda, 1), 'api')).not.toHaveProperty('badge')
+  })
+})

@@ -6,12 +6,13 @@ import { blockNamed, blocksOf, boxOf, canvasOf, nameButtonOf, opened, openFromMe
 // 지금 선·이름표에는 역할이 없어 클래스와 data 속성으로 읽는다("요소 찾기"의 예외). 자리는 멈춘 뒤에 잰다
 
 const AUTOSCALE = '자동 확장하는 API' // 모양이 "갑자기"라 5:00 에 저절로 멈춘다
-// 예시 넷과 요소의 수
+// 예시 다섯과 요소의 수
 const EXAMPLE_SIZES = [
   ['큐로 나눈 비동기 작업', 8],
   ['API 서버 + DB', 4],
   ['캐시를 둔 API', 5],
   [AUTOSCALE, 4],
+  ['쉬다가 깨어나는 워커', 5],
 ] as const
 
 function stripOf(page: Page): Locator {
@@ -156,7 +157,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     await expect(page.getByRole('button', { name: '되돌리기' })).toBeInViewport({ ratio: 1 })
   })
 
-  test('AC-44 1280×720 에서 그래프를 펼친 채 예시 넷의 블록이 처음 화면에 다 보인다', async ({ page }) => {
+  test('AC-44·SPEC-008 AC-32 1280×720 에서 그래프를 펼친 채 예시 다섯의 블록이 처음 화면에 다 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
