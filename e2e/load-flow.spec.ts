@@ -47,6 +47,7 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
     expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
     expect(Math.abs(before[0].to - 165)).toBeLessThanOrEqual(2)
 
+    await page.getByRole('button', { name: '파드 확장' }).click()
     const interval = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '확인 주기' })
     await expect(interval).toHaveValue('15')
     await interval.fill('5')
@@ -85,6 +86,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     const cluster = page.getByRole('img', { name: /^API 서버 클러스터\. / })
     await expect(cluster).toHaveAccessibleName(/^API 서버 클러스터\. 노드 3\. /)
 
+    await page.getByRole('button', { name: '노드 확장' }).click()
     const startup = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드가 뜨는 시간' })
     await expect(startup).toHaveValue('60')
     await startup.fill('30')

@@ -119,15 +119,15 @@ describe('디자인 카탈로그', () => {
     expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(3)
   })
 
-  it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드" 묶음 네 줄을 EKS 견본에 보인다', () => {
+  it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음의 줄을 펼친 EKS 견본에 보인다', () => {
     render(<Catalog />)
     const nodeUps = within(screen.getByRole('region', { name: '그래프의 노드가 뜬 시각' }))
-    const groups = within(screen.getByRole('region', { name: '설정 패널' })).getAllByRole('group', { name: '노드' })
+    const groups = within(screen.getByRole('region', { name: '설정 패널' })).getAllByRole('group', { name: '노드 확장' })
 
     expect(nodeUps.getAllByRole('img')).toHaveLength(3)
     expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 100'])
     expect(groups).toHaveLength(2)
-    for (const name of ['노드당 파드 수', '노드 최소', '노드 최대', '노드가 뜨는 시간']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
+    for (const name of ['노드당 파드 수', '노드 최소', '노드 최대', '부르기까지', '노드가 뜨는 시간', '빈 노드를 지우기까지']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
   })
 
   it('색 견본마다 토큰 이름이 붙는다', () => {
@@ -291,7 +291,8 @@ describe('디자인 카탈로그', () => {
     expect(within(panels[1]).getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')
     expect(within(panels[1]).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
     expect(within(section).getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeInTheDocument()
-    expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true, false])
+    expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true])
+    expect(within(section).getAllByRole('button', { name: '파드 확장' }).map((head) => head.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     expect(within(section).getAllByRole('slider', { name: '개수' })).toHaveLength(3)
     expect(within(section).getByRole('slider', { name: '적중률' })).toBeInTheDocument()
     expect(within(section).getAllByRole('slider', { name: '비율' })).toHaveLength(2)
@@ -397,6 +398,7 @@ describe('디자인 카탈로그', () => {
     ])
     fireEvent.click(heads[0])
     expect(heads[0]).toHaveAttribute('aria-expanded', 'true')
+    expect(section.getAllByRole('combobox', { name: '방식' }).at(-1)).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
   })
 
   it('SPEC-008 "쉬는 중" 블록을 평소와 고름으로 보인다', () => {

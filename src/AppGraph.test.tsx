@@ -305,3 +305,111 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     expect(clusterSummary()).toBe(before)
   })
 })
+
+describe('SPEC-008 그래프 띠 — 앞 시험과 견주어 보기', () => {
+  const PICKED_LEGEND = [...TRAFFIC_LEGEND, '들어오는 양', '처리 한도', '못 따라간 동안']
+
+  function restart(): void {
+    fireEvent.click(screen.getByRole('button', { name: '처음부터' }))
+  }
+
+  function behindTime(): string | null {
+    return within(screen.getByRole('region', { name: '그래프' })).queryByText(/^못 따라간 동안 /)?.textContent ?? null
+  }
+
+  it('AC-23 10초 넘게 돌린 뒤 처음부터를 누르고 요소를 고르면 앞 시험의 처리 한도 선과 범례의 "앞 시험"이 있다. 고르지 않으면 없다', () => {
+    const frames = renderApp()
+    runFor(frames, 90)
+    pick('API 서버')
+    const limit = pathOf('limit')
+    expect(legend()).toEqual(PICKED_LEGEND)
+
+    restart()
+    expect(pathOf('previous')).toBe(limit)
+    expect(legend()).toEqual([...PICKED_LEGEND, '앞 시험'])
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(linesInRate()).not.toContain('previous')
+    expect(legend()).toEqual(TRAFFIC_LEGEND)
+    expect(behindTime()).toBeNull()
+  })
+
+  it('AC-24 띠의 머리에 못 따라간 동안이 도는 대로 늘고, 처음부터 뒤에는 앞 시험의 길이가 붙는다. 접어도 보인다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 30)
+    expect(behindTime()).toBe('못 따라간 동안 없음')
+    runFor(frames, 60) // 1:00 에 뛰어 30초째
+    expect(behindTime()).toBe('못 따라간 동안 0:30')
+
+    restart()
+    expect(behindTime()).toBe('못 따라간 동안 없음 · 앞 시험 0:30')
+    fireEvent.click(screen.getByRole('button', { name: '그래프' }))
+    runFor(frames, 75)
+    expect(behindTime()).toBe('못 따라간 동안 0:15 · 앞 시험 0:30')
+  })
+
+  it('AC-25 10초가 안 되어 다시 시작하면 앞 시험이 바뀌지 않는다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 9)
+    restart()
+    expect(legend()).toEqual(PICKED_LEGEND)
+
+    runFor(frames, 90)
+    restart()
+    const previous = pathOf('previous')
+    runFor(frames, 9)
+    restart()
+    expect(pathOf('previous')).toBe(previous)
+    expect(behindTime()).toBe('못 따라간 동안 없음 · 앞 시험 0:30')
+  })
+
+  it('AC-26 다른 것을 열면 앞 시험이 없다', () => {
+    const frames = renderApp()
+    runFor(frames, 90)
+    restart()
+    pick('API 서버')
+    expect(legend()).toContain('앞 시험')
+
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: /^자동 확장하는 API/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'API 서버 + DB' }))
+    runFor(frames, 6)
+    pick('API 서버')
+    expect(legend()).toEqual(PICKED_LEGEND)
+    expect(linesInRate()).not.toContain('previous')
+    expect(behindTime()).toBe('못 따라간 동안 없음')
+  })
+
+  it('AC-26 앞 시험에 없던 요소를 고르면 점선도 앞 시험의 길이도 없다', () => {
+    const frames = renderApp()
+    runFor(frames, 90)
+    restart()
+    fireEvent.click(within(screen.getByRole('group', { name: '요소 놓기' })).getByRole('button', { name: /컴퓨트/ }))
+    runFor(frames, 6)
+
+    expect(legend()).toEqual(PICKED_LEGEND)
+    expect(linesInRate()).not.toContain('previous')
+    expect(behindTime()).toBe('못 따라간 동안 없음')
+  })
+
+  it('AC-27 포인터 값과 클러스터 칸은 앞 시험이 있어도 없을 때와 같다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    const seen = () => {
+      runFor(frames, 30)
+      return [30, 20, 150].map((at) => {
+        pointAt(at)
+        return marker('pointer')?.textContent
+      }).concat(screen.getByRole('img', { name: /^API 서버 클러스터\./ }).getAttribute('aria-label') ?? '')
+    }
+    const first = seen()
+    runFor(frames, 210) // 파드와 노드가 는 뒤
+    const grown = screen.getByRole('img', { name: /^API 서버 클러스터\./ }).getAttribute('aria-label')
+    expect(grown).not.toBe(first.at(-1))
+
+    restart()
+    expect(pathOf('previous')).not.toBe('')
+    expect(seen()).toEqual(first)
+  })
+})

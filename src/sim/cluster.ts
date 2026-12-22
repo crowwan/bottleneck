@@ -4,7 +4,6 @@
 //
 // 파드·노드가 도는 중인지·뜬 것인지는 따로 적지 않고 그렇게 되는 걸음(readyAt)과 지금 걸음을 견줘 정한다
 import type { NodeSettings } from './architecture'
-import { EMPTY_NODE_SECONDS } from './rules'
 
 // 노드에 놓인 파드
 export type PlacedPod = {
@@ -117,7 +116,7 @@ export function placePods(cluster: ClusterState, podsPerNode: number, podStartup
   return { ...cluster, pods: [...placed, ...fromWaiting], waiting: cluster.waiting - fromWaiting.length }
 }
 
-// 노드 늘리기: 자리 없는 파드가 뜨는 중인 노드의 자리보다 많으면 모자란 만큼 들어갈 노드를 띄운다(노드 최대까지)
+// 노드 늘리기(부르기까지의 간격이 된 걸음에만 부른다, autoscale.ts): 자리 없는 파드가 뜨는 중인 노드의 자리보다 많으면 모자란 만큼 들어갈 노드를 띄운다(노드 최대까지)
 export function growNodes(cluster: ClusterState, settings: NodeSettings, clock: Clock): ClusterState {
   const starting = cluster.nodes.filter((node) => node.readyAt > clock.steps).length
   const short = unplacedOf(cluster) - starting * settings.podsPerNode
@@ -125,15 +124,16 @@ export function growNodes(cluster: ClusterState, settings: NodeSettings, clock: 
   return startNodes(cluster, count, settings.startupTime, clock)
 }
 
-// 노드 줄이기: 뜬 채 비어 있은 지 30초가 된 노드를 없앤다. 노드 최소까지(뜨는 중인 노드도 센다), 번호가 높은 것부터
-export function shrinkNodes(cluster: ClusterState, min: number, { steps, stepSeconds }: Clock): ClusterState {
+// 노드 줄이기: 뜬 채 비어 있은 지 "빈 노드를 지우기까지"(emptyWait)가 된 노드를 없앤다. 0 이어도 빈 걸음이 아니라 다음 걸음이다
+// 노드 최소까지(뜨는 중인 노드도 센다), 번호가 높은 것부터
+export function shrinkNodes(cluster: ClusterState, { min, emptyWait }: NodeSettings, { steps, stepSeconds }: Clock): ClusterState {
   const used = usedSeatsOf(cluster)
   const nodes = cluster.nodes.map((node) => {
     const empty = node.readyAt <= steps && !used.has(node.number)
     const emptySince = empty ? (node.emptySince ?? steps) : null
     return emptySince === node.emptySince ? node : { ...node, emptySince }
   })
-  const limit = stepsFor(EMPTY_NODE_SECONDS, stepSeconds)
+  const limit = Math.max(1, stepsFor(emptyWait, stepSeconds))
   const expired = nodes.filter(({ emptySince }) => emptySince !== null && steps - emptySince >= limit)
   const removed = new Set(expired.reverse().slice(0, Math.max(0, nodes.length - min)))
   const kept = nodes.filter((node) => !removed.has(node))
@@ -193,7 +193,7 @@ export function readCluster(
   const canGrow =
     podMax !== null &&
     (starting > 0 ||
-      (unplaced > 0 && nodes.some(({ up }) => !up)) ||
+      (unplaced > 0 && (nodes.some(({ up }) => !up) || nodes.length < max)) || // 노드를 부르기까지 기다리는 동안도
       (podCountOf(state) < podMax && (hasSeat || nodes.length < max)))
 
   const cluster: ClusterResult = { unplaced, podsPerNode, nodes, canGrow }

@@ -45,7 +45,7 @@ export type GraphData = {
   readonly previous?: readonly GraphPoint[]
 }
 
-// 못 따라간 동안의 길이(초, SPEC-008 띠의 머리). previous 는 앞 시험의 길이, 앞 시험이 없으면 null
+// 못 따라간 동안의 길이(초, SPEC-008 띠의 머리). previous 는 앞 시험의 길이, 앞 시험이 없거나 그 요소가 없었으면 null
 export type BehindTime = { readonly now: number; readonly previous: number | null }
 
 // 범례 한 항목: 그래프의 어느 선인가와 그 이름
