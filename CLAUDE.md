@@ -18,7 +18,8 @@
 
 - 마일스톤: v0.1 은 릴리스함(v0.1.0, 2026-12-22, 릴리스 이슈 #104). 미룬 수동 QA 가 있으면 그 이슈에 남긴다
 - 지금 마일스톤: v0.2 "자동 확장 보기"(`docs/ideas/autoscale-view.md`) — 부하 테스트 모양과 시간 그래프 → 클러스터 펼쳐 보기 → 확장 방식 설정. 단계마다 시안 → 스펙 → 이슈
-- 나중에 할 생각(2026-12-22, 스펙 전): 앱 안의 릴리스 노트 `docs/ideas/release-notes.md`, 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다
+- v0.2 에 같이 넣을 것(2026-12-22): 앱 안의 "새로운 기능" 보기(릴리스 노트) — `docs/ideas/release-notes.md`, 시안 `docs/sian/release-v1.html`(https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH, `picks/release-v1`, 고르는 중). 글은 개발 용어가 아니라 들어간 기능이 무엇인지로 쓴다
+- 나중에 할 생각(2026-12-22, 스펙 전): 빠르게 고치기(이어 놓기 단축키·여럿 고르기·끌어서 고르기) `docs/ideas/quick-edit.md`(언제 넣을지 미정), 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다
 - 진행 중인 스펙: SPEC-006 클러스터 펼쳐 보기 (`docs/specs/SPEC-006-cluster-view.md`, in-progress — 승인 2026-12-22, 상위 이슈 #134, 하위 #135~#143). v0.2 의 둘째 단계. 시안(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`)에서 넷 다 추천안으로 고름: 그래프 옆·노드당 파드 수 하나·빨강 그대로 배지만 "늘리는 중"·노드도 저절로
   - 순서: #135 부품(design.md·카탈로그) · #136 노드 설정(값·검사·저장 형식 판 3) → #137 파드·노드 계산 · #140 설정 패널의 노드 묶음 → #138 예시 넷째 · #139 "늘리는 중" 배지·올리면 뜨는 정보 · #141 클러스터 칸 붙이기 → #142 그래프 이름표·노드가 뜬 시각 → #143 마무리
   - #135: 클러스터 부품(모양만, 카탈로그) — 클러스터 칸 `src/cluster`(`<Cluster data={ClusterData} />`, 그릴 값은 `clusterData.ts`: 이름·도는 중 수·뜬 노드 수·걸린 까닭 `cappedBy`·노드 목록(`slots` 는 노드당 파드 수만큼, 놓인 파드가 앞)·자리 없는 수·무너짐·요약 문장. "파드 N · 노드 N"·"파드 최대"·"자리 없음 N" 글자는 칸이 붙인다), 그래프의 노드가 뜬 시각(`GraphData.nodeUps`, 글자가 null 이면 선만. `graphView.ts` 는 아직 빈 목록), 띠의 몸통(`GraphStrip` 에 그래프 뒤로 칸을 넣으면 오른쪽, `stacked` 면 아래. 오른쪽 폭 280px), 배지 "늘리는 중"(`StatusBadge` 는 글자를 받는다), 패널 묶음 제목 `FieldGroup`(`src/panel/fields.tsx`). 파드 칸 10px·한 줄에 넷(노드당 파드 수가 8 을 넘으면 여덟), 아주 많으면 칸 안 스크롤. 앱에 붙이는 것은 #139~#142
