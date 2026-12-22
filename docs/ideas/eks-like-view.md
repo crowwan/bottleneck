@@ -46,6 +46,8 @@ v0.2 는 그대로 끝낸다(SPEC-008 까지가 "늦게 따라오는 것을 본�
 
 `docs/sian/workloads-v1.html` — https://claude.ai/artifact/5oPAQyye2DSnXhgt79BVrq (고른 것은 그 페이지의 `picks/workloads-v1`)
 
+고른 것(2026-12-23): 셋 다 추천안 — 틀은 저절로 · 고른 워크로드만 진하게 · Service 는 연결 선의 이름표. 스펙 초안 `docs/specs/SPEC-010-shared-cluster.md`.
+
 고를 것 셋:
 
 - 틀을 만드는 법: 저절로, 클러스터는 하나(추천) / 놓기 줄의 "클러스터"로 틀을 놓는다
