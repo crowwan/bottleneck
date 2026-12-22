@@ -26,6 +26,8 @@
 - 진행 중인 스펙: SPEC-007 새로운 기능 보기 (`docs/specs/SPEC-007-whats-new.md`, in-progress, 상위 이슈 #162, 하위 #163~#167). 시안 `docs/sian/release-v1.html`(https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH)에서 셋 다 추천안: 위 줄의 버전 글자 · 새 버전 알림 한 줄 · 기능 이름 + 설명. 글은 개발 용어가 아니라 들어간 기능이 무엇인지로 쓴다
   - 순서: #163 부품(design.md·카탈로그) · #164 글 묶음과 버전 값 · #165 본 버전의 판단과 알림의 단추 → #166 버전 단추와 창 → #167 새 버전 알림과 마무리
   - #164: 글 묶음과 버전 값. 글은 `src/release/notes.ts` 의 `RELEASE_NOTES`(새 버전부터, 지금 v0.1 하나)에만 둔다. 앱 버전은 vite `define` 이 `package.json` 에서 넣고 읽는 곳은 `src/release/version.ts` 하나(`APP_VERSION`, 견주는 값 `releaseVersionOf` "0.1", 보이는 글자 `versionLabel` "v0.1"). 버전을 올리고 글을 쓰지 않으면 `notes.test.ts` 가 실패한다
+  - #163: 부품(모양만, 카탈로그). 버전 단추 `VersionButton`, 제목과 몸을 받는 창의 틀 `TitledDialog`(`<dialog>`, 앱에서는 `open` 을 주지 않고 ref 의 `showModal()` 로 연다. 머리와 몸이 창을 채워 `event.target` 이 dialog 자신이면 바깥을 누른 것. 몸도 포커스를 받는다. SPEC-009 의 단축키 목록도 쓴다), 글 묶음 `ReleaseNoteView`(`note`·`fresh`), `NoticeLine` 의 단추(`action`). 토큰 `--color-scrim`(28%)·`--dialog-w`·`--dialog-edge`. 앱에 붙이는 것은 #166(버전 단추·창)·#167(알림)
+  - #165: 본 버전의 판단과 알림의 단추(앱에 붙이기는 #167). `src/release/seen.ts` 의 `seenOnOpen`(본 버전·지금 버전·저장된 문서가 있는가 → notify·write)은 저장을 시작하기 전에 한 번 묻는다. 처음 온 사람·알 수 없는 값은 지금 버전을 적고, v0.1 을 쓰던 사람은 "0.1" 을 적고 알린다. `noticeStore.showWithAction` 은 닫기나 다음 알림까지 남고, 단추는 알림 사라짐 → action.run → onClosedByPerson 차례, 다른 알림에 밀리면 아무것도 부르지 않는다
 - 진행 중인 스펙: SPEC-008 확장 방식 설정 (`docs/specs/SPEC-008-scale-methods.md`, in-progress, 상위 이슈 #172, 하위 #173~#180). v0.2 의 셋째 단계. 시안 `docs/sian/scale-v1.html`(https://claude.ai/artifact/BBU8QpNMuxoNYqxsXfSZLu)에서 넷 다 추천안: 방식을 고르면 값이 채워진다 · 접는 묶음 · 앞 시험의 선 · 0개까지. 기본값 조사 `docs/ideas/autoscale-defaults.md`
   - 순서: #173 부품 · #174 값·방식 바꾸기 명령·저장 형식 판 4 → #175 파드 계산 → #176 노드 계산, #177 설정 패널, #178 앞 시험과 견주어 보기 → #179 "쉬는 중" 배지와 예시 "쉬다가 깨어나는 워커" → #180 마무리
 - 진행 중인 스펙: SPEC-009 빠르게 고치기 (`docs/specs/SPEC-009-quick-edit.md`, in-progress, 상위 이슈 #181, 하위 #182~#189). `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기. 시안 `docs/sian/quick-v1.html`(https://claude.ai/artifact/VmVeXG9mKipi4gwmcjpCLm)에서 셋 다 추천안: 숫자 1~7 로 이어 놓기 · 여럿은 옮기기·지우기 + 복제(⌘D) · ? 목록 창. 보는 키(멈춤 Space · 처음부터 R · 빠르기 ] [ · 전체 보기 F · 그래프 G)
@@ -243,9 +245,12 @@ src/
   release/        새로운 기능 보기(SPEC-007)
     notes.ts      버전마다의 글 묶음(ReleaseNote, RELEASE_NOTES). 글은 여기에만. React·브라우저 전역 금지(린트)
     version.ts    빌드 때 넣은 앱 버전, 앞 두 자리와 보이는 글자. React·브라우저 전역 금지(린트)
+    versionOrder.ts 버전 글자("0.2")의 앞뒤를 숫자로: compareVersions(알 수 없는 모양이면 NaN)·isVersion
+    seen.ts       본 버전(키 bottleneck.seenVersion) 읽고 쓰기(던지지 않음)와 알릴 것인가의 판단 seenOnOpen. React·브라우저 전역 금지(린트)
+    VersionButton 위 줄의 버전 단추(모양), TitledDialog 제목과 몸을 받는 창의 틀(SPEC-009 도 같이 씀), ReleaseNoteView 글 묶음 하나 그리기
   notice/         알림 한 줄
-    NoticeLine    모양(role="status" 영역은 늘 있고 글자만 바뀐다, 닫기는 영역 밖, 면은 포인터를 막지 않는다)
-    noticeStore.ts  알림 하나의 저장소(4초·남는 알림·바꿔 끼우기, 타이머는 넣어 받는다). React 를 모르는 작은 저장소
+    NoticeLine    모양(role="status" 영역은 늘 있고 글자만 바뀐다, 단추 하나(action)와 닫기는 영역 밖, 면은 포인터를 막지 않는다)
+    noticeStore.ts  알림 하나의 저장소(4초·남는 알림·단추 달린 알림 showWithAction·바꿔 끼우기, 타이머는 넣어 받는다). React 를 모르는 작은 저장소
     NoticeLayer   저장소의 알림을 캔버스 안에 그리는 층
   edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
     editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit(한 단계, 열린 묶음을 먼저 닫음)·editInBatch(끄는 동안)·endBatch·undo·redo·canUndo·canRedo, 50 단계
@@ -258,11 +263,11 @@ src/
   workspace/      문서와 저장 규칙(SPEC-004). React·브라우저를 모르는 순수 TypeScript (린트로 막음). 저장소·타이머는 넣어 받는다
     document.ts   문서 { name, architecture, modified }와 만드는 함수(예시·빈 캔버스·파일), 저장 형식 글자 읽기 + 검사(readSavedText), 지금 열린 손대지 않은 그 문서인가(isOpenUntouched), 이름 칸이 받는 이름(nameFromField)
     workspace.ts  작업 공간 { current, kept }와 전이: changeCurrent(같은 값이면 그대로)·openDocument·restoreKept(방금 것 칸에 넣었는가)
-    storage.ts    브라우저 저장소(KeyValueStorage) 읽고 쓰기: 키 bottleneck.current·bottleneck.kept, 값 { modified, file }. loadWorkspace(없거나 읽지 못하면 기준 예시, unreadable)·saveWorkspace(실패 값), 던지지 않음
+    storage.ts    브라우저 저장소(KeyValueStorage) 읽고 쓰기: 키 bottleneck.current·bottleneck.kept, 값 { modified, file }. loadWorkspace(없거나 읽지 못하면 기준 예시, unreadable)·saveWorkspace(실패 값), 던지지 않음. hasSavedDocument(지금 문서의 키에 값이 있는가, 읽을 수 있는지는 묻지 않음)·getItemSafely
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
     workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·restore(방금 것 되살리기, 없으면 null)·flush·saveNow, 실패가 시작될 때만 onSaveFailed
     fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
-  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)
+  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다
