@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 요소 알아보기 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 에 넣을 '요소 알아보기' 시안. 요소(사용자, 로드 밸런서, EKS, Lambda, 큐, 캐시, DB, 외부 API)와 쿠버네티스 말(Deployment, Pod, Node, Service, HPA, KEDA, Karpenter)이 어떤 역할이고 언제 쓰는지를 앱 안에서 읽게 한다. 어디서 볼지(설정 패널, 사전 창), 얼마나 깊게 쓸지, 어디까지 다룰지, 언제 넣을지를 고른다. 글 초안 포함.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 넷, 아래로 패널에서 보기 → 사전 창 → 글 초안. 앱 안은 앱의 토큰 그대로 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 묶음 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-direction:column;gap:6px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+
+/* 앱 흉내 */
+.app{position:relative;display:grid;grid-template-columns:1fr 268px;grid-template-rows:40px 1fr;min-width:820px;height:560px;background:#fff;font-size:13px;font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bar b{font-size:15px}
+.bar .ver{color:var(--muted)}
+.bar .name-btn{display:inline-flex;align-items:center;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:7px;font-weight:600}
+.bar .sum{margin-left:auto;color:var(--muted)}
+.cv{position:relative;overflow:hidden;background:var(--canvas);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:18px 18px}
+.blk{position:absolute;top:120px;width:92px;height:70px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.blk::after{content:attr(data-n);position:absolute;left:0;right:0;top:76px;text-align:center;font-size:12px;color:var(--muted)}
+.blk i{position:absolute;left:14px;right:14px;bottom:12px;height:5px;border-radius:3px;background:#E4E7EA}
+.blk i::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--u,40%);border-radius:3px;background:var(--ink)}
+.blk.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent)}
+.wire{position:absolute;top:155px;height:1.5px;background:var(--edge)}
+.side-btns{position:absolute;left:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
+.side-btns span{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px}
+.side-btns span.new{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+.panel{border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.panel .nm{height:34px;display:flex;align-items:center;padding:0 10px;border:1px solid var(--line);border-radius:8px;font-weight:700;font-size:15px}
+.panel .kind{color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row .lbl{color:var(--muted);display:flex;align-items:center;gap:4px}
+.row .val{min-width:74px;height:30px;display:flex;align-items:center;justify-content:flex-end;padding:0 10px;border:1px solid var(--line);border-radius:8px;font-weight:600}
+.q{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border:1px solid #9AA1AB;border-radius:50%;font-size:10px;color:var(--muted);font-style:normal}
+.sec{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.sec>b{display:flex;align-items:center;gap:4px}
+.sec>b::after{content:'▾';font-size:10px;color:var(--muted)}
+.learn dl{margin:0;display:flex;flex-direction:column;gap:8px}
+.learn dt{font-size:12px;font-weight:700;color:var(--muted)}
+.learn dd{margin:1px 0 0;font-size:13px;line-height:1.5}
+.learn .more{align-self:flex-start;font-size:12.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.tipq{position:absolute;right:276px;top:300px;width:240px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(28,30,33,.12);font-size:12.5px;line-height:1.5}
+.tipq b{display:block;margin-bottom:2px}
+
+/* 사전 창 */
+.shade{position:absolute;inset:40px 0 0 0;background:rgba(28,30,33,.28);display:flex;align-items:center;justify-content:center}
+.dict{width:min(720px,calc(100% - 40px));height:460px;border-radius:14px;background:#fff;box-shadow:0 16px 48px rgba(28,30,33,.22);display:grid;grid-template-columns:190px 1fr;grid-template-rows:44px 1fr;overflow:hidden}
+.dict header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.dict header span{font-weight:400;color:var(--muted);font-size:16px}
+.dict nav{border-right:1px solid var(--line);padding:8px;overflow:auto;display:flex;flex-direction:column;gap:1px}
+.dict nav h3{margin:8px 8px 3px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.dict nav button{height:28px;padding:0 8px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer;font-size:13px}
+.dict nav button:hover{background:var(--soft)}
+.dict nav button[aria-current=true]{background:var(--ink);color:#fff;font-weight:600}
+.dict article{padding:14px 18px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.dict article h3{margin:0;font-size:17px}
+.dict article h3 small{font-size:12.5px;font-weight:400;color:var(--muted);margin-left:6px}
+.dict article .one{color:var(--muted);font-size:13.5px}
+.dict dl{margin:0;display:flex;flex-direction:column;gap:10px}
+.dict dt{font-size:12px;font-weight:700;color:var(--muted)}
+.dict dd{margin:2px 0 0;font-size:13.5px;line-height:1.55}
+.dict .links{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px}
+.dict .links span{padding:2px 9px;border:1px solid var(--line);border-radius:999px}
+.dict .links .ext{text-decoration:underline;text-underline-offset:3px;border-style:dashed}
+
+/* 글 초안 표 */
+.drafts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;padding:0 16px 16px}
+.card{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0;font-size:15px}
+.card h3 small{font-size:12.5px;font-weight:400;color:var(--muted);margin-left:6px}
+.card dl{margin:0;display:flex;flex-direction:column;gap:8px}
+.card dt{font-size:12px;font-weight:700;color:var(--muted)}
+.card dd{margin:1px 0 0;font-size:13.5px;line-height:1.55}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;padding:0 16px 16px;margin:0;list-style:none;font-size:13.5px}
+.list li{display:flex;gap:8px;align-items:baseline}
+.list li b{flex:none;min-width:104px}
+.list li span{color:var(--muted)}
+.list li.k b::after{content:'k8s';margin-left:5px;font-size:10.5px;font-weight:400;padding:0 5px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>요소 알아보기 시안</h1>
+    <p class="lead">요소마다 무슨 역할이고 보통 언제 쓰는지를 앱 안에서 읽을 수 있게 합니다. 어디서 볼지와 얼마나 깊게 쓸지를 고르고, 맨 아래 글 초안의 깊이와 말투가 맞는지 봐 주세요.</p>
+    <ul class="chips" aria-label="바탕에 둔 것"><li>목표는 공부</li><li>개발자가 읽는 글 — 비유 없이, 용어는 그대로</li><li>실제와 이 앱이 다른 곳도 적는다</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 어디서 보나</legend>
+      <label class="opt"><input type="radio" name="where" value="both"><span>가. 패널에 짧게 + 사전 창에 전부<span class="rec">추천</span><small>고른 요소는 그 자리에서, 훑어볼 때는 창에서. 같은 글을 쓴다</small></span></label>
+      <label class="opt"><input type="radio" name="where" value="panel"><span>나. 설정 패널만<small>요소를 골라야 보인다. 놓기 전에는 못 읽는다</small></span></label>
+      <label class="opt"><input type="radio" name="where" value="dict"><span>다. 사전 창만<small>패널이 그대로다. 요소와 글 사이를 오가야 한다</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 얼마나 깊게</legend>
+      <label class="opt"><input type="radio" name="depth" value="full"><span>가. 역할 · 언제 쓰나 · 주의할 점 · 이 앱에서는<span class="rec">추천</span><small>실제와 다르게 단순하게 둔 것까지. 공식 문서 링크</small></span></label>
+      <label class="opt"><input type="radio" name="depth" value="three"><span>나. 역할 · 언제 쓰나 · 주의할 점<small>이 앱이 무엇을 뺐는지는 적지 않는다</small></span></label>
+      <label class="opt"><input type="radio" name="depth" value="one"><span>다. 역할 한 줄<small>금방 읽지만 공부할 거리는 적다</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 어디까지 다루나</legend>
+      <label class="opt"><input type="radio" name="scope" value="k8s"><span>가. 요소 + 쿠버네티스 말<span class="rec">추천</span><small>Deployment · Pod · Node · Service · HPA · KEDA · Karpenter 까지</small></span></label>
+      <label class="opt"><input type="radio" name="scope" value="kinds"><span>나. 요소만<small>놓기 줄의 일곱 종류와 제품</small></span></label>
+      <label class="opt"><input type="radio" name="scope" value="fields"><span>다. 설정 값 하나하나까지<small>"타임아웃", "노드당 파드 수" 옆의 ⓘ. 글이 60개쯤 는다</small></span></label>
+    </fieldset>
+    <fieldset><legend>4. 언제 넣나</legend>
+      <label class="opt"><input type="radio" name="when" value="v03"><span>가. v0.3 에 같이<span class="rec">추천</span><small>클러스터 작업(SPEC-010) 뒤에 따로 스펙으로. 쿠버네티스 말이 화면에 들어오는 때와 맞는다</small></span></label>
+      <label class="opt"><input type="radio" name="when" value="later"><span>나. v0.3 뒤에<small>요청량 · 가용 영역 · 비용까지 들어간 뒤 한 번에 쓴다</small></span></label>
+    </fieldset>
+    <label class="memo">더 하고 싶은 말 (없으면 비워 두세요)<textarea id="note" placeholder="예: 면접에서 물을 만한 것도 적어 줘 / 글이 너무 길다"></textarea></label>
+    <div id="status" role="status">저장 연결을 확인하는 중…</div>
+  </form>
+
+  <section class="look" id="look-panel">
+    <div class="look-head"><h2>설정 패널에서 — 고른 요소의 "알아보기"</h2><ul class="chips" id="c-panel"></ul></div>
+    <div class="scroll"><div class="app">
+      <div class="bar"><b>bottleneck</b><span class="ver">v0.3</span><span class="name-btn">큐로 나눈 비동기 작업</span><span class="sum">먼저 무너진 곳 <b>없음</b></span></div>
+      <div class="cv">
+        <span class="blk" data-n="사용자" style="left:28px"></span><span class="wire" style="left:120px;width:34px"></span>
+        <span class="blk" data-n="API 서버" style="left:154px"><i style="--u:35%"></i></span><span class="wire" style="left:246px;width:34px"></span>
+        <span class="blk on" data-n="큐" style="left:280px"><i style="--u:10%"></i></span><span class="wire" style="left:372px;width:34px"></span>
+        <span class="blk" data-n="작업 처리" style="left:406px"><i style="--u:55%"></i></span>
+        <div class="side-btns" id="side-btns"></div>
+        <div class="tipq" id="tipq" hidden><b>기다려도 되는 시간</b>큐에서 이보다 오래 기다리면 못 따라간 것으로 본다. SQS 의 설정이 아니라 이 앱이 "늦었다"를 가리려고 둔 기준이다. 실제로는 일의 성격(메일은 몇 분, 결제 알림은 몇 초)이 정한다.</div>
+      </div>
+      <aside class="panel" id="panel"></aside>
+    </div></div>
+    <div class="hint" id="h-panel"></div>
+  </section>
+
+  <section class="look" id="look-dict">
+    <div class="look-head"><h2>사전 창 — 놓기 전에도 훑어본다</h2><ul class="chips" id="c-dict"></ul></div>
+    <div class="scroll"><div class="app" style="grid-template-columns:1fr">
+      <div class="bar"><b>bottleneck</b><span class="ver">v0.3</span><span class="name-btn">큐로 나눈 비동기 작업</span><span class="sum">먼저 무너진 곳 <b>없음</b></span></div>
+      <div class="cv"></div>
+      <div class="shade"><div class="dict" role="dialog" aria-label="알아보기">
+        <header>알아보기<span aria-hidden="true">×</span></header>
+        <nav id="dnav" aria-label="항목"></nav>
+        <article id="dbody"></article>
+      </div></div>
+    </div></div>
+    <div class="hint">왼쪽 항목을 눌러 보세요. 여는 곳은 왼쪽 아래 "?"(단축키 보기) 옆의 단추와 패널의 "더 보기"입니다. 글 안의 다른 항목 이름을 누르면 그 항목으로 갑니다.</div>
+  </section>
+
+  <section class="look">
+    <div class="look-head"><h2>다룰 항목</h2><p class="lead" id="count"></p></div>
+    <ul class="list" id="items"></ul>
+  </section>
+
+  <section class="look">
+    <div class="look-head"><h2>글 초안 셋</h2><p class="lead">이 깊이와 말투로 나머지를 씁니다. 틀린 곳이나 더 알고 싶은 것이 있으면 위 칸에 적어 주세요.</p></div>
+    <div class="drafts" id="drafts"></div>
+  </section>
+</div>
+
+<script>
+// 글 초안. one 한 줄, role 역할, when 언제 쓰나, care 주의할 점, here 이 앱에서는
+const T={
+  sqs:{n:'큐',p:'SQS',g:'요소',one:'보내는 쪽과 처리하는 쪽 사이에 메시지를 쌓아 두는 버퍼.',
+    role:'보내는 쪽은 메시지를 넣고 바로 돌아가고, 처리하는 쪽(워커)이 자기 속도로 꺼내 간다. 두 쪽의 속도와 장애가 서로에게 바로 번지지 않는다.',
+    when:'처리가 오래 걸려 응답을 기다리게 할 수 없는 일(영상 변환, 메일 발송, AI 호출). 순간 트래픽이 처리 한도를 넘는 일. 뒤쪽이 잠깐 죽어도 요청을 잃으면 안 되는 일.',
+    care:'넣는 속도가 꺼내는 속도보다 계속 빠르면 대기 시간이 끝없이 는다. 큐는 넘친 것을 미룰 뿐 처리 한도를 늘리지 않는다. 표준 큐는 at-least-once 라 같은 메시지가 두 번 올 수 있어 처리가 멱등이어야 하고, 순서는 FIFO 큐에서만 지켜진다.',
+    here:'쌓인 건수와 대기 시간만 본다. 중복 전달, visibility timeout, DLQ 는 없다.',
+    rel:['작업 처리(워커)','KEDA'],doc:'SQS 개발자 안내서'},
+  dep:{n:'Deployment',p:'EKS 컴퓨트',g:'쿠버네티스',one:'같은 파드를 몇 개 띄워 둘지 선언하는 오브젝트.',
+    role:'replicas 를 적어 두면 컨트롤러가 실제 파드 수를 그 수에 맞춘다. 파드가 죽으면 새로 만들고, 수를 바꾸면 만들거나 없앤다.',
+    when:'상태를 파드 안에 두지 않는 서버 — API 서버, 큐에서 꺼내 일하는 워커. 파드마다 고유한 이름과 디스크가 필요하면 StatefulSet, 노드마다 하나씩이면 DaemonSet 이다.',
+    care:'파드는 요청한 CPU · 메모리만큼의 자리가 노드에 있어야 뜬다. 자리가 없으면 Pending 으로 기다리고, 노드가 늘어야 풀린다. 떠도 준비(readiness)가 끝나기 전에는 트래픽을 받지 않는다.',
+    here:'노드당 파드 수를 값 하나로 둔다(실제는 requests 와 인스턴스 크기로 정해진다). 롤링 업데이트와 파드의 죽음은 없다.',
+    rel:['Pod','Node','Service','HPA'],doc:'Kubernetes — Deployments'},
+  hpa:{n:'HPA',p:'파드 확장 · 사용률 기준',g:'쿠버네티스',one:'지표를 보고 Deployment 의 replicas 를 바꾸는 컨트롤러.',
+    role:'주기(기본 15초)마다 지표를 읽어 원하는 수 = ceil(지금 수 × 지금 값 ÷ 목표 값)을 구하고 replicas 를 고친다. 목표의 ±10% 안이면 그대로 둔다.',
+    when:'부하가 CPU 사용률이나 요청 수에 비례하는 서버. 트래픽이 시간에 따라 오르내리고, 파드가 수십 초 안에 뜨는 서비스.',
+    care:'늘린 파드는 뜨는 시간이 지나야 일한다. 그 사이는 못 따라간다. 줄일 때는 기본 5분 동안의 가장 큰 값을 따라 천천히 줄어든다(흔들림 방지). 파드가 0개면 지표가 없어 0에서는 깨우지 못한다 — 그 일은 KEDA 가 한다.',
+    here:'지표는 사용률 하나다. 확인은 앞 걸음의 값만 보고, 주기 동안의 평균을 내지 않는다.',
+    rel:['Deployment','KEDA','Karpenter'],doc:'Kubernetes — Horizontal Pod Autoscaling'},
+};
+// 항목 목록. k 는 쿠버네티스 말, f 는 설정 값(다. 에서만)
+const ITEMS=[
+  ['사용자','트래픽이 들어오는 곳'],['로드 밸런서 · ALB','요청을 뒤의 서버들에 나눈다'],['컴퓨트 · EKS','컨테이너를 클러스터에서 돌린다'],['컴퓨트 · Lambda','요청마다 함수를 실행한다'],
+  ['큐 · SQS','메시지를 쌓아 두는 버퍼'],['캐시 · ElastiCache','자주 읽는 값을 메모리에'],['DB · RDS','관계형 데이터베이스'],['외부 API','밖의 서비스 호출과 그 한도'],
+  ['호출 연결','응답을 기다리는 요청','c'],['꺼내기 연결','큐에서 가져가는 길','c'],
+  ['Deployment','파드를 몇 개 둘지 선언','k'],['Pod','컨테이너가 도는 단위','k'],['Node','파드가 놓이는 서버(EC2)','k'],['Service','파드들 앞의 고정 주소','k'],
+  ['HPA','지표로 replicas 를 바꾼다','k'],['KEDA','큐 길이로, 0개까지','k'],['Cluster Autoscaler','노드 그룹의 수를 늘린다','k'],['Karpenter','Pending 을 보고 노드를 바로','k'],['Pending','자리가 없어 기다리는 파드','k'],
+  ['타임아웃','기다리다 포기하는 시간','f'],['재시도','실패한 요청을 다시','f'],['하나당 동시 처리 수','파드 하나가 한꺼번에 받는 수','f'],['노드당 파드 수','노드 하나의 자리','f'],['…','설정 값 60개쯤','f'],
+];
+const KEYS=['where','depth','scope','when'], REC={where:'both',depth:'full',scope:'k8s',when:'v03'};
+const picks={...REC,note:''};
+const CHIPS={
+  panel:{both:['고른 요소의 제품에 맞는 글','접어 둘 수 있다','"더 보기"로 사전 창의 그 항목'],panel:['고른 요소의 제품에 맞는 글','접어 둘 수 있다',['놓기 전에는 읽을 곳이 없다',1],['쿠버네티스 말은 둘 곳이 마땅치 않다',1]],dict:[]},
+  dict:{both:['놓기 전에도 읽는다','항목끼리 이어진다','패널과 같은 글'],dict:['놓기 전에도 읽는다','항목끼리 이어진다',['고른 요소의 글을 보려면 창을 열어 찾아야 한다',1]],panel:[]},
+};
+const SECT=[['role','역할'],['when','언제 쓰나'],['care','주의할 점'],['here','이 앱에서는']];
+let cur='sqs';
+const $=id=>document.getElementById(id);
+const sects=()=>picks.depth==='full'?SECT:picks.depth==='three'?SECT.slice(0,3):[];
+const dl=t=>sects().length?`<dl>${sects().map(([k,l])=>`<div><dt>${l}</dt><dd>${t[k]}</dd></div>`).join('')}</dl>`:'';
+function draw(){
+  const w=picks.where, f=picks.scope==='fields', t=T.sqs;
+  $('look-panel').hidden=w==='dict'; $('look-dict').hidden=w==='panel';
+  $('c-panel').innerHTML=CHIPS.panel[w].map(c=>Array.isArray(c)?`<li class="minus">${c[0]}</li>`:`<li>${c}</li>`).join('');
+  $('c-dict').innerHTML=CHIPS.dict[w].map(c=>Array.isArray(c)?`<li class="minus">${c[0]}</li>`:`<li>${c}</li>`).join('');
+  const q=f?' <i class="q" aria-hidden="true">i</i>':'';
+  // 패널: 짧게 = 역할과 언제 쓰나 둘만(가·나), 한 줄(다)
+  const short=picks.depth==='one'?`<p>${t.one}</p>`:`<dl><div><dt>역할</dt><dd>${t.role}</dd></div><div><dt>언제 쓰나</dt><dd>${t.when}</dd></div></dl>`;
+  const body=w==='panel'?(picks.depth==='one'?`<p>${t.one}</p>`:dl(t)):short;
+  $('panel').innerHTML=`<div class="nm">큐</div><div class="kind">큐 · SQS</div>
+    <div class="row"><span class="lbl">기다려도 되는 시간${q}</span><span class="val">60 초</span></div>
+    <div class="sec learn"><b>알아보기</b>${body}${w==='both'?'<span class="more">더 보기 — 주의할 점 · 이 앱에서는</span>':''}</div>
+    <div class="sec"><span class="row"><span class="lbl">쌓임</span><span class="val">0</span></span></div>`;
+  $('tipq').hidden=!f;
+  $('side-btns').innerHTML=w==='panel'?'<span>?</span>':'<span class="new" title="알아보기">i</span><span>?</span>';
+  $('h-panel').textContent=(w==='both'?'패널에는 역할과 언제 쓰나만 두고, 나머지는 "더 보기"로 사전 창에서 읽습니다. ':'패널 안에 글 전체가 들어갑니다. 길어서 설정 값이 아래로 밀립니다. ')+(f?'설정 값 옆의 ⓘ 에 올리면 그 값의 설명이 뜹니다.':'')+' 묶음은 접을 수 있고, 접은 것은 기억합니다.';
+  const shown=ITEMS.filter(i=>!i[2]||i[2]==='c'||(i[2]==='k'&&picks.scope!=='kinds')||(i[2]==='f'&&f));
+  $('items').innerHTML=shown.map(([n,d,k])=>`<li class="${k==='k'?'k':''}"><b>${n}</b><span>${d}</span></li>`).join('');
+  $('count').textContent=picks.scope==='kinds'?'요소 여덟과 연결 둘 — 글 10개.':picks.scope==='k8s'?'요소 여덟, 연결 둘, 쿠버네티스 말 아홉 — 글 19개. v0.3 에서 요청량 · 가용 영역이 들어오면 그 말도 더합니다.':'글 19개에 설정 값마다의 짧은 설명 60개쯤. 값이 늘 때마다 글도 써야 합니다.';
+  // 사전 창
+  const groups=[['요소',['사용자','로드 밸런서','컴퓨트','큐','캐시','DB','외부 API']]];
+  if(picks.scope!=='kinds') groups.push(['쿠버네티스',['Deployment','Pod','Node','Service','HPA','KEDA','Karpenter']]);
+  if(f) groups.push(['설정 값',['타임아웃','재시도','노드당 파드 수']]);
+  const key={'큐':'sqs','Deployment':'dep','HPA':'hpa'};
+  if(picks.scope==='kinds'&&cur!=='sqs') cur='sqs';
+  $('dnav').innerHTML=groups.map(([g,ns])=>`<h3>${g}</h3>`+ns.map(n=>`<button type="button" data-k="${key[n]||''}" aria-current="${key[n]===cur}" ${key[n]?'':'disabled style="color:#9AA1AB;cursor:default"'}>${n}</button>`).join('')).join('');
+  const c=T[cur];
+  $('dbody').innerHTML=`<h3>${c.n}<small>${c.p}</small></h3><p class="one">${c.one}</p>${dl(c)}
+    <div class="links">${c.rel.map(r=>`<span>${r}</span>`).join('')}${picks.depth==='full'?`<span class="ext">${c.doc} ↗</span>`:''}</div>`;
+  $('drafts').innerHTML=Object.values(T).map(c=>`<div class="card"><h3>${c.n}<small>${c.p}</small></h3>${picks.depth==='one'?`<p>${c.one}</p>`:dl(c)}</div>`).join('');
+}
+$('dnav').addEventListener('click',e=>{const k=e.target.dataset?.k; if(k){cur=k; draw()}});
+
+const form=$('pick'), note=$('note'), status=$('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+const lock=on=>form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on);
+function show(){for(const k of KEYS){const el=form.querySelector(`input[name=${k}][value="${picks[k]}"]`); if(el) el.checked=true} note.value=picks.note||''; draw()}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; draw(); save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+show();
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/learn-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const k of [...KEYS,'note']) if(typeof d[k]==='string'){picks[k]=d[k]; saved=true}}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 보이는 것은 추천입니다: 패널 + 사전 창 · 넷 다 · 쿠버네티스 말까지 · v0.3.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
