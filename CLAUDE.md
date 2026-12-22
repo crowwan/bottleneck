@@ -21,10 +21,11 @@
 - v0.2 에 같이 넣을 것(2026-12-22)
   - 앱 안의 "새로운 기능" 보기(릴리스 노트): SPEC-007 — 아래 "진행 중인 스펙"
   - 빠르게 고치기(이어 놓기 단축키 · 여럿 고르기 · 끌어서 고르기): SPEC-009 — 아래 "진행 중인 스펙"
-- 큰 목표(2026-12-22): **AWS 의 쿠버네티스 환경(EKS)을 거의 같게 UI 로 본다** — `docs/ideas/eks-like-view.md`(지금과 실제의 차이 표, 갈 길 다섯: 클러스터 하나에 워크로드 여럿 → 요청량·인스턴스 종류·가용 영역 → 파드 상태·이벤트 → 사건 → 매니페스트). v0.2 는 그대로 끝내고 v0.3 으로 잡는 생각(정하지 않음). 새 화면의 말은 실제 이름을 곁에 둔다
+- 큰 목표(2026-12-22): **AWS 의 쿠버네티스 환경(EKS)을 거의 같게 UI 로 본다** — `docs/ideas/eks-like-view.md`, 방향을 고르는 페이지 `docs/sian/eks-v1.html`(https://claude.ai/artifact/GpUTL8B4KWKu4mzBu8joUd, `picks/eks-v1`: 무엇을 같게 · 클러스터를 그리는 법 · 먼저 할 것 · 화면의 말)(지금과 실제의 차이 표, 갈 길 다섯: 클러스터 하나에 워크로드 여럿 → 요청량·인스턴스 종류·가용 영역 → 파드 상태·이벤트 → 사건 → 매니페스트). v0.2 는 그대로 끝내고 v0.3 으로 잡는 생각(정하지 않음). 새 화면의 말은 실제 이름을 곁에 둔다
 - 나중에 할 생각(2026-12-22, 스펙 전): 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다. 비용 보기 `docs/ideas/cost.md`(AWS 공개 요금으로 시간당·한 달 값을 어림, 조사 `docs/ideas/aws-prices.md`, 시안 `docs/sian/cost-v1.html` https://claude.ai/artifact/Y2CCZyVSm5UzoU7efyGDzw 의 `picks/cost-v1` 에서 고르는 중: 보이는 곳 · 무엇을 세나 · 인스턴스를 정하는 법 · 언제)
 - 진행 중인 스펙: SPEC-007 새로운 기능 보기 (`docs/specs/SPEC-007-whats-new.md`, in-progress, 상위 이슈 #162, 하위 #163~#167). 시안 `docs/sian/release-v1.html`(https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH)에서 셋 다 추천안: 위 줄의 버전 글자 · 새 버전 알림 한 줄 · 기능 이름 + 설명. 글은 개발 용어가 아니라 들어간 기능이 무엇인지로 쓴다
   - 순서: #163 부품(design.md·카탈로그) · #164 글 묶음과 버전 값 · #165 본 버전의 판단과 알림의 단추 → #166 버전 단추와 창 → #167 새 버전 알림과 마무리
+  - #164: 글 묶음과 버전 값. 글은 `src/release/notes.ts` 의 `RELEASE_NOTES`(새 버전부터, 지금 v0.1 하나)에만 둔다. 앱 버전은 vite `define` 이 `package.json` 에서 넣고 읽는 곳은 `src/release/version.ts` 하나(`APP_VERSION`, 견주는 값 `releaseVersionOf` "0.1", 보이는 글자 `versionLabel` "v0.1"). 버전을 올리고 글을 쓰지 않으면 `notes.test.ts` 가 실패한다
 - 진행 중인 스펙: SPEC-008 확장 방식 설정 (`docs/specs/SPEC-008-scale-methods.md`, in-progress, 상위 이슈 #172, 하위 #173~#180). v0.2 의 셋째 단계. 시안 `docs/sian/scale-v1.html`(https://claude.ai/artifact/BBU8QpNMuxoNYqxsXfSZLu)에서 넷 다 추천안: 방식을 고르면 값이 채워진다 · 접는 묶음 · 앞 시험의 선 · 0개까지. 기본값 조사 `docs/ideas/autoscale-defaults.md`
   - 순서: #173 부품 · #174 값·방식 바꾸기 명령·저장 형식 판 4 → #175 파드 계산 → #176 노드 계산, #177 설정 패널, #178 앞 시험과 견주어 보기 → #179 "쉬는 중" 배지와 예시 "쉬다가 깨어나는 워커" → #180 마무리
 - 진행 중인 스펙: SPEC-009 빠르게 고치기 (`docs/specs/SPEC-009-quick-edit.md`, in-progress, 상위 이슈 #181, 하위 #182~#189). `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기. 시안 `docs/sian/quick-v1.html`(https://claude.ai/artifact/VmVeXG9mKipi4gwmcjpCLm)에서 셋 다 추천안: 숫자 1~7 로 이어 놓기 · 여럿은 옮기기·지우기 + 복제(⌘D) · ? 목록 창. 보는 키(멈춤 Space · 처음부터 R · 빠르기 ] [ · 전체 보기 F · 그래프 G)
@@ -106,7 +107,7 @@
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
-  - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts`·`src/graph/graphView*.ts`·`src/cluster/clusterView*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+  - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts`·`src/graph/graphView*.ts`·`src/cluster/clusterView*.ts`·`src/release/notes*.ts`·`src/release/version*.ts`·`src/release/seen*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
   - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, 클러스터 칸은 `e2e/cluster.spec.ts`, 부하 테스트를 끝까지 두 번 돌려 견주는 흐름은 `e2e/load-flow.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`), 조작 줄의 모양·길이(배치·키보드·새로 고침)는 `e2e/load-test.spec.ts`, 그래프 띠의 배치(폭·접힘·지금 선·축 밀림·폭 390·포인터 선과 고른 요소의 이름표·터치, 예시 넷이 처음 화면에 드는지)는 `e2e/graph.spec.ts`, 부하 테스트를 한 번에 지나가는 흐름은 `e2e/load-flow.spec.ts`, 클러스터 칸의 배치(오른쪽·아래·폭 390)는 `e2e/cluster.spec.ts`, 포커스 링을 그림으로 보는 도우미는 `e2e/focusRing.ts`. 끝난 뒤의 단추·알림·다른 것 열기는 `src/AppLoad.test.tsx`, 고른 요소에 따른 그래프의 선·범례와 포인터 값은 `src/AppGraph.test.tsx`, 어느 컴퓨트의 클러스터 칸이 붙는지는 `src/AppCluster.test.tsx`
@@ -239,6 +240,9 @@ src/
     DocMenu       이름 메뉴(이름 칸·저장 상태 한 줄·받은 줄)와 줄 부품 MenuGroup·ExampleRow·KeptRow·FileRow
     ArchitectureThumb  예시 작은 그림(장식). thumbnail.ts: 요소 자리를 같은 배율로 줄인 네모·선, 순수 함수
     useWorkspace.ts  화면의 문서 쪽: 작업 공간 저장소를 처음 한 번 만드는 훅(처음 문서 또는 저장소 읽기, 읽지 못한 값의 알림·덮어쓰기, 탭 가림·pagehide 에 바로 저장, 저장 실패 알림). 브라우저 저장소(browserStorage, 꺼내기가 던지면 null)·페이지 닫힘(PageHide)
+  release/        새로운 기능 보기(SPEC-007)
+    notes.ts      버전마다의 글 묶음(ReleaseNote, RELEASE_NOTES). 글은 여기에만. React·브라우저 전역 금지(린트)
+    version.ts    빌드 때 넣은 앱 버전, 앞 두 자리와 보이는 글자. React·브라우저 전역 금지(린트)
   notice/         알림 한 줄
     NoticeLine    모양(role="status" 영역은 늘 있고 글자만 바뀐다, 닫기는 영역 밖, 면은 포인터를 막지 않는다)
     noticeStore.ts  알림 하나의 저장소(4초·남는 알림·바꿔 끼우기, 타이머는 넣어 받는다). React 를 모르는 작은 저장소
