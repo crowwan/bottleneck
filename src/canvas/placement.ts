@@ -16,6 +16,8 @@ export type CanvasPlacement = {
   dragEnd(): void
   // 고른 것을 지운 뒤 포커스를 캔버스로(사라진 단추·블록에 남지 않게, SPEC-003 "지우기")
   focus(): void
+  // 새 요소의 블록에 포커스를 넘긴다. 아직 그려지지 않았으면 그려진 뒤에 받는다(숫자 키로 놓기, SPEC-009)
+  focusElement(id: string): void
   // 캔버스 단추 "전체 보기"와 같다(F 키, SPEC-009)
   fitView(): void
 }

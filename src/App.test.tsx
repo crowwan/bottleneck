@@ -799,15 +799,11 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
     renderApp()
     const palette = screen.getByRole('group', { name: '요소 놓기' })
 
-    expect(within(palette).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      '발생원',
-      '로드 밸런서',
-      '컴퓨트',
-      '큐',
-      '캐시',
-      'DB',
-      '외부 API',
-    ])
+    // 단추의 글자에는 장식인 숫자(SPEC-009)도 있어 이름으로 본다
+    const names = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']
+    const buttons = within(palette).getAllByRole('button')
+    expect(buttons).toHaveLength(names.length)
+    buttons.forEach((button, index) => expect(button).toHaveAccessibleName(names[index]))
     expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
     // 놓기 줄 · 캔버스 · 설정 패널 순서로 놓인다
     const canvas = screen.getByRole('region', { name: '캔버스' })

@@ -100,7 +100,8 @@ const commandKey = (mac: boolean): string => (mac ? '⌘' : 'Ctrl')
 const DIGITS = `1~${KINDS.length}`
 
 const EDIT: readonly Shortcut[] = [
-  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit) },
+  // 끄는 중에 놓으면 끌던 것이 두 단계로 갈리고 고른 것이 바뀌어 손동작 중에는 받지 않는다(되돌리기와 같다)
+  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false }) },
   { label: '가운데에 놓기(고른 것이 없을 때)', keys: () => [[DIGITS]] },
   { label: '네모로 고르기', keys: () => [['Shift', '끌기']] },
   { label: '더하고 빼기', keys: () => [['Shift', '누르기']] },
