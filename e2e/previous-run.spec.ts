@@ -59,7 +59,9 @@ test.describe('SPEC-008 확장 방식 설정 — 앞 시험과 견주어 보기'
     const limit = await lineOf(page, 'limit').getAttribute('d')
 
     // 확인 주기를 줄여 두 시험의 길이가 다르게 한다
-    const interval = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '확인 주기' })
+    const panel = page.getByRole('complementary', { name: '설정' })
+    await panel.getByRole('button', { name: '파드 확장' }).click()
+    const interval = panel.getByRole('textbox', { name: '확인 주기' })
     await interval.fill('5')
     await interval.press('Enter')
     await page.getByRole('button', { name: '처음부터' }).click()
