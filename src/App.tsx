@@ -16,6 +16,8 @@ import { connectableKinds, newElementName, type EditCommand } from './edit/comma
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
+import { firstClusterOf, pickedClusterOf } from './cluster/clusterView'
+import { LiveCluster } from './cluster/LiveCluster'
 import { GraphStrip } from './graph/GraphStrip'
 import { legendOf, pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
@@ -59,7 +61,7 @@ type AppProps = {
   pageHide?: PageHide
 }
 
-// 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
+// 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005, 클러스터 칸은 SPEC-006) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
 // 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약·그래프 띠·조작 줄은 두지 않는다.
 // 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다.
 // 이름 메뉴(SPEC-004)로 다른 것을 열면 연 문서를 바꾸고 LiveView 를 연 횟수(key)로 다시 세운다 — 계산 0·고른 것 풂·
@@ -194,7 +196,7 @@ type LiveViewProps = {
   frames?: FrameSource
   visibility?: Visibility
   wide: boolean
-  roomy: boolean // 그래프가 이름표를 선 옆에 두고도 남을 만큼 긴 화면인가(wideScreen.ts)
+  roomy: boolean // 그래프가 이름표를 선 옆에 두고도 남을 만큼 긴 화면인가(wideScreen.ts). 아니면 클러스터 칸이 그래프 아래에 온다
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
   // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
@@ -241,6 +243,8 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
   // 그래프에 선을 더 그릴 고른 요소와, 범례가 가르는 처리 한도의 있고 없음(놓고 아직 돌지 않은 요소는 있는 것으로 본다)
   const picked = pickedElementOf(architecture, selection?.type === 'element' ? selection.id : null)
   const hasLimit = useSimValue(loop, (result) => picked !== null && result.elements.get(picked.id)?.capacity !== null)
+  // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
+  const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
   // 놓기 줄에서 놓기: 그 자리에 놓기 명령, 새 요소를 고른다
   const canvas = useRef<CanvasPlacement>(null)
@@ -319,8 +323,10 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
           <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
             <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
           </Canvas>
-          <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={legendOf(picked, hasLimit)}>
-            <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} narrow={!roomy} />
+          <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={legendOf(picked, hasLimit)} stacked={!roomy}>
+            {/* 칸이 옆에 오면 그래프가 짧아진다(화면 폭 1024 에서 412px) */}
+            <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} narrow={!roomy || clustered !== null} />
+            {clustered && <LiveCluster loop={loop} element={clustered} />}
           </GraphStrip>
         </div>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}

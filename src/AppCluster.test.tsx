@@ -1,0 +1,235 @@
+// SPEC-006 클러스터 칸(#141): 앱에서 고른 것·화면 폭에 따라 그래프 띠에 칸이 생기고 사라지는 것과, 도는 계산을 따라 바뀌는 것.
+// 그릴 값의 규칙은 src/cluster/clusterView.test.ts, 실제 자리와 넘침은 e2e/cluster.spec.ts 가 본다
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { App } from './App'
+import type { ComputeSettings, SimElement } from './sim/architecture'
+import { exampleById, type ExampleId } from './sim/examples'
+import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { memoryStorage } from './test/storage'
+import { documentFromExample } from './workspace/document'
+
+type Options = { id?: ExampleId; wide?: boolean; compute?: (settings: ComputeSettings) => ComputeSettings }
+
+// compute 는 예시의 컴퓨트 설정을 바꾼다
+function renderApp({ id = 'autoscaleApi', wide = true, compute = (settings) => settings }: Options = {}): ManualFrames {
+  const document = documentFromExample(exampleById(id))
+  const elements = document.architecture.elements.map(
+    (element): SimElement => (element.kind === 'compute' ? { ...element, settings: compute(element.settings) } : element),
+  )
+  const frames = manualFrames()
+  render(
+    <App
+      initialDocument={{ ...document, architecture: { ...document.architecture, elements } }}
+      frames={frames}
+      visibility={manualVisibility()}
+      screenWidth={manualScreenWidth(wide)}
+      storage={memoryStorage()}
+      saveTimer={manualTimer()}
+      pageHide={manualPageHide()}
+    />,
+  )
+  act(() => frames.advance(0))
+  fireEvent.click(screen.getByRole('radio', { name: '16배' }))
+  return frames
+}
+
+function withPodMax(max: number) {
+  return (settings: ComputeSettings): ComputeSettings => ({ ...settings, autoscale: settings.autoscale && { ...settings.autoscale, max } })
+}
+
+function withNodeMax(max: number) {
+  return (settings: ComputeSettings): ComputeSettings => ({ ...settings, nodes: settings.nodes && { ...settings.nodes, max } })
+}
+
+// 16배로 계산의 시각 seconds 초(0.6 의 배수로 올림)가 지나게 한다. 한 프레임 37.5ms = 12걸음(상한)
+function runFor(frames: ManualFrames, seconds: number): void {
+  act(() => {
+    frames.advance(0)
+    for (let frame = 0; frame < Math.ceil(seconds / 0.6); frame += 1) frames.advance(37.5)
+  })
+}
+
+// 조건이 될 때까지 0.6초씩. 예시의 값이 바뀌어도 정확한 시각에 기대지 않는다. 5분 시험 안에 되지 않으면 실패
+function runUntil(frames: ManualFrames, condition: () => boolean): void {
+  act(() => frames.advance(0))
+  for (let frame = 0; frame < 500; frame += 1) {
+    if (condition()) return
+    act(() => frames.advance(37.5))
+  }
+  throw new Error('5분 안에 그 모습이 되지 않았다')
+}
+
+function pick(name: string): void {
+  fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: new RegExp(`^${name},`) }))
+}
+
+function strip(): HTMLElement {
+  return screen.getByRole('region', { name: '그래프' })
+}
+
+function findCluster(): HTMLElement | null {
+  return within(strip()).queryByRole('img', { name: / 클러스터\. / })
+}
+
+function cluster(): HTMLElement {
+  return within(strip()).getByRole('img', { name: / 클러스터\. / })
+}
+
+function summary(): string {
+  return cluster().getAttribute('aria-label') ?? ''
+}
+
+// 상자와 칸에는 역할이 없어(그림 하나) data 속성으로 찾는다
+function boxes(): Array<{ box?: string; pods: Array<string | undefined> }> {
+  return [...cluster().querySelectorAll<HTMLElement>('[data-box]')].map((box) => ({
+    box: box.dataset.box,
+    pods: [...box.querySelectorAll<HTMLElement>('[data-pod]')].map((pod) => pod.dataset.pod),
+  }))
+}
+
+describe('SPEC-006 클러스터 칸 — 앱', () => {
+  it('AC-17 EKS 컴퓨트를 고르면 그래프 뒤에 칸이 생기고, 다른 것을 고르거나 풀면 사라진다', () => {
+    renderApp()
+    expect(findCluster()).toBeNull()
+
+    pick('API 서버')
+    const graph = within(strip()).getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+    expect(graph.compareDocumentPosition(cluster())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    for (const other of ['DB', 'ALB', '사용자']) {
+      pick(other)
+      expect(findCluster()).toBeNull()
+      pick('API 서버')
+      expect(cluster()).toBeInTheDocument()
+    }
+    fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('img', { name: /^호출: API 서버에서 DB까지/ }))
+    expect(findCluster()).toBeNull()
+    pick('API 서버')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(findCluster()).toBeNull()
+  })
+
+  it('AC-17 Lambda 를 고르면 없고, 자동 확장을 끈 EKS 를 고르면 있다', () => {
+    renderApp({ id: 'asyncQueue' })
+    pick('작업 처리')
+    expect(screen.getByRole('textbox', { name: '이름' })).toHaveValue('작업 처리')
+    expect(findCluster()).toBeNull()
+
+    pick('API 서버')
+    expect(summary()).toBe('API 서버 클러스터. 노드 4. 파드 도는 중 16')
+  })
+
+  it('AC-18 AC-19 AC-21 도는 동안 자리 없음이 쌓이고 노드가 떠 파드가 놓이는 것이 칸에 그대로 보인다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 6)
+    expect(boxes()).toEqual([{ box: 'ready', pods: ['running', 'running', 'running', 'empty'] }])
+    expect(cluster().querySelector('[data-down="true"]')).toBeNull()
+
+    runUntil(frames, () => boxes().some(({ box }) => box === 'waiting'))
+    expect(boxes().map(({ box }) => box)).toEqual(['ready', 'starting', 'waiting'])
+    expect(boxes()[1].pods).toEqual(['empty', 'empty', 'empty', 'empty'])
+    expect(boxes()[2].pods).toEqual(['waiting'])
+    expect(within(cluster()).getByText('자리 없음 1')).toBeInTheDocument()
+    expect(cluster().querySelector('[data-down="true"]')).not.toBeNull()
+
+    runUntil(frames, () => boxes()[1].box === 'ready')
+    expect(within(cluster()).getByText('노드 2')).toBeInTheDocument()
+    expect(boxes()[1].pods[0]).toBe('starting')
+  })
+
+  it('AC-20 파드 최대에 걸리면 "파드 최대", 노드 최대에 걸리면 "노드 최대"가 붙는다', () => {
+    const frames = renderApp({ compute: withPodMax(3) })
+    pick('API 서버')
+    runFor(frames, 6)
+    expect(within(cluster()).getByText('파드 3 · 노드 1')).toBeInTheDocument()
+    expect(within(cluster()).queryByText('파드 최대')).toBeNull()
+    runUntil(frames, () => within(cluster()).queryByText('파드 최대') !== null)
+    expect(summary()).toMatch(/\. 파드 최대$/)
+  })
+
+  it('AC-20 노드 최대에 걸리면 자리 없음이 쌓인 채 "노드 최대"가 붙는다', () => {
+    const frames = renderApp({ compute: withNodeMax(1) })
+    pick('API 서버')
+    runUntil(frames, () => within(cluster()).queryByText('노드 최대') !== null)
+    expect(boxes().map(({ box }) => box)).toEqual(['ready', 'waiting'])
+  })
+
+  it('AC-19 자리 없는 파드가 아주 많아도(개수 100만) 칸을 다 그리지 않고 정확한 수가 보인다', () => {
+    renderApp({ id: 'apiDb', compute: (settings) => ({ ...settings, count: 1_000_000 }) })
+    pick('API 서버')
+    expect(within(cluster()).getByText('자리 없음 999,960')).toBeInTheDocument()
+    expect(cluster().querySelectorAll('[data-pod]').length).toBeLessThan(100)
+  })
+
+  it('AC-22 띠를 접으면 안 보이고 펼치면 다시 보인다', () => {
+    renderApp()
+    pick('API 서버')
+    fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
+    expect(findCluster()).toBeNull()
+    fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
+    expect(cluster()).toBeInTheDocument()
+  })
+
+  it('AC-22 고른 컴퓨트를 지우면 사라지고, 되돌려 다시 고르면 처음 상태의 칸이다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    const first = summary()
+    runUntil(frames, () => boxes().length > 1)
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    expect(findCluster()).toBeNull()
+
+    runFor(frames, 0.6)
+    // 멈춘 채 되돌려도(결과에 아직 없다) 빈 자리가 아니라 처음 상태다
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    expect(findCluster()).toBeNull()
+    pick('API 서버')
+    expect(summary()).toBe(first)
+  })
+
+  it('멈춘 동안 설정을 바꾸면 칸은 그대로이고 이어 가면 바뀐다. 다시 골라도 같다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 6)
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    const before = summary()
+    const count = screen.getByRole('textbox', { name: '개수' })
+    fireEvent.change(count, { target: { value: '6' } })
+    fireEvent.keyDown(count, { key: 'Enter' })
+    expect(summary()).toBe(before)
+    pick('DB')
+    pick('API 서버')
+    expect(summary()).toBe(before)
+
+    fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
+    runFor(frames, 0.6)
+    expect(summary()).toBe('API 서버 클러스터. 노드 2. 파드 도는 중 6')
+  })
+
+  it('시험이 끝나 멈춘 동안에도 칸은 멈춘 순간의 모습으로 남는다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 306)
+    expect(screen.getByRole('button', { name: '끝 값으로 이어 가기' })).toBeInTheDocument()
+    const last = summary()
+    expect(last).not.toBe('API 서버 클러스터. 노드 1. 파드 도는 중 3')
+    act(() => frames.advance(1000))
+    expect(summary()).toBe(last)
+  })
+
+  it('AC-25 좁은 화면은 펼치면 고르지 않아도 자동 확장을 켠 EKS 의 칸이 그래프 아래에 있고, 그래프는 트래픽과 올 모양뿐이다', () => {
+    renderApp({ wide: false })
+    expect(findCluster()).toBeNull()
+    fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
+    expect(summary()).toBe('API 서버 클러스터. 노드 1. 파드 도는 중 3')
+    expect(cluster().closest('[data-stacked="true"]')).not.toBeNull()
+    expect(within(within(strip()).getByRole('list', { name: '범례' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('AC-25 좁은 화면에 자동 확장을 켠 EKS 가 없으면 칸이 없다', () => {
+    renderApp({ id: 'asyncQueue', wide: false })
+    fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
+    expect(findCluster()).toBeNull()
+  })
+})

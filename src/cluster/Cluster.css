@@ -91,6 +91,11 @@
   grid-template-columns: repeat(8, var(--pod-size));
 }
 
+/* 그리지 않은 자리 없는 파드의 수: 칸들 아래 한 줄 */
+.cluster-more {
+  grid-column: 1 / -1;
+}
+
 /* 파드 칸: 채움 / 빗금 / 테두리만 / 주황 점선. 색을 못 봐도 모양으로 갈린다 */
 .pod {
   flex: none;

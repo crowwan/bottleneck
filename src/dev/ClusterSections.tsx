@@ -49,6 +49,7 @@ const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '노드 최대, 기본값의 범위(노드 10 × 4 + 자리 없음 4): 스크롤 없이', data: DEFAULT_RANGE },
   { caption: '긴 이름과 천 단위: 이름만 말줄임', data: { ...DEFAULT_RANGE, name: '주문을 받아 결제까지 처리하는 API 서버', running: 3200, readyNodes: 100 } },
   { caption: '넘침: 노드 30, 노드당 파드 8. 가운데만 스크롤', data: clusterOf(fullNodes(30, 8), { waiting: 12, down: true, cappedBy: 'nodes' }) },
+  { caption: '자리 없는 파드가 32개를 넘음: 칸은 32개까지, 나머지는 "+N"', data: clusterOf(fullNodes(1), { waiting: 1200, down: true, cappedBy: 'nodes' }) },
   { caption: '노드당 파드 1', data: clusterOf([...fullNodes(3, 1), up(4, { starting: 1, perNode: 1 }), booting(5, 1)], { waiting: 1 }) },
   { caption: '노드당 파드 32: 한 줄에 여덟', data: clusterOf([up(1, { running: 32, perNode: 32 }), up(2, { running: 9, starting: 5, perNode: 32 })]) },
 ]

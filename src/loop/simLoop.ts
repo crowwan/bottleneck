@@ -35,6 +35,8 @@ export type SimLoop = {
   getResult(): SimResult // 알릴 때까지 같은 객체
   isFinished(): boolean // 부하 테스트가 끝나서 멈춰 있는가. 바뀌면 subscribe 로 알린다
   getArchitecture(): Architecture
+  // 지금 결과를 낸 아키텍처. 멈춘 동안 고친 것은 다음 걸음까지 들어 있지 않다(결과를 그때의 설정값과 견주는 곳이 쓴다)
+  getSteppedArchitecture(): Architecture
   start(): void // 프레임 요청과 탭 가림 듣기를 시작한다
   stop(): void // 모두 놓는다(화면에서 빠질 때)
   // 다음 걸음부터 새 아키텍처로. 상태(대기열·시각)는 이어진다(SPEC-001 AC-36).
@@ -48,6 +50,7 @@ export type SimLoop = {
 export function createSimLoop(initial: Architecture, options: SimLoopOptions): SimLoop {
   const { frames, visibility, onRunningChange } = options
   let architecture = initial
+  let stepped = initial
   let state: SimState = createState(architecture)
   let result: SimResult = readResult(state)
   let speed = options.speed ?? 1
@@ -65,6 +68,7 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
   }
 
   function publish(): void {
+    stepped = architecture
     result = readResult(state)
     notify()
   }
@@ -134,6 +138,7 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
     getResult: () => result,
     isFinished: () => finished,
     getArchitecture: () => architecture,
+    getSteppedArchitecture: () => stepped,
     start() {
       if (started) return
       started = true
