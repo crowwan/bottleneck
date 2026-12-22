@@ -234,7 +234,7 @@ describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
     return succeeded(edit(placed.editor, { type: 'addConnected', from, kind: 'db' })).editor.present
   }
 
-  it('예시 셋과 빈 캔버스에서 새로 놓은 요소·연결의 id 는 예시의 id 와 겹치지 않는다', () => {
+  it('예시 넷과 빈 캔버스에서 새로 놓은 요소·연결의 id 는 예시의 id 와 겹치지 않는다', () => {
     const opened = [...EXAMPLES.map((example) => ({ name: example.name, architecture: example.architecture })), { name: '빈 캔버스', architecture: BLANK_ARCHITECTURE }]
     for (const { name, architecture } of opened) {
       const after = placeTwo(architecture)
