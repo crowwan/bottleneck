@@ -4,7 +4,7 @@
 
 시안: `docs/sian/release-v1.html` (https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH, 고른 것은 그 페이지의 `picks/release-v1`) — 여는 곳·새 버전 알림·글의 깊이를 고르고, v0.2·v0.1 의 글 초안이 들어 있다.
 
-고른 것(2026-12-22, 셋 다 추천안): 위 줄의 버전 글자 · 알림 한 줄 · 기능 이름 + 설명 한두 줄 → 스펙 `docs/specs/SPEC-007-whats-new.md`(초안).
+고른 것(2026-12-22, 셋 다 추천안): 위 줄의 버전 글자 · 알림 한 줄 · 기능 이름 + 설명 한두 줄 → 스펙 `docs/specs/SPEC-007-whats-new.md`(2026-12-22 승인).
 
 ## 지금 있는 것
 

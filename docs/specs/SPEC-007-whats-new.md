@@ -1,9 +1,9 @@
 ---
 id: SPEC-007
 title: 새로운 기능 보기 — 버전마다 들어간 기능을 앱 안에서
-status: draft
+status: in-progress
 milestone: v0.2
-issue:
+issue: "#162"
 prototype: https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH
 updated: 2026-12-22
 ---
@@ -229,3 +229,4 @@ updated: 2026-12-22
 | 날짜 | 내용 |
 |---|---|
 | 2026-12-22 | 초안. 시안(`docs/sian/release-v1.html`)에서 셋 다 추천안으로 고름: 위 줄의 버전 글자 · 알림 한 줄 · 기능 이름 + 설명 |
+| 2026-12-22 | 승인. 이슈 분해: 상위 #162, 하위 #163 부품 · #164 글 묶음과 버전 값 · #165 본 버전의 판단과 알림의 단추 → #166 버전 단추와 창 → #167 새 버전 알림과 마무리 |
