@@ -315,7 +315,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
       }
       expect((await boxOf(labelsOf(page).first())).x).toBeGreaterThanOrEqual(before - 0.5)
 
-      const cluster = stripOf(page).getByRole('img', { name: / 클러스터\. / })
+      const cluster = stripOf(page).getByRole('img', { name: /^EKS 클러스터\. / })
       const clusterName = (await cluster.getAttribute('aria-label')) ?? ''
       await pointAt(page, 0.4) // 2:00
       await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4자리 없음 5')

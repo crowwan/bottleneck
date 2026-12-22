@@ -51,7 +51,7 @@ function chooseMethod(title: string, method: string): void {
 }
 
 function clusterSummary(): string {
-  return screen.getByRole('img', { name: / 클러스터\. / }).getAttribute('aria-label') ?? ''
+  return screen.getByRole('img', { name: /^EKS 클러스터\. / }).getAttribute('aria-label') ?? ''
 }
 
 function elapsedSeconds(): number {
