@@ -5,6 +5,7 @@ import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { EXAMPLES, exampleById } from './sim/examples'
+import { PRODUCTS } from './sim/products'
 import { compute, connect, HUNDRED, source } from './sim/testing'
 import { createNoticeStore, NOTICE_MS, type NoticeStore } from './notice/noticeStore'
 import type { Timer } from './timer'
@@ -290,7 +291,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 늘리는 동안의 표시', (
     // 1초마다 확인하고 3초 만에 뜬다. 1초에 파드 최대 2 가 되고, 4초에 둘 다 돌아 더 늘 것이 없다
     const api = compute('API 서버', {
       ...HUNDRED,
-      autoscale: { enabled: true, min: 1, max: 2, targetUtilization: 0.7, interval: 1, startupTime: 3 },
+      autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 2, targetUtilization: 0.7, interval: 1, startupTime: 3 },
     })
     const architecture: Architecture = { duration: 300, elements: [source('사용자', 1000), api], connections: [connect('사용자', 'API 서버')] }
     const frames = renderApp({ architecture })

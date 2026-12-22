@@ -34,6 +34,16 @@ describe('SPEC-003 설정값 하나의 검사', () => {
     expect(checkValue('nodes.startupTime', -1)).toEqual({ ok: false, range: { min: 0, max: Number.POSITIVE_INFINITY, integer: false } })
   })
 
+  it('SPEC-008 AC-21 확장 방식의 새 값의 범위: 맡을 건수 1~10,000 의 정수, 깨우는 주기·부르기까지 1~600초, 줄이기 전 기다림·빈 노드를 지우기까지 0~3,600초', () => {
+    expect(checkValue('autoscale.perPod', 0)).toEqual({ ok: false, range: { min: 1, max: 10_000, integer: true } })
+    for (const field of ['autoscale.wakeInterval', 'nodes.callInterval'] as const) {
+      expect(checkValue(field, 0.5)).toEqual({ ok: false, range: { min: 1, max: 600, integer: false } })
+    }
+    for (const field of ['autoscale.scaleDownWait', 'nodes.emptyWait'] as const) {
+      expect(checkValue(field, 3601)).toEqual({ ok: false, range: { min: 0, max: 3600, integer: false } })
+    }
+  })
+
   it('AC-17 숫자가 아닌 값(NaN·무한대)은 받지 않는다', () => {
     expect(checkValue('workTime', Number.NaN).ok).toBe(false)
     expect(checkValue('limit', Number.POSITIVE_INFINITY).ok).toBe(false)

@@ -13,6 +13,7 @@ const SENTENCES: Record<ProblemCode, string> = {
   cycle: '순환을 이룬다',
   outOfRange: '범위를 벗어났다',
   minAboveMax: '자동 확장의 최소가 최대보다 크다',
+  podMinZero: '사용률 기준의 파드 최소가 0이다',
   nodeMinAboveMax: '노드 최소가 노드 최대보다 크다',
   unknownShape: '없는 모양이다',
   unknownDuration: '고를 수 없는 시험 길이다',

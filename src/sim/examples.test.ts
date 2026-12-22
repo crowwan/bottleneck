@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Architecture, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { BLANK_ARCHITECTURE, BLANK_NAME, EXAMPLES, exampleById, type Example } from './examples'
+import { PRODUCTS } from './products'
 import { validateArchitecture } from './validate'
 
 // 연결을 "앞 이름(제품) → 뒤 이름(제품)" 글자로
@@ -112,8 +113,8 @@ describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
       count: 3,
       concurrency: 8,
       workTime: 0.06,
-      autoscale: { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
-      nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
+      autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
+      nodes: { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
     })
   })
 
@@ -131,7 +132,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () =
     )
     expect(nodes).toHaveLength(5)
     for (const [product, value] of nodes) {
-      expect(value).toEqual(product === 'lambda' ? null : { podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
+      expect(value).toEqual(product === 'lambda' ? null : { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
     }
   })
 })

@@ -2,6 +2,7 @@
 // 클러스터의 다섯 차례와 처음 상태를 하나씩. 걸음으로 이어 돌린 것은 autoscale.test.ts
 import { describe, expect, it } from 'vitest'
 import type { NodeSettings } from './architecture'
+import { PRODUCTS } from './products'
 import {
   createPods,
   fitNodes,
@@ -15,7 +16,7 @@ import {
   type ClusterState,
 } from './cluster'
 
-const NODES: NodeSettings = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 const POD_STARTUP = 30
 const STEP = 0.05
 const MINUTE = 60 / STEP

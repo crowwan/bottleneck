@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { KINDS, type Architecture, type Kind, type NodeSettings, type SimElement } from '../sim/architecture'
+import { KINDS, type Architecture, type AutoscaleSettings, type Kind, type NodeSettings, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS } from '../sim/products'
 import { validateArchitecture } from '../sim/validate'
@@ -12,6 +12,7 @@ import {
   type CommandResult,
   type Created,
   type EditCommand,
+  type ScaleMethodChange,
 } from './commands'
 import { overlaps } from './footprint'
 import { firstUnusedNumber } from './ids'
@@ -460,7 +461,7 @@ describe('SPEC-003 제품 바꾸기', () => {
 })
 
 describe('SPEC-006 노드 설정과 명령', () => {
-  const DEFAULT_NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const DEFAULT_NODES = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 
   // API 서버의 노드 설정을 바꾸는 명령(설정 패널이 보내는 모양)
   function setNodes(change: Partial<NodeSettings>): CommandResult {
@@ -496,6 +497,133 @@ describe('SPEC-006 노드 설정과 명령', () => {
     expect(setNodes({ max: 2.5 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.max' })
     expect(setNodes({ startupTime: -1 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.startupTime' })
     expect(setNodes({ min: 11 })).toEqual({ ok: false, reason: 'nodeMinAboveMax', field: 'nodes.min' })
+  })
+})
+
+describe('SPEC-008 확장 방식 바꾸기 명령', () => {
+  // 방식이 정하는 값과 정하지 않는 값을 모두 기본값과 다르게 고친 API 서버
+  const EDITED_AUTOSCALE: AutoscaleSettings = {
+    enabled: true,
+    method: 'utilization',
+    min: 4,
+    max: 24,
+    targetUtilization: 0.5,
+    perPod: 50,
+    interval: 7,
+    wakeInterval: 70,
+    step: 'one',
+    scaleDownWait: 77,
+    startupTime: 12,
+  }
+  const EDITED_NODES: NodeSettings = { method: 'karpenter', podsPerNode: 8, min: 2, max: 20, callInterval: 5, startupTime: 33, emptyWait: 44 }
+
+  function apiWith(autoscale: Partial<AutoscaleSettings> = {}, nodes: Partial<NodeSettings> = {}): Architecture {
+    const api = elementById(BASE, 'api')
+    if (api.kind !== 'compute') throw new Error('API 서버는 컴퓨트다')
+    const settings = { ...api.settings, autoscale: { ...EDITED_AUTOSCALE, ...autoscale }, nodes: { ...EDITED_NODES, ...nodes } }
+    return succeeded(applyCommand(BASE, { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }, NEXT)).architecture
+  }
+
+  function changed(architecture: Architecture, change: ScaleMethodChange) {
+    return succeeded(applyCommand(architecture, { type: 'setScaleMethod', id: 'api', ...change }, NEXT))
+  }
+
+  it('AC-15 큐 기준으로 바꾸면 그 표의 값만 기본값이 되고, 켬·파드 최대·파드가 뜨는 시간·표에 없는 기준 사용률·노드는 그대로다', () => {
+    const before = apiWith()
+    const { architecture, created, nextId } = changed(before, { target: 'pods', method: 'queue' })
+    expect(elementById(architecture, 'api').settings).toEqual({
+      ...elementById(before, 'api').settings,
+      autoscale: {
+        enabled: true,
+        method: 'queue',
+        min: 0,
+        max: 24,
+        targetUtilization: 0.5,
+        perPod: 5,
+        interval: 15,
+        wakeInterval: 30,
+        step: 'double',
+        scaleDownWait: 300,
+        startupTime: 12,
+      },
+      nodes: EDITED_NODES,
+    })
+    expect(created).toEqual({ elementId: null, connectionId: null })
+    expect(nextId).toBe(NEXT)
+  })
+
+  it('AC-15 사용률 기준으로 바꾸면 그 표의 값만 기본값이 되고, 표에 없는 맡을 건수·깨우는 주기는 그대로다', () => {
+    const { architecture } = changed(apiWith({ method: 'queue', min: 0 }), { target: 'pods', method: 'utilization' })
+    expect(elementById(architecture, 'api').settings).toMatchObject({
+      autoscale: {
+        enabled: true,
+        method: 'utilization',
+        min: 2,
+        max: 24,
+        targetUtilization: 0.7,
+        perPod: 50,
+        interval: 15,
+        wakeInterval: 70,
+        step: 'double',
+        scaleDownWait: 300,
+        startupTime: 12,
+      },
+      nodes: EDITED_NODES,
+    })
+  })
+
+  it.each([
+    ['clusterAutoscaler', 'karpenter', { callInterval: 10, startupTime: 180, emptyWait: 600 }],
+    ['karpenter', 'clusterAutoscaler', { callInterval: 1, startupTime: 60, emptyWait: 0 }],
+  ] as const)('AC-16 노드 방식을 %s 로 바꾸면 세 값만 기본값이 되고, 노드당 파드 수·노드 최소·최대와 자동 확장은 그대로다', (method, from, values) => {
+    const { architecture } = changed(apiWith({}, { method: from }), { target: 'nodes', method })
+    expect(elementById(architecture, 'api').settings).toMatchObject({
+      autoscale: EDITED_AUTOSCALE,
+      nodes: { method, podsPerNode: 8, min: 2, max: 20, ...values },
+    })
+  })
+
+  it('이미 그 방식이면 고친 값을 기본값으로 되돌리지 않는다', () => {
+    const before = apiWith()
+    expect(changed(before, { target: 'pods', method: 'utilization' }).architecture).toEqual(before)
+    expect(changed(before, { target: 'nodes', method: 'karpenter' }).architecture).toEqual(before)
+  })
+
+  it('파드 최대가 기본 파드 최소보다 작으면 파드 최소를 최대에 맞춘다', () => {
+    const { architecture } = changed(apiWith({ method: 'queue', min: 0, max: 1 }), { target: 'pods', method: 'utilization' })
+    expect(elementById(architecture, 'api').settings).toMatchObject({ autoscale: { method: 'utilization', min: 1, max: 1 } })
+  })
+
+  it('파드 최대가 0 이면 사용률 기준으로 바꾸지 않고 이유를 돌려준다(파드 최소가 1 이상일 수 없다)', () => {
+    const architecture = apiWith({ method: 'queue', min: 0, max: 0 })
+    expect(applyCommand(architecture, { type: 'setScaleMethod', id: 'api', target: 'pods', method: 'utilization' }, NEXT)).toEqual({
+      ok: false,
+      reason: 'podMinZero',
+      field: 'autoscale.min',
+    })
+  })
+
+  it('없는 요소, 컴퓨트가 아닌 요소, 자동 확장도 노드도 없는 Lambda 에는 받지 않는다', () => {
+    const reasonFor = (id: string, change: ScaleMethodChange) => {
+      const result = applyCommand(BASE, { type: 'setScaleMethod', id, ...change }, NEXT)
+      return result.ok ? 'ok' : result.reason
+    }
+    for (const change of [{ target: 'pods', method: 'queue' }, { target: 'nodes', method: 'clusterAutoscaler' }] as const) {
+      expect(reasonFor('ghost', change)).toBe('unknownElement')
+      expect(reasonFor('db', change)).toBe('kindMismatch')
+      expect(reasonFor('worker', change)).toBe('kindMismatch')
+    }
+  })
+
+  it('AC-9 사용률 기준의 파드 최소 0 은 설정값 바꾸기에서 받지 않고, 큐 기준에서는 받는다', () => {
+    const setMin = (architecture: Architecture): CommandResult => {
+      const api = elementById(architecture, 'api')
+      if (api.kind !== 'compute' || api.settings.autoscale === null) throw new Error('API 서버는 자동 확장이 있는 컴퓨트다')
+      const settings = { ...api.settings, autoscale: { ...api.settings.autoscale, min: 0 } }
+      return applyCommand(architecture, { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }, NEXT)
+    }
+    expect(setMin(apiWith())).toEqual({ ok: false, reason: 'podMinZero', field: 'autoscale.min' })
+    expect(setMin(apiWith({ method: 'queue' })).ok).toBe(true)
   })
 })
 
