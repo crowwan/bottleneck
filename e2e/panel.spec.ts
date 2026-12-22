@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // SPEC-003 "설정 패널: 요소" 가운데 실제 브라우저의 포커스·배치가 있어야 확인되는 것: 칸을 떠나는 것(다른 블록 누르기)으로
-// 반영되는지, 슬라이더를 끄는 동안 블록이 따라 바뀌는지, 자동 확장을 켠 컴퓨트가 낮은 화면에서 패널만 스크롤되는지.
+// 반영되는지, 슬라이더를 끄는 동안 블록이 따라 바뀌는지, 확장 묶음을 펼친 컴퓨트가 낮은 화면에서 패널만 스크롤되는지(SPEC-008).
 // 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·expect.poll 류만 쓴다
 
 function canvasOf(page: Page): Locator {
@@ -65,51 +65,79 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
     await expect(fieldOf(page, '개수')).not.toHaveValue('16')
     await page.mouse.up()
   })
+})
 
-  test('자동 확장을 켠 컴퓨트가 화면 높이 720 을 넘으면 패널만 세로로 스크롤되고 화면은 스크롤되지 않는다', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
-    await blockNamed(page, 'API 서버').click()
-    // 진짜 체크박스는 그린 길 아래에 투명하게 깔려 있어, 사람이 누르듯 줄(레이블)을 누른다
-    await panelOf(page).getByText('자동 확장').click()
-    await expect(panelOf(page).getByRole('switch', { name: '자동 확장' })).toBeChecked()
-    await expect(fieldOf(page, '파드가 뜨는 시간')).toBeAttached()
-
-    const sizes = await panelOf(page).evaluate((panel) => ({
+test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
+  const overflowOf = (page: Page) =>
+    panelOf(page).evaluate((panel) => ({
       panel: panel.scrollHeight - panel.clientHeight,
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     }))
-    expect(sizes.page).toBe(0)
-    // 마지막 줄까지 패널 안에서 스크롤해 닿는다
-    await fieldOf(page, '파드가 뜨는 시간').scrollIntoViewIfNeeded()
-    const [panelBox, lastBox] = await Promise.all([panelOf(page).boundingBox(), fieldOf(page, '파드가 뜨는 시간').boundingBox()])
-    if (panelBox === null || lastBox === null) throw new Error('패널이 그려지지 않았다')
-    // 소수점 아래 배치(0.3px 등)는 넘친 것으로 보지 않는다
-    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height + 1)
-    // 720 에서는 넘친다(열 줄 + 노드 묶음 네 줄 + 머리·제품): 패널 안에 스크롤할 길이가 있다
-    expect(sizes.panel).toBeGreaterThan(0)
-  })
-})
 
-test.describe('SPEC-006 설정 패널의 노드 묶음', () => {
-  test('높이 720 에서 자동 확장을 켠 EKS 의 패널을 휠로 끝까지 내리면 노드 묶음과 맨 아래 "지우기"가 다 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
+  test('AC-20 높이 720 에서 둘 다 접힌 EKS 패널은 스크롤 없이 맨 아래 "지우기"까지 다 보인다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await blockNamed(page, 'API 서버').click()
+
+    for (const title of ['파드 확장', '노드 확장']) await expect(panelOf(page).getByRole('button', { name: title, expanded: false })).toBeInViewport({ ratio: 1 })
+    await expect(panelOf(page).getByRole('button', { name: '지우기' })).toBeInViewport({ ratio: 1 })
+    expect(await overflowOf(page)).toEqual({ panel: 0, page: 0 })
+  })
+
+  test('AC-20 높이 720 에서 둘 다 펼치면 패널만 스크롤하고, 휠로 끝까지 내리면 마지막 줄과 "지우기"가 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await blockNamed(page, 'API 서버').click()
     const rowHeight = async () => (await fieldOf(page, '자기 일 시간').boundingBox())?.height
     const before = await rowHeight()
+    await panelOf(page).getByRole('button', { name: '노드 확장' }).click()
+    await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
+    // 진짜 체크박스는 그린 길 아래에 투명하게 깔려 있어, 사람이 누르듯 줄(레이블)을 누른다
     await panelOf(page).getByText('자동 확장').click()
-    const nodes = panelOf(page).getByRole('group', { name: '노드' })
+    await expect(fieldOf(page, '파드가 뜨는 시간')).toBeAttached()
     const remove = panelOf(page).getByRole('button', { name: '지우기' })
     await expect(remove).not.toBeInViewport()
 
+    const overflow = await overflowOf(page)
+    expect(overflow.page).toBe(0)
+    expect(overflow.panel).toBeGreaterThan(0)
     await panelOf(page).hover()
-    await page.mouse.wheel(0, 2000)
+    await page.mouse.wheel(0, 5000)
 
     await expect(remove).toBeInViewport({ ratio: 1 })
-    await expect(nodes).toBeInViewport({ ratio: 1 })
+    await expect(fieldOf(page, '빈 노드를 지우기까지')).toBeInViewport({ ratio: 1 })
     expect(await rowHeight()).toBe(before)
-    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBe(0)
     await remove.click()
     await expect(blockNamed(page, 'API 서버')).toHaveCount(0)
+  })
+
+  test('AC-15·16 방식을 고르는 칸의 글자가 잘리지 않는다(패널 폭 232)', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click()
+    await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
+    await panelOf(page).getByRole('button', { name: '노드 확장' }).click()
+    await panelOf(page).getByText('자동 확장').click()
+
+    for (const [title, method] of [
+      ['파드 확장', 'utilization'],
+      ['파드 확장', 'queue'],
+      ['노드 확장', 'clusterAutoscaler'],
+    ]) {
+      const select = panelOf(page).getByRole('group', { name: title }).getByRole('combobox', { name: '방식' })
+      await select.selectOption(method)
+      // 고른 글자의 폭을 칸의 글꼴로 재어 칸 안쪽 폭과 견준다(select 는 글자가 넘쳐도 scrollWidth 에 드러나지 않는다)
+      const spare = await select.evaluate((element) => {
+        if (!(element instanceof HTMLSelectElement)) return Number.NaN
+        const style = getComputedStyle(element)
+        const text = document.createElement('span')
+        text.style.cssText = 'position:absolute;white-space:nowrap'
+        text.style.font = style.font
+        text.style.letterSpacing = style.letterSpacing
+        text.textContent = element.selectedOptions[0].text
+        document.body.append(text)
+        const width = text.getBoundingClientRect().width
+        text.remove()
+        return element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight) - width
+      })
+      expect(spare, method).toBeGreaterThanOrEqual(0)
+    }
   })
 })
 

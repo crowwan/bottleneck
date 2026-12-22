@@ -65,6 +65,12 @@ export function ScaleSections() {
           <PanelSample pods="사용률 70% · 15초마다" nodes="Cluster Autoscaler · 뜨는 데 180초" podsOpen />
           <PanelSample pods="파드 하나에 10,000건 · 3,600초마다" nodes="Cluster Autoscaler · 뜨는 데 3,600초" />
         </div>
+        <p className="catalog-caption">고른 방식을 받지 않았다(파드 최대가 0): 앞 방식인 채로 칸 아래에 알림</p>
+        <div className="catalog-panels">
+          <SettingsPanel head={<h3 className="panel-title">워커</h3>}>
+            <SelectField label="방식" value="queue" options={POD_METHODS} onChange={noop} alert="사용률 기준의 파드 최소는 1 이상이어야 합니다" />
+          </SettingsPanel>
+        </div>
       </Section>
 
       <Section title="쉬는 중">

@@ -99,15 +99,24 @@ type SelectOptions = {
   onChange(value: string): void
 }
 
-// 고르는 칸(제품): 레이블 왼쪽, 칸 오른쪽
-export function SelectField({ label, ...select }: SelectOptions & { label: string }) {
-  const id = useId()
+type SelectFieldProps = SelectOptions & {
+  label: string
+  alert?: string | null // 고른 것을 받지 않았을 때 칸 아래 한 줄
+  onLeave?(): void // 칸을 떠날 때(알림을 지우는 쪽)
+}
+
+// 고르는 칸(제품·방식·한 번에 늘리기): 레이블 왼쪽, 칸 오른쪽
+export function SelectField({ label, alert, ...select }: SelectFieldProps) {
+  const ids = useFieldIds()
   return (
-    <div className="panel-row">
-      <label htmlFor={id} className="panel-label">
-        {label}
-      </label>
-      <Select id={id} {...select} />
+    <div className="panel-field">
+      <div className="panel-row">
+        <label htmlFor={ids.input} className="panel-label">
+          {label}
+        </label>
+        <Select id={ids.input} describedBy={alert ? ids.alert : undefined} {...select} />
+      </div>
+      <FieldAlert id={ids.alert} alert={alert} />
     </div>
   )
 }
@@ -120,10 +129,18 @@ export function SelectBox({ name, ...select }: SelectBoxProps) {
 }
 
 // 표준 select. 화살표 모양만 직접 그린다
-function Select({ id, ariaLabel, value, options, onChange }: SelectOptions & { id?: string; ariaLabel?: string }) {
+function Select({ id, ariaLabel, describedBy, value, options, onChange, onLeave }: SelectOptions & { id?: string; ariaLabel?: string; describedBy?: string; onLeave?(): void }) {
   return (
     <span className="panel-select">
-      <select id={id} aria-label={ariaLabel} className="panel-input" value={value} onChange={(event) => onChange(event.target.value)}>
+      <select
+        id={id}
+        aria-label={ariaLabel}
+        aria-describedby={describedBy}
+        className="panel-input"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onLeave}
+      >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -166,29 +183,10 @@ export type GroupFold = {
   onToggle(): void
 }
 
-type FieldGroupProps = { title: string; children: ReactNode; fold?: GroupFold }
+type FieldGroupProps = { title: string; children: ReactNode; fold: GroupFold }
 
-// 줄의 묶음: 제목이 묶음의 이름으로 읽힌다. fold 를 받으면 제목이 접는 단추가 되고, 접힌 동안 줄을 그리지 않는다
-export function FieldGroup({ title, children, fold }: FieldGroupProps) {
-  const id = useId()
-  if (fold) {
-    return (
-      <FoldingGroup title={title} {...fold}>
-        {children}
-      </FoldingGroup>
-    )
-  }
-  return (
-    <div className="panel-group" role="group" aria-labelledby={id}>
-      <p id={id} className="panel-group-title">
-        {title}
-      </p>
-      {children}
-    </div>
-  )
-}
-
-function FoldingGroup({ title, summary, open, onToggle, children }: GroupFold & { title: string; children: ReactNode }) {
+// 접는 묶음: 제목이 묶음의 이름이자 접는 단추다. 접힌 동안 줄을 그리지 않는다
+export function FieldGroup({ title, children, fold: { summary, open, onToggle } }: FieldGroupProps) {
   const id = useId()
   const ids = { title: `${id}-title`, summary: `${id}-summary`, body: `${id}-body` }
   return (
@@ -202,7 +200,7 @@ function FoldingGroup({ title, summary, open, onToggle, children }: GroupFold & 
         aria-describedby={open ? undefined : ids.summary}
         onClick={onToggle}
       >
-        <span className="panel-group-title">
+        <span className="panel-fold-title">
           <span id={ids.title}>{title}</span>
           <span className="panel-fold-chevron" aria-hidden="true">
             ▾
