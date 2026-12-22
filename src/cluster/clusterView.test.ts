@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest'
+import { createConnection, DEFAULT_DURATION, type Architecture, type AutoscaleSettings, type NodeSettings } from '../sim/architecture'
+import type { ClusterResult } from '../sim/cluster'
+import { createElement, PRODUCTS } from '../sim/products'
+import { createState, readResult, step, type SimResult, type SimState } from '../sim/step'
+import { cappedByOf, clusterDataOf, createClusterReader, firstClusterOf, pickedClusterOf, type ClusterElement } from './clusterView'
+
+const EKS = PRODUCTS.eks.settings
+// 도는 중 4(노드 1) + 도는 중 1·뜨는 중 2(노드 2) + 뜨는 중인 노드 3, 자리 없음 1
+const GROWING: ClusterResult = {
+  unplaced: 1,
+  podsPerNode: 4,
+  nodes: [
+    { number: 1, up: true, pods: ['running', 'running', 'running', 'running'] },
+    { number: 2, up: true, pods: ['running', 'starting', 'starting'] },
+    { number: 3, up: false, pods: [] },
+  ],
+  canGrow: true,
+}
+
+type Change = { count?: number; autoscale?: Partial<AutoscaleSettings>; nodes?: Partial<NodeSettings> }
+
+function eks(id: string, { count = 3, autoscale, nodes }: Change = {}): ClusterElement {
+  return {
+    id,
+    name: id,
+    x: 0,
+    y: 0,
+    product: 'eks',
+    kind: 'compute',
+    settings: { ...EKS, count, autoscale: { ...EKS.autoscale, enabled: true, ...autoscale }, nodes: { ...EKS.nodes, ...nodes } },
+  }
+}
+
+// 사용자(초당 600) → 컴퓨트. 파드 하나의 처리 한도는 초당 약 133
+function architectureWith(compute: ClusterElement): Architecture {
+  const user = createElement('user', { id: 'user', name: '사용자', x: 0, y: 0 })
+  if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
+  return {
+    duration: DEFAULT_DURATION,
+    elements: [{ ...user, settings: { ...user.settings, requestsPerSecond: 600 } }, compute],
+    connections: [createConnection('c1', 'user', compute.id)],
+  }
+}
+
+function run(architecture: Architecture, seconds: number, from: SimState = createState(architecture)): SimState {
+  let state = from
+  for (let count = 0; count < Math.round(seconds / 0.05); count += 1) state = step(architecture, state)
+  return state
+}
+
+function clusterIn(result: SimResult, id: string): ClusterResult {
+  const cluster = result.elements.get(id)?.cluster
+  if (!cluster) throw new Error(`${id} 에 클러스터가 없다`)
+  return cluster
+}
+
+describe('SPEC-006 클러스터 칸의 그릴 값', () => {
+  it('AC-18 AC-19 노드마다 놓인 파드가 앞, 빈자리가 뒤이고, 자리 없는 수는 따로다', () => {
+    const data = clusterDataOf('API 서버', GROWING, null, true)
+
+    expect(data.nodes).toEqual([
+      { number: 1, ready: true, slots: ['running', 'running', 'running', 'running'] },
+      { number: 2, ready: true, slots: ['running', 'starting', 'starting', 'empty'] },
+      { number: 3, ready: false, slots: ['empty', 'empty', 'empty', 'empty'] },
+    ])
+    expect(data).toMatchObject({ name: 'API 서버', running: 5, readyNodes: 2, waiting: 1, down: true })
+  })
+
+  it('AC-26 요약 문장에 노드와 파드의 수가 있고, 0 인 것은 빼고, 걸린 까닭은 뒤에 붙는다', () => {
+    expect(clusterDataOf('API 서버', GROWING, null, false).summary).toBe('API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 5, 뜨는 중 2, 자리 없음 1')
+
+    const steady: ClusterResult = { ...GROWING, unplaced: 0, nodes: GROWING.nodes.slice(0, 1) }
+    expect(clusterDataOf('API 서버', steady, null, false).summary).toBe('API 서버 클러스터. 노드 1. 파드 도는 중 4')
+    expect(clusterDataOf('API 서버', { ...GROWING, unplaced: 999_968, nodes: [] }, 'nodes', false).summary).toBe(
+      'API 서버 클러스터. 노드 0. 파드 도는 중 0, 자리 없음 999,968. 노드 최대',
+    )
+  })
+
+  describe('AC-20 걸린 까닭', () => {
+    const settings = (change: Change) => eks('api', change).settings
+
+    it('세 상태를 모두 센 파드 수가 파드 최대이고 사용률이 기준을 넘으면 파드 최대', () => {
+      const change: Change = { autoscale: { max: 8 } }
+      expect(cappedByOf(GROWING, settings(change), 0.71)).toBe('pods')
+      expect(cappedByOf(GROWING, settings(change), 0.7)).toBeNull()
+      expect(cappedByOf(GROWING, settings(change), null)).toBeNull()
+      expect(cappedByOf(GROWING, settings({ autoscale: { max: 9 } }), 1.5)).toBeNull()
+      expect(cappedByOf(GROWING, settings({ autoscale: { max: 8, enabled: false } }), 1.5)).toBeNull()
+    })
+
+    it('자리 없는 파드가 있는데 노드 수(뜨는 중 포함)가 노드 최대면 노드 최대. 둘 다면 노드 최대다', () => {
+      expect(cappedByOf(GROWING, settings({ nodes: { max: 3 } }), 0.1)).toBe('nodes')
+      expect(cappedByOf(GROWING, settings({ nodes: { max: 4 } }), 1.5)).toBeNull()
+      expect(cappedByOf({ ...GROWING, unplaced: 0 }, settings({ nodes: { max: 3 } }), 1.5)).toBeNull()
+      expect(cappedByOf(GROWING, settings({ autoscale: { max: 8 }, nodes: { max: 3 } }), 1.5)).toBe('nodes')
+      // 자동 확장을 꺼도 처음 파드가 다 들어가지 않으면 걸린 것이다
+      expect(cappedByOf(GROWING, settings({ autoscale: { enabled: false }, nodes: { max: 3 } }), null)).toBe('nodes')
+    })
+  })
+
+  describe('다시 만드는 때', () => {
+    const api = eks('api')
+    const architecture = architectureWith(api)
+
+    it('AC-18 계산이 도는 동안 노드·칸·자리 없음의 수가 결과와 같고, 모습이 그대로인 걸음에는 같은 객체다', () => {
+      const read = createClusterReader()
+      const clusters = new Set<ClusterResult>()
+      const drawn = new Set<unknown>()
+      const marks = new Set<string>()
+      let state = createState(architecture)
+      for (let count = 0; count < 150 / 0.05; count += 1) {
+        state = step(architecture, state)
+        const result = readResult(state)
+        const cluster = clusterIn(result, 'api')
+        const data = read(api, architecture, result)
+        clusters.add(cluster)
+        drawn.add(data)
+        marks.add(`${data?.down} ${data?.cappedBy} ${clusters.size}`)
+        const slots = data?.nodes.flatMap((node) => node.slots) ?? []
+        expect(slots).toHaveLength(cluster.nodes.length * 4)
+        expect(slots.filter((slot) => slot === 'running')).toHaveLength(result.elements.get('api')?.count ?? -1)
+        expect(slots.filter((slot) => slot === 'starting')).toHaveLength(result.elements.get('api')?.starting ?? -1)
+        expect(data?.waiting).toBe(cluster.unplaced)
+      }
+      // 노드가 늘 만큼 돌았고, 새로 만든 것은 모습·걸린 까닭·무너짐이 바뀐 때뿐이다
+      expect(clusterIn(readResult(state), 'api').nodes.length).toBeGreaterThan(1)
+      expect(drawn.size).toBe(marks.size)
+    })
+
+    it('이름을 바꾸면 멈춘 동안에도(같은 결과) 바로 바뀐다', () => {
+      const read = createClusterReader()
+      const result = readResult(run(architecture, 1))
+      const before = read(api, architecture, result)
+
+      expect(read(api, architecture, result)).toBe(before)
+      expect(read({ ...api, name: '주문 API' }, architecture, result)?.name).toBe('주문 API')
+    })
+
+    it('멈춘 동안 바꾼 설정은 걸음이 있기 전까지 걸린 까닭도 칸의 수도 바꾸지 않는다', () => {
+      const read = createClusterReader()
+      const state = run(architecture, 20)
+      const result = readResult(state)
+      const before = read(api, architecture, result)
+      expect(before?.cappedBy).toBeNull()
+
+      const limited = eks('api', { autoscale: { max: 4 } })
+      expect(read(limited, architecture, result)).toBe(before)
+      const next = architectureWith(limited)
+      expect(read(limited, next, readResult(step(next, state)))?.cappedBy).toBe('pods')
+    })
+
+    it('결과에 아직 없는 컴퓨트(멈춘 동안 놓거나 되돌린 것)와 막 EKS 로 바꾼 것은 처음 상태다', () => {
+      const added = eks('added', { count: 6 })
+      const result = readResult(run(architecture, 20))
+      const read = createClusterReader()
+      const data = read(added, architecture, result)
+      expect(data).toMatchObject({ running: 6, readyNodes: 2, waiting: 0, down: false })
+      expect(read(added, architecture, result)).toBe(data)
+
+      const lambda = createElement('lambda', { id: 'api', name: 'api', x: 0, y: 0 })
+      const before: Architecture = { ...architecture, elements: [architecture.elements[0], lambda] }
+      expect(createClusterReader()(eks('api', { count: 6 }), before, readResult(run(before, 1)))).toMatchObject({ running: 6, readyNodes: 2 })
+    })
+  })
+
+  describe('어느 컴퓨트의 칸인가', () => {
+    const lambda = createElement('lambda', { id: 'lambda', name: 'lambda', x: 0, y: 0 })
+    const off = eks('off', { autoscale: { enabled: false } })
+
+    it('AC-17 고른 것이 EKS 일 때만(자동 확장을 꺼도) 있고 Lambda·다른 종류·없음이면 없다', () => {
+      expect(pickedClusterOf(off)).toBe(off)
+      for (const other of [lambda, createElement('rdsSmall', { id: 'db', name: 'db', x: 0, y: 0 }), null]) expect(pickedClusterOf(other)).toBeNull()
+    })
+
+    it('AC-25 좁은 화면은 자동 확장을 켠 EKS 가운데 연결 방향 순서로 첫째다', () => {
+      const front = eks('front')
+      const back = eks('back')
+      const architecture: Architecture = {
+        duration: DEFAULT_DURATION,
+        elements: [back, lambda, off, front],
+        connections: [createConnection('c1', 'off', 'front'), createConnection('c2', 'front', 'back')],
+      }
+      expect(firstClusterOf(architecture)).toBe(front)
+      expect(firstClusterOf({ ...architecture, elements: [lambda, off], connections: [] })).toBeNull()
+    })
+  })
+})

@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { Cluster } from './Cluster'
+import { Cluster, MAX_WAITING_PODS } from './Cluster'
 import type { ClusterData } from './clusterData'
 
 const SUMMARY = 'API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 5, 뜨는 중 2, 자리 없음 3'
@@ -49,6 +49,17 @@ describe('SPEC-006 클러스터 칸', () => {
 
     rerender(<Cluster data={{ ...DATA, waiting: 0 }} />)
     expect(boxes().map(({ box }) => box)).toEqual(['ready', 'ready', 'starting'])
+  })
+
+  it(`AC-19 자리 없는 파드가 ${MAX_WAITING_PODS}개를 넘으면 칸은 거기까지만 그리고 나머지는 "+N", 글자는 정확한 수다`, () => {
+    const { rerender } = render(<Cluster data={{ ...DATA, waiting: MAX_WAITING_PODS }} />)
+    expect(boxes().at(-1)?.label).toBe(`자리 없음 ${MAX_WAITING_PODS}`)
+    expect(boxes().at(-1)?.pods).toHaveLength(MAX_WAITING_PODS)
+
+    rerender(<Cluster data={{ ...DATA, waiting: 999_968 }} />)
+    expect(within(cluster()).getByText('자리 없음 999,968')).toBeVisible()
+    expect(within(cluster()).getByText('+999,936')).toBeVisible()
+    expect(boxes().at(-1)?.pods).toHaveLength(MAX_WAITING_PODS)
   })
 
   it('AC-20 머리에 요소 이름과 "파드 N · 노드 N" 이 있고, 걸려 있을 때만 "파드 최대"나 "노드 최대"가 붙는다', () => {

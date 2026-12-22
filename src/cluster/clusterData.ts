@@ -1,5 +1,5 @@
 // 클러스터 칸이 그릴 값의 타입(SPEC-006 "클러스터 칸"). 칸은 이 값만 받고 계산(src/sim)을 모른다.
-// 숫자와 상태만 넘긴다: "파드 N · 노드 N"·"파드 최대"·"뜨는 중"·"자리 없음 N" 같은 글자는 칸이 붙이고, 요약 문장만 받는 쪽이 만든다
+// 숫자와 상태만 넘긴다: "파드 N · 노드 N"·"파드 최대"·"뜨는 중"·"자리 없음 N" 같은 글자는 칸이 붙이고, 요약 문장만 받는 쪽(clusterView.ts)이 만든다
 
 // 노드 안의 칸 하나: 도는 중 / 뜨는 중 / 빈자리. 자리 없는 파드는 노드 밖이라 수로만 받는다(waiting)
 export type PodSlot = 'running' | 'starting' | 'empty'
@@ -20,3 +20,6 @@ export type ClusterData = {
   readonly down: boolean // 무너짐인가. 도는 중인 칸이 문제 색
   readonly summary: string // 칸의 이름표("API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 4, 뜨는 중 2, 자리 없음 1")
 }
+
+// 걸린 까닭의 글자. 칸의 머리와 요약 문장이 같이 쓴다
+export const CAP_LABELS = { pods: '파드 최대', nodes: '노드 최대' } as const
