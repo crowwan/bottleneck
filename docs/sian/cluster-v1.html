@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 클러스터 펼쳐 보기 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck v0.2 자동 확장 보기의 둘째 단계 시안. 컴퓨트(EKS)를 노드 상자와 파드 칸으로 펼쳐 보는 모습을 어디에 놓을지(캔버스 안에서 블록이 펼쳐짐, 그래프 옆, 설정 패널 위), 노드 하나에 파드가 몇 개 들어가는지 정하는 법, 늘리는 동안의 배지, 노드가 모자랄 때 저절로 느는지를 고른다. 파드는 도는 중, 뜨는 중, 자리 없음 세 상태.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 네 가지, 아래로 같은 장면을 세 가지 자리로 세로로. 앱 안은 앱의 토큰 그대로 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --track:#E4E7EA;
+  --warn:#C2570A; --warn-fill:#FFF4DE; --warn-ink:#8A3D06; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --pd:18px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 안 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+.later{display:flex;flex-direction:column;gap:10px}
+.note2{font-size:13.5px;color:var(--muted)}
+[hidden]{display:none!important}
+
+/* 앱 흉내 */
+.app{display:grid;grid-template-columns:64px minmax(0,1fr) 212px;grid-template-rows:40px 560px 44px;min-width:1008px;background:#fff;font-size:13px;font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bar b{font-size:15px}.bar .sum{margin-left:auto;color:var(--muted)}.bar .sum b{font-size:13px;color:var(--ink)}.bar .sum b.bad{color:var(--down)}
+.name-btn{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:600}
+.rail{display:flex;flex-direction:column;gap:2px;padding:8px 5px;border-right:1px solid var(--line);overflow:hidden}
+.tool{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0 3px;font-size:10.5px;line-height:1.25;color:var(--muted);text-align:center;word-break:keep-all}
+.tool svg{width:28px;height:23px}
+.ic{fill:none;stroke:currentColor;stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round}
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+.cv{flex:1;position:relative;min-height:0;background:var(--canvas);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+.cv svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.edge{stroke:var(--edge);stroke-width:1.5}
+.blk{position:absolute;top:50%;transform:translateY(-50%);width:100px;padding:6px 8px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.blk>svg{width:46px;height:38px;flex:none}
+.blk[data-state=warn]{border:2px solid var(--warn)}
+.blk[data-state=down]{border:3px solid var(--down)}.blk[data-state=down]>svg,.blk[data-state=down] .oh svg{color:var(--down)}
+.blk.sel{outline:2px solid var(--ink);outline-offset:3px}
+.blk.sel .lbl{margin-top:9px}
+.g{display:flex;gap:1.5px;width:100%;height:6px;border-radius:9px;overflow:hidden}
+.g i{flex:1;background:var(--track);border-radius:1px}.g i.f{background:var(--ink)}
+.g.bar2{display:block;background:var(--track)}.g.bar2 i{display:block;height:100%;background:var(--ink)}
+.blk[data-state=warn] .g i.f{background:var(--warn)}
+.blk[data-state=down] .g i.f{background:var(--down)}
+.n{display:flex;justify-content:space-between;gap:4px;width:100%;font-size:11px;line-height:1.2;white-space:nowrap}
+.n b{font-weight:600}.n span{color:var(--muted)}
+.lbl{position:absolute;top:100%;left:0;right:0;margin-top:4px;text-align:center;font-size:10.5px;color:var(--muted)}
+.bdg{position:absolute;right:-2px;bottom:100%;margin-bottom:3px;padding:0 7px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:17px;white-space:nowrap}
+.bdg.warn{border:1px solid var(--warn);background:var(--warn-fill);color:var(--warn-ink)}
+.bdg.down{background:var(--down);color:#fff}
+.fold{position:absolute;left:-2px;bottom:100%;margin-bottom:3px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:10.5px;font-weight:600;line-height:17px;cursor:pointer;white-space:nowrap}
+/* 캔버스 안에서 펼친 블록 */
+.blk.open{width:280px;align-items:stretch;gap:7px;padding:8px 10px 10px}
+.blk .oh{display:none}
+.blk.open>svg,.blk.open>.g,.blk.open>.n{display:none}
+.blk.open .oh{display:flex;gap:8px;align-items:center}
+.oh svg{width:36px;height:30px;flex:none}
+.oh>div{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.blk .cl{display:none}.blk.open .cl{display:flex;--pd:16px}
+
+/* 클러스터: 노드 상자 안에 파드 칸 */
+.cl{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:flex-start;align-content:flex-start}
+.nd{border:1px solid var(--edge);border-radius:8px;padding:3px 6px 6px;background:#fff}
+.nd[data-s=boot]{border-style:dashed;border-color:#9AA1AB}
+.nd.wt{border-color:transparent;background:none;padding-left:2px}
+.nn{display:block;font-size:10.5px;line-height:1.5;color:var(--muted);white-space:nowrap}
+.nd.wt .nn{color:var(--warn-ink);font-weight:600}
+.nd.wt .pods{grid-template-columns:repeat(4,var(--pd))}
+.pods{display:grid;grid-template-columns:repeat(2,var(--pd));gap:3px}
+.pd{display:block;width:var(--pd);height:var(--pd);border-radius:4px;border:1px solid var(--line);background:#fff}
+.pd.run{background:var(--ink);border-color:var(--ink)}
+.pd.boot{border-color:var(--ink);background:repeating-linear-gradient(135deg,var(--ink) 0 1.5px,#fff 1.5px 5px)}
+.pd.wait{border:1.5px dashed var(--warn);background:var(--warn-fill)}
+.cl[data-over=true] .pd.run{background:var(--down);border-color:var(--down)}
+.ck{display:flex;flex-wrap:wrap;gap:2px 10px;width:100%;font-size:10.5px;color:var(--muted)}
+.ck span{display:inline-flex;align-items:center;gap:4px}
+.ck .pd{--pd:10px;border-radius:3px}
+.cl[data-over=true] .ck .pd.run{background:var(--ink);border-color:var(--ink)}
+
+/* 그래프 띠 */
+.strip{border-top:1px solid var(--line);padding:4px 12px 6px;background:#fff}
+.sh{display:flex;gap:14px;align-items:center;font-size:11.5px;color:var(--muted);height:22px;white-space:nowrap}
+.sh b{color:var(--ink);font-size:12px}
+.key{display:inline-flex;align-items:center;gap:5px}
+.key i{display:inline-block;width:16px;height:0;border-top:2px solid var(--ink)}
+.key i.plan{border-top:2px dashed #9AA1AB}
+.key i.cap{border-top:1.5px solid var(--edge)}
+.key i.gap{height:9px;border:0;background:var(--down);opacity:.22}
+.sb{display:flex;gap:12px;height:132px}
+.gw{flex:1.35;min-width:0}
+.cw{flex:1;min-width:0;border-left:1px solid var(--rule);padding-left:12px;display:flex;flex-direction:column;gap:5px}
+.cw>b{font-size:12px}
+.cw{overflow:hidden}
+.halo{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+svg.gr{display:block;overflow:visible}
+.gt{font-size:10.5px;fill:var(--muted)}
+.gv{font-size:11px;fill:var(--ink);font-weight:600}
+.gs{font-size:10.5px;fill:var(--muted)}
+.gax{stroke:var(--rule);stroke-width:1}
+.ptr{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.pfu{fill:none;stroke:#9AA1AB;stroke-width:1.5;stroke-dasharray:4 4}
+.pcap{fill:none;stroke:var(--edge);stroke-width:1.5}
+.pgap{fill:var(--down);opacity:.2}
+.now{stroke:var(--ink);stroke-width:1}
+.nev{stroke:var(--edge);stroke-width:1;stroke-dasharray:2 3}
+
+/* 설정 패널 */
+.side{border-left:1px solid var(--line);padding:10px 12px;color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;gap:2px;min-width:0;overflow:hidden}
+.side>b{color:var(--ink);font-size:14px}
+.side label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.side label.nw{color:var(--ink)}
+.vb{padding:3px 9px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:600;background:#fff;white-space:nowrap}
+.sep{margin:6px 0 0;padding-top:8px;border-top:1px solid var(--rule);color:var(--ink);font-weight:700;font-size:12px}
+.sep small{font-weight:500;color:var(--muted)}
+.pcl{margin:8px 0 6px;padding:8px;border:1px solid var(--rule);border-radius:10px;--pd:14px}
+
+/* 조작 줄 */
+.ctl{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 14px;border-top:1px solid var(--line);white-space:nowrap;color:var(--muted)}
+.ctl .trk{width:90px;height:4px;border-radius:9px;background:linear-gradient(90deg,var(--ink) 50%,var(--track) 50%)}
+.box{padding:5px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:600;background:#fff}
+button.box{cursor:pointer}
+button.box.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ctl .seek{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:2px 10px;border:1px dashed #9AA1AB;border-radius:999px;font-size:11.5px}
+.ctl input[type=range]{width:150px;accent-color:var(--ink)}
+.ctl .end{margin-left:auto}.ctl .end b{color:var(--ink)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-source" viewBox="0 0 120 100"><circle cx="60" cy="34" r="16"/><path d="M28 88c0-20 14-32 32-32s32 12 32 32"/></symbol>
+  <symbol id="i-lb" viewBox="0 0 120 100"><circle cx="24" cy="50" r="10"/><path d="M34 50h18M52 50L84 22M52 50h32M52 50l32 28"/><circle cx="92" cy="20" r="7"/><circle cx="92" cy="50" r="7"/><circle cx="92" cy="80" r="7"/></symbol>
+  <symbol id="i-compute" viewBox="0 0 120 100"><rect x="20" y="12" width="80" height="22" rx="4"/><rect x="20" y="39" width="80" height="22" rx="4"/><rect x="20" y="66" width="80" height="22" rx="4"/><path d="M46 23h42M46 50h42M46 77h42M31 23h2M31 50h2M31 77h2"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 120 100"><rect x="8" y="35" width="24" height="30" rx="3"/><rect x="38" y="35" width="24" height="30" rx="3"/><rect x="68" y="35" width="24" height="30" rx="3"/><path d="M98 50h14M106 43l7 7-7 7"/></symbol>
+  <symbol id="i-cache" viewBox="0 0 120 100"><rect x="24" y="16" width="72" height="68" rx="8"/><path d="M66 26L44 54h14l-4 20 22-30H62z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 120 100"><ellipse cx="60" cy="24" rx="34" ry="11"/><path d="M26 24v52c0 6 15 11 34 11s34-5 34-11V24"/><path d="M26 50c0 6 15 11 34 11s34-5 34-11"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 120 100"><path d="M36 78a19 19 0 0 1-3-38 24 24 0 0 1 46-7 21 21 0 0 1 7 45z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="top">
+    <h1>클러스터 펼쳐 보기 시안</h1>
+    <p class="lead">파드를 늘리려 해도 노드에 자리가 없으면 기다립니다. 노드가 뜬 뒤에야 파드가 뜹니다. 그 모습을 노드 상자와 파드 칸으로 어디에 보일지 고릅니다. 아래 화면은 실제로 돕니다. "처음부터"를 눌러 보세요.</p>
+    <ul class="chips" aria-label="이미 정해 둔 것"><li>가상 계산 그대로</li><li>계산이 개수 하나에서 파드·노드 두 층으로</li><li>그래프 띠는 캔버스 아래 그대로</li><li>색은 문제에만</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 펼친 모습이 놓이는 곳</legend>
+      <label class="opt"><input type="radio" name="place" value="canvas"><span>가. 캔버스 안에서 블록이 펼쳐진다<small>요청이 들어가는 그 자리. 옆 블록을 밀거나 가린다</small></span></label>
+      <label class="opt"><input type="radio" name="place" value="strip"><span>나. 그래프 옆<span class="rec">추천</span><small>고른 컴퓨트의 지금 모습이 지난 그래프와 한 줄에. 캔버스 배치는 그대로</small></span></label>
+      <label class="opt"><input type="radio" name="place" value="panel"><span>다. 설정 패널 위<small>바꾸는 설정 바로 위. 좁아서 설정이 아래로 밀린다</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 노드 하나에 파드 몇 개</legend>
+      <label class="opt"><input type="radio" name="size" value="count"><span>가. 숫자 하나로 적는다<span class="rec">추천</span><small>"노드당 파드 수 4". 다른 설정처럼 숫자 칸</small></span></label>
+      <label class="opt"><input type="radio" name="size" value="preset"><span>나. 크기 셋에서 고른다<small>작은(4)·보통(8)·큰(16). 인스턴스 이름은 3단계에서</small></span></label>
+      <label class="opt"><input type="radio" name="size" value="cpu"><span>다. vCPU 로 계산한다<small>노드 2 vCPU ÷ 파드 0.5 vCPU = 4. 실제와 가깝고 칸이 둘</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 늘리는 동안의 표시</legend>
+      <label class="opt"><input type="radio" name="badge" value="label"><span>가. 빨강 그대로, 배지만 "늘리는 중"<span class="rec">추천</span><small>밀리는 것은 사실이고, 곧 따라잡는다는 것도 보인다</small></span></label>
+      <label class="opt"><input type="radio" name="badge" value="same"><span>나. 지금처럼 "먼저 무너짐"<small>늘리는 중인지는 펼친 모습에서만 안다</small></span></label>
+      <label class="opt"><input type="radio" name="badge" value="soft"><span>다. 주황 "늘리는 중"으로 낮춘다<small>요청이 밀리는데 덜 급해 보인다</small></span></label>
+    </fieldset>
+    <fieldset><legend>4. 노드에 자리가 없으면</legend>
+      <label class="opt"><input type="radio" name="nodes" value="auto"><span>가. 노드도 저절로 는다<span class="rec">추천</span><small>방식은 하나(자리가 없으면 하나 더). 방식 고르기는 3단계</small></span></label>
+      <label class="opt"><input type="radio" name="nodes" value="fixed"><span>나. 노드 수는 손으로 정한다<small>3단계 전까지는 "자리 없음"에서 멈춘 채로 보인다</small></span></label>
+    </fieldset>
+    <label class="memo" for="note">의견 (고친 뒤 칸을 벗어나면 저장됩니다)
+      <textarea id="note" placeholder="예: 파드마다 사용률도 보고 싶다, 노드 이름에 가용 영역을 붙이고 싶다"></textarea>
+    </label>
+    <div id="status" role="status">고른 것을 불러오는 중…</div>
+  </form>
+
+  <section class="look" aria-labelledby="h-canvas">
+    <div class="look-head"><h2 id="h-canvas">가. 캔버스 안에서 블록이 펼쳐진다</h2>
+      <ul class="chips"><li>요청이 흘러 들어가는 자리에서 보인다</li><li>그래프가 캔버스 폭 그대로</li><li class="minus">옆 블록을 밀거나 가린다</li><li class="minus">파드·노드가 많으면 캔버스를 차지한다</li><li class="minus">컴퓨트 둘을 같이 펼치기 어렵다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="canvas"></div></div>
+    <p class="hint">2분 20초에서 멈춰 있습니다. 빗금은 뜨는 중인 파드, 주황 점선은 자리가 없어 기다리는 파드, 점선 상자는 뜨는 중인 노드입니다. 빨간 파드는 한도를 넘겨 받고 있는 것입니다. 블록 위 "접기"를 누르면 지금의 블록으로 돌아갑니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-strip">
+    <div class="look-head"><h2 id="h-strip">나. 그래프 옆</h2>
+      <ul class="chips"><li>캔버스 배치가 그대로</li><li>지난 시간(그래프)과 지금(클러스터)이 한 줄에</li><li>고른 컴퓨트를 바꾸면 따라 바뀐다</li><li class="minus">그래프가 짧아진다</li><li class="minus">띠를 접으면 같이 안 보인다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="strip"></div></div>
+    <p class="hint">위와 같은 시각, 같은 값입니다. 조작은 세 화면이 같이 움직입니다.</p>
+  </section>
+
+  <section class="look" aria-labelledby="h-panel">
+    <div class="look-head"><h2 id="h-panel">다. 설정 패널 위</h2>
+      <ul class="chips"><li>바꾸는 설정 바로 위에서 보인다</li><li>캔버스·그래프가 그대로</li><li class="minus">좁아서 노드가 쌓이고 설정이 아래로 밀린다</li><li class="minus">좁은 화면(보기만)에는 패널이 없어 자리를 따로 둔다</li></ul></div>
+    <div class="scroll"><div class="app" data-v="panel"></div></div>
+    <p class="hint">패널의 "노드" 묶음은 세 화면에 다 있습니다. 2번과 4번을 바꾸면 줄이 바뀝니다.</p>
+  </section>
+
+  <section class="later" aria-labelledby="h-later">
+    <h2 id="h-later">묻지 않고 스펙에 이렇게 적습니다</h2>
+    <ul class="chips"><li>펼쳐지는 것은 EKS 컴퓨트만. Lambda 는 지금처럼 개수 하나</li><li>파드는 세 상태: 도는 중·뜨는 중·자리 없음. 처리 한도에는 도는 중만 든다</li><li>파드는 번호가 낮은 노드의 빈자리부터 채운다</li><li>줄일 때는 마지막에 뜬 파드부터, 빈 노드는 잠시 뒤 사라진다</li><li>노드에도 뜨는 시간이 있다(기본값은 공개 문서에서 확인)</li><li>그래프의 이름표에 "자리 없음 N"이 붙고, 노드가 뜬 시각이 그래프에 표시된다</li><li>올리면 뜨는 정보에 파드·노드 줄이 더해진다</li><li>노드 설정은 아키텍처와 같이 저장된다(저장 형식이 바뀌고, 앞 판은 그대로 열린다)</li><li>예시 "자동 확장하는 API"가 노드까지 늘어나는 모습이 된다</li><li>좁은 화면(보기만)에서도 보인다</li></ul>
+    <h2>뒤 단계로 넘깁니다</h2>
+    <ul class="chips"><li class="minus">무엇을 보고 파드를 늘리는가(사용률·큐 길이·요청 수), 한 번에 여럿 늘리기, 0개까지 줄이기는 3단계</li><li class="minus">노드를 늘리는 방식(Karpenter·Cluster Autoscaler)과 그에 따른 뜨는 시간·노드 크기 고르기는 3단계</li><li class="minus">스팟 회수, 노드 합치기, 파드를 노드에 채우는 순서의 세부는 다루지 않는다</li></ul>
+    <p class="note2">이 화면의 숫자는 시안용 어림 계산입니다(파드 하나에 초당 100, 15초마다 하나씩 늘림, 파드가 뜨는 데 30초, 노드가 뜨는 데 60초, 노드당 파드 4). 앱의 계산과 값이 다릅니다. "시각" 막대는 장면을 넘겨 보려고 시안에만 둔 것입니다.</p>
+    <p class="lead">다르게 하고 싶은 것은 위 의견 칸에 적어 주세요.</p>
+  </section>
+</div>
+<script>
+// 시안용 어림 계산: 파드 하나에 초당 100, 15초마다 사용률이 70% 를 넘으면 파드 하나를 더 바라고 35% 아래면 하나 줄인다.
+// 파드는 노드에 자리가 있어야 뜨고(30초), 자리가 없으면 기다린다. 노드는 뜨는 데 60초
+const T=300, PER=4, RATE=100, MAXP=12, MAXN=5, POD_BOOT=30, NODE_BOOT=60, PERIOD=15;
+const KEYS=['place','size','badge','nodes'];
+const REC={place:'strip',size:'count',badge:'label',nodes:'auto'};
+const picks={place:'',size:'',badge:'',nodes:'',note:''};
+const pickOf=k=>picks[k]||REC[k];
+const state={t:140,playing:false,speed:16,open:true};
+const VS=['canvas','strip','panel'];
+const KINDS=[['source','발생원'],['lb','로드 밸런서'],['compute','컴퓨트'],['queue','큐'],['cache','캐시'],['db','DB'],['ext','외부 API']];
+const num=v=>Math.round(v).toLocaleString('ko-KR');
+const pc=v=>Math.round(v*100)+'%';
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const ms=v=>v>=1000?(v/1000).toFixed(1)+'초':Math.round(v)+'ms';
+const icon=k=>`<svg class="ic" viewBox="0 0 120 100" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+const appOf=v=>document.querySelector(`.app[data-v=${v}]`);
+const trafficAt=s=>s>=60&&s<240?600:150;
+
+let SN=[];
+function simulate(){
+  const auto=pickOf('nodes')==='auto';
+  let pods=[1,2,3].map(id=>({id,node:1,ready:0})), nodes=[{id:1,ready:0,empty:-1}];
+  let nextPod=4, nextNode=2, q=0;
+  SN=[];
+  const place=s=>{
+    for(const p of pods){
+      if(p.node) continue;
+      const n=nodes.find(n=>n.ready<=s&&pods.filter(x=>x.node===n.id).length<PER);
+      if(!n) break;
+      p.node=n.id; p.ready=s+POD_BOOT;
+    }
+  };
+  for(let s=0;s<=T;s++){
+    const tr=trafficAt(s);
+    place(s);
+    if(s>0&&s%PERIOD===0){
+      const run=pods.filter(p=>p.node&&p.ready<=s).length, u=tr/(run*RATE);
+      const busy=pods.some(p=>!p.node||p.ready>s);
+      if(u>.7&&pods.length<MAXP){
+        pods.push({id:nextPod++,node:0,ready:1e9}); place(s);
+        if(auto&&nodes.length<MAXN){
+          const waiting=pods.filter(p=>!p.node).length, coming=nodes.filter(n=>n.ready>s).length*PER;
+          if(waiting>coming) nodes.push({id:nextNode++,ready:s+NODE_BOOT,empty:-1});
+        }
+      }else if(u<.35&&run>2&&!busy) pods.pop();
+    }
+    if(auto) nodes=nodes.filter(n=>{
+      if(n.id===1||n.ready>s) return true;
+      if(pods.some(p=>p.node===n.id)){n.empty=-1; return true}
+      if(n.empty<0) n.empty=s;
+      return s-n.empty<30;
+    });
+    const run=pods.filter(p=>p.node&&p.ready<=s).length, cap=run*RATE;
+    q=Math.min(cap*3,Math.max(0,q+tr-cap));
+    SN[s]={tr,cap,q,run,boot:pods.filter(p=>p.node&&p.ready>s).length,wait:pods.filter(p=>!p.node).length,pods:pods.map(p=>({...p})),nodes:nodes.map(n=>({...n}))};
+  }
+}
+
+function build(v){
+  appOf(v).innerHTML=`
+  <div class="bar"><b>bottleneck</b><span class="name-btn">자동 확장하는 API ▾</span><span class="sum" data-r="sum"></span></div>
+  <div class="rail">${KINDS.map(([k,n])=>`<span class="tool">${icon(k)}${n}</span>`).join('')}</div>
+  <div class="stage">
+    <div class="cv"><svg class="edges" data-r="edges"></svg>
+      <div class="blk" data-b="source">${icon('source')}<div class="n" style="justify-content:center"><b data-r="src"></b></div><span class="lbl">사용자</span></div>
+      <div class="blk" data-b="lb">${icon('lb')}<div class="g bar2"><i data-r="lbg"></i></div><div class="n"><b data-r="lbp"></b><span data-r="lbn"></span></div><span class="lbl">ALB</span></div>
+      <div class="blk sel" data-b="api">${v==='canvas'?'<button type="button" class="fold" data-act="fold"></button>':''}<span class="bdg" data-r="bdg" hidden></span>
+        ${icon('compute')}<div class="g" data-r="apig"></div><div class="n"><b data-r="apip"></b><span data-r="apin"></span></div>
+        <div class="oh">${icon('compute')}<div><div class="g" data-r="apig"></div><div class="n"><b data-r="apip"></b><span data-r="apin"></span></div></div></div>
+        ${v==='canvas'?'<div class="cl" data-r="cl"></div>':''}
+        <span class="lbl">API 서버</span></div>
+      <div class="blk" data-b="db">${icon('db')}<div class="g bar2"><i data-r="dbg"></i></div><div class="n"><b data-r="dbp"></b><span data-r="dbn"></span></div><span class="lbl">DB</span></div>
+    </div>
+    <div class="strip">
+      <div class="sh"><b>그래프 ▾</b><span class="key"><i></i>들어오는 양</span><span class="key"><i class="plan"></i>올 모양</span><span class="key"><i class="cap"></i>처리 한도</span><span class="key"><i class="gap"></i>못 따라간 동안</span></div>
+      <div class="sb"><div class="gw" data-r="gw"></div>${v==='strip'?'<div class="cw"><b>API 서버 <span data-r="cwn" style="font-weight:500;color:var(--muted)"></span></b><div class="cl" data-r="cl"></div></div>':''}</div>
+    </div>
+  </div>
+  <div class="side" data-r="side"></div>
+  <div class="ctl"><span>사용자</span><span class="box">600</span><span class="box">갑자기 ▾</span><span class="box">5분 ▾</span>
+    <button type="button" class="box" data-act="play" style="min-width:84px"></button><button type="button" class="box" data-act="reset">처음부터</button>
+    <span>빠르기</span><button type="button" class="box" data-act="sp" data-x="4">4배</button><button type="button" class="box" data-act="sp" data-x="16">16배</button>
+    <label class="seek">시각<input type="range" min="0" max="${T}" step="1" data-act="seek" aria-label="시각(시안에서만)"></label>
+    <span class="end">지난 시간 <b data-r="clk"></b></span></div>`;
+}
+
+const POS={fold:{source:40,lb:220,api:400,db:580},open:{source:16,lb:152,api:288,db:610}};
+function layout(v){
+  const el=appOf(v), open=v==='canvas'&&state.open, pos=POS[open?'open':'fold'];
+  const seq=['source','lb','api','db'], w=b=>b==='api'&&open?280:100;
+  for(const b of seq) el.querySelector(`[data-b=${b}]`).style.left=pos[b]+'px';
+  el.querySelector('[data-b=api]').classList.toggle('open',open);
+  el.querySelector('[data-r=edges]').innerHTML=`<defs><marker id="ar-${v}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#737A85"/></marker></defs>`+
+    seq.slice(1).map((b,i)=>`<line class="edge" x1="${pos[seq[i]]+w(seq[i])+5}" y1="50%" x2="${pos[b]-7}" y2="50%" marker-end="url(#ar-${v})"/>`).join('');
+  const fold=el.querySelector('[data-act=fold]');
+  if(fold) fold.textContent=open?'접기 ▴':'펼치기 ▾';
+}
+
+function side(v){
+  const size=pickOf('size'), auto=pickOf('nodes')==='auto';
+  const row=(a,b,nw)=>`<label${nw?' class="nw"':''}><span>${a}</span><span class="vb">${b}</span></label>`;
+  const sizeRows=size==='count'?row('노드당 파드 수','4',1):size==='preset'?row('노드 크기','작은 (파드 4) ▾',1):row('노드 vCPU','2',1)+row('파드 하나의 vCPU','0.5',1);
+  return `<b>API 서버</b><span>컴퓨트 · EKS</span>`+(v==='panel'?'<div class="pcl"><div class="cl" data-r="cl"></div></div>':'')+
+    row('자동 확장','켬')+row('파드 최소 · 최대','2 · 12')+row('기준 사용률','70 %')+row('확인 주기','15 초')+row('파드가 뜨는 시간','30 초')+
+    `<div class="sep">노드 <small>새로 생기는 줄</small></div>`+sizeRows+(auto?row('노드 최소 · 최대','1 · 5',1)+row('노드가 뜨는 시간','60 초',1):row('노드 수','1',1));
+}
+
+function cluster(n,s){
+  const nd=n.nodes.map(x=>{
+    const ps=n.pods.filter(p=>p.node===x.id), boot=x.ready>s;
+    const cells=ps.map(p=>`<i class="pd ${p.ready<=s?'run':'boot'}"></i>`).join('')+'<i class="pd"></i>'.repeat(PER-ps.length);
+    return `<div class="nd" data-s="${boot?'boot':'run'}"><span class="nn">${boot?'뜨는 중':'노드 '+x.id}</span><div class="pods">${cells}</div></div>`;
+  }).join('');
+  const wt=n.wait?`<div class="nd wt"><span class="nn">자리 없음 ${n.wait}</span><div class="pods">${'<i class="pd wait"></i>'.repeat(n.wait)}</div></div>`:'';
+  return nd+wt+'<div class="ck"><span><i class="pd run"></i>도는 중</span><span><i class="pd boot"></i>뜨는 중</span><span><i class="pd wait"></i>자리 없음</span></div>';
+}
+
+function graph(v,n,s){
+  const box=appOf(v).querySelector('[data-r=gw]'), W=box.clientWidth||420, H=132;
+  const top=16, h=H-32, ymax=1300, x=q=>(q/T*W).toFixed(1), y=q=>(top+h-Math.min(q,ymax)/ymax*h).toFixed(1);
+  let tr=`M0 ${y(SN[0].tr)}`, cap=`M0 ${y(SN[0].cap)}`, gap='', fu=`M${x(s)} ${y(trafficAt(s))}`, o='';
+  for(let k=1;k<=s;k++){tr+=`H${x(k)}V${y(SN[k].tr)}`; cap+=`H${x(k)}V${y(SN[k].cap)}`}
+  for(let k=0;k<s;k++) if(SN[k].tr>SN[k].cap) gap+=`M${x(k)} ${y(SN[k].tr)}H${x(k+1)}V${y(SN[k].cap)}H${x(k)}z`;
+  for(let k=s+1;k<=T;k++) fu+=`H${x(k)}V${y(trafficAt(k))}`;
+  for(let m=0;m<=5;m++) o+=`<line class="gax" x1="${x(m*60)}" y1="${top}" x2="${x(m*60)}" y2="${top+h}"/><text class="gt" x="${x(m*60)}" y="${H-3}" text-anchor="${m===0?'start':m===5?'end':'middle'}">${clock(m*60)}</text>`;
+  o+=`<line class="gax" x1="0" y1="${top+h}" x2="${W}" y2="${top+h}"/><path class="pgap" d="${gap}"/><path class="pfu" d="${fu}"/><path class="pcap" d="${cap}"/><path class="ptr" d="${tr}"/>`;
+  for(const node of n.nodes) if(node.id>1&&node.ready<=s) o+=`<line class="nev" x1="${x(node.ready)}" y1="${top}" x2="${x(node.ready)}" y2="${top+h}"/><text class="gt" x="${x(node.ready)}" y="10" text-anchor="middle">노드 ${node.id} 뜸</text>`;
+  if(s>0){
+    const left=s/T>.6, tx=+x(s)+(left?-6:6), a=left?'end':'start';
+    o+=`<line class="now" x1="${x(s)}" y1="4" x2="${x(s)}" y2="${top+h}"/>`+
+      `<text class="gv halo" x="${tx}" y="${top+12}" text-anchor="${a}">초당 ${num(n.tr)} · 한도 ${num(n.cap)}</text>`+
+      `<text class="gs halo" x="${tx}" y="${top+25}" text-anchor="${a}">파드 ${n.run}${n.boot?'+'+n.boot:''}${n.wait?' · 자리 없음 '+n.wait:''}</text>`;
+  }
+  box.innerHTML=`<svg class="gr" width="${W}" height="${H}" role="img" aria-label="시간에 따른 들어오는 양과 처리 한도">${o}</svg>`;
+}
+
+function render(){
+  const s=Math.min(T,Math.floor(state.t)), n=SN[s], badge=pickOf('badge');
+  const nodeBoot=n.nodes.filter(x=>x.ready>s).length, nodeRun=n.nodes.length-nodeBoot;
+  const over=n.tr>n.cap, down=over||n.q>0, scaling=n.boot>0||nodeBoot>0, u=n.tr/n.cap;
+  const soft=down&&scaling&&badge==='soft';
+  const st=down?(soft?'warn':'down'):u>.7?'warn':'';
+  const bdg=down?(scaling&&badge!=='same'?'늘리는 중':'먼저 무너짐'):'';
+  const rt=60+n.q/n.cap*1000, served=Math.min(n.tr,n.cap);
+  const cells=n.pods.filter(p=>p.node).map(p=>`<i class="${p.ready<=s?'f':''}"></i>`).join('');
+  const cl=cluster(n,s);
+  for(const v of VS){
+    const el=appOf(v), set=(name,f)=>el.querySelectorAll(`[data-r="${name}"]`).forEach(f);
+    set('sum',e=>e.innerHTML=`응답 시간 <b>${ms(rt)}</b>&ensp;먼저 무너진 곳 <b class="${down&&!soft?'bad':''}">${down&&!soft?'API 서버':'없음'}</b>`);
+    set('src',e=>e.textContent='초당 '+num(n.tr));
+    set('lbg',e=>e.style.width=pc(n.tr/5000)); set('lbp',e=>e.textContent=pc(n.tr/5000)); set('lbn',e=>e.textContent='초당 '+num(n.tr));
+    set('apig',e=>e.innerHTML=cells); set('apip',e=>e.textContent=pc(u)); set('apin',e=>e.textContent=n.q>0?'쌓임 '+num(n.q):ms(rt));
+    set('dbg',e=>e.style.width=pc(served/800)); set('dbp',e=>e.textContent=pc(served/800)); set('dbn',e=>e.textContent='초당 '+num(served));
+    el.querySelector('[data-b=api]').dataset.state=st;
+    set('bdg',e=>{e.hidden=!bdg; e.textContent=bdg; e.className='bdg '+(soft?'warn':'down')});
+    set('cl',e=>{e.innerHTML=cl; e.dataset.over=over});
+    set('cwn',e=>e.textContent=`파드 ${n.run}${n.boot?'+'+n.boot:''} · 노드 ${nodeRun}${nodeBoot?'+'+nodeBoot:''}`);
+    set('clk',e=>e.textContent=clock(s));
+    el.querySelector('[data-act=seek]').value=s;
+    el.querySelector('[data-act=play]').textContent=state.playing?'멈춤':s>=T?'다시 돌리기':'이어 가기';
+    el.querySelectorAll('[data-act=sp]').forEach(b=>b.classList.toggle('on',+b.dataset.x===state.speed));
+    graph(v,n,s);
+  }
+}
+
+let last=0, shown=-1;
+function tick(now){
+  const dt=Math.min(.1,(now-last)/1000); last=now;
+  if(state.playing){state.t+=dt*state.speed; if(state.t>=T){state.t=T; state.playing=false; shown=-1}}
+  const s=Math.floor(state.t);
+  if(s!==shown){shown=s; render()}
+  requestAnimationFrame(tick);
+}
+function redraw(){shown=-1}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b||b.dataset.act==='seek') return;
+  const act=b.dataset.act;
+  if(act==='play'){if(state.t>=T) state.t=0; state.playing=!state.playing}
+  if(act==='reset'){state.t=0; state.playing=true}
+  if(act==='sp') state.speed=+b.dataset.x;
+  if(act==='fold'){state.open=!state.open; layout('canvas')}
+  redraw();
+});
+document.addEventListener('input',e=>{
+  if(e.target.dataset?.act!=='seek') return;
+  state.t=+e.target.value; state.playing=false; redraw();
+});
+addEventListener('resize',redraw);
+
+const form=document.getElementById('pick'), note=document.getElementById('note'), status=document.getElementById('status');
+let doc=null, writing=Promise.resolve();
+function say(text,bad){status.textContent=text; status.classList.toggle('bad',!!bad)}
+function lock(on){form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on)}
+function apply(){
+  simulate();
+  for(const v of VS){appOf(v).querySelector('[data-r=side]').innerHTML=side(v); layout(v)}
+  redraw();
+}
+function show(){
+  for(const k of KEYS) form.querySelectorAll(`input[name=${k}]`).forEach(r=>r.checked=r.value===picks[k]);
+  note.value=picks.note||'';
+  apply();
+}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; apply(); save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+VS.forEach(build);
+apply();
+requestAnimationFrame(tick);
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/cluster-v1'), snap=await ref.get();
+    if(snap.exists){const d=snap.data(); for(const k of [...KEYS,'note']) if(typeof d[k]==='string') picks[k]=d[k]}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(snap.exists?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 추천은 그래프 옆 · 숫자 하나 · 배지만 "늘리는 중" · 노드도 저절로.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
