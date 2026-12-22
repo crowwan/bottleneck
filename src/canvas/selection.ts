@@ -1,6 +1,50 @@
-// 고른 것(SPEC-003 "옮기기와 고르기"): 요소 하나 또는 연결 하나. 한 번에 하나만 고른다. 앱(App)의 상태다
-export type Selection = { readonly type: 'element' | 'connection'; readonly id: string }
+// 고른 것(SPEC-003 "옮기기와 고르기", SPEC-009 "여럿 고르기"): 요소 여럿 또는 연결 하나. 앱(App)의 상태다.
+// 하나를 고른 것은 ids 가 하나다. ids 는 비지 않는다(고른 것이 없으면 null)
+import type { Architecture } from '../sim/architecture'
 
-export function isSelected(selection: Selection | null, type: Selection['type'], id: string): boolean {
-  return selection !== null && selection.type === type && selection.id === id
+export type Selection = { readonly type: 'elements'; readonly ids: readonly string[] } | { readonly type: 'connection'; readonly id: string }
+
+export function elementsSelection(ids: readonly string[]): Selection | null {
+  return ids.length === 0 ? null : { type: 'elements', ids }
+}
+
+export function selectedElementIds(selection: Selection | null): readonly string[] {
+  return selection?.type === 'elements' ? selection.ids : []
+}
+
+// 요소를 하나만 골랐으면 그 id, 아니면 null. 하나일 때만 쓰는 곳(패널의 요소 줄 · ＋ · 붙는 자리 · 그래프 · 클러스터 칸)은 모두 이것으로 묻는다
+export function onlyElementId(selection: Selection | null): string | null {
+  const ids = selectedElementIds(selection)
+  return ids.length === 1 ? ids[0] : null
+}
+
+export function hasManyElements(selection: Selection | null): boolean {
+  return selectedElementIds(selection).length > 1
+}
+
+// Shift + 누르기 · Shift + Enter: 더하고, 이미 골랐으면 뺀다. 연결을 고른 채면 연결을 풀고 그 요소 하나
+export function toggleElement(selection: Selection | null, id: string): Selection | null {
+  const ids = selectedElementIds(selection)
+  return elementsSelection(ids.includes(id) ? ids.filter((each) => each !== id) : [...ids, id])
+}
+
+// 네모에 걸친 요소를 더한다. 더할 것이 없으면 그대로(고른 연결도 그대로)
+export function addElements(selection: Selection | null, added: readonly string[]): Selection | null {
+  const ids = selectedElementIds(selection)
+  const fresh = added.filter((id) => !ids.includes(id))
+  return fresh.length === 0 ? selection : elementsSelection([...ids, ...fresh])
+}
+
+export function isSameSelection(a: Selection | null, b: Selection | null): boolean {
+  if (a === null || b === null) return a === b
+  if (a.type === 'connection') return b.type === 'connection' && a.id === b.id
+  return b.type === 'elements' && a.ids.length === b.ids.length && a.ids.every((id, index) => id === b.ids[index])
+}
+
+// 아키텍처에 남아 있는 것만. 모두 있으면 같은 객체를 돌려준다
+export function existingSelection({ elements, connections }: Architecture, selection: Selection | null): Selection | null {
+  if (selection === null) return null
+  if (selection.type === 'connection') return connections.some(({ id }) => id === selection.id) ? selection : null
+  const ids = selection.ids.filter((id) => elements.some((element) => element.id === id))
+  return ids.length === selection.ids.length ? selection : elementsSelection(ids)
 }

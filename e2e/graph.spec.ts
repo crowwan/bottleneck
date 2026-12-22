@@ -126,19 +126,20 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect(await boxOf(canvasOf(page))).toEqual(canvasBefore)
   })
 
-  test('AC-15 1280×720 에서 띠를 펼친 채 놓기 줄의 종류 일곱과 되돌리기·다시 하기가 스크롤 없이 다 보인다', async ({ page }) => {
+  test('AC-15 1280×720 에서 띠를 펼친 채 놓기 줄의 종류 일곱과 되돌리기·다시 하기·단축키가 스크롤 없이 다 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
     const kinds = kindsOf(page)
     expect(await kinds.evaluate((list) => list.scrollHeight - list.clientHeight)).toBe(0)
     await expect(kinds.getByRole('button')).toHaveCount(7)
-    for (const button of [...(await kinds.getByRole('button').all()), page.getByRole('button', { name: '되돌리기' }), page.getByRole('button', { name: '다시 하기' })]) {
+    const tools = ['되돌리기', '다시 하기', '단축키'].map((name) => railOf(page).getByRole('button', { name }))
+    for (const button of [...(await kinds.getByRole('button').all()), ...tools]) {
       await expect(button).toBeInViewport({ ratio: 1 })
     }
   })
 
-  test('화면이 낮아 놓기 줄이 모자라면 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있고, 되돌리기·다시 하기는 늘 보인다', async ({ page }) => {
+  test('화면이 낮아 놓기 줄이 모자라면 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있고, 되돌리기·다시 하기·단축키는 늘 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 })
     await page.goto('/')
     await opened(page)
@@ -146,7 +147,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     const rail = await boxOf(railOf(page))
     expect(await kinds.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true)
 
-    for (const name of ['되돌리기', '다시 하기']) {
+    for (const name of ['되돌리기', '다시 하기', '단축키']) {
       const button = await boxOf(page.getByRole('button', { name }))
       expect(button.y).toBeGreaterThanOrEqual(rail.y)
       expect(button.y + button.height).toBeLessThanOrEqual(rail.y + rail.height)

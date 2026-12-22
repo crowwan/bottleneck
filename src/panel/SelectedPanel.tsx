@@ -1,7 +1,8 @@
-import type { Selection } from '../canvas/selection'
+import { onlyElementId, selectedElementIds, type Selection } from '../canvas/selection'
 import type { Architecture } from '../sim/architecture'
 import { ConnectionPanel } from './ConnectionPanel'
 import { ElementPanel } from './ElementPanel'
+import { ElementsPanel } from './ElementsPanel'
 import type { PanelActions } from './panelActions'
 import { SettingsPanel } from './SettingsPanel'
 import type { GroupFolds } from './useGroupFolds'
@@ -15,13 +16,19 @@ type SelectedPanelProps = {
 }
 
 // 고른 것의 설정 패널(SPEC-003 "설정 패널"). 요소는 이름·종류·제품과 종류마다의 줄(ElementPanel),
-// 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 맨 아래 "지우기". 고른 것이 아키텍처에 없으면 안내 한 줄
+// 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 맨 아래 "지우기".
+// 요소를 여럿 골랐으면 고른 수와 종류마다의 수(ElementsPanel, SPEC-009). 고른 것이 아키텍처에 없으면 안내 한 줄
 export function SelectedPanel({ architecture, selection, actions, folds, onDelete }: SelectedPanelProps) {
-  if (selection?.type === 'element') {
-    const element = architecture.elements.find((candidate) => candidate.id === selection.id)
-    // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
-    if (element) return <ElementPanel key={element.id} element={element} actions={actions} folds={folds} onDelete={onDelete} />
-  }
+  const elementId = onlyElementId(selection)
+  const element = architecture.elements.find((candidate) => candidate.id === elementId)
+  // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
+  if (element) return <ElementPanel key={element.id} element={element} actions={actions} folds={folds} onDelete={onDelete} />
+
+  const ids = selectedElementIds(selection)
+  const kinds = architecture.elements.filter(({ id }) => ids.includes(id)).map(({ kind }) => kind)
+  // "복제"와 "지우기"는 #187 이 잇는다
+  if (kinds.length > 1) return <ElementsPanel kinds={kinds} />
+
   if (selection?.type === 'connection') {
     const connection = architecture.connections.find((candidate) => candidate.id === selection.id)
     const from = architecture.elements.find((element) => element.id === connection?.from)

@@ -5,8 +5,18 @@ import { Canvas } from './canvas/Canvas'
 import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, Spot } from './canvas/placement'
 import { ProblemList } from './canvas/ProblemList'
-import { isSelected, type Selection } from './canvas/selection'
+import {
+  addElements,
+  elementsSelection,
+  existingSelection,
+  hasManyElements,
+  isSameSelection,
+  onlyElementId,
+  toggleElement,
+  type Selection,
+} from './canvas/selection'
 import { finishedNotice } from './controls/loadTest'
+import { ShortcutsDialog, type ShortcutsDialogHandle } from './controls/ShortcutsDialog'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
@@ -51,9 +61,6 @@ import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
 import { Summary } from './summary/Summary'
 import './App.css'
 
-// 단축키가 ⌘ 인가 Ctrl 인가
-const MAC = usesCommandKey(navigator.platform)
-
 type AppProps = {
   // 처음 문서. 넘기면 저장소를 읽지 않고 이것으로 연다(테스트가 특정·고장 낸 아키텍처로 시작한다).
   // 없으면 브라우저 저장소의 문서, 저장된 것이 없으면 예시 "큐로 나눈 비동기 작업"(SPEC-004 AC-4)
@@ -70,6 +77,8 @@ type AppProps = {
   pageHide?: PageHide
   // 앱의 버전. 테스트가 옛것·새것을 본 브라우저를 가르려고 넣는다. 없으면 package.json 의 것
   version?: string
+  // 단축키가 ⌘ 인가 Ctrl 인가. 테스트가 둘 다 보려고 넣는다. 없으면 이 컴퓨터의 것
+  mac?: boolean
 }
 
 // 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005, 클러스터 칸은 SPEC-006) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
@@ -87,6 +96,7 @@ export function App({
   saveTimer = BROWSER_TIMER,
   pageHide = browserPageHide,
   version = APP_VERSION,
+  mac = usesCommandKey(navigator.platform),
 }: AppProps) {
   // 알림은 다른 것을 열어 LiveView 를 다시 세워도 이어지도록 그 바깥에서 갖는다
   const [notices] = useState(() => givenNotices ?? createNoticeStore())
@@ -144,16 +154,24 @@ export function App({
   // 방금 것 되살리기(되살린 문서는 고친 것, 지금 문서가 고친 것이면 둘이 자리를 바꾼다)
   const restoreKept = useCallback(() => openWith(workspace.restore), [openWith, workspace])
 
-  // 지금 떠 있는 창(없으면 null). 닫으면 포커스는 버전 단추로(누른 단추에 포커스를 주지 않는 브라우저에서도)
-  const [dialog, setDialog] = useState<'whatsNew' | null>(null)
+  // 지금 떠 있는 창(없으면 null)
+  const [dialog, setDialog] = useState<'whatsNew' | 'shortcuts' | null>(null)
   const showWhatsNew = useCallback(() => setDialog('whatsNew'), [])
   // 새 버전 알림과 본 버전. 저장된 것을 읽지 못했다는 알림이 먼저다(SPEC-007 AC-20)
   const whatsNew = useNewVersion({ storage: usedStorage, version, notices, held: unreadable, onOpen: showWhatsNew })
+  // 닫으면 포커스는 버전 단추로(알림의 "보기"로 열었어도, 누른 단추에 포커스를 주지 않는 브라우저에서도)
   const versionButton = useRef<HTMLButtonElement>(null)
   const closeWhatsNew = useCallback(() => {
     setDialog(null)
     versionButton.current?.focus()
   }, [])
+  // 단축키 목록(SPEC-009). 닫힌 뒤의 포커스는 창이 열기 전 자리로 돌려준다(ShortcutsDialog)
+  const shortcutsDialog = useRef<ShortcutsDialogHandle>(null)
+  const closeShortcuts = useCallback(() => setDialog(null), [])
+  function toggleShortcuts(): void {
+    if (dialog === 'shortcuts') shortcutsDialog.current?.close()
+    else setDialog('shortcuts')
+  }
 
   const topStart = (
     <>
@@ -207,9 +225,12 @@ export function App({
         graphOpen={graphOpen}
         onGraphToggle={() => setGraphOpen((open) => !open)}
         folds={folds}
+        mac={mac}
         overlay={dialog ?? (menuOpen ? 'nameMenu' : null)}
+        onToggleShortcuts={toggleShortcuts}
       />
       {whatsNewDialog}
+      {dialog === 'shortcuts' && <ShortcutsDialog ref={shortcutsDialog} mac={mac} wide={wide} onClose={closeShortcuts} />}
     </>
   )
 }
@@ -254,13 +275,16 @@ type LiveViewProps = {
   folds: GroupFolds
   // 앱 위에 떠 있는 것(이름 메뉴·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
   overlay: Overlay | null
+  mac: boolean // 단축키가 ⌘ 인가 Ctrl 인가
+  // 단축키 목록 창을 연다. 떠 있으면 닫는다("?" 키, 놓기 줄의 ? 단추)
+  onToggleShortcuts(): void
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
-// 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay }: LiveViewProps) {
+// 고른 것(요소 여럿 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -283,10 +307,11 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
   const [selection, setSelection] = useState<Selection | null>(null)
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
-  // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 푼다. 되살아난 요소는 고르지 않는다
-  if (selection !== null && (!wide || !existsIn(architecture, selection))) setSelection(null)
-  // 그래프에 선을 더 그릴 고른 요소
-  const picked = pickedElementOf(architecture, selection?.type === 'element' ? selection.id : null)
+  // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 남은 것만 고른 채다. 되살아난 요소는 고르지 않는다
+  const remaining = wide ? existingSelection(architecture, selection) : null
+  if (remaining !== selection) setSelection(remaining)
+  // 그래프에 선을 더 그릴 고른 요소. 여럿을 고른 동안은 고른 요소가 없을 때와 같다(SPEC-009 AC-21). 클러스터 칸도 이것을 따른다
+  const picked = pickedElementOf(architecture, onlyElementId(selection))
   // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
   const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
@@ -297,7 +322,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
       const result = edit(editorStore.get(), { type: 'addElement', kind, x: spot.x, y: spot.y })
       if (!result.ok) return
       editorStore.update(() => result.editor)
-      if (result.created.elementId !== null) setSelection({ type: 'element', id: result.created.elementId })
+      if (result.created.elementId !== null) setSelection(elementsSelection([result.created.elementId]))
     },
     [editorStore],
   )
@@ -308,8 +333,9 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
 
   // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로
   // (사라진 단추·블록에 남지 않게). 지운 요소의 모양이 한 번 더 그려져도 깨지지 않는다(blockStore 가 null, 모양은 빈 것)
+  // 여럿을 골랐을 때의 지우기는 #187 이 잇는다. 그때까지는 아무 일도 하지 않는다
   const deleteSelected = useCallback(() => {
-    if (selection === null) return
+    if (selection === null || hasManyElements(selection)) return
     canvas.current?.focus()
     editorStore.update(applying(removeCommandOf(selection)))
     setSelection(null)
@@ -357,20 +383,25 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
       case 'toggleGraph':
         onGraphToggle()
         return true
+      case 'toggleShortcuts':
+        onToggleShortcuts()
+        return true
       case 'held':
         return true
-      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘A #186, ⌘D #187, ? #188
-      case 'placeKind':
       case 'selectAll':
+        // 요소가 없어도 막는다: 브라우저가 화면의 글자를 모두 고르지 않게
+        setSelection(elementsSelection(architecture.elements.map(({ id }) => id)))
+        return true
+      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘D #187
+      case 'placeKind':
       case 'duplicate':
-      case 'toggleShortcuts':
         return false
     }
   }
 
   // 앱의 단축키. 어떤 키를 언제 받는지(칸의 키인가, 메뉴·창이 떠 있는가, 좁은 화면인가)는 표가 정한다(src/controls/shortcuts)
   const onShortcutKey = useEffectEvent((event: KeyboardEvent) => {
-    const action = shortcutOf(event, { mac: MAC, wide, overlay, pointerHeld: pointer.current?.now() ?? false })
+    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false })
     if (action !== null && runShortcut(action)) event.preventDefault()
   })
   useEffect(() => {
@@ -394,6 +425,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             canRedo={canRedo(editor)}
             onUndo={() => travel('undo')}
             onRedo={() => travel('redo')}
+            onShowShortcuts={onToggleShortcuts}
           />
         )}
         <div className="app-stage">
@@ -453,12 +485,6 @@ function shapeCommand({ id, requestsPerSecond }: TrafficSource, shape: LoadShape
   return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape } } }
 }
 
-// 고른 것이 아키텍처에 있는가
-function existsIn(architecture: Architecture, selection: Selection): boolean {
-  const items: readonly { readonly id: string }[] = selection.type === 'element' ? architecture.elements : architecture.connections
-  return items.some((item) => item.id === selection.id)
-}
-
 // 명령 하나를 적용한다. 받지 않은 명령은 편집 상태 그대로
 function applying(command: EditCommand): (editor: Editor) => Editor {
   return (editor) => {
@@ -469,17 +495,21 @@ function applying(command: EditCommand): (editor: Editor) => Editor {
 
 // 고른 것을 지우는 명령. 요소를 지우면 닿은 연결도 같이 지워진다(명령 하나, 되돌리기 한 단계)
 function removeCommandOf(selection: Selection): EditCommand {
-  return selection.type === 'element' ? { type: 'removeElements', ids: [selection.id] } : { type: 'removeConnection', id: selection.id }
+  return selection.type === 'elements' ? { type: 'removeElements', ids: selection.ids } : { type: 'removeConnection', id: selection.id }
 }
 
 // 캔버스의 손동작 → 편집 상태·고른 것. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다
 function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAction<Selection | null>>): EditActions {
   return {
-    select(target) {
-      setSelection((current) => (isSelected(current, target.type, target.id) ? current : target))
+    select(next) {
+      // 같은 것을 다시 고르면 앞 객체 그대로(캔버스의 요소를 다시 만들지 않는다)
+      setSelection((current) => (isSameSelection(current, next) ? current : next))
     },
-    unselect(target) {
-      setSelection((current) => (isSelected(current, target.type, target.id) ? null : current))
+    toggleElement(id) {
+      setSelection((current) => toggleElement(current, id))
+    },
+    addElements(ids) {
+      setSelection((current) => addElements(current, ids))
     },
     moveTo(id, x, y) {
       store.update((editor) => moveTo(editor, id, x, y))
@@ -507,7 +537,7 @@ function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAc
       if (!result.ok || result.created.elementId === null) return null
       const created = result.created.elementId
       store.update(() => result.editor)
-      setSelection({ type: 'element', id: created })
+      setSelection(elementsSelection([created]))
       return created
     },
   }

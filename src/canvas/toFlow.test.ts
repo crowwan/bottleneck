@@ -91,9 +91,17 @@ describe('SPEC-003 놓고 잇기 — 고칠 수 있는 캔버스의 요소·연�
   })
 
   it('AC-9 고른 요소 하나만 selected 이고, 연결은 아무것도 고른 상태가 아니다', () => {
-    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: { type: 'element', id: 'db' } })
+    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: { type: 'elements', ids: ['db'] } })
 
     expect(flow.nodes.filter((node) => node.selected).map((node) => node.id)).toEqual(['db'])
+    expect(flow.edges.some((edge) => edge.selected)).toBe(false)
+  })
+
+  it('SPEC-009 AC-13 여럿을 고르면 모두 selected 이고, 그동안 어느 요소에도 붙는 자리가 없다(connectable)', () => {
+    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: true, selection: { type: 'elements', ids: ['db', 'api'] } })
+
+    expect(flow.nodes.filter((node) => node.selected).map((node) => node.id)).toEqual(['api', 'db'])
+    expect(flow.nodes.some((node) => node.connectable)).toBe(false)
     expect(flow.edges.some((edge) => edge.selected)).toBe(false)
   })
 
@@ -105,7 +113,7 @@ describe('SPEC-003 놓고 잇기 — 고칠 수 있는 캔버스의 요소·연�
   })
 
   it('AC-3 좁은 화면(보기만)에서는 고른 것을 받아도 아무것도 고른 상태가 아니다', () => {
-    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: false, selection: { type: 'element', id: 'db' } })
+    const flow = architectureToFlow(BASELINE_ARCHITECTURE, { editable: false, selection: { type: 'elements', ids: ['db'] } })
 
     expect(flow.nodes.some((node) => node.selected)).toBe(false)
   })
