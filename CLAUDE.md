@@ -25,6 +25,8 @@
   - #112: 모양이 끝나면 멈추는 고리 — 이어진 발생원 가운데 "일정"이 아닌 것이 있으면 시험 길이의 걸음에서 정확히 멈춘다(16배에서도, 남는 시간은 버림). 끝남은 `loop.isFinished()`(바뀌면 subscribe 로 알림), 끝난 뒤 `setRunning(true)` 는 끝 값으로 이어 가기(시각이 길이에 닿았으면 다시 멈추지 않음), 끝난 뒤 `reset()` 은 바로 돈다. 길이가 바뀌거나 길이를 지난 뒤 모양이 바뀐 아키텍처를 받으면 고리가 처음부터(멈춤·빠르기 그대로). 고리가 스스로 멈추거나 돌면 `onRunningChange` 로 App 의 멈춤 상태에 알린다. 단추 이름·알림은 #115
   - #113: 그래프 기록 저장소 `src/graph/history.ts`(React 를 모름, 고리를 구독만). 계산의 시각 1초마다 한 점을 시험 길이만큼(첫 점 0:01), `readPoints`·`readElement`(시각 구간, 양 끝 포함), 바뀌었는지는 `getRevision`. 응답 시간·오류율·트래픽 합은 위 줄 요약과 같은 `connectedLoadOf`(summarize.ts, 보내는 요청이 없으면 null). 고친 아키텍처는 고리와 함께 `history.setArchitecture` 에도 넘긴다(멈춘 동안 지웠다 되돌린 요소). 앱에 붙이는 것은 #116
   - #114: 예시 넷째 "자동 확장하는 API"(`autoscaleApi`, `src/sim/examples.ts`) — 사용자(갑자기, 꼭대기 초당 600) → ALB → API 서버(EKS 파드 3, 자동 확장 켬) → DB(RDS 보통). 1:00 에 뛰어 2:15 에 따라잡고(가장 많을 때 11개) 끝 값으로 이어 가면 4개까지 준다. 숫자는 `examples-run.test.ts` 와 스펙 "예시 넷째" 표에 고정. 처음 방문에 열리는 것은 그대로 "큐로 나눈 비동기 작업"
+  - #115: 조작 줄에서 모양·길이 고르기. 발생원마다 숫자 칸 뒤 "〈이름〉 모양"(setSettings), 멈춤 앞 "시험 길이"(setDuration), 둘 다 panelActions.edit 로 한 단계, 좁은 화면에서도. 목록·그림의 점·끝난 알림 문장은 `src/controls/loadTest.ts`. 끝나서 멈추면(loop.isFinished) 단추가 "끝 값으로 이어 가기"(폭은 가장 긴 이름에 고정)이고 알림 한 줄. 끝나서 멈춘 채 다른 것을 열면 연 문서는 돈다(App 이 loopRef 로 고리에 묻는다, 사람이 멈춘 것이면 멈춘 채). 폭 390 은 세 줄 157px(슬라이더가 `--traffic-slider-min-w` 까지 줄고 시간 묶음은 display: contents), 1280 은 발생원 하나 한 줄·둘 두 줄
+  - #116: 그래프 띠를 앱에 붙임(트래픽·올 모양·응답 시간). 화면 네 줄, 접힘은 App 의 상태(처음만 화면 폭을 따름, 저장 안 함). 기록은 LiveView 가 고리 바로 뒤에 만들고 고친 아키텍처를 고리·기록 둘 다에 넘긴다. 그릴 값은 순수 함수 `src/graph/graphView.ts`(기록·올 모양이 그대로면 같은 객체), React 로 그린다(요소 30개 16배에서 펼침·접힘 프레임 같음). 이어진 발생원은 `connectedSourcesOf`(architecture.ts) 하나로. 놓기 줄이 낮으면 종류 목록만 스크롤하고 되돌리기·다시 하기는 늘 보인다. 높이 720 에서 놓기 줄로 여럿 놓는 E2E 는 띠를 접고 시작한다
 - 끝난 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, done 2026-12-20, 상위 이슈 #14, 하위 #15~#21). 계산은 `src/sim`, 화면이 아는 것은 `createState`·`step`·`readResult` 셋
   - #15: 값의 타입·연결 방식·제품 표·저장 형식(`src/sim`)
   - #16: 검사(`validateArchitecture`, 문제 코드 여덟 개 — 스펙의 짝·자기 자신·두 번째 연결·순환·범위 + 겹치는 id·없는 요소·자동 확장 최소>최대)와 기준 예시(`BASELINE_ARCHITECTURE`)
@@ -80,10 +82,10 @@
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
-  - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+  - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts`·`src/graph/graphView*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`)
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`), 조작 줄의 모양·길이(배치·키보드·새로 고침)는 `e2e/load-test.spec.ts`, 그래프 띠의 배치(폭·접힘·지금 선·축 밀림·폭 390)는 `e2e/graph.spec.ts`, 포커스 링을 그림으로 보는 도우미는 `e2e/focusRing.ts`. 끝난 뒤의 단추·알림·다른 것 열기는 `src/AppLoad.test.tsx`
 
 ## 실행
 
@@ -109,7 +111,7 @@ CI(`.github/workflows/ci.yml`)는 PR 과 main 푸시마다 린트 → 타입 검
 ```
 src/
   main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
-  App.tsx         첫 화면: 위 줄(이름 단추·요약), [놓기 줄 · 캔버스(또는 문제 목록) · 설정 패널], 아래 조작 줄. LiveView 가 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것을 갖는다. App 이 멈춤·빠르기·이름 메뉴 열림·연 문서와 연 횟수(LiveView 의 key — 다른 것을 열면 다시 세운다)를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 문서 쪽(작업 공간 저장소, useWorkspace)·알림 저장소·연 문서를 LiveView 바깥에서 갖는다. 처음 문서·프레임·탭 가림·화면 폭·알림 저장소·브라우저 저장소·저장 타이머·페이지 닫힘을 받는 자리가 있다(처음 문서를 넘기면 저장소를 읽지 않는다. 기본은 저장된 문서 또는 "큐로 나눈 비동기 작업"·브라우저 것)
+  App.tsx         첫 화면: 위 줄(이름 단추·요약), [놓기 줄 · 캔버스(또는 문제 목록) · 설정 패널], 그래프 띠(접힘은 App 의 상태), 아래 조작 줄. LiveView 가 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것을 갖는다. App 이 멈춤·빠르기·이름 메뉴 열림·연 문서와 연 횟수(LiveView 의 key — 다른 것을 열면 다시 세운다)를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 문서 쪽(작업 공간 저장소, useWorkspace)·알림 저장소·연 문서를 LiveView 바깥에서 갖는다. 처음 문서·프레임·탭 가림·화면 폭·알림 저장소·브라우저 저장소·저장 타이머·페이지 닫힘을 받는 자리가 있다(처음 문서를 넘기면 저장소를 읽지 않는다. 기본은 저장된 문서 또는 "큐로 나눈 비동기 작업"·브라우저 것)
   base.css        기본 스타일 (토큰만 쓴다)
   timer.ts        넣어 받는 타이머의 타입(Timer)과 브라우저 값(BROWSER_TIMER). 알림의 4초·저장의 0.5초가 같이 쓴다. 테스트는 src/test/frames.ts 의 manualTimer
   layout/
@@ -138,8 +140,9 @@ src/
     Summary       요약(값마다 useSimValue). 알림 영역은 먼저 무너진 곳 하나. SummaryView 는 모양만(카탈로그)
   controls/       아래 조작 줄
     traffic.ts    발생원 목록, 슬라이더 끝(처음 값 × 4), 화살표 키 한 번에 10(arrowStep), 끌어 넣은 값은 10 단위(draggedTraffic), 숫자 칸에 받는 값(0 이상의 정수)
-    TrafficControl  발생원 하나의 슬라이더(눈금 1, 화살표 10, 끌기 10 단위, 길·손잡이를 직접 그려 포커스 링은 손잡이에만) + 숫자 칸(Enter·떠날 때 반영, 늘어난 끝은 줄지 않음). 숫자 칸은 onChange(한 단계), 슬라이더는 onSlide·onSettle(놓거나 떠날 때 한 단계)
-    TimeControls  멈춤/이어 가기(이름이 바뀜), 처음부터, 빠르기 라디오 묶음
+    TrafficControl  발생원 하나의 슬라이더(눈금 1, 화살표 10, 끌기 10 단위, 길·손잡이를 직접 그려 포커스 링은 손잡이에만) + 숫자 칸(Enter·떠날 때 반영, 늘어난 끝은 줄지 않음). 숫자 칸은 onChange(한 단계), 슬라이더는 onSlide·onSettle(놓거나 떠날 때 한 단계). 모양 고르는 칸(onShapeChange, 한 단계)
+    TimeControls  시험 길이, 멈춤/이어 가기/끝 값으로 이어 가기(이름이 바뀜), 처음부터, 빠르기 라디오 묶음
+    loadTest.ts   부하 테스트의 고르는 목록(모양·시험 길이), 모양의 작은 그림의 점(shapeRatioAt 에서), 끝난 알림 문장. 순수 함수
     Slider        트래픽과 설정 패널이 같이 쓰는 슬라이더(길·손잡이를 직접 그려 포커스 링은 손잡이에만)
     useDraft.ts   숫자·글자 칸의 초안 규칙(Enter·떠날 때 반영, 받지 않으면 Enter 는 알림·떠나면 앞 값, Esc 버림)과 칸이 받는 값의 타입 FieldText. 트래픽 숫자 칸과 설정 패널이 같이 쓴다
     typingTarget.ts  키가 칸의 것인가: isTypingTarget(글자·숫자 칸·고르는 칸, Delete·Backspace), isTextField(글자·숫자 칸, ⌘Z)
@@ -198,6 +201,8 @@ src/
     GraphStrip    그래프 띠(접는 단추·범례·그래프 자리). 옆으로 넘치는 것을 자른다
     ShapeSelect   모양 고르는 칸(작은 그림 + SelectBox)
     history.ts    그래프의 기록(초마다 한 점, 고리 구독). React·브라우저 전역 금지(린트)
+    graphView.ts  기록·아키텍처·결과 → 그릴 값(축·올 모양·눈금·지금 선 이름표). React·브라우저 전역 금지(린트)
+    LiveGraph     고리·기록을 Graph 에 잇는다(앱이 쓰는 것). 접히면 없다
   doc/            저장과 예시 부품(SPEC-004). 값과 처리기만 받는다
     DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 감싸는 칸의 폭에서 말줄임, 누르는 곳은 위아래 44)
     NameMenu      앱의 이름 단추 + 이름 메뉴(펼침·첫 줄 포커스·Esc·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 막기·이름 칸 초안). 줄은 받는다. menuPlace.ts: 메뉴가 화면 오른쪽 끝을 넘을 때 옮길 거리, 순수 함수
