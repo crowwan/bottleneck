@@ -261,6 +261,48 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveValue('20')
   })
 
+  test('SPEC-008 AC-34 키보드만으로 확장 묶음을 펼쳐 방식을 바꾸고 값을 고친 뒤 접으면, 접힌 요약이 바꾼 방식과 값이다', async ({ page }) => {
+    await tabTo(page, blockNamed(page, 'API 서버'))
+    await page.keyboard.press('Enter')
+    const nodes = panelOf(page).getByRole('group', { name: '노드 확장' })
+    const head = nodes.getByRole('button', { name: '노드 확장' })
+    const method = nodes.getByRole('combobox', { name: '방식' })
+    const startup = nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })
+
+    // 펼치기
+    await tabTo(page, head)
+    await expect(head).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Enter')
+    await expect(head).toHaveAttribute('aria-expanded', 'true')
+
+    // 방식 바꾸기: 고르는 칸에서 첫 글자를 친다(화살표는 운영체제마다 목록을 펼치기도 한다)
+    await page.keyboard.press('Tab')
+    await expect(method).toBeFocused()
+    await expectVisibleFocus(page)
+    await page.keyboard.press('c')
+    await expect(method).toHaveValue('clusterAutoscaler')
+    await expect(method).toBeFocused()
+    await expect(startup).toHaveValue('180')
+
+    // 값 고치기
+    await tabTo(page, startup)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('120')
+    await page.keyboard.press('Enter')
+    await expect(startup).toHaveValue('120')
+
+    // 접기: 머리로 돌아가 Enter
+    for (let count = 0; count < MAX_TABS && !(await head.evaluate((element) => element === document.activeElement)); count += 1) {
+      await page.keyboard.press('Shift+Tab')
+    }
+    await expect(head).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(head).toHaveAttribute('aria-expanded', 'false')
+    await expect(head).toBeFocused()
+    await expect(method).toHaveCount(0)
+    await expect(nodes.getByText('Cluster Autoscaler · 뜨는 데 120초')).toBeVisible()
+  })
+
   test('AC-31 연결 패널(호출)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     await connectionNamed(page, '호출: API 서버에서 캐시까지').click()
     await expect(panelOf(page).getByRole('textbox', { name: '타임아웃' })).toBeVisible()

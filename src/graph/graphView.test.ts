@@ -602,6 +602,27 @@ describe('SPEC-008 그래프가 그릴 값 — 앞 시험', () => {
       expect(head(db('DB', { workTime: 0 }), false).behindTime).toBeNull()
     })
 
+    it('AC-24 들어오는 연결이 모두 큐에서 오는 컴퓨트는 길이가 없고, 호출도 받거나 들어오는 연결이 없으면 있다', () => {
+      const { architecture, history } = twice(300, 300)
+      const worker = compute('워커')
+      const behindTimeWith = (...from: string[]) =>
+        stripHeadOf(
+          {
+            ...architecture,
+            elements: [...architecture.elements, queue('다른 큐'), worker],
+            connections: [...architecture.connections, connect('워커', 'DB'), ...from.map((id) => connect(id, '워커'))],
+          },
+          history,
+          worker,
+          true,
+        ).behindTime
+
+      expect(behindTimeWith('큐')).toBeNull()
+      expect(behindTimeWith('큐', '다른 큐')).toBeNull()
+      expect(behindTimeWith('큐', '서버')).toEqual({ now: 0, previous: null })
+      expect(behindTimeWith()).toEqual({ now: 0, previous: null })
+    })
+
     it('AC-23 AC-26 범례의 "앞 시험"은 선이 있을 때만 있다', () => {
       const { head } = twice(300, 300)
       const labels = (picked: SimElement | null, hasLimit?: boolean) => head(picked, hasLimit).legend.map(({ label }) => label)

@@ -3,7 +3,7 @@
 // 그래서 선은 새 점이 들어오거나 올 모양이 바뀔 때만 새로 만든다(createGraphReader)
 import { formatDuration, formatErrorRate } from '../display/format'
 import { formatAmount, formatWhole } from '../display/tipFormat'
-import { connectedSourcesOf, type Architecture, type SimElement, type SourceSettings } from '../sim/architecture'
+import { connectedSourcesOf, connectionMode, type Architecture, type SimElement, type SourceSettings } from '../sim/architecture'
 import { SHAPE_CORNERS, sourceRateAt } from '../sim/shape'
 import type { SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
@@ -42,17 +42,25 @@ export function legendOf(picked: SimElement | null, hasLimit: boolean, hasPrevio
 }
 
 // 띠의 머리가 보이는 것: 범례와 못 따라간 동안의 길이(SPEC-008). 그래프를 접어도 보이므로 GraphData 와 따로 만든다.
-// 길이는 처리 한도가 있는 요소에만 있다(큐와 한도 없는 요소는 못 따라간다는 말이 없다)
+// 길이는 처리 한도가 있는 요소에만 있다(큐와 한도 없는 요소는 못 따라간다는 말이 없다).
+// 큐에서 꺼내기만 하는 컴퓨트도 없다: 꺼낸 양은 처리 한도를 넘지 않아, 큐에 아무리 쌓여도 "없음"이라 잘 따라간 것으로 읽힌다
 export function stripHeadOf(architecture: Architecture, history: GraphHistory, picked: SimElement | null, hasLimit: boolean): { readonly legend: readonly LegendItem[]; readonly behindTime: BehindTime | null } {
   if (picked === null) return { legend: legendOf(null, false), behindTime: null }
   const now = history.readPoints(0, Infinity).at(-1)?.at ?? 0
   const past = history.readPrevious(picked.id)
   const legend = legendOf(picked, hasLimit, previousLineOf(picked, past, axisAt(now, architecture.duration)) !== undefined)
-  if (picked.kind === 'queue' || !hasLimit) return { legend, behindTime: null }
+  if (picked.kind === 'queue' || !hasLimit || onlyDequeues(architecture, picked)) return { legend, behindTime: null }
   return {
     legend,
     behindTime: { now: behindSecondsOf(history.readElement(picked.id, 0, Infinity)), previous: past.length === 0 ? null : behindSecondsOf(past) },
   }
+}
+
+// 들어오는 연결이 있고 모두 큐에서 꺼내는 것인가
+function onlyDequeues({ elements, connections }: Architecture, { id, kind }: SimElement): boolean {
+  const froms = new Set(connections.filter(({ to }) => to === id).map(({ from }) => from))
+  const upstreams = elements.filter((element) => froms.has(element.id))
+  return upstreams.length > 0 && upstreams.every((upstream) => connectionMode(upstream.kind, kind) === 'dequeue')
 }
 
 // points·pickedPoints·pickedNodeUps 는 기록이 가진 것 모두(시험 길이만큼). 뒤의 셋은 고른 요소(picked)의 것이고, previousPoints 는 앞 시험의 점이다
