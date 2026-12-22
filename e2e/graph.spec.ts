@@ -135,6 +135,9 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     for (const line of ['traffic', 'upcoming']) {
       await expect(graphOf(page).locator(`[data-line="${line}"]`)).toHaveAttribute('d', /^M.*L/)
     }
+    // 지금 선의 층은 그래프 폭 그대로 옮겨 가므로, 넘치는지는 선이 얼마쯤 간 뒤에 본다
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect(elapsedOf(page)).toHaveText(/^1:/, { timeout: 30_000 })
     const graph = await boxOf(graphOf(page))
     expect(graph.x).toBeGreaterThanOrEqual(0)
     expect(graph.x + graph.width).toBeLessThanOrEqual(390)
