@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { boxOf, canvasOf, opened, openFromMenu } from './docPage'
+import { boxOf, canvasOf, opened, openFromMenu, paletteButton } from './docPage'
 
 // 그래프 띠의 실제 배치(SPEC-005): 띠의 자리와 폭, 접힘과 캔버스 높이, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390.
 // 지금 선·이름표에는 역할이 없어 클래스와 data 속성으로 읽는다("요소 찾기"의 예외). 자리는 멈춘 뒤에 잰다
@@ -83,6 +83,24 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
     await toggleOf(page).click()
     expect(await boxOf(canvasOf(page))).toEqual(canvasBefore)
+  })
+
+  test('띠를 펼쳐 캔버스 줄이 놓기 줄보다 낮아도 되돌리기·다시 하기가 다 보이고, 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/')
+    await opened(page)
+    const kinds = page.getByRole('group', { name: '요소 놓기' })
+    const canvas = await boxOf(canvasOf(page))
+    expect(await kinds.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true)
+
+    for (const name of ['되돌리기', '다시 하기']) {
+      const button = await boxOf(page.getByRole('button', { name }))
+      expect(button.y).toBeGreaterThanOrEqual(canvas.y)
+      expect(button.y + button.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+    }
+    await paletteButton(page, '외부 API').click()
+    await expect(canvasOf(page).getByRole('group')).toHaveCount(9)
+    await expect(page.getByRole('button', { name: '되돌리기' })).toBeInViewport({ ratio: 1 })
   })
 
   test('AC-17 멈추고 재면 지금 선이 지난 시간 ÷ 5분의 자리에 있다', async ({ page }) => {
