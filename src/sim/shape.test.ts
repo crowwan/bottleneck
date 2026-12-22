@@ -2,7 +2,7 @@
 // 모양 넷과 발생원이 보내는 양 (SPEC-005 "모양 넷")
 import { describe, expect, it } from 'vitest'
 import { DURATIONS, SHAPES, type Architecture, type LoadShape } from './architecture'
-import { shapeRatioAt, sourceRateAt } from './shape'
+import { SHAPE_CORNERS, shapeRatioAt, sourceRateAt } from './shape'
 import { createState, readResult, step, STEP_SECONDS } from './step'
 import { compute, connect, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, run, source } from './testing'
 
@@ -135,5 +135,17 @@ describe('SPEC-005 부하 테스트 모양 — 한 걸음이 보내는 양', () 
     expect(elementOf(result, 'b').outgoing).toBe(100)
     expect(elementOf(result, 'd').outgoing).toBe(40)
     expect(elementOf(result, 'c').incoming).toBe(240)
+  })
+
+  it('이웃한 꺾이는 시각 사이에서는 네 모양 모두 곧은 선이다', () => {
+    const corners = [0, ...SHAPE_CORNERS, 1]
+    for (const shape of SHAPES) {
+      for (let index = 1; index < corners.length; index += 1) {
+        const [from, to] = [corners[index - 1], corners[index]]
+        const at = (share: number) => shapeRatioAt(shape, from + (to - from) * share)
+        // 처음에서 가운데까지의 기울기가 그 뒤에도 그대로다
+        for (const share of [0.25, 0.75, 0.99]) expect(at(share)).toBeCloseTo(at(0) + (at(0.5) - at(0)) * 2 * share, 9)
+      }
+    }
   })
 })

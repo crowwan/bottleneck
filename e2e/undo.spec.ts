@@ -72,6 +72,12 @@ async function settled(page: Page): Promise<void> {
   }).toPass()
 }
 
+// 그래프 띠를 접어 캔버스를 높인다. 눌러 놓은 요소는 겹침을 피해 아래로 비켜 가서, 펼친 채로는 높이 720 에서 보이는 곳 끝에 걸린다
+async function foldGraph(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '그래프' }).click()
+  await expect(page.getByRole('button', { name: '그래프' })).toHaveAttribute('aria-expanded', 'false')
+}
+
 // 블록이 없는 바닥의 한 점(캔버스 아래쪽 왼쪽 가까이, 기준 예시의 블록은 위쪽 두 줄에 있다)
 async function floorPoint(page: Page): Promise<Point> {
   const canvas = await boxOf(canvasOf(page))
@@ -186,6 +192,7 @@ test.describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   })
 
   test('붙는 자리에서 잇는 중의 ⌘Z 는 받지 않는다: 놓으면 그대로 이어진다', async ({ page }) => {
+    await foldGraph(page)
     await paletteButton(page, 'DB').click()
     await expect(blockNamed(page, 'RDS 작게')).toHaveCount(1)
 

@@ -1,0 +1,164 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { boxOf, canvasOf, opened, openFromMenu, paletteButton } from './docPage'
+
+// 그래프 띠의 실제 배치(SPEC-005): 띠의 자리와 폭, 접힘과 캔버스 높이, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390.
+// 지금 선·이름표에는 역할이 없어 클래스와 data 속성으로 읽는다("요소 찾기"의 예외). 자리는 멈춘 뒤에 잰다
+
+const AUTOSCALE = '자동 확장하는 API' // 모양이 "갑자기"라 5:00 에 저절로 멈춘다
+
+function stripOf(page: Page): Locator {
+  return page.getByRole('region', { name: '그래프' })
+}
+
+function toggleOf(page: Page): Locator {
+  return stripOf(page).getByRole('button', { name: '그래프' })
+}
+
+function graphOf(page: Page): Locator {
+  return stripOf(page).getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+}
+
+function elapsedOf(page: Page): Locator {
+  return page.getByRole('timer', { name: '지난 시간' })
+}
+
+function labelsOf(page: Page): Locator {
+  return graphOf(page).locator('[data-marker="now"] .graph-label')
+}
+
+// 지금 선의 자리: 그래프 폭에 대한 비율(0 왼쪽 끝, 1 오른쪽 끝)
+async function nowRatio(page: Page): Promise<number> {
+  const graph = await boxOf(graphOf(page))
+  const marker = await boxOf(graphOf(page).locator('[data-marker="now"]'))
+  return (marker.x - graph.x) / graph.width
+}
+
+// 5분 시험을 16배로 끝까지 돌린다(저절로 멈춘다)
+async function runToEnd(page: Page): Promise<void> {
+  await openFromMenu(page, AUTOSCALE)
+  await page.getByRole('radio', { name: '16배' }).check()
+  await expect(elapsedOf(page)).toHaveText('5:00', { timeout: 60_000 })
+}
+
+async function expectLabelsInside(page: Page): Promise<void> {
+  const graph = await boxOf(graphOf(page))
+  await expect(labelsOf(page)).toHaveCount(3)
+  for (const label of await labelsOf(page).all()) {
+    const box = await boxOf(label)
+    expect(box.x).toBeGreaterThanOrEqual(graph.x - 0.5)
+    expect(box.x + box.width).toBeLessThanOrEqual(graph.x + graph.width + 0.5)
+  }
+}
+
+test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
+  test('AC-15 띠가 캔버스 줄과 조작 줄 사이에 화면 폭 전체로 있고 펼쳐 있다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    const strip = await boxOf(stripOf(page))
+    const canvas = await boxOf(canvasOf(page))
+    const controls = await boxOf(page.getByRole('contentinfo'))
+
+    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(graphOf(page)).toBeVisible()
+    expect(strip.x).toBe(0)
+    expect(strip.width).toBe(1280)
+    expect(strip.y).toBeCloseTo(canvas.y + canvas.height, 0)
+    expect(controls.y).toBeCloseTo(strip.y + strip.height, 0)
+    expect(controls.y + controls.height).toBeCloseTo(720, 0)
+  })
+
+  test('AC-16 접으면 머리 줄만 남고 캔버스가 줄어든 띠만큼 높아지고, 다시 펼치면 돌아온다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    const stripBefore = await boxOf(stripOf(page))
+    const canvasBefore = await boxOf(canvasOf(page))
+
+    await toggleOf(page).click()
+    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(graphOf(page)).toHaveCount(0)
+    await expect(stripOf(page).getByRole('list', { name: '범례' })).toBeVisible()
+    const saved = stripBefore.height - (await boxOf(stripOf(page))).height
+    expect(saved).toBeGreaterThan(100)
+    expect((await boxOf(canvasOf(page))).height - canvasBefore.height).toBeCloseTo(saved, 0)
+
+    await toggleOf(page).click()
+    expect(await boxOf(canvasOf(page))).toEqual(canvasBefore)
+  })
+
+  test('띠를 펼쳐 캔버스 줄이 놓기 줄보다 낮아도 되돌리기·다시 하기가 다 보이고, 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/')
+    await opened(page)
+    const kinds = page.getByRole('group', { name: '요소 놓기' })
+    const canvas = await boxOf(canvasOf(page))
+    expect(await kinds.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true)
+
+    for (const name of ['되돌리기', '다시 하기']) {
+      const button = await boxOf(page.getByRole('button', { name }))
+      expect(button.y).toBeGreaterThanOrEqual(canvas.y)
+      expect(button.y + button.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+    }
+    await paletteButton(page, '외부 API').click()
+    await expect(canvasOf(page).getByRole('group')).toHaveCount(9)
+    await expect(page.getByRole('button', { name: '되돌리기' })).toBeInViewport({ ratio: 1 })
+  })
+
+  test('AC-17 멈추고 재면 지금 선이 지난 시간 ÷ 5분의 자리에 있다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect(elapsedOf(page)).toHaveText(/^[1-3]:/, { timeout: 30_000 })
+    await page.getByRole('button', { name: '멈춤' }).click()
+
+    const [minutes, seconds] = (await elapsedOf(page).innerText()).split(':').map(Number)
+    const elapsed = minutes * 60 + seconds
+    const ratio = await nowRatio(page)
+    // 글자는 1초 아래를 버린다. 반 픽셀의 여유
+    expect(ratio).toBeGreaterThanOrEqual(elapsed / 300 - 0.0005)
+    expect(ratio).toBeLessThan((elapsed + 1) / 300 + 0.0005)
+  })
+
+  for (const width of [1280, 390]) {
+    test(`AC-28 폭 ${width} 에서 끝 값으로 이어 가면 지금 선이 오른쪽 끝이고 이름표가 그래프 안에 있다`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/')
+      await opened(page)
+      if (width === 390) await toggleOf(page).click()
+      await runToEnd(page)
+      expect(await nowRatio(page)).toBeCloseTo(1, 3)
+      await expectLabelsInside(page)
+
+      // 멈춰 있을 때의 단추(이름은 "이어 가기" 또는 "끝 값으로 이어 가기")
+      await page.getByRole('button', { name: /이어 가기$/ }).click()
+      await expect(elapsedOf(page)).toHaveText(/^6:/, { timeout: 30_000 })
+      await page.getByRole('button', { name: '멈춤' }).click()
+      // 눈금 글자의 상자는 폭이 0 이라(글자가 넘쳐 보인다) 보이는지가 아니라 있는지를 본다
+      await expect(graphOf(page).locator('.graph-tick').getByText('6:00', { exact: true })).toHaveCount(1)
+      expect(await nowRatio(page)).toBeCloseTo(1, 3)
+      await expectLabelsInside(page)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    })
+  }
+
+  test('AC-29 폭 390 에서 캔버스 아래에 접힌 채 있고, 펼치면 선이 보이며 가로로 넘치지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await opened(page)
+    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'false')
+    const canvas = await boxOf(canvasOf(page))
+    expect((await boxOf(stripOf(page))).y).toBeCloseTo(canvas.y + canvas.height, 0)
+
+    await toggleOf(page).click()
+    for (const line of ['traffic', 'upcoming']) {
+      await expect(graphOf(page).locator(`[data-line="${line}"]`)).toHaveAttribute('d', /^M.*L/)
+    }
+    // 지금 선의 층은 그래프 폭 그대로 옮겨 가므로, 넘치는지는 선이 얼마쯤 간 뒤에 본다
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect(elapsedOf(page)).toHaveText(/^1:/, { timeout: 30_000 })
+    const graph = await boxOf(graphOf(page))
+    expect(graph.x).toBeGreaterThanOrEqual(0)
+    expect(graph.x + graph.width).toBeLessThanOrEqual(390)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+})

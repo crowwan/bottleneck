@@ -1,23 +1,27 @@
 /* 놓기 줄, 종류 단추, ＋의 종류 판, 끄는 동안의 요소 모양(SPEC-003). 누르는 곳은 모두 --touch-min 이상 */
 
-/* 놓기 줄: 왼쪽 --rail-w 폭의 흰 줄. 종류는 위에서부터, 되돌리기·다시 하기는 맨 아래 */
+/* 놓기 줄: 왼쪽 --rail-w 폭의 흰 줄. 종류는 위에서부터, 되돌리기·다시 하기는 맨 아래.
+ * 줄이 낮으면(그래프 띠를 펼친 낮은 화면) 종류만 스크롤하고 되돌리기·다시 하기는 늘 보인다 */
 .palette {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--space-stack);
+  gap: var(--space-stack-tight);
   width: var(--rail-w);
   height: 100%;
-  padding: var(--space-stack) var(--space-stack-tight);
-  overflow-y: auto;
+  padding: var(--space-stack-tight) 0 var(--space-stack);
   border-right: var(--border-w-thin) solid var(--color-line);
   background: var(--color-block);
 }
 
+/* 둘레의 여백은 스크롤로 잘리는 자리 안쪽에 두어 첫·끝 단추의 포커스 링이 잘리지 않게 한다 */
 .palette-kinds {
   display: flex;
   flex-direction: column;
   gap: var(--space-stack-tight);
+  min-height: 0;
+  padding: var(--space-stack-tight);
+  overflow-y: auto;
 }
 
 /* 종류 단추: 그림 위, 이름 아래. 평소에는 보조 글자, 올리면 바닥 면, 누르면 트랙 면, 끄는 중이면 점선 테두리 */
@@ -27,6 +31,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-stack-tight);
+  flex: none;
   width: 100%;
   min-height: var(--touch-min);
   padding: var(--space-stack-tight);
@@ -70,7 +75,8 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-stack-tight);
-  margin-top: auto;
+  flex: none;
+  margin: auto var(--space-stack-tight) 0;
   padding-top: var(--space-stack);
   border-top: var(--border-w-thin) solid var(--color-line);
 }

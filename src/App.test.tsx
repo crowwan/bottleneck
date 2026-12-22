@@ -549,6 +549,156 @@ describe('SPEC-002 흐름 보기 — 아래 조작 줄의 시간', () => {
   })
 })
 
+// 기준 예시의 발생원을 "갑자기"로 바꾼 것(5분에 끝난다)
+const SPIKE: Architecture = {
+  ...BASELINE_ARCHITECTURE,
+  elements: BASELINE_ARCHITECTURE.elements.map((element) =>
+    element.kind === 'source' ? { ...element, settings: { ...element.settings, shape: 'spike' as const } } : element,
+  ),
+}
+
+describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
+  function strip() {
+    return within(screen.getByRole('region', { name: '그래프' }))
+  }
+
+  function toggle(): HTMLElement {
+    return strip().getByRole('button', { name: '그래프' })
+  }
+
+  function graph(): HTMLElement {
+    return strip().getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+  }
+
+  // 선에는 역할도 글자도 없어 어느 선인지(data-line)로 찾는다. 그린 것이 없으면 빈 글자
+  function line(name: 'traffic' | 'upcoming' | 'response' | 'response-down'): string {
+    return graph().querySelector(`[data-line="${name}"]`)?.getAttribute('d') ?? ''
+  }
+
+  // 지금 선과 이름표의 층(역할 없는 그림)
+  function nowMarker(): HTMLElement {
+    const marker = graph().querySelector<HTMLElement>('[data-marker="now"]')
+    if (!marker) throw new Error('지금 선이 없다')
+    return marker
+  }
+
+  it('AC-15 넓은 화면에서 캔버스와 조작 줄 사이에 있고 처음에 펼쳐 있다', () => {
+    renderApp()
+    const region = screen.getByRole('region', { name: '그래프' })
+
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(graph()).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '캔버스' }).compareDocumentPosition(region)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(region.nextElementSibling).toBe(screen.getByRole('contentinfo'))
+  })
+
+  it('AC-16 접으면 머리 줄만 남고, 다른 것을 열어도 접힌 채다. 접힌 동안의 점도 다시 펼치면 보인다', () => {
+    const frames = renderApp({ architecture: SPIKE })
+    fireEvent.click(toggle())
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(strip().queryByRole('img')).not.toBeInTheDocument()
+
+    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'API 서버 + DB' }))
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+
+    act(() => frames.advance(0))
+    runFor(frames, 5.1, 1)
+    fireEvent.click(toggle())
+    expect(line('traffic').match(/[ML]/g)).toHaveLength(5)
+  })
+
+  it('AC-17 지금 선의 자리가 지난 시간 ÷ 시험 길이다', () => {
+    const frames = renderApp({ architecture: SPIKE })
+    chooseSpeed('16배')
+    runFor(frames, 75, 16)
+
+    expect(elapsed()).toHaveTextContent('1:15')
+    expect(within(nowMarker()).getByText('1:15')).toBeInTheDocument()
+    expect(Number(/translateX\(([\d.]+)%\)/.exec(nowMarker().style.transform)?.[1])).toBeCloseTo(25, 0)
+    expect(within(graph()).getByText('5:00')).toBeInTheDocument()
+  })
+
+  it('AC-18 고른 요소가 없으면 범례와 선이 트래픽·올 모양뿐이고, 멈춘 동안 꼭대기를 두 배로 올리면 눈금이 바로 늘어 지난 선이 낮아진다', () => {
+    const frames = renderApp({ architecture: SPIKE })
+    runFor(frames, 3, 1)
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+
+    expect(strip().getAllByRole('listitem').map((item) => item.textContent)).toEqual(['트래픽', '올 모양'])
+    expect([...graph().querySelectorAll('[data-lane="rate"] [data-line]')].map((path) => path.getAttribute('data-line'))).toEqual(['upcoming', 'traffic'])
+    // 올 모양은 눈금과 같이 두 배가 되어 그려진 자리가 같다
+    const upcoming = line('upcoming')
+    const traffic = line('traffic')
+    slideTo(1000)
+    expect(line('upcoming')).toBe(upcoming)
+    expect(line('traffic')).not.toBe(traffic)
+  })
+
+  it('AC-23 이름표의 응답 시간·오류율이 위 줄 요약과 같고, 무너진 동안의 선이 덧그려진다', () => {
+    const frames = renderApp({ architecture: exampleById('autoscaleApi').architecture })
+    chooseSpeed('16배')
+    runFor(frames, 40, 16)
+    expect(line('response')).not.toBe('')
+    expect(line('response-down')).toBe('')
+
+    runFor(frames, 50, 16)
+    const valueOf = (label: string) => summaryItem(label).textContent?.replace(label, '').trim()
+    expect(within(nowMarker()).getByText(`응답 ${valueOf('응답 시간')} · 오류 ${valueOf('오류율')}`)).toHaveAttribute('data-down', 'true')
+    expect(line('response-down')).not.toBe('')
+  })
+
+  it('AC-26 처음부터를 누르거나 다른 것을 열면 그래프가 빈다', () => {
+    const frames = renderApp({ architecture: SPIKE })
+    runFor(frames, 5, 1)
+    expect(line('traffic')).not.toBe('')
+    fireEvent.click(screen.getByRole('button', { name: '처음부터' }))
+    expect([line('traffic'), line('response')]).toEqual(['', ''])
+
+    runFor(frames, 5, 1)
+    expect(line('traffic')).not.toBe('')
+    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'API 서버 + DB' }))
+    expect([line('traffic'), line('response')]).toEqual(['', ''])
+  })
+
+  it('AC-10 시험 길이를 10분으로 바꾸면 지난 선이 비고 축의 끝이 10:00 이다', () => {
+    const frames = renderApp({ architecture: SPIKE })
+    runFor(frames, 5, 1)
+    expect(line('traffic')).not.toBe('')
+    fireEvent.change(screen.getByRole('combobox', { name: '시험 길이' }), { target: { value: '600' } })
+
+    expect([line('traffic'), line('response')]).toEqual(['', ''])
+    expect(within(graph()).getByText('10:00')).toBeInTheDocument()
+  })
+
+  it('AC-28 시험 길이를 넘어 돌면 축이 밀려 지금 선이 오른쪽 끝이고 눈금이 이어진다', () => {
+    const frames = renderApp()
+    chooseSpeed('16배')
+    runFor(frames, 380.4, 16)
+
+    expect(nowMarker()).toHaveStyle({ transform: 'translateX(100%)' })
+    expect(nowMarker()).toHaveAttribute('data-side', 'left')
+    expect(within(graph()).getByText('6:00')).toBeInTheDocument()
+    expect(within(graph()).queryByText('0:00')).not.toBeInTheDocument()
+  })
+
+  it('AC-29 좁은 화면에서는 접힌 채 시작하고, 펼치면 트래픽과 올 모양이 보인다', () => {
+    const frames = renderApp({ screenWidth: manualScreenWidth(false) })
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+
+    runFor(frames, 3, 1)
+    fireEvent.click(toggle())
+    expect(line('traffic')).not.toBe('')
+    expect(line('upcoming')).not.toBe('')
+  })
+
+  it('문제 목록 화면에는 그래프 띠가 없다', () => {
+    renderApp({ architecture: BROKEN })
+
+    expect(screen.queryByRole('region', { name: '그래프' })).not.toBeInTheDocument()
+  })
+})
+
 describe('SPEC-002 흐름 보기 — 기준 예시가 검사를 통과하지 못할 때', () => {
   it('AC-25 캔버스 대신 문제 목록이 글자로 보인다', () => {
     renderApp({ architecture: BROKEN })

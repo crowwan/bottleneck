@@ -2,7 +2,7 @@
 // 발생원이 여럿이면 응답 시간과 오류율은 보내는 양(그 시각의 양, 설정의 꼭대기가 아니다 — SPEC-005)으로 무게를 둔 평균이다
 // 이어지지 않은(나가는 연결이 없는) 발생원은 뺀다. 보낼 곳이 없어 응답 시간 0 이 평균을 끌어내린다(SPEC-003 #73)
 import { formatDuration, formatErrorRate } from '../display/format'
-import type { Architecture } from '../sim/architecture'
+import { connectedSourcesOf, type Architecture } from '../sim/architecture'
 import type { ElementResult, SimResult } from '../sim/step'
 
 export type Summary = {
@@ -30,11 +30,10 @@ export function connectedLoadOf(architecture: Architecture, result: SummarySourc
   let traffic = 0
   let responseTime = 0
   let errorRate = 0
-  const connected = new Set(architecture.connections.map((connection) => connection.from))
-  for (const element of architecture.elements) {
-    const sent = result.sources.get(element.id)
-    if (element.kind !== 'source' || !sent || !connected.has(element.id)) continue
-    const amount = result.elements.get(element.id)?.outgoing ?? 0
+  for (const { id } of connectedSourcesOf(architecture)) {
+    const sent = result.sources.get(id)
+    if (!sent) continue
+    const amount = result.elements.get(id)?.outgoing ?? 0
     traffic += amount
     responseTime += amount * sent.responseTime
     errorRate += amount * sent.errorRate

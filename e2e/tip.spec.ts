@@ -235,18 +235,18 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보(좁은 화면,
   test('AC-21 화면 오른쪽·아래 끝 가까이에서는 포인터의 왼쪽·위로 뒤집혀 화면 밖으로 나가지 않는다', async ({ page }) => {
     const viewport = await viewportOf(page)
     const canvas = await boxOf(canvasOf(page))
-    // 외부 AI API(오른쪽 아래)의 가운데를 캔버스(= 화면) 오른쪽 아래 구석 가까이로 민다.
-    // 구석 바로 위에는 React Flow 글자표시가 있어 그만큼 비켜 둔다
-    const ai = centerOf(await boxOf(blockNamed(page, '외부 AI API')))
+    // API 서버의 가운데를 캔버스 오른쪽 아래 구석 가까이로 민다. 캔버스 아래에 그래프 띠의 머리 줄과 조작 줄이 있어(SPEC-005)
+    // 뜬 것이 짧은 요소는 뒤집지 않아도 화면에 든다. 줄이 가장 많은 컴퓨트로 본다. 구석 바로 위에는 React Flow 글자표시가 있어 그만큼 비켜 둔다
+    const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
     const corner = { x: viewport.width - 80, y: canvas.y + canvas.height - 60 }
-    await drag(page, await emptyFloorPoint(page), { x: corner.x - ai.x, y: corner.y - ai.y })
+    await drag(page, await emptyFloorPoint(page), { x: corner.x - api.x, y: corner.y - api.y })
     await expect(async () => {
-      expectNear(centerOf(await boxOf(blockNamed(page, '외부 AI API'))).x, corner.x)
+      expectNear(centerOf(await boxOf(blockNamed(page, 'API 서버'))).x, corner.x)
     }).toPass()
 
     await page.mouse.move(corner.x, corner.y)
 
-    await expect(tipOf(page)).toContainText('외부 API · 외부 AI API')
+    await expect(tipOf(page)).toContainText('API 서버컴퓨트')
     const tip = await boxOf(tipOf(page))
     expectNear(tip.x + tip.width, corner.x - GAP)
     expectNear(tip.y + tip.height, corner.y - GAP)

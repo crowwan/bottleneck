@@ -1,9 +1,9 @@
-/* 화면 틀 세 줄: 위 줄, 캔버스(남는 높이 전부), 아래 조작 줄 */
+/* 화면 틀 네 줄: 위 줄, 캔버스(남는 높이 전부), 그래프 띠, 아래 조작 줄. 문제 목록 화면은 앞의 둘만 */
 .app {
   display: grid;
   /* 열은 화면 폭 그대로(줄 안의 긴 글자가 화면을 넓히지 않게 — 긴 이름의 이름 단추, AC-15) */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   height: 100vh;
   height: 100dvh;
 }
