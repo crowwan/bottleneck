@@ -302,10 +302,10 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
       await blockNamed(page, 'API 서버').click()
 
       const graph = await boxOf(graphOf(page))
-      await expect(nodeUpsOf(page)).toHaveText(['노드 2', '노드 3', '노드 4'])
-      // 2:30·3:30·4:30 에 뜬다. 앞의 것의 선(상자의 오른쪽 끝)을 넘지 않는다
+      await expect(nodeUpsOf(page)).toHaveText(['노드 2', ''])
+      // 2:15·2:30 에 뜬다. 15초 뒤인 노드 3 은 글자가 겹쳐 선만 있다. 앞의 것의 선(상자의 오른쪽 끝)을 넘지 않는다
       let before = graph.x
-      for (const [index, ratio] of [0.5, 0.7, 0.9].entries()) {
+      for (const [index, ratio] of [0.45, 0.5].entries()) {
         const box = await boxOf(nodeUpsOf(page).nth(index))
         expect((box.x + box.width - graph.x) / graph.width).toBeCloseTo(ratio, 2)
         expect(box.x).toBeGreaterThanOrEqual(before)
@@ -315,8 +315,8 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
 
       const cluster = stripOf(page).getByRole('img', { name: / 클러스터\. / })
       const clusterName = (await cluster.getAttribute('aria-label')) ?? ''
-      await pointAt(page, 0.45) // 2:15
-      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4자리 없음 4')
+      await pointAt(page, 0.4) // 2:00
+      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4자리 없음 5')
       await expectLabelsInside(page, 'pointer')
       const lane = await boxOf(graphOf(page).locator('[data-lane="rate"]'))
       const label = await boxOf(labelsOf(page, 'pointer').nth(1))
