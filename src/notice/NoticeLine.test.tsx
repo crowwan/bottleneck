@@ -39,3 +39,31 @@ describe('SPEC-004 알림 한 줄', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다$/)
   })
 })
+
+describe('SPEC-007 단추 달린 알림', () => {
+  it('글자와 단추 "보기", 닫기가 있고 저마다 처리기를 부른다 (AC-14 의 모양)', () => {
+    const run = vi.fn()
+    const onClose = vi.fn()
+    render(<NoticeLine text="v0.2 에 새 기능이 있습니다" action={{ label: '보기', run }} onClose={onClose} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '보기' }))
+    expect(run).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '알림 닫기' }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('알림 영역의 글자에 단추의 글자가 섞이지 않고, 키보드 차례는 단추 다음 닫기다', () => {
+    render(<NoticeLine text="v0.2 에 새 기능이 있습니다" action={{ label: '보기', run: () => undefined }} onClose={() => undefined} />)
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^v0\.2 에 새 기능이 있습니다$/)
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['보기', '알림 닫기'])
+  })
+
+  it('알릴 것이 없으면 단추도 없다', () => {
+    render(<NoticeLine text={null} action={{ label: '보기', run: () => undefined }} onClose={() => undefined} />)
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})

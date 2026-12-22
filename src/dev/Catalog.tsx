@@ -37,6 +37,7 @@ import { baselineAt } from '../test/architectures'
 import '../App.css'
 import { ClusterSections } from './ClusterSections'
 import { LoadSections } from './LoadSections'
+import { ReleaseSections } from './ReleaseSections'
 import { Section } from './Section'
 import './Catalog.css'
 
@@ -61,6 +62,7 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-ring', '포커스 링'],
   ['--color-notice', '알림 한 줄의 바탕(먹)'],
   ['--color-on-notice', '알림 한 줄의 글자(흰색)'],
+  ['--color-scrim', '뜬 창의 뒤 가림'],
 ]
 
 // 글자 토큰: [크기 토큰, 두께 토큰, 쓰는 곳, 견본]
@@ -381,6 +383,7 @@ export function Catalog() {
       <SaveSections />
       <LoadSections />
       <ClusterSections />
+      <ReleaseSections />
     </main>
   )
 }
@@ -741,12 +744,15 @@ function SaveSections() {
       </Section>
 
       <Section title="알림 한 줄">
-        <p className="catalog-caption">캔버스 아래 가운데, 전체 보기 단추 줄 위. 닫기 없음(4초 뒤 사라짐) / 닫기 있음(열지 못한 알림)</p>
+        <p className="catalog-caption">캔버스 아래 가운데, 전체 보기 단추 줄 위. 닫기 없음(4초 뒤 사라짐) / 닫기 있음(열지 못한 알림) / 단추와 닫기(새 버전 알림)</p>
         <div className="catalog-floor catalog-notice">
           <NoticeLine text="API 서버 + DB 열림 · 방금 것은 메뉴에 남았습니다" />
         </div>
         <div className="catalog-floor catalog-notice">
           <NoticeLine text="파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다" onClose={() => undefined} />
+        </div>
+        <div className="catalog-floor catalog-notice">
+          <NoticeLine text="v0.2 에 새 기능이 있습니다" action={{ label: '보기', run: () => undefined }} onClose={() => undefined} />
         </div>
       </Section>
     </>

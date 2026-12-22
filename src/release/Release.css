@@ -1,0 +1,104 @@
+/* 새로운 기능(SPEC-007): 버전 단추, 글 묶음 */
+
+/* 버전 단추: 앱 이름 뒤의 작은 보조 글자. 테두리가 없고 올리면 면이 생긴다.
+ * 보이는 높이는 위 줄 글자에 맞춰 작고, 누르는 곳은 위아래로 넓혀 --touch-min(이름 단추와 같은 방식) */
+.version-button {
+  position: relative;
+  flex: none;
+  min-width: var(--touch-min);
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.version-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+.version-button:hover {
+  background: var(--color-canvas);
+}
+
+/* 글 묶음: 첫 줄(버전 · 이름, "새로", 오른쪽에 날짜), 소개, 기능 목록, 덧붙이는 말 */
+.release-note {
+  padding: var(--space-gutter) 0;
+  font-size: var(--text-sm);
+}
+
+.release-note + .release-note {
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
+.release-note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-stack-tight) var(--space-stack);
+  margin-bottom: var(--space-stack-tight);
+}
+
+.release-note h3,
+.release-note p {
+  margin: 0;
+}
+
+.release-note h3 {
+  color: var(--color-ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+/* "새로" 표시: 먹 면에 흰 글자(색은 문제에만 쓴다) */
+.release-note-fresh {
+  padding: 0 var(--space-stack);
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+  color: var(--color-block);
+  font-weight: var(--weight-bold);
+}
+
+.release-note time {
+  margin-left: auto;
+  color: var(--color-ink-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-note ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
+  margin: var(--space-gutter) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-note li {
+  display: flex;
+  flex-direction: column;
+}
+
+.release-note strong {
+  font-weight: var(--weight-bold);
+}
+
+.release-note li > span {
+  color: var(--color-ink-sub);
+}
+
+.release-note .release-note-also {
+  margin-top: var(--space-gutter);
+  color: var(--color-ink-sub);
+}
