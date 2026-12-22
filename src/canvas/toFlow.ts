@@ -4,7 +4,7 @@
 import type { Edge, Node } from '@xyflow/react'
 import { connectionMode, type Architecture, type ConnectionMode, type SimElement } from '../sim/architecture'
 import { MODE_LABELS } from '../element/kinds'
-import { isSelected, type Selection } from './selection'
+import { hasManyElements, selectedElementIds, type Selection } from './selection'
 
 // 요소에는 블록 값을 싣지 않는다. 값은 요소 모양(ElementNode)이 자기 id 로 저장소에서 읽는다(blockStore.ts).
 // 그래서 nodes 는 아키텍처가 바뀔 때만 새로 만들어지고, 걸음마다 React Flow 가 요소 전부를 다시 맞추지 않는다
@@ -27,6 +27,9 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
   const byId = new Map(architecture.elements.map((element) => [element.id, element]))
   const { editable } = view
   const selection = editable ? view.selection : null
+  const selectedIds = new Set(selectedElementIds(selection))
+  // 여럿을 고른 동안에는 붙는 자리가 없다(SPEC-009)
+  const connectable = editable && !hasManyElements(selection)
 
   const nodes = architecture.elements.map(
     (element): ElementNode => ({
@@ -35,12 +38,14 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
       position: { x: element.x, y: element.y },
       data: {},
       draggable: editable,
-      connectable: editable,
+      connectable,
       selectable: editable,
-      selected: isSelected(selection, 'element', element.id),
+      selected: selectedIds.has(element.id),
       deletable: false,
       // 요소 블록이 이미 포커스를 받는다(tabIndex 0). React Flow 의 감싸개가 한 번 더 받지 않게
       focusable: false,
+      // Shift 를 누른 채 블록 위에서 끌기 시작하면 네모가 아니라 그 블록의 것이다(SPEC-009). React Flow 는 nokey 안에서 네모를 시작하지 않는다
+      className: 'nokey',
     }),
   )
 
@@ -51,7 +56,7 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
     if (from === undefined || to === undefined) return []
     const [out, into] = facingSides(from, to)
     const mode = connectionMode(from.kind, to.kind)
-    const selected = isSelected(selection, 'connection', connection.id)
+    const selected = selection?.type === 'connection' && selection.id === connection.id
     return [
       {
         id: connection.id,

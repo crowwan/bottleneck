@@ -1,12 +1,13 @@
 // 캔버스에서 고치는 손동작을 받는 쪽(SPEC-003 "옮기기와 고르기", "잇기"). 앱(App)이 편집 상태와 고른 것을 갖고, 캔버스는
-// React Flow 의 바뀜(onNodesChange·onEdgesChange)과 블록의 키를 이 처리기로 바꿔 넘긴다. 좁은 화면(보기만)에는 없다(null)
+// React Flow 의 자리 바뀜(onNodesChange)·누르기·네모와 블록의 키를 이 처리기로 바꿔 넘긴다. 좁은 화면(보기만)에는 없다(null)
 import { createContext } from 'react'
 import type { Kind } from '../sim/architecture'
 import type { Selection } from './selection'
 
 export type EditActions = {
-  select(target: Selection): void // 하나만 고른다(앞의 것은 풀린다)
-  unselect(target: Selection): void // 그것이 골라져 있으면 푼다
+  select(selection: Selection | null): void // 이것만 고른다(앞의 것은 풀린다). null 이면 모두 푼다
+  toggleElement(id: string): void // Shift + 누르기·Shift + Enter: 고른 것에 더하고, 이미 골랐으면 뺀다
+  addElements(ids: readonly string[]): void // 네모에 걸친 요소를 고른 것에 더한다
   moveTo(id: string, x: number, y: number): void // 끄는 동안: 포인터가 간 자리로(20px 격자, 묶음)
   moveBy(id: string, dx: number, dy: number): void // 화살표 키: 지금 자리에서(묶음)
   settle(): void // 끌기를 놓음·블록을 떠남: 묶음을 닫아 한 단계로

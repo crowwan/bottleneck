@@ -8,7 +8,9 @@ import { useBlock } from './BlockContext'
 import { ConnectContext } from './ConnectContext'
 import { EditContext, type EditActions } from './EditContext'
 import { FocusRequestContext } from './focusRequest'
+import { inPlusMenu } from './inPlusMenu'
 import { PlusMenu } from './PlusMenu'
+import { elementsSelection } from './selection'
 import type { ElementNode as ElementNodeType, Side } from './toFlow'
 // 붙는 자리의 모양(부품 ConnectPoints 와 같은 클래스). 붙는 자리를 React Flow 의 Handle 로 그리므로 CSS 만 가져온다
 import '../element/ConnectPoints.css'
@@ -40,7 +42,7 @@ const NUDGES: Readonly<Record<string, { readonly x: number; readonly y: number }
 // ＋ 와 판 위의 포인터·포커스로는 올리면 뜨는 정보를 띄우지 않고, 그 안의 키는 블록의 키로 받지 않는다.
 // 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts). 사라진 요소면 아무것도 그리지 않는다.
 // 블록에 포인터를 올리거나 누르거나 포커스를 주면 자세한 값이 뜬다(src/tip). 감싸는 곳이 그 처리기를 받는다.
-// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter 로 고르고(Space 는 앱의 멈춤이다, SPEC-009), 고른 블록은 화살표 키로 옮긴다.
+// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter 로 고르고 Shift + Enter 로 더하고 뺀다(Space 는 앱의 멈춤이다, SPEC-009). 하나만 고른 블록은 화살표 키로 옮긴다.
 // 화살표로 잇달아 옮긴 것은 블록을 떠날 때 한 단계가 된다
 export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNodeType>) {
   const block = useBlock(id)
@@ -54,7 +56,9 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
   const pointsShown = isConnectable && connecting === null && (hovered || selected)
   // 끈 블록 자신은 흐리지 않는다(자기 자신은 이유 없이 안 붙는다)
   const dimmed = connecting !== null && connecting.from !== id && connecting.blockers.has(id)
-  const plusShown = actions !== null && selected && connecting === null
+  // 이 블록 하나만 골랐는가. 여럿을 고른 동안에는 toFlow 가 붙는 자리를 끈다(isConnectable)
+  const alone = selected && isConnectable
+  const plusShown = actions !== null && alone && connecting === null
   // ＋ 판의 종류는 고른 블록 하나만 구한다. 요소의 종류는 바뀌지 않고(제품만 같은 종류 안에서 바뀐다), 새 요소는 나가는 연결이 없어
   // 순환·이미 이어짐이 생기지 않으므로 목록은 요소의 종류로만 정해진다. 그래서 고를 때 한 번 구하고 아키텍처가 바뀌어도 다시 구하지 않는다
   const kinds = useMemo<readonly Kind[]>(() => (plusShown && actions !== null ? actions.connectableKinds(id) : []), [plusShown, actions, id])
@@ -77,11 +81,14 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
     if (actions === null || inPlusMenu(event)) return
     if (event.key === 'Enter') {
       event.preventDefault()
-      actions.select({ type: 'element', id })
+      // 누르고 있어 되풀이된 것으로 더하고 빼기를 오가지 않게
+      if (event.repeat) return
+      if (event.shiftKey) actions.toggleElement(id)
+      else actions.select(elementsSelection([id]))
       return
     }
     const nudge = NUDGES[event.key]
-    if (nudge === undefined || !selected) return
+    if (nudge === undefined || !alone) return
     // 화살표가 캔버스나 페이지를 움직이지 않게
     event.preventDefault()
     actions.moveBy(id, nudge.x, nudge.y)
@@ -164,11 +171,6 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
       ))}
     </>
   )
-}
-
-// ＋ 와 판(PlusMenu) 안에서 일어난 일인가
-function inPlusMenu(event: { readonly target: EventTarget }): boolean {
-  return event.target instanceof Element && event.target.closest('.plus-menu') !== null
 }
 
 // 블록을 떠남: 뜬 정보를 닫고(포커스로 떴으면), 화살표로 옮긴 묶음을 닫는다
