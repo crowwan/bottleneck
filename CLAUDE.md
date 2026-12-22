@@ -20,7 +20,7 @@
 - 지금 마일스톤: v0.2 "자동 확장 보기"(`docs/ideas/autoscale-view.md`) — 부하 테스트 모양과 시간 그래프 → 클러스터 펼쳐 보기 → 확장 방식 설정. 단계마다 시안 → 스펙 → 이슈
 - v0.2 에 같이 넣을 것(2026-12-22)
   - 앱 안의 "새로운 기능" 보기(릴리스 노트): SPEC-007 (`docs/specs/SPEC-007-whats-new.md`, draft — 승인 대기). 시안 `docs/sian/release-v1.html`(https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH)에서 셋 다 추천안: 위 줄의 버전 글자 · 새 버전 알림 한 줄 · 기능 이름 + 설명. 글은 개발 용어가 아니라 들어간 기능이 무엇인지로 쓴다
-  - 빠르게 고치기(이어 놓기 단축키 · 여럿 고르기 · 끌어서 고르기): `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기로 정함. 시안(키) → 스펙 순서
+  - 빠르게 고치기(이어 놓기 단축키 · 여럿 고르기 · 끌어서 고르기): `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기로 정함. 시안 `docs/sian/quick-v1.html`(https://claude.ai/artifact/VmVeXG9mKipi4gwmcjpCLm, `picks/quick-v1`, 고르는 중: 이어 놓는 키 · 여럿을 골랐을 때 · 단축키를 보는 곳) → 스펙
 - 나중에 할 생각(2026-12-22, 스펙 전): 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다
 - 진행 중인 스펙: SPEC-006 클러스터 펼쳐 보기 (`docs/specs/SPEC-006-cluster-view.md`, in-progress — 승인 2026-12-22, 상위 이슈 #134, 하위 #135~#143). v0.2 의 둘째 단계. 시안(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`)에서 넷 다 추천안으로 고름: 그래프 옆·노드당 파드 수 하나·빨강 그대로 배지만 "늘리는 중"·노드도 저절로
   - 순서: #135 부품(design.md·카탈로그) · #136 노드 설정(값·검사·저장 형식 판 3) → #137 파드·노드 계산 · #140 설정 패널의 노드 묶음 → #138 예시 넷째 · #139 "늘리는 중" 배지·올리면 뜨는 정보 · #141 클러스터 칸 붙이기 → #142 그래프 이름표·노드가 뜬 시각 → #143 마무리
