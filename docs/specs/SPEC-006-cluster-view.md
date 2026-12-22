@@ -1,9 +1,9 @@
 ---
 id: SPEC-006
 title: 클러스터 펼쳐 보기 — 노드 상자와 파드 칸으로 자리가 없어 늦는 것을 보기
-status: draft
+status: in-progress
 milestone: v0.2
-issue:
+issue: "#134"
 prototype: https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc
 updated: 2026-12-22
 ---
@@ -310,3 +310,4 @@ EKS 컴퓨트의 값 목록에서 "지금 개수" 줄 대신(자동 확장을 �
 | 날짜 | 내용 |
 |---|---|
 | 2026-12-22 | 초안. 시안(cluster-v1)에서 넷 다 추천안으로 고름: 그래프 옆, 노드당 파드 수 하나, 빨강 그대로 배지만 "늘리는 중", 노드도 저절로 |
+| 2026-12-22 | 승인(대화에서). 이슈 분해: 상위 #134, 하위 #135~#143 |
