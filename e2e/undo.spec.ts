@@ -173,6 +173,8 @@ test.describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   })
 
   test('블록을 끄는 중의 ⌘Z 는 받지 않는다: 끌기는 이어지고, 놓은 뒤 ⌘Z 한 번에 끌기 전 자리로 돌아간다', async ({ page }) => {
+    // 펼친 채로는 화면이 새 DB 를 따라가 API 서버가 위 끝에 걸리고, 끝에서 끌면 캔버스가 저절로 밀린다
+    await foldGraph(page)
     await paletteButton(page, 'DB').click()
     await expect(blockNamed(page, 'RDS 작게')).toHaveCount(1)
     const before = await spotOf(page, 'API 서버')

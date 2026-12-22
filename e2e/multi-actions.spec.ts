@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, opened, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, expectInView, exportFile, importFile, opened, type Box } from './docPage'
 
 // SPEC-009 여럿을 골랐을 때(#187) 가운데 실제 배치·포인터·포커스가 있어야 확인되는 것: 같이 끌기와 서로의 자리 차이,
 // 복제한 블록이 겹치지 않는지와 화면이 따라가는지, 네모로 고른 뒤의 화살표, 이어지는 키의 흐름. 지우기·복제의 규칙과 되돌리기는 src/AppMultiActions.test.tsx
@@ -64,6 +64,8 @@ test.beforeEach(async ({ page }) => {
 test.describe('SPEC-009 여럿을 골랐을 때 — 같이 끌기', () => {
   test('AC-15 고른 블록 하나를 끌면 고른 것이 모두 같은 만큼 움직이고, 끌기마다 되돌리기 한 번에 모두 돌아온다', async ({ page }) => {
     await pick(page, 'API 서버', '큐', 'DB')
+    // 고른 직후에는 React Flow 가 블록을 잠깐 숨겨 몇 개가 빠진 채 읽힐 수 있다
+    await expect.poll(() => blocksOf(page).count()).toBe(8)
     const before = await spotsOf(page)
 
     await grab(page, '큐', { x: 43, y: 61 })
@@ -198,17 +200,6 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 누르기·네모와 이어�
 test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 따라간다', () => {
   test.use({ viewport: { width: 1280, height: 720 } })
 
-  async function expectInside(page: Page, names: readonly string[]): Promise<void> {
-    const canvas = await boxOf(canvasOf(page))
-    for (const name of names) {
-      const box = await boxOf(blockNamed(page, name))
-      expect(box.x, name).toBeGreaterThanOrEqual(canvas.x)
-      expect(box.y, name).toBeGreaterThanOrEqual(canvas.y)
-      expect(box.x + box.width, name).toBeLessThanOrEqual(canvas.x + canvas.width)
-      expect(box.y + box.height, name).toBeLessThanOrEqual(canvas.y + canvas.height)
-    }
-  }
-
   const DUPLICATES: ReadonlyArray<[string, (page: Page) => Promise<void>]> = [
     ['⌘D', (page) => page.keyboard.press('ControlOrMeta+d')],
     ['패널의 "복제"', (page) => page.getByRole('button', { name: '복제' }).click()],
@@ -221,7 +212,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 �
       await duplicate(page)
 
       await expect.poll(() => blocksOf(page).count()).toBe(10)
-      await expectInside(page, ['API 서버 2', '큐 2'])
+      await expectInView(page, ['API 서버 2', '큐 2'])
       expect(await zoomOf(page)).toBeCloseTo(zoom, 5)
       // 밀리지 않았다면 복제한 것은 캔버스 아래로 나가 있다
       expect((await boxOf(blockNamed(page, 'API 서버'))).y).toBeLessThan(before.y)
@@ -240,7 +231,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 �
     await page.keyboard.press('ControlOrMeta+d')
 
     await expect(blockNamed(page, 'API 서버 2')).toBeFocused()
-    await expectInside(page, ['API 서버 2', '큐 2'])
+    await expectInView(page, ['API 서버 2', '큐 2'])
     expect(await boxOf(blockNamed(page, 'API 서버'))).toEqual(before)
   })
 
@@ -253,7 +244,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 �
     await page.keyboard.press('ControlOrMeta+d')
 
     await expect.poll(() => blocksOf(page).count()).toBe(16)
-    await expectInside(page, ['사용자 2', 'ALB 2', 'API 서버 2', '캐시 2', 'DB 2', '큐 2', '작업 처리 2', '외부 AI API 2'])
+    await expectInView(page, ['사용자 2', 'ALB 2', 'API 서버 2', '캐시 2', 'DB 2', '큐 2', '작업 처리 2', '외부 AI API 2'])
     expect(await zoomOf(page)).toBeLessThanOrEqual(1)
   })
 })

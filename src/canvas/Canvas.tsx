@@ -211,7 +211,7 @@ type PlacementHandleProps = {
   dragEnd(): void
 }
 
-// 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기, 복제한 것 따라가기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
+// 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기, 새 요소 따라가기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
 // 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
 function PlacementHandle({ ref, section, focusRequest, dragStart, dragEnd }: PlacementHandleProps) {
   const { screenToFlowPosition, fitView, getViewport, setViewport } = useReactFlow()

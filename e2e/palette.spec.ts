@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectInView } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -184,6 +185,19 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
     await expect(page.getByRole('tooltip')).toBeVisible()
   })
 
+  test('캔버스 끝에 걸치게 끌어다 놓아도 화면이 움직이지 않는다', async ({ page }) => {
+    const canvas = await boxOf(canvasOf(page))
+    const before = await boxOf(blockNamed(page, 'ALB'))
+    await startDrag(page, '컴퓨트', { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height - 10 })
+    await page.mouse.up()
+
+    await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
+    await expect(blockNamed(page, 'EKS')).toBeVisible()
+    const placed = await boxOf(blockNamed(page, 'EKS'))
+    expect(placed.y + placed.height).toBeGreaterThan(canvas.y + canvas.height)
+    expect(await boxOf(blockNamed(page, 'ALB'))).toEqual(before)
+  })
+
   test('캔버스 밖(설정 패널)에 놓으면 아무것도 생기지 않는다', async ({ page }) => {
     await startDrag(page, '큐', centerOf(await boxOf(panelOf(page))))
     await expect(ghostNamed(page, 'SQS')).toBeVisible()
@@ -245,22 +259,38 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
     await expectOnGrid(page, 'EKS')
   })
 
-  test('AC-6 같은 종류를 두 번 누르면 "EKS", "EKS 2" 이고 두 번째는 겹치지 않게 오른쪽 아래로 (20, 20)씩 비켜 놓인다', async ({
-    page,
-  }) => {
-    await paletteButton(page, '컴퓨트').click()
-    await paletteButton(page, '컴퓨트').click()
+  test.describe('화면이 따라가지 않는 높은 화면', () => {
+    // 첫 번째 것을 따라 화면이 밀리면 두 번째는 새로 보이는 곳의 가운데부터 비킨다
+    test.use({ viewport: { width: 1280, height: 1100 } })
 
-    await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 2)
-    await expect(blockNamed(page, 'EKS 2')).toHaveAccessibleName(/, 고름$/)
-    expect(await overlappingWith(page, 'EKS 2')).toEqual([])
-    const zoom = await zoomOf(page)
-    const [first, second] = await Promise.all([boxOf(blockNamed(page, 'EKS')), boxOf(blockNamed(page, 'EKS 2'))])
-    const dx = Math.round((second.x - first.x) / zoom)
-    const dy = Math.round((second.y - first.y) / zoom)
-    expect(dx).toBeGreaterThan(0)
-    expect(dx).toBe(dy)
-    expect(dx % GRID).toBe(0)
+    test('AC-6 같은 종류를 두 번 누르면 "EKS", "EKS 2" 이고 두 번째는 겹치지 않게 오른쪽 아래로 (20, 20)씩 비켜 놓인다', async ({
+      page,
+    }) => {
+      await paletteButton(page, '컴퓨트').click()
+      await paletteButton(page, '컴퓨트').click()
+
+      await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 2)
+      await expect(blockNamed(page, 'EKS 2')).toHaveAccessibleName(/, 고름$/)
+      expect(await overlappingWith(page, 'EKS 2')).toEqual([])
+      const zoom = await zoomOf(page)
+      const [first, second] = await Promise.all([boxOf(blockNamed(page, 'EKS')), boxOf(blockNamed(page, 'EKS 2'))])
+      const dx = Math.round((second.x - first.x) / zoom)
+      const dy = Math.round((second.y - first.y) / zoom)
+      expect(dx).toBeGreaterThan(0)
+      expect(dx).toBe(dy)
+      expect(dx % GRID).toBe(0)
+    })
+  })
+
+  test('종류를 거듭 눌러 비켜 간 요소가 화면 밖이면 확대는 그대로 두고 화면이 따라간다', async ({ page }) => {
+    const [before, zoom] = [await boxOf(blockNamed(page, 'ALB')), await zoomOf(page)]
+    for (const name of ['EKS', 'EKS 2']) {
+      await paletteButton(page, '컴퓨트').click()
+      await expect(blockNamed(page, name)).toHaveAccessibleName(/, 고름$/)
+      await expectInView(page, [name])
+    }
+    expect((await boxOf(blockNamed(page, 'ALB'))).y).toBeLessThan(before.y)
+    expect(await zoomOf(page)).toBeCloseTo(zoom, 5)
   })
 
   test('AC-7 발생원을 놓으면 아래 조작 줄에 그 발생원의 트래픽 줄이 생겨 둘이 된다', async ({ page }) => {

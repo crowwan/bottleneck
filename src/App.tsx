@@ -315,9 +315,24 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   const picked = pickedElementOf(architecture, onlyElementId(selection))
   // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
   const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
-  const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
-  // 놓기 줄과 숫자 키로 놓기: 그 자리에 놓기 명령, 새 요소를 고른다. 새 요소 id(받지 않았으면 null)
   const canvas = useRef<CanvasPlacement>(null)
+  // 새로 생긴 요소가 보이는 곳을 벗어났으면 화면이 따라간다(숫자 키·＋·놓기 줄 누르기·복제, SPEC-009 AC-39·AC-40). 끌어다 놓기와 되돌리기에는 쓰지 않는다
+  const revealCreated = useCallback(
+    (ids: readonly string[]) => canvas.current?.reveal(editorStore.get().present.elements.filter(({ id }) => ids.includes(id))),
+    [editorStore],
+  )
+  const editActions = useMemo((): EditActions => {
+    const actions = createEditActions(editorStore, setSelection)
+    return {
+      ...actions,
+      addConnected(from, kind) {
+        const created = actions.addConnected(from, kind)
+        if (created !== null) revealCreated([created])
+        return created
+      },
+    }
+  }, [editorStore, revealCreated])
+  // 놓기 줄과 숫자 키로 놓기: 그 자리에 놓기 명령, 새 요소를 고른다. 새 요소 id(받지 않았으면 null)
   const placeElement = useCallback(
     (kind: Kind, spot: Spot): string | null => {
       const result = edit(editorStore.get(), { type: 'addElement', kind, x: spot.x, y: spot.y })
@@ -328,7 +343,17 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     },
     [editorStore],
   )
-  const palette = usePaletteDrop(canvas, placeElement)
+  // 놓기 줄을 누르기·고른 것 없이 숫자 키: 보이는 곳의 가운데에. 겹쳐 비켜 놓이면 화면 밖일 수 있다
+  const placeAtCenter = useCallback(
+    (kind: Kind): string | null => {
+      const spot = canvas.current?.centerSpot()
+      const created = spot ? placeElement(kind, spot) : null
+      if (created !== null) revealCreated([created])
+      return created
+    },
+    [placeElement, revealCreated],
+  )
+  const palette = usePaletteDrop(canvas, placeAtCenter, placeElement)
   const panelActions = useMemo(() => createPanelActions(editorStore), [editorStore])
   // 슬라이더의 처음 끝은 처음 값의 4배
   const initialMax = useMemo(() => new Map(sourcesOf(initial).map((source) => [source.id, sliderMax(source.requestsPerSecond)])), [initial])
@@ -349,9 +374,9 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     editorStore.update(() => result.editor)
     const { duplicatedIds } = result.created
     setSelection(elementsSelection(duplicatedIds))
-    canvas.current?.reveal(result.editor.present.elements.filter(({ id }) => duplicatedIds.includes(id)))
+    revealCreated(duplicatedIds)
     return duplicatedIds
-  }, [editorStore, selection])
+  }, [editorStore, selection, revealCreated])
 
   // 되돌리기·다시 하기(단추·단축키). 열린 묶음(화살표 키로 옮기던 블록 등)은 먼저 닫혀 한 단계로 되돌려진다(editor.ts).
   // 고른 것이 없어지면 위에서 풀린다. 계산은 멈추지 않고 되살아난 요소는 처음 상태다(고리가 id 로 상태를 잇는다)
@@ -369,10 +394,9 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   function placeByDigit(kind: Kind): boolean {
     const from = architecture.elements.find(({ id }) => id === onlyElementId(selection))
     if (from === undefined) {
-      const spot = selection === null ? canvas.current?.centerSpot() : null
-      if (!spot) return false
-      focusPlaced(placeElement(kind, spot))
-      return true
+      const created = selection === null ? placeAtCenter(kind) : null
+      focusPlaced(created)
+      return created !== null
     }
     const kinds = editActions.connectableKinds(from.id)
     if (kinds.includes(kind)) focusPlaced(editActions.addConnected(from.id, kind))
