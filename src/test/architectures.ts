@@ -1,5 +1,5 @@
 // 테스트·측정용 아키텍처. 앱에는 들어가지 않는다
-import { createConnection, type Architecture, type SimElement } from '../sim/architecture'
+import { createConnection, DEFAULT_DURATION, type Architecture, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement } from '../sim/products'
 
@@ -8,7 +8,7 @@ export function baselineAt(requestsPerSecond: number): Architecture {
   return {
     ...BASELINE_ARCHITECTURE,
     elements: BASELINE_ARCHITECTURE.elements.map(
-      (element): SimElement => (element.kind === 'source' ? { ...element, settings: { requestsPerSecond } } : element),
+      (element): SimElement => (element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element),
     ),
   }
 }
@@ -24,7 +24,7 @@ export function thirtyElements(requestsPerSecond = 2000): Architecture {
   const user = createElement('user', { id: 'user', name: '사용자', x: 0, y: middle })
   if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
   const elements: SimElement[] = [
-    { ...user, settings: { requestsPerSecond } },
+    { ...user, settings: { ...user.settings, requestsPerSecond } },
     createElement('alb', { id: 'alb', name: 'ALB', x: COLUMN, y: middle }),
   ]
   const connections = []
@@ -51,5 +51,5 @@ export function thirtyElements(requestsPerSecond = 2000): Architecture {
     )
   }
   connections.unshift(createConnection('c-user', 'user', 'alb'))
-  return { elements, connections }
+  return { duration: DEFAULT_DURATION, elements, connections }
 }

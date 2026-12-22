@@ -355,6 +355,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
 
 // 기준 예시에 ALB 에서 나가는 호출을 둘 더한 것(ALB → API 서버 셋)
 const ALB_TO_THREE: Architecture = {
+  duration: 300,
   elements: [
     ...BASELINE_ARCHITECTURE.elements,
     createElement('eks', { id: 'api2', name: 'API 서버 2', x: 400, y: 360 }),

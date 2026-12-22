@@ -36,7 +36,7 @@ describe('SPEC-004 저장과 예시 — 파일을 열지 못한 알림의 문장
     expect(fileFailureText({ code: 'invalid', problems })).toBe('파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(연결이 순환을 이룹니다)')
   })
 
-  // 문제 코드 여덟 개마다 알림용 짧은 문장. 문제 목록 화면의 문장(problemText — "~다", id 포함)과 다르다
+  // 문제 코드마다 알림용 짧은 문장. 문제 목록 화면의 문장(problemText — "~다", id 포함)과 다르다
   it.each<readonly [string, Problem, string]>([
     ['겹치는 id(요소)', { code: 'duplicateId', target: 'element', id: 'api', field: null }, 'id 가 같은 요소가 있습니다'],
     ['겹치는 id(연결)', { code: 'duplicateId', target: 'connection', id: 'c1', field: null }, 'id 가 같은 연결이 있습니다'],
@@ -48,9 +48,11 @@ describe('SPEC-004 저장과 예시 — 파일을 열지 못한 알림의 문장
     ['범위(요소)', { code: 'outOfRange', target: 'element', id: 'db', field: 'concurrency' }, '요소의 값이 범위를 벗어났습니다'],
     ['범위(연결)', { code: 'outOfRange', target: 'connection', id: 'c7', field: 'share' }, '연결의 값이 범위를 벗어났습니다'],
     ['최소>최대', { code: 'minAboveMax', target: 'element', id: 'api', field: 'autoscale.min' }, '자동 확장의 최소가 최대보다 큽니다'],
+    ['모양', { code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }, '트래픽의 모양이 일정·서서히·갑자기·계단 가운데 하나가 아닙니다'],
+    ['시험 길이', { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' }, '시험 길이가 5분이나 10분이 아닙니다'],
   ])('검사에 걸린 문제: %s', (_, problem, reason) => {
     const text = fileFailureText({ code: 'invalid', problems: [problem] })
     expect(text).toBe(`파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(${reason})`)
-    expect(text).not.toContain(problem.id)
+    if (problem.id !== null) expect(text).not.toContain(problem.id)
   })
 })

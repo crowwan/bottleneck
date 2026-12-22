@@ -8,6 +8,7 @@ import {
   type Connection,
   type DbSettings,
   type ExternalApiSettings,
+  type LoadShape,
   type QueueSettings,
   type SimElement,
 } from './architecture'
@@ -18,10 +19,10 @@ function place(id: string) {
   return { id, name: id, x: 0, y: 0 }
 }
 
-export function source(id: string, requestsPerSecond: number): SimElement {
+export function source(id: string, requestsPerSecond: number, shape: LoadShape = 'flat'): SimElement {
   const element = createElement('user', place(id))
   if (element.kind !== 'source') throw new Error('사용자는 발생원이다')
-  return { ...element, settings: { requestsPerSecond } }
+  return { ...element, settings: { requestsPerSecond, shape } }
 }
 
 export function loadBalancer(id: string, limit: number): SimElement {

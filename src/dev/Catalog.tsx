@@ -132,6 +132,7 @@ function boundaryBlocks(): ElementBlockProps[] {
   // 칸의 끝(24)과 그 다음(25 → 막대)
   const cells = blocksAfter(
     {
+      duration: 300,
       elements: [source('사용자', 1500), compute('파드 24', { ...HUNDRED, count: 24 }), compute('파드 25', { ...HUNDRED, count: 25 })],
       connections: [connect('사용자', '파드 24', { share: 0.5 }), connect('사용자', '파드 25', { share: 0.5 })],
     },
@@ -139,12 +140,13 @@ function boundaryBlocks(): ElementBlockProps[] {
   )
   // 처리 한도가 없는 컴퓨트(자기 일 0, 나가는 호출 없음) → "—"
   const unlimited = blocksAfter(
-    { elements: [source('사용자', 100), compute('한도 없음', { count: 4, workTime: 0 })], connections: [connect('사용자', '한도 없음')] },
+    { duration: 300, elements: [source('사용자', 100), compute('한도 없음', { count: 4, workTime: 0 })], connections: [connect('사용자', '한도 없음')] },
     1,
   )
   // 꺼내 가는 요소가 없는 큐 → 대기 시간 끝없음
   const stuck = blocksAfter(
     {
+      duration: 300,
       elements: [source('사용자', 100), compute('넣는 곳', LARGE), queue('빠지지 않는 큐')],
       connections: [connect('사용자', '넣는 곳'), connect('넣는 곳', '빠지지 않는 큐')],
     },
@@ -155,6 +157,7 @@ function boundaryBlocks(): ElementBlockProps[] {
   // 원인 둘이 같은 걸음에 무너짐 → 뒤의 것은 "먼저 무너짐", 앞의 것은 "무너짐"
   const twoCauses = blocksAfter(
     {
+      duration: 300,
       elements: [source('가', 100), source('나', 100), loadBalancer('앞 로드 밸런서', 10), loadBalancer('뒤 로드 밸런서', 10)],
       connections: [connect('가', '앞 로드 밸런서'), connect('나', '뒤 로드 밸런서')],
     },
@@ -659,7 +662,7 @@ function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: strin
 function rowOf(products: readonly ProductId[]): Architecture {
   const elements = products.map((product, index) => createElement(product, { id: `e${index}`, name: product, x: index * 200, y: 0 }))
   const connections = elements.slice(1).map((element, index) => createConnection(`c${index}`, elements[index].id, element.id))
-  return { elements, connections }
+  return { duration: 300, elements, connections }
 }
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산을 모두 담은 아주 긴 이름의 아키텍처'
 
@@ -717,6 +720,7 @@ const KEPT_SAMPLE: Architecture = {
 }
 
 const COLUMN_SAMPLE: Architecture = {
+  duration: 300,
   elements: [0, 1, 2].map((index) => createElement('eks', { id: `e${index}`, name: `컴퓨트 ${index + 1}`, x: 0, y: index * 180 })),
   connections: [createConnection('c0', 'e0', 'e1'), createConnection('c1', 'e1', 'e2')],
 }

@@ -14,6 +14,7 @@ const ASYNC_QUEUE = documentFromExample(exampleById('asyncQueue'))
 function withoutFirstElement(architecture: Architecture): Architecture {
   const [first, ...rest] = architecture.elements
   return {
+    duration: 300,
     elements: rest,
     connections: architecture.connections.filter(({ from, to }) => from !== first.id && to !== first.id),
   }

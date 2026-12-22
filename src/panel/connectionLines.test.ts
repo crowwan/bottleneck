@@ -23,6 +23,7 @@ function shown(lines: readonly ConnectionLine[]): string[] {
 
 // 기준 예시의 ALB 에서 API 서버 셋으로 나가는 호출(c2, c8, c9)
 const ALB_TO_THREE: Architecture = {
+  duration: 300,
   elements: [
     ...BASELINE_ARCHITECTURE.elements,
     createElement('eks', { id: 'api2', name: 'API 서버 2', x: 400, y: 360 }),

@@ -16,7 +16,7 @@ function baselineAt(requestsPerSecond: number): Architecture {
   return {
     ...BASELINE_ARCHITECTURE,
     elements: BASELINE_ARCHITECTURE.elements.map((element) =>
-      element.kind === 'source' ? { ...element, settings: { requestsPerSecond } } : element,
+      element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element,
     ),
   }
 }

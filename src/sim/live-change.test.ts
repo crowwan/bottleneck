@@ -23,12 +23,13 @@ function withCount(architecture: Architecture, id: string, count: number): Archi
 
 function withRequests(architecture: Architecture, id: string, requestsPerSecond: number): Architecture {
   return withElement(architecture, id, (element) =>
-    element.kind === 'source' ? { ...element, settings: { requestsPerSecond } } : element,
+    element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element,
   )
 }
 
 // 초당 150 → 처리 한도 초당 100 인 컴퓨트. 1초 뒤 대기열 50
 const OVERLOADED: Architecture = {
+  duration: 300,
   elements: [source('s', 150), compute('c', HUNDRED)],
   connections: [connect('s', 'c', { timeout: 60 })],
 }
@@ -68,6 +69,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   it('자동 확장이 켜진 채 설정값의 개수를 바꾸면 지금 개수를 새 설정값으로 다시 맞춘다', () => {
     const autoscale: AutoscaleSettings = { enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 1000), compute('c', { ...HUNDRED, autoscale })],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -82,6 +84,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   it('자동 확장의 최대를 지금 개수 아래로 낮추면 다음 걸음부터 최대로 줄인다', () => {
     const autoscale: AutoscaleSettings = { enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 1000), compute('c', { ...HUNDRED, autoscale })],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -113,6 +116,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
 
   it('비율을 바꾸면 다음 걸음부터 그 연결에 흐르는 양이 바뀐다', () => {
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 100), compute('c', LARGE), db('d', { concurrency: 1000 })],
       connections: [connect('s', 'c'), connect('c', 'd')],
     }
@@ -126,6 +130,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   it('요소와 연결을 더하면 새 요소는 처음 상태(대기열 0)로 시작하고 남은 요소의 상태는 이어진다', () => {
     const before = run(OVERLOADED, ONE_SECOND)
     const added: Architecture = {
+      duration: 300,
       elements: [...OVERLOADED.elements, compute('d', LARGE)],
       connections: [...OVERLOADED.connections, connect('c', 'd')],
     }
@@ -143,11 +148,13 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   it('요소와 연결을 빼면 그 상태는 사라지고 남은 요소의 상태는 이어진다', () => {
     // 꺼내는 요소가 없어 큐에 쌓이기만 한다(1초에 100)
     const withQueue: Architecture = {
+      duration: 300,
       elements: [source('s', 150), compute('c', HUNDRED), queue('q')],
       connections: [connect('s', 'c', { timeout: 60 }), connect('c', 'q')],
     }
     const before = run(withQueue, ONE_SECOND)
     const removed: Architecture = {
+      duration: 300,
       elements: [source('s', 150), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 })],
     }

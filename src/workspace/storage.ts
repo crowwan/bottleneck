@@ -1,7 +1,7 @@
 // 브라우저 저장소 읽고 쓰기 (SPEC-004 "저절로 저장", "예외와 경계 상황")
 // 쓰는 법: 처음 열 때 loadWorkspace(저장소), 저장은 saveWorkspace(저장소, 작업 공간) — 보통 deferredSaver 를 거친다.
 // 저장소는 넣어 받는다(브라우저에서는 localStorage, 없으면 null). 읽기·쓰기 모두 던지지 않고 값으로 돌려준다
-// 키 둘(지금 문서, 방금 것), 값은 { modified, file }: file 은 저장 형식(SPEC-001 판 1 + name) 글자 그대로.
+// 키 둘(지금 문서, 방금 것), 값은 { modified, file }: file 은 저장 형식(판 2, SPEC-005) 글자 그대로. 판 1(v0.1)로 저장된 것도 알림 없이 읽힌다.
 // 계산 상태·고른 것·화면 자리·되돌리기 기록은 문서에 없으므로 저장되지 않는다(AC-6)
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'

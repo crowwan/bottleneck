@@ -23,7 +23,7 @@ function withTraffic(architecture: Architecture, requestsPerSecond: number): Arc
   return {
     ...architecture,
     elements: architecture.elements.map((element) =>
-      element.kind === 'source' ? { ...element, settings: { requestsPerSecond } } : element,
+      element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element,
     ),
   }
 }

@@ -1,6 +1,7 @@
 // 종류 규칙 (SPEC-001 "종류 일곱 개"). 동작은 종류가 정하고, 제품은 설정값만 다르다
 // 양은 모두 초당, 대기열은 건수, 시간은 초다
 import type { Connection, SimElement } from './architecture'
+import { sourceRateAt } from './shape'
 
 // 자기 일 시간. 발생원·로드 밸런서·큐는 자기 일이 없다
 export function workTimeOf(element: SimElement): number {
@@ -73,6 +74,8 @@ export type Inflow = {
   readonly waitLimit: number // 기다림 한계(초)
   readonly queue: number // 앞 걸음 끝의 대기열(건)
   readonly stepSeconds: number
+  readonly time: number // 이번 걸음의 시각(초). 발생원이 그 시각의 양을 보낸다
+  readonly duration: number // 시험 길이(초)
 }
 
 export type Handled = {
@@ -88,7 +91,7 @@ const NOTHING: Handled = { outgoing: 0, queue: 0, rejected: 0, timedOut: 0 }
 export function handleInflow(element: SimElement, inflow: Inflow): Handled {
   switch (element.kind) {
     case 'source':
-      return { ...NOTHING, outgoing: element.settings.requestsPerSecond }
+      return { ...NOTHING, outgoing: sourceRateAt(element.settings, inflow.duration, inflow.time) }
     case 'queue':
       // 큐에 쌓기와 꺼내기는 꺼내는 요소의 남는 한도에 달려 있어 step.ts 가 한다. 여기서는 다루지 않는다
       return NOTHING

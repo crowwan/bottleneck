@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from './architecture'
 import { parseArchitecture, serializeArchitecture, type ParseFailureCode } from './format'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { BLANK_ARCHITECTURE, EXAMPLES } from './examples'
+import { BLANK_ARCHITECTURE, exampleById, EXAMPLES } from './examples'
 import { createElement } from './products'
+import { V1_API_DB_TEXT } from '../test/savedV1'
 
 // 종류 일곱 개가 다 들어간 아키텍처. 기본값에서 바꾼 연결도 하나 둔다
 const ARCHITECTURE: Architecture = {
+  duration: 300,
   elements: [
     createElement('user', { id: 'user', name: '사용자', x: 0, y: 0 }),
     createElement('alb', { id: 'alb', name: 'ALB', x: 160, y: 0 }),
@@ -44,15 +46,15 @@ describe('SPEC-001 흐름 계산 — 저장 형식', () => {
     expect(result).toEqual({ ok: true, name: NAME, architecture: ARCHITECTURE })
   })
 
-  it('AC-7 내보낸 JSON 의 판 번호가 1 이다', () => {
+  it('AC-7 내보낸 JSON 의 판 번호가 2 다', () => {
     const saved = JSON.parse(serializeArchitecture(ARCHITECTURE, NAME))
-    expect(saved.version).toBe(1)
-    // 이름(name)은 SPEC-004 에서 더했다. 판 번호는 그대로 1
-    expect(Object.keys(saved)).toEqual(['version', 'name', 'elements', 'connections'])
+    expect(saved.version).toBe(2)
+    // 이름(name)은 SPEC-004 에서, 시험 길이(duration)와 판 2 는 SPEC-005 에서 더했다
+    expect(Object.keys(saved)).toEqual(['version', 'name', 'duration', 'elements', 'connections'])
   })
 
-  it('AC-7 판 번호가 1 이 아니면 읽지 않는다', () => {
-    const result = parseArchitecture(withChange((saved) => (saved.version = 2)))
+  it('AC-7 판 번호가 1 이나 2 가 아니면 읽지 않는다', () => {
+    const result = parseArchitecture(withChange((saved) => (saved.version = 3)))
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.errors.join('\n')).toContain('판 번호')
   })
@@ -108,7 +110,7 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 이름과 실패의 종
     expect(result.ok && result.name).toBe(NAME)
   })
 
-  it('AC-35 name 이 없는 판 1 파일은 이름 없음(null)으로 읽는다', () => {
+  it('AC-35 name 이 없는 파일은 이름 없음(null)으로 읽는다', () => {
     const result = parseArchitecture(withChange((saved) => Reflect.deleteProperty(saved, 'name')))
     expect(result).toEqual({ ok: true, name: null, architecture: ARCHITECTURE })
   })
@@ -145,13 +147,14 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 이름과 실패의 종
   })
 
   it('AC-34 판 번호가 더 크면 실패의 종류는 newerVersion 이다', () => {
-    expect(failureCodeOf(withChange((saved) => (saved.version = 2)))).toBe('newerVersion')
-    expect(failureCodeOf(withChange((saved) => (saved.version = 1.5)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 3)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 2.5)))).toBe('newerVersion')
   })
 
-  it('AC-34 판 번호가 수이지만 더 크지 않고 1 도 아니면 실패의 종류는 otherVersion 이다', () => {
+  it('AC-34 판 번호가 수이지만 더 크지 않고 1·2 도 아니면 실패의 종류는 otherVersion 이다', () => {
     expect(failureCodeOf(withChange((saved) => (saved.version = 0)))).toBe('otherVersion')
     expect(failureCodeOf(withChange((saved) => (saved.version = -1)))).toBe('otherVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 1.5)))).toBe('otherVersion')
   })
 })
 
@@ -180,13 +183,68 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 필드 순서', () => {
   })
 })
 
+describe('SPEC-005 부하 테스트 모양 — 저장 형식 판 2', () => {
+  const SPIKE: Architecture = {
+    ...ARCHITECTURE,
+    duration: 600,
+    elements: ARCHITECTURE.elements.map((element) =>
+      element.kind === 'source' ? { ...element, settings: { ...element.settings, shape: 'spike' } } : element,
+    ),
+  }
+
+  it('AC-38 쓴 글자는 판 2 이고 모양·길이가 들어 있으며, 다시 읽으면 같은 값이다', () => {
+    const text = serializeArchitecture(SPIKE, NAME)
+    const saved = JSON.parse(text)
+    expect(saved.version).toBe(2)
+    expect(saved.duration).toBe(600)
+    expect(saved.elements[0].settings).toEqual({ requestsPerSecond: 500, shape: 'spike' })
+    expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: SPIKE })
+  })
+
+  it('AC-39 v0.1.0 이 쓴 판 1 의 글자를 읽으면 모양은 일정, 길이는 5분이고 나머지는 그대로다', () => {
+    const read = parseArchitecture(V1_API_DB_TEXT)
+    if (!read.ok) throw new Error('읽지 못했다')
+    expect(read.name).toBe('API 서버 + DB')
+    expect(read.architecture.duration).toBe(300)
+    expect(read.architecture.elements[0].settings).toEqual({ requestsPerSecond: 200, shape: 'flat' })
+    expect(read.architecture).toEqual(exampleById('apiDb').architecture)
+  })
+
+  it('AC-39 판 1 에 모양·길이가 들어 있어도 보지 않는다(판 1 에는 없던 필드다)', () => {
+    const saved = JSON.parse(V1_API_DB_TEXT)
+    saved.duration = 7
+    saved.elements[0].settings.shape = 'spike'
+    const read = parseArchitecture(JSON.stringify(saved))
+    expect(read.ok && read.architecture).toEqual(exampleById('apiDb').architecture)
+  })
+
+  it('판 1 의 모양이 다르면(목록이 아닌 요소, 설정이 없는 발생원) 던지지 않고 wrongShape 이다', () => {
+    expect(failureCodeOf(JSON.stringify({ version: 1, elements: 3, connections: [] }))).toBe('wrongShape')
+    expect(failureCodeOf(JSON.stringify({ version: 1, elements: [null, { id: 'a', kind: 'source', product: 'user' }], connections: [] }))).toBe('wrongShape')
+  })
+
+  it('판 2 에 모양이나 길이가 없으면 wrongShape 이다(판 1 처럼 채우지 않는다)', () => {
+    expect(failureCodeOf(withChange((saved) => Reflect.deleteProperty(saved, 'duration')))).toBe('wrongShape')
+    expect(failureCodeOf(withChange((saved) => (saved.elements[0].settings = { requestsPerSecond: 500 })))).toBe('wrongShape')
+  })
+
+  it('AC-6 넷 밖의 모양은 저장 형식이 아닌 것이 아니라 값의 문제로 알린다', () => {
+    const read = parseArchitecture(withChange((saved) => (saved.elements[0].settings = { requestsPerSecond: 500, shape: 'wave' })))
+    expect(read).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      problems: [{ code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }],
+    })
+  })
+})
+
 // 객체면 필드 순서를 뒤집은 새 객체(맨 위의 판 번호·이름도 뒤로 간다)
 function reversedKeys(value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
   return Object.fromEntries(Object.entries(value).reverse())
 }
 
-function failureCodeOf(text: string): ParseFailureCode | 'ok' {
+function failureCodeOf(text: string): ParseFailureCode | 'invalid' | 'ok' {
   const result = parseArchitecture(text)
   return result.ok ? 'ok' : result.code
 }

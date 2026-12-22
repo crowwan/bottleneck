@@ -6,7 +6,7 @@ import { arrowStep, draggedTraffic, parseTraffic, sliderMax, sourcesOf } from '.
 
 describe('SPEC-002 흐름 보기 — 트래픽 바꾸기', () => {
   it('발생원 목록은 아키텍처의 발생원마다 id·이름·초당 양이다', () => {
-    expect(sourcesOf(BASELINE_ARCHITECTURE)).toEqual([{ id: 'user', name: '사용자', requestsPerSecond: 500 }])
+    expect(sourcesOf(BASELINE_ARCHITECTURE)).toEqual([{ id: 'user', name: '사용자', requestsPerSecond: 500, shape: 'flat' }])
   })
 
   it('AC-15 슬라이더의 끝은 처음 값의 4배다(기준 예시 2,000)', () => {

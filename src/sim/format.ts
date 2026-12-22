@@ -1,25 +1,30 @@
 // 저장 형식: 판 번호가 붙은 JSON 하나 (SPEC-001 "값", ADR 001)
 // 읽을 때는 타입 단언 없이 모양을 하나씩 확인하고, 실패는 던지지 않고 값으로 돌려준다
 import {
+  DEFAULT_DURATION,
+  isLoadShape,
   KINDS,
   type Architecture,
   type AutoscaleSettings,
   type Connection,
   type Kind,
   type KindSettings,
+  type LoadShape,
   type SettingsByKind,
   type SimElement,
 } from './architecture'
 import { isProductId, PRODUCTS } from './products'
+import { unknownShape, type Problem } from './validate'
 
-export const FORMAT_VERSION = 1
+// 판 2(SPEC-005): 맨 위 duration(시험 길이), 발생원 설정값의 shape(모양). 판 1 은 읽을 때 옮긴다(fromVersion1)
+export const FORMAT_VERSION = 2
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 더 크지도 같지도 않다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -27,14 +32,17 @@ export type ParseFailureCode =
 export type ParseResult =
   | { readonly ok: true; readonly name: string | null; readonly architecture: Architecture }
   | { readonly ok: false; readonly code: ParseFailureCode; readonly errors: readonly string[] }
+  // 모양은 저장 형식이지만 값에 문제가 있다: 넷 밖의 모양(shape). 타입에 담을 수 없는 값이라 검사 대신 여기서 같은 문제로 알린다
+  | { readonly ok: false; readonly code: 'invalid'; readonly problems: readonly Problem[]; readonly errors: readonly string[] }
 
-// 같은 아키텍처는 늘 같은 글자가 된다: 맨 위는 판 번호·이름·요소·연결 순서, 요소·연결 안의 필드는 이름 순서(SPEC-004 #92).
+// 같은 아키텍처는 늘 같은 글자가 된다: 맨 위는 판 번호·이름·시험 길이·요소·연결 순서, 요소·연결 안의 필드는 이름 순서(SPEC-004 #92).
 // 값을 만든 길(예시·명령·읽기)마다 필드 순서가 달라도 글자가 같아, 글자로 같은 문서인지 견줄 수 있다(isOpenUntouched).
 // 읽기는 순서를 보지 않으므로 예전 순서로 쓴 저장 값·파일도 그대로 읽힌다
 export function serializeArchitecture(architecture: Architecture, name: string): string {
   const saved = {
     version: FORMAT_VERSION,
     name,
+    duration: architecture.duration,
     elements: architecture.elements.map(sortedFields),
     connections: architecture.connections.map(sortedFields),
   }
@@ -59,22 +67,40 @@ export function parseArchitecture(text: string): ParseResult {
   if (!isRecord(data)) return failure('wrongShape', ['맨 위가 객체가 아니다'])
   // 판이 다르면 필드 모양도 다를 수 있으니 더 읽지 않는다
   const version = data.version
-  if (version !== FORMAT_VERSION) {
-    const message = `판 번호가 ${FORMAT_VERSION} 이 아니다: ${String(version)}`
+  if (version !== 1 && version !== FORMAT_VERSION) {
+    const message = `판 번호가 1 이나 ${FORMAT_VERSION} 이 아니다: ${String(version)}`
     if (!isFiniteNumber(version)) return failure('wrongShape', [message])
     return failure(version > FORMAT_VERSION ? 'newerVersion' : 'otherVersion', [message])
   }
 
+  const saved = version === 1 ? fromVersion1(data) : data
+
   const errors: string[] = []
-  const name = readName(data.name, errors)
-  const elements = listOf(data.elements, 'elements', errors).flatMap(
-    (item, index) => readElement(fieldsOf(item, `elements[${index}]`, errors), errors) ?? [],
+  const problems: Problem[] = []
+  const name = readName(saved.name, errors)
+  const { duration } = saved
+  if (!isFiniteNumber(duration)) errors.push('duration: 수가 아니다')
+  const elements = listOf(saved.elements, 'elements', errors).flatMap(
+    (item, index) => readElement(fieldsOf(item, `elements[${index}]`, errors), errors, problems) ?? [],
   )
-  const connections = listOf(data.connections, 'connections', errors).map((item, index) =>
+  const connections = listOf(saved.connections, 'connections', errors).map((item, index) =>
     readConnection(fieldsOf(item, `connections[${index}]`, errors)),
   )
-  if (errors.length > 0) return failure('wrongShape', errors)
-  return { ok: true, name, architecture: { elements, connections } }
+  if (errors.length > 0 || !isFiniteNumber(duration)) return failure('wrongShape', errors)
+  if (problems.length > 0) return { ok: false, code: 'invalid', problems, errors }
+  return { ok: true, name, architecture: { duration, elements, connections } }
+}
+
+// 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
+// 모양이 다른 값은 그대로 두어 읽는 쪽이 어디가 다른지 알린다
+function fromVersion1(data: Record<string, unknown>): Record<string, unknown> {
+  const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withFlatShape) : data.elements
+  return { ...data, duration: DEFAULT_DURATION, elements }
+}
+
+function withFlatShape(element: unknown): unknown {
+  if (!isRecord(element) || element.kind !== 'source' || !isRecord(element.settings)) return element
+  return { ...element, settings: { ...element.settings, shape: 'flat' } }
 }
 
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
@@ -91,7 +117,7 @@ function readName(value: unknown, errors: string[]): string | null {
   return value.trim() === '' ? null : value
 }
 
-function readElement(fields: Fields, errors: string[]): SimElement | null {
+function readElement(fields: Fields, errors: string[], problems: Problem[]): SimElement | null {
   const kind = fields.raw('kind')
   if (typeof kind !== 'string' || !isKind(kind)) {
     errors.push(`${fields.path}.kind: 모르는 종류다: ${String(kind)}`)
@@ -106,13 +132,16 @@ function readElement(fields: Fields, errors: string[]): SimElement | null {
     errors.push(`${fields.path}.product: ${product} 는 ${kind} 의 제품이 아니다`)
     return null
   }
+  const id = fields.string('id')
+  const settings = fields.object('settings')
+  if (kind === 'source' && !isLoadShape(settings.string('shape'))) problems.push(unknownShape(id))
   return {
-    id: fields.string('id'),
+    id,
     product,
     name: fields.string('name'),
     x: fields.number('x'),
     y: fields.number('y'),
-    ...readKindSettings(kind, fields.object('settings')),
+    ...readKindSettings(kind, settings),
   }
 }
 
@@ -129,7 +158,7 @@ function readConnection(fields: Fields): Connection {
 
 // 종류마다 설정값을 읽는 법 (SPEC-001 "종류 일곱 개" 표)
 const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKind[K] } = {
-  source: (f) => ({ requestsPerSecond: f.number('requestsPerSecond') }),
+  source: (f) => ({ requestsPerSecond: f.number('requestsPerSecond'), shape: readShape(f.raw('shape')) }),
   loadBalancer: (f) => ({ limit: f.number('limit') }),
   compute: (f) => ({
     count: f.number('count'),
@@ -141,6 +170,11 @@ const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKi
   cache: (f) => ({ limit: f.number('limit'), workTime: f.number('workTime'), hitRate: f.number('hitRate') }),
   db: (f) => ({ concurrency: f.number('concurrency'), workTime: f.number('workTime') }),
   externalApi: (f) => ({ limitPerMinute: f.number('limitPerMinute'), workTime: f.number('workTime') }),
+}
+
+// 넷 밖의 모양은 readElement 가 문제로 알린다. 여기의 flat 은 밖으로 나가지 않는 자리값이다
+function readShape(value: unknown): LoadShape {
+  return typeof value === 'string' && isLoadShape(value) ? value : 'flat'
 }
 
 function readAutoscale(f: Fields): AutoscaleSettings {
@@ -160,7 +194,7 @@ function readKindSettings<K extends Kind>(kind: K, settings: Fields): KindSettin
 }
 
 // 객체 하나의 필드를 읽는다. 모양이 다르면 errors 에 경로와 함께 적고 자리값을 돌려준다
-// 자리값은 밖으로 나가지 않는다: errors 가 하나라도 있으면 parseArchitecture 가 실패를 돌려준다
+// 자리값은 밖으로 나가지 않는다: errors 나 problems 가 하나라도 있으면 parseArchitecture 가 실패를 돌려준다
 type Fields = {
   readonly path: string
   raw(key: string): unknown

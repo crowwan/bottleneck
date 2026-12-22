@@ -21,6 +21,11 @@ describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
       { code: 'minAboveMax', target: 'element', id: 'api', field: 'autoscale.min' },
       '요소 api 의 autoscale.min: 자동 확장의 최소가 최대보다 크다',
     ],
+    [{ code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }, '요소 user 의 shape: 없는 모양이다'],
+    [
+      { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' },
+      '아키텍처의 duration: 고를 수 없는 시험 길이다',
+    ],
   ])('AC-25 문제 %o 는 "%s" 로 읽힌다', (problem, text) => {
     expect(problemText(problem)).toBe(text)
   })

@@ -11,7 +11,7 @@ import {
   type SimElement,
 } from '../sim/architecture'
 import { createElement, isProductId, PRODUCTS, type ProductId } from '../sim/products'
-import { validateArchitecture, type ProblemCode } from '../sim/validate'
+import { validateArchitecture, type Problem, type ProblemCode } from '../sim/validate'
 import { overlaps } from './footprint'
 import { connectionId, elementId, firstUnusedNumber } from './ids'
 
@@ -34,9 +34,11 @@ export type EditCommand =
   | { readonly type: 'changeProduct'; readonly id: string; readonly product: ProductId }
   // 설정값 바꾸기(발생원의 초당 양도 이 명령). 종류와 설정값을 통째로 준다
   | { readonly type: 'setSettings'; readonly id: string; readonly change: KindSettings }
+  // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 모양은 setSettings(발생원)로 바꾼다
+  | { readonly type: 'setDuration'; readonly duration: number }
   | { readonly type: 'setConnectionValues'; readonly id: string; readonly values: ConnectionValues }
 
-// 받지 않은 이유. 검사의 문제 코드(짝·이미 이어짐·순환·자기 자신·범위·최소>최대·없는 요소)에 명령의 것을 더한다
+// 받지 않은 이유. 검사의 문제 코드(짝·이미 이어짐·순환·자기 자신·범위·최소>최대·없는 요소·모양·시험 길이)에 명령의 것을 더한다
 export type RejectReason = ProblemCode | 'unknownConnection' | 'kindMismatch' | 'emptyName'
 
 // 명령으로 새로 생긴 요소·연결의 id (화면이 새 요소를 고를 때 쓴다)
@@ -85,6 +87,8 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       return changeProduct(architecture, command.id, command.product, nextId)
     case 'setSettings':
       return setSettings(architecture, command.id, command.change, nextId)
+    case 'setDuration':
+      return checked({ ...architecture, duration: command.duration }, 'architecture', null, NOTHING_CREATED, nextId)
     case 'setConnectionValues':
       return setConnectionValues(architecture, command.id, command.values, nextId)
   }
@@ -116,11 +120,11 @@ function rejected(reason: RejectReason, field: string | null = null): CommandRes
   return { ok: false, reason, field }
 }
 
-// 바꾼 아키텍처를 검사해, 바꾼 요소·연결에 문제가 있으면 그 첫 문제를 이유로 돌려준다
+// 바꾼 아키텍처를 검사해, 바꾼 요소·연결(시험 길이면 아키텍처, id 는 null)에 문제가 있으면 그 첫 문제를 이유로 돌려준다
 function checked(
   architecture: Architecture,
-  target: 'element' | 'connection',
-  id: string,
+  target: Problem['target'],
+  id: string | null,
   created: Created,
   nextId: number,
 ): CommandResult {
@@ -199,6 +203,7 @@ function removeElement(architecture: Architecture, id: string, nextId: number): 
   if (!architecture.elements.some((element) => element.id === id)) return rejected('unknownElement')
   return changed(
     {
+      ...architecture,
       elements: architecture.elements.filter((element) => element.id !== id),
       connections: architecture.connections.filter((connection) => connection.from !== id && connection.to !== id),
     },

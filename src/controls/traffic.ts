@@ -1,11 +1,12 @@
 // 트래픽 조작의 규칙 (SPEC-002 "아래 조작 줄"). React 를 모르는 순수 함수.
 // 초당 양을 바꾸는 것은 고치는 명령 setSettings(발생원)다(src/edit, SPEC-003 — 되돌리기 기록에 쌓인다)
-import type { Architecture } from '../sim/architecture'
+import type { Architecture, LoadShape } from '../sim/architecture'
 
 export type TrafficSource = {
   readonly id: string
   readonly name: string
-  readonly requestsPerSecond: number
+  readonly requestsPerSecond: number // 꼭대기
+  readonly shape: LoadShape
 }
 
 // 슬라이더의 끝은 처음 값의 몇 배인가(스펙 열린 질문: v0.1 사용 후 다시 본다)
@@ -13,7 +14,7 @@ const SLIDER_RANGE = 4
 
 export function sourcesOf(architecture: Architecture): TrafficSource[] {
   return architecture.elements.flatMap((element) =>
-    element.kind === 'source' ? [{ id: element.id, name: element.name, requestsPerSecond: element.settings.requestsPerSecond }] : [],
+    element.kind === 'source' ? [{ id: element.id, name: element.name, ...element.settings }] : [],
   )
 }
 

@@ -9,7 +9,7 @@ import { isSelected, type Selection } from './canvas/selection'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { historyKeyOf, watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
-import { sliderMax, sourcesOf } from './controls/traffic'
+import { sliderMax, sourcesOf, type TrafficSource } from './controls/traffic'
 import { isTextField, isTypingTarget } from './controls/typingTarget'
 import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
@@ -291,8 +291,8 @@ function LiveView({ initial, menu, workspace, frames, visibility, wide, notices,
             value={source.requestsPerSecond}
             initialMax={initialMax.get(source.id) ?? sliderMax(source.requestsPerSecond)}
             // 숫자 칸은 한 단계, 슬라이더(끌기 한 번·화살표 키를 잇달아)는 놓거나 떠날 때 한 단계. 설정 패널의 슬라이더와 같은 길이다
-            onChange={(value) => panelActions.edit(trafficCommand(source.id, value))}
-            onSlide={(value) => panelActions.slide(trafficCommand(source.id, value))}
+            onChange={(value) => panelActions.edit(trafficCommand(source, value))}
+            onSlide={(value) => panelActions.slide(trafficCommand(source, value))}
             onSettle={panelActions.settle}
           />
         ))}
@@ -309,9 +309,9 @@ function openedNotice(name: string, kept: boolean): string {
   return kept ? `${name} 열림 · 방금 것은 메뉴에 남았습니다` : `${name} 열림`
 }
 
-// 발생원의 초당 양을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다)
-function trafficCommand(id: string, requestsPerSecond: number): EditCommand {
-  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond } } }
+// 발생원의 초당 양(꼭대기)을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다). 모양은 그대로 둔다
+function trafficCommand({ id, shape }: TrafficSource, requestsPerSecond: number): EditCommand {
+  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape } } }
 }
 
 // 고른 것이 아키텍처에 있는가

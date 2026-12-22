@@ -49,6 +49,7 @@ describe('SPEC-002 흐름 보기 — 아키텍처를 캔버스의 요소·연결
 
   it('AC-2 앞 요소가 뒤 요소보다 오른쪽·아래에 있으면 반대 면에서 나간다', () => {
     const architecture: Architecture = {
+      duration: 300,
       elements: [
         createElement('user', { id: 'user', name: '사용자', x: 400, y: 400 }),
         createElement('alb', { id: 'left', name: '왼쪽', x: 0, y: 400 }),

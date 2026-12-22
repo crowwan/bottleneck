@@ -43,7 +43,7 @@ function elementById(architecture: Architecture, id: string | null): SimElement 
 }
 
 // (0, 0) 에 블록 하나만 있는 아키텍처
-const ONE_AT_ORIGIN: Architecture = { elements: [{ ...elementById(BASE, 'api'), x: 0, y: 0 }], connections: [] }
+const ONE_AT_ORIGIN: Architecture = { duration: 300, elements: [{ ...elementById(BASE, 'api'), x: 0, y: 0 }], connections: [] }
 
 function namesOf(architecture: Architecture): string[] {
   return architecture.elements.map((element) => element.name)
@@ -61,7 +61,7 @@ describe('SPEC-003 요소 놓기', () => {
       externalApi: 'externalAi',
     }
     for (const kind of KINDS) {
-      const result = succeeded(applyCommand({ elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
+      const result = succeeded(applyCommand({ duration: 300, elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
       const element = elementById(result.architecture, result.created.elementId)
       const product = PRODUCTS[firstProducts[kind]]
       expect(element).toMatchObject({ kind, product: firstProducts[kind], name: product.name, settings: product.settings })
@@ -341,18 +341,45 @@ describe('SPEC-003 설정값 바꾸기', () => {
 
   it('발생원의 초당 양을 바꾼다(아래 조작 줄의 트래픽)', () => {
     const result = succeeded(
-      applyCommand(BASE, { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 1505 } } }, NEXT),
+      applyCommand(BASE, { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 1505, shape: 'flat' } } }, NEXT),
     )
-    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 1505 })
+    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 1505, shape: 'flat' })
   })
 
   it('요소의 종류와 다른 종류의 설정값은 받지 않는다', () => {
     expect(
-      applyCommand(BASE, { type: 'setSettings', id: 'db', change: { kind: 'source', settings: { requestsPerSecond: 1 } } }, NEXT),
+      applyCommand(BASE, { type: 'setSettings', id: 'db', change: { kind: 'source', settings: { requestsPerSecond: 1, shape: 'flat' } } }, NEXT),
     ).toMatchObject({ ok: false, reason: 'kindMismatch' })
     expect(
-      applyCommand(BASE, { type: 'setSettings', id: 'nope', change: { kind: 'source', settings: { requestsPerSecond: 1 } } }, NEXT),
+      applyCommand(BASE, { type: 'setSettings', id: 'nope', change: { kind: 'source', settings: { requestsPerSecond: 1, shape: 'flat' } } }, NEXT),
     ).toMatchObject({ ok: false, reason: 'unknownElement' })
+  })
+})
+
+describe('SPEC-005 모양과 시험 길이 바꾸기', () => {
+  it('AC-12 시험 길이를 바꾸면 길이만 바뀌고 요소·연결은 그대로다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'setDuration', duration: 600 }, NEXT))
+    expect(result.architecture).toEqual({ ...BASE, duration: 600 })
+    expect(result.nextId).toBe(NEXT)
+  })
+
+  it.each([0, 299, 420, Number.NaN])('고를 수 없는 길이 %d 초는 받지 않는다', (duration) => {
+    expect(applyCommand(BASE, { type: 'setDuration', duration }, NEXT)).toEqual({ ok: false, reason: 'unknownDuration', field: 'duration' })
+  })
+
+  it('AC-12 발생원의 모양은 설정값 바꾸기로 바뀐다', () => {
+    const change = { kind: 'source', settings: { requestsPerSecond: 500, shape: 'spike' } } as const
+    const result = succeeded(applyCommand(BASE, { type: 'setSettings', id: 'user', change }, NEXT))
+    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 500, shape: 'spike' })
+  })
+
+  it('요소를 놓고 지워도 시험 길이는 그대로다', () => {
+    const { architecture } = applyAll(BASE, [
+      { type: 'setDuration', duration: 600 },
+      { type: 'addElement', kind: 'source', x: 0, y: 400 },
+      { type: 'removeElement', id: 'db' },
+    ])
+    expect(architecture.duration).toBe(600)
   })
 })
 

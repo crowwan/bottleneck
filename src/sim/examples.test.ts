@@ -88,7 +88,7 @@ describe('SPEC-004 저장과 예시 — 예시 셋의 구성', () => {
   })
 
   it('AC-21 빈 캔버스는 요소·연결이 없고 이름은 "이름 없는 아키텍처"다', () => {
-    expect(BLANK_ARCHITECTURE).toEqual({ elements: [], connections: [] })
+    expect(BLANK_ARCHITECTURE).toEqual({ duration: 300, elements: [], connections: [] })
     expect(BLANK_NAME).toBe('이름 없는 아키텍처')
     expect(validateArchitecture(BLANK_ARCHITECTURE)).toEqual([])
   })
