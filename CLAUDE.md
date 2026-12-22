@@ -26,6 +26,8 @@
   - 순서: #135 부품(design.md·카탈로그) · #136 노드 설정(값·검사·저장 형식 판 3) → #137 파드·노드 계산 · #140 설정 패널의 노드 묶음 → #138 예시 넷째 · #139 "늘리는 중" 배지·올리면 뜨는 정보 · #141 클러스터 칸 붙이기 → #142 그래프 이름표·노드가 뜬 시각 → #143 마무리
   - #135: 클러스터 부품(모양만, 카탈로그) — 클러스터 칸 `src/cluster`(`<Cluster data={ClusterData} />`, 그릴 값은 `clusterData.ts`: 이름·도는 중 수·뜬 노드 수·걸린 까닭 `cappedBy`·노드 목록(`slots` 는 노드당 파드 수만큼, 놓인 파드가 앞)·자리 없는 수·무너짐·요약 문장. "파드 N · 노드 N"·"파드 최대"·"자리 없음 N" 글자는 칸이 붙인다), 그래프의 노드가 뜬 시각(`GraphData.nodeUps`, 글자가 null 이면 선만. `graphView.ts` 는 아직 빈 목록), 띠의 몸통(`GraphStrip` 에 그래프 뒤로 칸을 넣으면 오른쪽, `stacked` 면 아래. 오른쪽 폭 280px), 배지 "늘리는 중"(`StatusBadge` 는 글자를 받는다), 패널 묶음 제목 `FieldGroup`(`src/panel/fields.tsx`). 파드 칸 10px·한 줄에 넷(노드당 파드 수가 8 을 넘으면 여덟), 아주 많으면 칸 안 스크롤. 앱에 붙이는 것은 #139~#142
   - #136: 노드 설정(값·검사·저장 형식). `ComputeSettings.nodes`(`NodeSettings` — podsPerNode·min·max·startupTime, Lambda 는 null), 기본값은 제품 표(`defaultNodesOf`), 범위는 `validate.ts`(`nodes.*`), 새 문제 `nodeMinAboveMax`. 저장 형식 판 3: 판 1 → 2 → 3 을 차례로 옮기고, 앞 판의 파드(개수·파드 최대 가운데 큰 쪽)가 다 안 들어가면 노드 최대를 올린다(100 까지). 있고 없음은 읽기가 거르고 검사는 범위만. SPEC-005 가 쓴 글자는 `src/test/savedV2.ts` — 다시 쓰지 않는다. 테스트의 `LARGE`(파드 100)는 노드 최대 25. 계산은 #137
+  - #137: 파드·노드 계산. EKS 는 늘린 파드가 노드에 놓여야 뜨기 시작하고 빈자리가 없으면 노드를 기다린다. 상태와 다섯 차례(만들기·없애기·놓기·노드 늘리기·줄이기)는 `src/sim/cluster.ts` 의 순수 함수, 부르는 차례는 `autoscale.ts`. 결과의 `ElementResult.cluster`(`ClusterResult`: unplaced·podsPerNode·nodes[{number, up, pods}]·canGrow — EKS 만, 모습이 같으면 앞 걸음과 같은 객체), `count` 는 도는 중·`starting` 은 뜨는 중인 파드 수. 빈 노드는 30초(`EMPTY_NODE_SECONDS`) 뒤 사라진다. 한 번도 놓이지 않은 파드는 목록이 아니라 수로 센다(개수에 위 끝이 없다). 예시 넷째는 3:00 에 따라잡지만 DB 가 3:00~3:06 에 무너져 #138 이 값을 맞춘다
+  - #140: 설정 패널의 노드 묶음. `linesOf` 가 EKS 컴퓨트의 줄 끝에 묶음 항목(`{ type: 'group', title: '노드', lines }`)을 넣고(자동 확장을 꺼도, `nodes` 가 null 이면 없음) `ElementPanel` 이 `FieldGroup` 으로 그린다. 자동 확장 줄의 이름은 파드 최소·파드 최대·파드가 뜨는 시간. 받지 않는 값의 문장은 `src/panel/units.ts` 의 `rejectText` 한 곳. 높이 720 에서 EKS 패널은 자동 확장을 꺼도 84px, 켜면 344px 넘쳐 패널만 스크롤
 - 끝난 스펙: SPEC-005 부하 테스트 모양과 시간 그래프 (`docs/specs/SPEC-005-load-test.md`, done 2026-12-22, 상위 이슈 #109, 하위 #110~#118). 수동 QA(AC-31·45 실제 브라우저의 프레임, AC-46 실제 폰, AC-47 VoiceOver, AC-48 Safari/Firefox, AC-25 폰 터치)는 `docs/qa-checklist.md`. 시안(`docs/sian/load-v1.html`, https://claude.ai/artifact/5afr4STGxS25Be2k8Ysfwj)에서 조작 줄에서 고르기·캔버스 아래 띠·트래픽·응답 시간 + 고른 요소·멈추고 그래프를 남기기로 고름
   - 순서: #110 부품(design.md·카탈로그) · #111 모양과 시험 길이(값·계산·검사·저장 형식 판 2) → #112 끝에서 멈추는 고리 · #113 그래프 기록 저장소 · #114 예시 넷째 → #115 조작 줄 · #116 그래프 띠 → #117 고른 요소·포인터 값 → #118 마무리
   - #110: 부하 테스트 부품(모양만, `src/graph`) — 그래프 띠·시간 그래프·모양 고르는 칸, 레이블 없는 고르는 칸 `SelectBox`. 그릴 값은 `GraphData`(graphData.ts, 새 점이 들어오거나 올 모양이 바뀔 때만 새 객체로), 폭은 재지 않고 CSS 가 늘린다(지금 선은 `translateX(비율%)`). `Graph` 는 `GraphStrip` 안에 둔다(옆으로 넘치는 층을 띠가 자른다). 앱에 붙이는 것은 #115~#117, 배치를 지키는 E2E 는 #116 에서
@@ -198,11 +200,11 @@ src/
   panel/          설정 패널의 틀과 머리(SettingsPanel — 지우기 처리기를 받을 때만 "지우기", ElementHead — 이름 칸, ConnectionHead)와 줄(fields.tsx: 숫자 칸·슬라이더 + 숫자 칸·고르는 칸·레이블이 보이지 않는 고르는 칸 SelectBox(조작 줄)·켬/끔·설명·지금 몫). 칸의 초안 글자·알림 문장·반영 시점은 받는 쪽이 정한다
     SelectedPanel 아키텍처와 고른 것 → 설정 패널. 요소는 ElementPanel, 연결은 ConnectionPanel, 둘 다 지우기
     ElementPanel  요소 패널: 이름 칸·제품·종류마다의 줄(숫자 칸·슬라이더·켬/끔·설명). 슬라이더 끝은 연 때 값의 4배
-    elementLines.ts  요소 → 줄 목록(값 이름·레이블·단위·슬라이더, change → 종류와 설정값 통째로), 제품 목록. 순수 함수
+    elementLines.ts  요소 → 줄 목록(값 이름·레이블·단위·슬라이더, change → 종류와 설정값 통째로. "노드"는 줄들을 담은 묶음 항목), 제품 목록. 순수 함수
     ConnectionPanel  연결 패널: "앞 → 뒤"·방식, 방식마다의 줄과 지금 몫
     connectionLines.ts  연결 → 줄 목록(비율·타임아웃·재시도, 설명, 지금 몫). 순수 함수
     NumberLineField  숫자 줄 하나(숫자 칸·슬라이더, 받은 값 → 명령). 요소·연결 패널이 같이 쓴다
-    units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받는 범위 문장
+    units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받지 않는 값의 문장(범위 rangeText, 명령의 이유 rejectText)
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
   cluster/        클러스터 칸(SPEC-006). 그릴 값(clusterData.ts)만 받는 그림, 계산을 모른다
   graph/          부하 테스트의 그래프 부품(SPEC-005). 그릴 값과 처리기만 받는다
@@ -257,7 +259,8 @@ src/
     rules.ts         종류 규칙: 자기 일 시간, 처리 한도(없음은 null), 나가는 연결마다 몫, 대기열·거절
     topology.ts      연결 방향 순서와 들어오고 나가는 연결·방식. 아키텍처 객체마다 한 번만 구한다
     calls.ts         호출의 규칙: 호출에 걸리는 시간(타임아웃에서 자름), 재시도 배수와 끝내 실패하는 비율, 실패 비율 합치기
-    autoscale.ts     자동 확장: 지금 개수·뜨는 중인 것·마지막 확인. 걸음 수로 센다(배수가 아니면 올림)
+    autoscale.ts     자동 확장: 노드가 있는 컴퓨트(EKS)의 파드·노드를 걸음마다 맞추는 차례(설정 맞추기 → 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기). 걸음 수로 센다(배수가 아니면 올림)
+    cluster.ts       파드·노드의 상태, 처음 상태, 놓기·노드 늘리기·줄이기, 화면이 읽을 ClusterResult. 부르는 차례는 autoscale.ts
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
   test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts), v0.1.0 이 쓴 저장 형식 판 1 글자(savedV1.ts), SPEC-005 가 쓴 저장 형식 판 2 글자(savedV2.ts)
