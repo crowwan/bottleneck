@@ -7,7 +7,7 @@ interface ElementTipProps {
   id?: string
   name: string
   state: ElementState
-  // 배지 글자. 없으면 상태 이름
+  // 배지 글자. 없으면 상태 이름. 괜찮음은 이 글자가 있을 때만 배지가 붙는다
   badge?: string
   // 종류·제품·설정 한 줄
   description: string
@@ -21,7 +21,7 @@ export function ElementTip({ id, name, state, badge, description, rows }: Elemen
     <div id={id} role="tooltip" className="element-tip">
       <div className="element-tip-head">
         <span className="element-tip-name">{name}</span>
-        {state !== 'ok' && <StatusBadge state={state} label={badge ?? STATE_LABELS[state]} />}
+        {(state !== 'ok' || badge !== undefined) && <StatusBadge state={state} label={badge ?? STATE_LABELS[state]} />}
       </div>
       <p className="element-tip-description">{description}</p>
       <dl className="element-tip-values">

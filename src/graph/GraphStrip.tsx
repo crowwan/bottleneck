@@ -1,17 +1,19 @@
 import { useId, type ReactNode } from 'react'
-import type { LegendItem } from './graphData'
+import { behindTimeText } from './behindText'
+import type { BehindTime, LegendItem } from './graphData'
 import './Graph.css'
 
 type GraphStripProps = {
   open: boolean
   onToggle(): void
   legend: readonly LegendItem[] // 그래프에 있는 선만
+  behindTime?: BehindTime | null // 고른 요소의 못 따라간 동안의 길이(SPEC-008). 없으면 글자가 없다
   children: ReactNode // 그래프, 있으면 그 뒤에 클러스터 칸(SPEC-006). 접히면 그리지 않는다
   stacked?: boolean // 클러스터 칸을 그래프의 오른쪽이 아니라 아래에 놓는가
 }
 
-// 캔버스 아래의 그래프 띠(SPEC-005): 머리 줄(접는 단추 + 범례)과 그래프 자리. 접으면 머리 줄만 남는다
-export function GraphStrip({ open, onToggle, legend, children, stacked = false }: GraphStripProps) {
+// 캔버스 아래의 그래프 띠(SPEC-005): 머리 줄(접는 단추 + 범례 + 못 따라간 동안의 길이)과 그래프 자리. 접으면 머리 줄만 남는다
+export function GraphStrip({ open, onToggle, legend, behindTime = null, children, stacked = false }: GraphStripProps) {
   const bodyId = useId()
   return (
     <section className="graph-strip" aria-label="그래프">
@@ -30,6 +32,7 @@ export function GraphStrip({ open, onToggle, legend, children, stacked = false }
             </li>
           ))}
         </ul>
+        {behindTime && <span className="graph-behind-time">{behindTimeText(behindTime)}</span>}
       </div>
       {open && (
         <div id={bodyId} className="graph-body" data-stacked={stacked}>

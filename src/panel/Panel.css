@@ -57,6 +57,51 @@
   font-weight: var(--weight-bold);
 }
 
+/* 접는 묶음(SPEC-008): 머리 단추가 줄 하나의 높이(구분선까지)다. 접히면 제목 아래 요약 한 줄, 펼치면 제목만 */
+.panel-fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
+}
+
+.panel-fold-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-top: var(--border-w-thin) solid var(--color-line);
+  background: none;
+  line-height: var(--leading-tight);
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-fold-chevron {
+  display: inline-block;
+  margin-left: var(--space-stack-tight);
+  color: var(--color-ink-sub);
+  font-weight: var(--weight-regular);
+}
+
+.panel-fold-head:hover .panel-fold-chevron {
+  color: var(--color-ink);
+}
+
+/* 접히면 오른쪽을 가리킨다(그래프 띠의 접는 단추와 같다) */
+.panel-fold-head[aria-expanded='false'] .panel-fold-chevron {
+  transform: rotate(-90deg);
+}
+
+.panel-fold-summary {
+  overflow: hidden;
+  color: var(--color-ink-sub);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 줄: 레이블 왼쪽, 칸 오른쪽. 레이블이 길면 낱말 단위로 감긴다 */
 .panel-row {
   display: flex;

@@ -24,7 +24,7 @@ interface MeasuredBlockProps {
   // 큰 숫자(왼쪽)와 보조 숫자(오른쪽)
   primary: string
   secondary?: string
-  // 배지 글자(밀림, 쌓이는 중, 먼저 무너짐 …). 없으면 상태 이름
+  // 배지 글자(밀림, 쌓이는 중, 먼저 무너짐 …). 없으면 상태 이름. 괜찮음은 이 글자가 있을 때만 배지가 붙는다(쉬는 중)
   badge?: string
 }
 
@@ -44,7 +44,8 @@ type BlockMarks = {
 // 이름표와 배지는 블록 이름("이름, 상태, 사용률")에 들어 있어 따로 읽히지 않게 숨긴다
 export function ElementBlock(props: ElementBlockProps & BlockMarks) {
   const state = props.kind === 'source' ? 'ok' : props.state
-  const label = (props.kind !== 'source' && props.badge) || STATE_LABELS[state]
+  const badge = props.kind === 'source' ? undefined : props.badge
+  const label = badge ?? STATE_LABELS[state]
   const reading = readingOf(props)
   const picked = props.selected ? ', 고름' : ''
 
@@ -72,7 +73,7 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
           </span>
         </>
       )}
-      {state !== 'ok' && (
+      {(state !== 'ok' || badge !== undefined) && (
         <span className="element-block-badge" aria-hidden="true">
           <StatusBadge state={state} label={label} />
         </span>

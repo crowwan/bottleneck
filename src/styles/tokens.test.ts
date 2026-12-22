@@ -12,6 +12,9 @@ const sheet = parseTokens(readFileSync(new URL('./tokens.css', import.meta.url),
 const releaseStyles = withoutComments(
   ['Release.css', 'TitledDialog.css'].map((name) => readFileSync(new URL(`../release/${name}`, import.meta.url), 'utf8')).join('\n'),
 )
+// 확장 방식(SPEC-008)의 "쉬는 중" 배지와 앞 시험의 선. 실제로 쓴 토큰을 읽어 잰다
+const badgeStyles = withoutComments(readFileSync(new URL('../element/StatusBadge.css', import.meta.url), 'utf8'))
+const graphStyles = withoutComments(readFileSync(new URL('../graph/Graph.css', import.meta.url), 'utf8'))
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
@@ -165,6 +168,33 @@ describe('디자인 토큰', () => {
     it('AC-12 창의 폭은 460px, 화면 끝에서 남기는 거리는 16px 이다', () => {
       expect(pixels('--dialog-w')).toBe(460)
       expect(pixels('--dialog-edge')).toBe(16)
+    })
+  })
+
+  describe('SPEC-008 확장 방식', () => {
+    it('AC-8 "쉬는 중" 배지의 글자는 제 면에서 4.5:1, 회색 테두리는 블록과 바닥에서 3:1 을 넘는다', () => {
+      const badge = rules(badgeStyles).find(({ selector }) => selector === ".status-badge[data-tone='ok']")
+      const [border] = tokensIn(badge?.body.get('border-color'))
+      const [surface] = tokensIn(badge?.body.get('background'))
+      const [text] = tokensIn(badge?.body.get('color'))
+
+      expect(ratio(text, surface)).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(border, '--color-block')).toBeGreaterThanOrEqual(3)
+      expect(ratio(border, '--color-canvas')).toBeGreaterThanOrEqual(3)
+    })
+
+    it('AC-23 앞 시험의 점선은 흰 띠와 못 따라간 동안의 면에서 3:1 을 넘고, 올 모양의 점선보다 성기다', () => {
+      const line = rules(graphStyles).find(({ selector }) => selector === "[data-line='previous']")
+      const [stroke] = tokensIn(line?.body.get('stroke'))
+      const [dash] = tokensIn(line?.body.get('stroke-dasharray'))
+      const inked = (name: string) => {
+        const [on, off] = tokenValue(sheet, name).split(' ').map(Number.parseFloat)
+        return on / (on + off)
+      }
+
+      expect(ratio(stroke, '--color-block')).toBeGreaterThanOrEqual(3)
+      expect(ratio(stroke, '--color-behind')).toBeGreaterThanOrEqual(3)
+      expect(inked(dash)).toBeLessThan(inked('--graph-dash'))
     })
   })
 

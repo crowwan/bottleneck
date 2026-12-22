@@ -158,6 +158,8 @@
   --graph-line-w: 1.5px;
   --graph-line-w-strong: 2.5px;
   --graph-dash: 4px 4px;
+  /* 앞 시험의 선(SPEC-008): 올 모양보다 짧고 성긴 점선 */
+  --graph-dash-previous: 2px 4px;
   --graph-key-w: 20px;
   --shape-glyph-w: 28px;
 
