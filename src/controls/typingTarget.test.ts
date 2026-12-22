@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTextField, isTypingTarget } from './typingTarget'
+import { isTextField, isTypingTarget, takesSpace } from './typingTarget'
 
 function input(type: string): HTMLInputElement {
   const element = document.createElement('input')
@@ -37,5 +37,21 @@ describe('SPEC-003 되돌리기 — ⌘Z 가 칸의 것인가', () => {
     expect(isTextField(document.createElement('button'))).toBe(false)
     expect(isTextField(document.body)).toBe(false)
     expect(isTextField(null)).toBe(false)
+  })
+})
+
+describe('SPEC-009 보는 키 — Space 가 포커스를 받은 것의 키인가', () => {
+  it('AC-26 단추(안의 글자까지)·링크·고르는 칸·라디오·켬/끔·글자 칸은 그것의 키다', () => {
+    const button = document.createElement('button')
+    const label = button.appendChild(document.createElement('span'))
+    const link = document.createElement('a')
+    link.href = '#'
+    for (const target of [button, label, link, document.createElement('select'), input('radio'), input('checkbox'), input('text')]) {
+      expect(takesSpace(target), target.outerHTML).toBe(true)
+    }
+  })
+
+  it('슬라이더·블록·문서에서는 앱이 받는다', () => {
+    for (const target of [input('range'), document.createElement('div'), document.body, null]) expect(takesSpace(target)).toBe(false)
   })
 })

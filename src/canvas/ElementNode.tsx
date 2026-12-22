@@ -40,7 +40,7 @@ const NUDGES: Readonly<Record<string, { readonly x: number; readonly y: number }
 // ＋ 와 판 위의 포인터·포커스로는 올리면 뜨는 정보를 띄우지 않고, 그 안의 키는 블록의 키로 받지 않는다.
 // 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts). 사라진 요소면 아무것도 그리지 않는다.
 // 블록에 포인터를 올리거나 누르거나 포커스를 주면 자세한 값이 뜬다(src/tip). 감싸는 곳이 그 처리기를 받는다.
-// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter·Space 로 고르고, 고른 블록은 화살표 키로 옮긴다.
+// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter 로 고르고(Space 는 앱의 멈춤이다, SPEC-009), 고른 블록은 화살표 키로 옮긴다.
 // 화살표로 잇달아 옮긴 것은 블록을 떠날 때 한 단계가 된다
 export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNodeType>) {
   const block = useBlock(id)
@@ -75,7 +75,7 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>): void {
     if (actions === null || inPlusMenu(event)) return
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === 'Enter') {
       event.preventDefault()
       actions.select({ type: 'element', id })
       return

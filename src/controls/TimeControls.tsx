@@ -1,10 +1,8 @@
 import { useId } from 'react'
 import { SelectBox } from '../panel/fields'
 import { DURATION_OPTIONS } from './loadTest'
+import { SPEEDS } from './speeds'
 import './Controls.css'
-
-// 고를 수 있는 빠르기(배)
-const SPEEDS = [1, 4, 16] as const
 
 // 멈춤 단추의 이름. 끝나서 멈췄으면 마지막 것(SPEC-005 "모양이 끝나면")
 const ACTIONS = ['멈춤', '이어 가기', '끝 값으로 이어 가기'] as const

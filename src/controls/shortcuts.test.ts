@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest'
+import { KINDS } from '../sim/architecture'
+import { shortcutGroups, shortcutOf, usesCommandKey, type KeyPress, type ShortcutContext } from './shortcuts'
+
+const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false }
+
+function press(code: string, change: Partial<KeyPress> = {}): KeyPress {
+  return { code, key: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false, target: document.body, ...change }
+}
+
+// 무슨 일인가(이름만). 받지 않으면 null
+function actionOf(code: string, change: Partial<KeyPress> = {}, context: Partial<ShortcutContext> = {}): string | null {
+  return shortcutOf(press(code, change), { ...WIDE, ...context })?.type ?? null
+}
+
+function field(type: string): HTMLInputElement {
+  const element = document.createElement('input')
+  element.type = type
+  return element
+}
+
+const VIEW_KEYS: ReadonlyArray<[string, Partial<KeyPress>, string]> = [
+  ['Space', {}, 'toggleRunning'],
+  ['KeyR', {}, 'reset'],
+  ['BracketRight', {}, 'speedUp'],
+  ['BracketLeft', {}, 'speedDown'],
+  ['KeyF', {}, 'fitView'],
+  ['KeyG', {}, 'toggleGraph'],
+  ['Slash', { shiftKey: true }, 'toggleShortcuts'],
+]
+const NEW_EDIT_KEYS: ReadonlyArray<[string, Partial<KeyPress>, string]> = [
+  ['Digit1', { key: '1' }, 'placeKind'],
+  ['Numpad3', { key: '3' }, 'placeKind'],
+  ['KeyA', { metaKey: true }, 'selectAll'],
+  ['KeyD', { metaKey: true }, 'duplicate'],
+]
+const NEW_KEYS = [...VIEW_KEYS, ...NEW_EDIT_KEYS]
+const EARLIER_KEYS: ReadonlyArray<[string, Partial<KeyPress>, string]> = [
+  ['Escape', { key: 'Escape' }, 'unselect'],
+  ['Delete', { key: 'Delete' }, 'deleteSelected'],
+  ['Backspace', { key: 'Backspace' }, 'deleteSelected'],
+  ['KeyZ', { key: 'z', metaKey: true }, 'undo'],
+  ['KeyZ', { key: 'Z', metaKey: true, shiftKey: true }, 'redo'],
+]
+
+describe('SPEC-009 단축키의 표 — 어떤 키가 무슨 일인가', () => {
+  it.each([...NEW_KEYS, ...EARLIER_KEYS])('%s %o 는 %s', (code, change, action) => {
+    expect(actionOf(code, change)).toBe(action)
+  })
+
+  it('AC-25 자판의 자리로 가린다: 한글 입력 상태의 글자여도 같은 일이다', () => {
+    expect(actionOf('KeyR', { key: 'ㄱ' })).toBe('reset')
+    expect(actionOf('KeyF', { key: 'ㄹ' })).toBe('fitView')
+    expect(actionOf('KeyG', { key: 'ㅎ' })).toBe('toggleGraph')
+    // 글자가 r 이어도 다른 자리면 아니다
+    expect(actionOf('KeyP', { key: 'r' })).toBeNull()
+  })
+
+  it('AC-25 ⌘ · Ctrl · Alt 를 같이 누르면 새 키를 받지 않는다(⌘R 은 새로 고침). Shift 도 "?" 에서만 같이 누른다', () => {
+    for (const [code, change] of [...VIEW_KEYS, ['Digit1', { key: '1' }] as const]) {
+      for (const modifier of ['metaKey', 'ctrlKey', 'altKey'] as const) {
+        expect(actionOf(code, { ...change, [modifier]: true }), `${modifier} + ${code}`).toBeNull()
+      }
+      expect(actionOf(code, { ...change, shiftKey: !change.shiftKey }), `Shift 를 바꾼 ${code}`).toBeNull()
+    }
+  })
+
+  it('숫자 1~7 은 놓기 줄의 차례다. 8·9·0 과 Num Lock 이 꺼진 숫자 패드(화살표)는 아니다', () => {
+    const kinds = ['1', '2', '3', '4', '5', '6', '7'].map((key) => shortcutOf(press(`Digit${key}`, { key }), WIDE))
+    expect(kinds).toEqual(KINDS.map((kind) => ({ type: 'placeKind', kind })))
+    expect(['0', '8', '9'].map((key) => actionOf(`Digit${key}`, { key }))).toEqual([null, null, null])
+    expect(actionOf('Numpad4', { key: 'ArrowLeft' })).toBeNull()
+  })
+
+  it('모두 고르기·복제는 맥에서 ⌘, 그 밖에서 Ctrl 이다', () => {
+    for (const code of ['KeyA', 'KeyD']) {
+      expect(actionOf(code, { ctrlKey: true }, { mac: true })).toBeNull()
+      expect(actionOf(code, { metaKey: true }, { mac: false })).toBeNull()
+      expect(actionOf(code, { ctrlKey: true }, { mac: false })).not.toBeNull()
+      expect(actionOf(code)).toBeNull()
+    }
+  })
+
+  it('AC-7 새 키는 누르고 있어도 한 번이다. 되돌리기는 되풀이한다', () => {
+    for (const [code, change] of NEW_KEYS) expect(actionOf(code, { ...change, repeat: true }), code).toBe('held')
+    expect(actionOf('KeyZ', { key: 'z', metaKey: true, repeat: true })).toBe('undo')
+  })
+})
+
+describe('SPEC-009 단축키의 표 — 지금 받는가', () => {
+  it('AC-26 글자 칸·숫자 칸에 포커스가 있으면 새 키는 모두 칸의 것이다', () => {
+    for (const type of ['text', 'number']) {
+      for (const [code, change] of NEW_KEYS) expect(actionOf(code, { ...change, target: field(type) }), code).toBeNull()
+    }
+  })
+
+  it('AC-26 단추·고르는 칸에 포커스가 있으면 Space 는 그것의 것이고 나머지는 앱이 받는다', () => {
+    for (const target of [document.createElement('button'), document.createElement('select'), field('radio')]) {
+      expect(actionOf('Space', { target })).toBeNull()
+      expect(actionOf('KeyR', { target })).toBe('reset')
+    }
+  })
+
+  it('AC-27 좁은 화면에서는 보기 묶음만 받는다', () => {
+    for (const [code, change, action] of VIEW_KEYS) expect(actionOf(code, change, { wide: false })).toBe(action)
+    for (const [code, change] of [...NEW_EDIT_KEYS, ...EARLIER_KEYS]) expect(actionOf(code, change, { wide: false }), code).toBeNull()
+  })
+
+  it('AC-32 "새로운 기능" 창이 떠 있으면 하나도 받지 않고, 이름 메뉴가 열려 있으면 앞 스펙의 키만 받는다', () => {
+    for (const [code, change] of NEW_KEYS) {
+      expect(actionOf(code, change, { overlay: 'whatsNew' }), code).toBeNull()
+      expect(actionOf(code, change, { overlay: 'nameMenu' }), code).toBeNull()
+    }
+    for (const [code, change, action] of EARLIER_KEYS) {
+      expect(actionOf(code, change, { overlay: 'whatsNew' }), code).toBeNull()
+      expect(actionOf(code, change, { overlay: 'nameMenu' })).toBe(action)
+    }
+  })
+
+  it('단축키 목록이 떠 있으면 "?" 만 받는다(같은 키로 닫게)', () => {
+    const received = [...NEW_KEYS, ...EARLIER_KEYS].map(([code, change]) => actionOf(code, change, { overlay: 'shortcuts' }))
+    expect(received.filter((action) => action !== null)).toEqual(['toggleShortcuts'])
+  })
+
+  it('포인터를 누른 손동작 중에는 되돌리기만 받지 않는다', () => {
+    const context = { pointerHeld: true }
+    expect(actionOf('KeyZ', { key: 'z', metaKey: true }, context)).toBeNull()
+    expect(actionOf('Escape', { key: 'Escape' }, context)).toBe('unselect')
+    expect(actionOf('Space', {}, context)).toBe('toggleRunning')
+  })
+})
+
+describe('SPEC-009 단축키의 표 — 목록에 보이는 줄', () => {
+  it('AC-28 고치기·보기 묶음에 스펙의 표의 줄이 있고, 같은 이름의 줄이 둘이 아니다', () => {
+    const groups = shortcutGroups({ mac: true, wide: true })
+    expect(groups.map(({ title, rows }) => [title, rows.map(({ label }) => label)])).toEqual([
+      [
+        '고치기',
+        [
+          '이어 놓기(요소 하나를 고른 채)',
+          '가운데에 놓기(고른 것이 없을 때)',
+          '네모로 고르기',
+          '더하고 빼기',
+          '모두 고르기',
+          '복제',
+          '지우기',
+          '옮기기',
+          '고른 것 풀기',
+          '되돌리기 · 다시 하기',
+        ],
+      ],
+      ['보기', ['멈춤 · 이어 가기', '처음부터', '빠르기 올리기 · 내리기', '전체 보기', '그래프 접기 · 펼치기', '단축키 보기']],
+    ])
+    for (const { rows } of groups) expect(new Set(rows.map(({ label }) => label)).size).toBe(rows.length)
+  })
+
+  it('AC-30 맥은 ⌘, 그 밖은 Ctrl 로 적고, 좁은 화면은 보기 묶음만이다', () => {
+    const keysOf = (mac: boolean, label: string) =>
+      shortcutGroups({ mac, wide: true })
+        .flatMap(({ rows }) => rows)
+        .find((row) => row.label === label)?.keys
+    expect(keysOf(true, '복제')).toEqual([['⌘', 'D']])
+    expect(keysOf(false, '복제')).toEqual([['Ctrl', 'D']])
+    expect(keysOf(true, '되돌리기 · 다시 하기')).toEqual([['⌘', 'Z'], ['⇧', '⌘', 'Z']])
+    expect(keysOf(false, '되돌리기 · 다시 하기')).toEqual([['Ctrl', 'Z'], ['Ctrl', 'Shift', 'Z']])
+    expect(JSON.stringify(shortcutGroups({ mac: false, wide: true }))).not.toMatch(/[⌘⇧]/)
+    expect(shortcutGroups({ mac: true, wide: false }).map(({ title }) => title)).toEqual(['보기'])
+  })
+
+  it('맥·아이패드는 ⌘, 윈도우·리눅스는 Ctrl 을 쓴다', () => {
+    expect(['MacIntel', 'iPad', 'iPhone'].map(usesCommandKey)).toEqual([true, true, true])
+    expect(['Win32', 'Linux x86_64', ''].map(usesCommandKey)).toEqual([false, false, false])
+  })
+})

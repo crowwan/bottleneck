@@ -12,3 +12,10 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 export function isTextField(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type)
 }
+
+// Space 가 포커스를 받은 것의 키인가(SPEC-009 "보는 키"): 단추·링크·고르는 칸·라디오·켬/끔은 Space 로 눌리고, 글자 칸은 빈칸이 들어간다.
+// 앱도 받으면 한 번 눌러 두 번 바뀐다. 슬라이더에는 Space 의 일이 없어 앱이 받는다
+export function takesSpace(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement) return target.type !== 'range'
+  return target instanceof Element && target.closest('button, a[href], select, summary') !== null
+}

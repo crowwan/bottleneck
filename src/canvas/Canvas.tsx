@@ -68,7 +68,7 @@ type CanvasProps = {
   // 고치는 처리기(넓은 화면, SPEC-003). 없으면 보기만 하는 캔버스(좁은 화면, SPEC-002): 옮기기·고르기가 꺼진다
   editActions?: EditActions | null
   selection?: Selection | null
-  // 놓기 줄이 놓을 자리를 묻는 길(SPEC-003 "요소 놓기")
+  // 앱이 캔버스에 묻고 시키는 길: 놓을 자리, 포커스, 전체 보기(placement.ts)
   ref?: Ref<CanvasPlacement>
   // 캔버스 위에 뜨는 앱의 층(알림 한 줄, SPEC-004). 캔버스(position: relative) 안, React Flow 밖에 그린다
   children?: ReactNode
@@ -123,6 +123,8 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             deleteKeyCode={null}
             selectionKeyCode={null}
             multiSelectionKeyCode={null}
+            // Space 는 멈춤이다(SPEC-009). 누른 채 끌어 미는 React Flow 의 것은 끈다
+            panActivationKeyCode={null}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
             ariaLabelConfig={editable ? EDIT_ARIA_LABELS : VIEW_ARIA_LABELS}
@@ -194,10 +196,10 @@ type PlacementHandleProps = {
   dragEnd(): void
 }
 
-// 놓기 줄이 놓을 자리를 묻는 길(placement.ts). 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
+// 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
 // 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
 function PlacementHandle({ ref, section, dragStart, dragEnd }: PlacementHandleProps) {
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, fitView } = useReactFlow()
 
   useImperativeHandle(ref, () => {
     function spotAt(element: HTMLElement, x: number, y: number) {
@@ -220,8 +222,11 @@ function PlacementHandle({ ref, section, dragStart, dragEnd }: PlacementHandlePr
       focus() {
         section.current?.focus()
       },
+      fitView() {
+        void fitView(FIT_VIEW)
+      },
     }
-  }, [screenToFlowPosition, section, dragStart, dragEnd])
+  }, [screenToFlowPosition, fitView, section, dragStart, dragEnd])
 
   return null
 }
