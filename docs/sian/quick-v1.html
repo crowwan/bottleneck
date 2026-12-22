@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 빠르게 고치기 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck v0.2 에 넣을 빠르게 고치기 시안. 요소를 고른 채 키 하나로 이어 놓기(숫자 1~7 또는 종류의 글자), Shift 끌기로 여럿 고르기, 여럿을 골랐을 때 할 수 있는 일(옮기기·지우기·복제·복사 붙이기), 단축키 목록을 보는 곳을 고른다. 단축키 전체 표 포함.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 셋, 아래로 여는 곳 → 처음 열었을 때 → 글 초안. 앱 안은 앱의 토큰 그대로 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 묶음 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-direction:column;gap:6px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+.later{display:flex;flex-direction:column;gap:10px}
+
+
+/* 앱 흉내: 위 줄 + [놓기 줄 · 캔버스 · 패널]. 설명에 필요한 것만 그린다 */
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1px;background:var(--rule);border-top:1px solid var(--rule)}
+.shot{background:#fff;min-width:0}
+.shot>p{padding:8px 14px;font-size:13.5px;color:var(--muted)}
+.shot>p b{color:var(--ink)}
+.app{position:relative;display:grid;grid-template-columns:58px 1fr;height:250px;background:#fff;font-size:12px;border-top:1px solid var(--rule);overflow:hidden}
+.app.wide{grid-template-columns:58px 1fr 150px}
+.pal{display:flex;flex-direction:column;gap:4px;padding:6px;border-right:1px solid var(--line)}
+.pal span{position:relative;height:28px;border:1px solid var(--line);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#3A4048;background:#fff}
+.pal span.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pal kbd{position:absolute;right:-5px;top:-5px}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border:1px solid #B8BEC7;border-bottom-width:2px;border-radius:4px;background:#fff;font:600 10.5px/1 var(--font);color:var(--ink)}
+.cv{position:relative;overflow:hidden;background:var(--canvas);background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:18px 18px}
+.blk{position:absolute;width:72px;height:54px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.blk::after{content:attr(data-n);position:absolute;left:-10px;right:-10px;top:58px;text-align:center;font-size:11px;color:var(--muted)}
+.blk i{position:absolute;left:11px;right:11px;bottom:9px;height:4px;border-radius:3px;background:#E4E7EA}
+.blk i::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--u,40%);border-radius:3px;background:var(--ink)}
+.blk.sel{outline:2px solid var(--ink);outline-offset:3px}
+.blk.new{border-style:dashed;border-color:var(--ink)}
+.wire{position:absolute;height:1.5px;background:var(--edge)}
+.wire.new{background:none;border-top:1.5px dashed var(--ink)}
+.marq{position:absolute;border:1.5px dashed var(--ink);background:rgba(28,30,33,.06);border-radius:3px}
+.cur{position:absolute;font-size:15px}
+.tag{position:absolute;display:inline-flex;gap:4px;align-items:center;padding:3px 7px;border-radius:7px;background:var(--ink);color:#fff;font-size:11.5px;white-space:nowrap}
+.tag kbd{border-color:#fff;background:none;color:#fff}
+.side{border-left:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
+.side b{font-size:13px}
+.side span{color:var(--muted)}
+.side button{height:28px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:12px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 28px;padding:4px 16px 14px;border-top:1px solid var(--rule)}
+.keys h3{margin:12px 0 4px;font-size:13.5px}
+.keys div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--rule);font-size:13.5px}
+.keys div span:last-child{display:inline-flex;gap:3px;flex:none}
+.keys .newk{color:var(--ink);font-weight:600}
+.keys small{color:var(--muted);font-weight:400}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>빠르게 고치기 시안</h1>
+    <p class="lead">단축키로 이어 놓고, 여럿을 한 번에 고릅니다. 키를 무엇으로 할지와 여럿을 골랐을 때 할 수 있는 일을 골라 주세요.</p>
+    <ul class="chips" aria-label="이미 정해 둔 것"><li>v0.2 에 넣는다</li><li>그냥 끌면 지금처럼 화면이 밀린다</li><li>Shift 를 누른 채 끌면 네모로 고른다</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 이어 놓는 키</legend>
+      <label class="opt"><input type="radio" name="keys" value="number"><span>가. 숫자 1~7<span class="rec">추천</span><small>놓기 줄의 차례 그대로. 단추에 숫자가 보여 외울 것이 없고, 한글 입력 상태에서도 된다</small></span></label>
+      <label class="opt"><input type="radio" name="keys" value="letter"><span>나. 종류의 글자<small>L 로드 밸런서 · S 서버 · Q 큐 · C 캐시 · D DB … 손이 덜 움직이지만 외워야 한다</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 여럿을 골랐을 때</legend>
+      <label class="opt"><input type="radio" name="multi" value="move"><span>가. 같이 옮기기 · 같이 지우기<small>가장 작다</small></span></label>
+      <label class="opt"><input type="radio" name="multi" value="dup"><span>나. + 복제 (⌘D)<span class="rec">추천</span><small>고른 것과 그 사이의 연결을 설정째 옆에 하나 더. 서버 묶음을 늘릴 때 편하다</small></span></label>
+      <label class="opt"><input type="radio" name="multi" value="copy"><span>다. + 복사 · 붙이기 (⌘C · ⌘V)<small>다른 아키텍처로도 옮길 수 있다. 만들 것이 가장 많다</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 단축키를 보는 곳</legend>
+      <label class="opt"><input type="radio" name="help" value="dialog"><span>가. ? 를 누르면 목록 창<span class="rec">추천</span><small>놓기 줄 맨 아래에 ? 단추도 둔다. "새로운 기능"과 같은 모양의 창</small></span></label>
+      <label class="opt"><input type="radio" name="help" value="tip"><span>나. 단추에 올리면 키가 보인다<small>창은 없다. 단추가 없는 키(Shift + 끌기)는 알 길이 없다</small></span></label>
+      <label class="opt"><input type="radio" name="help" value="both"><span>다. 둘 다</span></label>
+    </fieldset>
+    <label class="memo" for="note">의견 (고친 뒤 칸을 벗어나면 저장됩니다)
+      <textarea id="note" placeholder="예: 멈춤은 Space 말고 K 가 좋겠다, 이 키는 빼자"></textarea>
+    </label>
+    <div id="status" role="status">고른 것을 불러오는 중…</div>
+  </form>
+
+  <section class="look" aria-labelledby="h1x">
+    <div class="look-head"><h2 id="h1x">1. 요소를 고른 채 키 하나로 이어 놓기</h2>
+      <ul class="chips"><li>지금의 ＋ 와 같은 일: 오른쪽에 놓고 잇는다</li><li>놓인 것이 고른 상태가 되어 이어서 누를 수 있다</li><li>이을 수 없는 종류면 놓지 않고 이유를 한 줄로 알린다</li><li>아무것도 안 골랐으면 캔버스 가운데에 놓기만 한다</li></ul></div>
+    <div class="pair">
+      <div class="shot"><p><b>API 서버</b>를 고른 채 <span id="k-queue"></span> 를 누르면</p>
+        <div class="app"><div class="pal" id="pal-a"></div><div class="cv">
+          <div class="blk" style="left:30px;top:80px;--u:30%" data-n="로드 밸런서"><i></i></div><div class="wire" style="left:102px;top:107px;width:50px"></div>
+          <div class="blk sel" style="left:152px;top:80px;--u:60%" data-n="API 서버"><i></i></div>
+        </div></div></div>
+      <div class="shot"><p>큐가 오른쪽에 놓이고 이어진다. 이어서 <span id="k-compute"></span> 를 누르면 큐 뒤에 서버</p>
+        <div class="app"><div class="pal" id="pal-b"></div><div class="cv">
+          <div class="blk" style="left:30px;top:80px;--u:30%" data-n="로드 밸런서"><i></i></div><div class="wire" style="left:102px;top:107px;width:50px"></div>
+          <div class="blk" style="left:152px;top:80px;--u:60%" data-n="API 서버"><i></i></div><div class="wire new" style="left:224px;top:107px;width:50px"></div>
+          <div class="blk sel new" style="left:274px;top:80px;--u:0%" data-n="큐"><i></i></div>
+        </div></div></div>
+    </div>
+  </section>
+
+  <section class="look" aria-labelledby="h2x">
+    <div class="look-head"><h2 id="h2x">2. 여럿 고르기</h2>
+      <ul class="chips"><li>Shift + 끌기: 네모에 닿은 요소를 모두 고른다</li><li>Shift + 누르기: 하나씩 더하고 뺀다</li><li>⌘A: 모두 고른다</li><li>끌면 같이 움직이고, 되돌리기는 한 단계</li><li>설정 패널은 하나를 골랐을 때만. 여럿이면 몇 개인지와 할 수 있는 일</li></ul></div>
+    <div class="pair">
+      <div class="shot"><p><kbd>Shift</kbd> 를 누른 채 빈 곳에서 끈다</p>
+        <div class="app"><div class="pal" id="pal-c"></div><div class="cv">
+          <div class="blk" style="left:24px;top:40px;--u:30%" data-n="로드 밸런서"><i></i></div>
+          <div class="blk" style="left:150px;top:26px;--u:60%" data-n="API 서버"><i></i></div>
+          <div class="blk" style="left:150px;top:130px;--u:45%" data-n="작업 처리"><i></i></div>
+          <div class="blk" style="left:276px;top:78px;--u:50%" data-n="DB"><i></i></div>
+          <div class="marq" style="left:132px;top:10px;width:176px;height:206px"></div>
+          <div class="tag" style="left:200px;top:222px"><kbd>Shift</kbd> 끌기</div>
+        </div></div></div>
+      <div class="shot"><p>닿은 셋이 골라진다. 패널에는 고른 수와 할 수 있는 일</p>
+        <div class="app wide"><div class="pal" id="pal-d"></div><div class="cv">
+          <div class="blk" style="left:16px;top:40px;--u:30%" data-n="로드 밸런서"><i></i></div>
+          <div class="blk sel" style="left:112px;top:26px;--u:60%" data-n="API 서버"><i></i></div>
+          <div class="blk sel" style="left:112px;top:130px;--u:45%" data-n="작업 처리"><i></i></div>
+          <div class="blk sel" style="left:208px;top:78px;--u:50%" data-n="DB"><i></i></div>
+        </div><div class="side"><b>요소 3개</b><span>끌어서 같이 옮깁니다</span><button type="button" id="dup-btn">복제 ⌘D</button><button type="button">지우기 ⌫</button></div></div></div>
+    </div>
+  </section>
+
+  <section class="look" aria-labelledby="h3x">
+    <div class="look-head"><h2 id="h3x">3. 단축키 모두</h2>
+      <ul class="chips"><li>굵은 것이 새로 생기는 키</li><li>글자·숫자 칸에 쓰는 동안에는 받지 않는다</li><li>한글 입력 상태에서도 같은 자리의 키로 된다</li><li class="minus">좁은 화면(보기만)에는 고치는 키가 없다</li></ul></div>
+    <div class="keys" id="keys"></div>
+    <p class="hint">멈춤 · 빠르기 · 전체 보기 같은 "보는 키"도 같이 넣었습니다. 빼거나 바꾸고 싶은 키는 의견 칸에 적어 주세요.</p>
+  </section>
+
+  <section class="later" aria-labelledby="h-later">
+    <h2 id="h-later">묻지 않고 스펙에 이렇게 적습니다</h2>
+    <ul class="chips"><li>네모는 요소만 고른다(연결은 양 끝이 다 골라졌을 때 같이 따라간다)</li><li>여럿을 지우면 이어진 연결도 같이, 되돌리기 한 단계</li><li>여럿을 고른 채 숫자 키는 받지 않는다(어디에 이을지 알 수 없다)</li><li>빈 곳을 누르거나 Esc 면 모두 풀린다</li><li>놓기 줄 단추의 숫자는 넓은 화면에서 늘 보인다</li></ul>
+    <h2>뒤로 넘깁니다</h2>
+    <ul class="chips"><li class="minus">줄 맞추기 · 간격 맞추기</li><li class="minus">묶기(그룹)</li><li class="minus">단축키 바꾸기</li><li class="minus">여럿의 설정을 한 번에 바꾸기</li></ul>
+  </section>
+</div>
+<script>
+const KINDS=[['사용자','U'],['로드 밸런서','L'],['서버','S'],['큐','Q'],['캐시','C'],['DB','D'],['외부 API','X']];
+const SHORT=['사용자','LB','서버','큐','캐시','DB','외부'];
+const KEYS=['keys','multi','help'], REC={keys:'number',multi:'dup',help:'dialog'};
+const picks={...REC,note:''};
+const kindKey=i=>picks.keys==='number'?String(i+1):KINDS[i][1];
+const k=t=>`<kbd>${t}</kbd>`;
+function draw(){
+  for(const [id,on] of [['pal-a',3],['pal-b',2],['pal-c',-1],['pal-d',-1]])
+    document.getElementById(id).innerHTML=SHORT.map((n,i)=>`<span class="${i===on?'on':''}">${n}${k(kindKey(i))}</span>`).join('');
+  document.getElementById('k-queue').innerHTML=k(kindKey(3));
+  document.getElementById('k-compute').innerHTML=k(kindKey(2));
+  document.getElementById('dup-btn').hidden=picks.multi==='move';
+  const row=(name,keys,isNew,sub)=>`<div><span class="${isNew?'newk':''}">${name}${sub?` <small>${sub}</small>`:''}</span><span>${keys.map(k).join('')}</span></div>`;
+  const range=picks.keys==='number'?['1','…','7']:['L','S','Q','…'];
+  const edit=[row('이어 놓기',range,true,'고른 요소 뒤에'),row('가운데에 놓기',range,true,'고른 것이 없을 때'),row('네모로 고르기',['Shift','끌기'],true),row('더하고 빼기',['Shift','누르기'],true),row('모두 고르기',['⌘','A'],true)];
+  if(picks.multi!=='move') edit.push(row('복제',['⌘','D'],true));
+  if(picks.multi==='copy') edit.push(row('복사 · 붙이기',['⌘','C','V'],true));
+  edit.push(row('지우기',['⌫'],false),row('옮기기',['←','↑','↓','→'],false),row('고른 것 풀기',['Esc'],false),row('되돌리기',['⌘','Z'],false),row('다시 하기',['⇧','⌘','Z'],false));
+  const view=[row('멈춤 · 이어 가기',['Space'],true),row('처음부터',['R'],true),row('빠르기 올리기 · 내리기',[']','['],true),row('전체 보기',['F'],true),row('그래프 접기 · 펼치기',['G'],true)];
+  if(picks.help!=='tip') view.push(row('단축키 보기',['?'],true));
+  document.getElementById('keys').innerHTML=`<section><h3>고치기</h3>${edit.join('')}</section><section><h3>보기</h3>${view.join('')}</section>`;
+}
+const form=document.getElementById('pick'), note=document.getElementById('note'), status=document.getElementById('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+const lock=on=>form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on);
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''; draw()}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; draw(); save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+show();
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/quick-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 보이는 것은 추천입니다: 숫자 1~7 · 복제까지 · ? 목록 창.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
