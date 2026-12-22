@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { blockNamed, opened, openFromMenu } from './docPage'
 
-// 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
+// 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
 
 const FINISHED = '끝 값으로 이어 가기'
@@ -24,6 +24,10 @@ async function behindSpans(page: Page): Promise<Span[]> {
       }),
     )
   return boxes.map(({ from, to }) => ({ from: from * DURATION, to: to * DURATION }))
+}
+
+function lengthOf(spans: readonly Span[]): number {
+  return spans.reduce((sum, { from, to }) => sum + (to - from), 0)
 }
 
 async function finished(page: Page): Promise<void> {
@@ -100,5 +104,61 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     expect(after).toHaveLength(1)
     expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
     expect(Math.abs(after[0].to - 135)).toBeLessThanOrEqual(2)
+  })
+})
+
+test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
+  // 앞 시험의 선·길이·새로 고침(AC-23·24·26)도 여기서 같이 본다: 두 번 끝까지 돌리는 데 드는 시간을 한 번만 쓴다
+  test('AC-33 AC-23 AC-24 AC-26 "자동 확장하는 API"를 Cluster Autoscaler 로 끝까지, Karpenter 로 되돌려 처음부터 돌리면 못 따라간 동안이 3:00 에서 1:45 로 짧아지고 앞 시험의 값과 함께 보인다. 새로 고치면 앞 시험이 없다', async ({ page }) => {
+    test.setTimeout(240_000)
+    const strip = page.getByRole('region', { name: '그래프' })
+    const behindTime = strip.getByText(/^못 따라간 동안 (없음|\d)/)
+    const previousLegend = strip.getByRole('list', { name: '범례' }).getByText('앞 시험', { exact: true })
+    const line = (name: string) => strip.getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' }).locator(`path[data-line="${name}"]`)
+    const nodes = page.getByRole('complementary', { name: '설정' }).getByRole('group', { name: '노드 확장' })
+    const method = nodes.getByRole('combobox', { name: '방식' })
+
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, '자동 확장하는 API')
+    await blockNamed(page, 'API 서버').click()
+    await nodes.getByRole('button', { name: '노드 확장' }).click()
+    await method.selectOption('Cluster Autoscaler')
+    await page.getByRole('button', { name: '처음부터' }).click()
+    await page.getByRole('radio', { name: '16배' }).check()
+    await finished(page)
+
+    // 노드가 뜨는 데 180초라 꼭대기(1:00~4:00)가 끝날 때까지 따라잡지 못한다. 점이 초마다라 두 초의 여유
+    const slow = await behindSpans(page)
+    expect(slow).toHaveLength(1)
+    expect(Math.abs(slow[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(Math.abs(slow[0].to - 240)).toBeLessThanOrEqual(2)
+    const slowLimit = await line('limit').getAttribute('d')
+
+    await method.selectOption('Karpenter')
+    await page.getByRole('button', { name: '처음부터' }).click()
+    await expect(previousLegend).toBeVisible()
+    await expect(line('previous')).toHaveAttribute('d', slowLimit ?? '')
+    await finished(page)
+
+    // 1:00 ~ 2:45 의 105초(SPEC-008 "예시")
+    const fast = await behindSpans(page)
+    expect(fast).toHaveLength(1)
+    expect(Math.abs(fast[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(Math.abs(fast[0].to - 165)).toBeLessThanOrEqual(2)
+    // 머리의 길이 둘이 저마다의 그래프에 그려졌던 면의 길이와 같다
+    await expect(behindTime).toHaveText(/^못 따라간 동안 \d+:\d\d · 앞 시험 \d+:\d\d$/)
+    const [now, previous] = [...((await behindTime.textContent()) ?? '').matchAll(/(\d+):(\d\d)/g)].map(([, minutes, seconds]) => Number(minutes) * 60 + Number(seconds))
+    expect(Math.abs(now - lengthOf(fast))).toBeLessThan(1)
+    expect(Math.abs(previous - lengthOf(slow))).toBeLessThan(1)
+    expect(now).toBeLessThan(previous)
+    await expect(line('previous')).toHaveCount(1)
+
+    await page.reload()
+    await expect(blockNamed(page, 'API 서버')).toBeVisible()
+    await blockNamed(page, 'API 서버').click()
+    await expect(behindTime).toHaveText('못 따라간 동안 없음')
+    await expect(previousLegend).toHaveCount(0)
+    await expect(line('previous')).toHaveCount(0)
   })
 })
