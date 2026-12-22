@@ -1,6 +1,8 @@
 // 검사의 문제(src/sim/validate.ts)와 받지 않은 명령의 이유(src/edit)를 사람이 읽는 문장으로.
 // src/sim·src/edit 는 코드만 내고 글자는 화면이 붙인다
 import type { RejectReason } from '../edit/commands'
+import { KIND_LABELS } from '../element/kinds'
+import type { Kind } from '../sim/architecture'
 import type { Problem, ProblemCode } from '../sim/validate'
 
 // 코드마다 하나. Record 라 코드가 늘면 타입 검사가 문장을 빠뜨린 곳을 알린다
@@ -41,4 +43,13 @@ const CONNECT_REASONS: Partial<Record<RejectReason, string>> = {
 
 export function connectReasonText(reason: RejectReason): string | null {
   return CONNECT_REASONS[reason] ?? null
+}
+
+// 숫자 키로 이어 놓을 수 없을 때의 알림(SPEC-009 "숫자 키로 이어 놓기" 2). connectable 은 그 요소 뒤에 이을 수 있는 종류(＋ 판의 목록)다.
+// 하나도 없으면(DB · 외부 API) 무슨 종류든 안 되므로 종류를 적지 않는다
+export function placeAfterReasonText(elementName: string, kind: Kind, connectable: readonly Kind[]): string {
+  if (connectable.length === 0) return `${elementName} 뒤에는 이어 놓을 수 없습니다`
+  // 받침으로 끝나는 종류 이름은 발생원 하나다
+  const topic = `${KIND_LABELS[kind]}${kind === 'source' ? '은' : '는'}`
+  return `${elementName} 뒤에 ${topic} 이어 놓을 수 없습니다`
 }
