@@ -32,6 +32,12 @@ export type TipController = {
   // 블록을 끄는 동안(SPEC-003 옮기기): 떠 있던 것을 닫고, 놓을 때까지 무엇으로도 띄우지 않는다
   dragStart(): void
   dragEnd(): void
+  // 앱이 포커스를 넘길 때(키로 놓거나 복제한 새 요소, SPEC-009): 떠 있던 것을 닫고, handOver 가 옮긴 포커스로는 띄우지 않는다.
+  // 뒤에 포커스가 나갔다 오거나 포인터를 움직이면 다시 뜬다
+  quietly(handOver: () => void): void
+  // 캔버스 위의 포인터가 여기 있다(블록 밖이어도). 가만히 둔 포인터를 가리는 데 쓴다: 화면이 바뀌면 브라우저는 움직이지 않은
+  // 포인터로도 올림을 보내, 이것이 없으면 quietly 바로 뒤에 다시 뜬다
+  pointerSeen(x: number, y: number): void
 }
 
 export function createTipController(): TipController {
@@ -39,11 +45,14 @@ export function createTipController(): TipController {
   let anchor: TipAnchor | null = null
   let dismissed: string | null = null
   let dragging = false
+  let quiet = false
+  let pointer: { readonly x: number; readonly y: number } | null = null
+  let resting = false // quietly 뒤로 포인터가 움직이지 않았는가
   const listeners = new Set<() => void>()
   const anchorListeners = new Set<() => void>()
 
   function show(id: string, via: TipVia, at: TipAnchor): void {
-    if (dragging) return
+    if (dragging || quiet) return
     anchor = at
     if (target?.id !== id || target.via !== via) {
       target = { id, via }
@@ -75,11 +84,12 @@ export function createTipController(): TipController {
     },
     getAnchor: () => anchor,
     pointerAt(id, x, y) {
-      if (dismissed === id) return
+      if (dismissed === id || resting) return
       show(id, 'pointer', pointAnchor(x, y))
     },
     press(id, x, y, kind) {
       dismissed = null
+      resting = false
       show(id, kind === 'touch' ? 'touch' : 'pointer', pointAnchor(x, y))
     },
     pointerLeave(id) {
@@ -109,6 +119,18 @@ export function createTipController(): TipController {
     },
     dragEnd() {
       dragging = false
+    },
+    quietly(handOver) {
+      hide()
+      quiet = true
+      handOver()
+      quiet = false
+      resting = pointer !== null
+    },
+    pointerSeen(x, y) {
+      if (pointer?.x === x && pointer.y === y) return
+      pointer = { x, y }
+      resting = false
     },
   }
 }

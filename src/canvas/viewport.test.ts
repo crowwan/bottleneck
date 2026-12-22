@@ -1,7 +1,7 @@
 // 처음 보이는 자리: 넓으면 모두 맞춰 넣고, 좁아서 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 (SPEC-002 AC-26)
 import { getViewportForBounds } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
-import { initialViewport, READABLE_ZOOM } from './viewport'
+import { initialViewport, READABLE_ZOOM, revealViewport } from './viewport'
 
 // 기준 예시의 요소가 차지하는 자리(블록 116×96, 가로 200·세로 180 간격으로 다섯 칸·두 줄)
 const BASELINE_BOUNDS = { x: 0, y: 0, width: 916, height: 276 }
@@ -50,5 +50,40 @@ describe('SPEC-002 흐름 보기 — 처음 보이는 자리', () => {
     const bigNumber = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--text-canvas-num'))
 
     expect(bigNumber * READABLE_ZOOM).toBeGreaterThanOrEqual(11)
+  })
+})
+
+describe('SPEC-009 여럿을 골랐을 때 — 복제한 것이 보이게', () => {
+  const VIEW = { width: 984, height: 436 }
+
+  it('AC-39 이름표까지 다 보이면 움직이지 않는다', () => {
+    // 블록 96 + 이름표 24 가 아래 끝에 꼭 닿는다
+    expect(revealViewport([{ x: 0, y: VIEW.height - 120 }], { x: 0, y: 0, zoom: 1 }, VIEW)).toBeNull()
+    expect(revealViewport([{ x: 0, y: VIEW.height - 119 }], { x: 0, y: 0, zoom: 1 }, VIEW)).not.toBeNull()
+  })
+
+  it('AC-39 하나라도 벗어나면 확대는 그대로 두고 묶음이 여백 안에 들어올 만큼만 민다', () => {
+    const spots = [
+      { x: 400, y: 200 },
+      { x: 600, y: 400 },
+    ]
+    // 아래로만 넘친다: 화면의 아래 끝 = (400 + 96) × 0.5 + 240 = 488
+    expect(revealViewport(spots, { x: 0, y: 240, zoom: 0.5 }, VIEW)).toEqual({ x: 0, y: 240 - (488 - (VIEW.height - PADDING)), zoom: 0.5 })
+    // 왼쪽·위로 넘친다
+    expect(revealViewport(spots, { x: -300, y: -150, zoom: 0.5 }, VIEW)).toEqual({ x: PADDING - 200, y: PADDING - 100, zoom: 0.5 })
+  })
+
+  it('AC-39 묶음이 보이는 곳보다 크면 묶음을 "전체 보기"와 같은 여백·배율로 맞춘다', () => {
+    const spots = [
+      { x: 360, y: 360 },
+      { x: 1160, y: 540 },
+    ]
+    const fitted = getViewportForBounds({ x: 360, y: 360, width: 916, height: 276 }, VIEW.width, VIEW.height, 0.25, 1, `${PADDING}px`)
+    expect(revealViewport(spots, { x: 0, y: 0, zoom: 1 }, VIEW)).toEqual(fitted)
+  })
+
+  it('놓을 것이 없거나 캔버스의 크기를 모르면 움직이지 않는다', () => {
+    expect(revealViewport([], { x: 0, y: 0, zoom: 1 }, VIEW)).toBeNull()
+    expect(revealViewport([{ x: 9000, y: 0 }], { x: 0, y: 0, zoom: 1 }, { width: 0, height: 0 })).toBeNull()
   })
 })

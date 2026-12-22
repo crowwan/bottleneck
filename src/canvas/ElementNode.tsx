@@ -1,6 +1,6 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { useContext, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
-import { GRID } from '../edit/commands'
+import { nudgeOf } from '../edit/moves'
 import { ElementBlock } from '../element/ElementBlock'
 import type { Kind } from '../sim/architecture'
 import { useTipTrigger } from '../tip/TipContext'
@@ -23,14 +23,6 @@ const POSITIONS: Record<Side, Position> = {
 }
 const SIDES = ['top', 'right', 'bottom', 'left'] as const
 
-// 고른 블록을 옮기는 화살표 키: 한 번에 격자 한 칸(20px)
-const NUDGES: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
-  ArrowRight: { x: GRID, y: 0 },
-  ArrowLeft: { x: -GRID, y: 0 },
-  ArrowDown: { x: 0, y: GRID },
-  ArrowUp: { x: 0, y: -GRID },
-}
-
 // React Flow 의 요소 모양: 디자인 바탕의 요소 블록에 React Flow 의 붙는 곳(Handle) 세 가지를 더한다.
 // - 연결 선이 닿는 곳(edge-anchor): 면마다 나가는 곳·들어오는 곳. 보이지 않고 잡을 수 없다. 어느 면을 쓸지는 toFlow 가 정한다
 // - 붙는 자리(connect-point, SPEC-003 "잇기"): 네 면 가운데의 점. 넓은 화면에서 블록에 올리거나 블록을 고르면 보이고,
@@ -42,7 +34,7 @@ const NUDGES: Readonly<Record<string, { readonly x: number; readonly y: number }
 // ＋ 와 판 위의 포인터·포커스로는 올리면 뜨는 정보를 띄우지 않고, 그 안의 키는 블록의 키로 받지 않는다.
 // 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts). 사라진 요소면 아무것도 그리지 않는다.
 // 블록에 포인터를 올리거나 누르거나 포커스를 주면 자세한 값이 뜬다(src/tip). 감싸는 곳이 그 처리기를 받는다.
-// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter 로 고르고 Shift + Enter 로 더하고 뺀다(Space 는 앱의 멈춤이다, SPEC-009). 고른 블록은 화살표 키로 고른 것 모두를 옮긴다.
+// 넓은 화면(고치는 처리기가 있음)에서는 블록에서 Enter 로 고르고 Shift + Enter 로 더하고 뺀다(Space 는 앱의 멈춤이다, SPEC-009). 고른 블록은 화살표 키로 고른 것 모두를 옮긴다(블록 밖에서 누른 화살표는 앱이 받는다).
 // 화살표로 잇달아 옮긴 것은 블록을 떠날 때 한 단계가 된다
 export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNodeType>) {
   const block = useBlock(id)
@@ -64,11 +56,12 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
   // 순환·이미 이어짐이 생기지 않으므로 목록은 요소의 종류로만 정해진다. 그래서 고를 때 한 번 구하고 아키텍처가 바뀌어도 다시 구하지 않는다
   const kinds = useMemo<readonly Kind[]>(() => (plusShown && actions !== null ? actions.connectableKinds(id) : []), [plusShown, actions, id])
 
-  // ＋ 판에서 키보드로 고른 새 요소면 블록에 포커스를 받는다. React Flow 가 크기를 재기 전(숨김)에는 받지 못해 다음 그리기에서 다시 한다
+  // 키보드로 만든 새 요소면 블록에 포커스를 받는다. 이 포커스로는 올리면 뜨는 정보를 띄우지 않는다(다음 놓일 자리를 가린다, SPEC-009).
+  // React Flow 가 크기를 재기 전(숨김)에는 받지 못해 다음 그리기에서 다시 한다
   useEffect(() => {
     if (focusRequest === null || !focusRequest.isFor(id)) return
     const blockElement = wrapper.current?.querySelector<HTMLElement>('.element-block')
-    blockElement?.focus()
+    tip.quietly(() => blockElement?.focus())
     if (blockElement && document.activeElement === blockElement) focusRequest.done()
   })
 
@@ -88,11 +81,11 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
       else actions.select(elementsSelection([id]))
       return
     }
-    const nudge = NUDGES[event.key]
-    if (nudge === undefined || !selected) return
+    const nudge = nudgeOf(event.key)
+    if (nudge === null || !selected) return
     // 화살표가 캔버스나 페이지를 움직이지 않게
     event.preventDefault()
-    actions.moveBy(withLead(selectedIds, id), nudge.x, nudge.y)
+    actions.moveBy(withLead(selectedIds, id), nudge.dx, nudge.dy)
   }
 
   function onPointerEnter(event: PointerEvent<HTMLElement>): void {

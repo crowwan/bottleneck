@@ -4,7 +4,7 @@
 type Spot = { readonly x: number; readonly y: number }
 
 export const BLOCK_SIZE = { width: 116, height: 96 } as const
-const LABEL_SPACE = 24 // 블록 아래 가운데 이름표가 놓이는 높이(띄움 4px + 글자 한 줄 약 20px)
+export const LABEL_SPACE = 24 // 블록 아래 가운데 이름표가 놓이는 높이(띄움 4px + 글자 한 줄 약 20px)
 const BREATHING = 20 // 둘레의 숨 쉴 틈. 기준 예시의 간격(가로 200·세로 180)에서 서로 겹침이 되지 않는 값
 
 // 블록 왼쪽 위가 spot 일 때 차지하는 상자: 블록 + 아래 이름표 자리 + 둘레 틈

@@ -193,6 +193,39 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 대상', () => {
   })
 })
 
+describe('SPEC-009 빠르게 고치기 — 앱이 넘긴 포커스', () => {
+  it('AC-38 떠 있던 것이 닫히고 넘긴 포커스로는 뜨지 않는다. 나갔다 다시 오면 뜬다', () => {
+    const tips = createTipController()
+    tips.focus('api', BLOCK)
+
+    tips.quietly(() => tips.focus('sqs', BLOCK))
+    expect(tips.getTarget()).toBeNull()
+
+    tips.blur('sqs')
+    tips.focus('sqs', BLOCK)
+    expect(tips.getTarget()).toEqual({ id: 'sqs', via: 'focus' })
+  })
+
+  it('AC-38 가만히 둔 포인터로는(화면이 바뀌어 온 올림) 다시 뜨지 않고, 움직이거나 누르면 뜬다', () => {
+    const tips = createTipController()
+    tips.pointerSeen(100, 120)
+    tips.pointerAt('api', 100, 120)
+    tips.quietly(() => tips.focus('sqs', BLOCK))
+
+    tips.pointerSeen(100, 120)
+    tips.pointerAt('api', 100, 120)
+    expect(tips.getTarget()).toBeNull()
+
+    tips.pointerSeen(101, 120)
+    tips.pointerAt('api', 101, 120)
+    expect(tips.getTarget()).toEqual({ id: 'api', via: 'pointer' })
+
+    tips.quietly(() => tips.focus('sqs', BLOCK))
+    tips.press('api', 101, 120, 'mouse')
+    expect(tips.getTarget()).toEqual({ id: 'api', via: 'pointer' })
+  })
+})
+
 describe('SPEC-003 놓고 잇기 — 끄는 동안의 올리면 뜨는 정보', () => {
   it('블록을 끌기 시작하면 떠 있던 것이 닫히고, 끄는 동안에는 포인터·누르기·포커스로 뜨지 않는다', () => {
     const tips = createTipController()

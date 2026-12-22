@@ -1,14 +1,16 @@
 // 단축키의 표 하나 (SPEC-009 "단축키"). 앱의 document 키 처리기(App)는 shortcutOf 로 "지금 이 키가 무슨 일인가"를 묻고,
 // 단축키 목록 창은 shortcutGroups 로 같은 표를 그린다(표와 창이 어긋나지 않게).
 // 줄 하나가 이름·키의 글자와 함께 받는 규칙까지 갖는다: 어떤 키인가(match), 포커스가 있는 칸의 것인가(ownedBy), 무엇이 떠 있어도 받는가(during).
-// match 가 없는 줄은 여기서 받지 않는다: 누르기·끌기는 캔버스, 화살표는 블록(ElementNode)이 받고, 숫자는 한 줄만 갖는다
+// match 가 없는 줄은 여기서 받지 않는다: 누르기·끌기는 캔버스가 받고, 숫자는 한 줄만 갖는다. 블록에 포커스가 있을 때의 화살표는 블록(ElementNode)이 받는다
 import { KINDS, type Kind } from '../sim/architecture'
+import { nudgeOf, type Nudge } from '../edit/moves'
 import { historyKeyOf } from './historyKeys'
 import type { ShortcutGroup, ShortcutRow } from './ShortcutList'
-import { isTextField, isTypingTarget, takesSpace } from './typingTarget'
+import { isTextField, isTypingTarget, takesArrows, takesSpace } from './typingTarget'
 
 export type ShortcutAction =
   | { readonly type: 'placeKind'; readonly kind: Kind } // 숫자 1~7: 고른 요소 뒤에 이어 놓기, 고른 것이 없으면 가운데에 놓기
+  | ({ readonly type: 'nudge' } & Nudge) // 화살표: 고른 것을 한 칸 옮기기
   | { readonly type: SimpleAction }
 
 type SimpleAction =
@@ -87,6 +89,12 @@ function digit({ code, key, metaKey, ctrlKey, altKey, shiftKey }: KeyPress): Sho
   return index < KINDS.length ? { type: 'placeKind', kind: KINDS[index] } : null
 }
 
+// Shift 는 같이 눌러도 된다: 네모로 고른 직후에는 아직 누르고 있을 수 있다. ⌘← · Alt← 는 브라우저의 뒤로 가기
+function arrow({ key, metaKey, ctrlKey, altKey }: KeyPress): ShortcutAction | null {
+  const nudge = metaKey || ctrlKey || altKey ? null : nudgeOf(key)
+  return nudge && { type: 'nudge', ...nudge }
+}
+
 function keyNamed(names: readonly string[], type: SimpleAction): Rule['match'] {
   return ({ key }) => (names.includes(key) ? { type } : null)
 }
@@ -112,7 +120,12 @@ const EDIT: readonly Shortcut[] = [
     keys: () => [['Delete'], ['Backspace']],
     rule: { ...EARLIER, match: keyNamed(['Delete', 'Backspace'], 'deleteSelected'), ownedBy: isTypingTarget },
   },
-  { label: '옮기기', keys: () => [['←', '↑', '↓', '→']] },
+  {
+    label: '옮기기',
+    keys: () => [['←', '↑', '↓', '→']],
+    // 끄는 중에 옮기면 끌던 것과 한 묶음이 되어 손동작 중에는 받지 않는다
+    rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false },
+  },
   // 설정 패널 칸의 Esc 는 칸에서 멈춰 여기까지 오지 않는다(친 글자만 버린다)
   { label: '고른 것 풀기', keys: () => [['Esc']], rule: { ...EARLIER, match: keyNamed(['Escape'], 'unselect'), ownedBy: () => false } },
   {

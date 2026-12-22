@@ -59,6 +59,30 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
     expect(await boxOf(blockNamed(page, 'ALB'))).toEqual(alb)
   })
 
+  test('AC-38 놓은 직후에는 올리면 뜨는 정보가 뜨지 않고, 포인터를 움직이거나 탭으로 다시 오면 뜬다', async ({ page }) => {
+    const tip = page.getByRole('tooltip')
+    await blockNamed(page, 'ALB').click()
+    await expect(tip).toHaveCount(1)
+
+    for (const [digit, name] of [['3', 'EKS'], ['4', 'SQS']]) {
+      await page.keyboard.press(digit)
+      await expect(blockNamed(page, name)).toBeFocused()
+      // 새 블록이 그려지고 난 뒤의 프레임까지: 가만히 둔 포인터의 올림도 이때 온다
+      await page.evaluate(async () => {
+        for (let frame = 0; frame < 10; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve))
+      })
+      await expect(tip).toHaveCount(0)
+    }
+
+    const alb = centerOf(await boxOf(blockNamed(page, 'ALB')))
+    await page.mouse.move(alb.x + 3, alb.y)
+    await expect(tip).toContainText('로드 밸런서 · ALB')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(blockNamed(page, 'SQS')).toBeFocused()
+    await expect(tip).toContainText('큐 · SQS')
+  })
+
   test('AC-1 화면 밖까지 이어 놓아도 캔버스가 밀리지 않는다', async ({ page }) => {
     await blockNamed(page, 'ALB').click()
     const alb = await boxOf(blockNamed(page, 'ALB'))

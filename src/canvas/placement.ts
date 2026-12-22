@@ -1,4 +1,4 @@
-// 캔버스가 밖(App)에 내주는 작은 길: 놓기 줄에서 놓을 자리(SPEC-003 "요소 놓기"), 포커스, 전체 보기.
+// 캔버스가 밖(App)에 내주는 작은 길: 놓기 줄에서 놓을 자리(SPEC-003 "요소 놓기"), 포커스, 전체 보기, 복제한 것 따라가기.
 // 화면 좌표 → 캔버스 좌표는 React Flow 의 screenToFlowPosition 이라 ReactFlowProvider 안에서만 구할 수 있다.
 // 자리는 블록의 가운데가 그 점(포인터·보이는 곳의 가운데)에 오는 블록 왼쪽 위다. 20px 격자에는 놓기 명령이 맞춘다
 
@@ -20,6 +20,8 @@ export type CanvasPlacement = {
   focusElement(id: string): void
   // 캔버스 단추 "전체 보기"와 같다(F 키, SPEC-009)
   fitView(): void
+  // 이 자리의 블록들이 보이는 곳을 벗어났으면 보이게 화면을 민다(복제, SPEC-009). 다 보이면 그대로
+  reveal(spots: readonly Spot[]): void
 }
 
 export function isInside(rect: ScreenRect, x: number, y: number): boolean {

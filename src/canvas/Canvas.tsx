@@ -35,7 +35,7 @@ import { addElements, elementsSelection, selectedElementIds, withLead, type Sele
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
-import { FIT_VIEW, initialViewport, MAX_ZOOM, MIN_ZOOM } from './viewport'
+import { FIT_VIEW, initialViewport, MAX_ZOOM, MIN_ZOOM, revealViewport } from './viewport'
 import { TipContext, type TipLink } from '../tip/TipContext'
 import { TipLayer } from '../tip/TipLayer'
 import { createTipController } from '../tip/tipController'
@@ -72,7 +72,7 @@ type CanvasProps = {
   // 고치는 처리기(넓은 화면, SPEC-003). 없으면 보기만 하는 캔버스(좁은 화면, SPEC-002): 옮기기·고르기가 꺼진다
   editActions?: EditActions | null
   selection?: Selection | null
-  // 앱이 캔버스에 묻고 시키는 길: 놓을 자리, 포커스, 전체 보기(placement.ts)
+  // 앱이 캔버스에 묻고 시키는 길: 놓을 자리, 포커스, 보이는 자리(placement.ts)
   ref?: Ref<CanvasPlacement>
   // 캔버스 위에 뜨는 앱의 층(알림 한 줄, SPEC-004). 캔버스(position: relative) 안, React Flow 밖에 그린다
   children?: ReactNode
@@ -105,7 +105,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const focusRequest = useMemo(() => createFocusRequest(), [])
 
   return (
-    <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1}>
+    <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
         <FocusRequestContext value={focusRequest}>
@@ -211,10 +211,10 @@ type PlacementHandleProps = {
   dragEnd(): void
 }
 
-// 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
+// 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기, 복제한 것 따라가기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
 // 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
 function PlacementHandle({ ref, section, focusRequest, dragStart, dragEnd }: PlacementHandleProps) {
-  const { screenToFlowPosition, fitView } = useReactFlow()
+  const { screenToFlowPosition, fitView, getViewport, setViewport } = useReactFlow()
 
   useImperativeHandle(ref, () => {
     function spotAt(element: HTMLElement, x: number, y: number) {
@@ -241,8 +241,13 @@ function PlacementHandle({ ref, section, focusRequest, dragStart, dragEnd }: Pla
       fitView() {
         void fitView(FIT_VIEW)
       },
+      reveal(spots) {
+        const element = section.current
+        const next = element && revealViewport(spots, getViewport(), { width: element.clientWidth, height: element.clientHeight })
+        if (next) void setViewport(next)
+      },
     }
-  }, [screenToFlowPosition, fitView, section, focusRequest, dragStart, dragEnd])
+  }, [screenToFlowPosition, fitView, getViewport, setViewport, section, focusRequest, dragStart, dragEnd])
 
   return null
 }
