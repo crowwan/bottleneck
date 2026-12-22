@@ -4,8 +4,9 @@
 // 다섯째 "쉬다가 깨어나는 워커" 는 SPEC-008 AC-31(모양 "몰아서"를 끝까지, 끝 값으로 이어 다시 0개가 될 때까지)
 // 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Architecture } from './architecture'
+import type { Architecture, NodeSettings } from './architecture'
 import { exampleById, type ExampleId } from './examples'
+import { NODE_METHOD_DEFAULTS } from './methods'
 import { createState, readResult, step, type ElementResult, type QueueResult, type SimResult } from './step'
 import { elementOf, ONE_SECOND, run } from './testing'
 
@@ -26,6 +27,18 @@ function withTraffic(architecture: Architecture, requestsPerSecond: number): Arc
     ...architecture,
     elements: architecture.elements.map((element) =>
       element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element,
+    ),
+  }
+}
+
+// 컴퓨트의 노드 설정값 몇 개만 바꾼 아키텍처
+function withNodes(architecture: Architecture, change: Partial<NodeSettings>): Architecture {
+  return {
+    ...architecture,
+    elements: architecture.elements.map((element) =>
+      element.kind === 'compute' && element.settings.nodes !== null
+        ? { ...element, settings: { ...element.settings, nodes: { ...element.settings.nodes, ...change } } }
+        : element,
     ),
   }
 }
@@ -133,6 +146,15 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     })
   })
 
+  // 값을 바꾼 예시를 시험이 끝날 때까지 돌린 API 서버의 걸음마다의 값
+  function apiUntilEnd(architecture: Architecture): ElementResult[] {
+    let state = createState(architecture)
+    return Array.from({ length: END * ONE_SECOND }, () => {
+      state = step(architecture, state)
+      return elementOf(readResult(state), 'api')
+    })
+  }
+
   const between = (from: number, to: number) => moments.filter(({ time }) => time >= from && time < to)
   const isBehind = ({ api }: Moment) => api.incoming > (api.capacity ?? Infinity)
 
@@ -217,6 +239,22 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
       [540, 3, 0, 0, 3, 0],
       [540.05, 3, 0, 0, 1, 0], // 빈 노드를 지우기까지가 0 이라 바로 다음 걸음
     ])
+  })
+
+  it('AC-33 노드 방식만 Cluster Autoscaler 로 바꾸면 꼭대기가 끝날 때까지 따라잡지 못해, 못 따라간 동안이 105초가 아니라 180초다', () => {
+    const changed = withNodes(exampleById('autoscaleApi').architecture, { method: 'clusterAutoscaler', ...NODE_METHOD_DEFAULTS.clusterAutoscaler.values })
+    const behind = apiUntilEnd(changed).flatMap(({ incoming, capacity }, index) => (incoming > (capacity ?? Infinity) ? [(index + 1) / ONE_SECOND] : []))
+
+    expect(behind).toEqual(between(JUMP, DROP).map(({ time }) => time))
+  })
+
+  it('확인 주기 15초를 나누어떨어지게 하는 부르기까지(1·3·5·15초)는 바꿔도 결과가 같고, 10초는 다르다', () => {
+    const { architecture } = exampleById('autoscaleApi')
+    const rowsWith = (callInterval: number) => apiUntilEnd(withNodes(architecture, { callInterval })).map((api) => podRowOf(api).join())
+    const asIs = rowsWith(1)
+
+    for (const callInterval of [3, 5, 15]) expect(rowsWith(callInterval), `${callInterval}초`).toEqual(asIs)
+    expect(rowsWith(10)).not.toEqual(asIs)
   })
 
   it('응답 시간은 가장 클 때 3초(타임아웃)다', () => {
