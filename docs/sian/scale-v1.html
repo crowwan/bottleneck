@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 확장 방식 설정 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck v0.2 셋째 단계 확장 방식 설정 시안. 파드는 사용률 기준(HPA)과 큐에 쌓인 것 기준(KEDA), 노드는 Karpenter 와 Cluster Autoscaler. 설정을 고르는 모양, 길어진 설정 패널, 앞 시험과 견주어 보기, 0개까지 줄이기를 고른다. 공식 문서에서 확인한 기본값 표 포함.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 넷, 아래로 설정 패널 → 그래프 → 0개에서 깨어나기 → 기본값. 앱 안은 앱의 토큰 그대로 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 묶음 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-direction:column;gap:6px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+.later{display:flex;flex-direction:column;gap:10px}
+
+
+/* 설정 패널 흉내 */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1px;background:var(--rule);border-top:1px solid var(--rule)}
+@media(max-width:720px){.stage{grid-template-columns:1fr}}
+.say{background:#fff;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.say h3{margin:0;font-size:14.5px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13.5px}
+.flow b{padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:600}
+.flow b.wait{border-style:dashed;color:#8A4B00;border-color:#C98A2B;background:#FFF8EC}
+.flow i{font-style:normal;color:var(--muted)}
+.panel{background:#fff;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.panel .name{height:36px;border:1px solid var(--line);border-radius:9px;padding:0 10px;display:flex;align-items:center;font-weight:700;font-size:15px}
+.panel .kind{color:var(--muted);font-size:12.5px;margin-top:-4px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:9px;background:var(--soft)}
+.tabs button{height:30px;border:0;border-radius:7px;background:none;font-weight:600;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.grp{border-top:1px solid var(--rule);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.grp>button{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0;border:0;background:none;text-align:left;cursor:pointer;min-height:28px;width:100%}
+.grp>button b{font-size:13.5px;white-space:nowrap;flex:none}
+.grp>button span{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grp>div.title{font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:32px}
+.row>span:first-child{color:#3A4048}
+.row .val{display:inline-flex;align-items:center;gap:5px;flex:none}
+.row .box{min-width:64px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:8px;display:inline-flex;align-items:center;justify-content:flex-end;font-weight:600;background:#fff}
+.row .box.fixed{border-color:transparent;background:var(--soft);color:var(--muted)}
+.row select{height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 6px;font-weight:600;max-width:170px}
+.row small{color:var(--muted)}
+.row.new>span:first-child::after{content:'새로';margin-left:6px;padding:0 6px;border-radius:999px;background:#E8EEFD;color:var(--accent);font-size:11px;font-weight:600}
+/* 그래프 */
+.graph{padding:6px 16px 4px;border-top:1px solid var(--rule)}
+.graph svg{display:block;width:100%;height:auto;max-width:760px}
+.graph text{font:500 11.5px var(--font);fill:var(--muted)}
+.graph .t-ink{fill:var(--ink);font-weight:700}
+.graph .t-red{fill:var(--down);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 16px 0;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:0;border-top:2.5px solid var(--ink);vertical-align:middle;margin-right:6px}
+.legend i.cap{border-top:1.5px solid #737A85}
+.legend i.ghost{border-top:1.5px dashed #A3A9B3}
+.legend i.behind{height:10px;border:1.5px solid var(--down);background:#F6D4D4;border-radius:2px}
+/* 0개에서 깨어나기 */
+.wake{display:flex;gap:2px;padding:14px 16px;border-top:1px solid var(--rule);overflow-x:auto}
+.wake div{flex:1 0 120px;padding:10px;border-radius:8px;background:var(--soft);font-size:13px;min-height:64px}
+.wake div b{display:block;font-size:13.5px}
+.wake div.hot{background:#FFF1E0;color:#6B3A00}
+.wake div.go{background:var(--ink);color:#fff}
+/* 기본값 표 */
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;padding:14px 16px;border-top:1px solid var(--rule)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:700}
+td:first-child{color:var(--muted);white-space:nowrap}
+td em{font-style:normal;color:#8A4B00}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>확장 방식 설정 시안</h1>
+    <p class="lead">파드와 노드를 늘리는 방식을 고르면, 따라잡는 데 걸리는 시간이 달라지는 것을 그래프에서 봅니다. 화면의 모양 넷을 골라 주세요.</p>
+    <ul class="chips" aria-label="이미 정해 둔 것"><li>파드: 사용률 기준(HPA) · 큐에 쌓인 것 기준(KEDA)</li><li>노드: Karpenter · Cluster Autoscaler</li><li>기본값은 공식 문서의 값</li><li>가상 계산이다(실제 클러스터에 붙지 않는다)</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 설정을 고르는 모양</legend>
+      <label class="opt"><input type="radio" name="shape" value="preset"><span>가. 방식을 고르면 값이 채워진다<span class="rec">추천</span><small>"Karpenter"를 고르면 그 기본값이 들어가고, 값은 더 고칠 수 있다</small></span></label>
+      <label class="opt"><input type="radio" name="shape" value="fixed"><span>나. 방식만 고른다<small>값은 고칠 수 없다. 가장 단순하지만 "주기를 줄이면?"을 못 본다</small></span></label>
+      <label class="opt"><input type="radio" name="shape" value="raw"><span>다. 방식 이름 없이 값만<small>확인 주기·한 번에 늘리는 양·기다림을 직접. HPA·Karpenter 라는 이름은 안 나온다</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 길어진 설정 패널</legend>
+      <label class="opt"><input type="radio" name="panel" value="fold"><span>가. 접는 묶음<span class="rec">추천</span><small>접으면 한 줄 요약. 지금도 344px 넘치는 패널이 한 화면에 든다</small></span></label>
+      <label class="opt"><input type="radio" name="panel" value="tabs"><span>나. 패널 위에 탭 둘 (기본 · 확장)<small>확장 설정이 한 번 더 눌러야 보인다</small></span></label>
+      <label class="opt"><input type="radio" name="panel" value="long"><span>다. 지금처럼 길게<small>패널만 스크롤. 줄이 스무 개쯤 된다</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 앞 시험과 견주어 보기</legend>
+      <label class="opt"><input type="radio" name="compare" value="ghost"><span>가. 앞 시험의 선을 흐리게 남긴다<span class="rec">추천</span><small>설정을 바꾸고 처음부터 돌리면 앞의 처리 한도가 점선으로. 만들 것이 하나 는다</small></span></label>
+      <label class="opt"><input type="radio" name="compare" value="none"><span>나. 남기지 않는다<small>다시 돌려 눈으로 견준다. 지금 그대로</small></span></label>
+    </fieldset>
+    <fieldset><legend>4. 0개까지 줄이기</legend>
+      <label class="opt"><input type="radio" name="zero" value="yes"><span>가. 넣는다<span class="rec">추천</span><small>큐 기준일 때 파드 최소가 0 이 된다. 쉬다가 첫 일이 오면 깨어나는 동안 쌓인다</small></span></label>
+      <label class="opt"><input type="radio" name="zero" value="no"><span>나. 뺀다<small>최소는 1 부터. 큐 기준은 늘리는 기준만 다르다</small></span></label>
+    </fieldset>
+    <label class="memo" for="note">의견 (고친 뒤 칸을 벗어나면 저장됩니다)
+      <textarea id="note" placeholder="예: Cluster Autoscaler 는 빼도 된다, 노드 크기도 고르고 싶다"></textarea>
+    </label>
+    <div id="status" role="status">고른 것을 불러오는 중…</div>
+  </form>
+
+  <section class="look" aria-labelledby="h-panel">
+    <div class="look-head"><h2 id="h-panel">1 · 2. 설정 패널</h2>
+      <ul class="chips"><li>EKS 컴퓨트를 고르면 보인다</li><li>오른쪽 패널에서 방식을 바꿔 볼 수 있다</li><li>"새로" 는 이번에 생기는 줄</li></ul></div>
+    <div class="stage">
+      <div class="say">
+        <h3>파드가 늘어나는 길</h3>
+        <div class="flow" id="pod-flow"></div>
+        <h3>노드가 늘어나는 길</h3>
+        <div class="flow" id="node-flow"></div>
+        <p class="lead" id="shape-say"></p>
+      </div>
+      <div class="panel" id="panel" aria-label="설정 패널 흉내"></div>
+    </div>
+  </section>
+
+  <section class="look" aria-labelledby="h-graph">
+    <div class="look-head"><h2 id="h-graph">3. 방식을 바꾸면 달라지는 것</h2>
+      <ul class="chips"><li>예: 노드를 Cluster Autoscaler → Karpenter 로 바꾸고 처음부터</li><li>그림의 숫자는 어림이다(스펙에서 잰다)</li></ul></div>
+    <div class="legend"><span><i></i>들어오는 양</span><span><i class="cap"></i>처리 한도</span><span><i class="behind"></i>못 따라간 동안</span><span id="lg-ghost"><i class="ghost"></i>앞 시험의 처리 한도</span></div>
+    <div class="graph">
+      <svg viewBox="0 0 740 240" role="img" aria-labelledby="g-title">
+        <title id="g-title">Karpenter 는 2분 45초에 따라잡고, 앞 시험인 Cluster Autoscaler 는 꼭대기가 끝날 때까지 못 따라간다</title>
+        <g stroke="#E4E7EA"><path d="M40,20V196M172,20V196M304,20V196M436,20V196M568,20V196M700,20V196"/><path d="M40,196H700"/></g>
+        <path d="M172,88H403V122H271V139H172Z" fill="#F6D4D4"/>
+        <g id="ghost"><path d="M40,139H271V122H667V54H700" fill="none" stroke="#A3A9B3" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="560" y="138" text-anchor="end">앞 시험 · Cluster Autoscaler</text>
+          <path d="M172,222H568" stroke="#A3A9B3" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 9"/><text x="574" y="226">앞 시험 180초</text></g>
+        <path d="M337,30V196" stroke="#737A85" stroke-dasharray="3 3"/><text x="332" y="32" text-anchor="end">노드 2</text>
+        <path d="M40,139H271V122H403V54H700" fill="none" stroke="#737A85" stroke-width="1.5"/>
+        <path d="M40,164.5H172V88H568V164.5H700" fill="none" stroke="#1C1E21" stroke-width="2.5"/>
+        <path d="M172,88H403V122H271V139H172Z" fill="none" stroke="#C81E1E" stroke-width="1.5"/>
+        <text class="t-ink" x="410" y="48">처리 한도 800 · 파드 8</text>
+        <path d="M172,210H403" stroke="#C81E1E" stroke-width="5" stroke-linecap="round"/><text class="t-red" x="410" y="214">지금 105초</text>
+        <g text-anchor="middle"><text x="40" y="238">0:00</text><text x="172" y="238">1:00</text><text x="304" y="238">2:00</text><text x="436" y="238">3:00</text><text x="568" y="238">4:00</text><text x="700" y="238">5:00</text></g>
+      </svg>
+    </div>
+    <p class="hint" id="compare-say"></p>
+  </section>
+
+  <section class="look" aria-labelledby="h-zero" id="zero-look">
+    <div class="look-head"><h2 id="h-zero">4. 0개에서 깨어나기</h2>
+      <ul class="chips"><li>큐 → 워커(EKS, 큐에 쌓인 것 기준)</li><li>일이 없으면 5분 뒤 0개</li><li>블록의 배지는 "쉬는 중"</li></ul></div>
+    <div class="wake"><div><b>쉬는 중 · 파드 0</b>큐가 비어 있다</div><div class="hot"><b>메시지 도착</b>알아채기까지 길면 30초. 그동안 큐에 쌓인다</div><div class="hot"><b>파드가 뜨는 시간</b>30초. 노드에 자리가 없으면 노드부터</div><div class="go"><b>처리 시작</b>쌓인 것 ÷ 5 만큼 파드를 더 늘린다</div></div>
+  </section>
+
+  <section class="look" aria-labelledby="h-def">
+    <div class="look-head"><h2 id="h-def">기본값 (공식 문서에서 확인)</h2>
+      <ul class="chips"><li>kubernetes.io</li><li>keda.sh 2.21</li><li>karpenter.sh v1.15</li><li>Cluster Autoscaler FAQ</li><li>EKS 문서</li></ul></div>
+    <div class="tables">
+      <table><caption class="hint" style="text-align:left;padding:0 0 6px">파드</caption>
+        <tr><th></th><th>사용률 기준 (HPA)</th><th>큐에 쌓인 것 기준 (KEDA)</th></tr>
+        <tr><td>무엇을 보나</td><td>사용률 (목표 70%)</td><td>쌓인 건수 ÷ 파드 하나가 맡을 건수 (5)</td></tr>
+        <tr><td>확인 주기</td><td>15초</td><td>15초 · 0개일 때는 30초</td></tr>
+        <tr><td>한 번에 늘리기</td><td>두 배 또는 4개 중 큰 쪽</td><td>같다</td></tr>
+        <tr><td>줄이기 전 기다림</td><td>5분</td><td>5분 · 0개로는 일이 끊긴 뒤 5분</td></tr>
+        <tr><td>최소</td><td>1 이상</td><td>0</td></tr>
+      </table>
+      <table><caption class="hint" style="text-align:left;padding:0 0 6px">노드</caption>
+        <tr><th></th><th>Karpenter</th><th>Cluster Autoscaler</th></tr>
+        <tr><td>언제 부르나</td><td colspan="2">자리 없는 파드가 생기면 (둘 다, 지금 계산 그대로)</td></tr>
+        <tr><td>부르기까지</td><td>1~10초 모아서 한 번에</td><td>10초마다 확인</td></tr>
+        <tr><td>노드가 뜨는 시간</td><td><em>1분 안팎 (어림)</em></td><td><em>3~4분 (어림, 다른 클라우드의 경험값)</em></td></tr>
+        <tr><td>빈 노드 지우기</td><td>바로</td><td>10분 뒤</td></tr>
+      </table>
+    </div>
+    <p class="hint">노드가 뜨는 시간은 문서에 기본값이 없어 어림으로 넣고, 고칠 수 있게 둡니다. 줄이기 전 기다림(5분·10분)은 5분 시험보다 길어 "끝 값으로 이어 가기"에서 보입니다.</p>
+  </section>
+
+  <div class="later">
+    <h2>묻지 않고 스펙에 적을 것</h2>
+    <ul class="chips"><li>Lambda 는 지금 그대로</li><li>EC2 만 쓰는 구성(Auto Scaling 그룹)은 다루지 않는다</li><li>노드 크기 고르기 · 스팟 회수 · 노드 합치기의 세부는 다루지 않는다</li><li>지금 저장된 것은 사용률 기준 + 지금 값으로 옮겨 연다(저장 형식 판 4)</li><li>예시 "자동 확장하는 API"의 숫자는 다시 잰다</li><li>큐 기준 예시 하나 더</li><li>시험 길이 5분 · 10분 그대로</li></ul>
+  </div>
+</div>
+
+<script>
+const KEYS=['shape','panel','compare','zero'], REC={shape:'preset',panel:'fold',compare:'ghost',zero:'yes'};
+const picks={...REC,note:''};
+const view={pod:'hpa',node:'karpenter',open:{pod:true,node:false},tab:'scale'};
+const POD={
+  hpa:{name:'사용률 기준 (HPA)',sum:'사용률 70% · 15초마다',rows:[['파드 최소','2'],['파드 최대','30'],['기준 사용률','70','%'],['확인 주기','15','초'],['한 번에 늘리기','두 배까지','',1],['줄이기 전 기다림','300','초',1],['파드가 뜨는 시간','30','초']]},
+  keda:{name:'큐에 쌓인 것 기준 (KEDA)',sum:'파드 하나에 5건 · 15초마다',rows:[['파드 최소','0','',1],['파드 최대','30'],['파드 하나가 맡을 건수','5','건',1],['확인 주기','15','초'],['0개에서 깨우는 주기','30','초',1],['한 번에 늘리기','두 배까지','',1],['줄이기 전 기다림','300','초',1],['파드가 뜨는 시간','30','초']]}
+};
+const NODE={
+  karpenter:{name:'Karpenter',sum:'뜨는 데 60초 · 빈 노드는 바로',rows:[['노드당 파드 수','4'],['노드 최소','1'],['노드 최대','10'],['부르기까지','1','초',1],['노드가 뜨는 시간','60','초'],['빈 노드를 지우기까지','0','초',1]]},
+  ca:{name:'Cluster Autoscaler',sum:'뜨는 데 180초 · 빈 노드는 10분 뒤',rows:[['노드당 파드 수','4'],['노드 최소','1'],['노드 최대','10'],['부르기까지','10','초',1],['노드가 뜨는 시간','180','초'],['빈 노드를 지우기까지','600','초',1]]}
+};
+const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function rows(list){
+  const fixed=picks.shape==='fixed';
+  return list.filter(r=>picks.zero==='yes'||(r[0]!=='0개에서 깨우는 주기')).map(([label,value,unit,isNew])=>{
+    const v=(label==='파드 최소'&&picks.zero==='no'&&value==='0')?'1':value;
+    return `<div class="row${isNew?' new':''}"><span>${esc(label)}</span><span class="val"><span class="box${fixed&&isNew?' fixed':''}">${esc(v)}</span>${unit?`<small>${esc(unit)}</small>`:''}</span></div>`}).join('');
+}
+function group(key,title,table,current){
+  const raw=picks.shape==='raw', def=table[current];
+  const method=raw?'':`<div class="row new"><span>방식</span><span class="val"><select data-method="${key}" aria-label="${title} 방식">${Object.entries(table).map(([id,m])=>`<option value="${id}"${id===current?' selected':''}>${esc(m.name)}</option>`).join('')}</select></span></div>`;
+  const extra=raw&&key==='pod'?`<div class="row new"><span>늘리는 기준</span><span class="val"><select data-method="pod" aria-label="늘리는 기준"><option value="hpa"${current==='hpa'?' selected':''}>사용률</option><option value="keda"${current==='keda'?' selected':''}>큐에 쌓인 것</option></select></span></div>`:'';
+  const body=method+extra+rows(def.rows);
+  if(picks.panel==='fold'){
+    const open=view.open[key];
+    return `<div class="grp"><button type="button" data-fold="${key}" aria-expanded="${open}"><b>${open?'▾':'▸'} ${title}</b><span>${open?'':esc((raw?'':def.name+' · ')+def.sum)}</span></button>${open?body:''}</div>`;
+  }
+  return `<div class="grp"><div class="title">${title}</div>${body}</div>`;
+}
+function draw(){
+  const base=`<div class="row"><span>제품</span><span class="val"><span class="box">EKS</span></span></div><div class="row"><span>개수</span><span class="val"><span class="box">3</span></span></div><div class="row"><span>하나당 동시 처리 수</span><span class="val"><span class="box">8</span></span></div><div class="row"><span>자기 일 시간</span><span class="val"><span class="box">60</span><small>ms</small></span></div>`;
+  const scale=group('pod','파드 확장',POD,view.pod)+group('node','노드 확장',NODE,view.node);
+  const head=`<div class="name">API 서버</div><div class="kind">컴퓨트</div>`;
+  let html;
+  if(picks.panel==='tabs') html=head+`<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="base" aria-selected="${view.tab==='base'}">기본</button><button type="button" role="tab" data-tab="scale" aria-selected="${view.tab==='scale'}">확장</button></div>`+(view.tab==='base'?base:scale);
+  else html=head+base+scale;
+  document.getElementById('panel').innerHTML=html;
+  const b=t=>`<b>${t}</b>`, w=t=>`<b class="wait">${t}</b>`, a='<i>→</i>';
+  document.getElementById('pod-flow').innerHTML=view.pod==='hpa'
+    ?[b('15초마다 사용률 확인'),b('70% 를 넘으면 두 배까지'),w('뜨는 시간 30초'),b('처리 한도에 들어감')].join(a)
+    :[b('15초마다 큐에 쌓인 것 확인'),b('쌓인 것 ÷ 5 개로'),w('뜨는 시간 30초'),b('처리 한도에 들어감')].join(a);
+  document.getElementById('node-flow').innerHTML=view.node==='karpenter'
+    ?[b('자리 없는 파드'),w('1초 모아서 부름'),w('노드가 뜨는 시간 60초'),b('기다리던 파드가 놓임')].join(a)
+    :[b('자리 없는 파드'),w('10초마다 확인'),w('노드가 뜨는 시간 180초'),b('기다리던 파드가 놓임')].join(a);
+  document.getElementById('shape-say').textContent={preset:'방식을 바꾸면 그 기본값으로 채워지고, 채워진 값은 칸에서 더 고칩니다.',fixed:'방식만 고릅니다. 회색 칸은 그 방식의 값이라 고칠 수 없습니다.',raw:'방식 이름이 없습니다. 값마다 직접 넣고, 기본은 지금 동작과 같은 값입니다.'}[picks.shape];
+  const ghost=picks.compare==='ghost';
+  document.getElementById('ghost').style.display=ghost?'':'none';
+  document.getElementById('lg-ghost').hidden=!ghost;
+  document.getElementById('compare-say').textContent=ghost?'앞 시험 하나만 남깁니다. "처음부터"를 누르면 지금 선이 앞 시험이 되고, 다른 것을 열면 지웁니다.':'선을 남기지 않습니다. 못 따라간 동안의 길이를 기억해 두고 다시 돌려 견줍니다.';
+  document.getElementById('zero-look').hidden=picks.zero!=='yes';
+}
+document.getElementById('panel').addEventListener('click',e=>{
+  const fold=e.target.closest('[data-fold]'), tab=e.target.closest('[data-tab]');
+  if(fold){view.open[fold.dataset.fold]=!view.open[fold.dataset.fold]; draw()}
+  if(tab){view.tab=tab.dataset.tab; draw()}
+});
+document.getElementById('panel').addEventListener('change',e=>{
+  const m=e.target.dataset.method; if(m){view[m]=e.target.value; draw()}
+});
+const form=document.getElementById('pick'), note=document.getElementById('note'), status=document.getElementById('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+const lock=on=>form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on);
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''; draw()}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; if(e.target.name==='zero'&&e.target.value==='yes') view.pod='keda'; draw(); save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+show();
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/scale-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 보이는 것은 추천입니다: 방식을 고르면 값이 채워진다 · 접는 묶음 · 앞 시험의 선 · 0개까지.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
