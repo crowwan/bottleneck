@@ -1,11 +1,9 @@
+import type { NoticeAction } from './noticeStore'
 import './Notice.css'
-
-// 알림에 다는 단추 하나(SPEC-007 "보기")
-export type NoticeAction = { readonly label: string; run(): void }
 
 type NoticeLineProps = {
   text: string | null // 알릴 글자. null 이면 아무것도 보이지 않는다(알림 영역은 남는다)
-  action?: NoticeAction // 있으면 글자 뒤에 단추 하나
+  action?: NoticeAction // 있으면 글자 뒤에 단추 하나(SPEC-007 "보기")
   onClose?(): void // 있으면 닫기(×) 단추. 열지 못했다는 알림처럼 저절로 사라지지 않는 것
 }
 

@@ -51,6 +51,12 @@ export function loadWorkspace(storage: KeyValueStorage | null): LoadResult {
   }
 }
 
+// 저장된 지금 문서가 있는가(읽을 수 있는지는 묻지 않는다). 앱을 써 본 브라우저인지 가린다(SPEC-007 "새 버전 알림").
+// 저장소가 없거나 읽기가 던지면 없는 것
+export function hasSavedDocument(storage: KeyValueStorage | null): boolean {
+  return getItemSafely(storage, CURRENT_KEY) !== null
+}
+
 type StoredRead =
   | { readonly status: 'found'; readonly document: WorkDocument }
   | { readonly status: 'empty' }
@@ -75,7 +81,8 @@ function readStored(storage: KeyValueStorage | null, key: string): StoredRead {
   }
 }
 
-function getItemSafely(storage: KeyValueStorage | null, key: string): string | null {
+// 던지지 않는 읽기: 저장소가 없거나 읽기가 던지면 없는 것(null). 본 버전(src/release/seen.ts)도 쓴다
+export function getItemSafely(storage: KeyValueStorage | null, key: string): string | null {
   if (storage === null) return null
   try {
     return storage.getItem(key)

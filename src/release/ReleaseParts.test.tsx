@@ -1,11 +1,12 @@
 import { createRef } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { ReleaseNoteView, type ReleaseNoteContent } from './ReleaseNoteView'
+import type { ReleaseNote } from './notes'
+import { ReleaseNoteView } from './ReleaseNoteView'
 import { TitledDialog } from './TitledDialog'
 import { VersionButton } from './VersionButton'
 
-const NOTE: ReleaseNoteContent = {
+const NOTE: ReleaseNote = {
   version: '0.2',
   name: '자동 확장 보기',
   date: '2027-01-10',

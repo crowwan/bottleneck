@@ -10,7 +10,7 @@ import { exampleInV2 } from '../test/examplesInV2'
 import { V2_STORED_CURRENT, V2_STORED_KEPT } from '../test/savedV2'
 import { memoryStorage } from '../test/storage'
 import { documentFromExample, isOpenUntouched, type WorkDocument } from './document'
-import { CURRENT_KEY, KEPT_KEY, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
+import { CURRENT_KEY, KEPT_KEY, hasSavedDocument, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
 
 const API_DB = documentFromExample(exampleById('apiDb'))
 const CACHED_API = documentFromExample(exampleById('cachedApi'))
@@ -186,5 +186,24 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
       expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(3)
     }
+  })
+})
+
+describe('SPEC-007 새로운 기능 보기 — 저장된 문서가 있는가', () => {
+  it('AC-18 · 19 지금 문서의 키에 값이 있으면 있는 것이다(본 버전만 있는 것은 아니다)', () => {
+    expect(hasSavedDocument(memoryStorage())).toBe(false)
+    expect(hasSavedDocument(memoryStorage({ 'bottleneck.seenVersion': '0.2' }))).toBe(false)
+    const storage = memoryStorage()
+    saveWorkspace(storage, { current: API_DB, kept: null })
+    expect(hasSavedDocument(storage)).toBe(true)
+  })
+
+  it('읽지 못할 값이어도 있는 것이다(쓰던 사람이다)', () => {
+    expect(hasSavedDocument(memoryStorage({ [CURRENT_KEY]: '깨진 값' }))).toBe(true)
+  })
+
+  it('AC-21 저장소가 없거나 읽기가 던지면 없는 것으로 친다', () => {
+    expect(hasSavedDocument(null)).toBe(false)
+    expect(hasSavedDocument(THROWING)).toBe(false)
   })
 })

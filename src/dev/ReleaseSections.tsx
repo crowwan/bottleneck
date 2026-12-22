@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import { ReleaseNoteView, type ReleaseNoteContent } from '../release/ReleaseNoteView'
+import type { ReleaseNote } from '../release/notes'
+import { ReleaseNoteView } from '../release/ReleaseNoteView'
 import { TitledDialog } from '../release/TitledDialog'
 import { VersionButton } from '../release/VersionButton'
 import { Section } from './Section'
 
 // 새로운 기능 보기(SPEC-007)의 부품 견본: 버전 단추, 글 묶음, 제목 있는 창. 글은 스펙의 초안을 옮긴 견본이다(앱의 글은 src/release/notes)
-const NEW_NOTE: ReleaseNoteContent = {
+const NEW_NOTE: ReleaseNote = {
   version: '0.2',
   name: '자동 확장 보기',
   date: '2027-01-10',
@@ -17,7 +18,7 @@ const NEW_NOTE: ReleaseNoteContent = {
   ],
   also: 'v0.2 에서 내보낸 파일은 v0.1 에서 열리지 않습니다. v0.1 에서 만든 것은 그대로 열립니다.',
 }
-const OLD_NOTE: ReleaseNoteContent = {
+const OLD_NOTE: ReleaseNote = {
   version: '0.1',
   name: '첫 버전',
   date: '2026-12-22',
