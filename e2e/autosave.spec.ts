@@ -25,10 +25,11 @@ function intersects(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
+type SavedFile = { version: number; name: string; cluster: { nodes: Record<string, unknown> }; elements: SavedElement[] }
 type SavedElement = { name: string; x: number; y: number; settings: Record<string, unknown> }
 
 // 저장소에 쓰인 지금 문서의 저장 형식(없으면 null)
-async function savedFile(page: Page): Promise<{ name: string; elements: SavedElement[] } | null> {
+async function savedFile(page: Page): Promise<SavedFile | null> {
   return page.evaluate((key) => {
     const text = localStorage.getItem(key)
     if (text === null) return null
@@ -295,7 +296,7 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
       await fieldOf(page, name).fill(value)
       await fieldOf(page, name).press('Enter')
     }
-    const savedNodes = async () => (await savedFile(page))?.elements.find((element) => element.name === 'API 서버')?.settings.nodes
+    const savedNodes = async () => (await savedFile(page))?.cluster.nodes
     await expect.poll(savedNodes).toMatchObject(changed)
 
     await page.reload()
@@ -303,9 +304,9 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
     await expectFields()
 
     const exported = await exportFile(page)
-    const file: { version: number; elements: SavedElement[] } = JSON.parse(exported.text)
-    expect(file.version).toBe(4)
-    expect(file.elements.find((element) => element.name === 'API 서버')?.settings.nodes).toMatchObject(changed)
+    const file: SavedFile = JSON.parse(exported.text)
+    expect(file.version).toBe(5)
+    expect(file.cluster.nodes).toMatchObject(changed)
 
     await openFromMenu(page, '빈 캔버스')
     await expect(blocksOf(page)).toHaveCount(0)

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture, type Connection } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement } from '../sim/products'
+import { createElement, DEFAULT_CLUSTER } from '../sim/products'
 import { connectionLinesOf, ENQUEUE_NOTE, DEQUEUE_NOTE, type ConnectionLine } from './connectionLines'
 import { screenText } from './units'
 
@@ -24,6 +24,7 @@ function shown(lines: readonly ConnectionLine[]): string[] {
 // 기준 예시의 ALB 에서 API 서버 셋으로 나가는 호출(c2, c8, c9)
 const ALB_TO_THREE: Architecture = {
   duration: 300,
+  cluster: DEFAULT_CLUSTER,
   elements: [
     ...BASELINE_ARCHITECTURE.elements,
     createElement('eks', { id: 'api2', name: 'API 서버 2', x: 400, y: 360 }),

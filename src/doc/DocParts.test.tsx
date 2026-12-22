@@ -2,11 +2,12 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { FieldText } from '../controls/useDraft'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { DEFAULT_CLUSTER } from '../sim/products'
 import { ArchitectureThumb } from './ArchitectureThumb'
 import { DocMenu, ExampleRow, FileRow, KeptRow, MenuGroup } from './DocMenu'
 import { DocNameButton } from './DocNameButton'
 
-const EMPTY = { duration: 300, elements: [], connections: [] }
+const EMPTY = { duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] }
 
 function nameField(text: string): FieldText {
   return { text, onTextChange: () => undefined, onCommit: () => undefined }

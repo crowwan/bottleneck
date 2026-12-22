@@ -6,13 +6,14 @@
 //                       ▼
 //                    큐(SQS) ┄▶ 작업 처리(Lambda) ─▶ 외부 AI API
 import { createConnection, DEFAULT_DURATION, type Architecture } from './architecture'
-import { createElement, PRODUCTS } from './products'
+import { createElement, DEFAULT_CLUSTER, PRODUCTS } from './products'
 
 const COLUMN = 200 // 가로 간격
 const ROW = 180 // 세로 간격
 
 export const BASELINE_ARCHITECTURE: Architecture = {
   duration: DEFAULT_DURATION,
+  cluster: DEFAULT_CLUSTER,
   elements: [
     createElement('user', { id: 'user', name: '사용자', x: 0, y: 0 }),
     createElement('alb', { id: 'alb', name: 'ALB', x: COLUMN, y: 0 }),

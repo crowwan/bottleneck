@@ -2,6 +2,7 @@
 // 위 줄의 요약: 계산 결과 → 응답 시간·오류율·먼저 무너진 곳의 글자 (SPEC-002 "위 줄")
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
+import { DEFAULT_CLUSTER } from '../sim/products'
 import { createState, readResult } from '../sim/step'
 import { compute, connect, db, ONE_SECOND, run, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
@@ -20,6 +21,7 @@ function resultOf(entries: ReadonlyArray<readonly [string, number, number, numbe
 function twoSources(first: number, second: number): Architecture {
   return {
     duration: 300,
+    cluster: DEFAULT_CLUSTER,
     elements: [source('가', first), source('나', second), compute('서버')],
     connections: [connect('가', '서버'), connect('나', '서버')],
   }
@@ -76,6 +78,7 @@ describe('SPEC-002 흐름 보기 — 위 줄의 요약', () => {
     // 나 는 어디에도 이어지지 않아 응답 시간 0 이다. 들어가면 (100 × 0.1 + 300 × 0) ÷ 400 = 25ms 가 된다
     const architecture: Architecture = {
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: [source('가', 100), source('나', 300), compute('서버')],
       connections: [connect('가', '서버')],
     }
@@ -85,7 +88,7 @@ describe('SPEC-002 흐름 보기 — 위 줄의 요약', () => {
   })
 
   it('SPEC-003 이어진 발생원이 하나도 없으면 응답 시간과 오류율은 "—" 다', () => {
-    const architecture: Architecture = { duration: 300, elements: [source('가', 100), compute('서버')], connections: [] }
+    const architecture: Architecture = { duration: 300, cluster: DEFAULT_CLUSTER, elements: [source('가', 100), compute('서버')], connections: [] }
     const result = resultOf([['가', 100, 0, 0]])
 
     expect(summaryOf(architecture, result)).toEqual({ responseTime: '—', errorRate: '—', firstDown: null })
@@ -102,6 +105,7 @@ describe('SPEC-002 흐름 보기 — 위 줄의 요약', () => {
     const result = resultOf([['가', 100, 0.1, 0]], '저장소')
     const architecture: Architecture = {
       duration: 300,
+      cluster: DEFAULT_CLUSTER,
       elements: [source('가', 100), { ...db('저장소'), name: '주문 DB' }],
       connections: [],
     }

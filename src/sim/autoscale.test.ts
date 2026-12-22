@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } from './architecture'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
-import { PRODUCTS } from './products'
+import { DEFAULT_CLUSTER, PRODUCTS } from './products'
 import { createState, readResult, step, type SimState } from './step'
-import { compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source } from './testing'
+import { clusterOf, compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source, ROOMY_CLUSTER } from './testing'
 
 // 확인 주기 1초(20걸음), 뜨는 시간 2초(40걸음). 앞 스펙의 테스트는 늘어나는 차례를 하나씩 보려고
 // 하나씩 늘리고 줄이기 전 기다림이 없는 것으로 둔다. 새 기본값(두 배까지·300초)은 아래 SPEC-008 묶음이 본다
@@ -21,9 +21,10 @@ const AUTOSCALE: AutoscaleSettings = {
 }
 
 // 발생원 → 컴퓨트(파드 하나당 처리 한도 초당 100). 대기열이 버리지 않게 타임아웃은 60초
-function scaled(requestsPerSecond: number, settings: Partial<ComputeSettings> = {}, autoscale: Partial<AutoscaleSettings> = {}) {
+function scaled(requestsPerSecond: number, settings: Partial<ComputeSettings> = {}, autoscale: Partial<AutoscaleSettings> = {}, cluster = ROOMY_CLUSTER) {
   const architecture: Architecture = {
     duration: 300,
+    cluster,
     elements: [source('s', requestsPerSecond), compute('c', { ...HUNDRED, ...settings, autoscale: { ...AUTOSCALE, ...autoscale } })],
     connections: [connect('s', 'c', { timeout: 60 })],
   }
@@ -165,6 +166,7 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
   it('자동 확장이 없는 제품(Lambda)은 개수가 설정값 그대로다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('w', { count: 30, concurrency: 1, workTime: 0.2 }, 'lambda')],
       connections: [connect('s', 'w', { timeout: 60 })],
     }
@@ -174,7 +176,7 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', () => {
   // 부르기까지 1초는 확인 주기 15초와 늘 겹쳐, 자리 없는 파드가 생긴 걸음에 부른다. 빈 노드는 이 스펙의 30초로 둔다
-  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
   // 제품 기본값과 같은 시간: 확인 15초, 파드가 뜨는 시간 30초
   const DEFAULTS = { max: 30, interval: 15, startupTime: 30 }
   const BUSY = 100_000
@@ -185,7 +187,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
     autoscale: Partial<AutoscaleSettings> = {},
     nodes: Partial<NodeSettings> = {},
   ): Architecture {
-    return scaled(requestsPerSecond, { ...settings, nodes: { ...NODES, ...nodes } }, { ...DEFAULTS, ...autoscale })
+    return scaled(requestsPerSecond, settings, { ...DEFAULTS, ...autoscale }, { nodes: { ...NODES, ...nodes } })
   }
 
   const seconds = (value: number) => value * ONE_SECOND
@@ -193,9 +195,9 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
 
   // [도는 중, 뜨는 중, 자리 없음, 노드(뜨는 중이면 ~)]
   function view(state: SimState) {
-    const { count, starting, cluster } = elementOf(readResult(state), 'c')
-    if (cluster === null) throw new Error('클러스터가 없다')
-    return [count, starting, cluster.unplaced, cluster.nodes.map(({ number, up, pods }) => `${number}${up ? '' : '~'}:${pods.length}`).join(' ')]
+    const result = readResult(state)
+    const { count, starting, unplaced } = elementOf(result, 'c')
+    return [count, starting, unplaced, clusterOf(result).nodes.map(({ number, up, pods }) => `${number}${up ? '' : '~'}:${pods.length}`).join(' ')]
   }
 
   it('AC-2 처음에는 파드가 모두 도는 중이고 노드는 다 들어갈 만큼이다. 자동 확장을 꺼도 같고, 저절로 바뀌지 않는다', () => {
@@ -207,7 +209,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
 
   it('AC-3 처음에 자리가 없는 파드는 처리 한도에 들지 않는다', () => {
     const result = elementOf(readResult(at(clustered(BUSY, { count: 11 }, { enabled: false }, { max: 2 }), 1)), 'c')
-    expect(result).toMatchObject({ count: 8, cluster: { unplaced: 3 } })
+    expect(result).toMatchObject({ count: 8, unplaced: 3 })
     expect(result.capacity).toBeCloseTo(800, 10)
   })
 
@@ -277,7 +279,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
     expect(view(at(clustered(BUSY, { count: 4, workTime: 0 }), 60))).toEqual([4, 0, 0, '1:4'])
   })
 
-  it('EKS 컴퓨트가 둘이면 저마다 제 노드를 갖는다', () => {
+  it('SPEC-010 EKS 컴퓨트가 둘이면 같은 노드를 나눠 쓴다: 앞 스펙까지는 저마다 제 노드를 가졌다', () => {
     const first = clustered(BUSY, { count: 4 })
     const architecture: Architecture = {
       ...first,
@@ -285,8 +287,10 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
       connections: [...first.connections, connect('s2', 'd')],
     }
     const result = readResult(at(architecture, 15))
-    expect(elementOf(result, 'c').cluster?.nodes).toHaveLength(2)
-    expect(elementOf(result, 'd').cluster?.nodes).toEqual([{ number: 1, up: true, upAt: 0, pods: ['running', 'running'] }])
+    // 파드 여섯이 노드 둘에서 시작한다. 15초에 c 가 만든 하나는 새 노드가 아니라 d 옆의 빈자리에 놓인다
+    expect(elementOf(result, 'c')).toMatchObject({ count: 4, starting: 1, unplaced: 0 })
+    expect(elementOf(result, 'd')).toMatchObject({ count: 2, starting: 0, unplaced: 0 })
+    expect(clusterOf(result).nodes.map(({ pods }) => pods.map(({ deployment }) => deployment).join(''))).toEqual(['cccc', 'ddc'])
   })
 
   it('큐 뒤의 EKS 도 같은 규칙으로 파드와 노드가 는다', () => {
@@ -301,21 +305,21 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
     expect(view(at(architecture, 75))).toEqual([4, 2, 0, '1:4 2:2'])
   })
 
-  it('AC-12 EKS 가 아닌 요소(Lambda 포함)는 클러스터가 없다', () => {
+  it('AC-12 EKS 가 아닌 요소(Lambda 포함)는 자리 없는 수가 없다(null)', () => {
     const base = clustered(BUSY)
     const result = readResult(createState({ ...base, elements: [...base.elements, compute('w', {}, 'lambda'), queue('q'), db('d')] }))
-    expect(['s', 'w', 'q', 'd'].map((id) => elementOf(result, id).cluster)).toEqual([null, null, null, null])
+    expect(['s', 'w', 'q', 'd'].map((id) => elementOf(result, id).unplaced)).toEqual([null, null, null, null])
     expect(elementOf(result, 'w')).toMatchObject({ count: 1000, starting: 0 })
   })
 
   it('모습이 바뀌지 않은 걸음에는 앞 걸음과 같은 객체를 준다', () => {
     const changesOver = (architecture: Architecture, time: number) => {
       let state = createState(architecture)
-      let last = elementOf(readResult(state), 'c').cluster
+      let last = readResult(state).cluster
       const changes: number[] = []
       for (let i = 1; i <= seconds(time); i += 1) {
         state = step(architecture, state)
-        const { cluster } = elementOf(readResult(state), 'c')
+        const { cluster } = readResult(state)
         if (cluster !== last) changes.push(i / ONE_SECOND)
         last = cluster
       }
@@ -329,18 +333,18 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
 
 describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
   // 확인 1초마다, 파드가 바로 뜨고 자리는 넉넉하다(노드당 32, 노드 최대 100): 파드 수의 규칙만 본다
-  const ROOMY: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 32, min: 1, max: 100, startupTime: 0 }
+  const ROOMY: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 32, min: 1, max: 100, startupTime: 0 }
   const POD_RULES: Partial<AutoscaleSettings> = { max: 100, step: 'double', scaleDownWait: 0, startupTime: 0 }
 
   // 파드 하나가 초당 100. count 개로 시작한다
   function pods(requestsPerSecond: number, count: number, autoscale: Partial<AutoscaleSettings> = {}, nodes: Partial<NodeSettings> = {}): Architecture {
-    return scaled(requestsPerSecond, { count, nodes: { ...ROOMY, ...nodes } }, { ...POD_RULES, ...autoscale })
+    return scaled(requestsPerSecond, { count }, { ...POD_RULES, ...autoscale }, { nodes: { ...ROOMY, ...nodes } })
   }
 
   // 만들어 둔 파드 수(도는 중 + 뜨는 중 + 자리 없음)
   function totalOf(state: SimState, id = 'c'): number {
-    const { count, starting, cluster } = elementOf(readResult(state), id)
-    return (count ?? 0) + (starting ?? 0) + (cluster?.unplaced ?? 0)
+    const { count, starting, unplaced } = elementOf(readResult(state), id)
+    return (count ?? 0) + (starting ?? 0) + (unplaced ?? 0)
   }
 
   const after = (architecture: Architecture, checks: number, from?: SimState) => run(architecture, checks * ONE_SECOND, from)
@@ -408,7 +412,7 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
       // 노드가 하나뿐이라 나머지는 자리 없음
       const unplaced = pods(600, 3, { startupTime: 60 }, { podsPerNode: 4, max: 1 })
       expect(totalsAt(unplaced, 5)).toEqual([7, 9, 9, 9, 9])
-      expect(elementOf(readResult(after(unplaced, 5)), 'c')).toMatchObject({ count: 3, starting: 1, cluster: { unplaced: 5 } })
+      expect(elementOf(readResult(after(unplaced, 5)), 'c')).toMatchObject({ count: 3, starting: 1, unplaced: 5 })
     })
   })
 
@@ -453,9 +457,10 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
       autoscale: Partial<AutoscaleSettings> = {},
       pod: Pick<ComputeSettings, 'concurrency' | 'workTime'> = { concurrency: 1, workTime: 0.1 },
     ): Architecture {
-      const settings = { ...pod, count, nodes: ROOMY, autoscale: { ...AUTOSCALE, ...POD_RULES, ...KEDA, ...autoscale } }
+      const settings = { ...pod, count, autoscale: { ...AUTOSCALE, ...POD_RULES, ...KEDA, ...autoscale } }
       return {
         duration: 300,
+        cluster: { nodes: ROOMY },
         elements: [source('s', requestsPerSecond), compute('in', { count: 1000, concurrency: 1, workTime: 0.01 }, 'lambda'), queue('q'), compute('c', settings)],
         connections: [connect('s', 'in'), connect('in', 'q'), connect('q', 'c')],
       }
@@ -542,8 +547,9 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
         queue: 0,
         failureRate: 0,
         status: 'ok',
-        cluster: { unplaced: 0, nodes: [{ number: 1, up: true, pods: [] }] },
+        unplaced: 0,
       })
+      expect(result.cluster).toMatchObject({ pending: [], nodes: [{ number: 1, up: true, pods: [] }] })
       expect(elementOf(result, 'c').responseTime).toBeCloseTo(0.1, 10)
       // 파드 최소가 1 이면 하나가 남는다
       expect(totalsAt(worker(0, 4, { min: 1, scaleDownWait: 5 }), 6)).toEqual([4, 4, 4, 4, 1, 1])
@@ -601,28 +607,23 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
 })
 
 describe('SPEC-008 확장 방식 설정 — 노드 확장의 계산', () => {
-  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
   // 파드는 제품 기본값과 같은 시간(확인 15초, 뜨는 시간 30초)으로 두 배까지 는다
   const PODS: Partial<AutoscaleSettings> = { max: 30, interval: 15, step: 'double', scaleDownWait: 0, startupTime: 30 }
 
   function clustered(requestsPerSecond: number, count: number, nodes: Partial<NodeSettings>, autoscale: Partial<AutoscaleSettings> = {}): Architecture {
-    return scaled(requestsPerSecond, { count, nodes: { ...NODES, ...nodes } }, { ...PODS, ...autoscale })
+    return scaled(requestsPerSecond, { count }, { ...PODS, ...autoscale }, { nodes: { ...NODES, ...nodes } })
   }
 
   const at = (architecture: Architecture, seconds: number, from?: SimState) => run(architecture, seconds * ONE_SECOND, from)
   const justBefore = (architecture: Architecture, seconds: number) => run(architecture, seconds * ONE_SECOND - 1)
 
-  function clusterOf(state: SimState) {
-    const { cluster } = elementOf(readResult(state), 'c')
-    if (cluster === null) throw new Error('클러스터가 없다')
-    return cluster
-  }
-
   // [자리 없음, 뜬 노드, 뜨는 중인 노드]
   function nodesOf(state: SimState): number[] {
-    const { unplaced, nodes } = clusterOf(state)
+    const result = readResult(state)
+    const { nodes } = clusterOf(result)
     const up = nodes.filter((node) => node.up).length
-    return [unplaced, up, nodes.length - up]
+    return [elementOf(result, 'c').unplaced ?? 0, up, nodes.length - up]
   }
 
   describe('부르기까지', () => {
@@ -660,7 +661,7 @@ describe('SPEC-008 확장 방식 설정 — 노드 확장의 계산', () => {
 
     it('노드를 부르기를 기다리는 동안에도 늘어날 것이 남아 있다("늘리는 중")', () => {
       // 파드 최대(8)에 이미 닿아 남은 것은 노드뿐이다
-      const waiting = (max: number) => clusterOf(at(clustered(100_000, 4, { callInterval: 40, max }, { max: 8 }), 16))
+      const waiting = (max: number) => elementOf(readResult(at(clustered(100_000, 4, { callInterval: 40, max }, { max: 8 }), 16)), 'c')
       expect(waiting(10)).toMatchObject({ unplaced: 4, canGrow: true })
       expect(waiting(1)).toMatchObject({ unplaced: 4, canGrow: false })
     })
@@ -680,7 +681,7 @@ describe('SPEC-008 확장 방식 설정 — 노드 확장의 계산', () => {
     it('AC-11 0 이면 빈 다음 걸음에 사라진다', () => {
       const architecture = quiet({ emptyWait: 0 })
       const emptied = at(architecture, 15)
-      expect(clusterOf(emptied).nodes.map(({ pods }) => pods.length)).toEqual([2, 0, 0])
+      expect(clusterOf(readResult(emptied)).nodes.map(({ pods }) => pods.length)).toEqual([2, 0, 0])
       expect(nodesOf(step(architecture, emptied))).toEqual([0, 1, 0])
     })
 

@@ -4,6 +4,7 @@
 import type { ElementBlockProps } from '../element/ElementBlock'
 import { KIND_LABELS, type ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
+import type { ClusterResult } from '../sim/cluster'
 import { PRODUCTS } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatDuration, formatErrorRate, formatPercent, formatWait } from './format'
@@ -61,7 +62,7 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
         ['쌓임', `${formatWhole(values.queue)}건`],
         ['응답 시간', formatDuration(values.responseTime)],
         ...when(values.timedOut, ['타임아웃', perSecond(values.timedOut)]),
-        ...podRows(values),
+        ...podRows(values, result.cluster),
       ]
     case 'queue': {
       const queue = result.queues.get(element.id) ?? EMPTY_QUEUE
@@ -132,13 +133,13 @@ function usageOf(values: ElementResult): string {
   return values.utilization === null ? NONE : formatUsage(values.utilization)
 }
 
-// EKS 컴퓨트의 파드와 노드(SPEC-006 "올리면 뜨는 정보"). 앞의 수는 도는 중인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
-// 클러스터가 없는 컴퓨트(Lambda, 계산 전)는 줄이 없다
-function podRows({ count, starting, cluster }: ElementResult): TipRow[] {
-  if (cluster === null) return []
+// Deployment 의 파드와 클러스터의 노드(SPEC-006 "올리면 뜨는 정보", SPEC-010). 앞의 수는 도는 중인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
+// 클러스터에 없는 컴퓨트(Lambda, 계산 전)는 줄이 없다
+function podRows({ count, starting, unplaced }: ElementResult, cluster: ClusterResult | null): TipRow[] {
+  if (unplaced === null || cluster === null) return []
   const upNodes = cluster.nodes.filter(({ up }) => up).length
   return [
-    ['파드', countsOf(count ?? 0, ['뜨는 중', starting ?? 0], ['자리 없음', cluster.unplaced])],
+    ['파드', countsOf(count ?? 0, ['뜨는 중', starting ?? 0], ['자리 없음', unplaced])],
     ['노드', countsOf(upNodes, ['뜨는 중', cluster.nodes.length - upNodes])],
   ]
 }
@@ -173,7 +174,8 @@ const IDLE: ElementResult = {
   failureRate: 0,
   count: null,
   starting: null,
-  cluster: null,
+  unplaced: null,
+  canGrow: false,
   status: 'ok',
   downAt: null,
   downRole: null,

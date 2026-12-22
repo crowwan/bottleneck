@@ -23,7 +23,7 @@ export function SelectedPanel({ architecture, selection, actions, folds, onDupli
   const elementId = onlyElementId(selection)
   const element = architecture.elements.find((candidate) => candidate.id === elementId)
   // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
-  if (element) return <ElementPanel key={element.id} element={element} actions={actions} folds={folds} onDelete={onDelete} />
+  if (element) return <ElementPanel key={element.id} element={element} nodes={architecture.cluster.nodes} actions={actions} folds={folds} onDelete={onDelete} />
 
   const ids = selectedElementIds(selection)
   const kinds = architecture.elements.filter(({ id }) => ids.includes(id)).map(({ kind }) => kind)

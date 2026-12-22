@@ -4,8 +4,7 @@ import type { Architecture } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import type { ProductId } from './products'
 import { createState, readResult, step, STEP_SECONDS, type SimResult } from './step'
-import {
-  cache,
+import { cache,
   compute,
   connect,
   db,
@@ -18,8 +17,7 @@ import {
   ONE_SECOND,
   queue,
   run,
-  source,
-} from './testing'
+  source, ROOMY_CLUSTER } from './testing'
 
 // 결과의 모든 수(요소·연결·큐·발생원). null 은 빼고 본다
 function numbersIn(result: SimResult): number[] {
@@ -34,7 +32,7 @@ function numbersIn(result: SimResult): number[] {
 
 describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('걸음은 0.05초이고, 결과의 시각은 걸은 수 × 0.05초다', () => {
-    const architecture: Architecture = { duration: 300, elements: [source('s', 10)], connections: [] }
+    const architecture: Architecture = { duration: 300, cluster: ROOMY_CLUSTER, elements: [source('s', 10)], connections: [] }
     expect(STEP_SECONDS).toBe(0.05)
     expect(readResult(createState(architecture)).time).toBe(0)
     expect(readResult(run(architecture, 30)).time).toBeCloseTo(1.5, 10)
@@ -43,6 +41,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-8 들어오는 양이 처리 한도보다 적으면 대기열이 0 이고 나가는 양이 들어오는 양과 같다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 80), compute('c', HUNDRED)],
       connections: [connect('s', 'c')],
     }
@@ -61,6 +60,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-9 들어오는 양이 처리 한도를 넘으면 대기열이 초당 (들어오는 양 − 처리 한도)만큼 늘고, 응답 시간이 대기열 ÷ 처리 한도만큼 늘어난다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -79,6 +79,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('사용률은 들어오는 양 ÷ 처리 한도이고, 대기열이 쌓여 있으면 100% 아래로 보이지 않는다', () => {
     const overloaded: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -95,6 +96,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-10 대기열은 처리 한도 × 기다림 한계에서 멈추고, 넘치는 양은 타임아웃으로 세어진다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 2 })],
     }
@@ -108,6 +110,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-10 기다림 한계는 그 요소로 들어오는 호출의 타임아웃 가운데 가장 짧은 것이다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('a', 500), source('b', 500), compute('c', HUNDRED)],
       connections: [connect('a', 'c', { timeout: 2 }), connect('b', 'c', { timeout: 1 })],
     }
@@ -119,6 +122,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-11 들어오는 양이 다시 줄면 대기열이 남는 한도만큼 줄어 0 이 된다', () => {
     const overloaded: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -139,6 +143,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-12 로드 밸런서는 대기열 없이 넘치는 양을 거절로 센다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), loadBalancer('lb', 100)],
       connections: [connect('s', 'lb')],
     }
@@ -152,6 +157,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-12 외부 API 는 대기열 없이 넘치는 양을 거절로 센다 (처리 한도 = 분당 한도 ÷ 60)', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', LARGE), externalApi('api', { limitPerMinute: 6000, workTime: 0.1 })],
       connections: [connect('s', 'c'), connect('c', 'api')],
     }
@@ -167,6 +173,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-13 컴퓨트의 처리 한도는 개수 × 동시 처리 수 ÷ 한 건에 걸리는 시간이다', () => {
     const alone: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 10), compute('c', { count: 4, concurrency: 5, workTime: 0.1 })],
       connections: [connect('s', 'c')],
     }
@@ -177,6 +184,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     // 한 건에 걸리는 시간 = 자기 일 0.1초 + 비율 0.5 × DB 의 한 건 0.02초 = 0.11초
     const withCall: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 10), compute('c', { count: 4, concurrency: 5, workTime: 0.1 }), db('d', { workTime: 0.02 })],
       connections: [connect('s', 'c'), connect('c', 'd', { share: 0.5 })],
     }
@@ -188,6 +196,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('DB 의 처리 한도는 동시 처리 수 ÷ 한 건에 걸리는 시간이고, 캐시는 한도 그대로다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 10), compute('c', LARGE), cache('k', { limit: 300 }), db('d', { concurrency: 8, workTime: 0.02 })],
       connections: [connect('s', 'c'), connect('c', 'k'), connect('k', 'd')],
     }
@@ -199,6 +208,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-14 캐시에서 나가는 호출에는 놓친 것만 흐른다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('c', LARGE), cache('k', { hitRate: 0.7 }), db('d', {}, 'rdsLarge')],
       connections: [connect('s', 'c'), connect('c', 'k'), connect('k', 'd', { share: 0.5 })],
     }
@@ -213,6 +223,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     // 스펙 기준 예시의 API 서버: 0.06 + 0.002 + 0.3 × 0.02 = 0.068초
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 10), compute('api', { count: 16 }), cache('k'), db('d')],
       connections: [connect('s', 'api'), connect('api', 'k'), connect('k', 'd')],
     }
@@ -224,6 +235,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-15 로드 밸런서의 나가는 호출이 둘이면 비율대로 나뉘고, 둘의 합은 처리한 양과 같다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), loadBalancer('lb', 800), compute('a', LARGE), compute('b', LARGE)],
       // 비율 1 : 3 은 합이 1 이 되게 0.25 : 0.75 로 맞춘다
       connections: [connect('s', 'lb'), connect('lb', 'a', { share: 1 }), connect('lb', 'b', { share: 3 })],
@@ -240,6 +252,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('로드 밸런서가 아닌 종류는 나가는 호출마다 따로 비율을 곱한다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('c', LARGE), cache('k'), queue('q')],
       connections: [connect('s', 'c'), connect('c', 'k', { share: 1 }), connect('c', 'q', { share: 0.02 })],
     }
@@ -251,6 +264,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('AC-16 처리 한도가 0 인 요소는 들어오는 양을 모두 타임아웃·거절로 세고 결과에 NaN·무한대가 없다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [
         source('s1', 100),
         compute('c0', { count: 0 }),
@@ -298,6 +312,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('한 건에 걸리는 시간이 0 인 컴퓨트는 처리 한도가 없고(null) 결과에 무한대가 없다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 100), compute('c', { workTime: 0 })],
       connections: [connect('s', 'c')],
     }
@@ -313,6 +328,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('발생원이 여럿이면 더하고, 아무 데도 이어지지 않은 요소는 들어오는 양 0 이다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('a', 30), source('b', 70), compute('c', LARGE), compute('lonely', LARGE), db('d')],
       connections: [connect('a', 'c'), connect('b', 'c')],
     }
@@ -326,6 +342,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('발생원이 없거나 초당 요청 수가 0 이면 모든 흐름이 0 이다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 0), loadBalancer('lb', 100), compute('c', HUNDRED), db('d')],
       connections: [connect('s', 'lb'), connect('lb', 'c'), connect('c', 'd')],
     }
@@ -340,6 +357,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('연결마다 방식과 흐르는 양을 낸다: 넣기에는 나가는 양 × 비율이, 꺼내기에는 꺼낸 양이 흐른다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 1000), compute('api', LARGE), queue('q'), compute('worker', LARGE)],
       connections: [connect('s', 'api'), connect('api', 'q', { share: 0.02 }), connect('q', 'worker')],
     }
@@ -356,6 +374,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('처음 상태는 흐름이 없고 대기열이 0 이며, 컴퓨트의 지금 개수는 설정값의 개수다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 100), compute('c', { count: 3 }), db('d')],
       connections: [connect('s', 'c'), connect('c', 'd')],
     }
@@ -382,6 +401,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
   it('한 걸음은 받은 상태를 바꾸지 않고 새 상태를 돌려준다', () => {
     const architecture: Architecture = {
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [source('s', 150), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 })],
     }
@@ -397,6 +417,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     const shared = { count: 4, concurrency: 8, workTime: 0.05, autoscale: null }
     const withProducts = (computeProduct: ProductId, dbProduct: ProductId): Architecture => ({
       duration: 300,
+      cluster: ROOMY_CLUSTER,
       elements: [
         source('s', 900),
         compute('c', shared, computeProduct),
@@ -409,11 +430,12 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     // 노드는 EKS 에만 있어(SPEC-006) 파드·노드의 모습만 빼고 견준다. 파드 4 가 노드 하나에 다 놓여 개수는 같다
     const withoutCluster = (result: SimResult) => ({
       ...result,
-      elements: new Map([...result.elements].map(([id, element]) => [id, { ...element, cluster: null }])),
+      cluster: null,
+      elements: new Map([...result.elements].map(([id, element]) => [id, { ...element, unplaced: null }])),
     })
     expect(withoutCluster(lambdaAndLarge)).toEqual(withoutCluster(eksAndSmall))
-    expect(elementOf(lambdaAndLarge, 'c').cluster).toBeNull()
-    expect(elementOf(eksAndSmall, 'c').cluster).not.toBeNull()
+    expect(lambdaAndLarge.cluster).toBeNull()
+    expect(eksAndSmall.cluster).not.toBeNull()
     // 넘친 상태에서도 같은지 본다
     expect(elementOf(eksAndSmall, 'c').queue).toBeGreaterThan(0)
   })

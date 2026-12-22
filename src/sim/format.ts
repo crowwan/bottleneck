@@ -18,21 +18,22 @@ import {
   type SimElement,
 } from './architecture'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
-import { defaultNodesOf, isProductId, PRODUCTS, type ProductId } from './products'
+import { DEFAULT_CLUSTER, isProductId, PRODUCTS } from './products'
 import { rangeOf, unknownShape, type Problem } from './validate'
 
 // 판 2(SPEC-005): 맨 위 duration(시험 길이), 발생원 설정값의 shape(모양)
 // 판 3(SPEC-006): 컴퓨트 설정값의 nodes(노드 설정, Lambda 는 null)
 // 판 4(SPEC-008): 자동 확장과 노드의 방식(method)과 방식마다의 값
-// 앞 판은 읽을 때 1 → 2 → 3 → 4 를 차례로 옮긴다(MIGRATIONS)
-export const FORMAT_VERSION = 4
+// 판 5(SPEC-010): 맨 위 cluster(클러스터 하나의 노드 설정). 컴퓨트의 nodes 는 없어짐
+// 앞 판은 읽을 때 1 → 2 → 3 → 4 → 5 를 차례로 옮긴다(MIGRATIONS)
+export const FORMAT_VERSION = 5
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1·2·3)도 아니다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~4)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -43,7 +44,7 @@ export type ParseResult =
   // 모양은 저장 형식이지만 값에 문제가 있다: 넷 밖의 모양(shape). 타입에 담을 수 없는 값이라 검사 대신 여기서 같은 문제로 알린다
   | { readonly ok: false; readonly code: 'invalid'; readonly problems: readonly Problem[]; readonly errors: readonly string[] }
 
-// 같은 아키텍처는 늘 같은 글자가 된다: 맨 위는 판 번호·이름·시험 길이·요소·연결 순서, 요소·연결 안의 필드는 이름 순서(SPEC-004 #92).
+// 같은 아키텍처는 늘 같은 글자가 된다: 맨 위는 판 번호·이름·시험 길이·클러스터·요소·연결 순서, 그 안의 필드는 이름 순서(SPEC-004 #92).
 // 값을 만든 길(예시·명령·읽기)마다 필드 순서가 달라도 글자가 같아, 글자로 같은 문서인지 견줄 수 있다(isOpenUntouched).
 // 읽기는 순서를 보지 않으므로 예전 순서로 쓴 저장 값·파일도 그대로 읽힌다
 export function serializeArchitecture(architecture: Architecture, name: string): string {
@@ -51,6 +52,7 @@ export function serializeArchitecture(architecture: Architecture, name: string):
     version: FORMAT_VERSION,
     name,
     duration: architecture.duration,
+    cluster: sortedFields(architecture.cluster),
     elements: architecture.elements.map(sortedFields),
     connections: architecture.connections.map(sortedFields),
   }
@@ -87,6 +89,7 @@ export function parseArchitecture(text: string): ParseResult {
   const name = readName(saved.name, errors)
   const { duration } = saved
   if (!isFiniteNumber(duration)) errors.push('duration: 수가 아니다')
+  const nodes = readNodes(fieldsOf(saved.cluster, 'cluster', errors).object('nodes'))
   const elements = listOf(saved.elements, 'elements', errors).flatMap(
     (item, index) => readElement(fieldsOf(item, `elements[${index}]`, errors), errors, problems) ?? [],
   )
@@ -95,11 +98,16 @@ export function parseArchitecture(text: string): ParseResult {
   )
   if (errors.length > 0 || !isFiniteNumber(duration)) return failure('wrongShape', errors)
   if (problems.length > 0) return { ok: false, code: 'invalid', problems, errors }
-  return { ok: true, name, architecture: { duration, elements, connections } }
+  return { ok: true, name, architecture: { duration, cluster: { nodes }, elements, connections } }
 }
 
 // 판 n 을 다음 판으로 옮기는 함수가 n - 1 번째에 있다
-const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string, unknown>> = [fromVersion1, fromVersion2, fromVersion3]
+const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string, unknown>> = [
+  fromVersion1,
+  fromVersion2,
+  fromVersion3,
+  fromVersion4,
+]
 
 // 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
 // 모양이 다른 값은 그대로 두어 읽는 쪽이 어디가 다른지 알린다
@@ -122,8 +130,8 @@ function fromVersion2(data: Record<string, unknown>): Record<string, unknown> {
 function withDefaultNodes(element: unknown): unknown {
   if (!isRecord(element) || element.kind !== 'compute' || !isRecord(element.settings)) return element
   if (typeof element.product !== 'string' || !isProductId(element.product)) return element
-  const nodes = defaultNodesOf(element.product)
-  return { ...element, settings: { ...element.settings, nodes: nodes === null ? null : roomFor(podsOf(element.settings), nodes) } }
+  const nodes = element.product === 'eks' ? roomFor(podsOf(element.settings), DEFAULT_CLUSTER.nodes) : null
+  return { ...element, settings: { ...element.settings, nodes } }
 }
 
 // 앞 판의 파드: 개수와 파드 최대 가운데 큰 쪽. 자동 확장이 꺼져 있어도 파드 최대를 본다(켜면 바로 쓰이는 값이다)
@@ -174,6 +182,23 @@ function withKarpenter(nodes: Record<string, unknown>): Record<string, unknown> 
   return { ...nodes, method: 'karpenter', callInterval, emptyWait }
 }
 
+// 판 4(SPEC-008) → 판 5: EKS 컴퓨트마다 있던 노드 설정을 클러스터 하나로 합친다
+// 노드 최대는 더하고(범위의 끝까지) 나머지는 요소 목록에서 첫 EKS 컴퓨트의 값, EKS 컴퓨트가 없으면 기본값이다
+// 모양이 다른 값은 그대로 넘겨 읽는 쪽이 cluster.nodes 의 어디가 다른지 알린다. 컴퓨트에 남은 nodes 는 읽는 쪽이 보지 않는다
+function fromVersion4(data: Record<string, unknown>): Record<string, unknown> {
+  const elements: readonly unknown[] = Array.isArray(data.elements) ? data.elements : []
+  const settings = elements.flatMap((element) => (isRecord(element) && element.product === 'eks' && isRecord(element.settings) ? [element.settings] : []))
+  return { ...data, cluster: { nodes: settings.length === 0 ? DEFAULT_CLUSTER.nodes : mergedNodes(settings.map(({ nodes }) => nodes)) } }
+}
+
+function mergedNodes(all: readonly unknown[]): unknown {
+  const records = all.filter(isRecord)
+  const maxes = records.map(({ max }) => max).filter(isFiniteNumber)
+  if (maxes.length < all.length) return all.find((nodes) => !isRecord(nodes) || !isFiniteNumber(nodes.max))
+  const total = maxes.reduce((sum, max) => sum + max, 0)
+  return { ...records[0], max: Math.min(total, rangeOf('nodes.max').max) }
+}
+
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
   return { ok: false, code, errors }
 }
@@ -206,7 +231,6 @@ function readElement(fields: Fields, errors: string[], problems: Problem[]): Sim
   const id = fields.string('id')
   const settings = fields.object('settings')
   if (kind === 'source' && !isLoadShape(settings.string('shape'))) problems.push(unknownShape(id))
-  if (kind === 'compute') checkNodesPresence(product, settings, errors)
   return {
     id,
     product,
@@ -215,13 +239,6 @@ function readElement(fields: Fields, errors: string[], problems: Problem[]): Sim
     y: fields.number('y'),
     ...readKindSettings(kind, settings),
   }
-}
-
-// 노드 설정이 있고 없음은 제품이 정한다: EKS 는 있어야 하고 Lambda 는 null 이어야 한다. 채우거나 버리지 않는다
-function checkNodesPresence(product: ProductId, settings: Fields, errors: string[]): void {
-  const expected = defaultNodesOf(product) !== null
-  const present = settings.raw('nodes') !== null
-  if (present !== expected) errors.push(`${settings.path}.nodes: ${product} 는 ${expected ? 'null 일 수 없다' : 'null 이어야 한다'}`)
 }
 
 function readConnection(fields: Fields): Connection {
@@ -244,7 +261,6 @@ const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKi
     concurrency: f.number('concurrency'),
     workTime: f.number('workTime'),
     autoscale: f.raw('autoscale') === null ? null : readAutoscale(f.object('autoscale')),
-    nodes: f.raw('nodes') === null ? null : readNodes(f.object('nodes')),
   }),
   queue: (f) => ({ maxWait: f.number('maxWait') }),
   cache: (f) => ({ limit: f.number('limit'), workTime: f.number('workTime'), hitRate: f.number('hitRate') }),

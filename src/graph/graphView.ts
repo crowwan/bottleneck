@@ -4,6 +4,7 @@
 import { formatDuration, formatErrorRate } from '../display/format'
 import { formatAmount, formatWhole } from '../display/tipFormat'
 import { connectedSourcesOf, connectionMode, type Architecture, type SimElement, type SourceSettings } from '../sim/architecture'
+import { isDeployment } from '../sim/products'
 import { SHAPE_CORNERS, sourceRateAt } from '../sim/shape'
 import type { SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
@@ -63,7 +64,7 @@ function onlyDequeues({ elements, connections }: Architecture, { id, kind }: Sim
   return upstreams.length > 0 && upstreams.every((upstream) => connectionMode(upstream.kind, kind) === 'dequeue')
 }
 
-// points·pickedPoints·pickedNodeUps 는 기록이 가진 것 모두(시험 길이만큼). 뒤의 셋은 고른 요소(picked)의 것이고, previousPoints 는 앞 시험의 점이다
+// points·pickedPoints·pickedNodeUps 는 기록이 가진 것 모두(시험 길이만큼). 뒤의 셋은 고른 요소(picked)의 것이고(노드가 뜬 시각은 Deployment 를 골랐을 때의 클러스터의 것), previousPoints 는 앞 시험의 점이다
 export function graphDataOf(
   architecture: Architecture,
   points: readonly HistoryPoint[],
@@ -127,18 +128,19 @@ export function pointerMarkerOf(architecture: Architecture, history: GraphHistor
 
 // 기록을 읽어 그릴 값을 만든다. 기록·올 모양(이어진 발생원의 설정·시험 길이)·고른 요소가 그대로면 앞의 객체를 그대로 준다
 export function createGraphReader(history: GraphHistory): (architecture: Architecture, picked?: SimElement | null) => GraphData {
-  let last: { revision: number; duration: number; sources: readonly SourceSettings[]; pickedId: string | null; data: GraphData } | null = null
+  let last: { revision: number; duration: number; sources: readonly SourceSettings[]; pickedId: string | null; showsNodes: boolean; data: GraphData } | null = null
   return (architecture, picked = null) => {
     const revision = history.getRevision()
     const { duration } = architecture
     const sources = connectedSettingsOf(architecture)
     const pickedId = picked?.id ?? null
-    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && sameItems(last.sources, sources)) return last.data
+    const showsNodes = picked !== null && isDeployment(picked) // 고른 채 제품을 바꾸면 달라진다
+    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && last.showsNodes === showsNodes && sameItems(last.sources, sources)) return last.data
     const pickedPoints = pickedId === null ? [] : history.readElement(pickedId, 0, Infinity)
-    const pickedNodeUps = pickedId === null ? [] : history.readNodeUps(pickedId, 0, Infinity)
+    const pickedNodeUps = showsNodes ? history.readNodeUps(0, Infinity) : []
     const previousPoints = pickedId === null ? [] : history.readPrevious(pickedId)
     const data = graphDataOf(architecture, history.readPoints(0, Infinity), picked, pickedPoints, pickedNodeUps, previousPoints)
-    last = { revision, duration, sources, pickedId, data }
+    last = { revision, duration, sources, pickedId, showsNodes, data }
     return last.data
   }
 }

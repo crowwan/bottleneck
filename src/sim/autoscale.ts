@@ -1,7 +1,7 @@
-// 자동 확장 (SPEC-001 "한 걸음" 6, SPEC-006 "한 걸음에서", SPEC-008 "파드 확장"·"노드 확장"). 노드가 있는 컴퓨트(EKS)의 파드·노드는
-// 계산 중의 상태이고, 아키텍처의 설정값(개수)은 고치지 않는다. 노드가 없는 컴퓨트(Lambda)는 상태가 없고 개수가 설정값 그대로다
+// 자동 확장 (SPEC-001 "한 걸음" 6, SPEC-006 "한 걸음에서", SPEC-008 "파드 확장"·"노드 확장", SPEC-010 "한 걸음에서"). 파드·노드는
+// 계산 중의 상태이고, 아키텍처의 설정값(개수)은 고치지 않는다. 클러스터 하나에 모든 Deployment(EKS)의 파드가 놓인다. Lambda 는 상태가 없고 개수가 설정값 그대로다
 //
-// 파드 수 확인은 세 단계다: 원하는 수 구하기(desiredPods) → 한 번에 늘리기로 자르기 → 줄이기 창으로 자르기(checkPods)
+// 파드 수 확인은 Deployment 마다(요소 목록의 차례) 세 단계다: 원하는 수 구하기(desiredPods) → 한 번에 늘리기로 자르기 → 줄이기 창으로 자르기(checkPods)
 //
 // 스펙에 없는 경계는 단순한 쪽으로 정했다
 // - 시간은 걸은 수로 센다. 확인 주기·부르기까지·뜨는 시간이 걸음 크기의 배수가 아니면 걸음 수를 올림한다(0.12초 → 3걸음)
@@ -12,57 +12,59 @@
 //   노드가 뜨는 시간이 0 이면 노드 늘리기에서 띄운 노드가 그 걸음에 이미 뜬 것이라, 노드를 늘린 뒤 한 번 더 놓는다
 // - 노드는 부르기까지의 간격마다 부른다. 간격은 자리 없는 파드가 생긴 때가 아니라 처음 상태에서부터 확인 주기처럼 이어 센다
 //   간격이 된 걸음에는 그 걸음의 파드 수 확인에서 만든 파드까지 보고 부른다
-// - 개수·노드당 파드 수가 바뀌거나 자동 확장을 켜고 끄면 처음 상태로 다시 맞추고 확인 주기·부르기까지·줄이기 창을 새로 센다
+// - 개수·노드당 파드 수가 바뀌거나 자동 확장을 켜고 끄거나 Deployment 가 들어오면 클러스터 전체를 처음 상태로 다시 맞추고 확인 주기·부르기까지·줄이기 창을 새로 센다
 //   최소·최대(파드·노드)만 바뀌면 지금 것을 그 안으로 맞춘다. 걸음마다 해도 범위 안이면 바뀌는 것이 없어, 바뀌었는지 따로 보지 않는다
 //   방식이나 그 밖의 값이 바뀌면 아무것도 맞추지 않고 다음 확인부터 새 값을 쓴다. 줄이기 창의 기록도 이어진다
-// - 자동 확장을 끈 EKS 는 파드 수를 확인하지 않을 뿐 노드는 켠 것과 같은 길로 간다
-//   설정값이 그대로인 동안에는 부를 노드도 지울 노드도 없어 처음 상태 그대로다
-import type { AutoscaleSettings, ComputeSettings, NodeSettings, SimElement } from './architecture'
+// - 자동 확장을 끈 Deployment 는 파드 수를 확인하지 않을 뿐이다. 노드 확장은 클러스터의 것이라 모두 꺼도 돈다
+//   모두 끄고 설정값이 그대로인 동안에는 부를 노드도 지울 노드도 없어 처음 상태 그대로다
+import type { Architecture, AutoscaleSettings, ComputeElement, ComputeSettings, NodeSettings } from './architecture'
 import {
   createPods,
   fitNodes,
   growNodes,
   initialCluster,
+  keepDeployments,
   placePods,
   podCountOf,
   readCluster,
+  readPods,
   removePods,
   shrinkNodes,
   stepsFor,
   type Clock,
-  type ClusterReading,
+  type ClusterResult,
   type ClusterState,
+  type PodReading,
 } from './cluster'
+import { isDeployment } from './products'
 
+// 클러스터 하나의 계산 중 상태
 export type AutoscaleState = {
-  readonly settings: ClusterSettings // 이 상태를 만든 설정값. 무엇이 바뀌었는지 여기서 안다
+  readonly nodes: NodeSettings // 이 상태를 만든 노드 설정. 노드당 파드 수가 바뀌었는지 여기서 안다
   readonly cluster: ClusterState
-  readonly lastCheck: number // 마지막으로 확인한(또는 처음 상태로 맞춘) 걸음
   readonly lastCall: number // 마지막으로 노드를 부를지 본(또는 처음 상태로 맞춘) 걸음
+  readonly deployments: ReadonlyMap<string, DeploymentState> // 요소 id 마다, 요소 목록의 차례
+  readonly result: ClusterResult // 이 걸음의 결과에 나가는 클러스터의 모습
+}
+
+// Deployment 하나의 파드 수 확인
+export type DeploymentState = {
+  readonly settings: ComputeSettings // 이 상태를 만든 설정값. 무엇이 바뀌었는지 여기서 안다
+  readonly lastCheck: number // 마지막으로 확인한(또는 처음 상태로 맞춘) 걸음
   readonly desires: readonly Desire[] // 줄이기 창: 확인마다 구한 원하는 수, 오래된 것부터. 창 밖의 것은 확인할 때 버린다
-  readonly reading: ClusterReading // 이 걸음의 결과에 나가는 값
+  readonly reading: PodReading // 이 걸음의 요소 결과에 나가는 값
 }
 
 // 확인 한 번에 구한 원하는 파드 수(파드 최소·최대 안)
 export type Desire = { readonly step: number; readonly pods: number }
 
-type ClusterSettings = ComputeSettings & { readonly nodes: NodeSettings }
+type Checks = Omit<DeploymentState, 'reading'>
 
-export type AutoscaleClock = Clock & {
+// 파드 수를 확인할 때 보는 앞 걸음의 값
+export type DeploymentLoad = {
   readonly utilization: number | null // 앞 걸음의 사용률
   readonly backlog: number // 앞 걸음의 쌓인 건수: 꺼내 오는 큐에 쌓인 것 + 대기열(step.ts 의 backlogOf)
   readonly inFlight: number // 앞 걸음의 처리 중인 건수(step.ts 의 inFlightOf)
-}
-
-// 노드가 있는 컴퓨트의 설정값. 아니면 null
-function clusterSettingsOf(element: SimElement): ClusterSettings | null {
-  if (element.kind !== 'compute') return null
-  const { settings } = element
-  return hasNodes(settings) ? settings : null
-}
-
-function hasNodes(settings: ComputeSettings): settings is ClusterSettings {
-  return settings.nodes !== null
 }
 
 // 켜져 있는 자동 확장. 없거나 꺼져 있으면 null
@@ -70,69 +72,95 @@ function enabledAutoscaleOf({ autoscale }: ComputeSettings): AutoscaleSettings |
   return autoscale?.enabled ? autoscale : null
 }
 
-// 처음 상태. 노드가 없는 요소는 undefined
-export function initialAutoscale(element: SimElement, clock: Clock): AutoscaleState | undefined {
-  const settings = clusterSettingsOf(element)
-  return settings ? initialStateOf(settings, clock, undefined) : undefined
+// 처음 상태(SPEC-010 "처음 상태"). Deployment 가 없으면 null
+export function initialAutoscale(architecture: Architecture, clock: Clock, previous: AutoscaleState | null = null): AutoscaleState | null {
+  const { nodes } = architecture.cluster
+  const deployments = architecture.elements.filter(isDeployment)
+  if (deployments.length === 0) return null
+  const demands = deployments.map(({ id, settings }) => ({ deployment: id, count: initialPodsOf(settings) }))
+  // 처음 파드 수를 원하는 수로 적어 두어, 시작하자마자 줄지 않고 줄이기 전 기다림을 다 기다린다(HPA 와 같다)
+  const checks = deployments.map(
+    ({ id, settings }) => [id, { settings, lastCheck: clock.steps, desires: [{ step: clock.steps, pods: initialPodsOf(settings) }] }] as const,
+  )
+  return stateOf({ nodes, cluster: initialCluster(demands, nodes, clock.steps), lastCall: clock.steps }, new Map(checks), clock, previous)
 }
 
-function initialStateOf(settings: ClusterSettings, clock: Clock, previous: AutoscaleState | undefined): AutoscaleState {
+function initialPodsOf(settings: ComputeSettings): number {
   const autoscale = enabledAutoscaleOf(settings)
-  const podCount = autoscale ? clamp(settings.count, autoscale.min, autoscale.max) : settings.count
-  const cluster = initialCluster(podCount, settings.nodes, clock.steps)
-  // 처음 파드 수를 원하는 수로 적어 두어, 시작하자마자 줄지 않고 줄이기 전 기다림을 다 기다린다(HPA 와 같다)
-  const checks = { lastCheck: clock.steps, lastCall: clock.steps, desires: [{ step: clock.steps, pods: podCount }] }
-  return stateOf(settings, cluster, checks, clock, previous)
+  return autoscale ? clamp(settings.count, autoscale.min, autoscale.max) : settings.count
 }
 
 function stateOf(
-  settings: ClusterSettings,
-  cluster: ClusterState,
-  { lastCheck, lastCall, desires }: Pick<AutoscaleState, 'lastCheck' | 'lastCall' | 'desires'>,
+  shared: Pick<AutoscaleState, 'nodes' | 'cluster' | 'lastCall'>,
+  checks: ReadonlyMap<string, Checks>,
   clock: Clock,
-  previous: AutoscaleState | undefined,
+  previous: AutoscaleState | null,
 ): AutoscaleState {
-  const podMax = enabledAutoscaleOf(settings)?.max ?? null
-  const reading = readCluster(cluster, settings.nodes, podMax, clock, previous?.reading.cluster ?? null)
-  return { settings, cluster, lastCheck, lastCall, desires, reading }
+  const result = readCluster(shared.cluster, shared.nodes, clock, previous?.result ?? null)
+  const deployments = new Map(
+    [...checks].map(([id, check]) => {
+      const podMax = enabledAutoscaleOf(check.settings)?.max ?? null
+      return [id, { ...check, reading: readPods(result, id, podMax, shared.nodes.max) }] as const
+    }),
+  )
+  return { ...shared, deployments, result }
 }
 
-// 걸음의 처음에 파드와 노드를 맞춘다
+// 걸음의 처음에 클러스터의 파드와 노드를 맞춘다(SPEC-010 "한 걸음에서"): 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기
 export function nextAutoscale(
-  element: SimElement,
-  previous: AutoscaleState | undefined,
-  clock: AutoscaleClock,
-): AutoscaleState | undefined {
-  const settings = clusterSettingsOf(element)
-  if (!settings) return undefined
-  const autoscale = enabledAutoscaleOf(settings)
-  if (!previous || needsReset(previous.settings, settings)) return initialStateOf(settings, clock, previous)
+  architecture: Architecture,
+  previous: AutoscaleState | null,
+  clock: Clock,
+  loadOf: (element: ComputeElement) => DeploymentLoad,
+): AutoscaleState | null {
+  const deployments = architecture.elements.filter(isDeployment)
+  if (deployments.length === 0) return null
+  const { nodes } = architecture.cluster
+  if (previous === null || previous.nodes.podsPerNode !== nodes.podsPerNode) return initialAutoscale(architecture, clock, previous)
 
-  const { nodes } = settings
-  const place = (cluster: ClusterState) => placePods(cluster, nodes.podsPerNode, settings.autoscale?.startupTime ?? 0, clock)
+  const ids = new Set(deployments.map(({ id }) => id))
+  let cluster = keepDeployments(previous.cluster, (id) => ids.has(id))
+  const checks = new Map<string, Checks>()
+  for (const element of deployments) {
+    const { id, settings } = element
+    const before = previous.deployments.get(id)
+    if (before === undefined || needsReset(before.settings, settings)) return initialAutoscale(architecture, clock, previous)
+    const autoscale = enabledAutoscaleOf(settings)
+    if (autoscale) cluster = fitPods(cluster, id, autoscale)
+    if (autoscale && isCheckDue(podCountOf(cluster, id), autoscale, before.lastCheck, clock)) {
+      const checked = checkPods(cluster, id, autoscale, { ...clock, ...loadOf(element), running: before.reading.count, desires: before.desires })
+      cluster = checked.cluster
+      checks.set(id, { settings, lastCheck: clock.steps, desires: checked.desires })
+    } else {
+      checks.set(id, { settings, lastCheck: before.lastCheck, desires: before.desires })
+    }
+  }
 
-  const fitted = fitNodes(autoscale ? fitPods(previous.cluster, autoscale) : previous.cluster, nodes, clock)
-  const checked = autoscale && isCheckDue(fitted, autoscale, previous.lastCheck, clock)
-    ? checkPods(fitted, autoscale, { ...clock, running: previous.reading.count, desires: previous.desires })
-    : { cluster: fitted, lastCheck: previous.lastCheck, desires: previous.desires }
-  const placed = place(checked.cluster)
+  const startupTimeOf = (id: string) => checks.get(id)?.settings.autoscale?.startupTime ?? 0
+  const place = (state: ClusterState) => placePods(state, nodes.podsPerNode, startupTimeOf, clock)
+  const placed = place(fitNodes(cluster, nodes, clock))
   const callDue = isDue(previous.lastCall, nodes.callInterval, clock)
   const grown = callDue ? growNodes(placed, nodes, clock) : placed
   const shrunk = shrinkNodes(place(grown), nodes, clock)
-  return stateOf(settings, shrunk, { ...checked, lastCall: callDue ? clock.steps : previous.lastCall }, clock, previous)
+  return stateOf({ nodes, cluster: shrunk, lastCall: callDue ? clock.steps : previous.lastCall }, checks, clock, previous)
 }
 
-function needsReset(before: ClusterSettings, after: ClusterSettings): boolean {
-  return (
-    before.count !== after.count ||
-    before.nodes.podsPerNode !== after.nodes.podsPerNode ||
-    (enabledAutoscaleOf(before) === null) !== (enabledAutoscaleOf(after) === null)
-  )
+// 문서에 없는 요소(ids 밖)의 파드와 확인 기록을 뺀 상태. 걸음 없이 지웠다 되돌릴 때 step.ts 의 withoutRemoved 가 쓴다
+export function withoutDeployments(state: AutoscaleState | null, ids: ReadonlySet<string>, clock: Clock): AutoscaleState | null {
+  if (state === null || [...state.deployments.keys()].every((id) => ids.has(id))) return state
+  const checks = new Map([...state.deployments].filter(([id]) => ids.has(id)))
+  if (checks.size === 0) return null
+  return stateOf({ ...state, cluster: keepDeployments(state.cluster, (id) => ids.has(id)) }, checks, clock, state)
+}
+
+// 클러스터 전체를 처음 상태로 다시 맞춰야 하는가. 그 Deployment 만 맞추는 것(SPEC-010 "도는 중에 설정을 바꾸면")은 #227 이다
+function needsReset(before: ComputeSettings, after: ComputeSettings): boolean {
+  return before.count !== after.count || (enabledAutoscaleOf(before) === null) !== (enabledAutoscaleOf(after) === null)
 }
 
 // 파드가 0개이면 확인 주기 대신 0개에서 깨우는 주기로 센다. 0개는 큐에 쌓인 것 기준에서만 된다(사용률 기준은 파드 최소가 1 이상)
-function isCheckDue(cluster: ClusterState, { interval, wakeInterval }: AutoscaleSettings, lastCheck: number, clock: Clock): boolean {
-  return isDue(lastCheck, podCountOf(cluster) === 0 ? wakeInterval : interval, clock)
+function isCheckDue(podCount: number, { interval, wakeInterval }: AutoscaleSettings, lastCheck: number, clock: Clock): boolean {
+  return isDue(lastCheck, podCount === 0 ? wakeInterval : interval, clock)
 }
 
 // 마지막으로 한 걸음에서 간격만큼 지났는가. 간격은 적어도 1걸음이다
@@ -140,26 +168,28 @@ function isDue(last: number, seconds: number, { steps, stepSeconds }: Clock): bo
   return steps - last >= Math.max(1, stepsFor(seconds, stepSeconds))
 }
 
-type CheckInput = AutoscaleClock & {
+type CheckInput = Clock & DeploymentLoad & {
   readonly running: number // 사용률을 잰 걸음에 도는 중이던 파드 수
   readonly desires: readonly Desire[]
 }
 
-type Checked = Pick<AutoscaleState, 'cluster' | 'lastCheck' | 'desires'>
-
 // 파드 수 확인: 원하는 수가 지금 있는 수(세 상태를 모두 센다)보다 크면 한 번에 늘릴 수 있는 만큼까지 만들고,
 // 작으면 줄이기 창 안의 가장 큰 원하는 수까지 없앤다
-function checkPods(cluster: ClusterState, autoscale: AutoscaleSettings, input: CheckInput): Checked {
+function checkPods(
+  cluster: ClusterState,
+  id: string,
+  autoscale: AutoscaleSettings,
+  input: CheckInput,
+): { readonly cluster: ClusterState; readonly desires: readonly Desire[] } {
   const { steps, stepSeconds } = input
-  const count = podCountOf(cluster)
+  const count = podCountOf(cluster, id)
   const desired = clamp(desiredPods(count, autoscale, input), autoscale.min, autoscale.max)
   const wait = stepsFor(autoscale.scaleDownWait, stepSeconds)
   const desires = [...input.desires.filter(({ step }) => steps - step < wait), { step: steps, pods: desired }]
-  const checks = { lastCheck: steps, desires }
 
-  if (desired > count) return { cluster: createPods(cluster, Math.min(desired - count, stepLimitOf(count, autoscale))), ...checks }
+  if (desired > count) return { cluster: createPods(cluster, id, Math.min(desired - count, stepLimitOf(count, autoscale))), desires }
   const kept = Math.max(...desires.map(({ pods }) => pods))
-  return { cluster: kept < count ? removePods(cluster, count - kept) : cluster, ...checks }
+  return { cluster: kept < count ? removePods(cluster, id, count - kept) : cluster, desires }
 }
 
 const TOLERANCE = 0.1 // 사용률이 기준의 ±10% 안이면 그대로 둔다(HPA 의 기본값)
@@ -182,10 +212,10 @@ function stepLimitOf(count: number, { step }: AutoscaleSettings): number {
 }
 
 // 파드 수를 파드 최소·최대 안으로. 모자란 파드는 바로 만들고(놓이기를 기다린다) 넘친 파드는 가장 나중에 만든 것부터 없앤다
-export function fitPods(cluster: ClusterState, { min, max }: AutoscaleSettings): ClusterState {
-  const count = podCountOf(cluster)
-  if (count < min) return createPods(cluster, min - count)
-  return count > max ? removePods(cluster, count - max) : cluster
+function fitPods(cluster: ClusterState, id: string, { min, max }: AutoscaleSettings): ClusterState {
+  const count = podCountOf(cluster, id)
+  if (count < min) return createPods(cluster, id, min - count)
+  return count > max ? removePods(cluster, id, count - max) : cluster
 }
 
 function clamp(value: number, min: number, max: number): number {

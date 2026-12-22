@@ -17,7 +17,7 @@ const EXAMPLE_SIZES = [
 ] as const
 
 type ComputeChange = { count?: number; podsPerNode?: number; nodeMax?: number }
-type SavedCompute = { id: string; settings: { count: number; nodes: { podsPerNode: number; max: number } } }
+type SavedFile = { name: string; cluster: { nodes: { podsPerNode: number; max: number } }; elements: Array<{ id: string; settings: { count: number } }> }
 
 function stripOf(page: Page): Locator {
   return page.getByRole('region', { name: '그래프' })
@@ -65,17 +65,18 @@ async function visit(page: Page, width: number, height: number): Promise<void> {
   await opened(page)
 }
 
-// 자동 확장을 끈 예시 "API 서버 + DB"의 API 서버를 바꾼 파일로 연다. 처음 상태가 곧 그 모습이고 도는 동안 그대로다
+// 자동 확장을 끈 예시 "API 서버 + DB"의 API 서버와 클러스터를 바꾼 파일로 연다. 처음 상태가 곧 그 모습이고 도는 동안 그대로다
 async function openCluster(page: Page, { count, podsPerNode, nodeMax }: ComputeChange): Promise<void> {
   await openFromMenu(page, 'API 서버 + DB')
   await expect.poll(() => blocksOf(page).count()).toBe(4)
   const file = await exportFile(page)
-  const saved: { name: string; elements: SavedCompute[] } = JSON.parse(file.text)
+  const saved: SavedFile = JSON.parse(file.text)
   const api = saved.elements.find(({ id }) => id === 'api')
   if (api === undefined) throw new Error('API 서버가 없다')
   api.settings.count = count ?? api.settings.count
-  api.settings.nodes.podsPerNode = podsPerNode ?? api.settings.nodes.podsPerNode
-  api.settings.nodes.max = nodeMax ?? api.settings.nodes.max
+  const { nodes } = saved.cluster
+  nodes.podsPerNode = podsPerNode ?? nodes.podsPerNode
+  nodes.max = nodeMax ?? nodes.max
   // 요소의 수가 앞 문서와 같아, 이름이 바뀐 것으로 열렸는지 안다
   saved.name = '클러스터 시험'
   await importFile(page, { name: 'cluster.json', text: JSON.stringify(saved) })

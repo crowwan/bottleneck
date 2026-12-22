@@ -62,7 +62,7 @@ export type AutoscaleSettings = {
   readonly startupTime: number // 뜨는 시간
 }
 
-// 컴퓨트의 노드(SPEC-006): 파드가 놓이는 자리의 묶음. 범위는 validate.ts, 기본값은 제품 표
+// 클러스터의 노드(SPEC-006·010): 모든 Deployment 의 파드가 놓이는 자리의 묶음. 범위는 validate.ts, 기본값은 products.ts 의 DEFAULT_CLUSTER
 export type NodeSettings = {
   readonly method: NodeScaleMethod
   readonly podsPerNode: number // 노드당 파드 수
@@ -79,7 +79,12 @@ export type ComputeSettings = {
   readonly concurrency: number // 하나당 동시 처리 수
   readonly workTime: number // 자기 일 시간
   readonly autoscale: AutoscaleSettings | null // 자동 확장이 없는 제품(Lambda)은 null
-  readonly nodes: NodeSettings | null // 노드가 없는 제품(Lambda)은 null. 자동 확장을 꺼도 있다
+}
+
+// 클러스터(SPEC-010): 문서에 하나. 제품이 EKS 인 컴퓨트(Deployment, products.ts 의 isDeployment)가 모두 여기에 속한다
+// Deployment 가 없어도 값은 남는다
+export type ClusterSettings = {
+  readonly nodes: NodeSettings
 }
 
 // 큐: 쌓이기만 한다
@@ -143,11 +148,13 @@ export type Connection = {
 
 export type Architecture = {
   readonly duration: number // 시험 길이. DURATIONS 가운데 하나(아니면 검사가 문제로 알린다)
+  readonly cluster: ClusterSettings
   readonly elements: readonly SimElement[]
   readonly connections: readonly Connection[]
 }
 
 export type SourceElement = Extract<SimElement, { readonly kind: 'source' }>
+export type ComputeElement = Extract<SimElement, { readonly kind: 'compute' }>
 
 // 이어진(나가는 연결이 있는) 발생원. 보낼 곳이 없는 발생원은 트래픽으로 세지 않는다
 export function connectedSourcesOf({ elements, connections }: Architecture): SourceElement[] {

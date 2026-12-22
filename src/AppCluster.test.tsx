@@ -3,17 +3,17 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
-import type { ComputeSettings, SimElement } from './sim/architecture'
+import type { Architecture, ComputeSettings, SimElement } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
-import { PRODUCTS } from './sim/products'
+import { createElement } from './sim/products'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
-type Options = { id?: ExampleId; wide?: boolean; compute?: (settings: ComputeSettings) => ComputeSettings }
+type Options = { id?: ExampleId; wide?: boolean; compute?: (settings: ComputeSettings) => ComputeSettings; change?: (architecture: Architecture) => Architecture }
 
-// compute 는 예시의 컴퓨트 설정을 바꾼다
-function renderApp({ id = 'autoscaleApi', wide = true, compute = (settings) => settings }: Options = {}): ManualFrames {
+// compute 는 예시의 컴퓨트 설정을, change 는 그 뒤의 아키텍처를 바꾼다
+function renderApp({ id = 'autoscaleApi', wide = true, compute = (settings) => settings, change = (architecture) => architecture }: Options = {}): ManualFrames {
   const document = documentFromExample(exampleById(id))
   const elements = document.architecture.elements.map(
     (element): SimElement => (element.kind === 'compute' ? { ...element, settings: compute(element.settings) } : element),
@@ -21,7 +21,7 @@ function renderApp({ id = 'autoscaleApi', wide = true, compute = (settings) => s
   const frames = manualFrames()
   render(
     <App
-      initialDocument={{ ...document, architecture: { ...document.architecture, elements } }}
+      initialDocument={{ ...document, architecture: change({ ...document.architecture, elements }) }}
       frames={frames}
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
@@ -40,7 +40,7 @@ function withPodMax(max: number) {
 }
 
 function withNodeMax(max: number) {
-  return (settings: ComputeSettings): ComputeSettings => ({ ...settings, nodes: settings.nodes && { ...settings.nodes, max } })
+  return (architecture: Architecture): Architecture => ({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, max } } })
 }
 
 // 16배로 계산의 시각 seconds 초(0.6 의 배수로 올림)가 지나게 한다. 한 프레임 37.5ms = 12걸음(상한)
@@ -150,7 +150,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
   })
 
   it('AC-20 노드 최대에 걸리면 자리 없음이 쌓인 채 "노드 최대"가 붙는다', () => {
-    const frames = renderApp({ compute: withNodeMax(1) })
+    const frames = renderApp({ change: withNodeMax(1) })
     pick('API 서버')
     runUntil(frames, () => within(cluster()).queryByText('노드 최대') !== null)
     expect(boxes().map(({ box }) => box)).toEqual(['ready', 'waiting'])
@@ -205,15 +205,21 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(summary()).toBe(first)
   })
 
-  it('EKS 컴퓨트가 둘이면 고른 하나의 노드와 파드만 보인다. 큐 뒤의 EKS 도 칸이 있다', () => {
+  it('SPEC-010 EKS 컴퓨트가 둘이면 어느 것을 골라도 클러스터의 모든 노드와 파드가 보이고, 파드 수는 고른 것의 것이다. 큐 뒤의 EKS 도 칸이 있다', () => {
     renderApp({
       id: 'asyncQueue',
-      compute: (settings) => (settings.nodes === null ? { ...PRODUCTS.eks.settings, count: 5 } : settings),
+      change: (architecture) => ({
+        ...architecture,
+        elements: architecture.elements.map((element) => (element.id === 'worker' ? { ...createElement('eks', element), name: element.name } : element)),
+      }),
     })
+    // API 서버의 16 과 작업 처리의 8 이 노드 여섯에
     pick('API 서버')
-    expect(summary()).toBe('API 서버 클러스터. 노드 4. 파드 도는 중 16')
+    expect(summary()).toBe('API 서버 클러스터. 노드 6. 파드 도는 중 16')
+    expect(boxes()).toHaveLength(6)
     pick('작업 처리')
-    expect(summary()).toBe('작업 처리 클러스터. 노드 2. 파드 도는 중 5')
+    expect(summary()).toBe('작업 처리 클러스터. 노드 6. 파드 도는 중 8')
+    expect(boxes()).toHaveLength(6)
   })
 
   it('문제 목록 화면에는 자동 확장을 켠 EKS 가 있어도 칸이 없다', () => {
@@ -276,16 +282,17 @@ describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
     return within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: /^워커,/ })
   }
 
-  it('AC-31 "쉬다가 깨어나는 워커"를 열면 워커가 "쉬는 중"이고, 칸의 머리는 "파드 0 · 노드 1", 노드 상자에는 빈칸만 있다', () => {
+  it('AC-31 "쉬다가 깨어나는 워커"를 열면 워커가 "쉬는 중"이고, 칸의 머리는 "파드 0 · 노드 3"이다. 노드 둘은 API 서버의 파드가 채우고 하나는 비어 있다', () => {
     const frames = renderApp({ id: 'idleWorker' })
     expect(worker()).toHaveAccessibleName(/쉬는 중/)
     runFor(frames, 6)
     pick('워커')
 
     expect(worker()).toHaveAccessibleName(/쉬는 중/)
-    expect(within(cluster()).getByText('파드 0 · 노드 1')).toBeInTheDocument()
-    expect(boxes()).toEqual([{ box: 'ready', pods: ['empty', 'empty', 'empty', 'empty'] }])
-    expect(summary()).toBe('워커 클러스터. 노드 1. 파드 도는 중 0')
+    expect(within(cluster()).getByText('파드 0 · 노드 3')).toBeInTheDocument()
+    const full = { box: 'ready', pods: ['running', 'running', 'running', 'running'] }
+    expect(boxes()).toEqual([full, full, { box: 'ready', pods: ['empty', 'empty', 'empty', 'empty'] }])
+    expect(summary()).toBe('워커 클러스터. 노드 3. 파드 도는 중 0')
   })
 
   it('AC-8 큐에 쌓이면 "늘리는 중"으로 바뀌고 칸에 뜨는 중인 파드가 생긴다', () => {
@@ -294,6 +301,31 @@ describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
     runUntil(frames, () => boxes().some(({ pods }) => pods.includes('starting')))
 
     expect(worker()).toHaveAccessibleName(/늘리는 중/)
-    expect(within(cluster()).getByText('파드 0 · 노드 1')).toBeInTheDocument()
+    expect(within(cluster()).getByText('파드 0 · 노드 3')).toBeInTheDocument()
+  })
+})
+
+describe('SPEC-010 클러스터 하나의 노드 설정 — 앱', () => {
+  const nodeMax = () => screen.getByRole('textbox', { name: '노드 최대' })
+
+  it('AC-36 한 Deployment 의 패널에서 고친 노드 설정이 다른 Deployment 의 패널에도 보이고, 되돌리기 한 단계로 값과 결과가 돌아온다', () => {
+    // API 서버 8 과 워커 8 이 노드 넷을 채운다
+    const frames = renderApp({ id: 'idleWorker', compute: (settings) => ({ ...settings, count: 8 }) })
+    pick('API 서버')
+    fireEvent.click(screen.getByRole('button', { name: '노드 확장' }))
+    fireEvent.change(screen.getByRole('textbox', { name: '노드 최소' }), { target: { value: '1' } })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '노드 최소' }), { key: 'Enter' })
+    fireEvent.change(nodeMax(), { target: { value: '3' } })
+    fireEvent.keyDown(nodeMax(), { key: 'Enter' })
+
+    pick('워커')
+    expect(nodeMax()).toHaveValue('3')
+    runFor(frames, 0.6)
+    expect(summary()).toBe('워커 클러스터. 노드 3. 파드 도는 중 4, 자리 없음 4. 노드 최대')
+
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    expect(nodeMax()).toHaveValue('20')
+    runFor(frames, 0.6)
+    expect(summary()).not.toContain('노드 최대')
   })
 })

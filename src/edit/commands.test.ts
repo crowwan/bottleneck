@@ -11,7 +11,7 @@ import {
   type SimElement,
 } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { PRODUCTS } from '../sim/products'
+import { PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
 import { EXAMPLES } from '../sim/examples'
 import { validateArchitecture } from '../sim/validate'
 import {
@@ -54,7 +54,7 @@ function elementById(architecture: Architecture, id: string | null): SimElement 
 }
 
 // (0, 0) 에 블록 하나만 있는 아키텍처
-const ONE_AT_ORIGIN: Architecture = { duration: 300, elements: [{ ...elementById(BASE, 'api'), x: 0, y: 0 }], connections: [] }
+const ONE_AT_ORIGIN: Architecture = { duration: 300, cluster: DEFAULT_CLUSTER, elements: [{ ...elementById(BASE, 'api'), x: 0, y: 0 }], connections: [] }
 
 function namesOf(architecture: Architecture): string[] {
   return architecture.elements.map((element) => element.name)
@@ -72,7 +72,7 @@ describe('SPEC-003 요소 놓기', () => {
       externalApi: 'externalAi',
     }
     for (const kind of KINDS) {
-      const result = succeeded(applyCommand({ duration: 300, elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
+      const result = succeeded(applyCommand({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
       const element = elementById(result.architecture, result.created.elementId)
       const product = PRODUCTS[firstProducts[kind]]
       expect(element).toMatchObject({ kind, product: firstProducts[kind], name: product.name, settings: product.settings })
@@ -470,36 +470,30 @@ describe('SPEC-003 제품 바꾸기', () => {
   })
 })
 
-describe('SPEC-006 노드 설정과 명령', () => {
-  const DEFAULT_NODES = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
+  const DEFAULT_NODES = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 
-  // API 서버의 노드 설정을 바꾸는 명령(설정 패널이 보내는 모양)
-  function setNodes(change: Partial<NodeSettings>): CommandResult {
-    const api = elementById(BASE, 'api')
-    if (api.kind !== 'compute' || api.settings.nodes === null) throw new Error('API 서버는 노드가 있는 컴퓨트다')
-    const settings = { ...api.settings, nodes: { ...api.settings.nodes, ...change } }
-    return applyCommand(BASE, { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }, NEXT)
-  }
+  const setNodes = (change: Partial<NodeSettings>, architecture = BASE): CommandResult =>
+    applyCommand(architecture, { type: 'setNodes', nodes: { ...architecture.cluster.nodes, ...change } }, NEXT)
 
-  it('새로 놓은 EKS 컴퓨트의 노드 설정은 기본값이다', () => {
-    const { architecture, created } = applyAll(BASE, [{ type: 'addElement', kind: 'compute', x: 1000, y: 0 }])
-    expect(elementById(architecture, created.elementId)).toMatchObject({ product: 'eks', settings: { nodes: DEFAULT_NODES } })
+  it('노드 설정 하나를 바꾸면 클러스터의 그 값만 바뀌고 요소와 연결은 같은 객체다', () => {
+    const { architecture, created, nextId } = succeeded(setNodes({ startupTime: 20 }))
+    expect(architecture).toEqual({ ...BASE, cluster: { nodes: { ...DEFAULT_NODES, startupTime: 20 } } })
+    expect(architecture.elements).toBe(BASE.elements)
+    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
+    expect(nextId).toBe(NEXT)
   })
 
-  it('제품을 EKS 에서 Lambda 로 바꾸면 노드 설정이 없어지고(null), 다시 EKS 로 바꾸면 고친 값이 아니라 기본값이다', () => {
+  it('EKS 를 놓거나 제품을 바꾸거나 Deployment 를 모두 지워도 클러스터의 고친 값은 그대로다', () => {
     const edited = succeeded(setNodes({ podsPerNode: 8, max: 20 })).architecture
-    const lambda = applyAll(edited, [{ type: 'changeProduct', id: 'api', product: 'lambda' }]).architecture
-    expect(elementById(lambda, 'api').settings).toHaveProperty('nodes', null)
-    const eks = applyAll(lambda, [{ type: 'changeProduct', id: 'api', product: 'eks' }]).architecture
-    expect(elementById(eks, 'api').settings).toHaveProperty('nodes', DEFAULT_NODES)
-  })
-
-  it('설정값 바꾸기로 노드 설정 하나를 바꾸면 그 값만 바뀐다', () => {
-    const { architecture } = succeeded(setNodes({ startupTime: 20 }))
-    expect(elementById(architecture, 'api').settings).toEqual({
-      ...elementById(BASE, 'api').settings,
-      nodes: { ...DEFAULT_NODES, startupTime: 20 },
-    })
+    for (const command of [
+      { type: 'addElement', kind: 'compute', x: 1000, y: 0 },
+      { type: 'changeProduct', id: 'api', product: 'lambda' },
+      { type: 'removeElements', ids: ['api'] },
+      { type: 'duplicate', ids: ['api'] },
+    ] as const) {
+      expect(applyAll(edited, [command]).architecture.cluster, command.type).toEqual({ nodes: { ...DEFAULT_NODES, podsPerNode: 8, max: 20 } })
+    }
   })
 
   it('AC-11 범위 밖의 노드 설정과 최대보다 큰 최소는 받지 않고 이유와 값 이름을 돌려준다', () => {
@@ -530,17 +524,20 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
   function apiWith(autoscale: Partial<AutoscaleSettings> = {}, nodes: Partial<NodeSettings> = {}): Architecture {
     const api = elementById(BASE, 'api')
     if (api.kind !== 'compute') throw new Error('API 서버는 컴퓨트다')
-    const settings = { ...api.settings, autoscale: { ...EDITED_AUTOSCALE, ...autoscale }, nodes: { ...EDITED_NODES, ...nodes } }
-    return succeeded(applyCommand(BASE, { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }, NEXT)).architecture
+    const settings = { ...api.settings, autoscale: { ...EDITED_AUTOSCALE, ...autoscale } }
+    return applyAll(BASE, [
+      { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } },
+      { type: 'setNodes', nodes: { ...EDITED_NODES, ...nodes } },
+    ]).architecture
   }
 
   function changed(architecture: Architecture, change: ScaleMethodChange) {
-    return succeeded(applyCommand(architecture, { type: 'setScaleMethod', id: 'api', ...change }, NEXT))
+    return succeeded(applyCommand(architecture, { type: 'setScaleMethod', ...change }, NEXT))
   }
 
   it('AC-15 큐 기준으로 바꾸면 그 표의 값만 기본값이 되고, 켬·파드 최대·파드가 뜨는 시간·표에 없는 기준 사용률·노드는 그대로다', () => {
     const before = apiWith()
-    const { architecture, created, nextId } = changed(before, { target: 'pods', method: 'queue' })
+    const { architecture, created, nextId } = changed(before, { target: 'pods', id: 'api', method: 'queue' })
     expect(elementById(architecture, 'api').settings).toEqual({
       ...elementById(before, 'api').settings,
       autoscale: {
@@ -556,14 +553,14 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
         scaleDownWait: 300,
         startupTime: 12,
       },
-      nodes: EDITED_NODES,
     })
+    expect(architecture.cluster).toEqual({ nodes: EDITED_NODES })
     expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
     expect(nextId).toBe(NEXT)
   })
 
   it('AC-15 사용률 기준으로 바꾸면 그 표의 값만 기본값이 되고, 표에 없는 맡을 건수·깨우는 주기는 그대로다', () => {
-    const { architecture } = changed(apiWith({ method: 'queue', min: 0 }), { target: 'pods', method: 'utilization' })
+    const { architecture } = changed(apiWith({ method: 'queue', min: 0 }), { target: 'pods', id: 'api', method: 'utilization' })
     expect(elementById(architecture, 'api').settings).toMatchObject({
       autoscale: {
         enabled: true,
@@ -578,8 +575,8 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
         scaleDownWait: 300,
         startupTime: 12,
       },
-      nodes: EDITED_NODES,
     })
+    expect(architecture.cluster).toEqual({ nodes: EDITED_NODES })
   })
 
   it.each([
@@ -587,20 +584,18 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     ['karpenter', 'clusterAutoscaler', { callInterval: 1, startupTime: 60, emptyWait: 0 }],
   ] as const)('AC-16 노드 방식을 %s 로 바꾸면 세 값만 기본값이 되고, 노드당 파드 수·노드 최소·최대와 자동 확장은 그대로다', (method, from, values) => {
     const { architecture } = changed(apiWith({}, { method: from }), { target: 'nodes', method })
-    expect(elementById(architecture, 'api').settings).toMatchObject({
-      autoscale: EDITED_AUTOSCALE,
-      nodes: { method, podsPerNode: 8, min: 2, max: 20, ...values },
-    })
+    expect(architecture.cluster).toEqual({ nodes: { method, podsPerNode: 8, min: 2, max: 20, ...values } })
+    expect(elementById(architecture, 'api').settings).toMatchObject({ autoscale: EDITED_AUTOSCALE })
   })
 
   it('이미 그 방식이면 고친 값을 기본값으로 되돌리지 않는다', () => {
     const before = apiWith()
-    expect(changed(before, { target: 'pods', method: 'utilization' }).architecture).toEqual(before)
+    expect(changed(before, { target: 'pods', id: 'api', method: 'utilization' }).architecture).toEqual(before)
     expect(changed(before, { target: 'nodes', method: 'karpenter' }).architecture).toEqual(before)
   })
 
   it('파드 최대가 기본 파드 최소보다 작으면 파드 최소를 최대에 맞춘다', () => {
-    const { architecture } = changed(apiWith({ method: 'queue', min: 0, max: 1 }), { target: 'pods', method: 'utilization' })
+    const { architecture } = changed(apiWith({ method: 'queue', min: 0, max: 1 }), { target: 'pods', id: 'api', method: 'utilization' })
     expect(elementById(architecture, 'api').settings).toMatchObject({ autoscale: { method: 'utilization', min: 1, max: 1 } })
   })
 
@@ -613,16 +608,15 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     })
   })
 
-  it('없는 요소, 컴퓨트가 아닌 요소, 자동 확장도 노드도 없는 Lambda 에는 받지 않는다', () => {
-    const reasonFor = (id: string, change: ScaleMethodChange) => {
-      const result = applyCommand(BASE, { type: 'setScaleMethod', id, ...change }, NEXT)
+  it('파드 방식은 없는 요소, 컴퓨트가 아닌 요소, 자동 확장이 없는 Lambda 에는 받지 않는다. 노드 방식은 요소를 가리키지 않는다', () => {
+    const reasonFor = (change: ScaleMethodChange) => {
+      const result = applyCommand(BASE, { type: 'setScaleMethod', ...change }, NEXT)
       return result.ok ? 'ok' : result.reason
     }
-    for (const change of [{ target: 'pods', method: 'queue' }, { target: 'nodes', method: 'clusterAutoscaler' }] as const) {
-      expect(reasonFor('ghost', change)).toBe('unknownElement')
-      expect(reasonFor('db', change)).toBe('kindMismatch')
-      expect(reasonFor('worker', change)).toBe('kindMismatch')
-    }
+    expect(reasonFor({ target: 'pods', id: 'ghost', method: 'queue' })).toBe('unknownElement')
+    expect(reasonFor({ target: 'pods', id: 'db', method: 'queue' })).toBe('kindMismatch')
+    expect(reasonFor({ target: 'pods', id: 'worker', method: 'queue' })).toBe('kindMismatch')
+    expect(reasonFor({ target: 'nodes', method: 'clusterAutoscaler' })).toBe('ok')
   })
 
   it('AC-9 사용률 기준의 파드 최소 0 은 설정값 바꾸기에서 받지 않고, 큐 기준에서는 받는다', () => {
@@ -713,7 +707,7 @@ describe('SPEC-009 같이 지우기', () => {
 
   it('모두 지우면 빈 아키텍처가 된다', () => {
     const { architecture } = succeeded(applyCommand(BASE, { type: 'removeElements', ids: BASE.elements.map(({ id }) => id) }, NEXT))
-    expect(architecture).toEqual({ duration: BASE.duration, elements: [], connections: [] })
+    expect(architecture).toEqual({ duration: BASE.duration, cluster: DEFAULT_CLUSTER, elements: [], connections: [] })
   })
 
   it('없는 요소가 하나라도 섞이거나 목록이 비면 아무것도 지우지 않고 이유를 돌려준다', () => {
@@ -778,15 +772,6 @@ describe('SPEC-009 복제', () => {
         step: 'one',
         scaleDownWait: 123,
         startupTime: 13,
-      },
-      nodes: {
-        method: 'clusterAutoscaler',
-        podsPerNode: 6,
-        min: 2,
-        max: 22,
-        callInterval: 19,
-        startupTime: 77,
-        emptyWait: 456,
       },
     }
     const edited = applyAll(BASE, [{ type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }]).architecture
