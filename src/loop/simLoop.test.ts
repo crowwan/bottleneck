@@ -56,6 +56,20 @@ describe('SPEC-002 흐름 보기 — 계산 고리', () => {
     expect(loop.getResult().time).toBeCloseTo(0.4)
   })
 
+  it('SPEC-006 지금 결과를 낸 아키텍처는 고친 뒤에도 앞의 것이고, 걸음이 있거나 처음부터 돌면 새것이 된다', () => {
+    const { loop, frames } = startLoop()
+    const next = baselineAt(1500)
+    loop.setArchitecture(next)
+    expect(loop.getSteppedArchitecture()).toBe(BASELINE_ARCHITECTURE)
+    frames.advance(50)
+    expect(loop.getSteppedArchitecture()).toBe(next)
+
+    const last = baselineAt(700)
+    loop.setArchitecture(last)
+    loop.reset()
+    expect(loop.getSteppedArchitecture()).toBe(last)
+  })
+
   it(`한 프레임에 도는 걸음은 ${MAX_STEPS_PER_FRAME} 걸음까지이고, 밀린 시간은 버린다(화면이 얼지 않게)`, () => {
     const { loop, frames } = startLoop()
 

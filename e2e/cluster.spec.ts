@@ -1,0 +1,255 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
+
+// 그래프 띠의 클러스터 칸의 실제 배치(SPEC-006 #141): 그래프의 오른쪽·아래, 기본값의 범위가 스크롤 없이 드는지, 넘칠 때, 색과 대비,
+// 폭 1024 미만과 390, 칸이 있을 때 예시 넷의 블록.
+// 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성과 클래스로 찾는다("요소 찾기"의 예외).
+// 예시의 정확한 시각에 기대지 않고 그 모습이 되기를 기다린다
+
+const AUTOSCALE = '자동 확장하는 API'
+// EKS 컴퓨트를 가진 예시 넷과 요소의 수
+const EXAMPLE_SIZES = [
+  ['큐로 나눈 비동기 작업', 8],
+  ['API 서버 + DB', 4],
+  ['캐시를 둔 API', 5],
+  [AUTOSCALE, 4],
+] as const
+
+type ComputeChange = { count?: number; podsPerNode?: number; nodeMax?: number }
+type SavedCompute = { id: string; settings: { count: number; nodes: { podsPerNode: number; max: number } } }
+
+function stripOf(page: Page): Locator {
+  return page.getByRole('region', { name: '그래프' })
+}
+
+function graphOf(page: Page): Locator {
+  return stripOf(page).getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+}
+
+function toggleOf(page: Page): Locator {
+  return stripOf(page).getByRole('button', { name: '그래프' })
+}
+
+function clusterOf(page: Page): Locator {
+  return stripOf(page).getByRole('img', { name: / 클러스터\. / })
+}
+
+// 가운데(노드 상자들과 자리 없음 묶음). 여기만 스크롤한다
+function middleOf(page: Page): Locator {
+  return clusterOf(page).locator('.cluster-nodes')
+}
+
+function podsOf(page: Page, state: string): Locator {
+  return middleOf(page).locator(`[data-pod="${state}"]`)
+}
+
+function hiddenHeight(page: Page): Promise<number> {
+  return middleOf(page).evaluate((middle) => middle.scrollHeight - middle.clientHeight)
+}
+
+function pageWidth(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth)
+}
+
+async function visit(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height })
+  await page.goto('/')
+  await opened(page)
+}
+
+// 자동 확장을 끈 예시 "API 서버 + DB"의 API 서버를 바꾼 파일로 연다. 처음 상태가 곧 그 모습이고 도는 동안 그대로다
+async function openCluster(page: Page, { count, podsPerNode, nodeMax }: ComputeChange): Promise<void> {
+  await openFromMenu(page, 'API 서버 + DB')
+  await expect.poll(() => blocksOf(page).count()).toBe(4)
+  const file = await exportFile(page)
+  const saved: { name: string; elements: SavedCompute[] } = JSON.parse(file.text)
+  const api = saved.elements.find(({ id }) => id === 'api')
+  if (api === undefined) throw new Error('API 서버가 없다')
+  api.settings.count = count ?? api.settings.count
+  api.settings.nodes.podsPerNode = podsPerNode ?? api.settings.nodes.podsPerNode
+  api.settings.nodes.max = nodeMax ?? api.settings.nodes.max
+  // 요소의 수가 앞 문서와 같아, 이름이 바뀐 것으로 열렸는지 안다
+  saved.name = '클러스터 시험'
+  await importFile(page, { name: 'cluster.json', text: JSON.stringify(saved) })
+  await expect(nameButtonOf(page)).toContainText(saved.name)
+  await expect.poll(() => blocksOf(page).count()).toBe(4)
+}
+
+async function pickApi(page: Page): Promise<void> {
+  await blockNamed(page, 'API 서버').click()
+  await expect(clusterOf(page)).toBeVisible()
+}
+
+// 상자들과 칸이 모두 가운데의 보이는 자리 안에 있는가
+async function expectAllInside(page: Page): Promise<void> {
+  const outside = await middleOf(page).evaluate((middle) => {
+    const area = middle.getBoundingClientRect()
+    return [...middle.querySelectorAll('[data-box], [data-pod]')].filter((part) => {
+      const box = part.getBoundingClientRect()
+      return box.left < area.left - 0.5 || box.right > area.right + 0.5 || box.top < area.top - 0.5 || box.bottom > area.bottom + 0.5
+    }).length
+  })
+  expect(outside).toBe(0)
+}
+
+test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => {
+  test('AC-17 1280×720 에서 EKS 를 고르면 그래프 오른쪽에 칸이 붙고 띠의 높이는 그대로이며, 풀면 그래프가 띠의 폭 전체로 돌아온다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await openFromMenu(page, AUTOSCALE)
+    await expect.poll(() => blocksOf(page).count()).toBe(4)
+    const stripBefore = await boxOf(stripOf(page))
+    const graphBefore = await boxOf(graphOf(page))
+
+    await pickApi(page)
+    const graph = await boxOf(graphOf(page))
+    const cluster = await boxOf(clusterOf(page))
+    expect(cluster.x).toBeGreaterThanOrEqual(graph.x + graph.width)
+    expect(cluster.x + cluster.width).toBeCloseTo(graphBefore.x + graphBefore.width, 0)
+    expect(cluster.y).toBeCloseTo(graph.y, 0)
+    expect(cluster.height).toBeCloseTo(graph.height, 0)
+    expect(graph.width).toBeLessThan(graphBefore.width - 250)
+    expect(await boxOf(stripOf(page))).toEqual(stripBefore)
+
+    await page.keyboard.press('Escape')
+    await expect(clusterOf(page)).toHaveCount(0)
+    expect(await boxOf(graphOf(page))).toEqual(graphBefore)
+  })
+
+  test('AC-23 1280×720 에서 기본값의 범위(노드 10, 노드당 파드 4, 자리 없음 4)가 스크롤 없이 다 보인다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await openCluster(page, { count: 44 })
+    const strip = await boxOf(stripOf(page))
+    await pickApi(page)
+
+    await expect(clusterOf(page)).toHaveAccessibleName('API 서버 클러스터. 노드 10. 파드 도는 중 40, 자리 없음 4. 노드 최대')
+    await expect(podsOf(page, 'running')).toHaveCount(40)
+    await expect(podsOf(page, 'waiting')).toHaveCount(4)
+    expect(await hiddenHeight(page)).toBe(0)
+    await expectAllInside(page)
+    expect((await boxOf(stripOf(page))).height).toBe(strip.height)
+  })
+
+  test('AC-19 AC-23 더 많으면 칸 안에서만 세로로 스크롤하고 띠의 높이는 그대로다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await openCluster(page, { count: 1_000_000, podsPerNode: 8, nodeMax: 30 })
+    const strip = await boxOf(stripOf(page))
+    await pickApi(page)
+
+    expect((await boxOf(stripOf(page))).height).toBe(strip.height)
+    expect(await hiddenHeight(page)).toBeGreaterThan(0)
+    expect(await middleOf(page).evaluate((middle) => middle.scrollWidth - middle.clientWidth)).toBe(0)
+    await expect(podsOf(page, 'waiting')).toHaveCount(32)
+    const more = middleOf(page).getByText('+999,728')
+    await more.scrollIntoViewIfNeeded()
+    await expect(more).toBeInViewport()
+    await expect(middleOf(page).getByText('자리 없음 999,760')).toBeVisible()
+    await expect(clusterOf(page).getByText('도는 중')).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720)
+  })
+
+  test('AC-21 AC-27 무너진 동안 도는 중인 칸이 문제 색이고, 글자는 4.5:1, 상자와 칸의 선은 3:1 을 넘는다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await openFromMenu(page, AUTOSCALE)
+    await expect.poll(() => blocksOf(page).count()).toBe(4)
+    await pickApi(page)
+    const runningColor = () => podsOf(page, 'running').first().evaluate((pod) => getComputedStyle(pod).backgroundColor)
+    const colorOf = (token: string) =>
+      page.evaluate((name) => {
+        const probe = document.createElement('i')
+        probe.style.color = `var(${name})`
+        document.body.append(probe)
+        const { color } = getComputedStyle(probe)
+        probe.remove()
+        return color
+      }, token)
+    expect(await runningColor()).toBe(await colorOf('--color-ink'))
+
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect.poll(() => podsOf(page, 'waiting').count(), { timeout: 60_000 }).toBeGreaterThan(0)
+    await page.getByRole('button', { name: '멈춤' }).click()
+    await expect(podsOf(page, 'waiting').first()).toBeVisible()
+    expect(await runningColor()).toBe(await colorOf('--color-down'))
+    // 범례의 견본은 먹 그대로다
+    expect(await clusterOf(page).locator('.cluster-legend [data-pod="running"]').evaluate((pod) => getComputedStyle(pod).backgroundColor)).toBe(await colorOf('--color-ink'))
+
+    // 띠의 흰 바탕과의 대비
+    const ratios = await clusterOf(page).evaluate((cluster) => {
+      const luminance = (color: string) => {
+        const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((part) => {
+          const value = Number(part) / 255
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const strip = cluster.closest('.graph-strip')
+      if (strip === null) throw new Error('띠가 없다')
+      const back = luminance(getComputedStyle(strip).backgroundColor)
+      const contrast = (color: string) => {
+        const [light, dark] = [luminance(color), back].sort((a, b) => b - a)
+        return (light + 0.05) / (dark + 0.05)
+      }
+      const styles = (selector: string) => [...cluster.querySelectorAll(selector)].map((part) => getComputedStyle(part))
+      return {
+        texts: styles('b, span').map(({ color }) => contrast(color)),
+        lines: styles('[data-pod], [data-box="ready"], [data-box="starting"]').map(({ borderTopColor }) => contrast(borderTopColor)),
+      }
+    })
+    expect(Math.min(...ratios.texts)).toBeGreaterThanOrEqual(4.5)
+    expect(Math.min(...ratios.lines)).toBeGreaterThanOrEqual(3)
+  })
+
+  for (const width of [1000, 760]) {
+    test(`AC-24 폭 ${width} 에서 칸이 그래프 아래에 있고 가로로 넘치지 않으며, 기본값의 범위가 다 보인다`, async ({ page }) => {
+      await visit(page, width, 844)
+      await openCluster(page, { count: 44 })
+      const graphBefore = await boxOf(graphOf(page))
+      await pickApi(page)
+
+      const graph = await boxOf(graphOf(page))
+      const cluster = await boxOf(clusterOf(page))
+      expect(graph.width).toBe(graphBefore.width)
+      expect(cluster.y).toBeGreaterThanOrEqual(graph.y + graph.height)
+      expect(cluster.x).toBeCloseTo(graph.x, 0)
+      expect(cluster.width).toBeCloseTo(graph.width, 0)
+      await expectAllInside(page)
+      expect(await pageWidth(page)).toBe(width)
+    })
+  }
+
+  test('AC-25 폭 390 에서 띠를 펼치면 그래프 아래에 자동 확장을 켠 EKS 의 칸이 있고 가로로 넘치지 않는다. 그런 것이 없는 예시에는 없다', async ({ page }) => {
+    await visit(page, 390, 844)
+    await toggleOf(page).click()
+    await expect(graphOf(page)).toBeVisible()
+    await expect(clusterOf(page)).toHaveCount(0)
+
+    await openFromMenu(page, AUTOSCALE)
+    await expect(clusterOf(page)).toBeInViewport({ ratio: 1 })
+    const graph = await boxOf(graphOf(page))
+    const cluster = await boxOf(clusterOf(page))
+    expect(cluster.y).toBeGreaterThanOrEqual(graph.y + graph.height)
+    expect(cluster.x).toBeGreaterThanOrEqual(0)
+    expect(cluster.x + cluster.width).toBeLessThanOrEqual(390)
+    await expectAllInside(page)
+    expect(await pageWidth(page)).toBe(390)
+  })
+
+  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 넷의 블록이 처음 화면에 다 보인다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    for (const [name, count] of EXAMPLE_SIZES) {
+      if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것
+      await expect(nameButtonOf(page)).toContainText(name)
+      await expect.poll(() => blocksOf(page).count()).toBe(count)
+      await pickApi(page)
+      const canvas = await boxOf(canvasOf(page))
+      await expect.poll(() => blocksOf(page).count()).toBe(count)
+      for (const block of await blocksOf(page).all()) {
+        await expect(block).toBeVisible()
+        const box = await boxOf(block)
+        expect(box.x).toBeGreaterThanOrEqual(canvas.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width)
+        expect(box.y).toBeGreaterThanOrEqual(canvas.y)
+        expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+      }
+    }
+  })
+})
