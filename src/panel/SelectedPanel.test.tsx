@@ -315,7 +315,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
     fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: 'lambda' } })
 
     const after = elementOf(store, 'api')
-    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, autoscale: null })
+    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, autoscale: null, nodes: null })
     expect(after).toMatchObject({ name: 'API 서버', x: before.x, y: before.y })
     expect(store.get().present.connections).toBe(BASELINE_ARCHITECTURE.connections)
     expect(numberFields()).toEqual([

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { KINDS, type Architecture, type Kind, type SimElement } from '../sim/architecture'
+import { KINDS, type Architecture, type Kind, type NodeSettings, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS } from '../sim/products'
 import { validateArchitecture } from '../sim/validate'
@@ -456,6 +456,46 @@ describe('SPEC-003 제품 바꾸기', () => {
       ok: false,
       reason: 'kindMismatch',
     })
+  })
+})
+
+describe('SPEC-006 노드 설정과 명령', () => {
+  const DEFAULT_NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+
+  // API 서버의 노드 설정을 바꾸는 명령(설정 패널이 보내는 모양)
+  function setNodes(change: Partial<NodeSettings>): CommandResult {
+    const api = elementById(BASE, 'api')
+    if (api.kind !== 'compute' || api.settings.nodes === null) throw new Error('API 서버는 노드가 있는 컴퓨트다')
+    const settings = { ...api.settings, nodes: { ...api.settings.nodes, ...change } }
+    return applyCommand(BASE, { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }, NEXT)
+  }
+
+  it('새로 놓은 EKS 컴퓨트의 노드 설정은 기본값이다', () => {
+    const { architecture, created } = applyAll(BASE, [{ type: 'addElement', kind: 'compute', x: 1000, y: 0 }])
+    expect(elementById(architecture, created.elementId)).toMatchObject({ product: 'eks', settings: { nodes: DEFAULT_NODES } })
+  })
+
+  it('제품을 EKS 에서 Lambda 로 바꾸면 노드 설정이 없어지고(null), 다시 EKS 로 바꾸면 고친 값이 아니라 기본값이다', () => {
+    const edited = succeeded(setNodes({ podsPerNode: 8, max: 20 })).architecture
+    const lambda = applyAll(edited, [{ type: 'changeProduct', id: 'api', product: 'lambda' }]).architecture
+    expect(elementById(lambda, 'api').settings).toHaveProperty('nodes', null)
+    const eks = applyAll(lambda, [{ type: 'changeProduct', id: 'api', product: 'eks' }]).architecture
+    expect(elementById(eks, 'api').settings).toHaveProperty('nodes', DEFAULT_NODES)
+  })
+
+  it('설정값 바꾸기로 노드 설정 하나를 바꾸면 그 값만 바뀐다', () => {
+    const { architecture } = succeeded(setNodes({ startupTime: 20 }))
+    expect(elementById(architecture, 'api').settings).toEqual({
+      ...elementById(BASE, 'api').settings,
+      nodes: { ...DEFAULT_NODES, startupTime: 20 },
+    })
+  })
+
+  it('AC-11 범위 밖의 노드 설정과 최대보다 큰 최소는 받지 않고 이유와 값 이름을 돌려준다', () => {
+    expect(setNodes({ podsPerNode: 33 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.podsPerNode' })
+    expect(setNodes({ max: 2.5 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.max' })
+    expect(setNodes({ startupTime: -1 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.startupTime' })
+    expect(setNodes({ min: 11 })).toEqual({ ok: false, reason: 'nodeMinAboveMax', field: 'nodes.min' })
   })
 })
 

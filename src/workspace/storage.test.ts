@@ -6,6 +6,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { V2_STORED_CURRENT, V2_STORED_KEPT } from '../test/savedV2'
 import { memoryStorage } from '../test/storage'
 import { documentFromExample, isOpenUntouched, type WorkDocument } from './document'
 import { CURRENT_KEY, KEPT_KEY, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
@@ -101,7 +102,7 @@ describe('SPEC-004 저장과 예시 — 브라우저에서 읽기', () => {
     ['JSON 이 아님', '이건 JSON 이 아니다'],
     ['모양이 다름', JSON.stringify({ modified: 'yes', file: 3 })],
     ['저장 형식이 JSON 이 아님', JSON.stringify({ modified: true, file: '{' })],
-    ['더 새 판', JSON.stringify({ modified: true, file: JSON.stringify({ version: 3, name: 'x', ...BASELINE_ARCHITECTURE }) })],
+    ['더 새 판', JSON.stringify({ modified: true, file: JSON.stringify({ version: 4, name: 'x', ...BASELINE_ARCHITECTURE }) })],
     ['검사에 걸림(순환)', JSON.stringify({ modified: true, file: serializeArchitecture(CYCLE, '순환') })],
   ])('AC-39 저장된 지금 문서가 %s 이면 읽지 못한 것으로 알리고 기준 예시를 연다(던지지 않는다)', (_, value) => {
     const kept = { ...CACHED_API, modified: true }
@@ -148,10 +149,41 @@ describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', (
     expect(isOpenUntouched(current, CACHED_API)).toBe(false)
   })
 
-  it('판 1 로 저장된 것을 읽어 다시 저장하면 판 2 로 쓴다', () => {
+  it('판 1 로 저장된 것을 읽어 다시 저장하면 지금 판(3)으로 쓴다', () => {
     const storage = memoryStorage({ [CURRENT_KEY]: v1Value(false) })
     saveWorkspace(storage, loadWorkspace(storage).workspace)
     const saved = recordOf(JSON.parse(storage.items.get(CURRENT_KEY) ?? ''))
-    expect(recordOf(JSON.parse(String(saved.file)))).toMatchObject({ version: 2, duration: 300 })
+    expect(recordOf(JSON.parse(String(saved.file)))).toMatchObject({ version: 3, duration: 300 })
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽기', () => {
+  const AUTOSCALE_API = documentFromExample(exampleById('autoscaleApi'))
+  const storedV2 = () => memoryStorage({ [CURRENT_KEY]: V2_STORED_CURRENT, [KEPT_KEY]: V2_STORED_KEPT })
+
+  it('AC-36 판 2 로 저장된 지금 문서와 방금 것이 알림 없이 열리고, EKS 컴퓨트에 노드 기본값이 들어 있다', () => {
+    const { workspace, unreadable } = loadWorkspace(storedV2())
+    expect(unreadable).toBe(false)
+    expect(workspace.current).toEqual(AUTOSCALE_API)
+    expect(workspace.kept).toEqual({ ...ASYNC_QUEUE, name: '고친 비동기 작업', modified: true })
+    for (const document of [workspace.current, workspace.kept]) {
+      const api = document?.architecture.elements.find((element) => element.id === 'api')
+      expect(api?.settings).toMatchObject({ nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 } })
+    }
+  })
+
+  it('판 2 로 저장된 손대지 않은 예시도 이름 메뉴에서 지금 열린 것이다', () => {
+    const { current } = loadWorkspace(storedV2()).workspace
+    expect(isOpenUntouched(current, AUTOSCALE_API)).toBe(true)
+    expect(isOpenUntouched(current, ASYNC_QUEUE)).toBe(false)
+  })
+
+  it('판 2 로 저장된 것을 읽어 다시 저장하면 지금 문서와 방금 것 모두 판 3 으로 쓴다', () => {
+    const storage = storedV2()
+    saveWorkspace(storage, loadWorkspace(storage).workspace)
+    for (const key of [CURRENT_KEY, KEPT_KEY]) {
+      const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(3)
+    }
   })
 })

@@ -12,7 +12,7 @@ import {
   type QueueSettings,
   type SimElement,
 } from './architecture'
-import { createElement, type ProductId } from './products'
+import { createElement, PRODUCTS, type ProductId } from './products'
 import { createState, step, STEP_SECONDS, type ElementResult, type SimResult, type SimState } from './step'
 
 function place(id: string) {
@@ -73,7 +73,8 @@ export function connect(
 export const HUNDRED = { count: 1, concurrency: 10, workTime: 0.1 }
 
 // 한도가 넉넉한 컴퓨트: 100 × 10 ÷ 0.01초 = 초당 100,000 (호출 시간이 더해져도 충분하다)
-export const LARGE = { count: 100, concurrency: 10, workTime: 0.01 }
+// 노드 최대는 파드 100 이 다 놓이는 25(기본값 10 으로는 40 까지라 나머지가 자리 없음이 된다, SPEC-006)
+export const LARGE = { count: 100, concurrency: 10, workTime: 0.01, nodes: { ...PRODUCTS.eks.settings.nodes, max: 25 } }
 
 // 1초 = 20걸음
 export const ONE_SECOND = Math.round(1 / STEP_SECONDS)

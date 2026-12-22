@@ -7,6 +7,7 @@ import {
   type AutoscaleSettings,
   type Connection,
   type Kind,
+  type NodeSettings,
   type SimElement,
 } from './architecture'
 
@@ -19,6 +20,7 @@ export type ProblemCode =
   | 'cycle' // 순환을 이루는 연결이다
   | 'outOfRange' // 설정값이 범위를 벗어났다
   | 'minAboveMax' // 자동 확장의 최소가 최대보다 크다
+  | 'nodeMinAboveMax' // 노드 최소가 노드 최대보다 크다
   | 'unknownShape' // 발생원의 모양이 넷(SHAPES) 가운데 하나가 아니다
   | 'unknownDuration' // 시험 길이가 고를 수 있는 것(DURATIONS)이 아니다
 
@@ -26,7 +28,7 @@ export type Problem = {
   readonly code: ProblemCode
   readonly target: 'element' | 'connection' | 'architecture'
   readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이)이면 null
-  // 값 이름. 아키텍처는 duration, 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장 안은 autoscale.min 처럼)
+  // 값 이름. 아키텍처는 duration, 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장·노드 안은 autoscale.min·nodes.min 처럼)
   readonly field: string | null
 }
 
@@ -47,10 +49,12 @@ export type Range = { readonly min: number; readonly max: number; readonly integ
 const RATIO: Range = { min: 0, max: 1, integer: false }
 const NON_NEGATIVE: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: false }
 const COUNT: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: true } // 개수를 세는 값
+const PODS_PER_NODE: Range = { min: 1, max: 32, integer: true }
+const NODE_COUNT: Range = { min: 1, max: 100, integer: true }
 const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
 
-// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
+// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수는 따로(SPEC-006), 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
 const RANGE_OF_FIELD = {
   requestsPerSecond: NON_NEGATIVE,
   limit: NON_NEGATIVE,
@@ -65,6 +69,10 @@ const RANGE_OF_FIELD = {
   'autoscale.targetUtilization': RATIO,
   'autoscale.interval': NON_NEGATIVE,
   'autoscale.startupTime': NON_NEGATIVE,
+  'nodes.podsPerNode': PODS_PER_NODE,
+  'nodes.min': NODE_COUNT,
+  'nodes.max': NODE_COUNT,
+  'nodes.startupTime': NON_NEGATIVE,
   share: RATIO,
   timeout: TIMEOUT,
   retries: RETRIES,
@@ -120,6 +128,10 @@ function elementProblems(element: SimElement): Problem[] {
     const { min, max } = element.settings.autoscale
     if (min > max) problems.push(problemOf('minAboveMax', 'element', element.id, 'autoscale.min'))
   }
+  if (element.kind === 'compute' && element.settings.nodes !== null) {
+    const { min, max } = element.settings.nodes
+    if (min > max) problems.push(problemOf('nodeMinAboveMax', 'element', element.id, 'nodes.min'))
+  }
   return problems
 }
 
@@ -136,12 +148,13 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
     case 'loadBalancer':
       return [['limit', element.settings.limit]]
     case 'compute': {
-      const { count, concurrency, workTime, autoscale } = element.settings
+      const { count, concurrency, workTime, autoscale, nodes } = element.settings
       return [
         ['count', count],
         ['concurrency', concurrency],
         ['workTime', workTime],
         ...(autoscale === null ? [] : autoscaleValues(autoscale)),
+        ...(nodes === null ? [] : nodeValues(nodes)),
       ]
     }
     case 'queue':
@@ -178,6 +191,15 @@ function autoscaleValues(autoscale: AutoscaleSettings): readonly CheckedValue[] 
     ['autoscale.targetUtilization', autoscale.targetUtilization],
     ['autoscale.interval', autoscale.interval],
     ['autoscale.startupTime', autoscale.startupTime],
+  ]
+}
+
+function nodeValues(nodes: NodeSettings): readonly CheckedValue[] {
+  return [
+    ['nodes.podsPerNode', nodes.podsPerNode],
+    ['nodes.min', nodes.min],
+    ['nodes.max', nodes.max],
+    ['nodes.startupTime', nodes.startupTime],
   ]
 }
 
