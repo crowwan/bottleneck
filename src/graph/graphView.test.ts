@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { createSimLoop } from '../loop/simLoop'
 import type { Architecture, LoadShape } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
-import { compute, connect, HUNDRED, source } from '../sim/testing'
+import { compute, connect, db, HUNDRED, loadBalancer, queue, source } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { linePath } from './geometry'
 import type { GraphData } from './graphData'
-import { createGraphHistory, type HistoryPoint } from './history'
-import { createGraphReader, graphDataOf, nowMarkerOf } from './graphView'
+import { createGraphHistory, type ElementPoint, type GraphHistory, type HistoryPoint } from './history'
+import { createGraphReader, graphDataOf, legendOf, nowMarkerOf, pickedElementOf, pointerMarkerOf } from './graphView'
 
 function userAndServer(rate = 1000, shape: LoadShape = 'flat', duration: Architecture['duration'] = 300): Architecture {
   return { duration, elements: [source('사용자', rate, shape), compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
@@ -23,6 +23,10 @@ function point(at: number, change: Partial<HistoryPoint> = {}): HistoryPoint {
 // from 초부터 to 초까지 초마다 한 점
 function points(from: number, to: number, change: (at: number) => Partial<HistoryPoint> = () => ({})): HistoryPoint[] {
   return Array.from({ length: to - from + 1 }, (_, index) => point(from + index, change(from + index)))
+}
+
+function elementPoint(at: number, change: Partial<ElementPoint> = {}): ElementPoint {
+  return { at, incoming: 100, capacity: 200, count: null, starting: null, queue: 0, ...change }
 }
 
 // 앱처럼 고리와 기록을 잇고 손으로 넘기는 프레임으로 돌린다
@@ -111,7 +115,7 @@ describe('SPEC-005 그래프가 그릴 값 — 트래픽과 올 모양', () => {
       const data = graphDataOf(architecture, points(1, 3, () => ({ traffic: 0, responseTime: null, errorRate: null })))
 
       expect(data.max).toBe(0)
-      expect(data.response).toEqual({ points: [], max: 0, down: [] })
+      expect(data.response).toEqual({ lines: [], max: 0, down: [] })
       expect(linePath(data.traffic, data.axis, data.max)).not.toMatch(/NaN|Infinity/)
       expect(data.upcoming.every(([, rate]) => rate === 0)).toBe(true)
     }
@@ -119,10 +123,10 @@ describe('SPEC-005 그래프가 그릴 값 — 트래픽과 올 모양', () => {
 })
 
 describe('SPEC-005 그래프가 그릴 값 — 응답 시간', () => {
-  it('보내는 요청이 없어 값이 없는 때는 점에서 뺀다', () => {
-    const data = graphDataOf(userAndServer(), points(1, 4, (at) => (at === 2 ? { responseTime: null } : {})))
+  it('보내는 요청이 없어 값이 없는 때에서 선이 끊긴다(앞뒤를 잇지 않는다)', () => {
+    const data = graphDataOf(userAndServer(), points(1, 6, (at) => (at === 3 || at === 4 ? { responseTime: null } : {})))
 
-    expect(data.response.points.map(([at]) => at)).toEqual([1, 3, 4])
+    expect(data.response.lines.map((line) => line.map(([at]) => at))).toEqual([[1, 2], [5, 6]])
   })
 
   it('AC-23 먼저 무너진 곳이 있는 구간은 그친 시각까지이고, 그치지 않았으면 마지막 점까지다', () => {
@@ -177,6 +181,167 @@ describe('SPEC-005 그래프가 그릴 값 — 지금 선과 이름표', () => {
   })
 })
 
+describe('SPEC-005 그래프가 그릴 값 — 고른 요소', () => {
+  const server = compute('서버', HUNDRED)
+
+  it.each([
+    ['고른 것이 없으면', null],
+    ['발생원이면', '사용자'],
+    ['아키텍처에 없는 id 면', '지운 것'],
+  ])('%s 더 그리지 않는다', (_case, id) => {
+    expect(pickedElementOf(userAndServer(), id)).toBeNull()
+  })
+
+  it('AC-19 처리 한도가 있는 요소면 들어오는 양과 처리 한도의 점들이 있고, 눈금이 둘을 모두 담는다', () => {
+    const picked = [elementPoint(1, { incoming: 50, capacity: 5000 }), elementPoint(2, { incoming: 9000, capacity: 5000 })]
+    const data = graphDataOf(userAndServer(1000), points(1, 2), server, picked)
+
+    expect(data.picked).toMatchObject({ kind: 'load', incoming: [[1, 50], [2, 9000]], limit: [[1, 5000], [2, 5000]] })
+    expect(data.max).toBeGreaterThan(9000)
+    expect(graphDataOf(userAndServer(1000), points(1, 2), server, [elementPoint(1, { capacity: 20_000 })]).max).toBeGreaterThan(20_000)
+  })
+
+  it('AC-20 못 따라간 동안은 들어오는 양이 처리 한도를 넘은 구간뿐이다. 같거나 부동소수 오차만큼 넘은 것은 아니다', () => {
+    const incoming = [100, 300, 300, 200, 200.00000000000003, 300, 300]
+    const data = graphDataOf(userAndServer(), points(1, 7), server, incoming.map((value, index) => elementPoint(index + 1, { incoming: value })))
+
+    expect(data.picked).toMatchObject({ behind: [{ from: 2, to: 4 }, { from: 6, to: 7 }] })
+  })
+
+  it('AC-20 "자동 확장하는 API"의 API 서버는 1:00 에 뛰어 2:15 에 따라잡을 때까지 못 따라간다', () => {
+    const { architecture } = exampleById('autoscaleApi')
+    const { history, pass } = setup(architecture)
+    pass(300)
+
+    expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'api')).picked).toMatchObject({ behind: [{ from: 60, to: 135 }] })
+    expect(createGraphReader(history)(architecture, pickedElementOf(architecture, 'db')).picked).toMatchObject({ behind: [] })
+  })
+
+  it('처리 한도가 없는 요소면 들어오는 양만 있다', () => {
+    const data = graphDataOf(userAndServer(), points(1, 2), server, [elementPoint(1, { capacity: null }), elementPoint(2, { capacity: null })])
+
+    expect(data.picked).toEqual({ kind: 'load', incoming: [[1, 100], [2, 100]], limit: [], behind: [] })
+  })
+
+  it('AC-21 큐면 쌓인 것이 제 눈금으로 있고, 위 칸의 눈금은 트래픽 그대로다', () => {
+    const architecture = userAndServer(1000)
+    const data = graphDataOf(architecture, points(1, 2), queue('큐'), [elementPoint(1, { queue: 0 }), elementPoint(2, { queue: 50_000 })])
+
+    expect(data.picked).toMatchObject({ kind: 'queue', waiting: [[1, 0], [2, 50_000]] })
+    expect(data.picked?.kind === 'queue' && data.picked.max).toBeGreaterThan(50_000)
+    expect(data.max).toBe(graphDataOf(architecture, points(1, 2)).max)
+  })
+
+  it('범례는 고른 것에 따라 그리는 선만이다', () => {
+    const labels = (...args: Parameters<typeof legendOf>) => legendOf(...args).map(({ label }) => label)
+
+    expect(labels(null, false)).toEqual(['트래픽', '올 모양'])
+    expect(labels(server, true)).toEqual(['트래픽', '올 모양', '들어오는 양', '처리 한도', '못 따라간 동안'])
+    expect(labels(server, false)).toEqual(['트래픽', '올 모양', '들어오는 양'])
+    expect(labels(queue('큐'), false)).toEqual(['트래픽', '올 모양', '쌓인 것'])
+  })
+})
+
+describe('SPEC-005 그래프가 그릴 값 — 고른 요소의 이름표', () => {
+  // 사용자 1,000 → 문 → 서버(초당 100, 개수 1) → 큐, 사용자 → DB(한도 없음)
+  const architecture: Architecture = {
+    duration: 300,
+    elements: [source('사용자', 1000), loadBalancer('문', 5000), compute('서버', { ...HUNDRED, count: 1 }), queue('큐'), db('DB', { workTime: 0 })],
+    connections: [connect('사용자', '문'), connect('문', '서버'), connect('서버', '큐'), connect('사용자', 'DB')],
+  }
+
+  function rateOf(target: Architecture, id: string, seconds: number): readonly string[] | undefined {
+    const { loop, pass } = setup(target)
+    pass(seconds)
+    return nowMarkerOf(target, loop.getResult(), graphDataOf(target, []).axis, pickedElementOf(target, id))?.rate
+  }
+
+  it('AC-19 첫 줄은 그 요소에 들어오는 양, 둘째 줄은 처리 한도이고 컴퓨트면 개수도 있다', () => {
+    expect(rateOf(architecture, '문', 2)).toEqual(['초당 1,000', '처리 한도 5,000'])
+    expect(rateOf(architecture, '서버', 2)).toEqual(['초당 1,000', '처리 한도 100 · 개수 1'])
+    expect(rateOf(architecture, 'DB', 2)).toEqual(['초당 1,000'])
+  })
+
+  it('AC-19 뜨는 중인 것이 있으면 개수가 "N+M" 이다', () => {
+    // 1:00 에 뛰고 15초 뒤 첫 확인에서 하나가 뜨기 시작한다
+    expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 개수 3+1'])
+  })
+
+  it('AC-21 큐면 "쌓임 N" 이다', () => {
+    // 초당 100 씩 10초
+    expect(rateOf(architecture, '큐', 10)).toEqual(['쌓임 1,000'])
+  })
+
+  it('놓고 아직 돌지 않은 요소는 값이 "—" 다', () => {
+    const { loop, pass } = setup(architecture)
+    pass(2)
+    const axis = graphDataOf(architecture, []).axis
+
+    expect(nowMarkerOf(architecture, loop.getResult(), axis, compute('새 서버'))?.rate).toEqual(['초당 —'])
+    expect(nowMarkerOf(architecture, loop.getResult(), axis, queue('새 큐'))?.rate).toEqual(['쌓임 —'])
+  })
+})
+
+describe('SPEC-005 그래프가 그릴 값 — 포인터 값', () => {
+  const { architecture } = exampleById('autoscaleApi')
+  const api = pickedElementOf(architecture, 'api')
+
+  // 축은 0:00~5:00 이라 seconds ÷ 300 이 자리다
+  function pointed(history: GraphHistory, seconds: number, picked = api) {
+    return pointerMarkerOf(architecture, history, graphDataOf(architecture, history.readPoints(0, Infinity)).axis, seconds / 300, picked)
+  }
+
+  it('AC-25 지난 시각은 기록의 그 초 값이다(고른 요소의 값, 그때의 응답 시간과 무너짐)', () => {
+    const { history, pass } = setup(architecture)
+    pass(120)
+
+    expect(pointed(history, 30.4)).toEqual({ at: 30, rate: ['초당 150', '처리 한도 300 · 개수 3'], response: '응답 80ms', down: false })
+    expect(pointed(history, 80)).toMatchObject({ at: 80, rate: ['초당 600', '처리 한도 300 · 개수 3+1'], response: '응답 3.0초 · 오류 50%', down: true })
+    expect(pointed(history, 80, null).rate).toEqual(['초당 600'])
+  })
+
+  it('AC-25 지나지 않은 시각은 고른 요소가 있어도 올 모양의 값만이다', () => {
+    const { history, pass } = setup(architecture)
+    pass(30)
+
+    expect(pointed(history, 60)).toEqual({ at: 60, rate: ['초당 600'], response: null, down: false })
+    expect(pointed(history, 270)).toEqual({ at: 270, rate: ['초당 150'], response: null, down: false })
+  })
+
+  it('첫 점보다 앞(0:00)이면 첫 점이고, 아직 돌지 않았으면 0:00 도 올 모양이다', () => {
+    const { history, pass } = setup(architecture)
+    expect(pointed(history, 0)).toMatchObject({ at: 0, rate: ['초당 150'], response: null })
+
+    pass(5)
+    expect(pointed(history, 0)).toMatchObject({ at: 1, response: '응답 80ms' })
+  })
+
+  it('AC-28 축이 밀린 뒤에는 밀린 축의 시각이다', () => {
+    const steady = userAndServer(50)
+    const { history, pass } = setup(steady)
+    pass(320)
+    const { axis } = graphDataOf(steady, history.readPoints(0, Infinity))
+
+    expect(pointerMarkerOf(steady, history, axis, 0.5, null).at).toBe(170)
+    expect(pointerMarkerOf(steady, history, axis, 1, null)).toMatchObject({ at: 320, rate: ['초당 50'] })
+  })
+
+  it('고른 요소가 아직 없던 시각은 "—" 다', () => {
+    const before = userAndServer(50)
+    const { loop, history, pass } = setup(before)
+    pass(10)
+    const added: Architecture = { ...before, elements: [...before.elements, queue('큐')], connections: [...before.connections, connect('서버', '큐')] }
+    loop.setArchitecture(added)
+    history.setArchitecture(added)
+    pass(10)
+    const { axis } = graphDataOf(added, history.readPoints(0, Infinity))
+    const rateAt = (seconds: number) => pointerMarkerOf(added, history, axis, seconds / 300, pickedElementOf(added, '큐')).rate
+
+    expect(rateAt(5)).toEqual(['쌓임 —'])
+    expect(rateAt(20)).toEqual([expect.stringMatching(/^쌓임 [\d,]+$/)])
+  })
+})
+
 describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
   function reading(architecture: Architecture) {
     const parts = setup(architecture)
@@ -206,6 +371,30 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     }
   })
 
+  it('AC-22 고른 요소가 바뀌면 기록이 그대로여도 새 요소의 선을 처음 시각부터 만든다', () => {
+    const { architecture } = exampleById('autoscaleApi')
+    const { read, pass } = reading(architecture)
+    pass(90)
+    const api = read(architecture, pickedElementOf(architecture, 'api'))
+    const database = read(architecture, pickedElementOf(architecture, 'db'))
+
+    expect(api.picked).toMatchObject({ limit: expect.arrayContaining([[1, expect.closeTo(300)]]) })
+    expect(database.picked).toMatchObject({ limit: expect.arrayContaining([[1, expect.closeTo(800)]]) })
+    expect(database.picked?.kind === 'load' && database.picked.incoming).toHaveLength(90)
+    // 이름을 바꾸는 것처럼 요소가 새 객체가 되어도 같은 요소면 그대로다
+    expect(read(architecture, compute('db'))).toBe(database)
+    expect(read(architecture).picked).toBeNull()
+  })
+
+  it('AC-24 도는 중에 꼭대기를 바꿔도 고른 요소의 지난 선은 그대로다', () => {
+    const before = userAndServer(1000)
+    const { read, pass } = reading(before)
+    pass(10)
+    const picked = read(before, pickedElementOf(before, '서버')).picked
+
+    expect(read(userAndServer(2000), pickedElementOf(before, '서버')).picked).toEqual(picked)
+  })
+
   it('AC-26 처음부터를 누르면 지난 선이 비고 올 모양은 0 부터다', () => {
     const architecture = userAndServer(1000)
     const { loop, read, pass } = reading(architecture)
@@ -213,7 +402,7 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     expect(read(architecture).traffic).toHaveLength(10)
 
     loop.reset()
-    expect(read(architecture)).toMatchObject({ traffic: [], response: { points: [], down: [] } })
+    expect(read(architecture)).toMatchObject({ traffic: [], response: { lines: [], down: [] } })
     expect(read(architecture).upcoming[0][0]).toBe(0)
   })
 

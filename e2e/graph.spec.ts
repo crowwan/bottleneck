@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { boxOf, canvasOf, opened, openFromMenu, paletteButton } from './docPage'
+import { blockNamed, boxOf, canvasOf, opened, openFromMenu, paletteButton } from './docPage'
 
-// 그래프 띠의 실제 배치(SPEC-005): 띠의 자리와 폭, 접힘과 캔버스 높이, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390.
+// 그래프 띠의 실제 배치(SPEC-005): 띠의 자리와 폭, 접힘과 캔버스 높이, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390,
+// 포인터 선의 자리와 고른 요소의 긴 이름표(#117).
 // 지금 선·이름표에는 역할이 없어 클래스와 data 속성으로 읽는다("요소 찾기"의 예외). 자리는 멈춘 뒤에 잰다
 
 const AUTOSCALE = '자동 확장하는 API' // 모양이 "갑자기"라 5:00 에 저절로 멈춘다
@@ -22,15 +23,25 @@ function elapsedOf(page: Page): Locator {
   return page.getByRole('timer', { name: '지난 시간' })
 }
 
-function labelsOf(page: Page): Locator {
-  return graphOf(page).locator('[data-marker="now"] .graph-label')
+function labelsOf(page: Page, marker: 'now' | 'pointer' = 'now'): Locator {
+  return graphOf(page).locator(`[data-marker="${marker}"] .graph-label`)
 }
 
-// 지금 선의 자리: 그래프 폭에 대한 비율(0 왼쪽 끝, 1 오른쪽 끝)
-async function nowRatio(page: Page): Promise<number> {
+// 지금 선·포인터 선의 자리: 그래프 폭에 대한 비율(0 왼쪽 끝, 1 오른쪽 끝)
+async function markerRatio(page: Page, marker: 'now' | 'pointer'): Promise<number> {
   const graph = await boxOf(graphOf(page))
-  const marker = await boxOf(graphOf(page).locator('[data-marker="now"]'))
-  return (marker.x - graph.x) / graph.width
+  const line = await boxOf(graphOf(page).locator(`[data-marker="${marker}"]`))
+  return (line.x - graph.x) / graph.width
+}
+
+function nowRatio(page: Page): Promise<number> {
+  return markerRatio(page, 'now')
+}
+
+// 포인터를 그래프의 그 비율 자리에 올린다
+async function pointAt(page: Page, ratio: number): Promise<void> {
+  const graph = await boxOf(graphOf(page))
+  await page.mouse.move(graph.x + graph.width * ratio, graph.y + graph.height / 2)
 }
 
 // 5분 시험을 16배로 끝까지 돌린다(저절로 멈춘다)
@@ -40,10 +51,10 @@ async function runToEnd(page: Page): Promise<void> {
   await expect(elapsedOf(page)).toHaveText('5:00', { timeout: 60_000 })
 }
 
-async function expectLabelsInside(page: Page): Promise<void> {
+async function expectLabelsInside(page: Page, marker: 'now' | 'pointer' = 'now'): Promise<void> {
   const graph = await boxOf(graphOf(page))
-  await expect(labelsOf(page)).toHaveCount(3)
-  for (const label of await labelsOf(page).all()) {
+  await expect(labelsOf(page, marker)).toHaveCount(3)
+  for (const label of await labelsOf(page, marker).all()) {
     const box = await boxOf(label)
     expect(box.x).toBeGreaterThanOrEqual(graph.x - 0.5)
     expect(box.x + box.width).toBeLessThanOrEqual(graph.x + graph.width + 0.5)
@@ -160,5 +171,54 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect(graph.x).toBeGreaterThanOrEqual(0)
     expect(graph.x + graph.width).toBeLessThanOrEqual(390)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+
+  for (const width of [1280, 760]) {
+    test(`AC-25 폭 ${width} 에서 포인터를 올리면 그 자리에 선이 서고, 고른 요소의 이름표가 어디서든 그래프 안에 있으며, 벗어나면 사라진다`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/')
+      await opened(page)
+      await runToEnd(page)
+      await blockNamed(page, 'API 서버').click()
+      await expect(labelsOf(page).nth(1)).toContainText('처리 한도')
+      await expectLabelsInside(page)
+
+      for (const ratio of [0.002, 0.3, 0.45, 0.69, 0.71, 0.998]) {
+        await pointAt(page, ratio)
+        // 선은 가장 가까운 초에 선다(1초 = 1/300)
+        await expect.poll(() => markerRatio(page, 'pointer')).toBeCloseTo(ratio, 2)
+        await expectLabelsInside(page, 'pointer')
+        // 두 이름표가 겹치지 않게 지금 값 이름표는 숨는다
+        await expect(labelsOf(page).first()).toBeHidden()
+      }
+      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText(/^초당 150처리 한도 [\d,]+ · 개수 \d+$/)
+
+      await toggleOf(page).hover()
+      await expect(labelsOf(page, 'pointer')).toHaveCount(0)
+      await expect(labelsOf(page).first()).toBeVisible()
+    })
+  }
+
+  test.describe('터치', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+    test('AC-25 누르고 있는 동안만 그 시각의 값이 뜨고, 손을 떼면 사라진다', async ({ page }) => {
+      await page.goto('/')
+      await opened(page)
+      await toggleOf(page).click()
+      const graph = await boxOf(graphOf(page))
+      const touch = await page.context().newCDPSession(page)
+      const point = (ratio: number) => ({ x: graph.x + graph.width * ratio, y: graph.y + graph.height / 2 })
+
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0.5)] })
+      await expect.poll(() => markerRatio(page, 'pointer')).toBeCloseTo(0.5, 2)
+      // 옆으로 끌면 화면이 밀리지 않고 선이 따라온다
+      for (const ratio of [0.6, 0.7, 0.8]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(ratio)] })
+      await expect.poll(() => markerRatio(page, 'pointer')).toBeCloseTo(0.8, 2)
+
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect(labelsOf(page, 'pointer')).toHaveCount(0)
+    })
   })
 })

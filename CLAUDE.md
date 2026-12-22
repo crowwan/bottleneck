@@ -27,6 +27,7 @@
   - #114: 예시 넷째 "자동 확장하는 API"(`autoscaleApi`, `src/sim/examples.ts`) — 사용자(갑자기, 꼭대기 초당 600) → ALB → API 서버(EKS 파드 3, 자동 확장 켬) → DB(RDS 보통). 1:00 에 뛰어 2:15 에 따라잡고(가장 많을 때 11개) 끝 값으로 이어 가면 4개까지 준다. 숫자는 `examples-run.test.ts` 와 스펙 "예시 넷째" 표에 고정. 처음 방문에 열리는 것은 그대로 "큐로 나눈 비동기 작업"
   - #115: 조작 줄에서 모양·길이 고르기. 발생원마다 숫자 칸 뒤 "〈이름〉 모양"(setSettings), 멈춤 앞 "시험 길이"(setDuration), 둘 다 panelActions.edit 로 한 단계, 좁은 화면에서도. 목록·그림의 점·끝난 알림 문장은 `src/controls/loadTest.ts`. 끝나서 멈추면(loop.isFinished) 단추가 "끝 값으로 이어 가기"(폭은 가장 긴 이름에 고정)이고 알림 한 줄. 끝나서 멈춘 채 다른 것을 열면 연 문서는 돈다(App 이 loopRef 로 고리에 묻는다, 사람이 멈춘 것이면 멈춘 채). 폭 390 은 세 줄 157px(슬라이더가 `--traffic-slider-min-w` 까지 줄고 시간 묶음은 display: contents), 1280 은 발생원 하나 한 줄·둘 두 줄
   - #116: 그래프 띠를 앱에 붙임(트래픽·올 모양·응답 시간). 화면 네 줄, 접힘은 App 의 상태(처음만 화면 폭을 따름, 저장 안 함). 기록은 LiveView 가 고리 바로 뒤에 만들고 고친 아키텍처를 고리·기록 둘 다에 넘긴다. 그릴 값은 순수 함수 `src/graph/graphView.ts`(기록·올 모양이 그대로면 같은 객체), React 로 그린다(요소 30개 16배에서 펼침·접힘 프레임 같음). 이어진 발생원은 `connectedSourcesOf`(architecture.ts) 하나로. 놓기 줄이 낮으면 종류 목록만 스크롤하고 되돌리기·다시 하기는 늘 보인다. 높이 720 에서 놓기 줄로 여럿 놓는 E2E 는 띠를 접고 시작한다
+  - #117: 고른 요소의 선(들어오는 양·처리 한도·못 따라간 동안, 큐는 쌓인 것)·이름표·범례와 포인터 값. App 이 고른 요소를 `pickedElementOf`(발생원·연결은 null)로 구해 `LiveGraph` 와 `legendOf` 에 넘긴다. `createGraphReader` 는 고른 id 도 비교해 바꾸면 `history.readElement` 로 처음부터 다시 만든다. 포인터는 `Graph` 의 `onPointer`(축의 비율, 벗어나면 null) → `LiveGraph` 가 자리를 갖고 `pointerMarkerOf` 로 값을 만든다(정수 초, 지나지 않은 시각은 올 모양만). 응답 시간은 `response.lines`(값이 없는 때에서 끊긴 선들). 못 따라간 동안은 들어오는 양 > 처리 한도뿐이라 블록의 무너짐보다 먼저 끝난다
 - 끝난 스펙: SPEC-001 흐름 계산 (`docs/specs/SPEC-001-flow-model.md`, done 2026-12-20, 상위 이슈 #14, 하위 #15~#21). 계산은 `src/sim`, 화면이 아는 것은 `createState`·`step`·`readResult` 셋
   - #15: 값의 타입·연결 방식·제품 표·저장 형식(`src/sim`)
   - #16: 검사(`validateArchitecture`, 문제 코드 여덟 개 — 스펙의 짝·자기 자신·두 번째 연결·순환·범위 + 겹치는 id·없는 요소·자동 확장 최소>최대)와 기준 예시(`BASELINE_ARCHITECTURE`)
@@ -85,7 +86,7 @@
   - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts`·`src/graph/graphView*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`), 조작 줄의 모양·길이(배치·키보드·새로 고침)는 `e2e/load-test.spec.ts`, 그래프 띠의 배치(폭·접힘·지금 선·축 밀림·폭 390)는 `e2e/graph.spec.ts`, 포커스 링을 그림으로 보는 도우미는 `e2e/focusRing.ts`. 끝난 뒤의 단추·알림·다른 것 열기는 `src/AppLoad.test.tsx`
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`), 조작 줄의 모양·길이(배치·키보드·새로 고침)는 `e2e/load-test.spec.ts`, 그래프 띠의 배치(폭·접힘·지금 선·축 밀림·폭 390·포인터 선과 고른 요소의 이름표·터치)는 `e2e/graph.spec.ts`, 포커스 링을 그림으로 보는 도우미는 `e2e/focusRing.ts`. 끝난 뒤의 단추·알림·다른 것 열기는 `src/AppLoad.test.tsx`, 고른 요소에 따른 그래프의 선·범례와 포인터 값은 `src/AppGraph.test.tsx`
 
 ## 실행
 
@@ -195,14 +196,14 @@ src/
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받는 범위 문장
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
   graph/          부하 테스트의 그래프 부품(SPEC-005). 그릴 값과 처리기만 받는다
-    graphData.ts  그릴 값의 타입(GraphData·GraphMarkerData·GraphPoint·GraphSpan)
+    graphData.ts  그릴 값의 타입(GraphData·GraphMarkerData·GraphPoint·GraphSpan·LegendItem)
     geometry.ts   (시각, 값) → 그림 좌표, 못 따라간 동안의 면, 이름표·눈금 글자의 자리. 순수 함수
     Graph         시간 그래프(선은 data 가 바뀔 때만, 지금 선·포인터 선은 transform 만). 폭은 재지 않고 CSS 가 늘린다
     GraphStrip    그래프 띠(접는 단추·범례·그래프 자리). 옆으로 넘치는 것을 자른다
     ShapeSelect   모양 고르는 칸(작은 그림 + SelectBox)
     history.ts    그래프의 기록(초마다 한 점, 고리 구독). React·브라우저 전역 금지(린트)
-    graphView.ts  기록·아키텍처·결과 → 그릴 값(축·올 모양·눈금·지금 선 이름표). React·브라우저 전역 금지(린트)
-    LiveGraph     고리·기록을 Graph 에 잇는다(앱이 쓰는 것). 접히면 없다
+    graphView.ts  기록·아키텍처·결과 → 그릴 값(축·올 모양·눈금·고른 요소의 선·지금 선과 포인터 선의 이름표·범례). React·브라우저 전역 금지(린트)
+    LiveGraph     고리·기록·고른 요소를 Graph 에 잇고 포인터의 자리를 갖는다(앱이 쓰는 것). 접히면 없다
   doc/            저장과 예시 부품(SPEC-004). 값과 처리기만 받는다
     DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 감싸는 칸의 폭에서 말줄임, 누르는 곳은 위아래 44)
     NameMenu      앱의 이름 단추 + 이름 메뉴(펼침·첫 줄 포커스·Esc·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 막기·이름 칸 초안). 줄은 받는다. menuPlace.ts: 메뉴가 화면 오른쪽 끝을 넘을 때 옮길 거리, 순수 함수

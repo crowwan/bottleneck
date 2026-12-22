@@ -11,7 +11,7 @@ const TRAFFIC_ONLY: GraphData = {
   traffic: [[0, 300], [150, 300]],
   upcoming: [[150, 300], [300, 300]],
   picked: null,
-  response: { points: [[0, 0.1], [150, 0.1]], max: 1, down: [] },
+  response: { lines: [[[0, 0.1], [150, 0.1]]], max: 1, down: [] },
 }
 const NOW: GraphMarkerData = { at: 150, rate: ['초당 300'], response: '응답 100ms', down: false }
 
@@ -87,6 +87,38 @@ describe('SPEC-005 그래프', () => {
     expect(marker('now')).not.toBeNull()
   })
 
+  it('AC-25 포인터의 자리를 그래프 폭의 비율로 알리고, 벗어나면 null 이다. 밖으로 끌면 양 끝에서 멈춘다', () => {
+    const onPointer = vi.fn()
+    render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} onPointer={onPointer} />)
+    vi.spyOn(graph(), 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 400, 150))
+
+    fireEvent.pointerMove(graph(), { clientX: 200 })
+    fireEvent.pointerDown(graph(), { clientX: 300 })
+    fireEvent.pointerMove(graph(), { clientX: 900 })
+    fireEvent.pointerMove(graph(), { clientX: 20 })
+    fireEvent.pointerLeave(graph())
+    fireEvent.pointerCancel(graph())
+    expect(onPointer.mock.calls).toEqual([[0.25], [0.5], [1], [0], [null], [null]])
+  })
+
+  it('AC-25 포인터 값만 바뀌면 선을 다시 그리지 않는다', () => {
+    const pointer: GraphMarkerData = { at: 60, rate: ['초당 300'], response: '응답 100ms', down: false }
+    const data: GraphData = { ...TRAFFIC_ONLY, traffic: [...TRAFFIC_ONLY.traffic] }
+    const { rerender } = render(<Graph label="시간 그래프" data={data} now={NOW} pointer={pointer} />)
+    const redraw = vi.spyOn(data.traffic, 'map')
+
+    rerender(<Graph label="시간 그래프" data={data} now={NOW} pointer={{ ...pointer, at: 61 }} />)
+    expect(marker('pointer')?.textContent).toContain('1:01')
+    expect(redraw).not.toHaveBeenCalled()
+  })
+
+  it('응답 시간의 선이 여럿이면 끊어 그린다', () => {
+    const response = { ...TRAFFIC_ONLY.response, lines: [[[0, 0.1], [50, 0.1]], [[100, 0.1], [150, 0.1]]] } as const
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, response }} now={NOW} />)
+
+    expect(graph().querySelector('[data-line="response"]')?.getAttribute('d')?.match(/[ML]/g)).toEqual(['M', 'L', 'M', 'L'])
+  })
+
   it('AC-28 지금 선이 오른쪽 끝에 있으면 이름표가 왼쪽에 놓인다', () => {
     const { rerender } = render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} />)
     expect(marker('now')).toHaveAttribute('data-side', 'right')
@@ -113,7 +145,7 @@ describe('SPEC-005 그래프', () => {
   })
 
   it('AC-26 아직 돌지 않았으면(점 없음, 지금 없음) 눈금과 올 모양만 남고 깨지지 않는다', () => {
-    const empty: GraphData = { ...TRAFFIC_ONLY, max: 0, traffic: [], response: { points: [], max: 0, down: [] } }
+    const empty: GraphData = { ...TRAFFIC_ONLY, max: 0, traffic: [], response: { lines: [], max: 0, down: [] } }
     render(<Graph label="시간 그래프" data={empty} now={null} />)
 
     expect(marker('now')).toBeNull()

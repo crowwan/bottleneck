@@ -31,11 +31,14 @@ export type GraphData = {
   readonly upcoming: readonly GraphPoint[] // 올 모양, 지금부터 축 끝까지. 바로 뛰는 곳은 같은 시각의 점 둘
   readonly picked: PickedLines | null
   readonly response: {
-    readonly points: readonly GraphPoint[]
+    readonly lines: ReadonlyArray<readonly GraphPoint[]> // 값이 없는 때(보내는 요청이 없음)에서 끊긴 선들
     readonly max: number // 아래 칸 세로 눈금의 끝
     readonly down: readonly GraphSpan[] // 먼저 무너진 곳이 있는 동안
   }
 }
+
+// 범례 한 항목: 그래프의 어느 선인가와 그 이름
+export type LegendItem = { readonly line: 'traffic' | 'upcoming' | 'incoming' | 'limit' | 'behind' | 'waiting'; readonly label: string }
 
 // 세로 선 하나와 그 옆 이름표. 지금 선과 포인터 선이 같은 모양을 쓴다
 export type GraphMarkerData = {
