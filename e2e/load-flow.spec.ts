@@ -87,8 +87,8 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     expect(before).toHaveLength(1)
     expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
     expect(Math.abs(before[0].to - 165)).toBeLessThanOrEqual(2)
-    const cluster = page.getByRole('img', { name: /^API 서버 클러스터\. / })
-    await expect(cluster).toHaveAccessibleName(/^API 서버 클러스터\. 노드 3\. /)
+    const cluster = page.getByRole('img', { name: /^EKS 클러스터\. / })
+    await expect(cluster).toHaveAccessibleName(/^EKS 클러스터\. 노드 3\. /)
 
     await page.getByRole('button', { name: '노드 확장' }).click()
     const startup = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드가 뜨는 시간' })

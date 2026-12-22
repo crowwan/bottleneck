@@ -32,7 +32,7 @@ function toggleOf(page: Page): Locator {
 }
 
 function clusterOf(page: Page): Locator {
-  return stripOf(page).getByRole('img', { name: / 클러스터\. / })
+  return stripOf(page).getByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 // 가운데(노드 상자들과 자리 없음 묶음). 여기만 스크롤한다
@@ -130,7 +130,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     const strip = await boxOf(stripOf(page))
     await pickApi(page)
 
-    await expect(clusterOf(page)).toHaveAccessibleName('API 서버 클러스터. 노드 10. 파드 도는 중 40, 자리 없음 4. 노드 최대')
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 10. API 서버 파드 도는 중 40, 자리 없음 4. 노드 최대')
     await expect(podsOf(page, 'running')).toHaveCount(40)
     await expect(podsOf(page, 'waiting')).toHaveCount(4)
     expect(await hiddenHeight(page)).toBe(0)

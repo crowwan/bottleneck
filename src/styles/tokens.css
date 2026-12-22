@@ -43,6 +43,8 @@
   --color-select-box: rgba(28, 30, 33, 0.06);
   /* 꺼진 단추(되돌리기·다시 하기)의 그림. 글자 색에 투명도를 쓰지 않아 단색으로 둔다 */
   --color-ink-disabled: #9AA1AB;
+  /* 고르지 않은 Deployment 의 파드 칸(SPEC-010). 새 색 없이 같은 옅은 회색을 빌린 역할 이름 */
+  --color-pod-other: var(--color-ink-disabled);
   /* 알림 한 줄(SPEC-004): 먹 바탕에 흰 글자. 새 색 없이 먹·흰 면을 빌린 역할 이름. 앱의 알림에는 빨강을 쓰지 않는다 */
   --color-notice: var(--color-ink);
   --color-on-notice: var(--color-block);

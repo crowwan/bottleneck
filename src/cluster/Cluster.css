@@ -1,4 +1,5 @@
-/* 클러스터 칸(SPEC-006). 상자와 칸은 먹과 회색, 빨강은 무너진 동안의 도는 중인 파드, 주황은 자리 없음뿐이다. 움직임 효과는 없다 */
+/* 클러스터 칸(SPEC-006). 상자와 칸은 먹과 회색, 빨강은 무너진 동안의 도는 중인 파드, 주황은 자리 없음뿐이다.
+ * 고르지 않은 Deployment 의 파드는 옅은 회색 하나로만 그린다(SPEC-010). 움직임 효과는 없다 */
 
 /* 그래프의 오른쪽: 폭은 토큰, 높이는 그래프와 같다. 머리·범례는 남고 가운데만 스크롤한다 */
 .cluster {
@@ -56,7 +57,7 @@
   overflow: hidden auto;
 }
 
-/* 노드 상자: 그래프 높이에 세 줄이 들게 글자 줄의 높이를 글자만큼으로 줄인다. 뜬 것은 실선, 뜨는 중은 점선. 폭은 칸의 수가 아니라 한 줄의 자리로 정해져 상태가 바뀌어도 그대로다 */
+/* 노드 상자: 그래프 높이에 세 줄이 들게 글자 줄의 높이를 글자만큼으로 줄인다. 뜬 것은 실선, 뜨는 중은 점선. 폭은 머리의 글자("노드 3 · c")로 정해져 파드의 수로는 바뀌지 않는다 */
 .cluster-box {
   display: flex;
   flex-direction: column;
@@ -110,8 +111,8 @@
   background: var(--color-ink);
 }
 
-/* 무너진 동안. 범례의 견본은 먹 그대로다 */
-.cluster-nodes[data-down='true'] .pod[data-pod='running'] {
+/* 고른 Deployment 가 무너진 동안. 범례의 견본은 먹 그대로다 */
+.pod[data-down] {
   border-color: var(--color-down);
   background: var(--color-down);
 }
@@ -126,14 +127,48 @@
   background: var(--color-warn-fill);
 }
 
+/* 다른 Deployment 의 파드(SPEC-010): 채움·빗금·점선은 그대로 두고 옅은 회색 하나로. 고른 것과는 진하기로 갈린다 */
+.pod[data-other] {
+  border-color: var(--color-pod-other);
+}
+
+.pod[data-other][data-pod='running'] {
+  background: var(--color-pod-other);
+}
+
+.pod[data-other][data-pod='starting'] {
+  background: repeating-linear-gradient(135deg, var(--color-pod-other) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
+}
+
+.pod[data-other][data-pod='waiting'] {
+  background: none;
+}
+
+/* 범례: 한 줄에 들지 않으면(다른 워크로드가 있을 때) 감긴다. 그만큼 가운데가 낮아진다 */
 .cluster-legend {
   display: flex;
   flex: none;
-  gap: var(--space-gutter);
+  flex-wrap: wrap;
+  gap: 0 var(--space-gutter);
 }
 
 .cluster-legend span {
   display: flex;
   align-items: center;
   gap: var(--space-stack-tight);
+}
+
+/* 파드 칸에 올리면 뜨는 정보: 요소의 정보와 같은 종이에 한 줄. 아주 긴 이름은 폭 안에서 감긴다 */
+.pod-tip {
+  box-sizing: border-box;
+  max-width: var(--tip-w);
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
 }
