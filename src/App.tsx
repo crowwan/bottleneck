@@ -394,7 +394,7 @@ function applying(command: EditCommand): (editor: Editor) => Editor {
 
 // 고른 것을 지우는 명령. 요소를 지우면 닿은 연결도 같이 지워진다(명령 하나, 되돌리기 한 단계)
 function removeCommandOf(selection: Selection): EditCommand {
-  return selection.type === 'element' ? { type: 'removeElement', id: selection.id } : { type: 'removeConnection', id: selection.id }
+  return selection.type === 'element' ? { type: 'removeElements', ids: [selection.id] } : { type: 'removeConnection', id: selection.id }
 }
 
 // 캔버스의 손동작 → 편집 상태·고른 것. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다

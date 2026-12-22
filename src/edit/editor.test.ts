@@ -56,8 +56,9 @@ function ids(architecture: Architecture) {
   }
 }
 
-function move(id: string, x: number, y: number): EditCommand {
-  return { type: 'moveElement', id, x, y }
+// 지금 자리에서 dx, dy 만큼
+function move(id: string, dx: number, dy: number): EditCommand {
+  return { type: 'moveElements', ids: [id], dx, dy }
 }
 
 describe('SPEC-003 되돌리기 기록', () => {
@@ -71,7 +72,7 @@ describe('SPEC-003 되돌리기 기록', () => {
   it('AC-24 고칠 때마다 한 단계씩 되돌려지고, 다시 하기로 다시 된다', () => {
     const edited = applyAll(createEditor(BASE), [
       { type: 'addElement', kind: 'compute', x: 1000, y: 0 },
-      move('api', 400, 400),
+      move('api', 0, 400),
       { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 900, shape: 'flat' } } },
     ])
     const once = undo(edited)
@@ -114,20 +115,20 @@ describe('SPEC-003 되돌리기 기록', () => {
 
   it('값이 그대로인 고침(같은 자리로 옮기기 등)은 단계를 만들지 않는다', () => {
     const editor = createEditor(BASE)
-    const result = succeeded(edit(editor, move('api', 405, 3)))
+    const result = succeeded(edit(editor, move('api', 5, 3)))
     expect(result.editor).toBe(editor)
     expect(canUndo(result.editor)).toBe(false)
   })
 
   it('되돌린 뒤 새로 고치면 다시 하기의 기억이 사라진다', () => {
-    const edited = applyAll(createEditor(BASE), [move('api', 400, 400), move('api', 400, 600)])
-    const afterNewEdit = apply(undo(edited), move('db', 800, 600))
+    const edited = applyAll(createEditor(BASE), [move('api', 0, 400), move('api', 0, 200)])
+    const afterNewEdit = apply(undo(edited), move('db', 0, 600))
     expect(canRedo(afterNewEdit)).toBe(false)
     expect(positionOf(afterNewEdit.present, 'api')).toEqual({ x: 400, y: 400 })
   })
 
   it(`50 단계까지 기억한다(HISTORY_LIMIT = ${HISTORY_LIMIT})`, () => {
-    const moves = Array.from({ length: 60 }, (_, index) => move('api', 400, (index + 1) * 20))
+    const moves = Array.from({ length: 60 }, () => move('api', 0, 20))
     let editor = applyAll(createEditor(BASE), moves)
     let undone = 0
     while (canUndo(editor)) {
@@ -142,7 +143,7 @@ describe('SPEC-003 되돌리기 기록', () => {
 
 describe('SPEC-003 한 단계의 크기', () => {
   it('AC-25 끌기 한 번(묶음 시작~끝)은 사이의 바뀜이 몇 번이든 한 단계로 되돌려진다', () => {
-    const dragging = slideAll(createEditor(BASE), [move('api', 420, 20), move('api', 440, 40), move('api', 460, 60)])
+    const dragging = slideAll(createEditor(BASE), [move('api', 20, 20), move('api', 20, 20), move('api', 20, 20)])
     expect(positionOf(dragging.present, 'api')).toEqual({ x: 460, y: 60 })
 
     const dropped = endBatch(dragging)
@@ -152,22 +153,22 @@ describe('SPEC-003 한 단계의 크기', () => {
   })
 
   it('AC-25 묶음 사이의 값은 기록에 쌓이지 않는다(묶음이 열린 동안에는 되돌릴 것이 늘지 않는다)', () => {
-    const dragging = slide(createEditor(BASE), move('api', 420, 20))
+    const dragging = slide(createEditor(BASE), move('api', 20, 20))
     expect(dragging.past).toEqual([])
     expect(dragging.batchStart).toBe(BASE)
   })
 
   it('AC-25 같은 값으로 끝난 묶음은 단계를 만들지 않는다', () => {
-    const dragged = endBatch(slideAll(createEditor(BASE), [move('api', 420, 20), move('api', 400, 0)]))
+    const dragged = endBatch(slideAll(createEditor(BASE), [move('api', 20, 20), move('api', -20, -20)]))
     expect(canUndo(dragged)).toBe(false)
     expect(dragged.present).toEqual(BASE)
   })
 
   it('묶음이 열린 채 한 단계 고치기(edit)가 오면 묶음을 먼저 닫는다: 묶음과 그 고치기는 따로 한 단계씩 되돌려진다', () => {
     // 화살표 키로 블록을 옮기던 중(묶음이 열림) 그 블록에서 Delete, 트래픽 슬라이더를 화살표로 움직이던 중 Delete 처럼
-    const moved = slide(createEditor(BASE), move('api', 420, 20))
+    const moved = slide(createEditor(BASE), move('api', 20, 20))
 
-    const removed = apply(moved, { type: 'removeElement', id: 'api' })
+    const removed = apply(moved, { type: 'removeElements', ids: ['api'] })
 
     expect(removed.batchStart).toBeNull()
     expect(positionOf(undo(removed).present, 'api')).toEqual({ x: 420, y: 20 })
@@ -175,7 +176,7 @@ describe('SPEC-003 한 단계의 크기', () => {
   })
 
   it('묶음이 열린 채 되돌리면 묶음을 먼저 닫고 묶음 전으로 돌아간다', () => {
-    const dragging = slide(createEditor(BASE), move('api', 420, 20))
+    const dragging = slide(createEditor(BASE), move('api', 20, 20))
     const undone = undo(dragging)
     expect(undone.present).toBe(BASE)
     expect(undone.batchStart).toBeNull()
@@ -183,14 +184,14 @@ describe('SPEC-003 한 단계의 크기', () => {
   })
 
   it('AC-25 요소와 같이 지워진 연결은 한 단계로 되살아난다', () => {
-    const removed = apply(createEditor(BASE), { type: 'removeElement', id: 'api' })
+    const removed = apply(createEditor(BASE), { type: 'removeElements', ids: ['api'] })
     expect(ids(removed.present).connections).toEqual(['c1', 'c4', 'c6', 'c7'])
     expect(undo(removed).present).toBe(BASE)
   })
 
   it('AC-25 ＋로 같이 생긴 요소와 연결은 한 단계로 되돌려진다', () => {
     const result = succeeded(edit(createEditor(BASE), { type: 'addConnected', from: 'cache', kind: 'db' }))
-    expect(result.created).toEqual({ elementId: 'e8', connectionId: 'c9' })
+    expect(result.created).toEqual({ elementId: 'e8', connectionId: 'c9', duplicatedIds: [] })
     expect(undo(result.editor).present).toBe(BASE)
   })
 })
@@ -205,7 +206,7 @@ describe('SPEC-003 id 를 다시 쓰지 않는다', () => {
   it('AC-28 지운 요소의 id 는 새로 놓은 요소가 받지 않는다', () => {
     const add = { type: 'addElement', kind: 'compute', x: 1000, y: 0 } as const
     const placed = succeeded(edit(createEditor(BASE), add))
-    const removed = apply(placed.editor, { type: 'removeElement', id: 'e8' })
+    const removed = apply(placed.editor, { type: 'removeElements', ids: ['e8'] })
     const again = succeeded(edit(removed, add))
     expect(placed.created.elementId).toBe('e8')
     expect(again.created.elementId).toBe('e9')
@@ -219,7 +220,7 @@ describe('SPEC-003 id 를 다시 쓰지 않는다', () => {
 
   it('AC-28 되돌리기로 되살린 요소는 제 id 로 돌아온다', () => {
     const placed = apply(createEditor(BASE), { type: 'addElement', kind: 'compute', x: 1000, y: 0 })
-    const removed = apply(placed, { type: 'removeElement', id: 'e8' })
+    const removed = apply(placed, { type: 'removeElements', ids: ['e8'] })
     expect(ids(undo(removed).present).elements).toContain('e8')
     expect(ids(redo(undo(removed)).present).elements).not.toContain('e8')
   })
@@ -291,5 +292,35 @@ describe('SPEC-008 확장 방식 바꾸기와 되돌리기', () => {
 
   it('이미 그 방식인 것을 다시 고르면 되돌릴 단계가 생기지 않는다', () => {
     expect(canUndo(apply(createEditor(BASE), { type: 'setScaleMethod', id: 'api', target: 'pods', method: 'utilization' }))).toBe(false)
+  })
+})
+
+describe('SPEC-009 여럿짜리 명령과 되돌리기 기록', () => {
+  it('AC-15 여럿을 끄는 동안의 옮기기는 놓을 때 한 단계이고, 되돌리기 한 번에 모두 돌아온다', () => {
+    const slideBoth: EditCommand = { type: 'moveElements', ids: ['api', 'queue'], dx: 20, dy: 40 }
+    const dragged = endBatch(slideAll(createEditor(BASE), [slideBoth, slideBoth]))
+
+    expect(positionOf(dragged.present, 'api')).toEqual({ x: 440, y: 80 })
+    expect(positionOf(dragged.present, 'queue')).toEqual({ x: 440, y: 260 })
+    expect(dragged.past).toHaveLength(1)
+    expect(undo(dragged).present).toBe(BASE)
+  })
+
+  it('AC-17 같이 지운 요소와 닿은 연결은 되돌리기 한 번에 모두 살아난다', () => {
+    const removed = apply(createEditor(BASE), { type: 'removeElements', ids: ['api', 'db'] })
+    expect(removed.past).toHaveLength(1)
+    expect(undo(removed).present).toBe(BASE)
+  })
+
+  it('AC-19 복제는 되돌리기 한 번에 없어지고, 되돌린 뒤 다시 복제해도 id 를 다시 쓰지 않는다', () => {
+    const duplicate: EditCommand = { type: 'duplicate', ids: ['api', 'cache'] }
+    const first = succeeded(edit(createEditor(BASE), duplicate))
+    expect(first.created.duplicatedIds).toEqual(['e8', 'e9'])
+    expect(first.editor.past).toHaveLength(1)
+
+    const undone = undo(first.editor)
+    expect(undone.present).toBe(BASE)
+    // 요소 둘(e8·e9)과 연결 하나(c10)를 썼다
+    expect(succeeded(edit(undone, duplicate)).created.duplicatedIds).toEqual(['e11', 'e12'])
   })
 })

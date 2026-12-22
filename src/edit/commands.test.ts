@@ -1,8 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { KINDS, type Architecture, type AutoscaleSettings, type Kind, type NodeSettings, type SimElement } from '../sim/architecture'
+import {
+  KINDS,
+  type Architecture,
+  type AutoscaleSettings,
+  type ComputeSettings,
+  type Connection,
+  type Kind,
+  type NodeSettings,
+  type SimElement,
+} from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS } from '../sim/products'
+import { EXAMPLES } from '../sim/examples'
 import { validateArchitecture } from '../sim/validate'
 import {
   applyCommand,
@@ -31,7 +41,7 @@ function applyAll(architecture: Architecture, commands: readonly EditCommand[]) 
   let current: { architecture: Architecture; nextId: number; created: Created } = {
     architecture,
     nextId: NEXT,
-    created: { elementId: null, connectionId: null },
+    created: { elementId: null, connectionId: null, duplicatedIds: [] },
   }
   for (const command of commands) current = succeeded(applyCommand(current.architecture, command, current.nextId))
   return current
@@ -114,7 +124,7 @@ describe('SPEC-003 요소 놓기', () => {
 
   it('놓은 요소는 새 id 를 받고, 결과에 그 id 가 담긴다(연결은 없음)', () => {
     const result = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'queue', x: 0, y: 600 }, NEXT))
-    expect(result.created).toEqual({ elementId: `e${NEXT}`, connectionId: null })
+    expect(result.created).toEqual({ elementId: `e${NEXT}`, connectionId: null, duplicatedIds: [] })
     expect(result.nextId).toBe(NEXT + 1)
     expect(result.architecture.elements).toHaveLength(BASE.elements.length + 1)
   })
@@ -132,12 +142,12 @@ describe('SPEC-003 놓일 이름(끄는 동안의 요소)', () => {
 
 describe('SPEC-003 요소 옮기기', () => {
   it('AC-8 옮긴 자리는 20px 격자에 맞춘다', () => {
-    const result = succeeded(applyCommand(BASE, { type: 'moveElement', id: 'api', x: 411, y: 29 }, NEXT))
+    const result = succeeded(applyCommand(BASE, { type: 'moveElements', ids: ['api'], dx: 11, dy: 29 }, NEXT))
     expect(elementById(result.architecture, 'api')).toMatchObject({ x: 420, y: 20 })
   })
 
   it('AC-8 0 가까이의 음수 자리(-6)는 -0 이 아니라 0 에 맞춘다(제자리 끌기가 값으로 같게)', () => {
-    const result = succeeded(applyCommand(BASE, { type: 'moveElement', id: 'user', x: -6, y: -9 }, NEXT))
+    const result = succeeded(applyCommand(BASE, { type: 'moveElements', ids: ['user'], dx: -6, dy: -9 }, NEXT))
     const user = elementById(result.architecture, 'user')
     expect(Object.is(user.x, 0)).toBe(true)
     expect(Object.is(user.y, 0)).toBe(true)
@@ -145,12 +155,12 @@ describe('SPEC-003 요소 옮기기', () => {
 
   it('AC-8 옮기기는 다른 블록과 겹쳐도 비키지 않고 고른 자리에 둔다', () => {
     // ALB(200, 0) 와 겹치는 자리
-    const result = succeeded(applyCommand(BASE, { type: 'moveElement', id: 'api', x: 240, y: 20 }, NEXT))
+    const result = succeeded(applyCommand(BASE, { type: 'moveElements', ids: ['api'], dx: -160, dy: 20 }, NEXT))
     expect(elementById(result.architecture, 'api')).toMatchObject({ x: 240, y: 20 })
   })
 
   it('없는 요소는 옮기지 않고 이유를 돌려준다', () => {
-    expect(applyCommand(BASE, { type: 'moveElement', id: 'nope', x: 0, y: 0 }, NEXT)).toEqual({
+    expect(applyCommand(BASE, { type: 'moveElements', ids: ['nope'], dx: 20, dy: 0 }, NEXT)).toEqual({
       ok: false,
       reason: 'unknownElement',
       field: null,
@@ -162,7 +172,7 @@ describe('SPEC-003 잇기', () => {
   it('AC-10 끈 요소에서 놓은 요소로 가는 연결이 비율 100%·타임아웃 3초·재시도 0번으로 생긴다', () => {
     const added = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'compute', x: 1000, y: 0 }, NEXT))
     const result = succeeded(applyCommand(added.architecture, { type: 'connect', from: 'alb', to: `e${NEXT}` }, added.nextId))
-    expect(result.created).toEqual({ elementId: null, connectionId: `c${NEXT + 1}` })
+    expect(result.created).toEqual({ elementId: null, connectionId: `c${NEXT + 1}`, duplicatedIds: [] })
     expect(result.architecture.connections.at(-1)).toEqual({
       id: `c${NEXT + 1}`,
       from: 'alb',
@@ -243,7 +253,7 @@ describe('SPEC-003 놓으면서 잇는 ＋', () => {
     ])
     const added = elementById(result.architecture, result.created.elementId)
     expect(added).toMatchObject({ kind: 'db', product: 'rdsSmall', name: 'RDS 작게', x: 1200, y: 400 })
-    expect(result.created).toEqual({ elementId: `e${NEXT + 1}`, connectionId: `c${NEXT + 2}` })
+    expect(result.created).toEqual({ elementId: `e${NEXT + 1}`, connectionId: `c${NEXT + 2}`, duplicatedIds: [] })
     expect(result.architecture.connections.at(-1)).toMatchObject({ from: `e${NEXT}`, to: added.id, share: 1, timeout: 3, retries: 0 })
   })
 
@@ -288,7 +298,7 @@ describe('SPEC-003 놓으면서 잇는 ＋', () => {
 
 describe('SPEC-003 지우기', () => {
   it('AC-23 요소를 지우면 그 요소에 닿은 연결도 같이 지워진다', () => {
-    const result = succeeded(applyCommand(BASE, { type: 'removeElement', id: 'api' }, NEXT))
+    const result = succeeded(applyCommand(BASE, { type: 'removeElements', ids: ['api'] }, NEXT))
     expect(result.architecture.elements.map((element) => element.id)).not.toContain('api')
     expect(result.architecture.connections.map((connection) => connection.id)).toEqual(['c1', 'c4', 'c6', 'c7'])
     expect(validateArchitecture(result.architecture)).toEqual([])
@@ -301,7 +311,7 @@ describe('SPEC-003 지우기', () => {
   })
 
   it('없는 요소·연결은 지우지 않고 이유를 돌려준다', () => {
-    expect(applyCommand(BASE, { type: 'removeElement', id: 'nope' }, NEXT)).toMatchObject({ ok: false, reason: 'unknownElement' })
+    expect(applyCommand(BASE, { type: 'removeElements', ids: ['nope'] }, NEXT)).toMatchObject({ ok: false, reason: 'unknownElement' })
     expect(applyCommand(BASE, { type: 'removeConnection', id: 'nope' }, NEXT)).toMatchObject({
       ok: false,
       reason: 'unknownConnection',
@@ -378,7 +388,7 @@ describe('SPEC-005 모양과 시험 길이 바꾸기', () => {
     const { architecture } = applyAll(BASE, [
       { type: 'setDuration', duration: 600 },
       { type: 'addElement', kind: 'source', x: 0, y: 400 },
-      { type: 'removeElement', id: 'db' },
+      { type: 'removeElements', ids: ['db'] },
     ])
     expect(architecture.duration).toBe(600)
   })
@@ -548,7 +558,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
       },
       nodes: EDITED_NODES,
     })
-    expect(created).toEqual({ elementId: null, connectionId: null })
+    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
     expect(nextId).toBe(NEXT)
   })
 
@@ -632,9 +642,9 @@ describe('SPEC-003 명령은 값을 고치지 않는다', () => {
     const before: unknown = JSON.parse(JSON.stringify(BASE))
     const commands: readonly EditCommand[] = [
       { type: 'addElement', kind: 'compute', x: 200, y: 0 },
-      { type: 'moveElement', id: 'api', x: 0, y: 400 },
+      { type: 'moveElements', ids: ['api'], dx: -400, dy: 400 },
       { type: 'addConnected', from: 'api', kind: 'compute' },
-      { type: 'removeElement', id: 'cache' },
+      { type: 'removeElements', ids: ['cache'] },
       { type: 'changeProduct', id: 'db', product: 'rdsLarge' },
       { type: 'rename', id: 'db', name: '큰 DB' },
     ]
@@ -642,5 +652,229 @@ describe('SPEC-003 명령은 값을 고치지 않는다', () => {
     expect(BASE).toEqual(before)
     expect(result.architecture).not.toEqual(BASE)
     expect(validateArchitecture(result.architecture)).toEqual([])
+  })
+})
+
+// 요소마다 그 자리
+function positionsOf(architecture: Architecture, ids: readonly string[]) {
+  return ids.map((id) => {
+    const { x, y } = elementById(architecture, id)
+    return { x, y }
+  })
+}
+
+describe('SPEC-009 같이 옮기기', () => {
+  it('AC-15 · 16 여럿을 같은 차이만큼 20px 격자로 옮기고, 고르지 않은 요소와 연결은 그대로다', () => {
+    const result = succeeded(applyCommand(BASE, { type: 'moveElements', ids: ['api', 'queue', 'db'], dx: 33, dy: -18 }, NEXT))
+
+    expect(positionsOf(result.architecture, ['api', 'queue', 'db'])).toEqual([
+      { x: 440, y: -20 },
+      { x: 440, y: 160 },
+      { x: 840, y: -20 },
+    ])
+    const others = (architecture: Architecture) => architecture.elements.filter(({ id }) => !['api', 'queue', 'db'].includes(id))
+    expect(others(result.architecture)).toEqual(others(BASE))
+    expect(result.architecture.connections).toEqual(BASE.connections)
+    expect(result.nextId).toBe(NEXT)
+  })
+
+  it('AC-15 격자에 맞지 않는 자리(파일에서 온 값)가 섞여도 첫 요소가 격자에 맞고 서로의 자리 차이는 그대로다', () => {
+    const offGrid: Architecture = {
+      ...BASE,
+      elements: BASE.elements.map((element) => {
+        if (element.id === 'api') return { ...element, x: 407, y: 3 }
+        return element.id === 'queue' ? { ...element, x: 415, y: 188 } : element
+      }),
+    }
+    const result = succeeded(applyCommand(offGrid, { type: 'moveElements', ids: ['api', 'queue'], dx: 20, dy: 0 }, NEXT))
+
+    expect(positionsOf(result.architecture, ['api', 'queue'])).toEqual([
+      { x: 420, y: 0 },
+      { x: 428, y: 185 },
+    ])
+  })
+
+  it('없는 요소가 하나라도 섞이거나 목록이 비면 아무것도 옮기지 않고 이유를 돌려준다', () => {
+    const rejection = { ok: false, reason: 'unknownElement', field: null }
+    expect(applyCommand(BASE, { type: 'moveElements', ids: ['api', 'nope'], dx: 20, dy: 0 }, NEXT)).toEqual(rejection)
+    expect(applyCommand(BASE, { type: 'moveElements', ids: [], dx: 20, dy: 0 }, NEXT)).toEqual(rejection)
+  })
+})
+
+describe('SPEC-009 같이 지우기', () => {
+  it('AC-17 고른 요소와 거기 닿은 연결이 모두 지워지고 나머지는 그대로다', () => {
+    const { architecture } = succeeded(applyCommand(BASE, { type: 'removeElements', ids: ['api', 'db'] }, NEXT))
+
+    expect(architecture.elements).toEqual(BASE.elements.filter(({ id }) => id !== 'api' && id !== 'db'))
+    // c2·c3·c5 는 API 서버, c4 는 DB 에 닿아 있다
+    expect(architecture.connections.map(({ id }) => id)).toEqual(['c1', 'c6', 'c7'])
+    expect(validateArchitecture(architecture)).toEqual([])
+  })
+
+  it('모두 지우면 빈 아키텍처가 된다', () => {
+    const { architecture } = succeeded(applyCommand(BASE, { type: 'removeElements', ids: BASE.elements.map(({ id }) => id) }, NEXT))
+    expect(architecture).toEqual({ duration: BASE.duration, elements: [], connections: [] })
+  })
+
+  it('없는 요소가 하나라도 섞이거나 목록이 비면 아무것도 지우지 않고 이유를 돌려준다', () => {
+    const rejection = { ok: false, reason: 'unknownElement', field: null }
+    expect(applyCommand(BASE, { type: 'removeElements', ids: ['api', 'nope'] }, NEXT)).toEqual(rejection)
+    expect(applyCommand(BASE, { type: 'removeElements', ids: [] }, NEXT)).toEqual(rejection)
+  })
+})
+
+describe('SPEC-009 복제', () => {
+  function duplicate(architecture: Architecture, ids: readonly string[]) {
+    const result = succeeded(applyCommand(architecture, { type: 'duplicate', ids }, firstUnusedNumber(architecture)))
+    const copies = result.created.duplicatedIds.map((id) => elementById(result.architecture, id))
+    return { ...result, copies, copiedNames: copies.map(({ name }) => name) }
+  }
+
+  function renamed(architecture: Architecture, id: string, name: string): Architecture {
+    return succeeded(applyCommand(architecture, { type: 'rename', id, name }, NEXT)).architecture
+  }
+
+  // 새로 생긴 연결
+  function addedConnections(before: Architecture, after: Architecture): readonly Connection[] {
+    return after.connections.filter(({ id }) => !before.connections.some((connection) => connection.id === id))
+  }
+
+  it('AC-18 고른 요소와 그 사이의 연결만 설정째 하나 더 생기고, 있던 것은 그대로다', () => {
+    // 기본값이 아닌 설정과 연결 값
+    const edited = applyAll(BASE, [
+      { type: 'setSettings', id: 'cache', change: { kind: 'cache', settings: { limit: 700, workTime: 0.002, hitRate: 0.4 } } },
+      { type: 'setConnectionValues', id: 'c3', values: { share: 0.5, timeout: 10, retries: 2 } },
+    ]).architecture
+
+    const { architecture, copies, created } = duplicate(edited, ['api', 'cache'])
+
+    expect(created.duplicatedIds).toEqual(['e8', 'e9'])
+    for (const [index, sourceId] of ['api', 'cache'].entries()) {
+      const { product, kind, settings } = elementById(edited, sourceId)
+      expect(copies[index]).toMatchObject({ product, kind, settings })
+    }
+    expect(addedConnections(edited, architecture)).toEqual([
+      { id: 'c10', from: 'e8', to: 'e9', share: 0.5, timeout: 10, retries: 2 },
+    ])
+    expect(architecture.elements.slice(0, edited.elements.length)).toEqual(edited.elements)
+    expect(architecture.connections.slice(0, edited.connections.length)).toEqual(edited.connections)
+  })
+
+  it('AC-18 자동 확장과 노드의 방식, 방식마다의 값(SPEC-008)도 그대로 따라온다', () => {
+    // 모두 제품 기본값과 다른 값
+    const settings: ComputeSettings = {
+      count: 7,
+      concurrency: 9,
+      workTime: 0.07,
+      autoscale: {
+        enabled: true,
+        method: 'queue',
+        min: 3,
+        max: 33,
+        targetUtilization: 0.55,
+        perPod: 17,
+        interval: 21,
+        wakeInterval: 41,
+        step: 'one',
+        scaleDownWait: 123,
+        startupTime: 13,
+      },
+      nodes: {
+        method: 'clusterAutoscaler',
+        podsPerNode: 6,
+        min: 2,
+        max: 22,
+        callInterval: 19,
+        startupTime: 77,
+        emptyWait: 456,
+      },
+    }
+    const edited = applyAll(BASE, [{ type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }]).architecture
+
+    const { architecture, copies } = duplicate(edited, ['api'])
+
+    expect(copies[0]?.settings).toEqual(settings)
+    expect(validateArchitecture(architecture)).toEqual([])
+  })
+
+  it('AC-18 고른 차례가 달라도 돌려주는 id 는 아키텍처에 있는 차례다', () => {
+    const { copiedNames } = duplicate(BASE, ['cache', 'api'])
+    expect(copiedNames).toEqual(['API 서버 2', '캐시 2'])
+  })
+
+  it('AC-19 하나를 복제하면 (40, 40)씩 옮겨 원래 것과 겹치지 않는 첫 자리(160, 160)에 놓인다', () => {
+    // 가로 156px 이상 떨어지면 겹치지 않으므로 (40, 40) 네 번이다
+    const { copies } = duplicate(ONE_AT_ORIGIN, ['api'])
+    expect(copies[0]).toMatchObject({ x: 160, y: 160 })
+  })
+
+  it('AC-19 복제한 블록은 이미 있는 어떤 블록과도 겹치지 않고, 모두 같은 (40, 40)의 배수만큼 옮겨진다', () => {
+    const ids = ['alb', 'api', 'queue']
+    const { copies } = duplicate(BASE, ids)
+
+    expect(copies.flatMap((copy) => BASE.elements.filter((element) => overlaps(element, copy)))).toEqual([])
+    const shifts = copies.map((copy, index) => {
+      const source = elementById(BASE, ids[index] ?? null)
+      return { x: copy.x - source.x, y: copy.y - source.y }
+    })
+    const [first] = shifts
+    expect(shifts).toEqual([first, first, first])
+    expect(first?.x).toBe(first?.y)
+    expect((first?.x ?? 0) % 40).toBe(0)
+    // 한 칸 덜 옮기면 겹친다(필요한 만큼만 옮긴다)
+    const oneStepBack = copies.map(({ x, y }) => ({ x: x - 40, y: y - 40 }))
+    expect(oneStepBack.some((spot) => BASE.elements.some((element) => overlaps(element, spot)))).toBe(true)
+  })
+
+  it('AC-19 이름은 원래 이름에 번호를 붙이고, 복제한 것을 다시 복제하면 번호를 잇는다', () => {
+    const once = duplicate(BASE, ['api'])
+    expect(once.copiedNames).toEqual(['API 서버 2'])
+    const twice = duplicate(once.architecture, once.created.duplicatedIds)
+    expect(twice.copiedNames).toEqual(['API 서버 3'])
+  })
+
+  it('AC-19 제품 이름에 번호가 붙은 요소는 놓기 줄에서 놓을 때와 같은 이름을 받는다', () => {
+    const numbered = renamed(BASE, 'api', 'EKS 2')
+    expect(duplicate(numbered, ['api']).copiedNames).toEqual([newElementName(numbered, 'compute')])
+  })
+
+  it('AC-19 번호를 뗀 이름이 없으면 사용자가 적은 숫자로 보고 그 뒤에 번호를 붙인다', () => {
+    expect(duplicate(renamed(BASE, 'api', '포트 8080'), ['api']).copiedNames).toEqual(['포트 8080 2'])
+  })
+
+  it('AC-19 이름이 같은 요소들을 함께 복제해도 복제한 것끼리 이름이 겹치지 않는다', () => {
+    const sameNames = renamed(renamed(BASE, 'api', '서버'), 'worker', '서버')
+    expect(duplicate(sameNames, ['api', 'worker']).copiedNames).toEqual(['서버 2', '서버 3'])
+  })
+
+  it('AC-20 하나만 복제하면 요소 하나만 생기고 연결은 생기지 않는다', () => {
+    const { architecture } = duplicate(BASE, ['api'])
+    expect(architecture.elements).toHaveLength(BASE.elements.length + 1)
+    expect(architecture.connections).toEqual(BASE.connections)
+  })
+
+  it('AC-22 발생원을 복제하면 보내는 양과 모양이 같은 발생원이 하나 는다', () => {
+    const { copies, architecture } = duplicate(BASE, ['user', 'alb'])
+    expect(copies[0]).toMatchObject({ kind: 'source', settings: elementById(BASE, 'user').settings })
+    expect(architecture.elements.filter(({ kind }) => kind === 'source')).toHaveLength(2)
+  })
+
+  it.each(EXAMPLES.map(({ name, architecture }) => ({ name, architecture })))(
+    'AC-22 $name: 모두 복제하면 요소와 연결이 두 배가 되고 검사를 통과한다',
+    ({ architecture: example }) => {
+      const { architecture } = duplicate(
+        example,
+        example.elements.map(({ id }) => id),
+      )
+      expect(architecture.elements).toHaveLength(example.elements.length * 2)
+      expect(architecture.connections).toHaveLength(example.connections.length * 2)
+      expect(validateArchitecture(architecture)).toEqual([])
+    },
+  )
+
+  it('없는 요소가 하나라도 섞이거나 목록이 비면 복제하지 않고 이유를 돌려준다', () => {
+    const rejection = { ok: false, reason: 'unknownElement', field: null }
+    expect(applyCommand(BASE, { type: 'duplicate', ids: ['api', 'nope'] }, NEXT)).toEqual(rejection)
+    expect(applyCommand(BASE, { type: 'duplicate', ids: [] }, NEXT)).toEqual(rejection)
   })
 })

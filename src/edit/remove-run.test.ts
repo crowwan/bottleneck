@@ -19,7 +19,7 @@ describe('SPEC-003 지우기 — 도는 계산', () => {
     expect(readResult(before).firstDown).toBe('db')
     expect(elementOf(readResult(before), 'worker').downRole).toEqual({ role: 'cause' })
 
-    const removed = succeeded(applyCommand(architecture, { type: 'removeElement', id: 'db' }, 100)).architecture
+    const removed = succeeded(applyCommand(architecture, { type: 'removeElements', ids: ['db'] }, 100)).architecture
     const after = readResult(step(removed, before))
 
     expect(after.elements.has('db')).toBe(false)

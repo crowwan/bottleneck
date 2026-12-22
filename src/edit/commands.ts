@@ -29,15 +29,17 @@ export type ScaleMethodChange =
 export type EditCommand =
   // 놓기 줄에서 놓기: 그 종류의 첫 제품, 이름에 번호, 20px 격자, 이미 있는 블록과 겹치면 (20, 20)씩 비킴
   | { readonly type: 'addElement'; readonly kind: Kind; readonly x: number; readonly y: number }
-  // 옮기기: 20px 격자
-  | { readonly type: 'moveElement'; readonly id: string; readonly x: number; readonly y: number }
+  // 같이 옮기기: 첫 id 의 요소가 20px 격자에 맞게, 나머지도 똑같은 차이만큼(서로의 자리 차이는 그대로)
+  | { readonly type: 'moveElements'; readonly ids: readonly string[]; readonly dx: number; readonly dy: number }
   // 잇기: 방식은 끝의 종류로, 값은 연결 기본값
   | { readonly type: 'connect'; readonly from: string; readonly to: string }
   // ＋: 앞 요소의 오른쪽 한 칸(겹치면 아래로 한 줄씩)에 놓고 앞 요소에서 잇는다
   | { readonly type: 'addConnected'; readonly from: string; readonly kind: Kind }
-  // 지우기: 요소면 닿은 연결도
-  | { readonly type: 'removeElement'; readonly id: string }
+  // 같이 지우기: 닿은 연결도
+  | { readonly type: 'removeElements'; readonly ids: readonly string[] }
   | { readonly type: 'removeConnection'; readonly id: string }
+  // 복제: 요소와 그 사이의 연결을 설정째. 전체를 (40, 40) 옮기고 이미 있는 블록과 겹치면 (40, 40)씩 더
+  | { readonly type: 'duplicate'; readonly ids: readonly string[] }
   | { readonly type: 'rename'; readonly id: string; readonly name: string }
   // 제품 바꾸기: 설정값은 새 제품의 기본값, 제품 이름이던 이름만 따라 바뀜
   | { readonly type: 'changeProduct'; readonly id: string; readonly product: ProductId }
@@ -53,7 +55,11 @@ export type EditCommand =
 export type RejectReason = ProblemCode | 'unknownConnection' | 'kindMismatch' | 'emptyName'
 
 // 명령으로 새로 생긴 요소·연결의 id (화면이 새 요소를 고를 때 쓴다)
-export type Created = { readonly elementId: string | null; readonly connectionId: string | null }
+export type Created = {
+  readonly elementId: string | null
+  readonly connectionId: string | null
+  readonly duplicatedIds: readonly string[] // 복제로 생긴 요소들. 아키텍처에 있는 차례
+}
 
 export type CommandResult =
   | { readonly ok: true; readonly architecture: Architecture; readonly created: Created; readonly nextId: number }
@@ -62,10 +68,11 @@ export type CommandResult =
 
 export const GRID = 20 // 놓고 옮기는 격자
 const NUDGE = { x: GRID, y: GRID } // 겹치면 비키는 한 칸
+const DUPLICATE_STEP = { x: 40, y: 40 } // 복제한 것을 옮기는 한 칸
 const PLUS_COLUMN = 200 // ＋ 로 놓는 오른쪽 한 칸
 const PLUS_ROW = 180 // ＋ 자리가 겹치면 내려가는 한 줄
 
-const NOTHING_CREATED: Created = { elementId: null, connectionId: null }
+const NOTHING_CREATED: Created = { elementId: null, connectionId: null, duplicatedIds: [] }
 
 type Spot = { readonly x: number; readonly y: number }
 
@@ -74,16 +81,16 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
     case 'addElement': {
       const spot = freeSpot(architecture, { x: snap(command.x), y: snap(command.y) }, NUDGE)
       const placed = placeElement(architecture, command.kind, spot, nextId)
-      return changed(placed.architecture, { elementId: placed.id, connectionId: null }, nextId + 1)
+      return changed(placed.architecture, { ...NOTHING_CREATED, elementId: placed.id }, nextId + 1)
     }
-    case 'moveElement':
-      return updateElement(architecture, command.id, (element) => ({ ...element, x: snap(command.x), y: snap(command.y) }), nextId)
+    case 'moveElements':
+      return moveElements(architecture, command.ids, { x: command.dx, y: command.dy }, nextId)
     case 'connect':
       return connect(architecture, command.from, command.to, nextId)
     case 'addConnected':
       return addConnected(architecture, command.from, command.kind, nextId)
-    case 'removeElement':
-      return removeElement(architecture, command.id, nextId)
+    case 'removeElements':
+      return removeElements(architecture, command.ids, nextId)
     case 'removeConnection':
       if (!architecture.connections.some((connection) => connection.id === command.id)) return rejected('unknownConnection')
       return changed(
@@ -91,6 +98,8 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
         NOTHING_CREATED,
         nextId,
       )
+    case 'duplicate':
+      return duplicate(architecture, command.ids, nextId)
     case 'rename':
       if (command.name.trim() === '') return rejected('emptyName')
       return updateElement(architecture, command.id, (element) => ({ ...element, name: command.name }), nextId)
@@ -153,10 +162,16 @@ function snap(value: number): number {
 // start 에서 시작해 어떤 요소와도 겹치지 않는 자리가 나올 때까지 step 씩 간다(겹침의 뜻은 footprint.ts)
 function freeSpot(architecture: Architecture, start: Spot, step: Spot): Spot {
   let spot = start
-  while (architecture.elements.some((element) => overlaps(element, spot))) {
-    spot = { x: spot.x + step.x, y: spot.y + step.y }
-  }
+  while (overlapsAny(architecture, spot)) spot = shifted(spot, step)
   return spot
+}
+
+function overlapsAny(architecture: Architecture, spot: Spot): boolean {
+  return architecture.elements.some((element) => overlaps(element, spot))
+}
+
+function shifted(spot: Spot, step: Spot): Spot {
+  return { x: spot.x + step.x, y: spot.y + step.y }
 }
 
 function firstProductOf(kind: Kind): ProductId {
@@ -199,7 +214,7 @@ function placeElement(architecture: Architecture, kind: Kind, spot: Spot, nextId
 function connect(architecture: Architecture, from: string, to: string, nextId: number): CommandResult {
   const id = connectionId(nextId)
   const next = { ...architecture, connections: [...architecture.connections, createConnection(id, from, to)] }
-  return checked(next, 'connection', id, { elementId: null, connectionId: id }, nextId + 1)
+  return checked(next, 'connection', id, { ...NOTHING_CREATED, connectionId: id }, nextId + 1)
 }
 
 // 요소와 연결이 한 번에 생긴다(되돌리기 한 단계)
@@ -212,17 +227,84 @@ function addConnected(architecture: Architecture, fromId: string, kind: Kind, ne
   return result.ok ? { ...result, created: { ...result.created, elementId: placed.id } } : result
 }
 
-function removeElement(architecture: Architecture, id: string, nextId: number): CommandResult {
-  if (!architecture.elements.some((element) => element.id === id)) return rejected('unknownElement')
+// 여럿짜리 명령이 받는 목록인가: 하나 이상이고 모두 있는 요소다. 아니면 명령은 아무것도 고치지 않는다
+function allExist(architecture: Architecture, ids: readonly string[]): boolean {
+  return ids.length > 0 && ids.every((id) => architecture.elements.some((element) => element.id === id))
+}
+
+// 저마다 격자에 맞추면 격자를 벗어난 자리(파일에서 온 값)에서 서로의 차이가 달라지므로, 첫 요소만 맞추고 나머지는 그 차이를 따른다
+function moveElements(architecture: Architecture, ids: readonly string[], by: Spot, nextId: number): CommandResult {
+  const anchor = architecture.elements.find((element) => element.id === ids[0])
+  if (anchor === undefined || !allExist(architecture, ids)) return rejected('unknownElement')
+  const target = { x: snap(anchor.x + by.x), y: snap(anchor.y + by.y) }
+  const elements = architecture.elements.map((element) =>
+    ids.includes(element.id)
+      ? { ...element, x: element.x - anchor.x + target.x, y: element.y - anchor.y + target.y }
+      : element,
+  )
+  return changed({ ...architecture, elements }, NOTHING_CREATED, nextId)
+}
+
+function removeElements(architecture: Architecture, ids: readonly string[], nextId: number): CommandResult {
+  if (!allExist(architecture, ids)) return rejected('unknownElement')
   return changed(
     {
       ...architecture,
-      elements: architecture.elements.filter((element) => element.id !== id),
-      connections: architecture.connections.filter((connection) => connection.from !== id && connection.to !== id),
+      elements: architecture.elements.filter((element) => !ids.includes(element.id)),
+      connections: architecture.connections.filter(({ from, to }) => !ids.includes(from) && !ids.includes(to)),
     },
     NOTHING_CREATED,
     nextId,
   )
+}
+
+// 요소·연결이 한 번에 생긴다(되돌리기 한 단계). id 는 요소부터 차례로 받는다
+function duplicate(architecture: Architecture, ids: readonly string[], nextId: number): CommandResult {
+  if (!allExist(architecture, ids)) return rejected('unknownElement')
+  const originals = architecture.elements.filter((element) => ids.includes(element.id))
+
+  let shift: Spot = DUPLICATE_STEP
+  while (originals.some((original) => overlapsAny(architecture, shifted(original, shift)))) shift = shifted(shift, DUPLICATE_STEP)
+
+  const names = architecture.elements.map((element) => element.name)
+  const copyIdOf = new Map<string, string>() // 원래 id → 복제한 것의 id
+  const copies = originals.map((original, index): SimElement => {
+    const id = elementId(nextId + index)
+    const name = uniqueName(names, numberingBase(names, original))
+    names.push(name)
+    copyIdOf.set(original.id, id)
+    return { ...original, id, name, ...shifted(original, shift) }
+  })
+
+  // 양 끝이 모두 복제된 연결만
+  const connections: Connection[] = []
+  let next = nextId + copies.length
+  for (const connection of architecture.connections) {
+    const from = copyIdOf.get(connection.from)
+    const to = copyIdOf.get(connection.to)
+    if (from === undefined || to === undefined) continue
+    connections.push({ ...connection, id: connectionId(next), from, to })
+    next += 1
+  }
+
+  return changed(
+    {
+      ...architecture,
+      elements: [...architecture.elements, ...copies],
+      connections: [...architecture.connections, ...connections],
+    },
+    { ...NOTHING_CREATED, duplicatedIds: copies.map((copy) => copy.id) },
+    next,
+  )
+}
+
+// 복제한 이름에 번호를 붙일 바탕. 제품 이름(번호 포함)이면 놓을 때처럼 제품 이름, 번호를 뗀 이름이 이미 있으면 그 이름(API 서버 2 → API 서버 3),
+// 그 밖은 적힌 이름 그대로(포트 8080 → 포트 8080 2)
+function numberingBase(takenNames: readonly string[], element: SimElement): string {
+  const productName = PRODUCTS[element.product].name
+  if (isProductName(element.name, productName)) return productName
+  const unnumbered = element.name.replace(/ \d+$/, '')
+  return takenNames.includes(unnumbered) ? unnumbered : element.name
 }
 
 // 요소 하나를 바꾼 새 아키텍처. 다른 요소·연결은 같은 객체 그대로 둔다
