@@ -73,6 +73,7 @@ describe('SPEC-002 흐름 보기 — 요소마다의 블록 값', () => {
     const baseline = baselineAt(500)
 
     loop.setArchitecture({
+      duration: 300,
       elements: baseline.elements.filter((element) => element.id !== 'db'),
       connections: baseline.connections.filter((connection) => connection.to !== 'db'),
     })

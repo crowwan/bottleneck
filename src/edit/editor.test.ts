@@ -50,6 +50,7 @@ function positionOf(architecture: Architecture, id: string) {
 
 function ids(architecture: Architecture) {
   return {
+    duration: 300,
     elements: architecture.elements.map((element) => element.id),
     connections: architecture.connections.map((connection) => connection.id),
   }
@@ -71,10 +72,10 @@ describe('SPEC-003 되돌리기 기록', () => {
     const edited = applyAll(createEditor(BASE), [
       { type: 'addElement', kind: 'compute', x: 1000, y: 0 },
       move('api', 400, 400),
-      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 900 } } },
+      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 900, shape: 'flat' } } },
     ])
     const once = undo(edited)
-    expect(once.present.elements.find((element) => element.id === 'user')?.settings).toEqual({ requestsPerSecond: 500 })
+    expect(once.present.elements.find((element) => element.id === 'user')?.settings).toEqual({ requestsPerSecond: 500, shape: 'flat' })
     expect(positionOf(once.present, 'api')).toEqual({ x: 400, y: 400 })
 
     const thrice = undo(undo(once))
@@ -85,6 +86,19 @@ describe('SPEC-003 되돌리기 기록', () => {
     const redone = redo(redo(redo(thrice)))
     expect(redone.present).toEqual(edited.present)
     expect(canRedo(redone)).toBe(false)
+  })
+
+  it('SPEC-005 AC-12 모양 바꾸기와 길이 바꾸기가 각각 한 단계이고, 같은 길이를 다시 고르면 단계가 없다', () => {
+    const edited = applyAll(createEditor(BASE), [
+      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 500, shape: 'spike' } } },
+      { type: 'setDuration', duration: 600 },
+      { type: 'setDuration', duration: 600 },
+    ])
+    expect(edited.past).toHaveLength(2)
+    const once = undo(edited)
+    expect(once.present.duration).toBe(300)
+    expect(once.present.elements.find((element) => element.id === 'user')?.settings).toMatchObject({ shape: 'spike' })
+    expect(undo(once).present).toBe(BASE)
   })
 
   it('되돌릴 것·다시 할 것이 없으면 되돌리기·다시 하기는 아무것도 바꾸지 않는다', () => {
@@ -240,6 +254,7 @@ describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
     const renamed = new Map(BASELINE_ARCHITECTURE.elements.map((element, index) => [element.id, elementIds[index]]))
     const idOf = (id: string): string => renamed.get(id) ?? id
     const file: Architecture = {
+      duration: 300,
       elements: BASELINE_ARCHITECTURE.elements.map((element) => ({ ...element, id: idOf(element.id) })),
       connections: BASELINE_ARCHITECTURE.connections.map((connection, index) => ({
         ...connection,

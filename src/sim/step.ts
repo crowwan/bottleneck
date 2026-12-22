@@ -5,6 +5,7 @@ import type { Architecture, Connection, ConnectionMode, SimElement } from './arc
 import { initialAutoscale, nextAutoscale, type AutoscaleState } from './autoscale'
 import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, type CallOutcome } from './calls'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
+import { sourceRateAt } from './shape'
 import { judgeStatuses, NO_STATUSES, OK, type DownRole, type Statuses, type Status } from './status'
 import { topologyOf, type Topology } from './topology'
 
@@ -24,6 +25,7 @@ export type ElementResult = {
   readonly utilization: number | null // 들어오는 양 ÷ 처리 한도. 한도가 없으면 null
   readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
   readonly count: number | null // 컴퓨트의 지금 개수. 다른 종류는 null
+  readonly starting: number | null // 컴퓨트의 뜨는 중인 개수(지금 개수에는 들지 않는다). 자동 확장이 꺼져 있으면 0, 다른 종류는 null
   readonly status: Status // 괜찮음 · 아슬아슬 · 무너짐 (status.ts)
   readonly downAt: number | null // 무너짐이 된 시각(초). 무너짐이 아니면 null
   readonly downRole: DownRole | null // 무너짐일 때만: 원인, 또는 따라 무너짐과 따라간 원인들
@@ -72,14 +74,15 @@ export type SimState = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult>
   readonly sources: ReadonlyMap<string, SourceResult>
-  // 자동 확장이 켜진 컴퓨트마다 지금 개수·뜨는 중인 것·마지막 확인(autoscale.ts). 결과에는 지금 개수만 나간다
+  // 자동 확장이 켜진 컴퓨트마다 지금 개수·뜨는 중인 것·마지막 확인(autoscale.ts). 결과에는 지금 개수와 뜨는 중인 개수만 나간다
   readonly autoscale: ReadonlyMap<string, AutoscaleState>
   readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
 }
 
 const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }
 
-// 처음 상태: 흐름이 없고 대기열이 0 이다. 한 건에 걸리는 시간은 연결 방향의 끝에서부터 구해 둔다
+// 처음 상태(시각 0): 아직 걷지 않아 흐름이 없고 대기열이 0 이다. 발생원의 나가는 양만 시각 0 의 양이다(SPEC-005)
+// 한 건에 걸리는 시간은 연결 방향의 끝에서부터 구해 둔다
 export function createState(architecture: Architecture): SimState {
   const topology = topologyOf(architecture)
   const elements = new Map<string, ElementState>()
@@ -95,7 +98,7 @@ export function createState(architecture: Architecture): SimState {
     elements.set(element.id, {
       incoming: 0,
       capacity,
-      outgoing: 0,
+      outgoing: element.kind === 'source' ? sourceRateAt(element.settings, architecture.duration, 0) : 0,
       queue: 0,
       rejected: 0,
       timedOut: 0,
@@ -103,6 +106,7 @@ export function createState(architecture: Architecture): SimState {
       utilization: capacity === null ? null : 0,
       failureRate: 0,
       count,
+      starting: startingOf(element, scaling),
       serviceTime,
     })
   }
@@ -133,6 +137,8 @@ export function step(architecture: Architecture, previous: SimState): SimState {
   const returned = new Map<string, number>() // 큐마다 꺼냈다가 실패해 되돌아온 양(초당)
   const autoscale = new Map<string, AutoscaleState>()
   const steps = previous.steps + 1
+  // 이번 걸음의 시각은 걸음의 끝이다: 결과의 시각(readResult)과 같아, 결과에 보이는 양이 늘 그 시각의 양이다(SPEC-005)
+  const time = steps * STEP_SECONDS
 
   // 2. 발생원에서 시작해 연결 방향 순서로
   for (const element of topology.order) {
@@ -166,6 +172,8 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       waitLimit: waitLimitOf(inbound, topology),
       queue: previous.elements.get(element.id)?.queue ?? 0,
       stepSeconds: STEP_SECONDS,
+      time,
+      duration: architecture.duration,
     })
 
     // 5. 처리한 한 건이 뒤에서 끝내 실패하는 비율
@@ -195,6 +203,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       utilization: utilizationOf(incoming, capacity, handled.queue),
       failureRate: combineFailures(ownFailure, downstreamFailure),
       count,
+      starting: startingOf(element, scaling),
       serviceTime,
     })
   }
@@ -221,7 +230,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       (connection) => [connection.id, { mode: topology.modeOf(connection), flow: flows.get(connection.id) ?? 0 }] as const,
     ),
   )
-  const statuses = judgeStatuses(architecture, { elements, queues }, previous.statuses, steps * STEP_SECONDS)
+  const statuses = judgeStatuses(architecture, { elements, queues }, previous.statuses, time)
   return { steps, elements, connections, queues, sources: sourcesOf(architecture, elements), autoscale, statuses }
 }
 
@@ -240,6 +249,7 @@ export function readResult(state: SimState): SimResult {
       utilization: element.utilization,
       failureRate: element.failureRate,
       count: element.count,
+      starting: element.starting,
       ...(state.statuses.elements.get(id) ?? OK),
     })
   }
@@ -339,6 +349,7 @@ function queueElementState(queue: QueueResult): ElementState {
     utilization: null,
     failureRate: 0,
     count: null,
+    starting: null,
     serviceTime: 0,
   }
 }
@@ -358,6 +369,12 @@ function sourcesOf(architecture: Architecture, elements: ReadonlyMap<string, Ele
 function countOf(element: SimElement, scaling: AutoscaleState | undefined): number | null {
   if (element.kind !== 'compute') return null
   return scaling ? scaling.count : element.settings.count
+}
+
+// 컴퓨트의 뜨는 중인 개수. 자동 확장이 없거나 꺼져 있으면 0
+function startingOf(element: SimElement, scaling: AutoscaleState | undefined): number | null {
+  if (element.kind !== 'compute') return null
+  return scaling ? scaling.starting.length : 0
 }
 
 // 기다림 한계 = 들어오는 호출의 타임아웃 가운데 가장 짧은 것

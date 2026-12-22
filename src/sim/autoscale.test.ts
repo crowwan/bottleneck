@@ -17,6 +17,7 @@ const AUTOSCALE: AutoscaleSettings = {
 // 발생원 → 컴퓨트(파드 하나당 처리 한도 초당 100). 대기열이 버리지 않게 타임아웃은 60초
 function scaled(requestsPerSecond: number, settings: Partial<ComputeSettings> = {}, autoscale: Partial<AutoscaleSettings> = {}) {
   const architecture: Architecture = {
+    duration: 300,
     elements: [source('s', requestsPerSecond), compute('c', { ...HUNDRED, ...settings, autoscale: { ...AUTOSCALE, ...autoscale } })],
     connections: [connect('s', 'c', { timeout: 60 })],
   }
@@ -111,6 +112,23 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
     expect(countAt(createState(scaled(10, { count: 3 })))).toBe(3)
   })
 
+  it('SPEC-005 결과에 뜨는 중인 개수가 있다: 늘리면 1, 뜨는 시간이 지나면 지금 개수로 옮겨 간다', () => {
+    const startingAt = (state: SimState) => elementOf(readResult(state), 'c').starting
+    // 확인 1초마다, 뜨는 시간 2초. 3초째에 첫째가 들어가고 셋째가 뜨기 시작한다
+    const architecture = scaled(1000)
+    expect(startingAt(createState(architecture))).toBe(0)
+    expect(startingAt(run(architecture, ONE_SECOND))).toBe(1)
+    expect(startingAt(run(architecture, ONE_SECOND * 2))).toBe(2)
+    const third = run(architecture, ONE_SECOND * 3)
+    expect([countAt(third), startingAt(third)]).toEqual([2, 2])
+  })
+
+  it('SPEC-005 뜨는 중인 개수는 자동 확장이 꺼진 컴퓨트면 0, 컴퓨트가 아니면 null 이다', () => {
+    const result = readResult(run(scaled(1000, {}, { enabled: false }), ONE_SECOND * 5))
+    expect(elementOf(result, 'c').starting).toBe(0)
+    expect(elementOf(result, 's').starting).toBeNull()
+  })
+
   it('줄일 때는 뜨는 중인 것부터 없앤다', () => {
     // 1초째에 하나 늘려 뜨는 중(3초째에 들어갈 것). 그 사이 트래픽이 초당 10 으로 내려가 2초째 확인에서 줄인다
     // 뜨는 중인 것을 없애므로 지금 개수는 1 그대로이고, 3초째에도 늘지 않는다
@@ -141,6 +159,7 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
 
   it('자동 확장이 없는 제품(Lambda)은 개수가 설정값 그대로다', () => {
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 1000), compute('w', { count: 30, concurrency: 1, workTime: 0.2 }, 'lambda')],
       connections: [connect('s', 'w', { timeout: 60 })],
     }

@@ -134,7 +134,7 @@ describe('SPEC-004 저장과 예시 — 파일 불러오기', () => {
 
   it.each([
     ['JSON 이 아닌 파일', 'bottleneck 아님', '파일을 열지 못했습니다 — bottleneck 파일이 아닙니다'],
-    ['판 번호가 더 큰 파일', JSON.stringify({ version: 2, name: '새 판', elements: [], connections: [] }), '파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다'],
+    ['판 번호가 더 큰 파일', JSON.stringify({ version: 3, name: '새 판', elements: [], connections: [] }), '파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다'],
     ['판 번호가 더 작은 파일', JSON.stringify({ version: 0, elements: [], connections: [] }), '파일을 열지 못했습니다 — bottleneck 파일이 아닙니다'],
     ['순환이 있는 파일', serializeArchitecture(CYCLE, '순환'), '파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(연결이 순환을 이룹니다)'],
   ])('AC-34 %s 은 열지 않고 닫기가 있는 남는 알림으로 표의 문장을 띄운다', async (_case, text, sentence) => {

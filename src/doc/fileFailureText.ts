@@ -41,6 +41,8 @@ const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   cycle: () => '연결이 순환을 이룹니다',
   outOfRange: (problem) => `${problem.target === 'element' ? '요소' : '연결'}의 값이 범위를 벗어났습니다`,
   minAboveMax: () => '자동 확장의 최소가 최대보다 큽니다',
+  unknownShape: () => '트래픽의 모양이 일정·서서히·갑자기·계단 가운데 하나가 아닙니다',
+  unknownDuration: () => '시험 길이가 5분이나 10분이 아닙니다',
 }
 
 function problemReason(problem: Problem): string {

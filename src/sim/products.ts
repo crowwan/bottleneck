@@ -19,8 +19,8 @@ export const PRODUCTS = {
   user: {
     kind: 'source',
     name: '사용자',
-    settings: { requestsPerSecond: 500 },
-    sources: { requestsPerSecond: '임의' },
+    settings: { requestsPerSecond: 500, shape: 'flat' },
+    sources: { requestsPerSecond: '임의', shape: '임의' },
   },
   // ALB 는 공개된 고정 한도가 없다
   alb: {

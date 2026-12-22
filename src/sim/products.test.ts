@@ -6,7 +6,7 @@ const PLACE = { id: 'e1', name: '요소', x: 10, y: 20 }
 
 // 스펙 "제품 (v0.1)" 표 그대로. 시간은 초, 비율은 0~1
 const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
-  user: { kind: 'source', settings: { requestsPerSecond: 500 } },
+  user: { kind: 'source', settings: { requestsPerSecond: 500, shape: 'flat' } },
   alb: { kind: 'loadBalancer', settings: { limit: 5000 } },
   eks: {
     kind: 'compute',

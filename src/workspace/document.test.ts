@@ -56,8 +56,16 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   })
 
   it('AC-34 판 번호가 더 큰 파일은 newerVersion 실패 값이다', () => {
-    const text = JSON.stringify({ version: 2, name: 'x', ...BASELINE_ARCHITECTURE })
+    const text = JSON.stringify({ version: 3, name: 'x', ...BASELINE_ARCHITECTURE })
     expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'newerVersion' } })
+  })
+
+  it.each([
+    ['모양이 넷 밖', '"flat"', '"wave"', { code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }],
+    ['길이가 5분·10분 밖', '"duration": 300', '"duration": 420', { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' }],
+  ])('SPEC-005 AC-6 %s인 파일은 열리지 않고 검사 문제를 준다', (_, from, to, problem) => {
+    const text = serializeArchitecture(BASELINE_ARCHITECTURE, 'x').replace(from, to)
+    expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'invalid', problems: [problem] } })
   })
 
   it('AC-34 순환이 있는 파일은 검사에 걸린 실패 값이고 문제 목록을 함께 준다', () => {

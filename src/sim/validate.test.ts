@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, KINDS, type Architecture, type Connection, type Kind, type SimElement } from './architecture'
+import { createConnection, DURATIONS, KINDS, SHAPES, type Architecture, type Connection, type Kind, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { createElement, type ProductId } from './products'
 import { validateArchitecture, type Problem } from './validate'
@@ -68,6 +68,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
   describe('이을 수 있는 짝', () => {
     it.each(PAIRS)('AC-3 %s → %s 연결은 "이을 수 있는 짝" 표에 있을 때만 통과한다', (fromKind, toKind) => {
       const architecture: Architecture = {
+        duration: 300,
         elements: [elementOf(fromKind, 'a'), elementOf(toKind, 'b')],
         connections: [createConnection('c1', 'a', 'b')],
       }
@@ -87,6 +88,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
 
     it('AC-3 방향이 반대인 연결은 같은 짝이 아니다', () => {
       const architecture: Architecture = {
+        duration: 300,
         elements: [elementOf('compute', 'a'), elementOf('compute', 'b')],
         connections: [createConnection('c1', 'a', 'b'), createConnection('c2', 'b', 'a')],
       }
@@ -97,6 +99,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
   describe('순환', () => {
     it('AC-4 두 요소가 서로 부르면 순환을 이루는 연결 둘을 알려 준다', () => {
       const architecture: Architecture = {
+        duration: 300,
         elements: [elementOf('source', 'user'), elementOf('compute', 'a'), elementOf('compute', 'b')],
         connections: [
           createConnection('in', 'user', 'a'),
@@ -219,7 +222,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
 
     it('AC-5 설정값 0 은 통과한다', () => {
       const architecture = withElement('user', (element) =>
-        element.kind === 'source' ? { ...element, settings: { requestsPerSecond: 0 } } : element,
+        element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond: 0 } } : element,
       )
       expect(validateArchitecture(architecture)).toEqual([])
     })
@@ -251,6 +254,31 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     })
   })
 
+  describe('SPEC-005 모양과 시험 길이', () => {
+    // 파일·저장소에서 온 값처럼 타입이 막지 못한 값을 만든다
+    function withText(from: string, to: string): Architecture {
+      return JSON.parse(JSON.stringify(BASELINE_ARCHITECTURE).replace(from, to))
+    }
+
+    it('AC-6 넷 밖의 모양을 발생원과 값 이름으로 알려 준다', () => {
+      expect(validateArchitecture(withText('"flat"', '"wave"'))).toEqual([problem('unknownShape', 'element', 'user', 'shape')])
+    })
+
+    it.each(SHAPES)('AC-6 모양 %s 는 통과한다', (shape) => {
+      expect(validateArchitecture(withText('"flat"', `"${shape}"`))).toEqual([])
+    })
+
+    it.each([0, 299, 301, 3600, Number.NaN])('AC-6 시험 길이 %d 초는 아키텍처의 문제로 알려 준다', (duration) => {
+      expect(validateArchitecture({ ...BASELINE_ARCHITECTURE, duration })).toEqual([
+        { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' },
+      ])
+    })
+
+    it.each(DURATIONS)('AC-6 시험 길이 %d 초는 통과한다', (duration) => {
+      expect(validateArchitecture({ ...BASELINE_ARCHITECTURE, duration })).toEqual([])
+    })
+  })
+
   describe('스펙이 문제로 보지 않는 것', () => {
     it('아무 데도 이어지지 않은 요소는 문제가 아니다', () => {
       const architecture: Architecture = {
@@ -262,11 +290,12 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
 
     it('발생원이 없는 아키텍처는 문제가 아니다', () => {
       const architecture: Architecture = {
+        duration: 300,
         elements: [elementOf('compute', 'a'), elementOf('db', 'b')],
         connections: [createConnection('c1', 'a', 'b')],
       }
       expect(validateArchitecture(architecture)).toEqual([])
-      expect(validateArchitecture({ elements: [], connections: [] })).toEqual([])
+      expect(validateArchitecture({ duration: 300, elements: [], connections: [] })).toEqual([])
     })
   })
 

@@ -6,7 +6,7 @@ import { ArchitectureThumb } from './ArchitectureThumb'
 import { DocMenu, ExampleRow, FileRow, KeptRow, MenuGroup } from './DocMenu'
 import { DocNameButton } from './DocNameButton'
 
-const EMPTY = { elements: [], connections: [] }
+const EMPTY = { duration: 300, elements: [], connections: [] }
 
 function nameField(text: string): FieldText {
   return { text, onTextChange: () => undefined, onCommit: () => undefined }

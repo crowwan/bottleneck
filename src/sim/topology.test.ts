@@ -10,6 +10,7 @@ function place(id: string) {
 
 // 놓인 순서를 일부러 연결 방향과 거꾸로 둔다
 const ARCHITECTURE: Architecture = {
+  duration: 300,
   elements: [
     createElement('rdsSmall', place('d')),
     createElement('elasticache', place('k')),
@@ -30,6 +31,7 @@ describe('SPEC-001 흐름 계산 — 연결 방향 순서', () => {
 
   it('순서가 정해지지 않는 요소끼리는 아키텍처에 놓인 순서를 따른다', () => {
     const architecture: Architecture = {
+      duration: 300,
       elements: [createElement('user', place('b')), createElement('user', place('a')), createElement('eks', place('c'))],
       connections: [createConnection('a-c', 'a', 'c'), createConnection('b-c', 'b', 'c')],
     }

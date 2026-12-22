@@ -115,6 +115,7 @@ function blockNames(): Array<string | null> {
 
 // 기준 예시에서 연결 하나의 뒤를 없는 요소로, 다른 하나를 자기 자신으로 바꾼 고장 난 아키텍처
 const BROKEN: Architecture = {
+  duration: 300,
   elements: BASELINE_ARCHITECTURE.elements,
   connections: BASELINE_ARCHITECTURE.connections.map((connection) => {
     if (connection.id === 'c1') return { ...connection, to: 'nowhere' }
@@ -340,6 +341,25 @@ describe('SPEC-002 흐름 보기 — 아래 조작 줄의 트래픽', () => {
 
     expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 1,500')
     expect(elapsed()).toHaveTextContent('0:01')
+  })
+
+  it('SPEC-005 조작 줄의 값은 꼭대기이고, 바꿔도 발생원의 모양은 그대로다(블록은 그 시각의 양)', () => {
+    const spike: Architecture = {
+      ...BASELINE_ARCHITECTURE,
+      elements: BASE_ELEMENTS.map((element) =>
+        element.kind === 'source' ? { ...element, settings: { ...element.settings, shape: 'spike' } } : element,
+      ),
+    }
+    const frames = renderApp({ architecture: spike })
+    expect(slider()).toHaveValue('500')
+
+    slideTo(1000)
+    act(() => frames.advance(50))
+    act(() => frames.advance(50))
+
+    expect(trafficInput()).toHaveValue('1000')
+    // 갑자기의 처음은 바닥(꼭대기의 25%)
+    expect(screen.getByRole('group', { name: /^사용자,/ })).toHaveAccessibleName('사용자, 괜찮음, 초당 250')
   })
 
   it('AC-14 값을 바꿔도 대기열은 비지 않고 이어진다(초당 1,500 으로 쌓은 뒤 1,000 으로 내림)', () => {
@@ -802,6 +822,7 @@ describe('SPEC-003 놓고 잇기 — 붙는 자리', () => {
 describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
   it('AC-29 발생원이 없으면 위 줄의 응답 시간·오류율이 "—"이고, 아래 조작 줄에 트래픽 줄이 없다', () => {
     const noSource: Architecture = {
+      duration: 300,
       elements: BASE_ELEMENTS.filter((element) => element.kind !== 'source'),
       connections: BASELINE_ARCHITECTURE.connections.filter((connection) => connection.from !== 'user'),
     }
@@ -815,7 +836,7 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
   })
 
   it('AC-29 요소가 하나도 없으면 캔버스에 "왼쪽 줄에서 요소를 끌어다 놓으세요" 한 줄이 보인다', () => {
-    renderApp({ architecture: { elements: [], connections: [] } })
+    renderApp({ architecture: { duration: 300, elements: [], connections: [] } })
     const canvas = screen.getByRole('region', { name: '캔버스' })
 
     expect(within(canvas).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
@@ -823,7 +844,7 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
   })
 
   it('AC-29 좁은 화면(760 미만)에서는 요소가 하나도 없어도 놓기 줄을 말하지 않는다(보기만 하는 화면)', () => {
-    renderApp({ architecture: { elements: [], connections: [] }, screenWidth: manualScreenWidth(false) })
+    renderApp({ architecture: { duration: 300, elements: [], connections: [] }, screenWidth: manualScreenWidth(false) })
     const canvas = screen.getByRole('region', { name: '캔버스' })
 
     expect(within(canvas).getByText('요소가 없습니다. 넓은 화면에서 놓을 수 있습니다')).toBeInTheDocument()
@@ -1089,7 +1110,7 @@ describe('SPEC-003 놓고 잇기 — 설정 패널: 요소', () => {
 
 describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   // 발생원 "사용자" 하나만 있는 아키텍처. 오른쪽 자리가 비어 있다
-  const ONLY_USER: Architecture = { elements: [BASE_ELEMENTS[0]], connections: [] }
+  const ONLY_USER: Architecture = { duration: 300, elements: [BASE_ELEMENTS[0]], connections: [] }
 
   function plusButton(): HTMLElement {
     return within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: '이어 놓기' })
@@ -1647,7 +1668,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   })
 
   it('AC-25 ＋ 로 같이 생긴 요소와 연결은 한 단계로 되돌려지고, 고른 새 요소가 없어져 고른 상태가 풀린다', () => {
-    renderApp({ architecture: { elements: [BASE_ELEMENTS[0]], connections: [] } })
+    renderApp({ architecture: { duration: 300, elements: [BASE_ELEMENTS[0]], connections: [] } })
     fireEvent.click(block('사용자'))
     fireEvent.click(within(canvasRegion()).getByRole('button', { name: '이어 놓기' }))
     fireEvent.click(within(screen.getByRole('group', { name: '이어 놓을 종류' })).getByRole('button', { name: '로드 밸런서' }))
@@ -2064,7 +2085,7 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('처음 문서를 넘기면 저장소를 읽지 않고 그것으로 연다(테스트가 특정 아키텍처로 시작하는 길)', () => {
     const storage = memoryStorage({ [CURRENT_KEY]: '{깨짐' })
-    renderApp({ storage, architecture: { elements: [BASE_ELEMENTS[0]], connections: [] } })
+    renderApp({ storage, architecture: { duration: 300, elements: [BASE_ELEMENTS[0]], connections: [] } })
 
     expect(blockNames()).toHaveLength(1)
     expect(noticeRegion()).toBeEmptyDOMElement()

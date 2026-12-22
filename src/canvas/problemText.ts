@@ -13,14 +13,18 @@ const SENTENCES: Record<ProblemCode, string> = {
   cycle: '순환을 이룬다',
   outOfRange: '범위를 벗어났다',
   minAboveMax: '자동 확장의 최소가 최대보다 크다',
+  unknownShape: '없는 모양이다',
+  unknownDuration: '고를 수 없는 시험 길이다',
 }
 
-const TARGETS: Record<Problem['target'], string> = { element: '요소', connection: '연결' }
+const TARGETS: Record<Problem['target'], string> = { element: '요소', connection: '연결', architecture: '아키텍처' }
 
 // "연결 c2 의 to: 없는 요소를 가리킨다"처럼 어디(무엇의 어느 값)와 무엇이 문제인지를 한 줄로.
 // id 와 값 이름은 코드에 적힌 그대로 둔다(기준 예시를 고칠 사람이 코드에서 찾게)
 export function problemText(problem: Problem): string {
-  const where = `${TARGETS[problem.target]} ${problem.id}${problem.field === null ? '' : ` 의 ${problem.field}`}`
+  // id 가 없으면 아키텍처 전체의 값이다(시험 길이)
+  const subject = problem.id === null ? TARGETS[problem.target] : `${TARGETS[problem.target]} ${problem.id} `
+  const where = problem.field === null ? subject.trimEnd() : `${subject}의 ${problem.field}`
   return `${where}: ${SENTENCES[problem.code]}`
 }
 

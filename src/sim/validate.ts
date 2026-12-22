@@ -1,6 +1,14 @@
 // 검사 (SPEC-001 "이을 수 있는 짝", "예외와 경계 상황"). 계산은 검사를 통과한 아키텍처만 받는다
 // 문제의 종류는 코드로만 나눈다. 사람이 읽는 글자는 화면이 코드와 값 이름을 보고 붙인다
-import type { Architecture, AutoscaleSettings, Connection, Kind, SimElement } from './architecture'
+import {
+  DURATIONS,
+  isLoadShape,
+  type Architecture,
+  type AutoscaleSettings,
+  type Connection,
+  type Kind,
+  type SimElement,
+} from './architecture'
 
 export type ProblemCode =
   | 'duplicateId' // 같은 id 가 앞에 이미 있다 (요소끼리, 연결끼리 따로 본다)
@@ -11,12 +19,14 @@ export type ProblemCode =
   | 'cycle' // 순환을 이루는 연결이다
   | 'outOfRange' // 설정값이 범위를 벗어났다
   | 'minAboveMax' // 자동 확장의 최소가 최대보다 크다
+  | 'unknownShape' // 발생원의 모양이 넷(SHAPES) 가운데 하나가 아니다
+  | 'unknownDuration' // 시험 길이가 고를 수 있는 것(DURATIONS)이 아니다
 
 export type Problem = {
   readonly code: ProblemCode
-  readonly target: 'element' | 'connection'
-  readonly id: string
-  // 값 이름. 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장 안은 autoscale.min 처럼)
+  readonly target: 'element' | 'connection' | 'architecture'
+  readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이)이면 null
+  // 값 이름. 아키텍처는 duration, 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장 안은 autoscale.min 처럼)
   readonly field: string | null
 }
 
@@ -78,6 +88,7 @@ export function validateArchitecture(architecture: Architecture): readonly Probl
   const linked = connections.filter((connection) => kindOf.has(connection.from) && kindOf.has(connection.to))
 
   return [
+    ...durationProblems(architecture.duration),
     ...duplicateIds('element', elements),
     ...elements.flatMap(elementProblems),
     ...duplicateIds('connection', connections),
@@ -86,11 +97,15 @@ export function validateArchitecture(architecture: Architecture): readonly Probl
   ]
 }
 
-function problemOf(code: ProblemCode, target: Problem['target'], id: string, field: string | null = null): Problem {
+function problemOf(code: ProblemCode, target: Problem['target'], id: string | null, field: string | null = null): Problem {
   return { code, target, id, field }
 }
 
-function duplicateIds(target: Problem['target'], items: readonly { readonly id: string }[]): Problem[] {
+function durationProblems(duration: number): Problem[] {
+  return DURATIONS.some((allowed) => allowed === duration) ? [] : [problemOf('unknownDuration', 'architecture', null, 'duration')]
+}
+
+function duplicateIds(target: 'element' | 'connection', items: readonly { readonly id: string }[]): Problem[] {
   return items
     .filter((item, index) => items.findIndex((other) => other.id === item.id) < index)
     .map((item) => problemOf('duplicateId', target, item.id))
@@ -100,11 +115,17 @@ function elementProblems(element: SimElement): Problem[] {
   const problems = settingValues(element)
     .filter(([field, value]) => !isInRange(value, rangeOf(field)))
     .map(([field]) => problemOf('outOfRange', 'element', element.id, field))
+  if (element.kind === 'source' && !isLoadShape(element.settings.shape)) problems.push(unknownShape(element.id))
   if (element.kind === 'compute' && element.settings.autoscale !== null) {
     const { min, max } = element.settings.autoscale
     if (min > max) problems.push(problemOf('minAboveMax', 'element', element.id, 'autoscale.min'))
   }
   return problems
+}
+
+// 타입으로는 넷뿐이지만 파일에서 온 값은 아닐 수 있다. 저장 형식을 읽는 쪽(format.ts)도 이 문제를 낸다
+export function unknownShape(elementId: string): Problem {
+  return problemOf('unknownShape', 'element', elementId, 'shape')
 }
 
 // 종류마다 범위를 볼 설정값

@@ -7,9 +7,24 @@ export const KINDS = ['source', 'loadBalancer', 'compute', 'queue', 'cache', 'db
 
 export type Kind = (typeof KINDS)[number]
 
+// 부하 테스트의 모양(SPEC-005): 일정 · 서서히 · 갑자기 · 계단. 이름은 저장 형식과 같다. 시각마다의 값은 shape.ts
+export const SHAPES = ['flat', 'ramp', 'spike', 'step'] as const
+
+export type LoadShape = (typeof SHAPES)[number]
+
+export function isLoadShape(value: string): value is LoadShape {
+  return SHAPES.some((shape) => shape === value)
+}
+
+// 고를 수 있는 시험 길이(초): 5분 · 10분
+export const DURATIONS = [300, 600] as const
+
+export const DEFAULT_DURATION = DURATIONS[0]
+
 // 트래픽 발생원
 export type SourceSettings = {
-  readonly requestsPerSecond: number
+  readonly requestsPerSecond: number // 꼭대기: 모양에서 가장 높은 값. 일정이면 늘 이만큼 보낸다
+  readonly shape: LoadShape
 }
 
 // 로드 밸런서: 넘치면 바로 거절
@@ -95,6 +110,7 @@ export type Connection = {
 }
 
 export type Architecture = {
+  readonly duration: number // 시험 길이. DURATIONS 가운데 하나(아니면 검사가 문제로 알린다)
   readonly elements: readonly SimElement[]
   readonly connections: readonly Connection[]
 }

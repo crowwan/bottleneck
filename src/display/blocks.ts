@@ -162,6 +162,7 @@ const IDLE: ElementResult = {
   utilization: null,
   failureRate: 0,
   count: null,
+  starting: null,
   status: 'ok',
   downAt: null,
   downRole: null,

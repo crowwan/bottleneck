@@ -46,7 +46,10 @@ export function documentFromFile(text: string, fileName: string): FileResult {
 // 저장 형식의 글자를 읽고 검사까지 한다. 파일과 브라우저 저장이 같은 길로 읽는다(검사를 통과한 것만 연다)
 export function readSavedText(text: string): ReadResult {
   const parsed = parseArchitecture(text)
-  if (!parsed.ok) return { ok: false, failure: { code: parsed.code } }
+  if (!parsed.ok) {
+    if (parsed.code === 'invalid') return { ok: false, failure: { code: 'invalid', problems: parsed.problems } }
+    return { ok: false, failure: { code: parsed.code } }
+  }
   const problems = validateArchitecture(parsed.architecture)
   if (problems.length > 0) return { ok: false, failure: { code: 'invalid', problems } }
   return parsed

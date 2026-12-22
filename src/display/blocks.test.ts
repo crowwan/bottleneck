@@ -61,6 +61,16 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
       expect(blockOf(blocks, 'user')).toEqual({ kind: 'source', name: '사용자', primary: '초당 500' })
     })
 
+    it('SPEC-005 발생원의 "초당 N" 은 꼭대기(설정값)가 아니라 그 시각에 보내는 양이다', () => {
+      const spike: Architecture = {
+        duration: 300,
+        elements: [source('user', 800, 'spike'), compute('api', LARGE)],
+        connections: [connect('user', 'api')],
+      }
+      expect(blockOf(blocksAfter(spike, 59), 'user')).toMatchObject({ primary: '초당 200' })
+      expect(blockOf(blocksAfter(spike, 60), 'user')).toMatchObject({ primary: '초당 800' })
+    })
+
     it('AC-5 로드 밸런서: 막대, 큰 숫자 = 사용률, 보조 = 초당 나가는 양', () => {
       expect(blockOf(blocks, 'alb')).toMatchObject({ primary: '10%', secondary: '초당 500' })
       expect(usageOf(blockOf(blocks, 'alb'))).toBeCloseTo(0.1)
@@ -108,6 +118,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
 
     it('AC-5 큐에 쌓였는데 꺼내 가는 요소가 없으면 대기 시간은 끝이 없어 "막힘", 막대는 꽉 찬다', () => {
       const architecture: Architecture = {
+        duration: 300,
         elements: [source('user', 100), compute('api', LARGE), queue('queue')],
         connections: [connect('user', 'api'), connect('api', 'queue')],
       }
@@ -118,6 +129,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
     it('AC-5 처리 한도가 없는 요소는 사용률 자리에 "—", 게이지는 빈 채(사용률 없음)', () => {
       // 자기 일 0, 나가는 호출 없음 → 한 건에 걸리는 시간 0 → 처리 한도 없음(SPEC-001 예외와 경계 상황)
       const architecture: Architecture = {
+        duration: 300,
         elements: [source('user', 100), compute('api', { count: 4, workTime: 0 })],
         connections: [connect('user', 'api')],
       }
@@ -129,6 +141,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
   describe('컴퓨트의 게이지', () => {
     function computeBlock(count: number): ElementBlockProps {
       const architecture: Architecture = {
+        duration: 300,
         elements: [source('user', 10), compute('api', { ...HUNDRED, count })],
         connections: [connect('user', 'api')],
       }
@@ -167,6 +180,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
     it('AC-7 큐에서 꺼내기만 하는 요소라도 큐가 비어 있으면(가득 차지 않음) "아슬아슬"', () => {
       // 꺼내는 요소의 한도 초당 100, 들어오는 양 초당 80 → 80%, 큐는 모두 꺼내져 비어 있다
       const architecture: Architecture = {
+        duration: 300,
         elements: [source('user', 80), compute('api', LARGE), queue('queue'), compute('worker', HUNDRED)],
         connections: [connect('user', 'api'), connect('api', 'queue'), connect('queue', 'worker')],
       }
@@ -190,6 +204,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
     it('AC-7 무너짐이고 먼저 무너진 곳이면 굵은 빨강(down) "먼저 무너짐", 다른 원인은 "무너짐"', () => {
       // 두 로드 밸런서가 같은 걸음에 거절로 무너진다. 같은 걸음이면 연결 방향 순서에서 뒤의 것이 먼저 무너진 곳
       const architecture: Architecture = {
+        duration: 300,
         elements: [source('a', 100), source('b', 100), loadBalancer('lbA', 10), loadBalancer('lbB', 10)],
         connections: [connect('a', 'lbA'), connect('b', 'lbB')],
       }

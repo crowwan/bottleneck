@@ -18,6 +18,7 @@ function queueOf(state: SimState, id: string): QueueResult {
 // 발생원 → 처리 한도 초당 100 인 컴퓨트. 기다림 한계 3초(대기열 300 건까지)
 function single(rate: number): Architecture {
   return {
+    duration: 300,
     elements: [source('s', rate), compute('c', HUNDRED)],
     connections: [connect('s', 'c')],
   }
@@ -60,6 +61,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-26 거절·타임아웃이 있으면 무너짐이다', () => {
     // 로드 밸런서는 넘치는 양을 거절한다
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 150), loadBalancer('lb', 100)],
       connections: [connect('s', 'lb')],
     }
@@ -77,6 +79,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-26 뒤에서 거슬러 온 실패만으로는 무너짐이 아니다(거절·타임아웃은 그 요소 자신의 것)', () => {
     // 외부 API 는 초당 50 까지라 절반을 거절한다. 로드 밸런서는 실패 비율 0.5 를 받지만 사용률은 10% 다
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 100), loadBalancer('lb', 1000), compute('c', LARGE), externalApi('x', { limitPerMinute: 3000 })],
       connections: [connect('s', 'lb'), connect('lb', 'c'), connect('c', 'x', { timeout: 10 })],
     }
@@ -124,6 +127,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-28 기대는 요소 가운데 무너진 것이 없으면 원인, 있으면 따라 무너짐이고 먼저 무너진 곳은 원인이다', () => {
     // DB 는 초당 80 까지. 넘쳐서 응답이 2초 넘게 걸리면 c 의 한 건이 2.1초가 되어 c 도 무너진다
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 500), compute('c', { count: 1, concurrency: 100, workTime: 0.1 }), db('d', { concurrency: 8, workTime: 0.1 })],
       connections: [connect('s', 'c'), connect('c', 'd', { timeout: 2 })],
     }
@@ -139,6 +143,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-28 건너서 호출하는 요소가 무너져도 따라 무너짐이다', () => {
     // a → 캐시(멀쩡함) → DB(무너짐). a 는 캐시를 건너 DB 에 기댄다
     const architecture: Architecture = {
+      duration: 300,
       elements: [
         source('s', 500),
         compute('a', { count: 1, concurrency: 100, workTime: 0.1 }),
@@ -158,6 +163,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-28 따라 무너진 요소가 따라간 원인에는 따라 무너진 요소를 넣지 않는다', () => {
     // a → b → DB 가 모두 무너진다. a 는 b(따라 무너짐)와 DB(원인)에 기대지만 따라간 원인은 DB 하나다
     const architecture: Architecture = {
+      duration: 300,
       elements: [
         source('s', 500),
         compute('a', { count: 1, concurrency: 100, workTime: 0.1 }),
@@ -176,6 +182,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-28 넣기로는 기대지 않는다: 넣는 큐가 무너져도 넣는 요소는 원인이다', () => {
     // c 는 넘쳐서 무너지고, 꺼내는 요소가 없는 큐는 쌓이기만 해서 무너진다
     const architecture: Architecture = {
+      duration: 300,
       elements: [source('s', 150), compute('c', HUNDRED), queue('q')],
       connections: [connect('s', 'c'), connect('c', 'q')],
     }
@@ -188,6 +195,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-28 먼저 무너진 곳은 원인 가운데서만 고른다: 따라 무너진 요소가 더 먼저 무너졌어도 원인을 가리킨다', () => {
     // c 의 한 건 = 0.1 + DB 응답 시간. DB 의 동시 처리 수를 바꿔 DB 만 나중에 무너지게 한다
     const withDb = (concurrency: number): Architecture => ({
+      duration: 300,
       elements: [source('s', 150), compute('c', { count: 1, concurrency: 20, workTime: 0.1 }), db('d', { concurrency, workTime: 0.1 })],
       connections: [connect('s', 'c'), connect('c', 'd')],
     })
@@ -217,6 +225,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-28 원인이 둘이면 먼저 무너진 쪽이 먼저 무너진 곳이다', () => {
     // a 가 먼저 무너지고 1초 뒤 b 의 한도를 낮춰 b 도 무너진다. 둘은 서로 기대지 않아 모두 원인이다
     const withLimit = (limitB: number): Architecture => ({
+      duration: 300,
       elements: [source('s', 100), loadBalancer('a', 50), loadBalancer('b', limitB)],
       connections: [connect('s', 'a'), connect('s', 'b')],
     })
@@ -230,10 +239,10 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
   it('AC-28 원인 둘이 같은 걸음에 무너지면 연결 방향 순서에서 뒤에 있는 쪽이 먼저 무너진 곳이다', () => {
     const elements = [source('s', 100), loadBalancer('a', 50), loadBalancer('b', 50)]
     const connections = [connect('s', 'a'), connect('s', 'b')]
-    expect(readResult(run({ elements, connections }, 1)).firstDown).toBe('b')
+    expect(readResult(run({ duration: 300, elements, connections }, 1)).firstDown).toBe('b')
     // 놓인 순서를 바꾸면 순서도 바뀐다
     const [s, a, b] = elements
-    expect(readResult(run({ elements: [s, b, a], connections }, 1)).firstDown).toBe('a')
+    expect(readResult(run({ duration: 300, elements: [s, b, a], connections }, 1)).firstDown).toBe('a')
   })
 
   it('무너진 요소가 없으면 먼저 무너진 곳이 없다', () => {
@@ -244,6 +253,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
     // 발생원 → 넉넉한 컴퓨트 → 큐(기다려도 되는 시간 1초) ┄▶ 꺼내기만 하는 w(초당 100)
     function queued(rate: number): Architecture {
       return {
+        duration: 300,
         elements: [source('s', rate), compute('c', LARGE), queue('q', { maxWait: 1 }), compute('w', HUNDRED)],
         connections: [connect('s', 'c'), connect('c', 'q'), connect('q', 'w')],
       }
@@ -313,6 +323,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
 
     it('AC-29 꺼내는 요소가 없는 큐는 쌓이면 대기 시간이 끝이 없어 무너짐이고 원인이다', () => {
       const architecture: Architecture = {
+        duration: 300,
         elements: [source('s', 10), compute('c', LARGE), queue('q')],
         connections: [connect('s', 'c'), connect('c', 'q')],
       }
@@ -326,6 +337,7 @@ describe('SPEC-001 흐름 계산 — 문제 신호와 상태', () => {
     it('AC-29 호출도 받고 꺼내기도 하는 요소는 보통 요소의 규칙을 따른다', () => {
       // w 는 호출로 80 을 받고 남는 20 만큼 큐에서 꺼낸다 → 사용률 100%. 큐는 쌓이지만 아직 무너지지 않았다
       const architecture: Architecture = {
+        duration: 300,
         elements: [
           source('s1', 80),
           source('s2', 30),
