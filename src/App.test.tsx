@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { SEEN_VERSION_KEY } from './release/seen'
+import { APP_VERSION, releaseVersionOf } from './release/version'
 import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
@@ -28,6 +29,9 @@ import { CURRENT_KEY, KEPT_KEY, loadWorkspace, type KeyValueStorage } from './wo
 
 // 처음 방문에 열리는 문서(손대지 않은 "큐로 나눈 비동기 작업")
 const FIRST_VISIT = documentFromExample(exampleById('asyncQueue'))
+
+// 지금 버전을 이미 본 브라우저. 저장된 것만 넣으면 v0.1 을 쓰던 사람으로 쳐 새 버전 알림이 뜬다(SPEC-007)
+const SEEN_CURRENT = { [SEEN_VERSION_KEY]: releaseVersionOf(APP_VERSION) }
 
 type RenderOptions = {
   // 처음 문서의 아키텍처(이름은 기준 예시의 이름). 넘기면 저장소를 읽지 않고 이것으로 연다
@@ -2218,7 +2222,7 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
   })
 
   it('AC-39 저장된 것이 깨져 있으면 기준 예시가 열리고 알림이 뜬다. 읽지 못한 값은 덮어써 다시 열면 알림이 없다', () => {
-    const storage = memoryStorage({ [CURRENT_KEY]: '{깨짐' })
+    const storage = memoryStorage({ ...SEEN_CURRENT, [CURRENT_KEY]: '{깨짐' })
     renderApp({ storage })
 
     expect(within(screen.getByRole('banner')).getByText('큐로 나눈 비동기 작업')).toBeInTheDocument()
@@ -2259,7 +2263,7 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
   })
 
   it('처음 문서를 넘기면 저장소를 읽지 않고 그것으로 연다(테스트가 특정 아키텍처로 시작하는 길)', () => {
-    const storage = memoryStorage({ [CURRENT_KEY]: '{깨짐' })
+    const storage = memoryStorage({ ...SEEN_CURRENT, [CURRENT_KEY]: '{깨짐' })
     renderApp({ storage, architecture: { duration: 300, elements: [BASE_ELEMENTS[0]], connections: [] } })
 
     expect(blockNames()).toHaveLength(1)

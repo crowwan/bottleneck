@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, boxOf, canvasOf, elapsedSeconds, menuOf, nameButtonOf, noticeOf, opened, openFromMenu, paletteButton, versionButtonOf } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, elapsedSeconds, menuOf, nameButtonOf, noticeOf, opened, openFromMenu, paletteButton, versionButtonOf } from './docPage'
 import { ringArea } from './focusRing'
 
 // SPEC-007 새로운 기능 보기 가운데 실제 브라우저가 있어야 확인되는 것: 위 줄의 배치(한 줄·폭 390), 누르는 곳과 포커스 링,
@@ -227,20 +228,26 @@ test.describe('SPEC-007 새로운 기능 보기 — 창', () => {
     })
   }
 
-  test('AC-12 글이 창보다 길면 키보드로 몸만 스크롤되고 머리와 뒤의 화면은 그대로다', async ({ page }) => {
-    await visit(page, 390, 400)
-    await openWhatsNew(page)
-    const last = bodyOf(page).getByRole('listitem').last()
-    const head = await boxOf(closeOf(page))
-    await expect(last).not.toBeInViewport()
+  for (const [width, height] of [
+    [1280, 720],
+    [390, 844],
+    [390, 400],
+  ]) {
+    test(`AC-12 ${width}×${height} 에서 글이 창보다 길어 키보드로 몸만 스크롤되고 머리와 뒤의 화면은 그대로다`, async ({ page }) => {
+      await visit(page, width, height)
+      await openWhatsNew(page)
+      const last = bodyOf(page).getByRole('listitem').last()
+      const head = await boxOf(closeOf(page))
+      await expect(last).not.toBeInViewport()
 
-    await bodyOf(page).focus()
-    await page.keyboard.press('End')
+      await bodyOf(page).focus()
+      await page.keyboard.press('End')
 
-    await expect(last).toBeInViewport({ ratio: 1 })
-    expect(await boxOf(closeOf(page))).toEqual(head)
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
-  })
+      await expect(last).toBeInViewport({ ratio: 1 })
+      expect(await boxOf(closeOf(page))).toEqual(head)
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    })
+  }
 })
 
 const SEEN_KEY = 'bottleneck.seenVersion'
@@ -252,6 +259,16 @@ function viewOf(page: Page): Locator {
 
 function freshOf(page: Page): Locator {
   return dialogOf(page).getByText('새로', { exact: true })
+}
+
+function noteOf(page: Page, version: string): Locator {
+  return dialogOf(page).getByRole('region', { name: `v${version} · ` })
+}
+
+// 열린 창의 글 묶음의 버전("0.2"), 보이는 차례대로. 버전이 올라가도 고치지 않게 화면에서 읽는다
+async function noteVersions(page: Page): Promise<string[]> {
+  const titles = await dialogOf(page).getByRole('heading', { level: 3 }).allTextContents()
+  return titles.map((title) => title.replace(/^v(\d+\.\d+) · .*$/, '$1'))
 }
 
 // 브라우저에 적힌 것을 바꾸고 새로 고친다
@@ -292,6 +309,36 @@ test.describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     await openWhatsNew(page)
     await expect(freshOf(page)).toHaveCount(0)
     await expectNoNoticeAfterReload(page)
+  })
+
+  test('AC-14·AC-11 바로 앞 버전을 본 브라우저에서는 지금 버전을 알리고, "새로"가 맨 위 글 묶음에만 붙는다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await openWhatsNew(page)
+    const [current, previous] = await noteVersions(page)
+    await reopenWith(page, { [SEEN_KEY]: previous })
+    await expect(noticeOf(page)).toHaveText(`v${current} 에 새 기능이 있습니다`)
+    await expect(versionButtonOf(page)).toHaveAccessibleName(`새로운 기능, v${current}`)
+
+    await viewOf(page).click()
+    await expect(freshOf(page)).toHaveCount(1)
+    await expect(noteOf(page, current).getByText('새로', { exact: true })).toBeVisible()
+  })
+
+  test('AC-19 v0.1 을 쓰던 브라우저(v0.1.0 이 쓴 문서만 있다)에서는 하던 것이 열린 채 알림이 뜨고, v0.1 에는 "새로"가 없다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    const file = readFileSync('docs/qa/thirty-elements.json', 'utf8')
+    await page.evaluate(([key, saved]) => {
+      localStorage.clear()
+      localStorage.setItem(key, saved)
+    }, ['bottleneck.current', JSON.stringify({ modified: true, file })])
+    await page.reload()
+    await expect.poll(() => blocksOf(page).count()).toBe(30)
+    await expect(noticeOf(page)).toHaveText(NOTICE)
+
+    await viewOf(page).click()
+    const versions = await noteVersions(page)
+    await expect(freshOf(page)).toHaveCount(versions.length - 1)
+    await expect(noteOf(page, '0.1').getByText('새로', { exact: true })).toHaveCount(0)
   })
 
   test('AC-16 알림의 ×를 누르거나 버전 단추로 창을 열면 새로 고쳐도 다시 뜨지 않는다', async ({ page }) => {

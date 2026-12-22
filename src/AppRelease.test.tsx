@@ -219,7 +219,7 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
   })
 
   it('AC-15·AC-11 "보기"를 누르면 알림이 사라지고 "새로"가 붙은 창이 열린다. 닫았다 다시 열면 "새로"가 없고, 다시 열어도 알림이 없다', () => {
-    // 지금 글 묶음의 맨 위(0.1)보다 옛것을 본 브라우저
+    // 글 묶음의 어느 버전보다도 옛것을 본 브라우저
     const storage = memoryStorage({ [SEEN_VERSION_KEY]: '0.0' })
     open(storage)
 
@@ -234,6 +234,16 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
 
     open(storage)
     expectNoNotice()
+  })
+
+  it('AC-11 v0.1 을 본 브라우저와 v0.1 을 쓰던 브라우저에서는 "새로"가 v0.2 에만 붙고 v0.1 에는 없다', () => {
+    for (const items of [{ [SEEN_VERSION_KEY]: '0.1' }, SAVED_BY_V01]) {
+      open(memoryStorage(items))
+      click('보기')
+      const note = (name: RegExp) => within(within(screen.getByRole('dialog')).getByRole('region', { name }))
+      expect(note(/^v0\.2 · /).getByText('새로')).toBeInTheDocument()
+      expect(note(/^v0\.1 · /).queryByText('새로')).not.toBeInTheDocument()
+    }
   })
 
   it('AC-16 ×를 누르면 다시 열어도 알림이 없고, 그 뒤에 연 창에는 "새로"가 없다', () => {
