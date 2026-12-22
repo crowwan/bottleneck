@@ -162,3 +162,13 @@ describe('SPEC-003 요소 블록의 고른 상태와 흐려진 상태', () => {
     expect(screen.getByRole('group', { name: '큐, 괜찮음, 쌓임 0' })).toHaveAttribute('data-dimmed', 'true')
   })
 })
+
+describe('SPEC-008 "쉬는 중" 배지', () => {
+  it('AC-8 괜찮음 상태에도 배지 글자를 주면 배지가 붙고 이름에 읽힌다. 상태는 괜찮음 그대로다', () => {
+    render(<ElementBlock kind="compute" name="워커" state="ok" badge="쉬는 중" usage={null} primary="—" secondary="0ms" />)
+    const block = screen.getByRole('group', { name: '워커, 쉬는 중, 사용률 없음' })
+
+    expect(within(block).getByText('쉬는 중')).toHaveAttribute('data-tone', 'ok')
+    expect(block).toHaveAttribute('data-state', 'ok')
+  })
+})

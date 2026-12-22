@@ -41,3 +41,13 @@ describe('올리면 뜨는 정보', () => {
     expect(within(screen.getByRole('tooltip')).queryByText(/아슬아슬|무너짐|괜찮음/)).not.toBeInTheDocument()
   })
 })
+
+describe('SPEC-008 올리면 뜨는 정보의 "쉬는 중"', () => {
+  it('AC-8 괜찮음 상태는 배지 글자를 줄 때만 배지가 붙는다', () => {
+    const { rerender } = render(<ElementTip name="워커" state="ok" badge="쉬는 중" description="컴퓨트 · EKS" rows={[]} />)
+    expect(screen.getByText('쉬는 중')).toHaveAttribute('data-tone', 'ok')
+
+    rerender(<ElementTip name="워커" state="ok" description="컴퓨트 · EKS" rows={[]} />)
+    expect(screen.queryByText(/쉬는 중|괜찮음/)).not.toBeInTheDocument()
+  })
+})

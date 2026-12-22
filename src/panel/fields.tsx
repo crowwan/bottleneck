@@ -159,15 +159,66 @@ export function SwitchField({ label, checked, onChange }: SwitchFieldProps) {
   )
 }
 
-// 줄의 묶음(SPEC-006 "노드"): 작은 제목 아래의 줄들. 제목이 묶음의 이름으로 읽힌다
-export function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
+// 접는 묶음의 펼침과 요약(SPEC-008). 펼침 상태는 갖지 않고 받는다
+export type GroupFold = {
+  summary: string // 접혔을 때 제목 아래 한 줄("사용률 70% · 15초마다")
+  open: boolean
+  onToggle(): void
+}
+
+type FieldGroupProps = { title: string; children: ReactNode; fold?: GroupFold }
+
+// 줄의 묶음: 제목이 묶음의 이름으로 읽힌다. fold 를 받으면 제목이 접는 단추가 되고, 접힌 동안 줄을 그리지 않는다
+export function FieldGroup({ title, children, fold }: FieldGroupProps) {
   const id = useId()
+  if (fold) {
+    return (
+      <FoldingGroup title={title} {...fold}>
+        {children}
+      </FoldingGroup>
+    )
+  }
   return (
     <div className="panel-group" role="group" aria-labelledby={id}>
       <p id={id} className="panel-group-title">
         {title}
       </p>
       {children}
+    </div>
+  )
+}
+
+function FoldingGroup({ title, summary, open, onToggle, children }: GroupFold & { title: string; children: ReactNode }) {
+  const id = useId()
+  const ids = { title: `${id}-title`, summary: `${id}-summary`, body: `${id}-body` }
+  return (
+    <div className="panel-fold" role="group" aria-labelledby={ids.title}>
+      <button
+        type="button"
+        className="panel-fold-head"
+        aria-expanded={open}
+        aria-controls={open ? ids.body : undefined}
+        aria-labelledby={ids.title}
+        aria-describedby={open ? undefined : ids.summary}
+        onClick={onToggle}
+      >
+        <span className="panel-group-title">
+          <span id={ids.title}>{title}</span>
+          <span className="panel-fold-chevron" aria-hidden="true">
+            ▾
+          </span>
+        </span>
+        {!open && (
+          <span id={ids.summary} className="panel-fold-summary" title={summary}>
+            {summary}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div id={ids.body} className="panel-rows">
+          {children}
+        </div>
+      )}
     </div>
   )
 }

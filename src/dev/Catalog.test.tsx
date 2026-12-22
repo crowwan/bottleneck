@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Catalog } from './Catalog'
 
@@ -39,6 +39,10 @@ describe('디자인 카탈로그', () => {
       '버전 단추',
       '글 묶음',
       '제목 있는 창',
+      '접는 묶음',
+      '쉬는 중',
+      '앞 시험의 선',
+      '못 따라간 동안의 길이',
     ])
   })
 
@@ -179,11 +183,11 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getByRole('group', { name: /^빠지지 않는 큐,/ })).toHaveTextContent('막힘')
   })
 
-  it('배지 글자 여덟(아슬아슬, 밀림, 쌓이는 중·밀려 있음, 먼저 무너짐·무너짐·늘리는 중, 따라 무너짐)를 보인다', () => {
+  it('배지 글자 아홉(쉬는 중, 아슬아슬, 밀림, 쌓이는 중·밀려 있음, 먼저 무너짐·무너짐·늘리는 중, 따라 무너짐)를 보인다', () => {
     render(<Catalog />)
     const badges = screen.getByRole('region', { name: '상태 배지' })
 
-    for (const label of ['아슬아슬', '밀림', '쌓이는 중', '밀려 있음', '먼저 무너짐', '무너짐', '늘리는 중', '따라 무너짐']) {
+    for (const label of ['쉬는 중', '아슬아슬', '밀림', '쌓이는 중', '밀려 있음', '먼저 무너짐', '무너짐', '늘리는 중', '따라 무너짐']) {
       expect(within(badges).getByText(label)).toBeInTheDocument()
     }
   })
@@ -372,5 +376,52 @@ describe('디자인 카탈로그', () => {
     const dialogs = within(screen.getByRole('region', { name: '제목 있는 창' })).getAllByRole('dialog', { name: '새로운 기능' })
 
     expect(dialogs.map((dialog) => within(dialog).getAllByRole('heading', { level: 3 }).length)).toEqual([1, 2, 2, 2])
+  })
+
+  it('SPEC-008 접는 묶음을 둘 다 접힘 · 펼침 · 말줄임되는 요약으로 보이고, 누르면 펼쳐진다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '접는 묶음' }))
+    const heads = section.getAllByRole('button', { name: /확장$/ })
+
+    expect(heads.map((head) => [head.textContent, head.getAttribute('aria-expanded')])).toEqual([
+      ['파드 확장▾사용률 70% · 15초마다', 'false'],
+      ['노드 확장▾Karpenter · 뜨는 데 60초', 'false'],
+      ['파드 확장▾', 'true'],
+      ['노드 확장▾Cluster Autoscaler · 뜨는 데 180초', 'false'],
+      ['파드 확장▾파드 하나에 10,000건 · 3,600초마다', 'false'],
+      ['노드 확장▾Cluster Autoscaler · 뜨는 데 3,600초', 'false'],
+    ])
+    fireEvent.click(heads[0])
+    expect(heads[0]).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('SPEC-008 "쉬는 중" 블록을 평소와 고름으로 보인다', () => {
+    render(<Catalog />)
+    const blocks = within(screen.getByRole('region', { name: '쉬는 중' })).getAllByRole('group')
+
+    expect(blocks.map((block) => block.getAttribute('aria-label'))).toEqual(['워커, 쉬는 중, 사용률 0%', '워커, 쉬는 중, 사용률 0%, 고름'])
+  })
+
+  it('SPEC-008 앞 시험의 선을 더 늦은 앞 시험 · 더 빠른 앞 시험 · 큐 · 긴 앞 시험으로 보이고 범례에 "앞 시험"이 있다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '앞 시험의 선' })
+
+    // 선은 역할·글자가 없는 그림이라 종류 표시로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+    expect(section.querySelectorAll('.graph [data-line="previous"]')).toHaveLength(4)
+    expect(within(section).getAllByRole('listitem').filter((item) => item.textContent === '앞 시험')).toHaveLength(4)
+  })
+
+  it('SPEC-008 못 따라간 동안의 길이를 앞 시험 있음 · 앞 시험 없음 · "없음"과 두 폭으로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '못 따라간 동안의 길이' }))
+
+    expect(section.getAllByText(/^못 따라간 동안 (\d|없음)/).map((text) => text.textContent)).toEqual([
+      '못 따라간 동안 1:45 · 앞 시험 3:00',
+      '못 따라간 동안 1:45',
+      '못 따라간 동안 없음',
+      '못 따라간 동안 없음 · 앞 시험 3:00',
+      '못 따라간 동안 1:45 · 앞 시험 3:00',
+      '못 따라간 동안 1:45 · 앞 시험 3:00',
+    ])
   })
 })

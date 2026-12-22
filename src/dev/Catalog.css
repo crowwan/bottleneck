@@ -268,3 +268,21 @@
 .catalog-dialog[data-low='false'] > .titled-dialog {
   max-height: none;
 }
+
+/* 확장 방식(SPEC-008) 견본: 앱 패널의 폭에 줄만 담은 틀 */
+.catalog-panels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(var(--space-gutter) * 2);
+}
+
+.catalog-panels > .settings-panel {
+  height: auto;
+  border: var(--border-w-thin) solid var(--color-line);
+}
+
+/* 화면 폭 1024 에서 놓기 줄과 설정 패널을 뺀 띠(안쪽 704 + 양쪽 여백 = 728) */
+.catalog-strip-1024 {
+  width: min(100%, calc(var(--touch-min) * 16 + var(--space-gutter) * 2));
+}

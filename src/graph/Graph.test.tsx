@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { Graph } from './Graph'
-import type { GraphData, GraphMarkerData } from './graphData'
+import type { BehindTime, GraphData, GraphMarkerData } from './graphData'
 import { GraphStrip } from './GraphStrip'
 import { ShapeSelect } from './ShapeSelect'
 
@@ -244,5 +244,62 @@ describe('SPEC-005 모양 고르는 칸', () => {
     expect(onChange).toHaveBeenCalledWith('spike')
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('path')?.getAttribute('d')?.match(/[ML]/g)).toHaveLength(3)
+  })
+})
+
+describe('SPEC-008 앞 시험의 선', () => {
+  const limit = [[0, 500], [50, 1000]] as const
+  const picked: GraphData['picked'] = { kind: 'load', incoming: [[0, 900], [150, 900]], limit, behind: [{ from: 0, to: 50 }] }
+  const path = (line: string) => graph().querySelector(`[data-line="${line}"]`)?.getAttribute('d')
+
+  it('AC-23 처리 한도가 있는 요소면 앞 시험의 처리 한도를 같은 눈금의 계단으로 그린다', () => {
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, picked, previous: limit }} now={NOW} />)
+
+    expect(path('previous')).toMatch(/^M[^L]+H[^L]+V/)
+    expect(path('previous')).toBe(path('limit'))
+  })
+
+  it('AC-23 못 따라간 동안의 면 위에, 그 면의 빨간 테두리 아래에 그린다', () => {
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, picked, previous: limit }} now={NOW} />)
+
+    expect(linesIn()).toEqual(['limit', 'behind', 'previous', 'behind-edge', 'upcoming', 'traffic', 'incoming', 'response'])
+    expect(path('behind-edge')).toBe(path('behind'))
+  })
+
+  it('AC-23 큐면 앞 시험의 쌓인 것을 큐의 눈금으로, 곧게 이어 그린다', () => {
+    const waiting = [[0, 0], [150, 50]] as const
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, picked: { kind: 'queue', waiting, max: 50 }, previous: waiting }} now={NOW} />)
+
+    expect(linesIn()).toEqual(['previous', 'upcoming', 'traffic', 'waiting', 'response'])
+    expect(path('previous')).toBe(path('waiting'))
+  })
+
+  it('AC-26 앞 시험을 받지 않으면 선이 없다', () => {
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, picked }} now={NOW} />)
+
+    expect(linesIn()).toEqual(['limit', 'behind', 'upcoming', 'traffic', 'incoming', 'response'])
+  })
+})
+
+describe('SPEC-008 띠 머리의 못 따라간 동안', () => {
+  const strip = (behindTime?: BehindTime | null, open = true) => (
+    <GraphStrip open={open} onToggle={() => undefined} legend={[{ line: 'previous', label: '앞 시험' }]} behindTime={behindTime}>그래프</GraphStrip>
+  )
+
+  it('AC-24 받은 길이를 범례 뒤에 적고, 접혀도 남는다', () => {
+    const { rerender } = render(strip({ now: 105, previous: 180 }))
+    const text = screen.getByText('못 따라간 동안 1:45 · 앞 시험 3:00')
+
+    expect(screen.getByRole('list', { name: '범례' }).compareDocumentPosition(text)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    rerender(strip({ now: 105, previous: 180 }, false))
+    expect(screen.getByText('못 따라간 동안 1:45 · 앞 시험 3:00')).toBeInTheDocument()
+  })
+
+  it('AC-24 고른 요소가 없으면(받지 않으면) 글자가 없다', () => {
+    const { rerender } = render(strip())
+    expect(screen.queryByText(/못 따라간 동안/)).not.toBeInTheDocument()
+
+    rerender(strip(null))
+    expect(screen.queryByText(/못 따라간 동안/)).not.toBeInTheDocument()
   })
 })

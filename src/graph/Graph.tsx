@@ -31,7 +31,7 @@ export function Graph({ label, data, now, pointer = null, narrow = false, onPoin
 
 // 눈금과 두 칸의 선. 점이 수백 개라 지금 선만 움직일 때는 다시 그리지 않는다
 const GraphLines = memo(function GraphLines({ data }: { data: GraphData }) {
-  const { axis, max, traffic, upcoming, picked, response, nodeUps } = data
+  const { axis, max, traffic, upcoming, picked, previous, response, nodeUps } = data
   return (
     <>
       {axis.ticks.map((at) => {
@@ -45,6 +45,7 @@ const GraphLines = memo(function GraphLines({ data }: { data: GraphData }) {
       <div className="graph-rows">
         <Lane name="rate">
           {picked?.kind === 'load' && <LimitLines picked={picked} data={data} />}
+          {picked?.kind === 'queue' && previous && <path data-line="previous" d={linePath(previous, axis, picked.max)} />}
           <path data-line="upcoming" d={linePath(upcoming, axis, max)} />
           <path data-line="traffic" d={linePath(traffic, axis, max)} />
           {picked?.kind === 'load' && <path data-line="incoming" d={linePath(picked.incoming, axis, max)} />}
@@ -78,14 +79,24 @@ function Lane({ name, children }: { name: 'rate' | 'response'; children: ReactNo
   )
 }
 
-// 처리 한도와 못 따라간 동안의 면. 면의 빨간 테두리가 한도 선 위에 와서 그동안의 한도가 빨갛게 보인다
-function LimitLines({ picked, data: { axis, max } }: { picked: Extract<PickedLines, { kind: 'load' }>; data: GraphData }) {
+// 처리 한도와 못 따라간 동안의 면. 면의 빨간 테두리가 한도 선 위에 와서 그동안의 한도가 빨갛게 보인다.
+// 앞 시험의 점선은 면에 가리지 않게 그 위에 그리고, 두 시험의 한도가 겹치는 동안에도 빨간 테두리가 끊기지 않게 테두리를 한 번 더 긋는다
+function LimitLines({ picked, data: { axis, max, previous } }: { picked: Extract<PickedLines, { kind: 'load' }>; data: GraphData }) {
+  const behind = picked.behind.map((span) => ({ key: span.from, path: behindPath(picked.incoming, picked.limit, span, axis, max) }))
   return (
     <>
       <path data-line="limit" d={stepPath(picked.limit, axis, max)} />
-      {picked.behind.map((span) => (
-        <path key={span.from} data-line="behind" d={behindPath(picked.incoming, picked.limit, span, axis, max)} />
+      {behind.map(({ key, path }) => (
+        <path key={key} data-line="behind" d={path} />
       ))}
+      {previous && (
+        <>
+          <path data-line="previous" d={stepPath(previous, axis, max)} />
+          {behind.map(({ key, path }) => (
+            <path key={key} data-line="behind-edge" d={path} />
+          ))}
+        </>
+      )}
     </>
   )
 }
