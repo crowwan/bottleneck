@@ -1,6 +1,6 @@
 import { memo, type PointerEvent, type ReactNode } from 'react'
 import { formatElapsed } from '../display/format'
-import { axisRatio, behindPath, LANE_VIEW, linePath, markerSide, nodeUpSide, sectionOf, stepPath, tickAlign } from './geometry'
+import { axisRatio, behindPath, LANE_VIEW, linePath, markerSide, sectionOf, stepPath, tickAlign } from './geometry'
 import type { GraphData, GraphMarkerData, PickedLines } from './graphData'
 import './Graph.css'
 
@@ -59,14 +59,11 @@ const GraphLines = memo(function GraphLines({ data }: { data: GraphData }) {
       </div>
       {/* 못 따라간 동안의 면에 묻히지 않게 선들 위에 그린다. 지금·포인터 이름표는 더 뒤에 그려져 글자가 겹치면 그것이 위다 */}
       <div className="graph-rows">
-        {nodeUps.map(({ at, label }, index) => {
-          const ratio = axisRatio(axis, at)
-          return (
-            <span key={index} className="graph-node-up" data-side={nodeUpSide(ratio)} style={{ left: percent(ratio) }}>
-              {label}
-            </span>
-          )
-        })}
+        {nodeUps.map(({ at, label, side }, index) => (
+          <span key={index} className="graph-node-up" data-side={side} style={{ left: percent(axisRatio(axis, at)) }}>
+            {label}
+          </span>
+        ))}
       </div>
     </>
   )

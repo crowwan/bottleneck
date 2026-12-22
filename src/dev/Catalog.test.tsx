@@ -112,7 +112,7 @@ describe('디자인 카탈로그', () => {
     const groups = within(screen.getByRole('region', { name: '설정 패널' })).getAllByRole('group', { name: '노드' })
 
     expect(nodeUps.getAllByRole('img')).toHaveLength(3)
-    expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 5', '노드 100'])
+    expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 100'])
     expect(groups).toHaveLength(2)
     for (const name of ['노드당 파드 수', '노드 최소', '노드 최대', '노드가 뜨는 시간']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
   })

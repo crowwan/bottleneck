@@ -279,7 +279,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
     }
     const result = readResult(at(architecture, 15))
     expect(elementOf(result, 'c').cluster?.nodes).toHaveLength(2)
-    expect(elementOf(result, 'd').cluster?.nodes).toEqual([{ number: 1, up: true, pods: ['running', 'running'] }])
+    expect(elementOf(result, 'd').cluster?.nodes).toEqual([{ number: 1, up: true, upAt: 0, pods: ['running', 'running'] }])
   })
 
   it('큐 뒤의 EKS 도 같은 규칙으로 파드와 노드가 는다', () => {

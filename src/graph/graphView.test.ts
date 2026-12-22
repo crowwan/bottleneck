@@ -9,7 +9,7 @@ import { summaryOf } from '../summary/summarize'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { linePath } from './geometry'
 import type { GraphData } from './graphData'
-import { createGraphHistory, type ElementPoint, type GraphHistory, type HistoryPoint } from './history'
+import { createGraphHistory, type ElementPoint, type GraphHistory, type HistoryPoint, type NodeUp } from './history'
 import { createGraphReader, graphDataOf, legendOf, nowMarkerOf, pickedElementOf, pointerMarkerOf } from './graphView'
 
 function userAndServer(rate = 1000, shape: LoadShape = 'flat', duration: Architecture['duration'] = 300): Architecture {
@@ -26,7 +26,7 @@ function points(from: number, to: number, change: (at: number) => Partial<Histor
 }
 
 function elementPoint(at: number, change: Partial<ElementPoint> = {}): ElementPoint {
-  return { at, incoming: 100, capacity: 200, count: null, starting: null, queue: 0, ...change }
+  return { at, incoming: 100, capacity: 200, count: null, starting: null, unplaced: null, queue: 0, ...change }
 }
 
 // 앱처럼 고리와 기록을 잇고 손으로 넘기는 프레임으로 돌린다
@@ -243,7 +243,7 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소', () => {
 })
 
 describe('SPEC-005 그래프가 그릴 값 — 고른 요소의 이름표', () => {
-  // 사용자 1,000 → 문 → 서버(초당 100, 개수 1) → 큐, 사용자 → DB(한도 없음)
+  // 사용자 1,000 → 문 → 서버(초당 100, 파드 1) → 큐, 사용자 → DB(한도 없음)
   const architecture: Architecture = {
     duration: 300,
     elements: [source('사용자', 1000), loadBalancer('문', 5000), compute('서버', { ...HUNDRED, count: 1 }), queue('큐'), db('DB', { workTime: 0 })],
@@ -256,15 +256,15 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소의 이름표', () =
     return nowMarkerOf(target, loop.getResult(), graphDataOf(target, []).axis, pickedElementOf(target, id))?.rate
   }
 
-  it('AC-19 첫 줄은 그 요소에 들어오는 양, 둘째 줄은 처리 한도이고 컴퓨트면 개수도 있다', () => {
+  it('AC-19 첫 줄은 그 요소에 들어오는 양, 둘째 줄은 처리 한도이고 컴퓨트면 파드도 있다', () => {
     expect(rateOf(architecture, '문', 2)).toEqual(['초당 1,000', '처리 한도 5,000'])
-    expect(rateOf(architecture, '서버', 2)).toEqual(['초당 1,000', '처리 한도 100 · 개수 1'])
+    expect(rateOf(architecture, '서버', 2)).toEqual(['초당 1,000', '처리 한도 100 · 파드 1'])
     expect(rateOf(architecture, 'DB', 2)).toEqual(['초당 1,000'])
   })
 
-  it('AC-19 뜨는 중인 것이 있으면 개수가 "N+M" 이다', () => {
+  it('AC-19 뜨는 중인 것이 있으면 파드가 "N+M" 이다', () => {
     // 1:00 에 뛰고 15초 뒤 첫 확인에서 하나가 뜨기 시작한다
-    expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 개수 3+1'])
+    expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1'])
   })
 
   it('AC-21 큐면 "쌓임 N" 이다', () => {
@@ -295,8 +295,8 @@ describe('SPEC-005 그래프가 그릴 값 — 포인터 값', () => {
     const { history, pass } = setup(architecture)
     pass(120)
 
-    expect(pointed(history, 30.4)).toEqual({ at: 30, rate: ['초당 150', '처리 한도 300 · 개수 3'], response: '응답 80ms', down: false })
-    expect(pointed(history, 80)).toMatchObject({ at: 80, rate: ['초당 600', '처리 한도 300 · 개수 3+1'], response: '응답 3.0초 · 오류 50%', down: true })
+    expect(pointed(history, 30.4)).toEqual({ at: 30, rate: ['초당 150', '처리 한도 300 · 파드 3'], response: '응답 80ms', down: false })
+    expect(pointed(history, 80)).toMatchObject({ at: 80, rate: ['초당 600', '처리 한도 300 · 파드 3+1'], response: '응답 3.0초 · 오류 50%', down: true })
     expect(pointed(history, 80, null).rate).toEqual(['초당 600'])
   })
 
@@ -360,6 +360,20 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     expect(read(moved)).toBe(before)
   })
 
+  it('SPEC-006 AC-29 고른 컴퓨트의 노드가 뜬 시각이 들어가고, 새 점이 없으면 같은 객체다. 다른 것을 고르면 없다', () => {
+    const { architecture } = exampleById('autoscaleApi')
+    const { read, pass } = reading(architecture)
+    const api = pickedElementOf(architecture, 'api')
+    pass(150)
+    const before = read(architecture, api)
+    expect(before.nodeUps).toEqual([{ at: 150, label: '노드 2', side: 'left' }])
+    pass(0.4)
+    expect(read(architecture, api)).toBe(before)
+
+    expect(read(architecture, pickedElementOf(architecture, 'db')).nodeUps).toEqual([])
+    expect(read(architecture).nodeUps).toEqual([])
+  })
+
   it('AC-24 도는 중에 모양·꼭대기를 바꾸면 지난 선은 그대로이고 올 모양만 바뀐다', () => {
     const { read, pass } = reading(userAndServer(1000))
     pass(10)
@@ -414,5 +428,63 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     history.setArchitecture(longer)
 
     expect(read(longer)).toMatchObject({ traffic: [], axis: { start: 0, end: 600 } })
+  })
+})
+
+describe('SPEC-006 그래프가 그릴 값 — 파드·자리 없음 이름표', () => {
+  const { architecture } = exampleById('autoscaleApi')
+  const api = pickedElementOf(architecture, 'api')
+
+  it('AC-28 AC-30 자리 없는 파드가 있는 동안만 셋째 줄에 "자리 없음 N" 이 있다. 지금 값도 포인터 값도 같은 모양이다', () => {
+    const { loop, history, pass } = setup(architecture)
+    const { axis } = graphDataOf(architecture, [])
+    const now = () => nowMarkerOf(architecture, loop.getResult(), axis, api)?.rate
+    const pointed = (at: number) => pointerMarkerOf(architecture, history, axis, at / 300, api).rate
+
+    pass(76)
+    expect(now()).toEqual(['초당 600', '처리 한도 300 · 파드 3+1'])
+    pass(60) // 2:16
+    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 4'])
+    pass(16) // 2:32
+    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4+4', '자리 없음 1'])
+
+    expect(pointed(76)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1'])
+    expect(pointed(136)).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 4'])
+  })
+
+  it('AC-28 Lambda 는 지금처럼 "개수 N" 이다', () => {
+    const { architecture: queued } = exampleById('asyncQueue')
+    const { loop, history, pass } = setup(queued)
+    pass(5)
+    const worker = queued.elements.find((element) => element.kind === 'compute' && element.settings.nodes === null)
+    const { axis } = graphDataOf(queued, [])
+
+    expect(nowMarkerOf(queued, loop.getResult(), axis, worker)?.rate[1]).toMatch(/^처리 한도 [\d,]+ · 개수 \d+$/)
+    expect(pointerMarkerOf(queued, history, axis, 3 / 300, worker ?? null).rate[1]).toMatch(/ · 개수 \d+$/)
+  })
+})
+
+describe('SPEC-006 그래프가 그릴 값 — 노드가 뜬 시각', () => {
+  // 축은 0:00~5:00. 한 자리 번호의 글자는 약 30초만큼을 차지한다
+  function labels(ups: ReadonlyArray<readonly [at: number, number: number]>, history = points(1, 290)) {
+    const nodeUps = ups.map(([at, number]): NodeUp => ({ at, number }))
+    return graphDataOf(userAndServer(), history, compute('서버'), [], nodeUps).nodeUps.map(({ at, label, side }) => [at, label, side])
+  }
+
+  it('AC-29 시각마다 "노드 N" 이고, 앞의 글자와 겹치는 것은 글자가 없다(선만). 그 뒤는 마지막에 적은 글자와 견준다', () => {
+    expect(labels([[150, 2], [210, 3], [270, 4]])).toEqual([[150, '노드 2', 'left'], [210, '노드 3', 'left'], [270, '노드 4', 'left']])
+    expect(labels([[60, 2], [60, 3], [85, 4], [95, 5]])).toEqual([[60, '노드 2', 'left'], [60, null, 'left'], [85, null, 'left'], [95, '노드 5', 'left']])
+  })
+
+  it('AC-29 축의 왼쪽 끝이라 오른쪽으로 넘어간 글자와도 견준다', () => {
+    // 20 의 글자는 20~50 을 차지한다
+    expect(labels([[20, 2], [85, 3]])).toEqual([[20, '노드 2', 'right'], [85, '노드 3', 'left']])
+    expect(labels([[20, 2], [70, 3]])).toEqual([[20, '노드 2', 'right'], [70, null, 'left']])
+  })
+
+  it('축이 밀린 뒤에는 밀린 자리로 견준다', () => {
+    // 5:50 까지 돌면 축이 0:50~5:50 이라 60 의 글자가 오른쪽으로 넘어가 100 의 글자와 겹친다
+    expect(labels([[60, 2], [100, 3]])).toEqual([[60, '노드 2', 'left'], [100, '노드 3', 'left']])
+    expect(labels([[60, 2], [100, 3]], points(51, 350))).toEqual([[60, '노드 2', 'right'], [100, null, 'left']])
   })
 })

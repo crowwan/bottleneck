@@ -15,7 +15,7 @@ export type PlacedPod = {
 
 export type ClusterNode = {
   readonly number: number // 뜬 차례. 다시 쓰지 않는다
-  readonly readyAt: number // 뜬 것이 되는 걸음
+  readonly readyAt: number // 뜬 것이 되는 걸음. 처음 상태의 노드는 0(늘 떠 있던 것), 띄운 노드는 늘 1 이상이다
   readonly emptySince: number | null // 뜬 채 비기 시작한 걸음. 뜨는 중이거나 파드가 있으면 null
 }
 
@@ -38,6 +38,7 @@ export type ClusterResult = {
   readonly nodes: readonly {
     readonly number: number
     readonly up: boolean // 뜬 것인가. 아니면 뜨는 중
+    readonly upAt: number // 뜬 것이 되는 시각(초). 처음 상태의 노드는 0
     readonly pods: readonly PodPhase[] // 놓인 파드의 상태, 놓인 차례
   }[]
   readonly canGrow: boolean // 늘어날 것이 남아 있는가(SPEC-006 "늘리는 동안의 표시")
@@ -62,7 +63,7 @@ export function initialCluster(podCount: number, { podsPerNode, min, max }: Node
     waiting: podCount - placed,
     nodes: Array.from({ length: nodeCount }, (_, index) => ({
       number: index + 1,
-      readyAt: steps,
+      readyAt: 0,
       emptySince: index * podsPerNode < placed ? null : steps,
     })),
     nextNumber: nodeCount + 1,
@@ -169,7 +170,7 @@ export function readCluster(
   state: ClusterState,
   { podsPerNode, max }: NodeSettings,
   podMax: number | null,
-  steps: number,
+  { steps, stepSeconds }: Clock,
   previous: ClusterResult | null,
 ): ClusterReading {
   const placed = new Map<number, PlacedPod[]>(state.nodes.map(({ number }) => [number, []]))
@@ -182,6 +183,7 @@ export function readCluster(
   const nodes = state.nodes.map(({ number, readyAt }) => ({
     number,
     up: readyAt <= steps,
+    upAt: readyAt * stepSeconds,
     pods: (placed.get(number) ?? []).sort((a, b) => a.placedAt - b.placedAt).map((pod): PodPhase => (pod.readyAt <= steps ? 'running' : 'starting')),
   }))
 
@@ -209,6 +211,7 @@ function isSameCluster(a: ClusterResult, b: ClusterResult): boolean {
       return (
         node.number === other.number &&
         node.up === other.up &&
+        node.upAt === other.upAt &&
         node.pods.length === other.pods.length &&
         node.pods.every((phase, seat) => phase === other.pods[seat])
       )

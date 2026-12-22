@@ -41,7 +41,7 @@ describe('SPEC-006 클러스터 — 처음 상태', () => {
     const state = initialCluster(6, NODES, 0)
     expect(layout(state)).toEqual([[1, 4], [2, 2]])
     expect(state.waiting).toBe(0)
-    expect(readCluster(state, NODES, null, 0, null)).toMatchObject({ count: 6, starting: 0 })
+    expect(readCluster(state, NODES, null, at(0), null)).toMatchObject({ count: 6, starting: 0 })
   })
 
   it('AC-2 노드 최소가 더 크면 노드 최소만큼 있고 남는 노드는 비어 있다', () => {
@@ -53,7 +53,7 @@ describe('SPEC-006 클러스터 — 처음 상태', () => {
   it('AC-3 노드 최대 × 노드당 파드 수를 넘는 파드는 자리 없음이다', () => {
     const state = initialCluster(11, { ...NODES, max: 2 }, 0)
     expect(layout(state)).toEqual([[1, 4], [2, 4]])
-    expect(readCluster(state, { ...NODES, max: 2 }, null, 0, null)).toMatchObject({ count: 8, cluster: { unplaced: 3 } })
+    expect(readCluster(state, { ...NODES, max: 2 }, null, at(0), null)).toMatchObject({ count: 8, cluster: { unplaced: 3 } })
   })
 
   it('파드가 아주 많아도 놓인 것만 목록에 있다', () => {
@@ -76,7 +76,7 @@ describe('SPEC-006 클러스터 — 없애기와 놓기', () => {
     // 노드 셋에 1·0·0. 넷을 더하면 노드 1 에 셋, 노드 2 에 하나
     const state = place(createPods(initialCluster(1, { ...NODES, min: 3 }, 0), 4), 100)
     expect(layout(state)).toEqual([[1, 4], [2, 1], [3, 0]])
-    const read = (steps: number) => readCluster(state, NODES, null, steps, null)
+    const read = (steps: number) => readCluster(state, NODES, null, at(steps), null)
     expect(read(100 + HALF_MINUTE - 1)).toMatchObject({ count: 1, starting: 4 })
     expect(read(100 + HALF_MINUTE)).toMatchObject({ count: 5, starting: 0 })
   })
@@ -85,6 +85,24 @@ describe('SPEC-006 클러스터 — 없애기와 놓기', () => {
     const grown = growNodes(createPods(initialCluster(4, NODES, 0), 1), NODES, at(10))
     expect(unplaced(place(grown, 10 + MINUTE - 1))).toBe(1)
     expect(layout(place(grown, 10 + MINUTE))).toEqual([[1, 4], [2, 1]])
+  })
+
+  it('AC-29 노드가 뜨는 시각은 띄운 노드만 있고, 처음 상태의 노드는 도는 중에 다시 맞춘 것이어도 0 이다', () => {
+    const grown = growNodes(createPods(initialCluster(4, NODES, 200), 1), NODES, at(300))
+    const upAt = (steps: number) => readCluster(grown, NODES, null, at(steps), null).cluster.nodes.map((node) => node.upAt)
+
+    expect(upAt(300)).toEqual([0, 75])
+    expect(upAt(300 + MINUTE)).toEqual([0, 75])
+  })
+
+  it('모습이 같아도 노드가 뜬 시각이 다르면 앞의 객체를 다시 쓰지 않는다', () => {
+    const read = (state: ClusterState, previous: Parameters<typeof readCluster>[4]) => readCluster(state, { ...NODES, min: 2 }, null, at(10 + MINUTE), previous).cluster
+    const grown = read(growNodes(createPods(initialCluster(4, NODES, 0), 1), NODES, at(10)), null)
+    const waiting = { ...initialCluster(4, { ...NODES, min: 2 }, 0), waiting: 1 }
+    const reset = read(waiting, grown)
+
+    expect(reset.nodes.map(({ upAt }) => upAt)).toEqual([0, 0])
+    expect(read(waiting, reset)).toBe(reset)
   })
 
   it('놓을 것이나 빈자리가 없으면 같은 객체를 준다', () => {
@@ -156,14 +174,14 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
   it('AC-12 자리 없는 파드 수와, 노드마다 번호·뜬 것인가·놓인 파드의 상태가 있다', () => {
     const settings = { ...NODES, max: 2 }
     const placed = place(createPods(initialCluster(3, settings, 0), 2), 10)
-    const { count, starting, cluster } = readCluster(growNodes(placed, settings, at(10)), settings, podMax, 10, null)
+    const { count, starting, cluster } = readCluster(growNodes(placed, settings, at(10)), settings, podMax, at(10), null)
     expect([count, starting]).toEqual([3, 1])
     expect(cluster).toEqual({
       unplaced: 1,
       podsPerNode: 4,
       nodes: [
-        { number: 1, up: true, pods: ['running', 'running', 'running', 'starting'] },
-        { number: 2, up: false, pods: [] },
+        { number: 1, up: true, upAt: 0, pods: ['running', 'running', 'running', 'starting'] },
+        { number: 2, up: false, upAt: 60.5, pods: [] },
       ],
       canGrow: true,
     })
@@ -177,12 +195,12 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
       nodes: [{ number: 3, readyAt: 0, emptySince: null }],
       nextNumber: 4,
     }
-    expect(readCluster(state, NODES, podMax, 100, null).cluster.nodes[0].pods).toEqual(['running', 'starting'])
+    expect(readCluster(state, NODES, podMax, at(100), null).cluster.nodes[0].pods).toEqual(['running', 'starting'])
   })
 
   it('모습이 같으면 앞의 객체를 그대로 주고, 하나라도 달라지면 새 객체를 준다', () => {
     const state = place(createPods(initialCluster(3, NODES, 0), 1), 10)
-    const read = (steps: number, previous: Parameters<typeof readCluster>[4]) => readCluster(state, NODES, podMax, steps, previous).cluster
+    const read = (steps: number, previous: Parameters<typeof readCluster>[4]) => readCluster(state, NODES, podMax, at(steps), previous).cluster
     const first = read(10, null)
     expect(read(11, first)).toBe(first)
     expect(read(10 + HALF_MINUTE, first)).not.toBe(first)
@@ -190,13 +208,13 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
 
   it('파드는 그대로이고 빈 노드가 뜨기만 해도 새 객체다', () => {
     const state = fitNodes(initialCluster(4, NODES, 0), { ...NODES, min: 2 }, at(0))
-    const first = readCluster(state, NODES, podMax, 0, null).cluster
-    expect(readCluster(state, NODES, podMax, MINUTE, first).cluster.nodes[1].up).toBe(true)
+    const first = readCluster(state, NODES, podMax, at(0), null).cluster
+    expect(readCluster(state, NODES, podMax, at(MINUTE), first).cluster.nodes[1].up).toBe(true)
   })
 
   describe('늘어날 것이 남아 있는가', () => {
     const canGrow = (state: ClusterState, settings: NodeSettings, max: number | null, steps = 0) =>
-      readCluster(state, settings, max, steps, null).cluster.canGrow
+      readCluster(state, settings, max, at(steps), null).cluster.canGrow
 
     it('파드 최대이면 뜨는 중인 파드가 있는 동안만 남아 있다', () => {
       const state = place(createPods(initialCluster(3, NODES, 0), 1), 0)

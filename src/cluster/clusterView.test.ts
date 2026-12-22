@@ -11,9 +11,9 @@ const GROWING: ClusterResult = {
   unplaced: 1,
   podsPerNode: 4,
   nodes: [
-    { number: 1, up: true, pods: ['running', 'running', 'running', 'running'] },
-    { number: 2, up: true, pods: ['running', 'starting', 'starting'] },
-    { number: 3, up: false, pods: [] },
+    { number: 1, up: true, upAt: 0, pods: ['running', 'running', 'running', 'running'] },
+    { number: 2, up: true, upAt: 60, pods: ['running', 'starting', 'starting'] },
+    { number: 3, up: false, upAt: 120, pods: [] },
   ],
   canGrow: true,
 }

@@ -78,7 +78,7 @@ function pointAt(seconds: number): void {
 }
 
 describe('SPEC-005 그래프 띠 — 고른 요소의 선', () => {
-  it('AC-19 AC-20 컴퓨트를 고르면 들어오는 양·처리 한도·못 따라간 동안과 "처리 한도 N · 개수 N+M" 이 보이고, 풀면 사라진다', () => {
+  it('AC-19 AC-20 컴퓨트를 고르면 들어오는 양·처리 한도·못 따라간 동안과 "처리 한도 N · 파드 N+M" 이 보이고, 풀면 사라진다', () => {
     const frames = renderApp()
     runFor(frames, 80.4)
     expect(linesInRate()).toEqual(['upcoming', 'traffic'])
@@ -88,7 +88,7 @@ describe('SPEC-005 그래프 띠 — 고른 요소의 선', () => {
     expect(linesInRate()).toEqual(['limit', 'behind', 'upcoming', 'traffic', 'incoming'])
     expect(legend()).toEqual([...TRAFFIC_LEGEND, '들어오는 양', '처리 한도', '못 따라간 동안'])
     expect(within(graph()).getByText('초당 600')).toBeInTheDocument()
-    expect(within(graph()).getByText('처리 한도 300 · 개수 3+1')).toBeInTheDocument()
+    expect(within(graph()).getByText('처리 한도 300 · 파드 3+1')).toBeInTheDocument()
 
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(linesInRate()).toEqual(['upcoming', 'traffic'])
@@ -210,7 +210,7 @@ describe('SPEC-005 그래프 띠 — 포인터 값', () => {
     expect(marker('pointer')).toBeNull()
 
     pointAt(30)
-    expect(marker('pointer')).toHaveTextContent('0:30초당 150처리 한도 300 · 개수 3응답 80ms')
+    expect(marker('pointer')).toHaveTextContent('0:30초당 150처리 한도 300 · 파드 3응답 80ms')
     pointAt(270)
     expect(marker('pointer')?.textContent).toBe('4:30초당 150')
 
@@ -239,5 +239,68 @@ describe('SPEC-005 그래프 띠 — 포인터 값', () => {
 
     pointAt(20)
     expect(marker('pointer')).toHaveTextContent('0:20초당 150응답 80ms')
+  })
+})
+
+// 노드가 뜬 시각에는 역할이 없어(그림 하나) 클래스로 찾는다. 자리는 축의 비율이다
+function nodeUps(): Array<[label: string | null, left: string]> {
+  return [...graph().querySelectorAll<HTMLElement>('.graph-node-up')].map((up) => [up.textContent, up.style.left])
+}
+
+describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시각', () => {
+  function clusterSummary(): string | null {
+    return screen.getByRole('img', { name: /^API 서버 클러스터\./ }).getAttribute('aria-label')
+  }
+
+  it('AC-28 EKS 를 고르면 "파드 N+M" 이고, 자리 없는 파드가 있는 동안 "자리 없음 N" 이 붙었다가 없어지면 사라진다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 80.4)
+    expect(marker('now')).toHaveTextContent('초당 600처리 한도 300 · 파드 3+1응답')
+    runFor(frames, 57) // 2:17
+    expect(marker('now')).toHaveTextContent('초당 600처리 한도 400 · 파드 4자리 없음 4응답')
+    runFor(frames, 150) // 4:47
+    expect(marker('now')).toHaveTextContent('초당 150처리 한도 1,200 · 파드 12응답')
+  })
+
+  it('AC-28 Lambda 를 고르면 "개수 N" 이고 노드가 뜬 시각이 없다', () => {
+    const frames = renderApp('asyncQueue')
+    runFor(frames, 6)
+    pick('작업 처리')
+
+    expect(marker('now')).toHaveTextContent(/처리 한도 [\d,]+ · 개수 \d+/)
+    expect(nodeUps()).toEqual([])
+  })
+
+  it('AC-29 노드가 뜬 시각마다 선과 "노드 N" 이 생기고 처음부터 있던 노드 1 은 없다. 다른 것을 고르거나 처음부터를 누르면 사라진다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 148.8)
+    expect(nodeUps()).toEqual([])
+    runFor(frames, 151.2)
+    const all = [['노드 2', '50%'], ['노드 3', '70%'], ['노드 4', '90%']]
+    expect(nodeUps()).toEqual(all)
+
+    pick('DB')
+    expect(nodeUps()).toEqual([])
+    pick('API 서버')
+    expect(nodeUps()).toEqual(all)
+    fireEvent.click(screen.getByRole('button', { name: '처음부터' }))
+    expect(nodeUps()).toEqual([])
+  })
+
+  it('AC-30 포인터를 올리면 그 시각의 파드·자리 없음이 뜨고, 클러스터 칸은 지금의 모습 그대로다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    runFor(frames, 192) // 3:12
+    const before = clusterSummary()
+    expect(before).toBe('API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 8, 자리 없음 3')
+
+    pointAt(135)
+    expect(marker('pointer')).toHaveTextContent('2:15초당 600처리 한도 400 · 파드 4자리 없음 4응답')
+    expect(clusterSummary()).toBe(before)
+    pointAt(30)
+    expect(marker('pointer')).toHaveTextContent('0:30초당 150처리 한도 300 · 파드 3응답')
+    expect(clusterSummary()).toBe(before)
   })
 })
