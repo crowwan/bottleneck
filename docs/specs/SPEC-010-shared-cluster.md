@@ -89,8 +89,15 @@ v0.2 까지 EKS 컴퓨트는 블록마다 노드 묶음을 따로 가진다. 실
 - **클러스터의 노드당 파드 수**: 클러스터 전체를 처음 상태로 맞춘다.
 - **minReplicas·maxReplicas, 노드 최소·최대**만 바꾸면 지금 것을 그 안으로 맞춘다(SPEC-006 그대로. 넘친 노드를 없앨 때 그 노드의 파드는 어느 Deployment 의 것이든 Pending 이 된다).
 - 그 밖의 값은 그 뒤에 만들거나 띄우는 것부터다(SPEC-006·008 그대로).
-- (#226 까지의 임시: replicas · 파드 확장 켜고 끄기 · Deployment 가 들어오는 것은 **클러스터 전체**를 처음 상태로 맞춘다. 그 Deployment 만 맞추는 것은 #227)
 - Deployment 를 놓거나 지우거나 제품을 바꾸면: 새 Deployment 는 위 "replicas 를 바꿀 때"와 같이 들어오고, 나간 Deployment 의 파드는 바로 사라진다(빈자리가 된다).
+- 구현하며 정한 경계(#227) — "그 Deployment 만 처음 상태로"
+  - 놓이는 곳은 **뜬 노드**의 빈자리다. 뜨는 중인 노드는 앞당겨 뜨지 않고 뜨던 시각에 뜬다. 노드 최대에는 뜨는 중인 노드도 세므로, 그것까지 세어 노드 최대면 남은 파드는 Pending 이다.
+  - 맞추는 파드가 먼저 기다리던 다른 Deployment 의 Pending 보다 먼저 놓인다(모두 Running 으로 들어온다). 그러고도 남은 자리(더 둔 노드의 자리도)에는 같은 걸음의 놓기에서 기다리던 Pending 이 만든 차례대로 놓인다. 자리가 없어 Pending 이 된 파드는 지금 만든 것이라 기다리던 줄의 뒤에 선다.
+  - 더 둔 노드는 번호를 이어 받고, 처음부터 떠 있던 것으로 본다(그래프에 뜬 시각의 표시가 없다).
+  - 확인 주기와 줄이기 창은 그 Deployment 의 것만 새로 센다. 맞춘 걸음에는 그 Deployment 의 파드 수를 확인하지 않는다. "부르기까지"의 간격은 클러스터의 것이라 새로 세지 않는다.
+  - 한 걸음에 여럿을 맞추면(멈춘 동안 여럿을 고친 때) 그 파드를 모두 비운 뒤 요소 목록의 차례대로 놓는다.
+  - Deployment 가 하나뿐이어도 같은 규칙이다. 그래서 도는 중에 replicas 를 바꾸거나 파드 확장을 켜고 끈 뒤는 v0.2 와 다르다: v0.2 는 노드도 처음부터 다시 두었지만(번호 1 부터, 필요한 수만큼) 이제는 있던 노드가 남고 노드 줄이기가 치운다. 파드가 바로 모두 Running 인 것은 노드 최대에 걸리지 않으면 같다. 설정을 바꾸지 않고 돌린 결과는 그대로다(AC-12).
+  - 멈춘 동안 놓거나 EKS 로 바꾼 Deployment 를 고르면, 칸은 이어 가면 될 **다음 한 걸음의 모습**이다(다른 Deployment 의 파드와 노드는 그대로이고 그것만 들어온 것).
 
 ### 캔버스의 틀
 
@@ -176,12 +183,12 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 - [x] AC-5 노드 늘리기는 클러스터 전체의 Pending 으로 세고, 노드 최대는 클러스터에 하나다 (자동)
 - [x] AC-6 어느 Deployment 의 파드라도 놓인 노드는 사라지지 않고, 모두 빈 노드만 "빈 노드를 지우기까지" 뒤에 사라진다 (자동)
 - [x] AC-7 파드 확장을 모두 끈 클러스터에서도 Pending 이 있으면 노드를 부르고 빈 노드는 사라진다 (자동)
-- [ ] AC-8 도는 중에 한 Deployment 의 replicas 를 바꾸면 그 Deployment 만 처음 상태로 맞춰지고 다른 Deployment 의 파드·자리·뜨는 시각이 그대로다 (자동)
-- [ ] AC-9 도는 중에 노드당 파드 수를 바꾸면 클러스터 전체가 처음 상태로 맞춰진다 (자동)
-- [ ] AC-10 노드 최대를 줄여 없어진 노드의 파드는 어느 Deployment 의 것이든 Pending 이 된다 (자동)
+- [x] AC-8 도는 중에 한 Deployment 의 replicas 를 바꾸면 그 Deployment 만 처음 상태로 맞춰지고 다른 Deployment 의 파드·자리·뜨는 시각이 그대로다 (자동)
+- [x] AC-9 도는 중에 노드당 파드 수를 바꾸면 클러스터 전체가 처음 상태로 맞춰진다 (자동)
+- [x] AC-10 노드 최대를 줄여 없어진 노드의 파드는 어느 Deployment 의 것이든 Pending 이 된다 (자동)
 - [x] AC-11 "늘리는 중"의 판정이 클러스터의 빈자리와 노드 최대로 정해진다 (자동)
 - [x] AC-12 EKS 컴퓨트가 하나뿐인 문서는 걸음마다의 결과가 v0.2 와 같다(기준 예시와 "자동 확장하는 API"·"쉬다가 깨어나는 워커"로 견줌) (자동)
-- [ ] AC-13 제품을 Lambda 로 바꾸면 그 파드가 바로 사라지고, EKS 로 바꾸면 클러스터에 들어온다 (자동)
+- [x] AC-13 제품을 Lambda 로 바꾸면 그 파드가 바로 사라지고, EKS 로 바꾸면 클러스터에 들어온다 (자동)
 
 ### 캔버스의 틀
 
@@ -248,7 +255,7 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 
 - **값의 타입**(`src/sim/architecture.ts`): `Architecture.cluster: ClusterSettings`(`{ nodes: NodeSettings }`), `ComputeSettings` 에는 `nodes` 가 없다. 기본값은 `products.ts` 의 `DEFAULT_CLUSTER`. 어느 요소가 Deployment 인지는 같은 파일의 `isDeployment(element)` 하나로 묻는다(제품이 EKS 인 컴퓨트). 범위와 최소 > 최대는 `validate.ts` 가 아키텍처의 문제(target `architecture`, id `null`, field `nodes.max` 처럼)로 알린다.
 - **고치는 명령**(`src/edit/commands.ts`): `{ type: 'setNodes', nodes }` 가 클러스터의 노드 설정을 통째로 바꾼다. 방식 바꾸기 `setScaleMethod` 는 `target: 'pods'` 에만 요소 `id` 가 있고, `target: 'nodes'` 는 클러스터의 것이라 id 가 없다. 패널의 줄은 `linesOf(element, nodes)` 가 만들고, 바꾼 값이 어느 명령인지는 `commandOf` 가 고른다(`src/panel/elementLines.ts`).
-- **상태**(`src/sim/cluster.ts` · `autoscale.ts`): `ClusterState` 는 노드 목록과 파드 목록 하나다. 파드 목록은 **모든 Deployment 의 파드를 만든 차례로** 둔 것이고, 놓인 파드(`PlacedPod`)는 하나씩, 자리 없는 파드(`PendingPods` — `{ deployment, count }`)는 이어서 만든 것끼리 수로 묶는다(개수에 위 끝이 없다). 둘 다 `deployment`(요소 id)를 갖는다. `AutoscaleState` 가 그것과 마지막으로 노드를 부를지 본 걸음, Deployment 마다의 `DeploymentState`(마지막 확인 · 줄이기 창 · `reading`)를 갖는다. `nextAutoscale` 이 걸음의 처음에 클러스터 전체를 한 번 맞춘다(보는 것이 모두 앞 걸음의 값이라 요소를 지나는 차례와 상관없다).
+- **상태**(`src/sim/cluster.ts` · `autoscale.ts`): `ClusterState` 는 노드 목록과 파드 목록 하나다. 파드 목록은 **모든 Deployment 의 파드를 만든 차례로** 둔 것이고, 놓인 파드(`PlacedPod`)는 하나씩, 자리 없는 파드(`PendingPods` — `{ deployment, count }`)는 이어서 만든 것끼리 수로 묶는다(개수에 위 끝이 없다). 둘 다 `deployment`(요소 id)를 갖는다. `AutoscaleState` 가 그것과 마지막으로 노드를 부를지 본 걸음, Deployment 마다의 `DeploymentState`(마지막 확인 · 줄이기 창 · `reading`)를 갖는다. `nextAutoscale` 이 걸음의 처음에 클러스터 전체를 한 번 맞춘다(보는 것이 모두 앞 걸음의 값이라 요소를 지나는 차례와 상관없다). Deployment 하나를 처음 상태로 들이는 것은 `admitPods` 이고, 클러스터의 처음 상태(`initialCluster`)도 그것을 차례대로 부른 것이다. 결과에 아직 없는 Deployment 의 칸은 고리의 `getNextCluster()`(한 걸음 미리 계산한 모습)를 읽는다.
 - **결과**: 요소마다 `count`(Running) · `starting`(ContainerCreating) · `unplaced`(Pending, Deployment 가 아니면 `null`) · `canGrow`("늘리는 중"). 노드 목록은 결과의 맨 위 `SimResult.cluster: ClusterResult | null` 이다(Deployment 가 없으면 `null`): `podsPerNode`, `nodes`(번호 · `up` · `upAt` · `pods` — 파드마다 `{ deployment, phase }`), `pending`(`{ deployment, count }` 의 목록, 만든 차례). 같은 값이면 앞의 객체를 그대로 준다(다시 그리지 않게). 그 모습에서 Deployment 하나의 수는 `podsIn(cluster, id)`, 자리 없는 수의 합은 `pendingIn(pending)`. 그래프의 기록은 `readNodeUps(from, to)` 가 클러스터의 것이다.
 - **v0.2 와 같은가**(AC-12): 고치기 전의 계산으로 뽑은 걸음마다의 결과(`src/test/v02Runs.ts`)와 견준다(`src/sim/shared-cluster.test.ts`). 다시 만들지 않는다.
 - **고른 것**(`src/canvas/selection.ts`): `{ type: 'cluster' }` 를 더한다. 키 표(`src/controls/shortcuts.ts`)의 줄이 클러스터를 받지 않는 것은 표의 조건으로.
@@ -274,3 +281,4 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 | 2026-12-23 | 승인("시안봤고 추천대로 가자"). 열린 질문 2~4 는 추천안대로 간다 |
 | 2026-12-23 | 이슈 분해: 상위 #225, 하위 #226~#234(계산과 저장 판 5 → 도는 중 설정 · 클러스터 칸 · 말 · 틀과 고르기 · 클러스터 패널 · Service 이름표 · 예시 → 마무리) |
 | 2026-12-23 | #226 클러스터 하나의 계산과 저장 형식 판 5. "한 걸음에서"에 구현하며 정한 경계, 예시 "쉬다가 깨어나는 워커"의 클러스터는 노드 최소 3 · 노드 최대 20(그래야 결과가 v0.2 와 같다), 앞 판의 모양이 다른 값과 v0.2 에서 저장한 그 예시의 다른 점을 "저장 형식 판 5"에. 기술 메모에 실제 타입과 함수. 도는 중에 한 Deployment 만 맞추는 것은 #227 까지 클러스터 전체를 맞춘다 |
+| 2026-12-23 | #227 도는 중에 replicas · 파드 확장 켜고 끄기 · 들어오는 Deployment 는 그것만 처음 상태로 맞춘다. "도는 중에 설정을 바꾸면"에 구현하며 정한 경계(뜨는 중인 노드, 기다리던 Pending 과의 차례, 새로 세는 것과 이어 세는 것, 하나뿐일 때 v0.2 와 다른 점, 멈춘 동안의 칸) |

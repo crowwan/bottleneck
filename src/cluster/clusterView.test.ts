@@ -56,7 +56,19 @@ function run(architecture: Architecture, seconds: number, from: SimState = creat
 }
 
 // 고친 것이 없는 때: 지금 아키텍처가 결과를 낸 아키텍처다
-const same = (architecture: Architecture) => ({ current: architecture, stepped: architecture })
+const same = (architecture: Architecture) => ({ current: architecture, stepped: architecture, nextCluster: unused })
+
+// 결과에 있는 Deployment 는 다음 걸음을 미리 보지 않는다
+function unused(): never {
+  throw new Error('결과에 있는 것은 결과의 모습을 쓴다')
+}
+
+// 멈춘 동안 고친 때: state 는 stepped 로 걸은 상태, current 는 고친 것
+const edited = (current: Architecture, stepped: Architecture, state: SimState) => ({
+  current,
+  stepped,
+  nextCluster: () => readResult(step(current, state)).cluster,
+})
 
 describe('SPEC-006 클러스터 칸의 그릴 값', () => {
   it('AC-18 AC-19 노드마다 놓인 파드가 앞, 빈자리가 뒤이고, 자리 없는 수는 따로다', () => {
@@ -194,25 +206,35 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
 
       const limited = eks('api', { autoscale: { max: 4 } })
       const next = architectureWith(limited)
-      expect(read(limited, { current: next, stepped: architecture }, result)).toBe(before)
+      expect(read(limited, edited(next, architecture, state), result)).toBe(before)
 
       expect(read(limited, same(next), readResult(step(next, state)))?.cappedBy).toBe('pods')
     })
 
-    it('결과에 아직 없는 컴퓨트(멈춘 동안 놓거나 되돌린 것)와 막 EKS 로 바꾼 것은 처음 상태다', () => {
+    it('결과에 아직 없는 컴퓨트(멈춘 동안 놓거나 되돌린 것)와 막 EKS 로 바꾼 것은 다음 걸음의 모습이다: 그것만 처음 상태로 들어오고 다른 것은 그대로다', () => {
+      // 30초: api 의 셋과 뜨는 중인 하나가 노드 1 을 채우고, 자리 없는 것이 노드 2 를 기다린다
+      const state = run(architecture, 30)
+      const result = readResult(state)
+      const api = result.elements.get('api')
+      expect(api?.unplaced).toBeGreaterThan(0)
       const added = eks('added', { count: 6 })
-      const result = readResult(run(architecture, 20))
-      const read = createClusterReader()
-      // 다음 걸음은 클러스터 전체를 처음 상태로 맞춘다: api 의 셋과 새 여섯이 노드 셋에
       const next: Architecture = { ...architecture, elements: [...architecture.elements, added] }
-      const data = read(added, { current: next, stepped: architecture }, result)
-      expect(data).toMatchObject({ running: 6, readyNodes: 3, waiting: 0, down: false })
-      expect(read(added, { current: next, stepped: architecture }, result)).toBe(data)
+      const read = createClusterReader()
+      const data = read(added, edited(next, architecture, state), result)
+      expect(data).toMatchObject({ running: 6, down: false })
+      const pods = data?.nodes.flatMap(({ slots }) => slots) ?? []
+      expect(pods.filter((pod) => pod === 'running')).toHaveLength(6 + (api?.count ?? NaN))
+      expect(read(added, edited(next, architecture, state), result)).toBe(data)
+
+      // 이어 가서 한 걸음 간 뒤의 칸과 같다(노드 번호까지)
+      const stepped = readResult(step(next, state))
+      expect(createClusterReader()(added, same(next), stepped)).toEqual(data)
 
       const lambda = createElement('lambda', { id: 'api', name: 'api', x: 0, y: 0 })
       const before: Architecture = { ...architecture, elements: [architecture.elements[0], lambda] }
       const back = architectureWith(eks('api', { count: 6 }))
-      expect(createClusterReader()(eks('api', { count: 6 }), { current: back, stepped: before }, readResult(run(before, 1)))).toMatchObject({ running: 6, readyNodes: 2 })
+      const paused = run(before, 1)
+      expect(createClusterReader()(eks('api', { count: 6 }), edited(back, before, paused), readResult(paused))).toMatchObject({ running: 6, readyNodes: 2 })
     })
   })
 

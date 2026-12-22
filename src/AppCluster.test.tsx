@@ -329,3 +329,80 @@ describe('SPEC-010 클러스터 하나의 노드 설정 — 앱', () => {
     expect(summary()).not.toContain('노드 최대')
   })
 })
+
+describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
+  function changeProduct(product: string): void {
+    fireEvent.change(screen.getByRole('combobox', { name: '제품' }), { target: { value: product } })
+  }
+
+  const slots = () => boxes().map(({ box, pods }) => `${box}:${pods.filter((pod) => pod !== 'empty').length}`)
+
+  it('AC-13 제품을 EKS 로 바꾸면 도는 중에 클러스터에 들어오고, Lambda 로 바꾸면 그 파드가 바로 사라진다. API 서버의 파드는 그대로다', () => {
+    const frames = renderApp({ id: 'asyncQueue' })
+    runFor(frames, 6)
+    pick('작업 처리')
+    expect(findCluster()).toBeNull()
+
+    changeProduct('eks')
+    runFor(frames, 0.6)
+    expect(summary()).toBe('작업 처리 클러스터. 노드 6. 파드 도는 중 8')
+    pick('API 서버')
+    expect(summary()).toBe('API 서버 클러스터. 노드 6. 파드 도는 중 16')
+    expect(slots()).toEqual(['ready:4', 'ready:4', 'ready:4', 'ready:4', 'ready:4', 'ready:4'])
+
+    pick('작업 처리')
+    changeProduct('lambda')
+    runFor(frames, 0.6)
+    expect(findCluster()).toBeNull()
+    pick('API 서버')
+    // 비운 노드 둘은 빈 노드를 지우기까지(기본값 0초)가 지나 사라졌다
+    expect(summary()).toBe('API 서버 클러스터. 노드 4. 파드 도는 중 16')
+    expect(slots()).toEqual(['ready:4', 'ready:4', 'ready:4', 'ready:4'])
+  })
+
+  it('AC-13 멈춘 채 EKS 로 바꾸면 다른 Deployment 가 늘던 모습에 들어온 칸이 바로 보이고, 이어 간 첫 걸음도 그 모습이다', () => {
+    const frames = renderApp({
+      change: (architecture) => ({ ...architecture, elements: [...architecture.elements, createElement('lambda', { id: 'extra', name: '정산', x: 0, y: 400 })] }),
+    })
+    pick('API 서버')
+    runUntil(frames, () => boxes().some(({ box }) => box === 'starting'))
+    const before = slots()
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    pick('정산')
+    changeProduct('eks')
+    const shown = [summary(), ...slots()]
+    // API 서버의 노드 둘(뜨는 중인 것까지)은 그대로 있다
+    expect(before[1]).toBe('starting:0')
+    expect(shown).toContain('starting:0')
+    expect(summary()).toMatch(/^정산 클러스터\. .*파드 도는 중 8/)
+
+    // 1배로 한 걸음(50ms)
+    fireEvent.click(screen.getByRole('radio', { name: '1배' }))
+    fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
+    act(() => frames.advance(0))
+    act(() => frames.advance(50))
+    expect([summary(), ...slots()]).toEqual(shown)
+  })
+
+  it('AC-8 도는 중에 한 Deployment 의 개수를 바꿔도 다른 Deployment 가 늘던 것은 그대로다', () => {
+    const frames = renderApp({
+      change: (architecture) => ({ ...architecture, elements: [...architecture.elements, createElement('eks', { id: 'extra', name: '정산', x: 0, y: 400 })] }),
+    })
+    pick('API 서버')
+    runUntil(frames, () => boxes().some(({ box }) => box === 'starting'))
+    const podsOf = () => summary().replace(/^.*파드 도는 중/, '')
+    const before = podsOf()
+    expect(before).toContain('자리 없음')
+
+    pick('정산')
+    const count = screen.getByRole('textbox', { name: '개수' })
+    // 8 → 12: 있던 여덟 자리와, 바로 더 두는 노드 하나를 다 채운다(남는 자리가 있으면 기다리던 API 서버의 파드가 놓인다)
+    fireEvent.change(count, { target: { value: '12' } })
+    fireEvent.keyDown(count, { key: 'Enter' })
+    runFor(frames, 0.6)
+    expect(summary()).toContain('파드 도는 중 12')
+    pick('API 서버')
+    expect(boxes().some(({ box }) => box === 'starting')).toBe(true)
+    expect(podsOf()).toBe(before)
+  })
+})

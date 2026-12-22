@@ -2,10 +2,9 @@
 // 어느 컴퓨트의 칸을 그리는지, 걸린 까닭, 요약 문장도 여기서 정한다
 import { formatWhole } from '../display/tipFormat'
 import type { Architecture, ComputeElement, ComputeSettings, NodeSettings, SimElement } from '../sim/architecture'
-import { initialAutoscale } from '../sim/autoscale'
 import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
 import { isDeployment } from '../sim/products'
-import { STEP_SECONDS, type SimResult } from '../sim/step'
+import type { SimResult } from '../sim/step'
 import { topologyOf } from '../sim/topology'
 import { CAP_LABELS, type ClusterData, type PodSlot } from './clusterData'
 
@@ -24,27 +23,27 @@ export function firstClusterOf(architecture: Architecture): ComputeElement | nul
 }
 
 // current: 지금 아키텍처. stepped: 지금 결과를 낸 아키텍처(멈춘 동안 고친 것이 들어 있지 않다)
-export type ClusterArchitectures = { readonly current: Architecture; readonly stepped: Architecture }
+// nextCluster: current 로 한 걸음 가면 될 클러스터의 모습(고리의 getNextCluster)
+export type ClusterArchitectures = { readonly current: Architecture; readonly stepped: Architecture; readonly nextCluster: () => ClusterResult | null }
 
 // 그릴 값을 만든다. 클러스터의 모습(cluster 객체)·걸린 까닭·무너짐·고른 Deployment 와 그 이름이 그대로면 앞의 객체를 그대로 준다.
 // 걸린 까닭은 그 결과를 낸 아키텍처로 가른다: 멈춘 동안 바꾼 설정이 이어 가기 전에 "파드 최대"를 붙이거나 떼지 않게 한다. 이름은 바로 바뀐다(블록과 같다)
 export function createClusterReader(): (element: ComputeElement, architectures: ClusterArchitectures, result: SimResult) => ClusterData | null {
   let last: { id: string; cluster: ClusterResult; data: ClusterData } | null = null
-  let initial: { architecture: Architecture; cluster: ClusterResult | null } | null = null
-  // 처음 상태는 만들 때마다 새 객체라 아키텍처가 그대로면 앞의 것을 쓴다(값이 그대로인데 다시 그리지 않게)
-  const initialClusterOf = (architecture: Architecture) => {
-    if (initial?.architecture !== architecture) {
-      initial = { architecture, cluster: initialAutoscale(architecture, { steps: 0, stepSeconds: STEP_SECONDS })?.result ?? null }
-    }
-    return initial.cluster
+  let next: { architecture: Architecture; result: SimResult; cluster: ClusterResult | null } | null = null
+  // 다음 걸음의 모습은 부를 때마다 새로 계산하므로 아키텍처와 결과가 그대로면 앞의 것을 쓴다(값이 그대로인데 다시 그리지 않게)
+  const nextClusterOf = ({ current, nextCluster }: ClusterArchitectures, result: SimResult) => {
+    if (next?.architecture !== current || next.result !== result) next = { architecture: current, result, cluster: nextCluster() }
+    return next.cluster
   }
-  return (element, { current, stepped }, result) => {
+  return (element, architectures, result) => {
+    const { current, stepped } = architectures
     const { id, name } = element
     const values = result.elements.get(id)
     const before = stepped.elements.find((candidate) => candidate.id === id)
-    // 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것) 다음 걸음이 시작할 클러스터의 처음 상태
+    // 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것) 다음 걸음의 모습: 다른 Deployment 의 파드는 그대로이고 이것만 처음 상태로 들어온다(SPEC-010)
     const inResult = before !== undefined && isDeployment(before) && values !== undefined && values.unplaced !== null
-    const cluster = inResult ? result.cluster : initialClusterOf(current)
+    const cluster = inResult ? result.cluster : nextClusterOf(architectures, result)
     if (cluster === null) return null
 
     const settings = inResult ? before.settings : element.settings

@@ -148,6 +148,141 @@ describe('SPEC-010 클러스터 하나의 계산 — 한 걸음', () => {
   })
 })
 
+// 도는 중에 요소 하나를 바꾼 아키텍처(같은 자리에)
+function replaced(architecture: Architecture, element: SimElement): Architecture {
+  return { ...architecture, elements: architecture.elements.map((current) => (current.id === element.id ? element : current)) }
+}
+
+// 그 Deployment 의 파드마다 [노드 번호, 상태]
+const seatsOf = (state: SimState, id: string) =>
+  clusterOf(readResult(state)).nodes.flatMap(({ number, pods }) => pods.filter(({ deployment }) => deployment === id).map(({ phase }) => [number, phase]))
+
+describe('SPEC-010 도는 중에 설정을 바꾸면', () => {
+  // a 는 5초에 둘을 더 만들고(노드 2 의 빈자리에 하나, 하나는 자리 없음) 노드 3 이 15초에 뜬다. b 는 넷 그대로다
+  const busy = (b: SimElement, nodes: Partial<NodeSettings> = {}) => shared(deployment('a', 3, { max: 5 }), b, [10_000, 1], nodes)
+  const architecture = busy(deployment('b', 4, OFF))
+  const before = at(architecture, 6)
+
+  it('바꾸기 전의 모습: a 의 하나는 뜨는 중, 하나는 자리 없음이고 노드 3 이 뜨는 중이다', () => {
+    expect(shapeOf(before)).toBe('aaab bbba ~ a1')
+    expect(podsOf(before, 'a')).toEqual([3, 1, 1])
+  })
+
+  it('AC-8 한 Deployment 의 개수를 바꾸면 그 파드만 모두 도는 중으로 다시 놓이고, 다른 Deployment 의 파드·놓인 노드·뜨는 시각은 그대로다', () => {
+    const fewer = busy(deployment('b', 1, OFF))
+    const after = step(fewer, before)
+    // b 하나가 번호가 낮은 노드의 빈자리에 놓이고, 남은 빈자리에 기다리던 a 가 놓인다
+    expect(shapeOf(after)).toBe('aaab aa ~')
+    expect(podsOf(after, 'b')).toEqual([1, 0, 0])
+    expect(seatsOf(after, 'a').slice(0, 4)).toEqual(seatsOf(before, 'a'))
+    // 5초에 놓인 a 는 바꾸지 않았을 때와 같은 7초에 도는 중이 되고, 노드 3 은 15초에 뜬다
+    for (const next of [architecture, fewer]) {
+      const until = (seconds: number) => run(next, Math.round((seconds - 6) * ONE_SECOND), before)
+      expect(podsOf(until(6.95), 'a')[0]).toBe(3)
+      expect(podsOf(until(7), 'a')[0]).toBe(4)
+      expect(clusterOf(readResult(until(7))).nodes[2]).toMatchObject({ number: 3, up: false, upAt: 15 })
+      expect(clusterOf(readResult(until(15))).nodes[2]).toMatchObject({ number: 3, up: true })
+    }
+  })
+
+  it('AC-8 자리가 모자라면 노드를 이미 뜬 것으로 더 두고, 다른 Deployment 의 기다리던 파드보다 먼저 놓인다. 뜨는 중인 노드는 그대로 뜨는 중이다', () => {
+    const after = step(busy(deployment('b', 6, OFF)), before)
+    // 노드 1 의 하나 + 노드 2 의 셋 + 새 노드 4 의 둘. 노드 4 에 남은 자리에 a 의 하나가 놓인다
+    expect(shapeOf(after)).toBe('aaab abbb ~ abb')
+    expect(podsOf(after, 'b')).toEqual([6, 0, 0])
+    expect(podsOf(after, 'a')).toEqual([3, 2, 0])
+    // 바로 둔 노드는 처음부터 떠 있던 것과 같다(그래프에 뜬 시각의 표시가 없다)
+    expect(clusterOf(readResult(after)).nodes.map(({ number, upAt }) => [number, upAt])).toEqual([[1, 0], [2, 0], [3, 15], [4, 0]])
+  })
+
+  it('AC-8 노드 최대를 넘는 파드는 자리 없음이고, 먼저 기다리던 다른 Deployment 의 뒤에 선다. 뜨는 중인 노드도 노드 최대에 센다', () => {
+    const limited = (count: number) => busy(deployment('b', count, OFF), { max: 3 })
+    const after = step(limited(6), at(limited(4), 6))
+    expect(shapeOf(after)).toBe('aaab abbb ~ a1 b2')
+    expect(shapeOf(at(limited(6), 9, after))).toBe('aaab abbb abb')
+  })
+
+  it('AC-8 다른 Deployment 의 확인 주기와 줄이기 창은 이어지고, 바꾼 것만 새로 센다', () => {
+    // 저마다 5초마다 확인하고, 원하는 수(1)까지 줄기 전에 8초를 기다린다. 처음의 넷이 창에서 빠진 뒤의 확인(10초)에서 준다
+    const quiet = (count: number) => shared(deployment('a', 4, { scaleDownWait: 8 }), deployment('b', count, { scaleDownWait: 8 }), [1, 1])
+    const changed = at(quiet(3), 6, at(quiet(4), 4))
+    expect([podsOf(changed, 'a'), podsOf(changed, 'b')]).toEqual([[1, 0, 0], [3, 0, 0]])
+    // b 는 바꾼 4초(와 한 걸음)에서 10초 뒤다
+    expect(podsOf(run(quiet(3), 4 * ONE_SECOND, changed), 'b')).toEqual([3, 0, 0])
+    expect(podsOf(run(quiet(3), 1, run(quiet(3), 4 * ONE_SECOND, changed)), 'b')).toEqual([1, 0, 0])
+  })
+
+  it('AC-8 파드 확장을 켜고 꺼도 그 Deployment 만 맞춘다', () => {
+    const on = step(busy(deployment('b', 4, { min: 5 })), before)
+    expect(podsOf(on, 'b')).toEqual([5, 0, 0])
+    expect(seatsOf(on, 'a').slice(0, 4)).toEqual(seatsOf(before, 'a'))
+    const off = step(replaced(architecture, deployment('a', 3, OFF)), before)
+    expect(shapeOf(off)).toBe('baaa bbb ~')
+    expect(podsOf(off, 'a')).toEqual([3, 0, 0])
+  })
+
+  it('AC-8 줄여서 남은 노드는 빈 노드를 지우기까지(5초) 뒤에 사라진다', () => {
+    const still = (count: number) => shared(deployment('a', 4, OFF), deployment('b', count, OFF))
+    const after = step(still(1), at(still(8), 2))
+    expect(shapeOf(after)).toBe('aaaa b -')
+    expect(shapeOf(run(still(1), 5 * ONE_SECOND - 1, after))).toBe('aaaa b -')
+    expect(shapeOf(run(still(1), 5 * ONE_SECOND, after))).toBe('aaaa b')
+  })
+
+  it('AC-8 노드를 부르기까지의 간격은 클러스터의 것이라 새로 세지 않는다', () => {
+    const slow = (b: number) => busy(deployment('b', b, OFF), { callInterval: 10 })
+    const waiting = at(slow(4), 6)
+    expect(shapeOf(waiting)).toBe('aaab bbba a1')
+    // b 를 다섯으로 늘려도 a 가 기다리던 자리는 노드 3 의 남은 자리다. 노드 최대 2 면 10초의 부르기를 그대로 기다린다
+    const full = (b: number, max: number) => busy(deployment('b', b, OFF), { callInterval: 10, max })
+    const stuck = step(full(5, 2), waiting)
+    expect(shapeOf(stuck)).toBe('aaab abbb a1 b1')
+    expect(shapeOf(run(full(5, 3), 4 * ONE_SECOND - 2, stuck))).toBe('aaab abbb a1 b1')
+    expect(shapeOf(run(full(5, 3), 4 * ONE_SECOND - 1, stuck))).toBe('aaab abbb ~ a1 b1')
+  })
+
+  it('AC-8 둘을 함께 바꾸면 둘의 파드를 먼저 비우고 요소 목록의 차례대로 놓는다', () => {
+    const still = (a: number, b: number) => shared(deployment('a', a, OFF), deployment('b', b, OFF))
+    expect(shapeOf(step(still(6, 2), at(still(2, 6), 1)))).toBe('aaaa aabb')
+  })
+
+  it('AC-9 노드당 파드 수를 바꾸면 클러스터 전체가 처음 상태로 맞춰진다', () => {
+    const next = busy(deployment('b', 4, OFF), { podsPerNode: 3 })
+    const after = step(next, before)
+    expect(shapeOf(after)).toBe('aaa bbb b')
+    expect(shapeOf(after)).toBe(shapeOf(createState(next)))
+    expect(readResult(after).time).toBeCloseTo(6.05, 10)
+  })
+
+  it('AC-10 노드 최대를 줄여 없어진 노드의 파드는 어느 Deployment 의 것이든 자리 없음이 된다', () => {
+    const still = (max: number) => shared(deployment('a', 6, OFF), deployment('b', 5, OFF), [0, 0], { max })
+    const running = at(still(10), 1)
+    expect(shapeOf(running)).toBe('aaaa aabb bbb')
+    const after = step(still(1), running)
+    expect(shapeOf(after)).toBe('aaaa a2 b5')
+    expect([podsOf(after, 'a'), podsOf(after, 'b')]).toEqual([[4, 0, 2], [0, 0, 5]])
+  })
+
+  it('AC-13 Lambda 로 바꾸면 그 파드가 바로 사라지고, 다시 EKS 로 바꾸면 다른 것을 건드리지 않고 도는 중으로 들어온다', () => {
+    const lambda = replaced(architecture, compute('b', {}, 'lambda'))
+    const left = step(lambda, before)
+    expect(shapeOf(left)).toBe('aaaa a ~')
+    expect(elementOf(readResult(left), 'b')).toMatchObject({ count: 1000, starting: 0, unplaced: null })
+    const back = step(architecture, left)
+    expect(shapeOf(back)).toBe('aaaa abbb ~ b')
+    expect(podsOf(back, 'b')).toEqual([4, 0, 0])
+    expect(podsOf(back, 'a')).toEqual(podsOf(left, 'a'))
+  })
+
+  it('AC-13 새로 놓은 Deployment 도 같다', () => {
+    const next: Architecture = { ...architecture, elements: [...architecture.elements, deployment('c', 5, OFF)] }
+    const after = step(next, before)
+    expect(podsOf(after, 'c')).toEqual([5, 0, 0])
+    expect(shapeOf(after)).toBe('aaab bbba ~ cccc ac')
+    expect(seatsOf(after, 'b')).toEqual(seatsOf(before, 'b'))
+  })
+})
+
 describe('SPEC-010 EKS 컴퓨트가 하나뿐인 문서는 v0.2 와 같다', () => {
   // 걸음마다 돌려 기록과 같은 모양으로 만든다. nodesOf 는 그 요소의 것으로 셀 [뜬 노드, 뜨는 중인 노드]
   function recordOf(architecture: Architecture, seconds: number, nodesOf: (result: SimResult, id: string) => readonly [number, number]): RecordedRun {
