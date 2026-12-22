@@ -150,6 +150,12 @@
   overflow: visible;
 }
 
+/* Service 이름표 견본: 이름표가 선 그림의 좌표에 놓인다 */
+.catalog-floor .catalog-service {
+  position: relative;
+  margin: var(--touch-min) var(--space-gutter) var(--space-gutter);
+}
+
 /* 위 줄 요약·조작 줄 견본: 앱의 조작 줄처럼 한 줄에 늘어놓고 좁으면 감긴다 */
 .catalog-controls {
   display: flex;

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { ConnectionTip } from '../element/ConnectionTip'
 import { ElementTip } from '../element/ElementTip'
 import { lengthOf } from '../styles/lengthOf'
 import { placeTip, type TipSpacing } from './placeTip'
@@ -18,7 +19,7 @@ type TipLayerProps = {
 // - 포인터가 움직이면 React 를 거치지 않고 이 층의 transform 만 바꾼다
 export function TipLayer({ tips, store, id }: TipLayerProps) {
   const target = useSyncExternalStore(tips.subscribe, tips.getTarget)
-  const tip = useSyncExternalStore(store.subscribe, () => (target ? store.get(target.id) : null))
+  const content = useSyncExternalStore(store.subscribe, () => (target ? store.get(target.id) : null))
   const layer = useRef<HTMLDivElement>(null)
 
   // Esc 로 닫는다. 요소가 아닌 곳을 누르면 닫는다(요소를 누른 것은 그 요소의 처리기가 곧바로 다시 띄운다)
@@ -37,8 +38,8 @@ export function TipLayer({ tips, store, id }: TipLayerProps) {
   // 떠 있던 요소가 아키텍처에서 사라지면(지우기·되돌리기) 대상을 놓는다. 남겨 두면 그 요소가 되살아날 때
   // 포인터·포커스가 없는데도 옛 자리에 다시 뜬다(#64, 나타나는 동안 반투명해 옆 블록의 숫자와 겹쳐 보였다)
   useEffect(() => {
-    if (target !== null && tip === null) tips.clear()
-  }, [target, tip, tips])
+    if (target !== null && content === null) tips.clear()
+  }, [target, content, tips])
 
   // 그릴 때마다(내용이 바뀌면 크기도 바뀐다) 그리고 자리가 바뀔 때마다 놓는다
   useLayoutEffect(() => {
@@ -57,10 +58,10 @@ export function TipLayer({ tips, store, id }: TipLayerProps) {
     return tips.subscribeAnchor(place)
   })
 
-  if (!target || !tip) return null
+  if (!target || !content) return null
   return (
     <div ref={layer} className="tip-layer">
-      <ElementTip id={id} {...tip} />
+      {content.type === 'element' ? <ElementTip id={id} {...content} /> : <ConnectionTip id={id} {...content} />}
     </div>
   )
 }

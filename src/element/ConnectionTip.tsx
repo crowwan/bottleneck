@@ -1,0 +1,24 @@
+import './ElementTip.css'
+
+type ConnectionTipProps = {
+  id?: string
+  from: string
+  to: string
+  mode: string // 방식의 화면 이름
+  line: string
+}
+
+// 연결에 올리면 뜨는 정보(SPEC-010, 모양만): 요소의 것과 같은 종이에 "앞 → 뒤", 방식, 한 줄. 머리는 설정 패널의 연결 머리와 같은 말이다
+export function ConnectionTip({ id, from, to, mode, line }: ConnectionTipProps) {
+  return (
+    <div id={id} role="tooltip" className="element-tip">
+      <div className="element-tip-head">
+        <span className="element-tip-name">
+          {from} → {to}
+        </span>
+      </div>
+      <p className="element-tip-description">{mode}</p>
+      <p className="element-tip-line">{line}</p>
+    </div>
+  )
+}
