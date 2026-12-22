@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { version as packageVersion } from '../../package.json'
 import { RELEASE_NOTES, type ReleaseNote } from './notes'
 import { releaseVersionOf } from './version'
+import { compareVersions } from './versionOrder'
 
 const MAX_FEATURES = 7
 
@@ -19,16 +20,9 @@ function textsOf(note: ReleaseNote): string[] {
   ]
 }
 
-// 앞의 것이 바로 뒤의 것보다 새 버전인가. 자리마다 숫자로 견준다("0.10" 이 "0.9" 보다 새것)
-function isNewer(a: string, b: string): boolean {
-  const [aMajor, aMinor] = a.split('.').map(Number)
-  const [bMajor, bMinor] = b.split('.').map(Number)
-  return aMajor === bMajor ? aMinor > bMinor : aMajor > bMajor
-}
-
 // 모두 바로 앞 것보다 옛것이면 겹치는 버전도 없다
 function isNewestFirst(versions: readonly string[]): boolean {
-  return versions.every((version, i) => i === 0 || isNewer(versions[i - 1], version))
+  return versions.every((version, i) => i === 0 || compareVersions(versions[i - 1], version) > 0)
 }
 
 function forbiddenIn(texts: readonly string[]): string[] {

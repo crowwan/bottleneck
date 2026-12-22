@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { nameButtonOf, versionButtonOf } from './docPage'
 import { ringArea } from './focusRing'
 
 // SPEC-003 AC-31: 놓기 줄·캔버스·설정 패널을 키보드만으로 쓸 수 있는지, 칸·단추마다 이름이 있고 포커스가 보이는지.
@@ -110,9 +111,11 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
   test('AC-31 키보드만으로 놓기(Enter) → 고르기 → 옮기기(화살표) → ＋ 로 잇기 → 설정 바꾸기 → 지우기 → 되돌리기를 한 번에 지나간다', async ({
     page,
   }) => {
-    // 탭 순서의 처음은 위 줄의 이름 단추(SPEC-004 #89), 그다음이 놓기 줄이다
+    // 탭 순서의 처음은 위 줄의 버전 단추(SPEC-007 #166)와 이름 단추(SPEC-004 #89), 그다음이 놓기 줄이다
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('banner').getByRole('button').first()).toBeFocused()
+    await expect(versionButtonOf(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(nameButtonOf(page)).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(paletteOf(page).getByRole('button', { name: '발생원' })).toBeFocused()
 
