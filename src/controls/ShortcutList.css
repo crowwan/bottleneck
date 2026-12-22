@@ -1,0 +1,64 @@
+/* 단축키 목록(SPEC-009): 제목 있는 창의 몸. 글 묶음(Release.css)처럼 묶음 사이에 틈을 두고 줄마다 구분선을 긋는다 */
+.shortcut-group {
+  padding: var(--space-gutter) 0;
+  font-size: var(--text-sm);
+}
+
+.shortcut-group h3 {
+  margin: 0 0 var(--space-stack-tight);
+  color: var(--color-ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.shortcut-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 줄: 하는 일 왼쪽, 키 오른쪽 끝. 좁아서 나란히 들지 않으면 키가 다음 줄의 오른쪽 끝으로 간다 */
+.shortcut-group li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-stack-tight) var(--space-gutter);
+  padding: var(--space-stack-tight) 0;
+}
+
+.shortcut-group li + li {
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  margin-left: auto;
+  color: var(--color-ink-sub);
+}
+
+.shortcut-combo {
+  display: inline-flex;
+  gap: var(--space-stack-tight);
+}
+
+/* 키 하나: 자판의 키처럼 아래가 두꺼운 흰 칸 */
+.shortcut-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--key-size);
+  height: var(--key-size);
+  padding: 0 var(--space-stack-tight);
+  border: var(--border-w-thin) solid var(--color-edge);
+  border-bottom-width: var(--key-base-w);
+  border-radius: var(--key-radius);
+  background: var(--color-block);
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+}
