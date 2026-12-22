@@ -64,7 +64,7 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
   })
 
   it('AC-22 발생원은 값 없이 조작 줄을 가리키는 한 줄이다', () => {
-    expect(shown(linesOf(baseline('user')))).toEqual(['초당 요청 수는 아래 조작 줄에서 바꿉니다'])
+    expect(shown(linesOf(baseline('user')))).toEqual(['초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다'])
   })
 
   it('AC-18 슬라이더를 두는 줄은 컴퓨트의 개수와 캐시의 적중률뿐이다', () => {

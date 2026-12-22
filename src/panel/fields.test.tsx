@@ -137,9 +137,9 @@ describe('SPEC-003 설정 패널의 켬/끔', () => {
 
 describe('SPEC-003 설정 패널의 설명 줄', () => {
   it('AC-22 값이 없는 종류·방식의 설명 한 줄을 보인다', () => {
-    render(<PanelNote>초당 요청 수는 아래 조작 줄에서 바꿉니다</PanelNote>)
+    render(<PanelNote>초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다</PanelNote>)
 
-    expect(screen.getByText('초당 요청 수는 아래 조작 줄에서 바꿉니다')).toBeVisible()
+    expect(screen.getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeVisible()
   })
 
   it('AC-21 로드 밸런서에서 나가는 호출의 지금 몫을 한 줄로 보인다', () => {

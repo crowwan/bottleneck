@@ -1,15 +1,20 @@
-/* 아래 조작 줄의 부품: 트래픽(슬라이더 + 숫자 칸), 단추, 빠르기 묶음. 누르는 곳은 모두 --control-h(44) 이상.
+/* 아래 조작 줄의 부품: 트래픽(슬라이더 + 숫자 칸 + 모양 칸), 시험 길이 칸, 단추, 빠르기 묶음. 누르는 곳은 모두 --control-h(44) 이상.
  * 슬라이더의 모양(길·손잡이·포커스 링)은 같이 쓰는 Slider.css */
 
-/* 트래픽: 발생원 이름, 슬라이더, "초당" + 숫자 칸 */
+/* 트래픽: 발생원 이름, 슬라이더, "초당" + 숫자 칸, 모양 고르는 칸(ShapeSelect). 폭이 모자라면 안에서 감긴다 */
 .traffic {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: var(--space-stack);
   font-size: var(--text-sm);
 }
 
+/* 긴 이름은 줄 폭에서 말줄임(조작 줄을 옆으로 밀지 않게) */
 .traffic-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--weight-bold);
   white-space: nowrap;
 }
@@ -43,7 +48,7 @@
   border-color: var(--color-edge);
 }
 
-/* 시간 조작: 멈춤/이어 가기, 처음부터, 빠르기 */
+/* 시간 조작: 시험 길이, 멈춤/이어 가기, 처음부터, 빠르기 */
 .time-controls {
   display: flex;
   flex-wrap: wrap;
@@ -70,7 +75,7 @@
   border-color: var(--color-edge);
 }
 
-/* 멈춤 ↔ 이어 가기: 두 글자를 한 칸에 겹쳐 두고 하나만 보인다. 폭은 긴 쪽에 맞춰 바뀌지 않는다 */
+/* 멈춤 ↔ 이어 가기 ↔ 끝 값으로 이어 가기: 글자들을 한 칸에 겹쳐 두고 하나만 보인다. 폭은 가장 긴 것에 맞춰 바뀌지 않는다 */
 .toggle-button {
   display: inline-grid;
   place-items: center;

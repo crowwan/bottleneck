@@ -1,28 +1,14 @@
 import { useState } from 'react'
+import { DURATION_OPTIONS, SHAPE_OPTIONS, shapePoints } from '../controls/loadTest'
 import { Graph } from '../graph/Graph'
 import type { GraphAxis, GraphData, GraphMarkerData, GraphPoint } from '../graph/graphData'
 import { GraphStrip, type LegendItem } from '../graph/GraphStrip'
 import { ShapeSelect } from '../graph/ShapeSelect'
 import { SelectBox } from '../panel/fields'
+import { DEFAULT_DURATION, isLoadShape, type LoadShape } from '../sim/architecture'
 import { Section } from './Section'
 
-// 부하 테스트(SPEC-005)의 부품 견본: 모양·길이 고르는 칸, 그래프 띠, 그래프. 값은 계산에서 오지 않고 여기서 적은 것이다
-
-// 모양 넷: (시험 길이에 대한 시각 비율, 꼭대기에 대한 값 비율). SPEC-005 "모양 넷" 표 그대로
-const SHAPES: ReadonlyArray<{ value: string; label: string; points: readonly GraphPoint[] }> = [
-  { value: 'flat', label: '일정', points: [[0, 1], [1, 1]] },
-  { value: 'ramp', label: '서서히', points: [[0, 0.25], [0.1, 0.25], [0.6, 1], [0.8, 1], [0.95, 0.25], [1, 0.25]] },
-  { value: 'spike', label: '갑자기', points: [[0, 0.25], [0.2, 0.25], [0.2, 1], [0.8, 1], [0.8, 0.25], [1, 0.25]] },
-  {
-    value: 'step',
-    label: '계단',
-    points: [[0, 0.25], [0.2, 0.25], [0.2, 0.5], [0.4, 0.5], [0.4, 0.75], [0.6, 0.75], [0.6, 1], [0.8, 1], [0.8, 0.25], [1, 0.25]],
-  },
-]
-const LENGTHS = [
-  { value: '300', label: '5분' },
-  { value: '600', label: '10분' },
-]
+// 부하 테스트(SPEC-005)의 부품 견본: 모양·길이 고르는 칸, 그래프 띠, 그래프. 그래프의 값은 계산에서 오지 않고 여기서 적은 것이다
 
 const LABEL = '시간에 따른 트래픽과 응답 시간'
 const AXIS: GraphAxis = { start: 0, end: 300, ticks: [0, 60, 120, 180, 240, 300] }
@@ -134,7 +120,7 @@ export function LoadSections() {
       <Section title="모양·길이 고르는 칸">
         <p className="catalog-caption">조작 줄에서 부하 테스트의 모양(일정·서서히·갑자기·계단)과 시험 길이. 레이블은 보이지 않고 이름만 있다. 골라 보면 그림이 바뀐다</p>
         <div className="catalog-floor catalog-controls">
-          {SHAPES.map((shape) => (
+          {SHAPE_OPTIONS.map((shape) => (
             <ShapeSample key={shape.value} initial={shape.value} name={`${shape.label} 견본 모양`} />
           ))}
           <LengthSample />
@@ -172,15 +158,14 @@ export function LoadSections() {
   )
 }
 
-function ShapeSample({ initial, name }: { initial: string; name: string }) {
+function ShapeSample({ initial, name }: { initial: LoadShape; name: string }) {
   const [value, setValue] = useState(initial)
-  const points = SHAPES.find((shape) => shape.value === value)?.points ?? []
-  return <ShapeSelect name={name} value={value} options={SHAPES} points={points} onChange={setValue} />
+  return <ShapeSelect name={name} value={value} options={SHAPE_OPTIONS} points={shapePoints(value)} onChange={(next) => isLoadShape(next) && setValue(next)} />
 }
 
 function LengthSample() {
-  const [value, setValue] = useState('300')
-  return <SelectBox name="시험 길이" value={value} options={LENGTHS} onChange={setValue} />
+  const [value, setValue] = useState(String(DEFAULT_DURATION))
+  return <SelectBox name="시험 길이" value={value} options={DURATION_OPTIONS} onChange={setValue} />
 }
 
 function StripSample({ folded = false }: { folded?: boolean }) {

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { ringArea } from './focusRing'
 
 // SPEC-003 AC-31: 놓기 줄·캔버스·설정 패널을 키보드만으로 쓸 수 있는지, 칸·단추마다 이름이 있고 포커스가 보이는지.
 // - 한 번에 지나가는 흐름: 놓기(Enter) → 고르기(Enter) → 옮기기(화살표) → ＋ 로 잇기 → 설정 바꾸기 → 지우기 → 되돌리기
@@ -77,32 +78,6 @@ async function tabTo(page: Page, target: Locator): Promise<number> {
   throw new Error(`Tab ${MAX_TABS} 번 안에 닿지 않았다`)
 }
 
-// 찍은 그림에서 포커스 링 색(--color-ring)에 가까운 픽셀 수. 그림은 페이지 안에서 풀어 읽는다(따로 받는 꾸러미 없이)
-async function ringPixels(page: Page, png: string): Promise<number> {
-  return page.evaluate(async (data) => {
-    const probe = document.createElement('span')
-    probe.style.color = 'var(--color-ring)'
-    document.body.append(probe)
-    const [r, g, b] = (getComputedStyle(probe).color.match(/\d+/g) ?? []).map(Number)
-    probe.remove()
-    const image = new Image()
-    image.src = `data:image/png;base64,${data}`
-    await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
-    const context = canvas.getContext('2d')
-    if (context === null) throw new Error('canvas 2d 가 없다')
-    context.drawImage(image, 0, 0)
-    const { data: rgba } = context.getImageData(0, 0, image.width, image.height)
-    let pixels = 0
-    for (let i = 0; i < rgba.length; i += 4) {
-      if (Math.abs(rgba[i] - r) + Math.abs(rgba[i + 1] - g) + Math.abs(rgba[i + 2] - b) <= 60) pixels += 1
-    }
-    return pixels
-  }, png)
-}
-
 // 지금 포커스를 받은 것: 이름(레이블)이 있고, 둘레(링이 그려지는 바깥 8px 까지)에 포커스 링이 보인다
 async function expectVisibleFocus(page: Page): Promise<string> {
   const target = focused(page)
@@ -110,7 +85,7 @@ async function expectVisibleFocus(page: Page): Promise<string> {
   const box = await boxOf(target)
   const png = await page.screenshot({ clip: { x: box.x - 8, y: box.y - 8, width: box.width + 16, height: box.height + 16 } })
   const name = (await target.getAttribute('aria-label')) ?? (await target.innerText())
-  expect(await ringPixels(page, png.toString('base64')), `${name} 둘레에 포커스 링이 보인다`).toBeGreaterThan(20)
+  expect((await ringArea(page, png.toString('base64'))).pixels, `${name} 둘레에 포커스 링이 보인다`).toBeGreaterThan(20)
   return name
 }
 
