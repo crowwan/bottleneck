@@ -14,7 +14,7 @@ type ExampleRowsProps = {
   onOpen(document: WorkDocument): void
 }
 
-// 이름 메뉴의 "예시" 묶음: 예시 셋과 빈 캔버스(SPEC-004 "예시 셋"). 지금 열린, 손대지 않은 그 문서의 줄에 표시(AC-30).
+// 이름 메뉴의 "예시" 묶음: 예시 넷과 빈 캔버스(SPEC-004 "예시 셋", SPEC-005 "예시 넷째"). 지금 열린, 손대지 않은 그 문서의 줄에 표시(AC-30).
 // 메뉴가 열려 있는 동안에만 그려져 지금 문서를 구독한다(닫힌 동안은 고칠 때마다 비교하지 않는다)
 export function ExampleRows({ workspace, canPlace, onOpen }: ExampleRowsProps) {
   const current = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current)

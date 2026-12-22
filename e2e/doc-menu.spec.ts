@@ -1,17 +1,20 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, opened, openFromMenu } from './docPage'
+import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, exportFile, opened, openFromMenu } from './docPage'
 
 // SPEC-004 이름 메뉴와 예시 열기: 실제 배치(메뉴의 자리·말줄임·위 줄 한 줄), 키보드, 새로 고침으로 본다
 // (AC-8·10·11·12·13·14·15·16·21·28·29·30). 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다
 
 const FIRST_NAME = '큐로 나눈 비동기 작업'
+const AUTOSCALE_NAME = '자동 확장하는 API'
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산과 쿠폰 발급과 리뷰 모음을 모두 담은 아주아주 긴 이름의 아키텍처'
 const EDGE = 8 // --tip-edge
 
-// 예시 셋: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표
+// 예시 넷: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표, SPEC-005 "예시 넷째".
+// 여는 순서다(메뉴의 순서가 아니다). 처음 방문의 것을 마지막에 둔다
 const EXAMPLES = [
   { name: 'API 서버 + DB', elements: 4, connections: 3, traffic: 200 },
   { name: '캐시를 둔 API', elements: 5, connections: 4, traffic: 500 },
+  { name: AUTOSCALE_NAME, elements: 4, connections: 3, traffic: 600 },
   { name: FIRST_NAME, elements: 8, connections: 7, traffic: 500 },
 ] as const
 
@@ -28,7 +31,7 @@ async function rename(page: Page, name: string): Promise<void> {
 }
 
 test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
-  test('AC-16·28·29 예시 셋을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
+  test('AC-16·28·29 예시 넷을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     await page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name: '컴퓨트' }).click()
@@ -253,6 +256,44 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
       expect(button.x + button.width).toBeLessThan(summaryAfter.x)
       // 화면이 가로로 넓어지지 않는다
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    })
+  }
+})
+
+test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
+  test('AC-41 이름 메뉴에서 "자동 확장하는 API"가 셋째 예시 다음·빈 캔버스 앞이고, 열면 문서의 모양이 "갑자기"다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await nameButtonOf(page).click()
+    const row = await boxOf(rowOf(page, AUTOSCALE_NAME))
+    expect(row.y).toBeGreaterThan((await boxOf(rowOf(page, FIRST_NAME))).y)
+    expect(row.y).toBeLessThan((await boxOf(rowOf(page, '빈 캔버스'))).y)
+
+    await rowOf(page, AUTOSCALE_NAME).click()
+    await expect(nameButtonOf(page)).toHaveAccessibleName(AUTOSCALE_NAME)
+    // 조작 줄의 모양 칸은 #115 가 더한다. 그때까지는 내보낸 문서의 값으로 본다
+    expect((await exportFile(page)).text).toContain('"shape": "spike"')
+  })
+
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 720 },
+  ]) {
+    test(`${size.width}×${size.height} 에서 줄이 가장 많을 때(방금 것까지)도 메뉴가 스크롤 없이 화면 안에 든다`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto('/')
+      await opened(page)
+      // 트래픽을 바꾼 뒤 다른 것을 열어 방금 것 줄을 만든다
+      await sliderOf(page).press('ArrowRight')
+      await openFromMenu(page, AUTOSCALE_NAME)
+      await nameButtonOf(page).click()
+
+      await expect(menuOf(page).getByRole('button', { name: '방금 것 되살리기' })).toBeVisible()
+      const menu = await boxOf(menuOf(page))
+      expect(menu.y + menu.height).toBeLessThanOrEqual(size.height - EDGE + 0.5)
+      const height = await menuOf(page).evaluate((element) => ({ scroll: element.scrollHeight, client: element.clientHeight }))
+      expect(height.scroll).toBeLessThanOrEqual(height.client)
+      await expect(rowOf(page, '파일 불러오기')).toBeInViewport({ ratio: 1 })
     })
   }
 })

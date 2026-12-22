@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 예시 셋의 구성 (SPEC-004 "예시 셋"). 돌렸을 때의 숫자는 examples-run.test.ts
+// 예시 넷의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째"). 돌렸을 때의 숫자는 examples-run.test.ts
 import { describe, expect, it } from 'vitest'
 import type { Architecture, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
@@ -28,12 +28,13 @@ function withoutPlace({ name, product, kind, settings }: SimElement) {
   return { name, product, kind, settings }
 }
 
-describe('SPEC-004 저장과 예시 — 예시 셋의 구성', () => {
-  it('AC-16 예시는 셋이고 표의 순서·이름·한 줄 설명 그대로다', () => {
+describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
+  it('AC-16 예시는 넷이고(넷째는 SPEC-005 AC-41) 표의 순서·이름·한 줄 설명 그대로다', () => {
     expect(EXAMPLES.map(({ id, name, description }) => ({ id, name, description }))).toEqual([
       { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
       { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
       { id: 'asyncQueue', name: '큐로 나눈 비동기 작업', description: '느린 외부 API 를 큐 뒤로' },
+      { id: 'autoscaleApi', name: '자동 확장하는 API', description: '갑자기 몰리면 늘어나는 동안 밀린다' },
     ])
   })
 
@@ -76,14 +77,14 @@ describe('SPEC-004 저장과 예시 — 예시 셋의 구성', () => {
   })
 
   it('AC-16 요소는 기준 예시의 가로 간격(200)으로 왼쪽에서 오른쪽 한 줄에 놓인다', () => {
-    for (const id of ['apiDb', 'cachedApi'] as const) {
+    for (const id of ['apiDb', 'cachedApi', 'autoscaleApi'] as const) {
       const elements = exampleById(id).architecture.elements
       expect(elements.map((element) => element.y), id).toEqual(elements.map(() => 0))
       expect(elements.map((element) => element.x), id).toEqual(elements.map((_, index) => index * 200))
     }
   })
 
-  it('AC-20 예시 셋은 모두 검사(SPEC-001)를 통과한다', () => {
+  it('AC-20 예시는 모두 검사(SPEC-001)를 통과한다', () => {
     for (const example of EXAMPLES) expect(validateArchitecture(example.architecture), example.name).toEqual([])
   })
 
@@ -91,5 +92,33 @@ describe('SPEC-004 저장과 예시 — 예시 셋의 구성', () => {
     expect(BLANK_ARCHITECTURE).toEqual({ duration: 300, elements: [], connections: [] })
     expect(BLANK_NAME).toBe('이름 없는 아키텍처')
     expect(validateArchitecture(BLANK_ARCHITECTURE)).toEqual([])
+  })
+})
+
+describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
+  const example = exampleById('autoscaleApi')
+
+  it('"자동 확장하는 API" 는 사용자 → ALB → API 서버(EKS) → DB(RDS 보통) 다', () => {
+    expect(linksOf(example.architecture)).toEqual(['사용자(user) → ALB(alb)', 'ALB(alb) → API 서버(eks)', 'API 서버(eks) → DB(rdsMedium)'])
+  })
+
+  it('AC-41 사용자의 모양은 "갑자기", 꼭대기는 초당 600, 시험 길이는 5분이다', () => {
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 600, shape: 'spike' })
+    expect(example.architecture.duration).toBe(300)
+  })
+
+  it('API 서버는 자동 확장이 켜져 있고 개수 3 말고는 EKS 기본값이다', () => {
+    expect(elementNamed(example, 'API 서버').settings).toEqual({
+      count: 3,
+      concurrency: 8,
+      workTime: 0.06,
+      autoscale: { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
+    })
+  })
+
+  it('AC-1 앞의 예시 셋의 모양은 모두 "일정"이다', () => {
+    for (const id of ['apiDb', 'cachedApi', 'asyncQueue'] as const) {
+      expect(elementNamed(exampleById(id), '사용자').settings, id).toMatchObject({ shape: 'flat' })
+    }
   })
 })

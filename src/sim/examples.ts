@@ -1,10 +1,11 @@
-// 예시 셋과 빈 캔버스 (SPEC-004 "예시 셋"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
+// 예시 넷과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
-// 처음 트래픽은 재서 정했다(examples-run.test.ts): 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
+// 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
 import { createConnection, DEFAULT_DURATION, type Architecture, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
+import { createElement, PRODUCTS } from './products'
 
-export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue'
+export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi'
 
 export type Example = {
   readonly id: ExampleId
@@ -59,6 +60,37 @@ const CACHED_API: Architecture = {
   ],
 }
 
+// 사용자(모양 "갑자기") → ALB → API 서버(EKS, 자동 확장 켬) → DB(RDS 보통). SPEC-005 "예시 넷째"
+// 파드 하나가 초당 100(동시 처리 8 ÷ (자기 일 60ms + DB 20ms)). 바닥 150 은 파드 셋으로 50%, 꼭대기 600 은 여섯부터 따라잡는다
+// 1:00 에 뛰어 2:15 에 따라잡고, 4:00 에 내리면 하나씩 줄어 넷까지 간다. DB(처리 한도 초당 800)는 꼭대기에서 75%
+const AUTOSCALE_API: Architecture = {
+  duration: DEFAULT_DURATION,
+  elements: [
+    {
+      id: 'user',
+      name: '사용자',
+      x: 0,
+      y: 0,
+      product: 'user',
+      kind: 'source',
+      settings: { requestsPerSecond: 600, shape: 'spike' },
+    },
+    fromBaseline('alb', 1),
+    // 제품 기본값에서 파드 3, 자동 확장 켬
+    {
+      id: 'api',
+      name: 'API 서버',
+      x: COLUMN * 2,
+      y: 0,
+      product: 'eks',
+      kind: 'compute',
+      settings: { ...PRODUCTS.eks.settings, count: 3, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true } },
+    },
+    createElement('rdsMedium', { id: 'db', name: 'DB', x: COLUMN * 3, y: 0 }),
+  ],
+  connections: [createConnection('c1', 'user', 'alb'), createConnection('c2', 'alb', 'api'), createConnection('c3', 'api', 'db')],
+}
+
 export const EXAMPLES: readonly Example[] = [
   { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: API_DB },
   { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다', architecture: CACHED_API },
@@ -67,6 +99,12 @@ export const EXAMPLES: readonly Example[] = [
     name: '큐로 나눈 비동기 작업',
     description: '느린 외부 API 를 큐 뒤로',
     architecture: BASELINE_ARCHITECTURE,
+  },
+  {
+    id: 'autoscaleApi',
+    name: '자동 확장하는 API',
+    description: '갑자기 몰리면 늘어나는 동안 밀린다',
+    architecture: AUTOSCALE_API,
   },
 ]
 
