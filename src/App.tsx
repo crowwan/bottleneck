@@ -16,6 +16,7 @@ import {
   type Selection,
 } from './canvas/selection'
 import { finishedNotice } from './controls/loadTest'
+import { ShortcutsDialog, type ShortcutsDialogHandle } from './controls/ShortcutsDialog'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
@@ -60,9 +61,6 @@ import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
 import { Summary } from './summary/Summary'
 import './App.css'
 
-// 단축키가 ⌘ 인가 Ctrl 인가
-const MAC = usesCommandKey(navigator.platform)
-
 type AppProps = {
   // 처음 문서. 넘기면 저장소를 읽지 않고 이것으로 연다(테스트가 특정·고장 낸 아키텍처로 시작한다).
   // 없으면 브라우저 저장소의 문서, 저장된 것이 없으면 예시 "큐로 나눈 비동기 작업"(SPEC-004 AC-4)
@@ -79,6 +77,8 @@ type AppProps = {
   pageHide?: PageHide
   // 앱의 버전. 테스트가 옛것·새것을 본 브라우저를 가르려고 넣는다. 없으면 package.json 의 것
   version?: string
+  // 단축키가 ⌘ 인가 Ctrl 인가. 테스트가 둘 다 보려고 넣는다. 없으면 이 컴퓨터의 것
+  mac?: boolean
 }
 
 // 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005, 클러스터 칸은 SPEC-006) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
@@ -96,6 +96,7 @@ export function App({
   saveTimer = BROWSER_TIMER,
   pageHide = browserPageHide,
   version = APP_VERSION,
+  mac = usesCommandKey(navigator.platform),
 }: AppProps) {
   // 알림은 다른 것을 열어 LiveView 를 다시 세워도 이어지도록 그 바깥에서 갖는다
   const [notices] = useState(() => givenNotices ?? createNoticeStore())
@@ -153,16 +154,24 @@ export function App({
   // 방금 것 되살리기(되살린 문서는 고친 것, 지금 문서가 고친 것이면 둘이 자리를 바꾼다)
   const restoreKept = useCallback(() => openWith(workspace.restore), [openWith, workspace])
 
-  // 지금 떠 있는 창(없으면 null). 닫으면 포커스는 버전 단추로(누른 단추에 포커스를 주지 않는 브라우저에서도)
-  const [dialog, setDialog] = useState<'whatsNew' | null>(null)
+  // 지금 떠 있는 창(없으면 null)
+  const [dialog, setDialog] = useState<'whatsNew' | 'shortcuts' | null>(null)
   const showWhatsNew = useCallback(() => setDialog('whatsNew'), [])
   // 새 버전 알림과 본 버전. 저장된 것을 읽지 못했다는 알림이 먼저다(SPEC-007 AC-20)
   const whatsNew = useNewVersion({ storage: usedStorage, version, notices, held: unreadable, onOpen: showWhatsNew })
+  // 닫으면 포커스는 버전 단추로(알림의 "보기"로 열었어도, 누른 단추에 포커스를 주지 않는 브라우저에서도)
   const versionButton = useRef<HTMLButtonElement>(null)
   const closeWhatsNew = useCallback(() => {
     setDialog(null)
     versionButton.current?.focus()
   }, [])
+  // 단축키 목록(SPEC-009). 닫힌 뒤의 포커스는 창이 열기 전 자리로 돌려준다(ShortcutsDialog)
+  const shortcutsDialog = useRef<ShortcutsDialogHandle>(null)
+  const closeShortcuts = useCallback(() => setDialog(null), [])
+  function toggleShortcuts(): void {
+    if (dialog === 'shortcuts') shortcutsDialog.current?.close()
+    else setDialog('shortcuts')
+  }
 
   const topStart = (
     <>
@@ -216,9 +225,12 @@ export function App({
         graphOpen={graphOpen}
         onGraphToggle={() => setGraphOpen((open) => !open)}
         folds={folds}
+        mac={mac}
         overlay={dialog ?? (menuOpen ? 'nameMenu' : null)}
+        onToggleShortcuts={toggleShortcuts}
       />
       {whatsNewDialog}
+      {dialog === 'shortcuts' && <ShortcutsDialog ref={shortcutsDialog} mac={mac} wide={wide} onClose={closeShortcuts} />}
     </>
   )
 }
@@ -263,13 +275,16 @@ type LiveViewProps = {
   folds: GroupFolds
   // 앱 위에 떠 있는 것(이름 메뉴·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
   overlay: Overlay | null
+  mac: boolean // 단축키가 ⌘ 인가 Ctrl 인가
+  // 단축키 목록 창을 연다. 떠 있으면 닫는다("?" 키, 놓기 줄의 ? 단추)
+  onToggleShortcuts(): void
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay }: LiveViewProps) {
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -368,23 +383,25 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
       case 'toggleGraph':
         onGraphToggle()
         return true
+      case 'toggleShortcuts':
+        onToggleShortcuts()
+        return true
       case 'held':
         return true
       case 'selectAll':
         // 요소가 없어도 막는다: 브라우저가 화면의 글자를 모두 고르지 않게
         setSelection(elementsSelection(architecture.elements.map(({ id }) => id)))
         return true
-      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘D #187, ? #188
+      // 표에만 있고 하는 일은 뒤 이슈가 잇는다: 숫자 #185, ⌘D #187
       case 'placeKind':
       case 'duplicate':
-      case 'toggleShortcuts':
         return false
     }
   }
 
   // 앱의 단축키. 어떤 키를 언제 받는지(칸의 키인가, 메뉴·창이 떠 있는가, 좁은 화면인가)는 표가 정한다(src/controls/shortcuts)
   const onShortcutKey = useEffectEvent((event: KeyboardEvent) => {
-    const action = shortcutOf(event, { mac: MAC, wide, overlay, pointerHeld: pointer.current?.now() ?? false })
+    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false })
     if (action !== null && runShortcut(action)) event.preventDefault()
   })
   useEffect(() => {
@@ -408,6 +425,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             canRedo={canRedo(editor)}
             onUndo={() => travel('undo')}
             onRedo={() => travel('redo')}
+            onShowShortcuts={onToggleShortcuts}
           />
         )}
         <div className="app-stage">

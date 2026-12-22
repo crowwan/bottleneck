@@ -128,7 +128,7 @@ export function createState(architecture: Architecture): SimState {
   return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), autoscale, statuses }
 }
 
-// 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 앞 걸음의 사용률·쌓인 건수로 맞춘다(autoscale.ts)
+// 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 앞 걸음의 사용률·쌓인 건수·처리 중인 건수로 맞춘다(autoscale.ts)
 //
 // 도는 중에 아키텍처가 바뀌어도(새 객체) 상태는 요소·연결 id 로 이어진다. 새 요소는 처음 상태(대기열·쌓인 것 0)로
 // 시작하고, 빠진 요소의 상태는 이번 걸음의 상태에 넣지 않아 사라진다
@@ -170,6 +170,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
       stepSeconds: STEP_SECONDS,
       utilization: previous.elements.get(element.id)?.utilization ?? null,
       backlog: backlogOf(element, pulled, previous),
+      inFlight: inFlightOf(previous.elements.get(element.id)),
     })
     if (scaling) autoscale.set(element.id, scaling)
     const reading = readingOf(element, scaling)
@@ -408,6 +409,12 @@ function backlogOf(element: SimElement, pulled: readonly Connection[], previous:
   const backlog = stored + (before?.queue ?? 0)
   const turnedAway = before?.count === 0 && before.incoming > 0
   return turnedAway ? Math.max(backlog, 1) : backlog
+}
+
+// 처리 중인 건수(SPEC-008): 앞 걸음에 파드들이 붙들고 있던 요청 = 초당 처리한 양 × 한 건에 걸리는 시간(뒤 요소를 기다리는 시간도)
+// 사용률 × 파드 수 × 동시 처리와 같은 값이지만, 처리한 양에서 바로 구해 밀린 것을 비우는 걸음에도 맞고 처리 한도가 없어도 구해진다
+function inFlightOf(before: ElementState | undefined): number {
+  return before ? before.outgoing * before.serviceTime : 0
 }
 
 // 기다림 한계 = 들어오는 호출의 타임아웃 가운데 가장 짧은 것
