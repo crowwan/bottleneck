@@ -1,11 +1,13 @@
 name: CI
 
+# Actions 무료 시간(비공개 레포 월 2,000분)을 아끼려고:
+# - main 푸시는 돌리지 않는다. PR 은 main 을 합친 상태에서 통과한 뒤에 squash 머지한다 (필요하면 Actions 탭에서 손으로 실행)
+# - draft PR 은 건너뛰고, Ready for review 로 바꿀 때 돈다
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ["docs/**", "**/*.md", ".github/ISSUE_TEMPLATE/**"]
-  push:
-    branches: [main]
-    paths-ignore: ["docs/**", "**/*.md", ".github/ISSUE_TEMPLATE/**"]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,6 +15,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
