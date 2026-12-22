@@ -1,0 +1,66 @@
+import { expect, test, type Page } from '@playwright/test'
+import { blockNamed, opened, openFromMenu } from './docPage'
+
+// SPEC-005 부하 테스트를 한 번에 지나가는 흐름(AC-43, #118): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
+// 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
+
+const FINISHED = '끝 값으로 이어 가기'
+const DURATION = 300 // 초
+
+type Span = { from: number; to: number } // 계산의 시각(초)
+
+// 그래프에 그려진 못 따라간 동안(빨간 면)의 구간들. 그림에는 역할이 없어 data 속성으로 찾고("요소 찾기"의 예외),
+// 면의 가로 자리를 시간 축(그림의 폭 = 시험 길이)의 시각으로 바꾼다
+async function behindSpans(page: Page): Promise<Span[]> {
+  const boxes = await page
+    .getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+    .locator('path[data-line="behind"]')
+    .evaluateAll((paths) =>
+      paths.flatMap((path) => {
+        if (!(path instanceof SVGPathElement) || path.ownerSVGElement === null) return []
+        const { x, width } = path.getBBox()
+        const whole = path.ownerSVGElement.viewBox.baseVal.width
+        return [{ from: x / whole, to: (x + width) / whole }]
+      }),
+    )
+  return boxes.map(({ from, to }) => ({ from: from * DURATION, to: to * DURATION }))
+}
+
+async function finished(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: FINISHED })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('timer', { name: '지난 시간' })).toHaveText('5:00')
+}
+
+test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
+  test('AC-43 "자동 확장하는 API"를 끝까지 돌린 뒤 API 서버의 확인 주기를 줄여 처음부터 다시 돌리면, 그래프의 못 따라간 동안이 짧아진다', async ({ page }) => {
+    test.setTimeout(240_000)
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, '자동 확장하는 API')
+    await blockNamed(page, 'API 서버').click()
+    await page.getByRole('radio', { name: '16배' }).check()
+    await finished(page)
+
+    const before = await behindSpans(page)
+    expect(before).toHaveLength(1)
+    // 1:00 에 뛰어 2:15 무렵에 따라잡는다. 점이 초마다라 두 초의 여유
+    expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(Math.abs(before[0].to - 135)).toBeLessThanOrEqual(2)
+
+    const interval = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '확인 주기' })
+    await expect(interval).toHaveValue('15')
+    await interval.fill('5')
+    await interval.press('Enter')
+    // 끝나서 멈춘 채 바꾼 설정은 지난 그래프를 바꾸지 않는다
+    expect(await behindSpans(page)).toEqual(before)
+
+    await page.getByRole('button', { name: '처음부터' }).click()
+    await expect(page.getByRole('button', { name: '멈춤' })).toBeVisible()
+    await finished(page)
+
+    const after = await behindSpans(page)
+    expect(after).toHaveLength(1)
+    expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(after[0].to - after[0].from).toBeLessThan(before[0].to - before[0].from - 10)
+  })
+})

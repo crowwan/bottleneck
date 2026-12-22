@@ -1,14 +1,34 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, boxOf, canvasOf, opened, openFromMenu, paletteButton } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, nameButtonOf, opened, openFromMenu, paletteButton } from './docPage'
 
 // 그래프 띠의 실제 배치(SPEC-005): 띠의 자리와 폭, 접힘과 캔버스 높이, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390,
 // 포인터 선의 자리와 고른 요소의 긴 이름표(#117).
 // 지금 선·이름표에는 역할이 없어 클래스와 data 속성으로 읽는다("요소 찾기"의 예외). 자리는 멈춘 뒤에 잰다
 
 const AUTOSCALE = '자동 확장하는 API' // 모양이 "갑자기"라 5:00 에 저절로 멈춘다
+// 예시 넷과 요소의 수
+const EXAMPLE_SIZES = [
+  ['큐로 나눈 비동기 작업', 8],
+  ['API 서버 + DB', 4],
+  ['캐시를 둔 API', 5],
+  [AUTOSCALE, 4],
+] as const
 
 function stripOf(page: Page): Locator {
   return page.getByRole('region', { name: '그래프' })
+}
+
+function kindsOf(page: Page): Locator {
+  return page.getByRole('group', { name: '요소 놓기' })
+}
+
+// 놓기 줄 전체. 역할이 없는 상자라 클래스로 찾는다
+function railOf(page: Page): Locator {
+  return page.locator('.palette')
+}
+
+function panelOf(page: Page): Locator {
+  return page.getByRole('complementary', { name: '설정' })
 }
 
 function toggleOf(page: Page): Locator {
@@ -62,18 +82,27 @@ async function expectLabelsInside(page: Page, marker: 'now' | 'pointer' = 'now')
 }
 
 test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
-  test('AC-15 띠가 캔버스 줄과 조작 줄 사이에 화면 폭 전체로 있고 펼쳐 있다', async ({ page }) => {
+  test('AC-15 띠가 캔버스 바로 아래에 캔버스와 같은 폭으로 펼쳐 있고, 놓기 줄과 설정 패널은 위 줄과 조작 줄 사이의 높이를 그대로 쓴다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     const strip = await boxOf(stripOf(page))
     const canvas = await boxOf(canvasOf(page))
+    const top = await boxOf(page.getByRole('banner'))
     const controls = await boxOf(page.getByRole('contentinfo'))
+    const rail = await boxOf(railOf(page))
+    const panel = await boxOf(panelOf(page))
 
     await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'true')
     await expect(graphOf(page)).toBeVisible()
-    expect(strip.x).toBe(0)
-    expect(strip.width).toBe(1280)
+    expect(strip.x).toBe(canvas.x)
+    expect(strip.width).toBe(canvas.width)
+    expect(strip.x).toBeCloseTo(rail.x + rail.width, 0)
+    expect(strip.x + strip.width).toBeCloseTo(panel.x, 0)
     expect(strip.y).toBeCloseTo(canvas.y + canvas.height, 0)
+    for (const side of [rail, panel]) {
+      expect(side.y).toBeCloseTo(top.y + top.height, 0)
+      expect(side.y + side.height).toBeCloseTo(controls.y, 0)
+    }
     expect(controls.y).toBeCloseTo(strip.y + strip.height, 0)
     expect(controls.y + controls.height).toBeCloseTo(720, 0)
   })
@@ -96,22 +125,55 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect(await boxOf(canvasOf(page))).toEqual(canvasBefore)
   })
 
-  test('띠를 펼쳐 캔버스 줄이 놓기 줄보다 낮아도 되돌리기·다시 하기가 다 보이고, 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있다', async ({ page }) => {
+  test('AC-15 1280×720 에서 띠를 펼친 채 놓기 줄의 종류 일곱과 되돌리기·다시 하기가 스크롤 없이 다 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
-    const kinds = page.getByRole('group', { name: '요소 놓기' })
-    const canvas = await boxOf(canvasOf(page))
+    const kinds = kindsOf(page)
+    expect(await kinds.evaluate((list) => list.scrollHeight - list.clientHeight)).toBe(0)
+    await expect(kinds.getByRole('button')).toHaveCount(7)
+    for (const button of [...(await kinds.getByRole('button').all()), page.getByRole('button', { name: '되돌리기' }), page.getByRole('button', { name: '다시 하기' })]) {
+      await expect(button).toBeInViewport({ ratio: 1 })
+    }
+  })
+
+  test('화면이 낮아 놓기 줄이 모자라면 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있고, 되돌리기·다시 하기는 늘 보인다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 })
+    await page.goto('/')
+    await opened(page)
+    const kinds = kindsOf(page)
+    const rail = await boxOf(railOf(page))
     expect(await kinds.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true)
 
     for (const name of ['되돌리기', '다시 하기']) {
       const button = await boxOf(page.getByRole('button', { name }))
-      expect(button.y).toBeGreaterThanOrEqual(canvas.y)
-      expect(button.y + button.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+      expect(button.y).toBeGreaterThanOrEqual(rail.y)
+      expect(button.y + button.height).toBeLessThanOrEqual(rail.y + rail.height)
     }
     await paletteButton(page, '외부 API').click()
     await expect(canvasOf(page).getByRole('group')).toHaveCount(9)
     await expect(page.getByRole('button', { name: '되돌리기' })).toBeInViewport({ ratio: 1 })
+  })
+
+  test('AC-44 1280×720 에서 그래프를 펼친 채 예시 넷의 블록이 처음 화면에 다 보인다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/')
+    await opened(page)
+    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'true')
+    const canvas = await boxOf(canvasOf(page))
+    for (const [name, count] of EXAMPLE_SIZES) {
+      if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것
+      await expect(nameButtonOf(page)).toContainText(name)
+      await expect(blocksOf(page)).toHaveCount(count)
+      for (const block of await blocksOf(page).all()) {
+        await expect(block).toBeVisible()
+        const box = await boxOf(block)
+        expect(box.x).toBeGreaterThanOrEqual(canvas.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width)
+        expect(box.y).toBeGreaterThanOrEqual(canvas.y)
+        expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+      }
+    }
   })
 
   test('AC-17 멈추고 재면 지금 선이 지난 시간 ÷ 5분의 자리에 있다', async ({ page }) => {
@@ -173,7 +235,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   })
 
-  for (const width of [1280, 760]) {
+  for (const width of [1280, 1024, 760]) {
     test(`AC-25 폭 ${width} 에서 포인터를 올리면 그 자리에 선이 서고, 고른 요소의 이름표가 어디서든 그래프 안에 있으며, 벗어나면 사라진다`, async ({ page }) => {
       test.setTimeout(90_000)
       await page.setViewportSize({ width, height: 844 })
@@ -184,7 +246,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
       await expect(labelsOf(page).nth(1)).toContainText('처리 한도')
       await expectLabelsInside(page)
 
-      for (const ratio of [0.002, 0.3, 0.45, 0.69, 0.71, 0.998]) {
+      for (const ratio of [0.002, 0.3, 0.45, 0.49, 0.51, 0.69, 0.71, 0.998]) {
         await pointAt(page, ratio)
         // 선은 가장 가까운 초에 선다(1초 = 1/300)
         await expect.poll(() => markerRatio(page, 'pointer')).toBeCloseTo(ratio, 2)

@@ -103,7 +103,7 @@ export const EXAMPLES: readonly Example[] = [
   {
     id: 'autoscaleApi',
     name: '자동 확장하는 API',
-    description: '갑자기 몰리면 늘어나는 동안 밀린다',
+    description: '몰리면 늘어나는 동안 밀린다',
     architecture: AUTOSCALE_API,
   },
 ]

@@ -589,7 +589,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'true')
     expect(graph()).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '캔버스' }).compareDocumentPosition(region)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(region.nextElementSibling).toBe(screen.getByRole('contentinfo'))
+    expect(region.previousElementSibling).toBe(screen.getByRole('region', { name: '캔버스' }))
   })
 
   it('AC-16 접으면 머리 줄만 남고, 다른 것을 열어도 접힌 채다. 접힌 동안의 점도 다시 펼치면 보인다', () => {

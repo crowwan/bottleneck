@@ -127,7 +127,7 @@ describe('SPEC-005 이름표가 놓이는 쪽', () => {
     expect(markerSide(1, false)).toBe('left')
   })
 
-  it('좁은 화면에서는 반을 넘으면 왼쪽으로 간다', () => {
+  it('그래프가 짧으면 반을 넘을 때 왼쪽으로 간다', () => {
     expect(markerSide(0.4, true)).toBe('right')
     expect(markerSide(0.6, true)).toBe('left')
   })

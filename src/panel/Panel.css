@@ -149,7 +149,8 @@
 
 .panel-select select {
   width: 100%;
-  padding-right: calc(var(--space-gutter) * 2);
+  /* 화살표의 자리(오른쪽 틈 + 화살표) + 글자와의 틈. 조작 줄에서는 칸이 가장 긴 글자만큼이라 이 틈이 그대로 보인다 */
+  padding-right: calc(var(--space-gutter) * 2 + var(--space-stack));
   appearance: none;
   cursor: pointer;
 }
