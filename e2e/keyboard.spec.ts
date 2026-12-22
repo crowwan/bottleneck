@@ -201,13 +201,53 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
   test('AC-31 요소 패널(자동 확장을 켠 컴퓨트)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
     await panelOf(page).getByText('자동 확장').click()
-    await expect(panelOf(page).getByRole('textbox', { name: '뜨는 시간' })).toBeVisible()
+    await expect(panelOf(page).getByRole('textbox', { name: '파드가 뜨는 시간' })).toBeVisible()
 
     await tabTo(page, panelOf(page).getByRole('textbox', { name: '이름' }))
     const visited = await walkWithTab(page, panelOf(page))
 
-    // 이름·제품·개수(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·자동 확장·최소·최대·기준 사용률·확인 주기·뜨는 시간·지우기
-    expect(visited).toBe(13)
+    // 이름·제품·개수(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·자동 확장·파드 최소·파드 최대·기준 사용률·확인 주기·파드가 뜨는 시간·
+    // 노드 묶음 넷(노드당 파드 수·노드 최소·노드 최대·노드가 뜨는 시간, SPEC-006 AC-34)·지우기
+    expect(visited).toBe(17)
+  })
+
+  test('SPEC-006 AC-34 키보드만으로 노드 설정을 바꿀 수 있고(받지 않는 값은 알림 뒤 고쳐 넣기) 네 칸에 포커스 링이 보인다', async ({ page }) => {
+    await tabTo(page, blockNamed(page, 'API 서버'))
+    await page.keyboard.press('Enter')
+    const nodes = panelOf(page).getByRole('group', { name: '노드' })
+    const typeOver = async (text: string) => {
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type(text)
+      await page.keyboard.press('Enter')
+    }
+
+    await tabTo(page, nodes.getByRole('textbox', { name: '노드당 파드 수' }))
+    for (const [name, value] of [
+      ['노드당 파드 수', '8'],
+      ['노드 최소', '2'],
+      ['노드 최대', '20'],
+      ['노드가 뜨는 시간', '20'],
+    ]) {
+      const field = nodes.getByRole('textbox', { name })
+      await expect(field).toBeFocused()
+      await expectVisibleFocus(page)
+      if (name === '노드 최소') {
+        await typeOver('11')
+        await expect(field).toHaveAccessibleDescription('노드 최소는 노드 최대보다 클 수 없습니다')
+        await expect(field).toBeFocused()
+      }
+      await typeOver(value)
+      await expect(field).toHaveValue(value)
+      await expect(field).not.toHaveAttribute('aria-invalid')
+      await page.keyboard.press('Tab')
+    }
+    // 묶음 다음은 "지우기"
+    await expect(panelOf(page).getByRole('button', { name: '지우기' })).toBeFocused()
+
+    // ⌘Z 한 번에 줄 하나씩 돌아온다
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveValue('60')
+    await expect(nodes.getByRole('textbox', { name: '노드 최대' })).toHaveValue('20')
   })
 
   test('AC-31 연결 패널(호출)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {

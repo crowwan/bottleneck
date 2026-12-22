@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { canvasOf, blocksOf, blockNamed, paletteButton, noticeOf, boxOf, elapsedSeconds, opened, type Box } from './docPage'
+import { canvasOf, blocksOf, blockNamed, paletteButton, noticeOf, boxOf, elapsedSeconds, exportFile, importFile, opened, openFromMenu, type Box } from './docPage'
 
 // SPEC-004 저절로 저장과 다시 열기: 실제 localStorage 와 새로 고침으로 본다(AC-1·2·3·4·5·7·38·39).
 // Playwright 는 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다(첫 테스트가 그것을 확인한다).
@@ -25,8 +25,10 @@ function intersects(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
+type SavedElement = { name: string; x: number; y: number; settings: Record<string, unknown> }
+
 // 저장소에 쓰인 지금 문서의 저장 형식(없으면 null)
-async function savedFile(page: Page): Promise<{ name: string; elements: Array<{ name: string; x: number; y: number }> } | null> {
+async function savedFile(page: Page): Promise<{ name: string; elements: SavedElement[] } | null> {
   return page.evaluate((key) => {
     const text = localStorage.getItem(key)
     if (text === null) return null
@@ -264,5 +266,45 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
       await blockNamed(page, 'DB').click({ position: { x: center.x - dbAfter.x, y: center.y - dbAfter.y } })
       await expect(blockNamed(page, 'DB')).toHaveAccessibleName(/, 고름$/)
     })
+  })
+})
+
+test.describe('SPEC-006 노드 설정의 저장', () => {
+  test('AC-35 노드 설정을 바꾸고 새로 고치면 그대로이고, 내보낸 파일은 판 3 에 그 값이며 다시 불러오면 같은 값이다', async ({ page }) => {
+    const changed = { podsPerNode: 8, min: 2, max: 20, startupTime: 15 }
+    const fields: Array<[string, string]> = [
+      ['노드당 파드 수', '8'],
+      ['노드 최소', '2'],
+      ['노드 최대', '20'],
+      ['노드가 뜨는 시간', '15'],
+    ]
+    const expectFields = async () => {
+      await blockNamed(page, 'API 서버').click()
+      for (const [name, value] of fields) await expect(fieldOf(page, name)).toHaveValue(value)
+    }
+    await page.goto('/')
+    await opened(page)
+    await blockNamed(page, 'API 서버').click()
+    for (const [name, value] of fields) {
+      await fieldOf(page, name).fill(value)
+      await fieldOf(page, name).press('Enter')
+    }
+    const savedNodes = async () => (await savedFile(page))?.elements.find((element) => element.name === 'API 서버')?.settings.nodes
+    await expect.poll(savedNodes).toEqual(changed)
+
+    await page.reload()
+    await opened(page)
+    await expectFields()
+
+    const exported = await exportFile(page)
+    const file: { version: number; elements: SavedElement[] } = JSON.parse(exported.text)
+    expect(file.version).toBe(3)
+    expect(file.elements.find((element) => element.name === 'API 서버')?.settings.nodes).toEqual(changed)
+
+    await openFromMenu(page, '빈 캔버스')
+    await expect(blocksOf(page)).toHaveCount(0)
+    await importFile(page, exported)
+    await opened(page)
+    await expectFields()
   })
 })

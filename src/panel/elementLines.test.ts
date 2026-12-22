@@ -12,9 +12,10 @@ function baseline(id: string): SimElement {
   return element
 }
 
-// 줄을 사람이 보는 모양으로: "레이블 값 단위", 켬/끔은 "레이블 켬", 설명은 글자 그대로
+// 줄을 사람이 보는 모양으로: "레이블 값 단위", 켬/끔은 "레이블 켬", 설명은 글자 그대로, 묶음은 "[제목]" 다음에 그 안의 줄
 function shown(lines: readonly PanelLine[]): string[] {
-  return lines.map((line) => {
+  return lines.flatMap((line) => {
+    if (line.type === 'group') return [`[${line.title}]`, ...shown(line.lines)]
     if (line.type === 'note') return line.text
     if (line.type === 'switch') return `${line.label} ${line.checked ? '켬' : '끔'}`
     return [line.label, screenText(line.value, line.unit), line.unit].filter(Boolean).join(' ')
@@ -23,6 +24,7 @@ function shown(lines: readonly PanelLine[]): string[] {
 
 const AUTOSCALE = { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
 const NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+const NODE_LINES = ['[노드]', '노드당 파드 수 4', '노드 최소 1', '노드 최대 10', '노드가 뜨는 시간 60 초']
 const AUTOSCALE_ON = {
   id: 'api',
   product: 'eks',
@@ -35,20 +37,21 @@ const AUTOSCALE_ON = {
 
 describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
   it('AC-15 컴퓨트(EKS)는 개수·하나당 동시 처리 수·자기 일 시간(ms)·자동 확장 켬/끔. 꺼져 있으면 다섯 줄이 없다', () => {
-    expect(shown(linesOf(baseline('api')))).toEqual(['개수 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', '자동 확장 끔'])
+    expect(shown(linesOf(baseline('api')))).toEqual(['개수 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', '자동 확장 끔', ...NODE_LINES])
   })
 
-  it('AC-19 자동 확장을 켜면 최소·최대·기준 사용률(%)·확인 주기(초)·뜨는 시간(초) 다섯 줄이 더 있다', () => {
+  it('AC-19 자동 확장을 켜면 파드 최소·파드 최대·기준 사용률(%)·확인 주기(초)·파드가 뜨는 시간(초) 다섯 줄이 더 있다', () => {
     expect(shown(linesOf(AUTOSCALE_ON))).toEqual([
       '개수 16',
       '하나당 동시 처리 수 8',
       '자기 일 시간 60 ms',
       '자동 확장 켬',
-      '최소 2',
-      '최대 30',
+      '파드 최소 2',
+      '파드 최대 30',
       '기준 사용률 70 %',
       '확인 주기 15 초',
-      '뜨는 시간 30 초',
+      '파드가 뜨는 시간 30 초',
+      ...NODE_LINES,
     ])
   })
 
@@ -91,6 +94,32 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
 
     expect(toggle.change(false)).toEqual({ kind: 'compute', settings: { ...AUTOSCALE_ON.settings, autoscale: { ...AUTOSCALE, enabled: false } } })
     expect(max.change(40)).toEqual({ kind: 'compute', settings: { ...AUTOSCALE_ON.settings, autoscale: { ...AUTOSCALE, max: 40 } } })
+  })
+})
+
+describe('SPEC-006 설정 패널의 노드 묶음 — 줄 목록', () => {
+  const groupsOf = (element: SimElement) => linesOf(element).flatMap((line) => (line.type === 'group' ? [line] : []))
+
+  it('AC-31 EKS 컴퓨트의 줄 목록 끝에 "노드" 묶음 네 줄이 있다(자동 확장을 꺼도 켜도)', () => {
+    for (const element of [baseline('api'), AUTOSCALE_ON]) {
+      expect(linesOf(element).at(-1)).toMatchObject({ type: 'group', title: '노드' })
+      expect(shown(groupsOf(element))).toEqual(NODE_LINES)
+    }
+  })
+
+  it('AC-31 Lambda 와 컴퓨트가 아닌 요소에는 묶음이 없다', () => {
+    for (const id of ['worker', 'user', 'alb', 'queue', 'cache', 'db', 'ai']) expect(groupsOf(baseline(id))).toEqual([])
+  })
+
+  it('AC-31 노드 줄의 값을 바꾸면 nodes 안의 그 값만 바꾼 설정값을 통째로 돌려준다', () => {
+    const changes = groupsOf(AUTOSCALE_ON).flatMap((group) => group.lines.map((line) => (line.type === 'number' ? line.change(7) : null)))
+
+    expect(changes).toEqual(
+      [{ podsPerNode: 7 }, { min: 7 }, { max: 7 }, { startupTime: 7 }].map((change) => ({
+        kind: 'compute',
+        settings: { ...AUTOSCALE_ON.settings, nodes: { ...NODES, ...change } },
+      })),
+    )
   })
 })
 

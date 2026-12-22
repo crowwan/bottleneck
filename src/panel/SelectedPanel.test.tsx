@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useMemo, useSyncExternalStore } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Selection } from '../canvas/selection'
-import { createEditor } from '../edit/editor'
+import { createEditor, undo } from '../edit/editor'
 import { createEditorStore, type EditorStore } from '../edit/editorStore'
 import { createConnection, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
@@ -74,6 +74,14 @@ function numberFields(): Array<[string, string]> {
     .map((field) => (field instanceof HTMLInputElement ? [field.labels?.[0]?.textContent ?? '', field.value] : ['', '']))
 }
 
+// EKS 의 패널 끝에 늘 있는 노드 묶음 네 줄(SPEC-006, 제품 기본값)
+const NODE_FIELDS: Array<[string, string]> = [
+  ['노드당 파드 수', '4'],
+  ['노드 최소', '1'],
+  ['노드 최대', '10'],
+  ['노드가 뜨는 시간', '60'],
+]
+
 const AUTOSCALE_ON: Architecture = {
   ...BASELINE_ARCHITECTURE,
   elements: BASELINE_ARCHITECTURE.elements.map((element) =>
@@ -96,6 +104,7 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
       ['개수', '16'],
       ['하나당 동시 처리 수', '8'],
       ['자기 일 시간', '60'],
+      ...NODE_FIELDS,
     ])
     expect(textbox('자기 일 시간')).toHaveAccessibleDescription('ms')
     expect(within(panel()).getByRole('slider', { name: '개수' })).toHaveAttribute('aria-valuetext', '16개')
@@ -259,21 +268,22 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
       ['개수', '16'],
       ['하나당 동시 처리 수', '8'],
       ['자기 일 시간', '60'],
-      ['최소', '2'],
-      ['최대', '30'],
+      ['파드 최소', '2'],
+      ['파드 최대', '30'],
       ['기준 사용률', '70'],
       ['확인 주기', '15'],
-      ['뜨는 시간', '30'],
+      ['파드가 뜨는 시간', '30'],
+      ...NODE_FIELDS,
     ])
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ enabled: true })
     fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
-    expect(within(panel()).queryByRole('textbox', { name: '최소' })).not.toBeInTheDocument()
+    expect(within(panel()).queryByRole('textbox', { name: '파드 최소' })).not.toBeInTheDocument()
   })
 
   it.each([
-    ['최소', '40'],
-    ['최대', '1'],
-  ])('AC-19 %s 에 %s 를 넣어 최소가 최대보다 커지면 받지 않고 "최소는 최대보다 클 수 없습니다"', (label, text) => {
+    ['파드 최소', '40'],
+    ['파드 최대', '1'],
+  ])('AC-19 %s 에 %s 를 넣어 파드 최소가 파드 최대보다 커지면 받지 않고 "파드 최소는 파드 최대보다 클 수 없습니다"', (label, text) => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
     const before = settingsOf(store, 'api')
 
@@ -281,7 +291,7 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
     enter(label)
 
     expect(settingsOf(store, 'api')).toEqual(before)
-    expect(within(panel()).getByText('최소는 최대보다 클 수 없습니다')).toBeVisible()
+    expect(within(panel()).getByText('파드 최소는 파드 최대보다 클 수 없습니다')).toBeVisible()
   })
 
   it('AC-19 기준 사용률은 % 로 넣는다', () => {
@@ -291,6 +301,114 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
     enter('기준 사용률')
 
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ targetUtilization: 0.5 })
+  })
+})
+
+describe('SPEC-006 설정 패널의 노드 묶음', () => {
+  function nodeGroup(): HTMLElement {
+    return within(panel()).getByRole('group', { name: '노드' })
+  }
+
+  function changeProduct(product: string): void {
+    fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: product } })
+  }
+
+  it('AC-31 자동 확장을 꺼도 켜도 EKS 의 패널에 "노드" 묶음이 있고, 네 줄의 이름·값·단위가 묶음 안에서 읽힌다', () => {
+    renderPanel('api')
+
+    for (const name of ['끔', '켬']) {
+      expect(within(nodeGroup()).getAllByRole('textbox'), name).toHaveLength(4)
+      for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(value)
+      expect(within(nodeGroup()).getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveAccessibleDescription('초')
+      fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
+    }
+  })
+
+  it('AC-31 Lambda 의 패널에는 "노드" 묶음이 없다', () => {
+    renderPanel('worker')
+
+    expect(within(panel()).queryByRole('group', { name: '노드' })).not.toBeInTheDocument()
+  })
+
+  it('AC-31 제품을 EKS 에서 Lambda 로 바꾸면 묶음이 사라지고, Lambda 에서 EKS 로 바꾸면 기본값으로 생긴다', () => {
+    renderPanel('api')
+    type('노드 최대', '20')
+    enter('노드 최대')
+
+    changeProduct('lambda')
+    expect(within(panel()).queryByRole('group', { name: '노드' })).not.toBeInTheDocument()
+
+    changeProduct('eks')
+    for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(value)
+  })
+
+  it.each([
+    ['노드당 파드 수', '0', '1~32 사이의 정수만 받습니다'],
+    ['노드당 파드 수', '33', '1~32 사이의 정수만 받습니다'],
+    ['노드당 파드 수', '2.5', '1~32 사이의 정수만 받습니다'],
+    ['노드 최소', '0', '1~100 사이의 정수만 받습니다'],
+    ['노드 최소', '1.5', '1~100 사이의 정수만 받습니다'],
+    ['노드 최대', '101', '1~100 사이의 정수만 받습니다'],
+    ['노드 최대', '2.5', '1~100 사이의 정수만 받습니다'],
+    ['노드가 뜨는 시간', '-1', '0 이상의 값만 받습니다'],
+    ['노드가 뜨는 시간', 'abc', '0 이상의 값만 받습니다'],
+  ])('AC-32 %s 에 "%s" 를 넣으면 받지 않고 친 글자를 둔 채 "%s" 가 보인다', (label, text, alert) => {
+    const { store } = renderPanel('api')
+    const before = settingsOf(store, 'api')
+
+    type(label, text)
+    enter(label)
+
+    expect(settingsOf(store, 'api')).toEqual(before)
+    expect(steps(store)).toBe(0)
+    expect(textbox(label)).toHaveValue(text)
+    expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
+    expect(within(nodeGroup()).getByText(alert)).toBeVisible()
+  })
+
+  it.each([
+    ['노드 최소', '11', '10'],
+    ['노드 최대', '2', '3'],
+  ])('AC-32 %s 에 %s 를 넣어 노드 최소가 노드 최대보다 커지면 받지 않고 알림이 뜬다. 같아지는 %s 는 받는다', (label, text, equal) => {
+    const { store } = renderPanel('api')
+    type('노드 최소', '3')
+    enter('노드 최소')
+    const before = settingsOf(store, 'api')
+
+    type(label, text)
+    enter(label)
+
+    expect(settingsOf(store, 'api')).toEqual(before)
+    expect(textbox(label)).toHaveValue(text)
+    expect(textbox(label)).toHaveAccessibleDescription('노드 최소는 노드 최대보다 클 수 없습니다')
+
+    type(label, equal)
+    enter(label)
+    expect(within(panel()).queryByText('노드 최소는 노드 최대보다 클 수 없습니다')).not.toBeInTheDocument()
+    expect(steps(store)).toBe(2)
+  })
+
+  it('AC-33 노드 설정 줄 하나를 바꾸는 것이 되돌리기 한 단계이고, 되돌리면 칸의 값이 돌아온다', () => {
+    const { store } = renderPanel('api')
+    const changed: Array<[string, string]> = [
+      ['노드당 파드 수', '8'],
+      ['노드 최소', '2'],
+      ['노드 최대', '20'],
+      ['노드가 뜨는 시간', '15.5'],
+    ]
+    for (const [index, [label, value]] of changed.entries()) {
+      type(label, value)
+      enter(label)
+      expect(steps(store)).toBe(index + 1)
+    }
+    expect(settingsOf(store, 'api').nodes).toEqual({ podsPerNode: 8, min: 2, max: 20, startupTime: 15.5 })
+
+    for (const index of [3, 2, 1, 0]) {
+      act(() => store.update(undo))
+      expect(textbox(changed[index][0])).toHaveValue(NODE_FIELDS[index][1])
+      expect(steps(store)).toBe(index)
+    }
+    expect(settingsOf(store, 'api').nodes).toEqual({ podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
   })
 })
 
