@@ -8,6 +8,10 @@ import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
 
 // Vitest 는 CSS import 를 빈 글자로 바꾸므로 토큰 파일을 그대로 읽는다
 const sheet = parseTokens(readFileSync(new URL('./tokens.css', import.meta.url), 'utf8'))
+// 새로운 기능 창(SPEC-007)의 스타일. 실제로 쓴 색을 읽어 대비를 잰다
+const releaseStyles = withoutComments(
+  ['Release.css', 'TitledDialog.css'].map((name) => readFileSync(new URL(`../release/${name}`, import.meta.url), 'utf8')).join('\n'),
+)
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
@@ -24,6 +28,7 @@ const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
   // 눌린 놓기 줄 칸(SPEC-003): 트랙 면 위 먹 글자
   ['--color-track', ['--color-ink']],
   // 고른 빠르기 칸, 펼친 ＋(SPEC-003): 먹 면 위 흰 글자·그림
+  // 새로운 기능의 "새로" 표시(SPEC-007): 먹 면 위 흰 글자
   ['--color-ink', ['--color-block']],
   // 알림 한 줄(SPEC-004): 먹 바탕 위 흰 글자·닫기(×)
   ['--color-notice', ['--color-on-notice']],
@@ -83,6 +88,18 @@ function pixels(name: string): number {
   return Number(match[1]) * (match[2] === 'rem' ? 16 : 1)
 }
 
+// 주석을 뺀 CSS 의 규칙마다 고르는 것과 선언
+function rules(css: string): Array<{ selector: string; body: Map<string, string> }> {
+  return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({
+    selector: selector.trim(),
+    body: new Map([...body.matchAll(/([\w-]+)\s*:\s*([^;]+);/g)].map(([, property, value]) => [property, value.trim()])),
+  }))
+}
+
+function tokensIn(value = ''): string[] {
+  return [...value.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name)
+}
+
 // src 아래 CSS 파일 중 토큰 파일이 아닌 것
 const styleFiles = readdirSync(new URL('..', import.meta.url), { recursive: true, encoding: 'utf8' })
   .filter((path) => path.endsWith('.css') && !path.endsWith('tokens.css'))
@@ -121,6 +138,34 @@ describe('디자인 토큰', () => {
 
   it('SPEC-004 이름 메뉴 폭은 시안의 296px 이다(좁은 화면에서는 화면 폭에 맞춰 줄인다)', () => {
     expect(pixels('--doc-menu-w')).toBe(296)
+  })
+
+  describe('SPEC-007 새로운 기능 창', () => {
+    it('AC-27 창의 글자색은 모두 창의 면(흰색)과 올린 면(바닥)에서 4.5:1 을 넘는다', () => {
+      const onSurface = rules(releaseStyles).filter(({ body }) => !body.has('background') || body.get('background') === 'none')
+      const colors = [...new Set(onSurface.flatMap(({ body }) => tokensIn(body.get('color'))))]
+
+      // 제목·기능 이름·소개(먹)와 날짜·설명·덧붙이는 말(보조)
+      expect(colors.sort()).toEqual(['--color-ink', '--color-ink-sub'])
+      for (const color of colors) {
+        expect(ratio(color, '--color-block')).toBeGreaterThanOrEqual(4.5)
+        expect(ratio(color, '--color-canvas')).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it('AC-27 "새로" 표시는 먹색 면이고 글자가 4.5:1 을 넘는다(색은 문제에만)', () => {
+      const mark = rules(releaseStyles).find(({ selector }) => selector === '.release-note-fresh')
+      const [text] = tokensIn(mark?.body.get('color'))
+      const [surface] = tokensIn(mark?.body.get('background'))
+
+      expect(surface).toBe('--color-ink')
+      expect(ratio(text, surface)).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it('AC-12 창의 폭은 460px, 화면 끝에서 남기는 거리는 16px 이다', () => {
+      expect(pixels('--dialog-w')).toBe(460)
+      expect(pixels('--dialog-edge')).toBe(16)
+    })
   })
 
   it('SPEC-003 화면 틀: 놓기 줄 폭 64px, 설정 패널 폭 232px', () => {

@@ -1,0 +1,69 @@
+/* 제목 있는 창(SPEC-007): 가운데 뜨는 흰 면. 폭은 --dialog-w, 좁으면 양옆 --dialog-edge 를 남긴다. 높이도 위아래로 같은 만큼 남기고
+ * 넘치면 몸만 세로로 스크롤한다. 백분율은 showModal() 로 열면 화면이, 카탈로그에서는 견본 틀이 기준이다.
+ * 열렸을 때만 배치를 준다(닫힌 dialog 를 숨기는 브라우저 기본값을 덮지 않게) */
+.titled-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.titled-dialog {
+  width: min(var(--dialog-w), calc(100% - var(--dialog-edge) * 2));
+  max-width: none;
+  max-height: calc(100% - var(--dialog-edge) * 2);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+}
+
+.titled-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.titled-dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--dialog-edge);
+  border-bottom: var(--border-w-thin) solid var(--color-line);
+}
+
+.titled-dialog-head h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.titled-dialog-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.titled-dialog-close:hover {
+  background: var(--color-canvas);
+}
+
+.titled-dialog-body {
+  min-height: 0;
+  padding: var(--space-stack-tight) var(--dialog-edge);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 창이 넘치는 것을 자르므로 링을 안쪽에 그린다 */
+.titled-dialog-close:focus-visible,
+.titled-dialog-body:focus-visible {
+  outline-offset: calc(var(--ring-w) * -1);
+}

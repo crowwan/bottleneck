@@ -7,8 +7,8 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
 
     expect(screen.getByRole('heading', { level: 1, name: '디자인 카탈로그' })).toBeInTheDocument()
-    // 묶음 제목만 센다. 설정 패널 견본(aside) 안의 연결 제목은 앱에서처럼 h2 다
-    const titles = screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('aside') === null)
+    // 묶음 제목만 센다. 설정 패널 견본(aside) 안의 연결 제목과 창 견본(dialog)의 제목은 앱에서처럼 h2 다
+    const titles = screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('aside, dialog') === null)
     expect(titles.map((heading) => heading.textContent)).toEqual([
       '색',
       '글자',
@@ -36,6 +36,9 @@ describe('디자인 카탈로그', () => {
       '클러스터 칸',
       '그래프 띠의 클러스터 칸',
       '그래프의 노드가 뜬 시각',
+      '버전 단추',
+      '글 묶음',
+      '제목 있는 창',
     ])
   })
 
@@ -62,15 +65,17 @@ describe('디자인 카탈로그', () => {
     expect(within(failing).queryByRole('button', { name: '방금 것 되살리기' })).not.toBeInTheDocument()
   })
 
-  it('SPEC-004 알림 한 줄을 닫기 없는 것과 있는 것으로 보인다', () => {
+  it('SPEC-004·SPEC-007 알림 한 줄을 닫기 없는 것, 있는 것, 단추와 닫기가 있는 것으로 보인다', () => {
     render(<Catalog />)
     const section = screen.getByRole('region', { name: '알림 한 줄' })
 
     expect(within(section).getAllByRole('status').map((status) => status.textContent)).toEqual([
       'API 서버 + DB 열림 · 방금 것은 메뉴에 남았습니다',
       '파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다',
+      'v0.2 에 새 기능이 있습니다',
     ])
-    expect(within(section).getAllByRole('button', { name: '알림 닫기' })).toHaveLength(1)
+    expect(within(section).getAllByRole('button', { name: '알림 닫기' })).toHaveLength(2)
+    expect(within(section).getByRole('button', { name: '보기' })).toBeInTheDocument()
   })
 
   it('SPEC-005 모양 넷과 시험 길이를 고르는 칸으로 보인다', () => {
@@ -345,5 +350,27 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
 
     expect(within(screen.getByRole('region', { name: '빈 캔버스' })).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
+  })
+
+  it('SPEC-007 버전 단추를 위 줄의 앱 이름 뒤에 보인다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '버전 단추' })
+
+    expect(within(section).getByRole('button', { name: '새로운 기능, v0.2' })).toHaveTextContent(/^v0\.2$/)
+  })
+
+  it('SPEC-007 글 묶음을 "새로"와 덧붙이는 말이 있는 것·없는 것으로 보인다', () => {
+    render(<Catalog />)
+    const notes = within(screen.getByRole('region', { name: '글 묶음' })).getAllByRole('region')
+
+    expect(notes.map((note) => within(note).queryByText('새로') !== null)).toEqual([true, false])
+    expect(notes.map((note) => within(note).queryByText(/^v0\.2 에서 내보낸 파일은/) !== null)).toEqual([true, false])
+  })
+
+  it('SPEC-007 창을 글 묶음 하나·둘·넘침·좁은 폭으로 보인다', () => {
+    render(<Catalog />)
+    const dialogs = within(screen.getByRole('region', { name: '제목 있는 창' })).getAllByRole('dialog', { name: '새로운 기능' })
+
+    expect(dialogs.map((dialog) => within(dialog).getAllByRole('heading', { level: 3 }).length)).toEqual([1, 2, 2, 2])
   })
 })

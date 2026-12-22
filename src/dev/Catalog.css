@@ -239,3 +239,32 @@
   width: var(--cluster-w);
   margin: 0;
 }
+
+/* 새로운 기능(SPEC-007) 견본 */
+.catalog-notes {
+  max-width: var(--dialog-w);
+}
+
+/* 창 견본의 틀: 바닥 위에 뒤 가림을 깐 작은 화면. 창은 이 틀의 가운데에 놓인다 */
+.catalog-dialog {
+  display: grid;
+  align-items: center;
+  padding-block: var(--dialog-edge);
+  border-radius: var(--radius-md);
+  background: linear-gradient(var(--color-scrim), var(--color-scrim)) var(--color-canvas);
+}
+
+.catalog-dialog[data-low='true'] {
+  height: calc(var(--block-h) * 4);
+  padding-block: 0;
+}
+
+.catalog-dialog > .titled-dialog {
+  position: static;
+  margin: auto;
+}
+
+/* 높이가 정해지지 않은 틀은 창의 높이를 따라가므로 높이 상한을 재지 않는다 */
+.catalog-dialog[data-low='false'] > .titled-dialog {
+  max-height: none;
+}
