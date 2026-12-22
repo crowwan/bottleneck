@@ -81,8 +81,9 @@ function sourceBlock(): HTMLElement {
   return screen.getByRole('group', { name: /^사용자,/ })
 }
 
+// 위 줄에서 버전 단추 다음이 이름 단추다
 function openMenu(): HTMLElement {
-  fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[0])
+  fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[1])
   return screen.getByRole('group', { name: '이름 메뉴' })
 }
 

@@ -157,7 +157,8 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
     await page.goto('/')
     await opened(page)
 
-    // 위 줄의 이름 단추가 탭 순서의 처음이다
+    // 위 줄의 버전 단추 다음이 이름 단추다
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await expect(nameButtonOf(page)).toBeFocused()
     await page.keyboard.press('Enter')

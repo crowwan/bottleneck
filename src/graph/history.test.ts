@@ -307,9 +307,9 @@ describe('SPEC-005 그래프의 기록 — 빈틈', () => {
 })
 
 describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬 시각', () => {
-  // 1:00 에 뛰고 노드 2·3·4 가 2:30·3:30·4:30 에 뜬다
+  // 1:00 에 뛰고 노드 2·3 이 2:15·2:30 에 뜬다
   const { architecture } = exampleById('autoscaleApi')
-  const NODE_UPS = [{ at: 150, number: 2 }, { at: 210, number: 3 }, { at: 270, number: 4 }]
+  const NODE_UPS = [{ at: 135, number: 2 }, { at: 150, number: 3 }]
   const EIGHT_X = 8
 
   function apiWith(change: (settings: ComputeSettings & { nodes: NodeSettings }) => ComputeSettings, base = architecture): Architecture {
@@ -326,19 +326,19 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
     const { pass, of } = setup(architecture, EIGHT_X)
     pass(150)
 
-    expect([75, 90, 135, 150].map((at) => of('api')[at - 1].unplaced)).toEqual([0, 1, 4, 1])
+    expect([74, 75, 90, 135, 150].map((at) => of('api')[at - 1].unplaced)).toEqual([0, 3, 5, 1, 0])
     expect(of('db')[149].unplaced).toBeNull()
   })
 
   it('AC-29 노드가 뜬 시각이 번호와 함께 남고, 처음부터 있던 노드와 뜨는 중인 노드는 없다', () => {
     const { history, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
-    pass(149)
+    pass(134)
     expect(nodeUpsOf('api')).toEqual([])
     pass(1)
     expect(nodeUpsOf('api')).toEqual(NODE_UPS.slice(0, 1))
-    pass(140)
+    pass(155)
     expect(nodeUpsOf('api')).toEqual(NODE_UPS)
-    expect(history.readNodeUps('api', 151, 210)).toEqual(NODE_UPS.slice(1, 2))
+    expect(history.readNodeUps('api', 136, 150)).toEqual(NODE_UPS.slice(1))
     expect(nodeUpsOf('db')).toEqual([])
     expect(nodeUpsOf('없는 요소')).toEqual([])
   })
@@ -350,16 +350,16 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
     const { loop, frames, nodeUpsOf } = setup(apiWith((settings) => ({ ...settings, nodes: { ...settings.nodes, startupTime: 12.35 } })), speed)
     while (loop.getResult().time < 110) frames.advance(frame)
 
-    // 1:30 에 띄운다
-    expect(nodeUpsOf('api')).toEqual([{ at: expect.closeTo(102.35), number: 2 }])
+    // 1:15 와 1:30 에 띄운다
+    expect(nodeUpsOf('api')).toEqual([{ at: expect.closeTo(87.35), number: 2 }, { at: expect.closeTo(102.35), number: 3 }])
   })
 
   it('처음부터를 누르거나 시험 길이를 바꾸면 비고, 다시 돌면 다시 쌓인다', () => {
     const { loop, history, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
-    pass(160)
+    pass(140)
     loop.reset()
     expect(nodeUpsOf('api')).toEqual([])
-    pass(160)
+    pass(140)
     expect(nodeUpsOf('api')).toEqual(NODE_UPS.slice(0, 1))
 
     const longer: Architecture = { ...architecture, duration: 600 }
@@ -372,15 +372,15 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
     const { loop, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
     pass(300)
     loop.setRunning(true) // 끝 값으로 이어 간다
-    pass(149)
+    pass(134)
     expect(nodeUpsOf('api')).toEqual(NODE_UPS)
-    pass(1)
+    pass(2)
     expect(nodeUpsOf('api')).toEqual(NODE_UPS.slice(1))
   })
 
   it('AC-29 도는 중에 설정을 바꿔 처음 상태로 다시 맞춰도 지난 것은 남고, 그때 바로 생긴 노드는 없다', () => {
     const { loop, history, pass, nodeUpsOf } = setup(architecture, EIGHT_X)
-    pass(160)
+    pass(140)
     const doubled = apiWith((settings) => ({ ...settings, count: 12 }))
     loop.setArchitecture(doubled)
     history.setArchitecture(doubled)

@@ -95,7 +95,7 @@ describe('SPEC-008 확장 방식 — 앱', () => {
     expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
-    fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[0])
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: /자동 확장하는 API/ }))
     fireEvent.click(within(screen.getByRole('group', { name: '이름 메뉴' })).getByRole('button', { name: 'API 서버 + DB' }))
     pick('API 서버')
     expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'true')

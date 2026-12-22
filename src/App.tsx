@@ -40,6 +40,10 @@ import { BROWSER_TIMER, type Timer } from './timer'
 import { isOpenUntouched, type WorkDocument } from './workspace/document'
 import type { KeyValueStorage } from './workspace/storage'
 import type { WorkspaceStore } from './workspace/workspaceStore'
+import { RELEASE_NOTES, WHATS_NEW } from './release/notes'
+import { APP_VERSION, versionLabel } from './release/version'
+import { VersionButton } from './release/VersionButton'
+import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
@@ -132,8 +136,22 @@ export function App({
   // 방금 것 되살리기(되살린 문서는 고친 것, 지금 문서가 고친 것이면 둘이 자리를 바꾼다)
   const restoreKept = useCallback(() => openWith(workspace.restore), [openWith, workspace])
 
-  const menu = (
+  // 지금 떠 있는 창(없으면 null). 닫으면 포커스는 버전 단추로(누른 단추에 포커스를 주지 않는 브라우저에서도)
+  const [dialog, setDialog] = useState<'whatsNew' | null>(null)
+  const versionButton = useRef<HTMLButtonElement>(null)
+  const closeWhatsNew = useCallback(() => {
+    setDialog(null)
+    versionButton.current?.focus()
+  }, [])
+
+  const topStart = (
     <>
+      <VersionButton
+        ref={versionButton}
+        text={versionLabel(APP_VERSION)}
+        name={`${WHATS_NEW}, ${versionLabel(APP_VERSION)}`}
+        onOpen={() => setDialog('whatsNew')}
+      />
       <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
         <KeptRows workspace={workspace} onRestore={restoreKept} />
         <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
@@ -144,45 +162,55 @@ export function App({
   )
   const problems = validateArchitecture(opened.document.architecture)
 
+  // 본 버전을 읽고 쓰는 것은 #167. 그때까지는 없는 것(null)이라 "새로"가 붙지 않는다
+  const whatsNew = dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={null} onClose={closeWhatsNew} />
+
   if (problems.length > 0) {
     return (
-      <div className="app">
-        <AppTop wide={wide} menu={menu} />
-        <ProblemList problems={problems} />
-      </div>
+      <>
+        <div className="app">
+          <AppTop wide={wide} start={topStart} />
+          <ProblemList problems={problems} />
+        </div>
+        {whatsNew}
+      </>
     )
   }
   return (
-    <LiveView
-      key={opened.count}
-      loopRef={loop}
-      initial={opened.document.architecture}
-      menu={menu}
-      workspace={workspace}
-      frames={frames}
-      visibility={visibility}
-      wide={wide}
-      roomy={roomy}
-      notices={notices}
-      onNoticeClosed={focusNameButton}
-      running={running}
-      onRunningChange={setRunning}
-      speed={speed}
-      onSpeedChange={setSpeed}
-      graphOpen={graphOpen}
-      onGraphToggle={() => setGraphOpen((open) => !open)}
-      folds={folds}
-    />
+    <>
+      <LiveView
+        key={opened.count}
+        loopRef={loop}
+        initial={opened.document.architecture}
+        topStart={topStart}
+        workspace={workspace}
+        frames={frames}
+        visibility={visibility}
+        wide={wide}
+        roomy={roomy}
+        notices={notices}
+        onNoticeClosed={focusNameButton}
+        running={running}
+        onRunningChange={setRunning}
+        speed={speed}
+        onSpeedChange={setSpeed}
+        graphOpen={graphOpen}
+        onGraphToggle={() => setGraphOpen((open) => !open)}
+        folds={folds}
+        dialogOpen={dialog !== null}
+      />
+      {whatsNew}
+    </>
   )
 }
 
-// 위 줄: 왼쪽에 앱 이름과 이름 단추(이름 메뉴), 오른쪽에 요약(children).
+// 위 줄: 왼쪽에 앱 이름과 버전 단추·이름 단추(start), 오른쪽에 요약(children).
 // 넓은 화면은 한 줄로 두고 모자라면 이름 단추가 먼저 줄어든다(요약을 밀어내지 않는다, AC-15). 좁으면 요약이 아래로 감긴다
-function AppTop({ wide, menu, children }: { wide: boolean; menu: ReactNode; children?: ReactNode }) {
+function AppTop({ wide, start, children }: { wide: boolean; start: ReactNode; children?: ReactNode }) {
   return (
     <header className="app-top" data-wide={wide}>
       <h1>bottleneck</h1>
-      {menu}
+      {start}
       {children}
     </header>
   )
@@ -192,8 +220,8 @@ type LiveViewProps = {
   // 이 화면의 계산 고리를 App 에 내준다
   loopRef: Ref<SimLoop>
   initial: Architecture
-  // 위 줄의 이름 단추와 이름 메뉴(App 이 만든다)
-  menu: ReactNode
+  // 위 줄의 버전 단추와 이름 단추·이름 메뉴(App 이 만든다)
+  topStart: ReactNode
   // 고친 아키텍처를 받는 작업 공간(저절로 저장)
   workspace: WorkspaceStore
   frames?: FrameSource
@@ -214,13 +242,15 @@ type LiveViewProps = {
   onGraphToggle(): void
   // 설정 패널에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
   folds: GroupFolds
+  // 창이 떠 있는가. 떠 있는 동안 앱의 단축키를 받지 않는다(계산은 그대로 돈다)
+  dialogOpen: boolean
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds }: LiveViewProps) {
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, dialogOpen }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -290,9 +320,10 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
   // Esc 로 고른 것을 푼다(넓은 화면에서만 고른다). 패널 칸의 Esc 는 칸에서 끝나 여기까지 오지 않는다(친 글자만 버린다).
   // Delete·Backspace 는 고른 것을 지운다. 글자 칸·숫자 칸·고르는 칸에 포커스가 있으면 키는 그 칸의 것이다.
   // ⌘Z·⇧⌘Z(Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y)는 되돌리기·다시 하기. 글자 칸·숫자 칸에서는 칸의 것(브라우저의 글자 되돌리기),
-  // 포인터를 누른 손동작 중에는 받지 않는다. 되돌릴 것이 있을 때만 브라우저 기본 동작을 막는다
+  // 포인터를 누른 손동작 중에는 받지 않는다. 되돌릴 것이 있을 때만 브라우저 기본 동작을 막는다.
+  // 창이 떠 있는 동안에는 하나도 받지 않는다(SPEC-007): 키는 창의 것이고 Esc 는 창만 닫는다
   useEffect(() => {
-    if (!wide) return
+    if (!wide || dialogOpen) return
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') setSelection(null)
       if ((event.key === 'Delete' || event.key === 'Backspace') && !isTypingTarget(event.target)) deleteSelected()
@@ -305,11 +336,11 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [wide, deleteSelected, editorStore, travel])
+  }, [wide, dialogOpen, deleteSelected, editorStore, travel])
 
   return (
     <div className="app">
-      <AppTop wide={wide} menu={menu}>
+      <AppTop wide={wide} start={topStart}>
         <Summary loop={loop} />
       </AppTop>
       <div className="app-body">

@@ -5,7 +5,8 @@ import { PRODUCTS } from './products'
 import { createState, readResult, step, type SimState } from './step'
 import { compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source } from './testing'
 
-// 확인 주기 1초(20걸음), 뜨는 시간 2초(40걸음)
+// 확인 주기 1초(20걸음), 뜨는 시간 2초(40걸음). 앞 스펙의 테스트는 늘어나는 차례를 하나씩 보려고
+// 하나씩 늘리고 줄이기 전 기다림이 없는 것으로 둔다. 새 기본값(두 배까지·300초)은 아래 SPEC-008 묶음이 본다
 const AUTOSCALE: AutoscaleSettings = {
   ...PRODUCTS.eks.settings.autoscale,
   enabled: true,
@@ -13,6 +14,8 @@ const AUTOSCALE: AutoscaleSettings = {
   max: 5,
   targetUtilization: 0.7,
   interval: 1,
+  step: 'one',
+  scaleDownWait: 0,
   startupTime: 2,
 }
 
@@ -68,7 +71,7 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
     expect(ready.capacity).toBeCloseTo(200, 10)
   })
 
-  it('AC-24 뜨는 중인 것이 있어도 사용률이 기준을 넘으면 확인 주기마다 하나씩 더 늘린다', () => {
+  it('AC-24 뜨는 중인 것이 있어도 원하는 수에 닿지 않았으면 확인 주기마다 하나씩 더 늘린다', () => {
     // 1초·2초째 확인에서 하나씩 늘려 3초·4초째에 들어간다
     const architecture = scaled(150)
     expect(countAt(run(architecture, ONE_SECOND * 4 - 1))).toBe(2)
@@ -89,21 +92,20 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
     expect(counts.every((count) => count !== null && count <= 2)).toBe(true)
   })
 
-  it('AC-25 사용률이 기준의 절반 아래면 확인 주기마다 하나 줄고(바로 반영), 최소 아래로 내려가지 않는다', () => {
-    // 초당 10 ÷ 한도 400 = 사용률 0.025 < 0.35
+  it('AC-25 사용률이 기준보다 낮으면 확인에서 원하는 수까지 줄고(바로 반영), 최소 아래로 내려가지 않는다', () => {
+    // 초당 10 ÷ 한도 400 = 사용률 0.025. 원하는 수는 1 이지만 최소가 2 다
     const architecture = scaled(10, { count: 4 }, { min: 2 })
     expect(countAt(run(architecture, ONE_SECOND - 1))).toBe(4)
     const reduced = elementOf(readResult(run(architecture, ONE_SECOND)), 'c')
-    expect(reduced.count).toBe(3)
-    expect(reduced.capacity).toBeCloseTo(300, 10)
-    expect(countAt(run(architecture, ONE_SECOND * 2))).toBe(2)
+    expect(reduced.count).toBe(2)
+    expect(reduced.capacity).toBeCloseTo(200, 10)
     const counts = countsOver(architecture, ONE_SECOND * 10)
     expect(Math.min(...counts.map((count) => count ?? 0))).toBe(2)
     expect(counts.at(-1)).toBe(2)
   })
 
-  it('AC-25 사용률이 기준의 절반과 기준 사이면 개수가 그대로다', () => {
-    // 초당 120 ÷ 한도 200 = 사용률 0.6 (0.35 ~ 0.7)
+  it('AC-25 사용률이 기준보다 낮아도 원하는 수가 지금 수와 같으면 개수가 그대로다', () => {
+    // 초당 120 ÷ 한도 200 = 사용률 0.6. 올림(2 × 0.6 ÷ 0.7) = 2
     const counts = countsOver(scaled(120, { count: 2 }), ONE_SECOND * 10)
     expect(counts.every((count) => count === 2)).toBe(true)
   })
@@ -251,17 +253,18 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
   })
 
   it('AC-8 줄일 때 자리 없는 파드가 도는 중인 파드보다 먼저 없어지고, 기다리던 파드가 없어져도 노드는 끝까지 뜬다', () => {
-    const quiet = clustered(1, { count: 4 }, {}, { startupTime: 60 })
+    // 넷이면 되는 트래픽(초당 240, 사용률 0.6)
+    const quiet = clustered(240, { count: 4 }, {}, { startupTime: 60 })
     const waiting = at(clustered(BUSY, { count: 4 }), 15)
     expect(view(waiting)).toEqual([4, 0, 1, '1:4 2~:0'])
     // 대기열이 비어야 사용률이 내려간다. 밀린 것이 없는 상태에서 이어 가도록 타임아웃을 0.1초로 둔다
     const drained: Architecture = { ...quiet, connections: [connect('s', 'c', { timeout: 0.1 })] }
     const reduced = at(drained, 15, waiting)
     expect(view(reduced)).toEqual([4, 0, 0, '1:4 2~:0'])
-    // 75초에 뜨고, 그 사이 파드는 하나로 준다. 비어 있는 채 30초(105초)면 사라진다
-    expect(view(at(drained, 45, reduced))).toEqual([1, 0, 0, '1:1 2:0'])
-    expect(view(run(drained, seconds(75) - 1, reduced))).toEqual([1, 0, 0, '1:1 2:0'])
-    expect(view(at(drained, 75, reduced))).toEqual([1, 0, 0, '1:1'])
+    // 75초에 뜨고, 비어 있는 채 30초(105초)면 사라진다
+    expect(view(at(drained, 45, reduced))).toEqual([4, 0, 0, '1:4 2:0'])
+    expect(view(run(drained, seconds(75) - 1, reduced))).toEqual([4, 0, 0, '1:4 2:0'])
+    expect(view(at(drained, 75, reduced))).toEqual([4, 0, 0, '1:4'])
   })
 
   it('AC-9 노드 최소가 필요한 수보다 많으면 빈 노드가 남아 있고, 30초가 지나도 노드 최소 아래로 줄지 않는다', () => {
@@ -291,7 +294,9 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
       elements: [...base.elements, compute('w', { count: 1, concurrency: 1000, workTime: 0.01 }, 'lambda'), queue('q')],
       connections: [connect('s', 'w'), connect('w', 'q'), connect('q', 'c')],
     }
-    expect(view(at(architecture, 75))).toEqual([4, 4, 1, '1:4 2:4 3~:0'])
+    // 꺼낸 양 ÷ 처리 한도는 100% 에서 멈추므로 원하는 수가 올림(4 ÷ 0.7) = 6 이다. 둘을 만들어 노드 2 를 기다린다
+    expect(view(at(architecture, 74))).toEqual([4, 0, 2, '1:4 2~:0'])
+    expect(view(at(architecture, 75))).toEqual([4, 2, 0, '1:4 2:2'])
   })
 
   it('AC-12 EKS 가 아닌 요소(Lambda 포함)는 클러스터가 없다', () => {
@@ -317,5 +322,228 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
     // 15초 만듦(빈자리) · 30초 자리 없음 · 45초 넷째가 도는 중. 파드 최대라 그 뒤는 90초에 노드, 120초에 다섯째
     expect(changesOver(clustered(BUSY, { count: 3 }, { max: 5 }), 130)).toEqual([15, 30, 45, 90, 120])
     expect(changesOver(clustered(BUSY, { count: 3 }, { enabled: false }), 60)).toEqual([])
+  })
+})
+
+describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
+  // 확인 1초마다, 파드가 바로 뜨고 자리는 넉넉하다(노드당 32, 노드 최대 100): 파드 수의 규칙만 본다
+  const ROOMY: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 32, min: 1, max: 100, startupTime: 0 }
+  const POD_RULES: Partial<AutoscaleSettings> = { max: 100, step: 'double', scaleDownWait: 0, startupTime: 0 }
+
+  // 파드 하나가 초당 100. count 개로 시작한다
+  function pods(requestsPerSecond: number, count: number, autoscale: Partial<AutoscaleSettings> = {}, nodes: Partial<NodeSettings> = {}): Architecture {
+    return scaled(requestsPerSecond, { count, nodes: { ...ROOMY, ...nodes } }, { ...POD_RULES, ...autoscale })
+  }
+
+  // 만들어 둔 파드 수(도는 중 + 뜨는 중 + 자리 없음)
+  function totalOf(state: SimState, id = 'c'): number {
+    const { count, starting, cluster } = elementOf(readResult(state), id)
+    return (count ?? 0) + (starting ?? 0) + (cluster?.unplaced ?? 0)
+  }
+
+  const after = (architecture: Architecture, checks: number, from?: SimState) => run(architecture, checks * ONE_SECOND, from)
+
+  // 확인(1초)마다의 파드 수
+  function totalsAt(architecture: Architecture, checks: number, from: SimState = createState(architecture)): number[] {
+    let state = from
+    return Array.from({ length: checks }, () => {
+      state = after(architecture, 1, state)
+      return totalOf(state)
+    })
+  }
+
+  describe('사용률 기준', () => {
+    it.each([
+      // [초당, 처음 파드 수, 원하는 수]
+      [1000, 8, 15], // 1.25 → 올림(8 × 1.25 ÷ 0.7) = 올림(14.3)
+      [900, 10, 13], // 0.9 → 올림(12.86)
+      [500, 10, 8], // 0.5 → 올림(7.14)
+      [210, 1, 3], // 2.1 → 꼭 3. 나누기 오차(3.0000000000000004)로 4 가 되지 않는다
+      [100, 10, 2], // 0.1 → 올림(1.43)
+    ])('AC-1 원하는 수가 올림(도는 중 × 사용률 ÷ 기준 사용률)이다: 초당 %i, 파드 %i → %i', (requests, count, desired) => {
+      expect(totalOf(run(pods(requests, count), ONE_SECOND - 1))).toBe(count)
+      expect(totalOf(after(pods(requests, count), 1))).toBe(desired)
+    })
+
+    it('AC-1 사용률이 기준의 ±10% 안이면(63%~77%, 경계 포함) 파드 수가 바뀌지 않고, 밖이면 바뀐다', () => {
+      for (const requests of [630, 650, 700, 750, 770]) expect(totalsAt(pods(requests, 10), 3), `${requests}`).toEqual([10, 10, 10])
+      expect(totalOf(after(pods(775, 10), 1))).toBe(12)
+      expect(totalOf(after(pods(625, 10), 1))).toBe(9)
+    })
+
+    it('도는 중인 파드가 없으면 사용률을 잴 곳이 없어 지금 수 그대로다', () => {
+      // 큐 기준으로 0개이던 것을 사용률 기준·파드 최소 3 으로 바꿔 셋을 만들고(60초 동안 뜨는 중), 최소를 1 로 내린다
+      const slow = { startupTime: 60 }
+      const resting = createState(pods(0, 0, { method: 'queue', min: 0, ...slow }))
+      const starting = after(pods(1000, 0, { min: 3, ...slow }), 1, resting)
+      expect([totalOf(resting), totalOf(starting)]).toEqual([0, 3])
+      expect(totalsAt(pods(1000, 0, { min: 1, ...slow }), 3, starting)).toEqual([3, 3, 3])
+    })
+  })
+
+  describe('한 번에 늘리기', () => {
+    it('AC-2 "두 배까지"는 확인 한 번에 지금 있는 수 또는 4 가운데 큰 쪽까지만 늘린다', () => {
+      // 원하는 수는 파드 최대(100)에 닿는다
+      expect(totalsAt(pods(100_000, 3, { startupTime: 60 }), 4)).toEqual([7, 14, 28, 56])
+      expect(totalOf(after(pods(100_000, 10), 1))).toBe(20)
+      expect(totalOf(after(pods(100_000, 1), 1))).toBe(5)
+    })
+
+    it('AC-2 "하나씩"은 확인 한 번에 하나만 늘린다', () => {
+      expect(totalsAt(pods(100_000, 10, { step: 'one' }), 3)).toEqual([11, 12, 13])
+    })
+
+    it('AC-2 어느 쪽이든 파드 최대를 넘지 않는다', () => {
+      expect(totalsAt(pods(100_000, 10, { max: 15 }), 3)).toEqual([15, 15, 15])
+      expect(totalsAt(pods(100_000, 10, { max: 11, step: 'one' }), 3)).toEqual([11, 11, 11])
+    })
+
+    it('AC-3 뜨는 중·자리 없는 파드를 이미 만든 것으로 세어, 원하는 수만큼 만들었으면 더 만들지 않는다', () => {
+      // 초당 600 ÷ 300 = 2 → 올림(3 × 2 ÷ 0.7) = 9. 3 → 7 → 9
+      const starting = pods(600, 3, { startupTime: 60 })
+      expect(totalsAt(starting, 5)).toEqual([7, 9, 9, 9, 9])
+      expect(elementOf(readResult(after(starting, 5)), 'c')).toMatchObject({ count: 3, starting: 6 })
+      // 노드가 하나뿐이라 나머지는 자리 없음
+      const unplaced = pods(600, 3, { startupTime: 60 }, { podsPerNode: 4, max: 1 })
+      expect(totalsAt(unplaced, 5)).toEqual([7, 9, 9, 9, 9])
+      expect(elementOf(readResult(after(unplaced, 5)), 'c')).toMatchObject({ count: 3, starting: 1, cluster: { unplaced: 5 } })
+    })
+  })
+
+  describe('줄이기 전 기다림', () => {
+    it('AC-4 줄이기 전 기다림이 지나기 전에는 줄지 않고, 지나면 원하는 수까지 한 번에 준다', () => {
+      // 초당 700 이면 10 그대로, 100 으로 내리면 원하는 수 2. 내리기 전 마지막 확인이 3초라 13초에 준다
+      const settings = { scaleDownWait: 10 }
+      const busy = after(pods(700, 10, settings), 3)
+      expect(totalsAt(pods(100, 10, settings), 11, busy)).toEqual([10, 10, 10, 10, 10, 10, 10, 10, 10, 2, 2])
+    })
+
+    it('AC-4 그동안의 원하는 수 가운데 가장 큰 값까지만 준다', () => {
+      // 3초까지 10, 4~5초에 원하는 수 6(초당 400), 그 뒤 2(초당 100)
+      const settings = { scaleDownWait: 10 }
+      const middle = after(pods(400, 10, settings), 2, after(pods(700, 10, settings), 3))
+      // 13초에 10 이 창 밖으로 나가 6 까지, 15초에 6 도 나가 2 까지
+      expect(totalsAt(pods(100, 10, settings), 11, middle)).toEqual([10, 10, 10, 10, 10, 10, 10, 6, 6, 2, 2])
+    })
+
+    it('AC-4 처음부터 트래픽이 적어도 시작하고 줄이기 전 기다림이 지나야 준다', () => {
+      expect(totalsAt(pods(100, 10, { scaleDownWait: 5 }), 6)).toEqual([10, 10, 10, 10, 2, 2])
+    })
+
+    it('AC-4 0 이면 다음 확인에 바로 주고, 파드 최소 아래로는 줄지 않는다', () => {
+      const busy = after(pods(700, 10), 3)
+      expect(totalOf(after(pods(100, 10), 1, busy))).toBe(2)
+      expect(totalsAt(pods(100, 10, { min: 6 }), 3, busy)).toEqual([6, 6, 6])
+    })
+
+    it('늘리는 것은 기다리지 않는다', () => {
+      expect(totalOf(after(pods(900, 10, { scaleDownWait: 300 }), 1))).toBe(13)
+    })
+  })
+
+  describe('큐에 쌓인 것 기준', () => {
+    const KEDA: Partial<AutoscaleSettings> = { method: 'queue', min: 0, perPod: 5, wakeInterval: 3 }
+
+    // 사용자 → 받는 곳(Lambda) → 큐 → 워커(EKS). 워커의 파드 하나가 초당 10
+    function worker(requestsPerSecond: number, count: number, autoscale: Partial<AutoscaleSettings> = {}): Architecture {
+      const settings = { concurrency: 1, workTime: 0.1, count, nodes: ROOMY, autoscale: { ...AUTOSCALE, ...POD_RULES, ...KEDA, ...autoscale } }
+      return {
+        duration: 300,
+        elements: [source('s', requestsPerSecond), compute('in', { count: 1000, concurrency: 1, workTime: 0.01 }, 'lambda'), queue('q'), compute('c', settings)],
+        connections: [connect('s', 'in'), connect('in', 'q'), connect('q', 'c')],
+      }
+    }
+
+    const storedIn = (state: SimState, id = 'q') => readResult(state).queues.get(id)?.stored ?? 0
+
+    it('AC-5 원하는 수가 올림(쌓인 건수 ÷ 파드 하나가 맡을 건수)이다', () => {
+      // 초당 40 이 들어오고 둘이 20 을 꺼내 1초 앞 걸음에 19건쯤 쌓인다
+      const architecture = worker(40, 2, { max: 100 })
+      const before = run(architecture, ONE_SECOND - 1)
+      expect(storedIn(before)).toBeCloseTo(19, 5)
+      expect(totalOf(step(architecture, before))).toBe(Math.ceil(19 / 5))
+      expect(totalOf(after(worker(40, 2, { perPod: 7 }), 1))).toBe(Math.ceil(19 / 7))
+      // 사용률(100%)은 보지 않는다: 맡을 건수가 넉넉하면 하나로 준다
+      expect(totalOf(after(worker(40, 2, { perPod: 100 }), 1))).toBe(1)
+    })
+
+    it('AC-5 큐 여럿에서 꺼내면 쌓인 것을 더한다', () => {
+      const one = worker(40, 2, { perPod: 20 })
+      const both: Architecture = {
+        ...one,
+        elements: [...one.elements, queue('q2')],
+        connections: [...one.connections, connect('in', 'q2'), connect('q2', 'c')],
+      }
+      // 큐마다 38 씩 넣었고, 먼저 이은 q 에서만 19 를 꺼냈다: 19 + 38 = 57
+      const before = run(both, ONE_SECOND - 1)
+      expect([storedIn(before), storedIn(before, 'q2')]).toEqual([expect.closeTo(19, 5), expect.closeTo(38, 5)])
+      expect(totalOf(step(both, before))).toBe(3)
+    })
+
+    it('AC-5 꺼내 오는 큐가 없으면 이 컴퓨트의 대기열만 보고, 둘 다 있으면 더한다', () => {
+      // 초당 150 을 하나가 100 씩: 19걸음에 대기열 47.5
+      const direct = pods(150, 1, { ...KEDA, perPod: 20 })
+      expect(elementOf(readResult(run(direct, ONE_SECOND - 1)), 'c').queue).toBeCloseTo(47.5, 5)
+      expect(totalOf(after(direct, 1))).toBe(3)
+
+      const queued = worker(40, 2, { perPod: 20 })
+      const mixed: Architecture = {
+        ...queued,
+        elements: [...queued.elements, source('s2', 40)],
+        connections: [...queued.connections, connect('s2', 'c', { timeout: 60 })],
+      }
+      const before = run(mixed, ONE_SECOND - 1)
+      // 호출을 먼저 처리해 큐에서는 꺼내지 못한다: 큐 38 + 대기열 19
+      expect([storedIn(before), elementOf(readResult(before), 'c').queue]).toEqual([expect.closeTo(38, 5), expect.closeTo(19, 5)])
+      expect(totalOf(step(mixed, before))).toBe(3)
+    })
+
+    it('AC-6 파드 최소 0 에서 쌓인 것이 0 인 채로 줄이기 전 기다림이 지나면 0개가 되고, 값이 깨지지 않는다', () => {
+      const quiet = worker(0, 4, { scaleDownWait: 5 })
+      expect(totalsAt(quiet, 7)).toEqual([4, 4, 4, 4, 0, 0, 0])
+      const result = readResult(after(quiet, 7))
+      expect(elementOf(result, 'c')).toMatchObject({
+        count: 0,
+        starting: 0,
+        capacity: 0,
+        utilization: 0,
+        queue: 0,
+        failureRate: 0,
+        status: 'ok',
+        cluster: { unplaced: 0, nodes: [{ number: 1, up: true, pods: [] }] },
+      })
+      expect(elementOf(result, 'c').responseTime).toBeCloseTo(0.1, 10)
+      // 파드 최소가 1 이면 하나가 남는다
+      expect(totalsAt(worker(0, 4, { min: 1, scaleDownWait: 5 }), 6)).toEqual([4, 4, 4, 4, 1, 1])
+    })
+
+    it('AC-7 0개일 때 쌓이면 확인 주기가 아니라 깨우는 주기에 하나를 만들고, 뜨는 시간 뒤부터 처리하며, 그 뒤로는 확인 주기마다 늘린다', () => {
+      // 확인 1초, 깨우기 3초, 파드가 뜨는 시간 2초. 초당 40 이 들어온다
+      const architecture = worker(40, 0, { startupTime: 2 })
+      expect(totalOf(createState(architecture))).toBe(0)
+      const totals = totalsAt(architecture, 6)
+      expect(totals.slice(0, 3)).toEqual([0, 0, 1])
+      // 4초: 쌓인 것 160 → 두 배까지(1 → 5), 5초: 10, 6초: 20
+      expect(totals.slice(3)).toEqual([5, 10, 20])
+
+      const waiting = elementOf(readResult(run(architecture, ONE_SECOND * 5 - 1)), 'c')
+      expect(waiting).toMatchObject({ count: 0, outgoing: 0 })
+      const awake = elementOf(readResult(run(architecture, ONE_SECOND * 5)), 'c')
+      expect(awake.count).toBe(1)
+      expect(awake.outgoing).toBeCloseTo(10, 5)
+    })
+
+    it('AC-7 "두 배까지"라도 0개에서 깨울 때는 하나이고, 쌓인 것이 없으면 깨우지 않는다', () => {
+      expect(totalOf(after(worker(4000, 0), 3))).toBe(1)
+      expect(totalsAt(worker(0, 0), 10)).toEqual(Array.from({ length: 10 }, () => 0))
+    })
+
+    it('AC-7 호출을 받는 컴퓨트가 0개이면 대기열에 서지 못하고 버려지는 것이 있을 때 깨어나고, 뜨는 동안 다시 0개가 되지 않는다', () => {
+      const direct = pods(50, 0, { ...KEDA, startupTime: 5 })
+      const resting = elementOf(readResult(after(direct, 1)), 'c')
+      expect(resting).toMatchObject({ capacity: 0, utilization: 1, queue: 0, failureRate: 1, status: 'down' })
+      expect(totalsAt(direct, 7)).toEqual([0, 0, 1, 1, 1, 1, 1])
+      expect(elementOf(readResult(after(direct, 8)), 'c')).toMatchObject({ count: 1, failureRate: 0 })
+    })
   })
 })

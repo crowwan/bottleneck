@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { PRODUCTS } from './products'
-import { readResult, step, STEP_SECONDS, type SimState } from './step'
+import { createState, readResult, step, STEP_SECONDS, type SimState } from './step'
 import { compute, connect, db, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, queue, run, source } from './testing'
 
 // 아키텍처에서 요소 하나의 설정값을 바꾼 새 아키텍처
@@ -174,7 +174,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸기', () => {
   const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
-  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, step: 'one', scaleDownWait: 0, startupTime: 30 }
 
   type Change = {
     readonly settings?: Partial<ComputeSettings>
@@ -277,5 +277,60 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
     const changed = step(lambda, middle)
     expect(elementOf(readResult(changed), 'c')).toMatchObject({ count: 1000, starting: 0, cluster: null })
     expect(view(step(clustered(), changed))).toEqual([4, 0, 0, '1:4'])
+  })
+})
+
+describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () => {
+  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 15, scaleDownWait: 0, startupTime: 30 }
+
+  // 넷이 초당 600 을 받는다: 사용률 기준이면 원하는 수 9, 대기열 기준이면 쌓인 것 ÷ 맡을 건수
+  function api(autoscale: Partial<AutoscaleSettings> = {}): Architecture {
+    return {
+      duration: 300,
+      elements: [source('s', 600), compute('c', { ...HUNDRED, count: 4, autoscale: { ...AUTOSCALE, ...autoscale }, nodes: NODES })],
+      connections: [connect('s', 'c', { timeout: 60 })],
+    }
+  }
+
+  function podsOf(state: SimState) {
+    const { count, starting, cluster } = elementOf(readResult(state), 'c')
+    return [count, starting, cluster?.unplaced, cluster?.nodes.length]
+  }
+
+  it('AC-22 방식을 바꾸면 파드·노드·시각이 그대로 이어지고, 다음 확인부터 새 방식으로 늘린다', () => {
+    const before = run(api(), ONE_SECOND * 20)
+    expect(podsOf(before)).toEqual([4, 0, 4, 2])
+    // 30초의 쌓인 것은 6,000 가까이라 큐 기준의 원하는 수는 6
+    const queueBased = api({ method: 'queue', min: 0, perPod: 1000 })
+    const switched = step(queueBased, before)
+    expect(podsOf(switched)).toEqual([4, 0, 4, 2])
+    expect(readResult(switched).time).toBeCloseTo(20 + STEP_SECONDS, 10)
+
+    expect(podsOf(run(queueBased, ONE_SECOND * 10 - 1, before))).toEqual([4, 0, 4, 2])
+    expect(podsOf(run(queueBased, ONE_SECOND * 10, before))).toEqual([4, 0, 2, 2])
+    // 바꾸지 않았으면 9 까지 는다
+    expect(podsOf(run(api(), ONE_SECOND * 10, before))).toEqual([4, 0, 5, 3])
+  })
+
+  it('AC-22 새 방식의 파드 최소보다 적으면 바로 만든다', () => {
+    const empty = (autoscale: Partial<AutoscaleSettings>): Architecture => {
+      const base = api(autoscale)
+      return { ...base, elements: base.elements.map((element) => (element.kind === 'compute' ? { ...element, settings: { ...element.settings, count: 0 } } : element)) }
+    }
+    const resting = createState(empty({ method: 'queue', min: 0 }))
+    expect(podsOf(resting)).toEqual([0, 0, 0, 1])
+    expect(podsOf(step(empty({ min: 2 }), resting))).toEqual([0, 2, 0, 1])
+  })
+
+  it('줄이기 전 기다림을 줄이면 다음 확인부터 짧은 창으로 본다', () => {
+    const quiet = (scaleDownWait: number): Architecture => {
+      const base = api({ scaleDownWait })
+      return { ...base, elements: [source('s', 10), ...base.elements.slice(1)] }
+    }
+    const before = run(quiet(300), ONE_SECOND * 100)
+    expect(podsOf(before)).toEqual([4, 0, 0, 1])
+    expect(podsOf(run(quiet(300), ONE_SECOND * 5, before))).toEqual([4, 0, 0, 1])
+    expect(podsOf(run(quiet(30), ONE_SECOND * 5, before))).toEqual([1, 0, 0, 1])
   })
 })

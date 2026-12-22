@@ -133,7 +133,7 @@ const TIP_ROWS: ReadonlyArray<readonly [string, Tip[]]> = [
 
 // 1초마다 파드를 하나씩 만드는 EKS. 12초 뒤에는 빈자리 둘을 채운 파드가 뜨는 중이고 나머지는 노드를 기다린다
 function growingApi(): Architecture {
-  const autoscale = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 1, startupTime: 30 }
+  const autoscale = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 1, step: 'one' as const, startupTime: 30 }
   return {
     duration: 300,
     elements: [source('사용자', 5000), compute('API 서버', { count: 14, autoscale })],
