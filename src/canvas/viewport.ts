@@ -1,4 +1,4 @@
-// 캔버스의 보이는 자리: 확대의 끝, 전체 보기, 처음 보이는 자리 (SPEC-002 "캔버스", AC-3·AC-26), 복제한 것 따라가기(SPEC-009)
+// 캔버스의 보이는 자리: 확대의 끝, 전체 보기, 처음 보이는 자리 (SPEC-002 "캔버스", AC-3·AC-26), 새 요소 따라가기(SPEC-009)
 import { getViewportForBounds, type FitViewOptions, type Rect, type Viewport } from '@xyflow/react'
 import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
 import type { Size, Spot } from './placement'
