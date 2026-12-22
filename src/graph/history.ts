@@ -4,7 +4,7 @@
 // 값은 계산의 단위 그대로다(초당 양, 건, 초, 0~1). 그릴 값(GraphData)으로 바꾸는 것은 읽는 쪽이 한다
 import type { SimLoop } from '../loop/simLoop'
 import type { Architecture } from '../sim/architecture'
-import type { SimResult } from '../sim/step'
+import type { ElementResult, SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
 
 // 전체의 점. 응답 시간과 오류율은 위 줄 요약의 값이고, 보내는 요청이 없으면 null 이다(요약은 "—")
@@ -21,9 +21,16 @@ export type ElementPoint = {
   readonly at: number
   readonly incoming: number // 들어오는 양(초당)
   readonly capacity: number | null // 처리 한도(초당). 한도가 없으면 null
-  readonly count: number | null // 컴퓨트의 지금 개수. 다른 종류는 null
+  readonly count: number | null // 컴퓨트의 지금 개수(EKS 는 도는 중인 파드). 다른 종류는 null
   readonly starting: number | null // 컴퓨트의 뜨는 중인 개수. 다른 종류는 null
+  readonly unplaced: number | null // EKS 컴퓨트의 자리 없는 파드 수. 노드가 없으면(Lambda, 다른 종류) null
   readonly queue: number // 쌓인 것(건)
+}
+
+// 노드가 뜬 시각(SPEC-006). 처음 상태에 있던 노드는 없다. 번호는 처음 상태로 다시 맞추면 1 부터라 겹칠 수 있다
+export type NodeUp = {
+  readonly at: number // 뜬 것이 된 걸음의 시각(초). 정수가 아닐 수 있다
+  readonly number: number
 }
 
 export type GraphHistory = {
@@ -35,16 +42,27 @@ export type GraphHistory = {
   readPoints(from: number, to: number): readonly HistoryPoint[]
   // 요소 하나의 점. 점이 없는 요소는 빈 목록
   readElement(elementId: string, from: number, to: number): readonly ElementPoint[]
+  // 요소 하나의 노드가 뜬 시각, 시각 순서(같으면 번호 순서). 없으면 빈 목록
+  readNodeUps(elementId: string, from: number, to: number): readonly NodeUp[]
   // 고친 아키텍처를 바로 알린다. 고리는 걸음이 있어야 알리므로, 멈춘 동안(또는 프레임 사이에) 지웠다 되돌린 것은 이 길로만 안다
   setArchitecture(architecture: Architecture): void
 }
+
+// 요소의 결과에서 기록하는 값. 지금 값의 이름표도 이것으로 만든다(기록과 지금이 같은 모양)
+export function elementValuesOf({ incoming, capacity, count, starting, cluster, queue }: ElementResult): Omit<ElementPoint, 'at'> {
+  return { incoming, capacity, count, starting, unplaced: cluster?.unplaced ?? null, queue }
+}
+
+// 요소 하나의 기록. 버릴 때 함께 버린다
+type ElementRecord = { readonly points: readonly ElementPoint[]; readonly nodeUps: readonly NodeUp[] }
+const NO_RECORD: ElementRecord = { points: [], nodeUps: [] }
 
 // 고리와 함께 만들고 함께 버린다(구독을 풀지 않는다). 화면보다 먼저 구독하면 화면이 고리의 알림을 받을 때 점이 이미 들어 있다
 export function createGraphHistory(loop: SimLoop): GraphHistory {
   let architecture = loop.getArchitecture()
   let last = loop.getResult().time // 앞 알림의 시각
   let points: HistoryPoint[] = []
-  const elements = new Map<string, ElementPoint[]>()
+  const elements = new Map<string, ElementRecord>()
   let revision = 0
   const listeners = new Set<() => void>()
 
@@ -74,12 +92,16 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
   // 점 하나를 넣고 시험 길이보다 오래된 점을 버린다. 정수 초를 여럿 넘었어도 마지막 초 하나다
   function record(at: number, result: SimResult): void {
     const oldest = at - architecture.duration
-    points = appended(points, { at, ...connectedLoadOf(architecture, result), down: result.firstDown !== null }, oldest)
+    const before = points.at(-1)?.at ?? 0
+    points = appended(points, [{ at, ...connectedLoadOf(architecture, result), down: result.firstDown !== null }], oldest)
     for (const { id } of architecture.elements) {
       const element = result.elements.get(id)
       if (element === undefined) continue
-      const { incoming, capacity, count, starting, queue } = element
-      elements.set(id, appended(elements.get(id) ?? [], { at, incoming, capacity, count, starting, queue }, oldest))
+      const past = elements.get(id) ?? NO_RECORD
+      elements.set(id, {
+        points: appended(past.points, [{ at, ...elementValuesOf(element) }], oldest),
+        nodeUps: appended(past.nodeUps, nodeUpsIn(element, before, at), oldest),
+      })
     }
   }
 
@@ -104,15 +126,26 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     },
     getRevision: () => revision,
     readPoints: (from, to) => between(points, from, to),
-    readElement: (elementId, from, to) => between(elements.get(elementId) ?? [], from, to),
+    readElement: (elementId, from, to) => between((elements.get(elementId) ?? NO_RECORD).points, from, to),
+    readNodeUps: (elementId, from, to) => between((elements.get(elementId) ?? NO_RECORD).nodeUps, from, to),
     setArchitecture(next) {
       if (adopt(next)) publish()
     },
   }
 }
 
-function appended<T extends { readonly at: number }>(list: readonly T[], point: T, oldest: number): T[] {
-  return [...list.filter(({ at }) => at > oldest), point]
+// 앞 점의 시각(before) 뒤부터 이번 점의 시각까지 뜬 노드. 뜬 시각은 계산이 준 것이라 한 프레임에 여러 걸음을 걸어도 어긋나지 않는다.
+// 처음 상태의 노드는 시각이 0 이라 걸리지 않는다
+function nodeUpsIn({ cluster }: ElementResult, before: number, at: number): NodeUp[] {
+  if (cluster === null) return []
+  return cluster.nodes
+    .filter(({ upAt }) => upAt > before && upAt <= at)
+    .map(({ number, upAt }) => ({ at: upAt, number }))
+    .sort((a, b) => a.at - b.at)
+}
+
+function appended<T extends { readonly at: number }>(list: readonly T[], added: readonly T[], oldest: number): T[] {
+  return [...list.filter(({ at }) => at > oldest), ...added]
 }
 
 function between<T extends { readonly at: number }>(list: readonly T[], from: number, to: number): T[] {

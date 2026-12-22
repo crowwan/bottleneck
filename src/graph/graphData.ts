@@ -8,8 +8,9 @@ export type GraphPoint = readonly [at: number, value: number]
 // 시각의 구간(못 따라간 동안, 먼저 무너진 곳이 있는 동안). to 는 그친 시각, 아직 그치지 않았으면 마지막 점의 시각
 export type GraphSpan = { readonly from: number; readonly to: number }
 
-// 노드가 뜬 시각의 표시(SPEC-006). 글자("노드 2")가 앞의 것과 겹치면 받는 쪽이 null 로 주고, 선만 긋는다
-export type GraphNodeUp = { readonly at: number; readonly label: string | null }
+// 노드가 뜬 시각의 표시(SPEC-006). 글자("노드 2")가 앞의 것과 겹치면 받는 쪽이 null 로 주고, 선만 긋는다.
+// side 는 글자가 놓이는 쪽(선만 그을 때는 쓰지 않는다)
+export type GraphNodeUp = { readonly at: number; readonly label: string | null; readonly side: 'left' | 'right' }
 
 // 시간 축: 왼쪽 끝과 오른쪽 끝의 시각, 눈금의 시각. 시험 길이를 넘어 도는 동안은 받는 쪽이 셋을 함께 민다
 export type GraphAxis = { readonly start: number; readonly end: number; readonly ticks: readonly number[] }
@@ -47,7 +48,7 @@ export type LegendItem = { readonly line: 'traffic' | 'upcoming' | 'incoming' | 
 // 세로 선 하나와 그 옆 이름표. 지금 선과 포인터 선이 같은 모양을 쓴다
 export type GraphMarkerData = {
   readonly at: number
-  readonly rate: readonly string[] // 위 칸의 글자, 한 줄에 하나. 첫 줄이 굵다("초당 1,200", "처리 한도 1,000 · 개수 10+2")
+  readonly rate: readonly string[] // 위 칸의 글자, 한 줄에 하나. 첫 줄이 굵다("초당 1,200", "처리 한도 1,000 · 파드 10+2", "자리 없음 2")
   readonly response: string | null // 아래 칸의 글자("응답 3.0초 · 오류 20%"). 지나지 않은 시각이면 null
   readonly down: boolean // 먼저 무너진 곳이 있는 때인가(아래 칸 글자가 빨강)
 }

@@ -254,7 +254,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
         // 두 이름표가 겹치지 않게 지금 값 이름표는 숨는다
         await expect(labelsOf(page).first()).toBeHidden()
       }
-      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText(/^초당 150처리 한도 [\d,]+ · 개수 \d+$/)
+      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText(/^초당 150처리 한도 [\d,]+ · 파드 \d+$/)
 
       await toggleOf(page).hover()
       await expect(labelsOf(page, 'pointer')).toHaveCount(0)
@@ -283,4 +283,72 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
       await expect(labelsOf(page, 'pointer')).toHaveCount(0)
     })
   })
+})
+
+// 노드가 뜬 시각의 표시. 그림 안이라 역할이 없어 클래스로 찾는다
+function nodeUpsOf(page: Page): Locator {
+  return graphOf(page).locator('.graph-node-up')
+}
+
+test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
+  // 1024 는 그래프가 가장 짧은 폭이다(412px, 옆에 클러스터 칸)
+  for (const width of [1280, 1024]) {
+    test(`AC-29 AC-30 폭 ${width} 에서 노드가 뜬 시각의 글자가 서로도 지금 이름표와도 겹치지 않고, 포인터의 자리 없음이 위 칸 안에 들며 클러스터 칸은 그대로다`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 768 })
+      await page.goto('/')
+      await opened(page)
+      await runToEnd(page)
+      await blockNamed(page, 'API 서버').click()
+
+      const graph = await boxOf(graphOf(page))
+      await expect(nodeUpsOf(page)).toHaveText(['노드 2', '노드 3', '노드 4'])
+      // 2:30·3:30·4:30 에 뜬다. 앞의 것의 선(상자의 오른쪽 끝)을 넘지 않는다
+      let before = graph.x
+      for (const [index, ratio] of [0.5, 0.7, 0.9].entries()) {
+        const box = await boxOf(nodeUpsOf(page).nth(index))
+        expect((box.x + box.width - graph.x) / graph.width).toBeCloseTo(ratio, 2)
+        expect(box.x).toBeGreaterThanOrEqual(before)
+        before = box.x + box.width
+      }
+      expect((await boxOf(labelsOf(page).first())).x).toBeGreaterThanOrEqual(before - 0.5)
+
+      const cluster = stripOf(page).getByRole('img', { name: / 클러스터\. / })
+      const clusterName = (await cluster.getAttribute('aria-label')) ?? ''
+      await pointAt(page, 0.45) // 2:15
+      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4자리 없음 4')
+      await expectLabelsInside(page, 'pointer')
+      const lane = await boxOf(graphOf(page).locator('[data-lane="rate"]'))
+      const label = await boxOf(labelsOf(page, 'pointer').nth(1))
+      expect(label.y).toBeGreaterThanOrEqual(lane.y - 0.5)
+      expect(label.y + label.height).toBeLessThanOrEqual(lane.y + lane.height)
+      await expect(cluster).toHaveAccessibleName(clusterName)
+    })
+
+    test(`AC-28 폭 ${width} 에서 가장 긴 이름표도 선이 어디에 있든 그래프 안에 든다`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 768 })
+      await page.goto('/')
+      await opened(page)
+      await runToEnd(page)
+      await blockNamed(page, 'API 서버').click()
+      for (const ratio of [0.002, 0.45, 0.497, 0.503, 0.6, 0.998]) {
+        await pointAt(page, ratio)
+        await expect.poll(() => markerRatio(page, 'pointer')).toBeCloseTo(ratio, 2)
+        // 이만큼 큰 구성은 5분 안에 만들기 어려워 글자만 바꿔 폭을 본다
+        const box = await labelsOf(page, 'pointer').nth(1).evaluate((label) => {
+          const longest = label.cloneNode()
+          if (!(longest instanceof HTMLElement)) throw new Error('이름표가 아니다')
+          for (const text of ['초당 20,000', '처리 한도 20,000 · 파드 100+12', '자리 없음 999,760']) longest.append(Object.assign(document.createElement('span'), { textContent: text }))
+          label.replaceWith(longest)
+          const { left, right } = longest.getBoundingClientRect()
+          longest.replaceWith(label)
+          return { left, right }
+        })
+        const graph = await boxOf(graphOf(page))
+        expect(box.left).toBeGreaterThanOrEqual(graph.x - 0.5)
+        expect(box.right).toBeLessThanOrEqual(graph.x + graph.width + 0.5)
+      }
+    })
+  }
 })

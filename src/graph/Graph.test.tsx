@@ -158,13 +158,13 @@ describe('SPEC-006 그래프의 노드가 뜬 시각', () => {
   // 글자가 없는 선도 있어 선은 클래스로 찾는다
   const lines = () => [...graph().querySelectorAll<HTMLElement>('.graph-node-up')]
 
-  it('AC-29 노드가 뜬 시각마다 그 자리에 선과 글자가 있고, 글자가 null 이면 선만 있다. 축의 끝에 가까우면 글자가 왼쪽이다', () => {
-    const nodeUps = [{ at: 75, label: '노드 2' }, { at: 78, label: null }, { at: 285, label: '노드 4' }]
+  it('AC-29 노드가 뜬 시각마다 그 자리에 선과 글자가 있고, 글자가 null 이면 선만 있다. 글자는 받은 쪽에 놓인다', () => {
+    const nodeUps = [{ at: 15, label: '노드 2', side: 'right' }, { at: 18, label: null, side: 'right' }, { at: 285, label: '노드 4', side: 'left' }] as const
     render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, nodeUps }} now={NOW} />)
 
     expect(lines().map((line) => [line.style.left, line.textContent, line.dataset.side])).toEqual([
-      ['25%', '노드 2', 'right'],
-      ['26%', '', 'right'],
+      ['5%', '노드 2', 'right'],
+      ['6%', '', 'right'],
       ['95%', '노드 4', 'left'],
     ])
   })
@@ -176,7 +176,7 @@ describe('SPEC-006 그래프의 노드가 뜬 시각', () => {
   })
 
   it('지금 이름표가 노드 글자보다 뒤에 그려져, 겹치면 지금 이름표가 위다', () => {
-    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, nodeUps: [{ at: 150, label: '노드 2' }] }} now={NOW} />)
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, nodeUps: [{ at: 150, label: '노드 2', side: 'left' }] }} now={NOW} />)
 
     expect(lines()[0].compareDocumentPosition(within(graph()).getByText('2:30'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })

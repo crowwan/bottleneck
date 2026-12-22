@@ -4,7 +4,7 @@ import { formatWhole } from '../display/tipFormat'
 import type { Architecture, ComputeSettings, SimElement } from '../sim/architecture'
 import { initialAutoscale } from '../sim/autoscale'
 import type { ClusterResult, PodPhase } from '../sim/cluster'
-import type { ElementResult, SimResult } from '../sim/step'
+import { STEP_SECONDS, type ElementResult, type SimResult } from '../sim/step'
 import { topologyOf } from '../sim/topology'
 import { CAP_LABELS, type ClusterData, type PodSlot } from './clusterData'
 
@@ -33,7 +33,7 @@ export function createClusterReader(): (element: ClusterElement, stepped: Archit
     if (last !== null && last.element === element && last.result === result) return last.data
 
     // 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것) 다음 걸음이 시작할 처음 상태
-    const cluster = result?.cluster ?? initialAutoscale(element, 0)?.reading.cluster
+    const cluster = result?.cluster ?? initialAutoscale(element, { steps: 0, stepSeconds: STEP_SECONDS })?.reading.cluster
     if (cluster === undefined) return null
     const before = result?.cluster ? stepped.elements.find(({ id }) => id === element.id) : undefined
     const settings = before?.kind === 'compute' ? before.settings : element.settings

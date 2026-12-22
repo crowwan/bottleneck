@@ -99,7 +99,7 @@ export function createState(architecture: Architecture): SimState {
     // 뒤 요소는 이미 구했다(끝에서부터 오므로). 응답 시간은 한 건에 걸리는 시간, 실패는 0 이다
     const calls = callsOf(element, topology, (id) => elements.get(id))
     const serviceTime = serviceTimeOf(element, calls)
-    const scaling = initialAutoscale(element, 0)
+    const scaling = initialAutoscale(element, { steps: 0, stepSeconds: STEP_SECONDS })
     if (scaling) autoscale.set(element.id, scaling)
     const reading = readingOf(element, scaling)
     const capacity = capacityOf(element, serviceTime, reading.count ?? 0)

@@ -60,26 +60,26 @@ function enabledAutoscaleOf({ autoscale }: ComputeSettings): AutoscaleSettings |
 }
 
 // 처음 상태. 노드가 없는 요소는 undefined
-export function initialAutoscale(element: SimElement, steps: number): AutoscaleState | undefined {
+export function initialAutoscale(element: SimElement, clock: Clock): AutoscaleState | undefined {
   const settings = clusterSettingsOf(element)
-  return settings ? initialStateOf(settings, steps, undefined) : undefined
+  return settings ? initialStateOf(settings, clock, undefined) : undefined
 }
 
-function initialStateOf(settings: ClusterSettings, steps: number, previous: AutoscaleState | undefined): AutoscaleState {
+function initialStateOf(settings: ClusterSettings, clock: Clock, previous: AutoscaleState | undefined): AutoscaleState {
   const autoscale = enabledAutoscaleOf(settings)
   const podCount = autoscale ? clamp(settings.count, autoscale.min, autoscale.max) : settings.count
-  return stateOf(settings, initialCluster(podCount, settings.nodes, steps), steps, steps, previous)
+  return stateOf(settings, initialCluster(podCount, settings.nodes, clock.steps), clock.steps, clock, previous)
 }
 
 function stateOf(
   settings: ClusterSettings,
   cluster: ClusterState,
   lastCheck: number,
-  steps: number,
+  clock: Clock,
   previous: AutoscaleState | undefined,
 ): AutoscaleState {
   const podMax = enabledAutoscaleOf(settings)?.max ?? null
-  const reading = readCluster(cluster, settings.nodes, podMax, steps, previous?.reading.cluster ?? null)
+  const reading = readCluster(cluster, settings.nodes, podMax, clock, previous?.reading.cluster ?? null)
   return { settings, cluster, lastCheck, reading }
 }
 
@@ -94,7 +94,7 @@ export function nextAutoscale(
   const { steps, stepSeconds, utilization } = clock
   const autoscale = enabledAutoscaleOf(settings)
   if (!autoscale && previous?.settings === settings) return previous
-  if (!autoscale || !previous || needsReset(previous.settings, settings)) return initialStateOf(settings, steps, previous)
+  if (!autoscale || !previous || needsReset(previous.settings, settings)) return initialStateOf(settings, clock, previous)
 
   const { nodes } = settings
   const place = (cluster: ClusterState) => placePods(cluster, nodes.podsPerNode, autoscale.startupTime, clock)
@@ -104,7 +104,7 @@ export function nextAutoscale(
   const checked = due ? checkPods(fitted, autoscale, utilization) : fitted
   const grown = growNodes(place(checked), nodes, clock)
   const shrunk = shrinkNodes(place(grown), nodes.min, clock)
-  return stateOf(settings, shrunk, due ? steps : previous.lastCheck, steps, previous)
+  return stateOf(settings, shrunk, due ? steps : previous.lastCheck, clock, previous)
 }
 
 function needsReset(before: ClusterSettings, after: ClusterSettings): boolean {

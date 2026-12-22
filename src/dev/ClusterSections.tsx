@@ -1,7 +1,7 @@
 import { Cluster } from '../cluster/Cluster'
 import type { ClusterData, ClusterNode, PodSlot } from '../cluster/clusterData'
 import { Graph } from '../graph/Graph'
-import type { GraphNodeUp } from '../graph/graphData'
+import type { GraphMarkerData, GraphNodeUp } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
 import { GRAPH_LABEL, PICKED, PICKED_LEGEND, PICKED_NOW } from './graphSamples'
 import { Section } from './Section'
@@ -54,13 +54,16 @@ const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '노드당 파드 32: 한 줄에 여덟', data: clusterOf([up(1, { running: 32, perNode: 32 }), up(2, { running: 9, starting: 5, perNode: 32 })]) },
 ]
 
+// EKS 를 골랐을 때의 이름표: 파드의 수, 자리 없는 파드가 있으면 셋째 줄
+const PODS_NOW: GraphMarkerData = { ...PICKED_NOW, rate: ['초당 1,200', '처리 한도 1,000 · 파드 10+2', '자리 없음 3'] }
+
 const NODE_UPS: ReadonlyArray<{ caption: string; nodeUps: readonly GraphNodeUp[] }> = [
-  { caption: '하나', nodeUps: [{ at: 90, label: '노드 2' }] },
+  { caption: '하나', nodeUps: [{ at: 90, label: '노드 2', side: 'left' }] },
   {
-    caption: '글자가 겹쳐 선만 남은 것(1:32), 지금 이름표 뒤에 놓인 글자(2:12): 지금 이름표가 위',
-    nodeUps: [{ at: 90, label: '노드 2' }, { at: 92, label: null }, { at: 110, label: '노드 4' }, { at: 132, label: '노드 5' }],
+    caption: '글자가 겹쳐 선만 남은 것(1:32)',
+    nodeUps: [{ at: 90, label: '노드 2', side: 'left' }, { at: 92, label: null, side: 'left' }, { at: 128, label: '노드 4', side: 'left' }],
   },
-  { caption: '축의 끝에 가까우면 글자가 선의 왼쪽', nodeUps: [{ at: 280, label: '노드 100' }] },
+  { caption: '축의 왼쪽 끝이면 글자가 선의 오른쪽', nodeUps: [{ at: 12, label: '노드 100', side: 'right' }] },
 ]
 
 export function ClusterSections() {
@@ -94,7 +97,7 @@ export function ClusterSections() {
           <div key={caption}>
             <p className="catalog-caption">{caption}</p>
             <GraphStrip open onToggle={() => undefined} legend={PICKED_LEGEND}>
-              <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps }} now={PICKED_NOW} />
+              <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps }} now={PODS_NOW} />
             </GraphStrip>
           </div>
         ))}
@@ -107,7 +110,7 @@ export function ClusterSections() {
 function StripSample({ data, stacked }: { data: ClusterData; stacked?: boolean }) {
   return (
     <GraphStrip open onToggle={() => undefined} legend={PICKED_LEGEND} stacked={stacked}>
-      <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps: [{ at: 90, label: '노드 2' }] }} now={PICKED_NOW} narrow />
+      <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps: [{ at: 90, label: '노드 2', side: 'left' }] }} now={PODS_NOW} narrow />
       <Cluster data={data} />
     </GraphStrip>
   )

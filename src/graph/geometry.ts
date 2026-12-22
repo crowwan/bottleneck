@@ -7,14 +7,15 @@ export const LANE_VIEW = { width: 1000, height: 100 } as const
 // 0 과 최댓값의 선이 칸 끝에서 반쯤 잘리지 않게 위아래로 비우는 틈
 const LANE_INSET = 3
 // 이름표를 왼쪽으로 넘기는 자리(축의 비율). 오른쪽에 남는 폭이 가장 긴 이름표보다 좁아지는 때다.
-// "처리 한도 20,000 · 개수 100+12" 가 선까지 198px 이라 그래프가 660px 넘게 길어야 0.7 에 든다(화면 폭 1024 에서 704px).
+// "처리 한도 20,000 · 파드 100+12" 가 선까지 198px 이라 그래프가 660px 넘게 길어야 0.7 에 든다(화면 폭 1024 에서 704px).
 // 그보다 짧으면 반에서 넘긴다: 폭 760 의 그래프(440px)에 이 이름표가, 폭 390 에 "응답 3.0초 · 오류 20%" 가 든다
 const FLIP_AT = 0.7
 const FLIP_AT_NARROW = 0.5
 // 눈금 글자를 선 가운데에 두면 띠 밖으로 잘리는 양 끝(축의 비율)
 const TICK_EDGE = 0.02
-// 노드가 뜬 시각의 글자를 왼쪽으로 넘기는 자리(축의 비율). "노드 100" 이 선까지 60px 이라 폭 440 의 그래프(화면 폭 760)에도 든다
-const NODE_UP_FLIP_AT = 0.86
+// 노드가 뜬 시각의 글자("노드 2")가 선에서 글자 끝까지 차지하는 폭: 잰 값 41·49·58px(숫자 한·두·세 자리).
+// 폭을 재지 않으니 가장 짧은 그래프(412px. 화면 폭 1024, 옆에 클러스터 칸)에서의 비율로 본다. 더 긴 그래프에서는 넉넉하다
+const NODE_UP_TEXT_W = { base: 32.5, digit: 8.5, graph: 412 } as const
 
 // 축에서 시각이 놓이는 자리(0 왼쪽 끝, 1 오른쪽 끝)
 export function axisRatio({ start, end }: GraphAxis, at: number): number {
@@ -25,9 +26,11 @@ export function markerSide(ratio: number, narrow: boolean): 'left' | 'right' {
   return ratio > (narrow ? FLIP_AT_NARROW : FLIP_AT) ? 'left' : 'right'
 }
 
-// 노드가 뜬 시각의 글자가 선의 어느 쪽에 놓이는가: 오른쪽, 축의 끝에 가까우면 왼쪽(그래프 밖으로 나가지 않게)
-export function nodeUpSide(ratio: number): 'left' | 'right' {
-  return ratio > NODE_UP_FLIP_AT ? 'left' : 'right'
+// 노드가 뜬 시각의 글자가 놓이는 쪽과 차지하는 자리(축의 비율): 선의 왼쪽, 축의 왼쪽 끝이라 모자라면 오른쪽.
+// 오른쪽에 두면 시험이 끝나 멈춘 지금 이름표("5:00", 축의 끝)에 마지막 노드의 글자가 가린다
+export function nodeUpPlace(ratio: number, number: number): { readonly side: 'left' | 'right'; readonly from: number; readonly to: number } {
+  const width = (NODE_UP_TEXT_W.base + NODE_UP_TEXT_W.digit * String(number).length) / NODE_UP_TEXT_W.graph
+  return ratio < width ? { side: 'right', from: ratio, to: ratio + width } : { side: 'left', from: ratio - width, to: ratio }
 }
 
 // 눈금 글자의 자리: 가운데, 축의 양 끝에서는 안쪽으로

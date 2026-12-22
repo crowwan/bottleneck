@@ -7,8 +7,9 @@ import { connectedSourcesOf, type Architecture, type SimElement, type SourceSett
 import { SHAPE_CORNERS, sourceRateAt } from '../sim/shape'
 import type { SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
-import type { GraphAxis, GraphData, GraphMarkerData, GraphPoint, GraphSpan, LegendItem, PickedLines } from './graphData'
-import type { ElementPoint, GraphHistory, HistoryPoint } from './history'
+import { axisRatio, nodeUpPlace } from './geometry'
+import type { GraphAxis, GraphData, GraphMarkerData, GraphNodeUp, GraphPoint, GraphSpan, LegendItem, PickedLines } from './graphData'
+import { elementValuesOf, type ElementPoint, type GraphHistory, type HistoryPoint, type NodeUp } from './history'
 
 const TICK_CELLS = 5
 // 가장 큰 값 위에 두는 여유
@@ -39,12 +40,13 @@ export function legendOf(picked: SimElement | null, hasLimit: boolean): readonly
   return [...TRAFFIC_LEGEND, incoming, { line: 'limit', label: '처리 한도' }, { line: 'behind', label: '못 따라간 동안' }]
 }
 
-// points 와 pickedPoints 는 기록이 가진 점 모두(시험 길이만큼). pickedPoints 는 고른 요소(picked)의 점이다
+// points·pickedPoints·pickedNodeUps 는 기록이 가진 것 모두(시험 길이만큼). 뒤의 둘은 고른 요소(picked)의 것이다
 export function graphDataOf(
   architecture: Architecture,
   points: readonly HistoryPoint[],
   picked: SimElement | null = null,
   pickedPoints: readonly ElementPoint[] = [],
+  pickedNodeUps: readonly NodeUp[] = [],
 ): GraphData {
   const { duration } = architecture
   const now = points.at(-1)?.at ?? 0
@@ -60,7 +62,7 @@ export function graphDataOf(
     upcoming,
     picked: lines,
     response: { lines: response, max: scaleOf(...response), down: spansOf(points, ({ down }) => down) },
-    nodeUps: [], // 기록에서 채우는 것은 #142
+    nodeUps: labeledNodeUps(pickedNodeUps, axis),
   }
 }
 
@@ -69,9 +71,10 @@ export function graphDataOf(
 export function nowMarkerOf(architecture: Architecture, result: SimResult, axis: GraphAxis, picked: SimElement | null = null): GraphMarkerData | null {
   if (result.time === 0) return null
   const { traffic, responseTime, errorRate } = connectedLoadOf(architecture, result)
+  const element = picked ? result.elements.get(picked.id) : undefined
   return {
     at: Math.min(result.time, axis.end),
-    rate: picked ? pickedText(picked, result.elements.get(picked.id)) : [trafficText(traffic)],
+    rate: picked ? pickedText(picked, element && elementValuesOf(element)) : [trafficText(traffic)],
     response: responseText(responseTime, errorRate),
     down: result.firstDown !== null,
   }
@@ -106,7 +109,9 @@ export function createGraphReader(history: GraphHistory): (architecture: Archite
     const pickedId = picked?.id ?? null
     if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && sameItems(last.sources, sources)) return last.data
     const pickedPoints = pickedId === null ? [] : history.readElement(pickedId, 0, Infinity)
-    last = { revision, duration, sources, pickedId, data: graphDataOf(architecture, history.readPoints(0, Infinity), picked, pickedPoints) }
+    const pickedNodeUps = pickedId === null ? [] : history.readNodeUps(pickedId, 0, Infinity)
+    const data = graphDataOf(architecture, history.readPoints(0, Infinity), picked, pickedPoints, pickedNodeUps)
+    last = { revision, duration, sources, pickedId, data }
     return last.data
   }
 }
@@ -141,6 +146,17 @@ function pickedLinesOf({ kind }: SimElement, points: readonly ElementPoint[]): P
     limit: points.flatMap(({ at, capacity }): GraphPoint[] => (capacity === null ? [] : [[at, capacity]])),
     behind: spansOf(points, ({ incoming, capacity }) => capacity !== null && isOver(incoming, capacity)),
   }
+}
+
+// 노드가 뜬 시각의 표시. 글자를 놓을 자리가 앞에 적은 글자와 겹치면 글자 없이 선만
+function labeledNodeUps(nodeUps: readonly NodeUp[], axis: GraphAxis): GraphNodeUp[] {
+  let filled = -Infinity // 앞에 적은 글자의 오른쪽 끝(축의 비율)
+  return nodeUps.map(({ at, number }) => {
+    const { side, from, to } = nodeUpPlace(axisRatio(axis, at), number)
+    if (from < filled) return { at, label: null, side }
+    filled = to
+    return { at, label: `노드 ${number}`, side }
+  })
 }
 
 // 응답 시간의 선. 보내는 요청이 없어 값이 없는 때에서 끊는다(이으면 없던 응답 시간이 있었던 것처럼 보인다)
@@ -214,16 +230,18 @@ function trafficText(rate: number): string {
   return `초당 ${formatAmount(rate)}`
 }
 
-// 고른 요소의 이름표: 큐는 쌓인 것, 나머지는 들어오는 양과 (있으면) 처리 한도, 컴퓨트면 개수와 뜨는 중인 개수.
+// 고른 요소의 이름표: 큐는 쌓인 것, 나머지는 들어오는 양과 (있으면) 처리 한도, 컴퓨트면 개수(EKS 는 파드)와 뜨는 중인 개수.
+// 자리 없는 파드가 있으면 셋째 줄이다. 둘째 줄에 이으면 짧은 그래프의 반을 넘고, 이 수에는 위 끝이 없다(100만도 된다).
 // 그때의 값이 없으면(놓기 전의 시각, 놓고 아직 돌지 않음) "—"
 function pickedText({ kind }: SimElement, values: PickedValues | undefined): string[] {
   if (kind === 'queue') return [`쌓임 ${values ? formatWhole(values.queue) : NO_VALUE}`]
   if (values === undefined) return [`초당 ${NO_VALUE}`]
   const incoming = trafficText(values.incoming)
   const limit = values.capacity === null ? [] : [`처리 한도 ${formatAmount(values.capacity)}`]
-  const count = values.count === null ? [] : [`개수 ${formatWhole(values.count)}${values.starting ? `+${formatWhole(values.starting)}` : ''}`]
+  const count = values.count === null ? [] : [`${values.unplaced === null ? '개수' : '파드'} ${formatWhole(values.count)}${values.starting ? `+${formatWhole(values.starting)}` : ''}`]
   const detail = [...limit, ...count].join(' · ')
-  return detail === '' ? [incoming] : [incoming, detail]
+  const unplaced = values.unplaced ? [`자리 없음 ${formatWhole(values.unplaced)}`] : []
+  return [incoming, ...(detail === '' ? [] : [detail]), ...unplaced]
 }
 
 // 위 줄 요약과 같은 값·표기(보내는 요청이 없으면 "—"). 오류가 없으면 오류율을 적지 않는다
