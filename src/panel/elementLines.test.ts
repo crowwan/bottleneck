@@ -22,6 +22,7 @@ function shown(lines: readonly PanelLine[]): string[] {
 }
 
 const AUTOSCALE = { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
+const NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
 const AUTOSCALE_ON = {
   id: 'api',
   product: 'eks',
@@ -29,7 +30,7 @@ const AUTOSCALE_ON = {
   x: 0,
   y: 0,
   kind: 'compute',
-  settings: { count: 16, concurrency: 8, workTime: 0.06, autoscale: AUTOSCALE },
+  settings: { count: 16, concurrency: 8, workTime: 0.06, autoscale: AUTOSCALE, nodes: NODES },
 } as const satisfies SimElement
 
 describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, DURATIONS, KINDS, SHAPES, type Architecture, type Connection, type Kind, type SimElement } from './architecture'
+import { createConnection, DURATIONS, KINDS, SHAPES, type Architecture, type Connection, type Kind, type NodeSettings, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { createElement, type ProductId } from './products'
 import { validateArchitecture, type Problem } from './validate'
@@ -279,6 +279,49 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     })
   })
 
+  describe('SPEC-006 노드 설정', () => {
+    it.each([
+      ['podsPerNode', 0],
+      ['podsPerNode', 33],
+      ['podsPerNode', 2.5],
+      ['min', 0],
+      ['min', 1.5],
+      ['max', 101],
+      ['max', 10.5],
+      ['startupTime', -1],
+      ['startupTime', Number.POSITIVE_INFINITY],
+      ['startupTime', Number.NaN],
+    ] as const)('AC-11 노드의 %s 가 %s 이면 nodes 아래 값 이름으로 알려 준다', (field, value) => {
+      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'element', 'api', `nodes.${field}`)])
+    })
+
+    // 최소·최대가 저마다 범위 밖이면서 서로 어긋나면 두 문제가 함께 나온다
+    it.each([
+      ['min', 101],
+      ['max', 0],
+    ] as const)('AC-11 노드의 %s 가 %s 이면 범위와 최소 > 최대를 함께 알려 준다', (field, value) => {
+      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([
+        problem('outOfRange', 'element', 'api', `nodes.${field}`),
+        problem('nodeMinAboveMax', 'element', 'api', 'nodes.min'),
+      ])
+    })
+
+    it('AC-11 노드 최소가 최대보다 크면 자동 확장의 것과 다른 문제로 알려 준다', () => {
+      expect(validateArchitecture(withNodes({ min: 5, max: 4 }))).toEqual([problem('nodeMinAboveMax', 'element', 'api', 'nodes.min')])
+    })
+
+    it.each([
+      { podsPerNode: 1, min: 1, max: 1, startupTime: 0 },
+      { podsPerNode: 32, min: 100, max: 100, startupTime: 0.5 },
+    ])('AC-11 경계값 %o 은 통과한다', (nodes) => {
+      expect(validateArchitecture(withNodes(nodes))).toEqual([])
+    })
+
+    it('파드 최대가 노드 최대 × 노드당 파드 수보다 커도 문제가 아니다(걸리는 것을 보는 것이 목적이다)', () => {
+      expect(validateArchitecture(withNodes({ podsPerNode: 1, max: 2 }))).toEqual([])
+    })
+  })
+
   describe('스펙이 문제로 보지 않는 것', () => {
     it('아무 데도 이어지지 않은 요소는 문제가 아니다', () => {
       const architecture: Architecture = {
@@ -352,5 +395,13 @@ function withAutoscale(change: Record<string, number>): Architecture {
   return withElement('api', (element) => {
     if (element.kind !== 'compute' || element.settings.autoscale === null) return element
     return { ...element, settings: { ...element.settings, autoscale: { ...element.settings.autoscale, ...change } } }
+  })
+}
+
+// API 서버(EKS)의 노드 설정을 바꾼다
+function withNodes(change: Partial<NodeSettings>): Architecture {
+  return withElement('api', (element) => {
+    if (element.kind !== 'compute' || element.settings.nodes === null) throw new Error('API 서버는 노드가 있는 컴퓨트다')
+    return { ...element, settings: { ...element.settings, nodes: { ...element.settings.nodes, ...change } } }
   })
 }

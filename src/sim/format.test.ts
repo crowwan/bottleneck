@@ -1,11 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, type Architecture } from './architecture'
+import { createConnection, type Architecture, type NodeSettings } from './architecture'
 import { parseArchitecture, serializeArchitecture, type ParseFailureCode } from './format'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { BLANK_ARCHITECTURE, exampleById, EXAMPLES } from './examples'
 import { createElement } from './products'
+import { validateArchitecture } from './validate'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
 
 // 종류 일곱 개가 다 들어간 아키텍처. 기본값에서 바꾼 연결도 하나 둔다
 const ARCHITECTURE: Architecture = {
@@ -46,15 +48,15 @@ describe('SPEC-001 흐름 계산 — 저장 형식', () => {
     expect(result).toEqual({ ok: true, name: NAME, architecture: ARCHITECTURE })
   })
 
-  it('AC-7 내보낸 JSON 의 판 번호가 2 다', () => {
+  it('AC-7 내보낸 JSON 의 판 번호가 3 이다', () => {
     const saved = JSON.parse(serializeArchitecture(ARCHITECTURE, NAME))
-    expect(saved.version).toBe(2)
-    // 이름(name)은 SPEC-004 에서, 시험 길이(duration)와 판 2 는 SPEC-005 에서 더했다
+    expect(saved.version).toBe(3)
+    // 이름(name)은 SPEC-004 에서, 시험 길이(duration)와 판 2 는 SPEC-005 에서, 판 3(노드 설정)은 SPEC-006 에서 더했다
     expect(Object.keys(saved)).toEqual(['version', 'name', 'duration', 'elements', 'connections'])
   })
 
-  it('AC-7 판 번호가 1 이나 2 가 아니면 읽지 않는다', () => {
-    const result = parseArchitecture(withChange((saved) => (saved.version = 3)))
+  it('AC-7 판 번호가 1·2·3 이 아니면 읽지 않는다', () => {
+    const result = parseArchitecture(withChange((saved) => (saved.version = 4)))
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.errors.join('\n')).toContain('판 번호')
   })
@@ -147,14 +149,15 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 이름과 실패의 종
   })
 
   it('AC-34 판 번호가 더 크면 실패의 종류는 newerVersion 이다', () => {
-    expect(failureCodeOf(withChange((saved) => (saved.version = 3)))).toBe('newerVersion')
-    expect(failureCodeOf(withChange((saved) => (saved.version = 2.5)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 4)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 3.5)))).toBe('newerVersion')
   })
 
-  it('AC-34 판 번호가 수이지만 더 크지 않고 1·2 도 아니면 실패의 종류는 otherVersion 이다', () => {
+  it('AC-34 판 번호가 수이지만 더 크지 않고 1·2·3 도 아니면 실패의 종류는 otherVersion 이다', () => {
     expect(failureCodeOf(withChange((saved) => (saved.version = 0)))).toBe('otherVersion')
     expect(failureCodeOf(withChange((saved) => (saved.version = -1)))).toBe('otherVersion')
     expect(failureCodeOf(withChange((saved) => (saved.version = 1.5)))).toBe('otherVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 2.5)))).toBe('otherVersion')
   })
 })
 
@@ -183,7 +186,7 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 필드 순서', () => {
   })
 })
 
-describe('SPEC-005 부하 테스트 모양 — 저장 형식 판 2', () => {
+describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험 길이', () => {
   const SPIKE: Architecture = {
     ...ARCHITECTURE,
     duration: 600,
@@ -192,10 +195,10 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식 판 2', () => {
     ),
   }
 
-  it('AC-38 쓴 글자는 판 2 이고 모양·길이가 들어 있으며, 다시 읽으면 같은 값이다', () => {
+  it('AC-38 쓴 글자에 모양·길이가 들어 있으며, 다시 읽으면 같은 값이다', () => {
     const text = serializeArchitecture(SPIKE, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(2)
+    expect(saved.version).toBe(3)
     expect(saved.duration).toBe(600)
     expect(saved.elements[0].settings).toEqual({ requestsPerSecond: 500, shape: 'spike' })
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: SPIKE })
@@ -223,7 +226,7 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식 판 2', () => {
     expect(failureCodeOf(JSON.stringify({ version: 1, elements: [null, { id: 'a', kind: 'source', product: 'user' }], connections: [] }))).toBe('wrongShape')
   })
 
-  it('판 2 에 모양이나 길이가 없으면 wrongShape 이다(판 1 처럼 채우지 않는다)', () => {
+  it('판 2 부터는 모양이나 길이가 없으면 wrongShape 이다(판 1 처럼 채우지 않는다)', () => {
     expect(failureCodeOf(withChange((saved) => Reflect.deleteProperty(saved, 'duration')))).toBe('wrongShape')
     expect(failureCodeOf(withChange((saved) => (saved.elements[0].settings = { requestsPerSecond: 500 })))).toBe('wrongShape')
   })
@@ -235,6 +238,111 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식 판 2', () => {
       code: 'invalid',
       problems: [{ code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }],
     })
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — 저장 형식 판 3', () => {
+  const DEFAULT_NODES = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+
+  // 저장된 글자에서 요소 하나의 설정값을 바꾼다
+  function withSettings(text: string, id: string, change: Record<string, unknown>): string {
+    const saved: { elements: { id: string; settings: Record<string, unknown> }[] } = JSON.parse(text)
+    const elements = saved.elements.map((element) =>
+      element.id === id ? { ...element, settings: { ...element.settings, ...change } } : element,
+    )
+    return JSON.stringify({ ...saved, elements })
+  }
+
+  function nodesOf(text: string, id: string): NodeSettings | null {
+    const read = parseArchitecture(text)
+    if (!read.ok) throw new Error(read.errors.join('\n'))
+    const element = read.architecture.elements.find((candidate) => candidate.id === id)
+    if (element?.kind !== 'compute') throw new Error(`${id} 는 컴퓨트가 아니다`)
+    return element.settings.nodes
+  }
+
+  it('AC-35 쓴 글자는 판 3 이고 노드 설정이 들어 있으며(Lambda 는 null), 다시 읽으면 같은 값이다', () => {
+    const nodes: NodeSettings = { podsPerNode: 8, min: 2, max: 20, startupTime: 45 }
+    const edited: Architecture = {
+      ...ARCHITECTURE,
+      elements: ARCHITECTURE.elements.map((element) =>
+        element.kind === 'compute' && element.product === 'eks' ? { ...element, settings: { ...element.settings, nodes } } : element,
+      ),
+    }
+    const text = serializeArchitecture(edited, NAME)
+    const saved = JSON.parse(text)
+    expect(saved.version).toBe(3)
+    expect(saved.elements[2].settings.nodes).toEqual(nodes)
+    expect(saved.elements[6].settings.nodes).toBeNull()
+    expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: edited })
+  })
+
+  it('AC-36 v0.1.0 이 쓴 판 1 의 글자를 읽으면 EKS 컴퓨트에 노드 기본값이 들어 있다', () => {
+    expect(nodesOf(V1_API_DB_TEXT, 'api')).toEqual(DEFAULT_NODES)
+  })
+
+  it.each(EXAMPLES)('AC-36 SPEC-005 가 쓴 판 2 의 "$name" 을 읽으면 노드 기본값이 든 지금의 예시와 같다', ({ id, name, architecture }) => {
+    expect(JSON.parse(V2_EXAMPLE_TEXTS[id]).version).toBe(2)
+    expect(parseArchitecture(V2_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture })
+  })
+
+  it('AC-36 판 1·2 에 노드 설정이 들어 있어도 보지 않는다(판 3 전에는 없던 필드다)', () => {
+    const nodes = { podsPerNode: 9, min: 9, max: 9, startupTime: 9 }
+    expect(nodesOf(withSettings(V1_API_DB_TEXT, 'api', { nodes }), 'api')).toEqual(DEFAULT_NODES)
+    expect(nodesOf(withSettings(V2_EXAMPLE_TEXTS.asyncQueue, 'api', { nodes }), 'api')).toEqual(DEFAULT_NODES)
+    expect(nodesOf(withSettings(V2_EXAMPLE_TEXTS.asyncQueue, 'worker', { nodes }), 'worker')).toBeNull()
+  })
+
+  const AUTOSCALE = { enabled: false, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
+
+  // [무엇이, 바꾼 설정값, 파드(큰 쪽), 노드 최대]
+  it.each([
+    ['개수 60', { count: 60 }, 60, 15],
+    ['파드 최대 60(자동 확장 끔)', { autoscale: { ...AUTOSCALE, max: 60 } }, 60, 15],
+    ['파드 최대 60(자동 확장 켬)', { autoscale: { ...AUTOSCALE, enabled: true, max: 60 } }, 60, 15],
+    ['개수 40(딱 들어감)', { count: 40 }, 40, 10],
+    ['개수 41(하나 넘침)', { count: 41 }, 41, 11],
+    ['개수 400(범위 끝)', { count: 400 }, 400, 100],
+  ])('AC-37 앞 판의 EKS 가 %s 이면 노드 최대가 다 들어갈 만큼이다', (_, change, pods, max) => {
+    for (const text of [V1_API_DB_TEXT, V2_EXAMPLE_TEXTS.apiDb]) {
+      const nodes = nodesOf(withSettings(text, 'api', change), 'api')
+      expect(nodes).toEqual({ ...DEFAULT_NODES, max })
+      expect(max * 4).toBeGreaterThanOrEqual(pods)
+    }
+  })
+
+  it('AC-37 앞 판의 파드가 400개를 넘으면 노드 최대는 범위의 끝 100 에서 멈춘다(검사를 통과한다)', () => {
+    const text = withSettings(V2_EXAMPLE_TEXTS.apiDb, 'api', { count: 500 })
+    expect(nodesOf(text, 'api')).toEqual({ ...DEFAULT_NODES, max: 100 })
+    const read = parseArchitecture(text)
+    expect(read.ok && validateArchitecture(read.architecture)).toEqual([])
+  })
+
+  it('판 3 은 파드가 많아도 노드 최대를 올리지 않고 쓴 값 그대로 읽는다', () => {
+    expect(nodesOf(withSettings(serializeArchitecture(ARCHITECTURE, NAME), 'api', { count: 60 }), 'api')).toEqual(DEFAULT_NODES)
+  })
+
+  it('판 3 의 EKS 에 노드 설정이 없거나 null 이면, Lambda 에 null 이 아닌 값이 있거나 빠졌으면 wrongShape 이다', () => {
+    const text = serializeArchitecture(ARCHITECTURE, NAME)
+    expect(failureCodeOf(withSettings(text, 'api', { nodes: undefined }))).toBe('wrongShape')
+    expect(failureCodeOf(withSettings(text, 'api', { nodes: null }))).toBe('wrongShape')
+    expect(failureCodeOf(withSettings(text, 'worker', { nodes: DEFAULT_NODES }))).toBe('wrongShape')
+    expect(failureCodeOf(withSettings(text, 'worker', { nodes: undefined }))).toBe('wrongShape')
+  })
+
+  it('판 3 의 노드 설정 안에 빠진 필드가 있으면 어디가 빠졌는지 실패로 돌려준다', () => {
+    const read = parseArchitecture(withSettings(serializeArchitecture(ARCHITECTURE, NAME), 'api', { nodes: { podsPerNode: 4, min: 1, max: 10 } }))
+    expect(read).toMatchObject({ ok: false, code: 'wrongShape', errors: ['elements[2].settings.nodes.startupTime: 수가 아니다'] })
+  })
+
+  it('판 1·2 의 모양이 다르면(설정이 없는 컴퓨트, 모르는 제품) 던지지 않고 wrongShape 이다', () => {
+    for (const element of [{ id: 'a', kind: 'compute', product: 'eks' }, { id: 'a', kind: 'compute', product: 'nginx', settings: {} }]) {
+      expect(failureCodeOf(JSON.stringify({ version: 2, duration: 300, elements: [element], connections: [] }))).toBe('wrongShape')
+    }
+  })
+
+  it('AC-38 판 4 는 더 새 판이다', () => {
+    expect(failureCodeOf(withChange((saved) => (saved.version = 4)))).toBe('newerVersion')
   })
 })
 

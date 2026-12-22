@@ -10,21 +10,24 @@ import {
   type Kind,
   type KindSettings,
   type LoadShape,
+  type NodeSettings,
   type SettingsByKind,
   type SimElement,
 } from './architecture'
-import { isProductId, PRODUCTS } from './products'
-import { unknownShape, type Problem } from './validate'
+import { defaultNodesOf, isProductId, PRODUCTS, type ProductId } from './products'
+import { rangeOf, unknownShape, type Problem } from './validate'
 
-// 판 2(SPEC-005): 맨 위 duration(시험 길이), 발생원 설정값의 shape(모양). 판 1 은 읽을 때 옮긴다(fromVersion1)
-export const FORMAT_VERSION = 2
+// 판 2(SPEC-005): 맨 위 duration(시험 길이), 발생원 설정값의 shape(모양)
+// 판 3(SPEC-006): 컴퓨트 설정값의 nodes(노드 설정, Lambda 는 null)
+// 앞 판은 읽을 때 1 → 2 → 3 을 차례로 옮긴다(fromVersion1, fromVersion2)
+export const FORMAT_VERSION = 3
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1)도 아니다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1·2)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -67,13 +70,13 @@ export function parseArchitecture(text: string): ParseResult {
   if (!isRecord(data)) return failure('wrongShape', ['맨 위가 객체가 아니다'])
   // 판이 다르면 필드 모양도 다를 수 있으니 더 읽지 않는다
   const version = data.version
-  if (version !== 1 && version !== FORMAT_VERSION) {
-    const message = `판 번호가 1 이나 ${FORMAT_VERSION} 이 아니다: ${String(version)}`
+  if (version !== 1 && version !== 2 && version !== FORMAT_VERSION) {
+    const message = `판 번호가 1·2·${FORMAT_VERSION} 이 아니다: ${String(version)}`
     if (!isFiniteNumber(version)) return failure('wrongShape', [message])
     return failure(version > FORMAT_VERSION ? 'newerVersion' : 'otherVersion', [message])
   }
 
-  const saved = version === 1 ? fromVersion1(data) : data
+  const saved = version === FORMAT_VERSION ? data : fromVersion2(version === 1 ? fromVersion1(data) : data)
 
   const errors: string[] = []
   const problems: Problem[] = []
@@ -101,6 +104,32 @@ function fromVersion1(data: Record<string, unknown>): Record<string, unknown> {
 function withFlatShape(element: unknown): unknown {
   if (!isRecord(element) || element.kind !== 'source' || !isRecord(element.settings)) return element
   return { ...element, settings: { ...element.settings, shape: 'flat' } }
+}
+
+// 판 2(SPEC-005) → 판 3: 컴퓨트에 그 제품의 노드 기본값(Lambda 는 null). 판 2 에는 없던 필드라 들어 있어도 보지 않는다
+function fromVersion2(data: Record<string, unknown>): Record<string, unknown> {
+  const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withDefaultNodes) : data.elements
+  return { ...data, elements }
+}
+
+function withDefaultNodes(element: unknown): unknown {
+  if (!isRecord(element) || element.kind !== 'compute' || !isRecord(element.settings)) return element
+  if (typeof element.product !== 'string' || !isProductId(element.product)) return element
+  const nodes = defaultNodesOf(element.product)
+  return { ...element, settings: { ...element.settings, nodes: nodes === null ? null : roomFor(podsOf(element.settings), nodes) } }
+}
+
+// 앞 판의 파드: 개수와 파드 최대 가운데 큰 쪽. 자동 확장이 꺼져 있어도 파드 최대를 본다(켜면 바로 쓰이는 값이다)
+function podsOf(settings: Record<string, unknown>): number {
+  const max = isRecord(settings.autoscale) ? settings.autoscale.max : 0
+  return Math.max(...[settings.count, max].filter(isFiniteNumber), 0)
+}
+
+// 파드가 다 들어가지 않으면 노드 최대를 들어갈 만큼으로 올린다(범위의 끝까지).
+// 앞 판에서 만든 것이 열자마자 "자리 없음"으로 무너지지 않게 하려는 것이다
+function roomFor(pods: number, nodes: NodeSettings): NodeSettings {
+  const needed = Math.ceil(pods / nodes.podsPerNode)
+  return { ...nodes, max: Math.min(Math.max(nodes.max, needed), rangeOf('nodes.max').max) }
 }
 
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
@@ -135,6 +164,7 @@ function readElement(fields: Fields, errors: string[], problems: Problem[]): Sim
   const id = fields.string('id')
   const settings = fields.object('settings')
   if (kind === 'source' && !isLoadShape(settings.string('shape'))) problems.push(unknownShape(id))
+  if (kind === 'compute') checkNodesPresence(product, settings, errors)
   return {
     id,
     product,
@@ -143,6 +173,13 @@ function readElement(fields: Fields, errors: string[], problems: Problem[]): Sim
     y: fields.number('y'),
     ...readKindSettings(kind, settings),
   }
+}
+
+// 노드 설정이 있고 없음은 제품이 정한다: EKS 는 있어야 하고 Lambda 는 null 이어야 한다. 채우거나 버리지 않는다
+function checkNodesPresence(product: ProductId, settings: Fields, errors: string[]): void {
+  const expected = defaultNodesOf(product) !== null
+  const present = settings.raw('nodes') !== null
+  if (present !== expected) errors.push(`${settings.path}.nodes: ${product} 는 ${expected ? 'null 일 수 없다' : 'null 이어야 한다'}`)
 }
 
 function readConnection(fields: Fields): Connection {
@@ -165,6 +202,7 @@ const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKi
     concurrency: f.number('concurrency'),
     workTime: f.number('workTime'),
     autoscale: f.raw('autoscale') === null ? null : readAutoscale(f.object('autoscale')),
+    nodes: f.raw('nodes') === null ? null : readNodes(f.object('nodes')),
   }),
   queue: (f) => ({ maxWait: f.number('maxWait') }),
   cache: (f) => ({ limit: f.number('limit'), workTime: f.number('workTime'), hitRate: f.number('hitRate') }),
@@ -184,6 +222,15 @@ function readAutoscale(f: Fields): AutoscaleSettings {
     max: f.number('max'),
     targetUtilization: f.number('targetUtilization'),
     interval: f.number('interval'),
+    startupTime: f.number('startupTime'),
+  }
+}
+
+function readNodes(f: Fields): NodeSettings {
+  return {
+    podsPerNode: f.number('podsPerNode'),
+    min: f.number('min'),
+    max: f.number('max'),
     startupTime: f.number('startupTime'),
   }
 }

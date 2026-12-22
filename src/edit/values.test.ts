@@ -26,6 +26,14 @@ describe('SPEC-003 설정값 하나의 검사', () => {
     }
   })
 
+  it('SPEC-006 AC-11 노드 설정의 범위: 노드당 파드 수 1~32, 노드 최소·최대 1~100 의 정수, 뜨는 시간 0 이상', () => {
+    expect(checkValue('nodes.podsPerNode', 33)).toEqual({ ok: false, range: { min: 1, max: 32, integer: true } })
+    for (const field of ['nodes.min', 'nodes.max'] as const) {
+      expect(checkValue(field, 0)).toEqual({ ok: false, range: { min: 1, max: 100, integer: true } })
+    }
+    expect(checkValue('nodes.startupTime', -1)).toEqual({ ok: false, range: { min: 0, max: Number.POSITIVE_INFINITY, integer: false } })
+  })
+
   it('AC-17 숫자가 아닌 값(NaN·무한대)은 받지 않는다', () => {
     expect(checkValue('workTime', Number.NaN).ok).toBe(false)
     expect(checkValue('limit', Number.POSITIVE_INFINITY).ok).toBe(false)

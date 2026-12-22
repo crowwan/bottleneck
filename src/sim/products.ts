@@ -1,6 +1,6 @@
 // 제품 표 (SPEC-001 "제품 (v0.1)"). 제품은 종류의 동작에 기본 설정값만 더한다
 // 시간은 초, 비율은 0~1. 값마다 출처를 적는다: 공개 문서 주소 또는 '임의'
-import type { Kind, KindSettings, SettingsByKind, SimElement } from './architecture'
+import type { Kind, KindSettings, NodeSettings, SettingsByKind, SimElement } from './architecture'
 
 export type Source = '임의' | `https://${string}`
 
@@ -37,15 +37,18 @@ export const PRODUCTS = {
       concurrency: 8, // 파드당 동시 처리
       workTime: 0.06,
       autoscale: { enabled: false, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
+      // 노드 최대 10 은 파드 최대 30 이 다 들어가는 수. 노드가 뜨는 시간은 공개된 고정값이 없다(Cluster Autoscaler 문서:
+      // 새 노드가 뜨는 시간은 클라우드와 다른 구성에 달려 있다). SPEC-006 "노드 설정"
+      nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
     },
-    sources: { count: '임의', concurrency: '임의', workTime: '임의', autoscale: '임의' },
+    sources: { count: '임의', concurrency: '임의', workTime: '임의', autoscale: '임의', nodes: '임의' },
   },
   // 동시 실행 1,000 = 개수 1,000 × 동시 처리 1. 1,000 은 계정·리전의 공개 기본 한도
   lambda: {
     kind: 'compute',
     name: 'Lambda',
-    settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null },
-    sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', autoscale: '임의' },
+    settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null, nodes: null },
+    sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', autoscale: '임의', nodes: '임의' },
   },
   // 표준 큐는 처리량 한도가 사실상 없다(공개):
   // https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html
@@ -92,6 +95,12 @@ export type ProductId = keyof typeof PRODUCTS
 
 export function isProductId(value: string): value is ProductId {
   return Object.hasOwn(PRODUCTS, value)
+}
+
+// 그 제품의 노드 기본값. 노드가 없는 제품(Lambda, 컴퓨트가 아닌 것)은 null
+export function defaultNodesOf(productId: ProductId): NodeSettings | null {
+  const product = PRODUCTS[productId]
+  return product.kind === 'compute' ? product.settings.nodes : null
 }
 
 // 요소의 자리와 이름. 나머지(종류, 설정값)는 제품에서 온다
