@@ -19,19 +19,30 @@
 - 마일스톤: v0.1 은 릴리스함(v0.1.0, 2026-12-22, 릴리스 이슈 #104). 미룬 수동 QA 가 있으면 그 이슈에 남긴다
 - 지금 마일스톤: v0.2 "자동 확장 보기"(`docs/ideas/autoscale-view.md`) — 부하 테스트 모양과 시간 그래프 → 클러스터 펼쳐 보기 → 확장 방식 설정. 단계마다 시안 → 스펙 → 이슈
 - v0.2 에 같이 넣을 것(2026-12-22)
-  - 앱 안의 "새로운 기능" 보기(릴리스 노트): SPEC-007 — 아래 "진행 중인 스펙"
+  - 앱 안의 "새로운 기능" 보기(릴리스 노트): SPEC-007 — 구현 끝(아래)
   - 빠르게 고치기(이어 놓기 단축키 · 여럿 고르기 · 끌어서 고르기): SPEC-009 — 아래 "진행 중인 스펙"
-- 큰 목표(2026-12-22): **AWS 의 쿠버네티스 환경(EKS)을 거의 같게 UI 로 본다** — `docs/ideas/eks-like-view.md`, 방향을 고르는 페이지 `docs/sian/eks-v1.html`(https://claude.ai/artifact/GpUTL8B4KWKu4mzBu8joUd, `picks/eks-v1`: 무엇을 같게 · 클러스터를 그리는 법 · 먼저 할 것 · 화면의 말)(지금과 실제의 차이 표, 갈 길 다섯: 클러스터 하나에 워크로드 여럿 → 요청량·인스턴스 종류·가용 영역 → 파드 상태·이벤트 → 사건 → 매니페스트). v0.2 는 그대로 끝내고 v0.3 으로 잡는 생각(정하지 않음). 새 화면의 말은 실제 이름을 곁에 둔다
-- 나중에 할 생각(2026-12-22, 스펙 전): 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다. 비용 보기 `docs/ideas/cost.md`(AWS 공개 요금으로 시간당·한 달 값을 어림, 조사 `docs/ideas/aws-prices.md`, 시안 `docs/sian/cost-v1.html` https://claude.ai/artifact/Y2CCZyVSm5UzoU7efyGDzw 의 `picks/cost-v1` 에서 고르는 중: 보이는 곳 · 무엇을 세나 · 인스턴스를 정하는 법 · 언제)
-- 진행 중인 스펙: SPEC-007 새로운 기능 보기 (`docs/specs/SPEC-007-whats-new.md`, in-progress, 상위 이슈 #162, 하위 #163~#167). 시안 `docs/sian/release-v1.html`(https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH)에서 셋 다 추천안: 위 줄의 버전 글자 · 새 버전 알림 한 줄 · 기능 이름 + 설명. 글은 개발 용어가 아니라 들어간 기능이 무엇인지로 쓴다
+- 큰 목표(2026-12-22): **AWS 의 쿠버네티스 환경(EKS)을 거의 같게 UI 로 본다** — `docs/ideas/eks-like-view.md`, 방향을 고르는 페이지 `docs/sian/eks-v1.html`(https://claude.ai/artifact/GpUTL8B4KWKu4mzBu8joUd, `picks/eks-v1`: 무엇을 같게 · 클러스터를 그리는 법 · 먼저 할 것 · 화면의 말)(지금과 실제의 차이 표, 갈 길 다섯: 클러스터 하나에 워크로드 여럿 → 요청량·인스턴스 종류·가용 영역 → 파드 상태·이벤트 → 사건 → 매니페스트). v0.2 는 그대로 끝내고 v0.3 으로 간다. 방향은 넷 다 추천안으로 정함(2026-12-22): 가상으로 같게(실제 클러스터를 읽지 않는다) · 클러스터는 캔버스 위의 큰 틀 · 먼저 "클러스터 하나에 워크로드 여럿" · 화면의 말은 쿠버네티스의 말 그대로. v0.3 ① 시안 `docs/sian/workloads-v1.html`(`picks/workloads-v1` 에서 고르는 중: 틀을 만드는 법 · 파드를 가르는 법 · Service 를 그리는 법)
+- 나중에 할 생각(2026-12-22, 스펙 전): 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다. 비용 보기 `docs/ideas/cost.md`(AWS 공개 요금으로 시간당·한 달 값을 어림, 조사 `docs/ideas/aws-prices.md`, 시안 `docs/sian/cost-v1.html` https://claude.ai/artifact/Y2CCZyVSm5UzoU7efyGDzw  에서 넷 다 추천안: 위 줄에 한 값 + 누르면 내역 · 지금 켜져 있는 것의 시간당·한 달 · 제품마다 대표 하나 · v0.3 — "EKS 처럼 보기"의 요청량·인스턴스 종류 단계와 묶는다)
+- 끝난 스펙: SPEC-007 새로운 기능 보기 (`docs/specs/SPEC-007-whats-new.md`, done 2026-12-22, 상위 이슈 #162, 하위 #163~#167, 수동 QA AC-29~31 이 남음). 시안 `docs/sian/release-v1.html`(https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH)에서 셋 다 추천안: 위 줄의 버전 글자 · 새 버전 알림 한 줄 · 기능 이름 + 설명. 글은 개발 용어가 아니라 들어간 기능이 무엇인지로 쓴다
   - 순서: #163 부품(design.md·카탈로그) · #164 글 묶음과 버전 값 · #165 본 버전의 판단과 알림의 단추 → #166 버전 단추와 창 → #167 새 버전 알림과 마무리
   - #164: 글 묶음과 버전 값. 글은 `src/release/notes.ts` 의 `RELEASE_NOTES`(새 버전부터, 지금 v0.1 하나)에만 둔다. 앱 버전은 vite `define` 이 `package.json` 에서 넣고 읽는 곳은 `src/release/version.ts` 하나(`APP_VERSION`, 견주는 값 `releaseVersionOf` "0.1", 보이는 글자 `versionLabel` "v0.1"). 버전을 올리고 글을 쓰지 않으면 `notes.test.ts` 가 실패한다
   - #163: 부품(모양만, 카탈로그). 버전 단추 `VersionButton`, 제목과 몸을 받는 창의 틀 `TitledDialog`(`<dialog>`, 앱에서는 `open` 을 주지 않고 ref 의 `showModal()` 로 연다. 머리와 몸이 창을 채워 `event.target` 이 dialog 자신이면 바깥을 누른 것. 몸도 포커스를 받는다. SPEC-009 의 단축키 목록도 쓴다), 글 묶음 `ReleaseNoteView`(`note`·`fresh`), `NoticeLine` 의 단추(`action`). 토큰 `--color-scrim`(28%)·`--dialog-w`·`--dialog-edge`. 앱에 붙이는 것은 #166(버전 단추·창)·#167(알림)
   - #165: 본 버전의 판단과 알림의 단추(앱에 붙이기는 #167). `src/release/seen.ts` 의 `seenOnOpen`(본 버전·지금 버전·저장된 문서가 있는가 → notify·write)은 저장을 시작하기 전에 한 번 묻는다. 처음 온 사람·알 수 없는 값은 지금 버전을 적고, v0.1 을 쓰던 사람은 "0.1" 을 적고 알린다. `noticeStore.showWithAction` 은 닫기나 다음 알림까지 남고, 단추는 알림 사라짐 → action.run → onClosedByPerson 차례, 다른 알림에 밀리면 아무것도 부르지 않는다
+  - #166: 버전 단추와 창. 위 줄의 앱 이름 뒤 버전 단추(넓은·좁은·문제 목록 화면) → "새로운 기능" 창. App 이 떠 있는 창을 값 하나(`dialog`)로 갖고, 떠 있는 동안 document 키 처리기를 달지 않는다(계산은 돈다). 본 버전은 아직 null(#167). 가끔 실패하던 `e2e/edit.spec.ts` 의 폭 759 테스트는 두 자리를 한 번에 읽게 고침(#194)
+  - #167(PR #206): 새 버전 알림과 본 버전. `src/release/useNewVersion.ts` 가 열 때의 판단(`seen.ts`)·알림·본 버전 적기를 App 에 잇고, 창에는 연 순간의 옛 값(`seenAtOpen`)을 넘긴다. 본 버전은 브라우저 저장소 `bottleneck.seenVersion` 이고 처음 방문에도 적는다("저장소가 비어 있다"는 `bottleneck.current` 가 없는지로 본다). 저장된 것을 읽지 못했다는 알림이 먼저(`held`), 쓸 수 없는 브라우저에는 알리지 않는다. `useWorkspace` 는 `{ workspace, unreadable }`, App 은 `version` prop(테스트용). 던지지 않는 쓰기는 `storage.ts` 의 `writeSafely` 하나. 창의 몸은 `group "내용"`, E2E 에서 알림의 "보기"는 `exact: true`. 자동 AC 는 다 찼고 수동 QA AC-29~31 이 남음. 버전을 올릴 때 `src/release/notes.ts` 맨 위에 글 묶음을 더한다(쓰지 않으면 테스트가 실패)
 - 진행 중인 스펙: SPEC-008 확장 방식 설정 (`docs/specs/SPEC-008-scale-methods.md`, in-progress, 상위 이슈 #172, 하위 #173~#180). v0.2 의 셋째 단계. 시안 `docs/sian/scale-v1.html`(https://claude.ai/artifact/BBU8QpNMuxoNYqxsXfSZLu)에서 넷 다 추천안: 방식을 고르면 값이 채워진다 · 접는 묶음 · 앞 시험의 선 · 0개까지. 기본값 조사 `docs/ideas/autoscale-defaults.md`
   - 순서: #173 부품 · #174 값·방식 바꾸기 명령·저장 형식 판 4 → #175 파드 계산 → #176 노드 계산, #177 설정 패널, #178 앞 시험과 견주어 보기 → #179 "쉬는 중" 배지와 예시 "쉬다가 깨어나는 워커" → #180 마무리
+  - #173: 확장 방식 부품(모양만): 접는 묶음(`FieldGroup` 의 `fold`) · "쉬는 중" 배지(괜찮음 + badge) · 앞 시험의 선(`GraphData.previous`) · 띠 머리의 못 따라간 동안의 길이(`GraphStrip` 의 `behindTime`). 카탈로그에만 있고 앱에는 #177 · #178 · #179 에서 붙인다
+  - #174: 확장 방식의 값(값·검사·명령·저장 형식, 계산은 #175·#176). `AutoscaleSettings` 에 method(utilization|queue)·perPod·wakeInterval·step(one|double)·scaleDownWait, `NodeSettings` 에 method(karpenter|clusterAutoscaler)·callInterval·emptyWait — 방식에 없는 값도 늘 있고 검사한다. 방식의 기본값과 출처는 `src/sim/methods.ts` 하나(제품 표·명령·판 옮기기가 읽음). 명령 `setScaleMethod`(target pods|nodes, 표의 값만 채움, 같은 방식이면 그대로), 새 문제 `podMinZero`(사용률 기준의 파드 최소 0). 저장 형식 판 4: 판 1 → 2 → 3 → 4(`MIGRATIONS`), 앞 판의 파드 최소 0 은 1 로 올려 연다. SPEC-006 이 쓴 글자는 `src/test/savedV3.ts` — 다시 쓰지 않는다
+  - #175: 파드 쪽 계산. `autoscale.ts` 의 `checkPods` 가 원하는 수(`desiredPods`: 사용률 기준·큐 기준) → 한 번에 늘리기(`stepLimitOf`) → 줄이기 창(`AutoscaleState.desires`, 시작할 때의 파드 수도 든다) 차례. 0개면 확인 주기 대신 `wakeInterval` 로 확인해 하나를 만든다. 쌓인 건수는 `step.ts` 의 `backlogOf`(앞 걸음의 큐 + 대기열, 받을 파드가 없어 버려지면 적어도 1건). 예시 넷째는 값 그대로 2:45 에 따라잡는다(105초, 노드 2:15·2:30, 파드 9·노드 3, 5분 안에는 줄지 않음), 숫자는 SPEC-008 "예시" 표. 늘어나는 차례를 하나씩 보는 테스트는 `step: 'one'`(줄이는 것까지면 `scaleDownWait: 0`). 큐 기준이 처리 중인 것을 세지 않는 것은 #200 에서 고친다
+  - #176(PR #204): 노드 쪽 계산. 부르기까지(`callInterval`)는 처음 상태부터 이어 세고(`AutoscaleState.lastCall`) 간격이 된 걸음에 모자란 노드를 한 번에 부른다. 빈 노드는 `emptyWait` 뒤(0 이면 다음 걸음)에 사라진다(`EMPTY_NODE_SECONDS` 는 없앰). 자동 확장을 끈 EKS 도 파드 수 확인만 빼고 같은 길(설정이 그대로면 처음 상태 그대로). `canGrow` 는 노드를 부르기를 기다리는 동안도 참. 예시 "자동 확장하는 API"는 5분 안이 그대로(2:45, 105초)이고 Cluster Autoscaler 는 5분 안에 못 따라잡음(10분 시험에서 5:50, 230초)
+  - #177(PR #203): 설정 패널의 접는 묶음 "파드 확장"·"노드 확장"과 방식 고르기. 줄·요약은 `src/panel/elementLines.ts`(고르는 줄 `type: 'select'` 는 명령을 만든다, 요약은 `podSummary`·`nodeSummary`), 펼침은 App 의 `useGroupFolds`(제목마다, 저장·되돌리기 없음, 다른 것을 열어도 이어짐). `FieldGroup` 은 늘 접는 묶음. 고르는 칸은 레이블 옆에 들지 않으면 다음 줄. 받지 않은 방식은 칸 아래 알림(`SelectLineField`). E2E 에서 확장 줄을 만지려면 묶음 단추를 먼저 누르고, "방식" 칸은 둘이라 묶음 안에서 찾는다
+  - #178(PR #202): 앞 시험과 견주어 보기. 10초 이상 돌고 처음부터 다시 시작하면 그때까지의 기록이 앞 시험(하나만, 저장 안 함, `history.ts` 의 `readPrevious`). 고른 요소의 앞 시험 처리 한도(큐면 쌓인 것)가 점선, 눈금은 앞 시험의 보이는 값까지. 띠 머리의 길이 둘은 그래프의 면과 같은 구간의 합(`graphView.ts` 의 `stripHeadOf`), 큐·한도 없는 요소는 글자 없음. 띠는 `LiveStrip` 이 기록을 읽어 초마다 띠만 다시 그린다(그래프 띠에 더할 것은 App 이 아니라 여기에). 요소 30개·16배에서 프레임 16.7ms
 - 진행 중인 스펙: SPEC-009 빠르게 고치기 (`docs/specs/SPEC-009-quick-edit.md`, in-progress, 상위 이슈 #181, 하위 #182~#189). `docs/ideas/quick-edit.md`. 끌기는 지금처럼 화면 밀기, Shift + 끌기가 고르기. 시안 `docs/sian/quick-v1.html`(https://claude.ai/artifact/VmVeXG9mKipi4gwmcjpCLm)에서 셋 다 추천안: 숫자 1~7 로 이어 놓기 · 여럿은 옮기기·지우기 + 복제(⌘D) · ? 목록 창. 보는 키(멈춤 Space · 처음부터 R · 빠르기 ] [ · 전체 보기 F · 그래프 G)
   - 순서: #182 부품(SPEC-007 #163 뒤) · #183 여럿짜리 명령 · #184 단축키 표와 보는 키(SPEC-007 #166 뒤) → #185 숫자 키로 이어 놓기, #186 여럿 고르기 → #187 여럿을 골랐을 때, #188 단축키 목록 창 → #189 마무리
+  - #182: 빠르게 고치기 부품(모양만). `Palette` 의 `showDigits?`(종류 단추에 1~7, 장식)·`onShowShortcuts?`(줄 때만 맨 끝에 "단축키" 단추), 여럿을 고른 패널 `src/panel/ElementsPanel`(kinds·onDuplicate·onDelete, 글자는 `elementsText`), 단축키 목록 `src/controls/ShortcutList`(groups → rows → label·keys, keys 의 안쪽은 같이 누르는 키, `TitledDialog` 의 몸), 고르는 네모는 `Canvas.css`(React Flow 의 무리 상자는 숨김). 카탈로그 `src/dev/QuickSections.tsx`. 앱에는 #185~#188 에서 붙인다
+  - #183: 여럿짜리 명령(`src/edit/commands.ts`). `moveElements`(ids + dx·dy, 첫 id 의 요소를 20px 격자에 맞추고 나머지는 같은 차이만큼 — 끄는 블록을 맨 앞에)·`removeElements`(닿은 연결도)·`duplicate`(요소와 그 사이의 연결을 설정째, (40, 40)씩 겹치지 않을 때까지, 이름은 번호를 이음, 생긴 요소는 `created.duplicatedIds`). 하나짜리 moveElement·removeElement 는 없앰. 목록이 비었거나 없는 id 가 섞이면 unknownElement
+  - #184(PR #205): 단축키 표와 보는 키(Space·R·]·[·F·G). 어떤 키를 언제 받는지는 `src/controls/shortcuts.ts` 의 표가 정하고(`shortcutOf`: 자판의 자리 `code` 로 가림, 칸의 것인가·무엇이 떠 있어도 받는가·되풀이), App 의 `runShortcut` 이 실행한다(떠 있는 것은 `overlay` 로 넘긴다. 했을 때만 `true` 를 돌려줘 브라우저 기본 동작을 막는다). 숫자·⌘A·⌘D·? 는 표에만 있고 일은 #185~#188 이 잇는다. 단축키 목록은 `shortcutGroups` 로 같은 표를 그린다. 블록을 키보드로 고르는 키는 Enter 하나(Space 는 멈춤), React Flow 의 Space + 끌기는 끔. ⌘/Ctrl 은 App 의 `MAC` 상수(앱 테스트에서 둘 다 보려면 prop 으로)
 - 끝난 스펙: SPEC-006 클러스터 펼쳐 보기 (`docs/specs/SPEC-006-cluster-view.md`, done 2026-12-22, 상위 이슈 #134, 하위 #135~#143). v0.2 의 둘째 단계. 수동 QA(AC-42·43 실제 브라우저의 프레임, AC-44 실제 폰, AC-45 VoiceOver, AC-46 Safari/Firefox)는 `docs/qa-checklist.md`. 시안(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`)에서 넷 다 추천안으로 고름: 그래프 옆·노드당 파드 수 하나·빨강 그대로 배지만 "늘리는 중"·노드도 저절로
   - 순서: #135 부품(design.md·카탈로그) · #136 노드 설정(값·검사·저장 형식 판 3) → #137 파드·노드 계산 · #140 설정 패널의 노드 묶음 → #138 예시 넷째 · #139 "늘리는 중" 배지·올리면 뜨는 정보 · #141 클러스터 칸 붙이기 → #142 그래프 이름표·노드가 뜬 시각 → #143 마무리
   - #135: 클러스터 부품(모양만, 카탈로그) — 클러스터 칸 `src/cluster`(`<Cluster data={ClusterData} />`, 그릴 값은 `clusterData.ts`: 이름·도는 중 수·뜬 노드 수·걸린 까닭 `cappedBy`·노드 목록(`slots` 는 노드당 파드 수만큼, 놓인 파드가 앞)·자리 없는 수·무너짐·요약 문장. "파드 N · 노드 N"·"파드 최대"·"자리 없음 N" 글자는 칸이 붙인다), 그래프의 노드가 뜬 시각(`GraphData.nodeUps`, 글자가 null 이면 선만. `graphView.ts` 는 아직 빈 목록), 띠의 몸통(`GraphStrip` 에 그래프 뒤로 칸을 넣으면 오른쪽, `stacked` 면 아래. 오른쪽 폭 280px), 배지 "늘리는 중"(`StatusBadge` 는 글자를 받는다), 패널 묶음 제목 `FieldGroup`(`src/panel/fields.tsx`). 파드 칸 10px·한 줄에 넷(노드당 파드 수가 8 을 넘으면 여덟), 아주 많으면 칸 안 스크롤. 앱에 붙이는 것은 #139~#142
@@ -172,8 +183,11 @@ src/
     loadTest.ts   부하 테스트의 고르는 목록(모양·시험 길이), 모양의 작은 그림의 점(shapeRatioAt 에서), 끝난 알림 문장. 순수 함수
     Slider        트래픽과 설정 패널이 같이 쓰는 슬라이더(길·손잡이를 직접 그려 포커스 링은 손잡이에만)
     useDraft.ts   숫자·글자 칸의 초안 규칙(Enter·떠날 때 반영, 받지 않으면 Enter 는 알림·떠나면 앞 값, Esc 버림)과 칸이 받는 값의 타입 FieldText. 트래픽 숫자 칸과 설정 패널이 같이 쓴다
-    typingTarget.ts  키가 칸의 것인가: isTypingTarget(글자·숫자 칸·고르는 칸, Delete·Backspace), isTextField(글자·숫자 칸, ⌘Z)
+    typingTarget.ts  키가 칸의 것인가: isTypingTarget(글자·숫자 칸·고르는 칸, Delete·Backspace), isTextField(글자·숫자 칸, ⌘Z), takesSpace(Space 로 눌리는 단추·칸)
+    shortcuts.ts     단축키 표 하나(SPEC-009): shortcutOf(지금 이 키가 무슨 일인가), shortcutGroups(단축키 목록에 보일 묶음)
+    speeds.ts        고를 수 있는 빠르기와 한 칸 바꾸기(stepSpeed)
     historyKeys.ts  되돌리기·다시 하기 단축키 판정(historyKeyOf)과 포인터를 누른 손동작 중인지(watchPointerHeld, 창의 캡처 단계)
+    ShortcutList    단축키 목록(묶음 → 줄 → 이름·키, 모양만. 값은 shortcuts.ts 의 shortcutGroups)
   dots/           흐르는 점
     dots.ts       점의 수(√양÷6, 상한 12)·모양(fill/ring, hot)·자리(화살촉 앞 stop 까지)·시계(걸음 알림 뒤 0.1초). 순수 함수
     dotDriver.ts  점을 그리는 고리: 연결 선마다 SVG 무리에 원을 프레임마다 고친다. 프레임·동작 줄이기는 넣어 준다
@@ -219,11 +233,13 @@ src/
     ConnectionPanel  연결 패널: "앞 → 뒤"·방식, 방식마다의 줄과 지금 몫
     connectionLines.ts  연결 → 줄 목록(비율·타임아웃·재시도, 설명, 지금 몫). 순수 함수
     NumberLineField  숫자 줄 하나(숫자 칸·슬라이더, 받은 값 → 명령). 요소·연결 패널이 같이 쓴다
+    SelectLineField  고르는 줄 하나(방식·한 번에 늘리기, 받지 않으면 칸 아래 알림), useGroupFolds.ts 펼친 묶음(App 이 가짐)
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받지 않는 값의 문장(범위 rangeText, 명령의 이유 rejectText)
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
   cluster/        클러스터 칸(SPEC-006): 그림(Cluster — 그릴 값 clusterData.ts 만 받는다), 결과 → 그릴 값·어느 컴퓨트인지·걸린 까닭·요약 문장(clusterView.ts — 순수, React·브라우저 전역 금지), 도는 계산에 잇기(LiveCluster)
   graph/          부하 테스트의 그래프 부품(SPEC-005). 그릴 값과 처리기만 받는다
-    graphData.ts  그릴 값의 타입(GraphData·GraphMarkerData·GraphPoint·GraphSpan·LegendItem)
+    graphData.ts  그릴 값의 타입(GraphData·GraphMarkerData·GraphPoint·GraphSpan·LegendItem·BehindTime)
+    behindText.ts 못 따라간 동안의 길이 글자(순수 함수, SPEC-008)
     geometry.ts   (시각, 값) → 그림 좌표, 못 따라간 동안의 면, 이름표·눈금·노드 글자의 자리. 순수 함수
     Graph         시간 그래프(선은 data 가 바뀔 때만, 지금 선·포인터 선은 transform 만). 폭은 재지 않고 CSS 가 늘린다
     GraphStrip    그래프 띠(접는 단추·범례·그래프 자리). 옆으로 넘치는 것을 자른다
@@ -231,6 +247,7 @@ src/
     history.ts    그래프의 기록(초마다 한 점, 요소마다 노드가 뜬 시각, 고리 구독). React·브라우저 전역 금지(린트)
     graphView.ts  기록·아키텍처·결과 → 그릴 값(축·올 모양·눈금·고른 요소의 선·지금 선과 포인터 선의 이름표·범례). React·브라우저 전역 금지(린트)
     LiveGraph     고리·기록·고른 요소를 Graph 에 잇고 포인터의 자리를 갖는다(앱이 쓰는 것). 접히면 없다
+    LiveStrip     도는 계산에 이은 그래프 띠: 범례·못 따라간 동안의 길이(기록이 바뀔 때마다)와 LiveGraph, 클러스터 칸(children, 없으면 null)
   doc/            저장과 예시 부품(SPEC-004). 값과 처리기만 받는다
     DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 감싸는 칸의 폭에서 말줄임, 누르는 곳은 위아래 44)
     NameMenu      앱의 이름 단추 + 이름 메뉴(펼침·첫 줄 포커스·Esc·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 막기·이름 칸 초안). 줄은 받는다. menuPlace.ts: 메뉴가 화면 오른쪽 끝을 넘을 때 옮길 거리, 순수 함수
@@ -248,13 +265,15 @@ src/
     versionOrder.ts 버전 글자("0.2")의 앞뒤를 숫자로: compareVersions(알 수 없는 모양이면 NaN)·isVersion
     seen.ts       본 버전(키 bottleneck.seenVersion) 읽고 쓰기(던지지 않음)와 알릴 것인가의 판단 seenOnOpen. React·브라우저 전역 금지(린트)
     VersionButton 위 줄의 버전 단추(모양), TitledDialog 제목과 몸을 받는 창의 틀(SPEC-009 도 같이 씀), ReleaseNoteView 글 묶음 하나 그리기
+    WhatsNewDialog "새로운 기능" 창(글 묶음들 + 연 순간의 본 버전), useModalDialog.ts 창을 showModal 로 열고 ×·바깥·Esc 로 닫기
+    useNewVersion.ts 새 버전 알림과 본 버전을 App 에 잇는 훅(판단은 seen.ts)
   notice/         알림 한 줄
     NoticeLine    모양(role="status" 영역은 늘 있고 글자만 바뀐다, 단추 하나(action)와 닫기는 영역 밖, 면은 포인터를 막지 않는다)
     noticeStore.ts  알림 하나의 저장소(4초·남는 알림·단추 달린 알림 showWithAction·바꿔 끼우기, 타이머는 넣어 받는다). React 를 모르는 작은 저장소
     NoticeLayer   저장소의 알림을 캔버스 안에 그리는 층
   edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
     editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit(한 단계, 열린 묶음을 먼저 닫음)·editInBatch(끄는 동안)·endBatch·undo·redo·canUndo·canRedo, 50 단계
-    commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), ＋ 판의 종류(connectableKinds), 끌어 잇기에서 이을 수 없는 요소와 이유(connectBlockers), 놓으면 붙을 이름(newElementName)
+    commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), 여럿을 같이 옮기기·지우기·복제(moveElements·removeElements·duplicate), 확장 방식 바꾸기(setScaleMethod), ＋ 판의 종류(connectableKinds), 끌어 잇기에서 이을 수 없는 요소와 이유(connectBlockers), 놓으면 붙을 이름(newElementName)
     ids.ts        새 id 받기(e<n>·c<n>, 한 번 쓴 id 는 다시 쓰지 않는다)
     footprint.ts  블록이 차지하는 자리(블록 크기 값 + 이름표 + 둘레 틈)와 겹침 판정(overlaps). 놓기·＋ 가 비킬 때 쓴다
     values.ts     설정값 하나의 검사와 받는 범위(숫자 칸 알림)
@@ -267,12 +286,13 @@ src/
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
     workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·restore(방금 것 되살리기, 없으면 null)·flush·saveNow, 실패가 시작될 때만 onSaveFailed
     fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
-  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)
+  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
-    format.ts        저장 형식(판 번호 3 JSON — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes, 판 1·2 는 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
+    methods.ts       확장 방식(파드·노드)의 기본값 표와 값마다의 출처(SPEC-008)
+    format.ts        저장 형식(판 번호 4 JSON — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes·확장 방식과 그 값, 판 1·2·3 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
     examples.ts      예시 넷(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
@@ -280,11 +300,11 @@ src/
     rules.ts         종류 규칙: 자기 일 시간, 처리 한도(없음은 null), 나가는 연결마다 몫, 대기열·거절
     topology.ts      연결 방향 순서와 들어오고 나가는 연결·방식. 아키텍처 객체마다 한 번만 구한다
     calls.ts         호출의 규칙: 호출에 걸리는 시간(타임아웃에서 자름), 재시도 배수와 끝내 실패하는 비율, 실패 비율 합치기
-    autoscale.ts     자동 확장: 노드가 있는 컴퓨트(EKS)의 파드·노드를 걸음마다 맞추는 차례(설정 맞추기 → 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기). 걸음 수로 센다(배수가 아니면 올림)
+    autoscale.ts     자동 확장: 노드가 있는 컴퓨트(EKS)의 파드·노드를 걸음마다 맞추는 차례(설정 맞추기 → 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기). 파드 수 확인은 원하는 수 → 한 번에 늘리기 → 줄이기 창(checkPods), 0개면 깨우는 주기로. 노드는 부르기까지의 간격마다 부른다. 걸음 수로 센다(배수가 아니면 올림)
     cluster.ts       파드·노드의 상태, 처음 상태, 놓기·노드 늘리기·줄이기, 화면이 읽을 ClusterResult. 부르는 차례는 autoscale.ts
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
-  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts), v0.1.0 이 쓴 저장 형식 판 1 글자(savedV1.ts), SPEC-005 가 쓴 저장 형식 판 2 글자(savedV2.ts), 판 2 가 쓴 예시의 그때 모습(examplesInV2.ts — 넷째만 DB 가 RDS 보통)
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts), v0.1.0 이 쓴 저장 형식 판 1 글자(savedV1.ts), SPEC-005 가 쓴 저장 형식 판 2 글자(savedV2.ts), SPEC-006 이 쓴 판 3 글자(savedV3.ts), 판 2 가 쓴 예시의 그때 모습(examplesInV2.ts — 넷째만 DB 가 RDS 보통)
 e2e/              Playwright 테스트(docPage.ts: SPEC-004 E2E 가 같이 쓰는 도우미)
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트(qa/: 수동 QA 에 쓰는 파일), 아이디어
 dev/              작업 계획 문서
