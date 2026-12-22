@@ -119,7 +119,7 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
   it('AC-22 발생원의 패널에는 값이 없고 조작 줄을 가리키는 한 줄이 보인다', () => {
     renderPanel('user')
 
-    expect(within(panel()).getByText('초당 요청 수는 아래 조작 줄에서 바꿉니다')).toBeVisible()
+    expect(within(panel()).getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeVisible()
     expect(numberFields()).toEqual([])
     expect(within(panel()).queryByRole('slider')).not.toBeInTheDocument()
   })

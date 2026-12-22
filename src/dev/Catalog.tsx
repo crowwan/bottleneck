@@ -24,8 +24,8 @@ import { Palette } from '../palette/Palette'
 import type { FieldText } from '../controls/useDraft'
 import { NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from '../panel/fields'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
-import type { Architecture, Kind } from '../sim/architecture'
-import { createConnection, KINDS } from '../sim/architecture'
+import type { Architecture, Kind, LoadShape } from '../sim/architecture'
+import { createConnection, DEFAULT_DURATION, KINDS } from '../sim/architecture'
 import { BLANK_ARCHITECTURE, EXAMPLES, exampleById } from '../sim/examples'
 import { createElement, type ProductId } from '../sim/products'
 import { readResult, type SimState } from '../sim/step'
@@ -328,9 +328,10 @@ export function Catalog() {
         <div className="catalog-floor catalog-controls">
           <SummaryView responseTime="3.0초" errorRate="11%" firstDown="DB" />
         </div>
-        <p className="catalog-caption">아래 조작 줄: 트래픽(슬라이더 + 숫자 칸), 멈춤/이어 가기, 처음부터, 빠르기. 눌러 볼 수 있다</p>
+        <p className="catalog-caption">아래 조작 줄: 트래픽(슬라이더 + 숫자 칸 + 모양), 시험 길이, 멈춤/이어 가기, 처음부터, 빠르기. 셋째는 부하 테스트가 끝나 멈춘 것. 눌러 볼 수 있다</p>
         <ControlsSample />
-        <ControlsSample paused />
+        <ControlsSample name="멈춘 견본" paused />
+        <ControlsSample name="끝난 견본" paused finished />
       </Section>
 
       <Section title="연결 선">
@@ -385,14 +386,34 @@ function BlockRow({ caption, blocks }: { caption: string; blocks: readonly Eleme
 }
 
 // 조작 줄 견본. 값은 카탈로그 안에서만 바뀐다(계산은 돌지 않는다)
-function ControlsSample({ paused = false }: { paused?: boolean }) {
+function ControlsSample({ name = '사용자', paused = false, finished = false }: { name?: string; paused?: boolean; finished?: boolean }) {
   const [traffic, setTraffic] = useState(paused ? 1500 : 500)
   const [running, setRunning] = useState(!paused)
   const [speed, setSpeed] = useState(paused ? 16 : 1)
+  const [shape, setShape] = useState<LoadShape>(finished ? 'spike' : 'flat')
+  const [duration, setDuration] = useState<number>(DEFAULT_DURATION)
   return (
     <div className="catalog-floor catalog-controls">
-      <TrafficControl name={paused ? '멈춘 견본' : '사용자'} value={traffic} initialMax={2000} onChange={setTraffic} onSlide={setTraffic} onSettle={() => undefined} />
-      <TimeControls running={running} onRunningChange={setRunning} onReset={() => undefined} speed={speed} onSpeedChange={setSpeed} />
+      <TrafficControl
+        name={name}
+        value={traffic}
+        shape={shape}
+        initialMax={2000}
+        onChange={setTraffic}
+        onSlide={setTraffic}
+        onSettle={() => undefined}
+        onShapeChange={setShape}
+      />
+      <TimeControls
+        duration={duration}
+        onDurationChange={setDuration}
+        running={running}
+        finished={finished}
+        onRunningChange={setRunning}
+        onReset={() => undefined}
+        speed={speed}
+        onSpeedChange={setSpeed}
+      />
     </div>
   )
 }
@@ -431,7 +452,7 @@ function EditSections() {
           <PanelFrame>
             <SettingsPanel head={<ElementHead kindLabel="발생원" name={fixedText('사용자')} />} onDelete={() => undefined}>
               <SelectField label="제품" value="user" options={[{ value: 'user', label: '사용자' }]} onChange={() => undefined} />
-              <PanelNote>초당 요청 수는 아래 조작 줄에서 바꿉니다</PanelNote>
+              <PanelNote>초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다</PanelNote>
             </SettingsPanel>
           </PanelFrame>
           <ComputePanelSample name="API 서버" autoscale />

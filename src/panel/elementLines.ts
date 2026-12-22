@@ -29,7 +29,7 @@ export type NoteLine = { readonly type: 'note'; readonly text: string }
 
 export type PanelLine = NumberLine | SwitchLine | NoteLine
 
-export const SOURCE_NOTE = '초당 요청 수는 아래 조작 줄에서 바꿉니다'
+export const SOURCE_NOTE = '초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다'
 
 type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'unit' | 'value' | 'change'> & {
   slider?: NumberLine['slider']

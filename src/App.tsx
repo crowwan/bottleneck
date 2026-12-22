@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import type { Architecture, Kind } from './sim/architecture'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
+import type { Architecture, Kind, LoadShape } from './sim/architecture'
 import { validateArchitecture } from './sim/validate'
 import { Canvas } from './canvas/Canvas'
 import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, Spot } from './canvas/placement'
 import { ProblemList } from './canvas/ProblemList'
 import { isSelected, type Selection } from './canvas/selection'
+import { finishedNotice } from './controls/loadTest'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { historyKeyOf, watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
@@ -17,7 +18,7 @@ import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
 import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
-import type { FrameSource, Visibility } from './loop/simLoop'
+import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
 import { documentVisibility, useSimLoop } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
@@ -79,6 +80,8 @@ export function App({
   const wide = useWideScreen(screenWidth)
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState(1)
+  // 지금 도는 계산 고리(문제 목록 화면이면 null). 다른 것을 열 때 끝나서 멈춘 것인지 묻는다
+  const loop = useRef<SimLoop>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
   const nameButton = useRef<HTMLButtonElement>(null)
@@ -103,6 +106,8 @@ export function App({
       closeMenu()
       const kept = change()
       if (kept === null) return
+      // 멈춤은 그대로 잇되, 시험이 끝나 멈춘 것은 사람이 멈춘 것이 아니라서 연 문서는 돈다(SPEC-005 "모양이 끝나면")
+      if (loop.current?.isFinished()) setRunning(true)
       const document = workspace.get().workspace.current
       setOpened((current) => ({ document, count: current.count + 1 }))
       notices.show(openedNotice(document.name, kept))
@@ -140,6 +145,7 @@ export function App({
   return (
     <LiveView
       key={opened.count}
+      loopRef={loop}
       initial={opened.document.architecture}
       menu={menu}
       workspace={workspace}
@@ -169,6 +175,8 @@ function AppTop({ wide, menu, children }: { wide: boolean; menu: ReactNode; chil
 }
 
 type LiveViewProps = {
+  // 이 화면의 계산 고리를 App 에 내준다
+  loopRef: Ref<SimLoop>
   initial: Architecture
   // 위 줄의 이름 단추와 이름 메뉴(App 이 만든다)
   menu: ReactNode
@@ -192,12 +200,18 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ initial, menu, workspace, frames, visibility, wide, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange }: LiveViewProps) {
+function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
+  useImperativeHandle(loopRef, () => loop, [loop])
   const [editorStore] = useState(() => createEditorStore(createEditor(initial), loop.setArchitecture))
   const editor = useSyncExternalStore(editorStore.subscribe, editorStore.get)
   const architecture = editor.present
+  // 부하 테스트가 끝나서 멈췄는가. 끝난 순간 알림 한 줄(SPEC-005 "모양이 끝나면")
+  const finished = useSyncExternalStore(loop.subscribe, loop.isFinished)
+  useEffect(() => {
+    if (finished) notices.show(finishedNotice(loop.getArchitecture().duration))
+  }, [finished, loop, notices])
   // 편집 상태의 지금 아키텍처를 작업 공간에 넘긴다(같은 객체면 아무 일도 없다 — 고친 것 표시·저장은 작업 공간이 정한다)
   useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -283,20 +297,31 @@ function LiveView({ initial, menu, workspace, frames, visibility, wide, notices,
         </Canvas>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
-      <footer className="app-controls">
+      <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (
           <TrafficControl
             key={source.id}
             name={source.name}
             value={source.requestsPerSecond}
+            shape={source.shape}
             initialMax={initialMax.get(source.id) ?? sliderMax(source.requestsPerSecond)}
             // 숫자 칸은 한 단계, 슬라이더(끌기 한 번·화살표 키를 잇달아)는 놓거나 떠날 때 한 단계. 설정 패널의 슬라이더와 같은 길이다
             onChange={(value) => panelActions.edit(trafficCommand(source, value))}
             onSlide={(value) => panelActions.slide(trafficCommand(source, value))}
             onSettle={panelActions.settle}
+            onShapeChange={(shape) => panelActions.edit(shapeCommand(source, shape))}
           />
         ))}
-        <TimeControls running={running} onRunningChange={onRunningChange} onReset={() => loop.reset()} speed={speed} onSpeedChange={onSpeedChange} />
+        <TimeControls
+          duration={architecture.duration}
+          onDurationChange={(duration) => panelActions.edit({ type: 'setDuration', duration })}
+          running={running}
+          finished={finished}
+          onRunningChange={onRunningChange}
+          onReset={() => loop.reset()}
+          speed={speed}
+          onSpeedChange={onSpeedChange}
+        />
         <Elapsed loop={loop} />
       </footer>
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
@@ -311,6 +336,11 @@ function openedNotice(name: string, kept: boolean): string {
 
 // 발생원의 초당 양(꼭대기)을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다). 모양은 그대로 둔다
 function trafficCommand({ id, shape }: TrafficSource, requestsPerSecond: number): EditCommand {
+  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape } } }
+}
+
+// 발생원의 모양을 바꾸는 명령. 꼭대기는 그대로 둔다
+function shapeCommand({ id, requestsPerSecond }: TrafficSource, shape: LoadShape): EditCommand {
   return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape } } }
 }
 

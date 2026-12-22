@@ -178,11 +178,14 @@ describe('디자인 카탈로그', () => {
     const section = screen.getByRole('region', { name: '위 줄과 조작 줄' })
 
     expect(within(section).getAllByRole('status').map((status) => status.textContent)).toEqual(['먼저 무너진 곳 없음', '먼저 무너진 곳 DB'])
-    expect(within(section).getAllByRole('slider')).toHaveLength(2)
+    expect(within(section).getAllByRole('slider')).toHaveLength(3)
+    expect(within(section).getAllByRole('combobox', { name: '시험 길이' })).toHaveLength(3)
+    expect(within(section).getByRole('combobox', { name: '끝난 견본 모양' })).toHaveDisplayValue('갑자기')
     expect(within(section).getByRole('button', { name: '멈춤' })).toBeInTheDocument()
     expect(within(section).getByRole('button', { name: '이어 가기' })).toBeInTheDocument()
-    expect(within(section).getAllByRole('button', { name: '처음부터' })).toHaveLength(2)
-    expect(within(section).getAllByRole('radio', { checked: true }).map((radio) => radio.closest('label')?.textContent)).toEqual(['1배', '16배'])
+    expect(within(section).getByRole('button', { name: '끝 값으로 이어 가기' })).toBeInTheDocument()
+    expect(within(section).getAllByRole('button', { name: '처음부터' })).toHaveLength(3)
+    expect(within(section).getAllByRole('radio', { checked: true }).map((radio) => radio.closest('label')?.textContent)).toEqual(['1배', '16배', '16배'])
   })
 
   it('연결 선 견본을 방식마다(호출은 실선, 넣기·꺼내기는 점선) 화살촉과 함께 보인다', () => {
@@ -247,7 +250,7 @@ describe('디자인 카탈로그', () => {
     // 머리만 있는 패널(#57): 이름은 읽기 전용이고 지우기 단추가 없다
     expect(within(panels[1]).getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')
     expect(within(panels[1]).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
-    expect(within(section).getByText('초당 요청 수는 아래 조작 줄에서 바꿉니다')).toBeInTheDocument()
+    expect(within(section).getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeInTheDocument()
     expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true, false])
     expect(within(section).getAllByRole('slider', { name: '개수' })).toHaveLength(3)
     expect(within(section).getByRole('slider', { name: '적중률' })).toBeInTheDocument()

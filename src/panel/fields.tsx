@@ -159,7 +159,7 @@ export function SwitchField({ label, checked, onChange }: SwitchFieldProps) {
   )
 }
 
-// 설명 한 줄: 값이 없는 종류·방식("초당 요청 수는 아래 조작 줄에서 바꿉니다")
+// 설명 한 줄: 값이 없는 종류·방식("초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다")
 export function PanelNote({ children }: { children: string }) {
   return <p className="panel-note">{children}</p>
 }

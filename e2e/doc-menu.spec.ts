@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, exportFile, opened, openFromMenu } from './docPage'
+import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, opened, openFromMenu } from './docPage'
 
 // SPEC-004 이름 메뉴와 예시 열기: 실제 배치(메뉴의 자리·말줄임·위 줄 한 줄), 키보드, 새로 고침으로 본다
 // (AC-8·10·11·12·13·14·15·16·21·28·29·30). 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다
@@ -261,7 +261,7 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
 })
 
 test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
-  test('AC-41 이름 메뉴에서 "자동 확장하는 API"가 셋째 예시 다음·빈 캔버스 앞이고, 열면 문서의 모양이 "갑자기"다', async ({ page }) => {
+  test('AC-41 이름 메뉴에서 "자동 확장하는 API"가 셋째 예시 다음·빈 캔버스 앞이고, 열면 모양 칸이 "갑자기"다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     await nameButtonOf(page).click()
@@ -271,8 +271,7 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
 
     await rowOf(page, AUTOSCALE_NAME).click()
     await expect(nameButtonOf(page)).toHaveAccessibleName(AUTOSCALE_NAME)
-    // 조작 줄의 모양 칸은 #115 가 더한다. 그때까지는 내보낸 문서의 값으로 본다
-    expect((await exportFile(page)).text).toContain('"shape": "spike"')
+    await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('spike')
   })
 
   for (const size of [

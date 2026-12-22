@@ -45,7 +45,7 @@
   font-size: var(--text-sm);
 }
 
-/* 아래 조작 줄: 왼쪽부터 발생원마다 트래픽, 시간 조작(멈춤/이어 가기·처음부터·빠르기), 오른쪽 끝에 지난 시간.
+/* 아래 조작 줄: 왼쪽부터 발생원마다 트래픽(과 모양), 시간 조작(시험 길이·멈춤/이어 가기·처음부터·빠르기), 오른쪽 끝에 지난 시간.
  * 좁은 화면에서는 줄을 바꿔 쌓인다 */
 .app-controls {
   display: flex;
@@ -56,6 +56,21 @@
   padding: var(--space-stack-tight) var(--space-gutter);
   border-top: var(--border-w-thin) solid var(--color-line);
   background: var(--color-block);
+}
+
+/* 좁은 화면: 폭 390 에서 세 줄(발생원 하나일 때)에 들게 한다(SPEC-005 AC-13).
+ * 트래픽은 한 줄을 다 쓰고 슬라이더가 모양 칸의 몫만큼 줄어든다. 시간 조작은 묶음을 풀어 빠르기 옆에 지난 시간이 온다 */
+.app-controls[data-wide='false'] .traffic {
+  flex: 1 1 100%;
+}
+
+.app-controls[data-wide='false'] .traffic-slider {
+  flex: 1 1 var(--traffic-slider-min-w);
+  min-width: 0;
+}
+
+.app-controls[data-wide='false'] .time-controls {
+  display: contents;
 }
 
 /* 가운데 줄: [놓기 줄 · 캔버스 · 설정 패널](SPEC-003 "화면 틀"). 놓기 줄·패널은 폭이 정해져 있고 늘 열려 있어
