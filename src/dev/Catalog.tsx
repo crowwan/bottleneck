@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { CanvasEmpty } from '../canvas/CanvasEmpty'
 import { ConnectingLine, ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
 import { DotSample } from '../dots/ConnectionDots'
@@ -35,6 +35,8 @@ import { SummaryView } from '../summary/Summary'
 import { baselineAt } from '../test/architectures'
 // 이름 단추 견본을 앱의 위 줄(.app-top) 안에 그대로 놓는다
 import '../App.css'
+import { LoadSections } from './LoadSections'
+import { Section } from './Section'
 import './Catalog.css'
 
 // 색 토큰과 역할(docs/design.md "토큰 역할 > 색")
@@ -54,6 +56,7 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-down-soft', '따라 무너짐의 게이지'],
   ['--color-down-ink', '흰 면 위 빨간 글자'],
   ['--color-on-down', '빨간 면 위 글자'],
+  ['--color-behind', '못 따라간 동안의 면'],
   ['--color-ring', '포커스 링'],
   ['--color-notice', '알림 한 줄의 바탕(먹)'],
   ['--color-on-notice', '알림 한 줄의 글자(흰색)'],
@@ -178,16 +181,6 @@ const LONGEST: readonly ElementBlockProps[] = [
   { kind: 'externalApi', name: '긴 숫자: 외부 API', state: 'down', badge: '무너짐', usage: 9.99, primary: '999%', secondary: '분당 1.2만' },
   { kind: 'source', name: '긴 숫자: 발생원', primary: '초당 9,999' },
 ]
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section className="catalog-section" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
-      {children}
-    </section>
-  )
-}
 
 // 디자인 카탈로그(/dev/catalog). 개발 모드에서만 열리고 프로덕션 빌드에는 들어가지 않는다(src/main.tsx)
 export function Catalog() {
@@ -369,6 +362,7 @@ export function Catalog() {
 
       <EditSections />
       <SaveSections />
+      <LoadSections />
     </main>
   )
 }

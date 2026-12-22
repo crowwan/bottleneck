@@ -218,3 +218,8 @@
   position: relative;
   min-height: calc(var(--touch-min) * 3);
 }
+
+/* 부하 테스트(SPEC-005) 견본: 좁은 화면의 그래프 띠(폭 390 안팎) */
+.catalog-narrow {
+  width: min(100%, calc(var(--tip-w) + var(--traffic-slider-w)));
+}

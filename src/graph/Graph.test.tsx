@@ -1,0 +1,166 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { Graph } from './Graph'
+import type { GraphData, GraphMarkerData } from './graphData'
+import { GraphStrip } from './GraphStrip'
+import { ShapeSelect } from './ShapeSelect'
+
+const TRAFFIC_ONLY: GraphData = {
+  axis: { start: 0, end: 300, ticks: [0, 60, 120, 180, 240, 300] },
+  max: 1500,
+  traffic: [[0, 300], [150, 300]],
+  upcoming: [[150, 300], [300, 300]],
+  picked: null,
+  response: { points: [[0, 0.1], [150, 0.1]], max: 1, down: [] },
+}
+const NOW: GraphMarkerData = { at: 150, rate: ['초당 300'], response: '응답 100ms', down: false }
+
+function graph(): HTMLElement {
+  return screen.getByRole('img', { name: '시간 그래프' })
+}
+
+// 선과 면에는 역할도 글자도 없어 어느 선인지(data-line)로 찾는다
+function linesIn(): Array<string | undefined> {
+  return [...graph().querySelectorAll<SVGPathElement>('[data-line]')].map((path) => path.dataset.line)
+}
+
+function marker(kind: 'now' | 'pointer'): HTMLElement | null {
+  return graph().querySelector<HTMLElement>(`[data-marker="${kind}"]`)
+}
+
+describe('SPEC-005 그래프', () => {
+  it('AC-17 축의 눈금에 시각이 적히고, 지금 선의 자리가 지난 시간 ÷ 시험 길이다', () => {
+    render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 75 }} />)
+
+    for (const time of ['0:00', '1:00', '2:00', '3:00', '4:00', '5:00']) expect(within(graph()).getByText(time)).toBeInTheDocument()
+    expect(marker('now')).toHaveStyle({ transform: 'translateX(25%)' })
+    expect(within(graph()).getByText('1:15')).toBeInTheDocument()
+  })
+
+  it('AC-18 고른 요소가 없으면 위 칸에 트래픽의 지난 선과 올 모양만 있다', () => {
+    render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} />)
+
+    expect(linesIn()).toEqual(['upcoming', 'traffic', 'response'])
+  })
+
+  it('AC-19 AC-20 처리 한도가 있는 요소면 들어오는 양·처리 한도 선과 못 따라간 구간마다의 면, 이름표가 있다', () => {
+    const picked: GraphData['picked'] = {
+      kind: 'load',
+      incoming: [[0, 900], [150, 900]],
+      limit: [[0, 500], [50, 1000], [100, 500]],
+      behind: [{ from: 0, to: 50 }, { from: 100, to: 150 }],
+    }
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, picked }} now={{ ...NOW, rate: ['초당 900', '처리 한도 500 · 개수 5'] }} />)
+
+    expect(linesIn()).toEqual(['limit', 'behind', 'behind', 'upcoming', 'traffic', 'incoming', 'response'])
+    expect(within(graph()).getByText('처리 한도 500 · 개수 5')).toBeInTheDocument()
+  })
+
+  it('AC-21 큐면 쌓인 것의 선이 제 눈금으로 있다', () => {
+    const waiting = [[0, 0], [150, 50]] as const
+    const { rerender } = render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, picked: { kind: 'queue', waiting, max: 50 } }} now={NOW} />)
+    const path = () => graph().querySelector('[data-line="waiting"]')?.getAttribute('d')
+    const full = path()
+
+    expect(linesIn()).toEqual(['upcoming', 'traffic', 'waiting', 'response'])
+    rerender(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, picked: { kind: 'queue', waiting, max: 100 } }} now={NOW} />)
+    expect(path()).not.toBe(full)
+  })
+
+  it('AC-23 무너진 구간마다 응답 시간 선이 덧그려지고, 무너진 때의 응답 글자가 문제 색 표시를 갖는다', () => {
+    const response = { ...TRAFFIC_ONLY.response, down: [{ from: 10, to: 20 }, { from: 60, to: 150 }] }
+    render(<Graph label="시간 그래프" data={{ ...TRAFFIC_ONLY, response }} now={{ ...NOW, response: '응답 3.0초', down: true }} />)
+
+    expect(linesIn().filter((line) => line === 'response-down')).toHaveLength(2)
+    expect(within(graph()).getByText('응답 3.0초')).toHaveAttribute('data-down', 'true')
+  })
+
+  it('AC-25 포인터 값을 받으면 그 시각의 선과 이름표가 생기고, 없으면 사라진다. 지나지 않은 시각은 응답 글자가 없다', () => {
+    const pointer: GraphMarkerData = { at: 270, rate: ['초당 1,111'], response: null, down: false }
+    const { rerender } = render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} pointer={pointer} />)
+
+    expect(marker('pointer')).toHaveStyle({ transform: 'translateX(90%)' })
+    expect(marker('pointer')?.children).toHaveLength(2)
+    expect(marker('pointer')?.textContent).toBe('4:30초당 1,111')
+    rerender(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} pointer={null} />)
+    expect(marker('pointer')).toBeNull()
+    expect(marker('now')).not.toBeNull()
+  })
+
+  it('AC-28 지금 선이 오른쪽 끝에 있으면 이름표가 왼쪽에 놓인다', () => {
+    const { rerender } = render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} />)
+    expect(marker('now')).toHaveAttribute('data-side', 'right')
+
+    rerender(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 300 }} />)
+    expect(marker('now')).toHaveAttribute('data-side', 'left')
+  })
+
+  it('AC-31 지금 시각만 바뀌면 선과 눈금은 그대로 두고 지금 선만 고친다', () => {
+    const { rerender } = render(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 150 }} />)
+    const observer = new MutationObserver(() => undefined)
+    observer.observe(graph(), { attributes: true, childList: true, characterData: true, subtree: true })
+
+    // 선의 경로를 다시 구하면 점 목록을 다시 훑는다
+    const redraw = vi.spyOn(TRAFFIC_ONLY.traffic, 'map')
+
+    // 같은 초 안이라 글자도 그대로다
+    rerender(<Graph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 150.5 }} />)
+
+    const changes = observer.takeRecords()
+    observer.disconnect()
+    expect(redraw).not.toHaveBeenCalled()
+    expect(changes.map(({ target, attributeName }) => [target, attributeName])).toEqual([[marker('now'), 'style']])
+  })
+
+  it('AC-26 아직 돌지 않았으면(점 없음, 지금 없음) 눈금과 올 모양만 남고 깨지지 않는다', () => {
+    const empty: GraphData = { ...TRAFFIC_ONLY, max: 0, traffic: [], response: { points: [], max: 0, down: [] } }
+    render(<Graph label="시간 그래프" data={empty} now={null} />)
+
+    expect(marker('now')).toBeNull()
+    expect(graph().innerHTML).not.toMatch(/NaN|Infinity/)
+  })
+})
+
+describe('SPEC-005 그래프 띠', () => {
+  const legend = [{ line: 'traffic', label: '트래픽' }, { line: 'behind', label: '못 따라간 동안' }] as const
+
+  it('AC-16 접는 단추가 펼침을 알리고, 누르면 알린다. 접히면 머리 줄만 남고 그래프를 그리지 않는다', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(<GraphStrip open onToggle={onToggle} legend={legend}>안의 그래프</GraphStrip>)
+    const strip = within(screen.getByRole('region', { name: '그래프' }))
+    const toggle = strip.getByRole('button', { name: '그래프' })
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(strip.getByText('안의 그래프')).toHaveAttribute('id', toggle.getAttribute('aria-controls'))
+    fireEvent.click(toggle)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+
+    rerender(<GraphStrip open={false} onToggle={onToggle} legend={legend}>안의 그래프</GraphStrip>)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).not.toHaveAttribute('aria-controls')
+    expect(strip.queryByText('안의 그래프')).not.toBeInTheDocument()
+  })
+
+  it('범례는 받은 항목만 순서대로 보인다', () => {
+    render(<GraphStrip open onToggle={() => undefined} legend={legend}>그래프</GraphStrip>)
+    const items = within(screen.getByRole('list', { name: '범례' })).getAllByRole('listitem')
+
+    expect(items.map((item) => item.textContent)).toEqual(['트래픽', '못 따라간 동안'])
+  })
+})
+
+describe('SPEC-005 모양 고르는 칸', () => {
+  const options = [{ value: 'flat', label: '일정' }, { value: 'spike', label: '갑자기' }]
+
+  it('AC-7 받은 이름으로 찾히고 고르면 고른 값을 알린다. 받은 점들이 그림이 되고 그림은 읽히지 않는다', () => {
+    const onChange = vi.fn()
+    const { container } = render(<ShapeSelect name="사용자 모양" value="flat" options={options} points={[[0, 0.25], [0.2, 1], [1, 1]]} onChange={onChange} />)
+    const select = screen.getByRole('combobox', { name: '사용자 모양' })
+
+    expect(select).toHaveValue('flat')
+    fireEvent.change(select, { target: { value: 'spike' } })
+    expect(onChange).toHaveBeenCalledWith('spike')
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('path')?.getAttribute('d')?.match(/[ML]/g)).toHaveLength(3)
+  })
+})

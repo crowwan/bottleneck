@@ -30,6 +30,9 @@ describe('디자인 카탈로그', () => {
       '이름 메뉴',
       '예시 작은 그림',
       '알림 한 줄',
+      '모양·길이 고르는 칸',
+      '그래프 띠',
+      '그래프',
     ])
   })
 
@@ -65,6 +68,26 @@ describe('디자인 카탈로그', () => {
       '파일을 열지 못했습니다 — 더 새 판에서 만든 파일입니다',
     ])
     expect(within(section).getAllByRole('button', { name: '알림 닫기' })).toHaveLength(1)
+  })
+
+  it('SPEC-005 모양 넷과 시험 길이를 고르는 칸으로 보인다', () => {
+    render(<Catalog />)
+    const selects = within(screen.getByRole('region', { name: '모양·길이 고르는 칸' })).getAllByRole('combobox')
+
+    expect(selects.map((select) => within(select).getByRole('option', { selected: true }).textContent)).toEqual(['일정', '서서히', '갑자기', '계단', '5분'])
+  })
+
+  it('SPEC-005 그래프 띠를 펼침과 접힘으로, 그래프를 여덟 가지 상태로 보인다', () => {
+    render(<Catalog />)
+    const [strips, graphs] = ['그래프 띠', '그래프'].map((title) => {
+      const section = screen.getByRole('heading', { level: 2, name: title }).closest('section')
+      if (section === null) throw new Error(`카탈로그에 "${title}" 묶음이 없다`)
+      return within(section)
+    })
+
+    expect(strips.getAllByRole('button', { name: '그래프' }).map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+    expect(strips.getAllByRole('img')).toHaveLength(1)
+    expect(graphs.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(8)
   })
 
   it('색 견본마다 토큰 이름이 붙는다', () => {

@@ -1,0 +1,46 @@
+// 그래프가 그릴 값의 타입(SPEC-005 "그래프 띠"). 그래프 부품은 이 값만 받고 계산·아키텍처를 모른다.
+// 시각은 모두 계산의 시각(초), 값은 화면 단위로 바꾸지 않은 수다(양은 초당, 쌓인 것은 건, 응답 시간은 초).
+// 이름표의 글자만 받는 쪽이 만들어 준다(숫자 표기는 src/display 가 기준)
+
+// 점 하나: (시각, 값). 목록은 시각 순서
+export type GraphPoint = readonly [at: number, value: number]
+
+// 시각의 구간(못 따라간 동안, 먼저 무너진 곳이 있는 동안). to 는 그친 시각, 아직 그치지 않았으면 마지막 점의 시각
+export type GraphSpan = { readonly from: number; readonly to: number }
+
+// 시간 축: 왼쪽 끝과 오른쪽 끝의 시각, 눈금의 시각. 시험 길이를 넘어 도는 동안은 받는 쪽이 셋을 함께 민다
+export type GraphAxis = { readonly start: number; readonly end: number; readonly ticks: readonly number[] }
+
+// 고른 요소에 따라 위 칸에 더 그리는 것
+export type PickedLines =
+  // 처리량이 있는 요소. 처리 한도가 없는 요소는 limit·behind 가 빈 목록
+  | {
+      readonly kind: 'load'
+      readonly incoming: readonly GraphPoint[] // 들어오는 양. 같은 시각의 점은 하나
+      readonly limit: readonly GraphPoint[] // 처리 한도. 다음 점까지 그 값인 계단으로 그린다
+      readonly behind: readonly GraphSpan[] // 못 따라간 동안. 이 안에서 들어오는 양이 한도 위인 곳만 칠한다
+    }
+  // 큐. 단위가 달라 제 눈금(max)을 갖는다
+  | { readonly kind: 'queue'; readonly waiting: readonly GraphPoint[]; readonly max: number }
+
+// 그래프의 선과 면. 새 점이 들어오거나 올 모양이 바뀔 때만 새 객체로 준다(같은 객체면 선을 다시 그리지 않는다)
+export type GraphData = {
+  readonly axis: GraphAxis
+  readonly max: number // 위 칸(초당 양) 세로 눈금의 끝. 여유를 더한 값. 0 이면 선이 바닥에 붙는다
+  readonly traffic: readonly GraphPoint[] // 트래픽, 지난 것
+  readonly upcoming: readonly GraphPoint[] // 올 모양, 지금부터 축 끝까지. 바로 뛰는 곳은 같은 시각의 점 둘
+  readonly picked: PickedLines | null
+  readonly response: {
+    readonly points: readonly GraphPoint[]
+    readonly max: number // 아래 칸 세로 눈금의 끝
+    readonly down: readonly GraphSpan[] // 먼저 무너진 곳이 있는 동안
+  }
+}
+
+// 세로 선 하나와 그 옆 이름표. 지금 선과 포인터 선이 같은 모양을 쓴다
+export type GraphMarkerData = {
+  readonly at: number
+  readonly rate: readonly string[] // 위 칸의 글자, 한 줄에 하나. 첫 줄이 굵다("초당 1,200", "처리 한도 1,000 · 개수 10+2")
+  readonly response: string | null // 아래 칸의 글자("응답 3.0초 · 오류 20%"). 지나지 않은 시각이면 null
+  readonly down: boolean // 먼저 무너진 곳이 있는 때인가(아래 칸 글자가 빨강)
+}

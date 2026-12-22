@@ -57,6 +57,10 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--color-edge', '--color-block'],
   // 알림 한 줄의 닫기(SPEC-004): 포커스면 흰 칸 안쪽에 링
   ['--color-ring', '--color-on-notice'],
+  // 시간 그래프(SPEC-005 AC-30): 못 따라간 동안의 면과 맞닿는 선. 면의 테두리(빨강)와 들어오는 양의 선(먹).
+  // 흰 띠 위의 선(먹·회색·빨강)은 위의 --color-block 쌍과 같다
+  ['--color-down', '--color-behind'],
+  ['--color-ink', '--color-behind'],
 ]
 // 3:1 을 재지 않는 색과 이유는 docs/design.md "접근성 > 대비" 에 있다:
 // 평소 테두리(--color-line), 게이지 빈 자리(--color-track), 바닥 점(--color-grid), 면끼리(바닥·블록)
@@ -93,6 +97,10 @@ describe('디자인 토큰', () => {
   it('SPEC-003 꺼진 단추의 그림(--color-ink-disabled)은 흰 면 위에서 보이되(2:1 이상) 켜진 그림(먹)보다 흐리다', () => {
     expect(ratio('--color-ink-disabled', '--color-block')).toBeGreaterThanOrEqual(2)
     expect(ratio('--color-ink-disabled', '--color-block')).toBeLessThan(ratio('--color-ink', '--color-block'))
+  })
+
+  it('SPEC-005 고른 요소의 선·무너진 동안의 선(--graph-line-w-strong)은 다른 선(--graph-line-w)보다 굵다', () => {
+    expect(pixels('--graph-line-w')).toBeLessThan(pixels('--graph-line-w-strong'))
   })
 
   it('SPEC-004 알림 한 줄의 바탕은 요소의 무너짐 빨강이 아니다(앱의 알림에는 빨강을 쓰지 않는다)', () => {
