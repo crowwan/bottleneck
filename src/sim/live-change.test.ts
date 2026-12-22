@@ -303,7 +303,7 @@ describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () 
   const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
   const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 15, scaleDownWait: 0, startupTime: 30 }
 
-  // 넷이 초당 600 을 받는다: 사용률 기준이면 원하는 수 9, 대기열 기준이면 쌓인 것 ÷ 맡을 건수
+  // 넷이 초당 600 을 받는다: 사용률 기준이면 원하는 수 9, 대기열 기준이면 (쌓인 것 + 처리 중인 것) ÷ 맡을 건수
   function api(autoscale: Partial<AutoscaleSettings> = {}): Architecture {
     return {
       duration: 300,
@@ -320,8 +320,8 @@ describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () 
   it('AC-22 방식을 바꾸면 파드·노드·시각이 그대로 이어지고, 다음 확인부터 새 방식으로 늘린다', () => {
     const before = run(api(), ONE_SECOND * 20)
     expect(podsOf(before)).toEqual([4, 0, 4, 2])
-    // 30초의 쌓인 것은 6,000 가까이라 큐 기준의 원하는 수는 6
-    const queueBased = api({ method: 'queue', min: 0, perPod: 1000 })
+    // 30초의 쌓인 것과 처리 중인 것(40)의 합은 6,000쯤이라 큐 기준의 원하는 수는 6
+    const queueBased = api({ method: 'queue', min: 0, perPod: 1100 })
     const switched = step(queueBased, before)
     expect(podsOf(switched)).toEqual([4, 0, 4, 2])
     expect(readResult(switched).time).toBeCloseTo(20 + STEP_SECONDS, 10)
