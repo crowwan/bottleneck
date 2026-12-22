@@ -3,7 +3,7 @@
 // 시계와 프레임 요청(FrameSource), 탭 가림(Visibility)은 밖에서 넣어 테스트가 진짜 시간에 기대지 않는다
 // 부하 테스트의 끝도 여기서 안다(SPEC-005 "모양이 끝나면"): 시험 길이의 걸음에서 스스로 멈추고, 길이·모양이 바뀌면 처음부터 돈다
 import { connectedSourcesOf, type Architecture } from '../sim/architecture'
-import { createState, readResult, step, STEP_SECONDS, type SimResult, type SimState } from '../sim/step'
+import { createState, readResult, step, STEP_SECONDS, withoutRemoved, type SimResult, type SimState } from '../sim/step'
 
 // 한 프레임에 도는 걸음의 끝. 넘게 밀린 시간은 버린다(화면이 얼지 않게, 스펙 "예외와 경계 상황").
 // 16배는 60프레임에서 5~6 걸음, 30프레임에서 10~11 걸음이라 여기에 걸리지 않는다. 걸리는 것은 그보다 긴 멈춤이다
@@ -32,7 +32,7 @@ export type SimLoopOptions = {
 
 export type SimLoop = {
   subscribe(listener: () => void): () => void
-  getResult(): SimResult // 알릴 때까지 같은 객체
+  getResult(): SimResult // 알리거나 요소를 지운 아키텍처를 받을 때까지 같은 객체
   isFinished(): boolean // 부하 테스트가 끝나서 멈춰 있는가. 바뀌면 subscribe 로 알린다
   getArchitecture(): Architecture
   // 지금 결과를 낸 아키텍처. 멈춘 동안 고친 것은 다음 걸음까지 들어 있지 않다(결과를 그때의 설정값과 견주는 곳이 쓴다)
@@ -40,6 +40,7 @@ export type SimLoop = {
   start(): void // 프레임 요청과 탭 가림 듣기를 시작한다
   stop(): void // 모두 놓는다(화면에서 빠질 때)
   // 다음 걸음부터 새 아키텍처로. 상태(대기열·시각)는 이어진다(SPEC-001 AC-36).
+  // 지운 요소는 걸음을 기다리지 않고 상태와 결과에서 바로 뺀다(알리지 않는다). 멈춘 채 되돌려도 처음 상태에서 시작한다.
   // 길이가 바뀌었거나, 시각이 길이에 닿은 뒤 모양이 바뀌었으면 시각과 대기열을 0 으로(멈춤·빠르기는 그대로, SPEC-005)
   setArchitecture(architecture: Architecture): void
   setSpeed(speed: number): void
@@ -154,6 +155,11 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
     setArchitecture(next) {
       const previous = architecture
       architecture = next
+      const kept = withoutRemoved(next, state)
+      if (kept !== state) {
+        state = kept
+        result = readResult(state)
+      }
       const pastEnd = state.steps >= lastStepOf(previous)
       if (next.duration !== previous.duration || (pastEnd && shapeChanged(previous, next))) {
         restart()

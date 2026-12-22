@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import type { ComputeSettings, SimElement } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
+import { PRODUCTS } from './sim/products'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
@@ -186,6 +187,42 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(findCluster()).toBeNull()
     pick('API 서버')
     expect(summary()).toBe(first)
+  })
+
+  it('AC-22 멈춘 채 지웠다가 걸음 없이 바로 되돌려도 처음 상태의 칸이고, 이어 가면 처음 상태에서 다시 시작한다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    const first = summary()
+    runUntil(frames, () => boxes().length > 1)
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+
+    pick('API 서버')
+    expect(summary()).toBe(first)
+    fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
+    runFor(frames, 0.6)
+    expect(summary()).toBe(first)
+  })
+
+  it('EKS 컴퓨트가 둘이면 고른 하나의 노드와 파드만 보인다. 큐 뒤의 EKS 도 칸이 있다', () => {
+    renderApp({
+      id: 'asyncQueue',
+      compute: (settings) => (settings.nodes === null ? { ...PRODUCTS.eks.settings, count: 5 } : settings),
+    })
+    pick('API 서버')
+    expect(summary()).toBe('API 서버 클러스터. 노드 4. 파드 도는 중 16')
+    pick('작업 처리')
+    expect(summary()).toBe('작업 처리 클러스터. 노드 2. 파드 도는 중 5')
+  })
+
+  it('문제 목록 화면에는 자동 확장을 켠 EKS 가 있어도 칸이 없다', () => {
+    const document = documentFromExample(exampleById('autoscaleApi'))
+    const [connection] = document.architecture.connections
+    const broken = { ...document.architecture, connections: [{ ...connection, to: '없는 요소' }] }
+    render(<App initialDocument={{ ...document, architecture: broken }} screenWidth={manualScreenWidth(false)} storage={memoryStorage()} />)
+    expect(screen.getByRole('region', { name: '기준 예시를 그릴 수 없다' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: / 클러스터\. / })).toBeNull()
   })
 
   it('멈춘 동안 설정을 바꾸면 칸은 그대로이고 이어 가면 바뀐다. 다시 골라도 같다', () => {

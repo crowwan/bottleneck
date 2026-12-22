@@ -9,6 +9,7 @@ import {
   type AriaLabelConfig,
   type OnEdgesChange,
   type OnNodesChange,
+  type Viewport,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, type ReactNode, type Ref, type RefObject } from 'react'
@@ -137,7 +138,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             isValidConnection={connecting.handlers?.isValidConnection}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
-            <InitialView />
+            <InitialView refit={!editable} />
             <PlacementHandle ref={ref} section={section} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             <Panel position="bottom-left">
               <FitViewButton />
@@ -155,28 +156,35 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   )
 }
 
-// 처음 보이는 자리(viewport.ts): 요소의 크기를 잰 뒤 한 번만 놓는다(React Flow 의 fitView 대신). 넓으면 "전체 보기"와 같고,
-// 좁아서 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 보인다
-function InitialView() {
+// 처음 보이는 자리(viewport.ts): 요소의 크기를 잰 뒤 놓는다(React Flow 의 fitView 대신). 넓으면 "전체 보기"와 같고,
+// 좁아서 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 보인다.
+// refit(보기만 하는 좁은 화면)이면 캔버스의 크기가 바뀔 때(그래프 띠를 펼치고 접음) 다시 놓는다. 놓은 자리에서 사람이 밀거나 확대했으면
+// 건드리지 않는다. 고칠 수 있는 화면은 처음 한 번뿐이다: 블록을 고르기만 해도 띠의 높이가 바뀌어 누른 블록이 포인터 밑에서 달아난다
+function InitialView({ refit }: { refit: boolean }) {
   // 요소마다 잰 크기가 있는가. 바뀜 처리기 없는 통제 모드라 React Flow 의 useNodesInitialized 는 늘 false 다(잰 크기가 넘긴 nodes 에 실리지 않는다)
   const measured = useNodesStore(
     (state) => state.nodeLookup.size > 0 && [...state.nodeLookup.values()].every((node) => (node.measured.width ?? 0) > 0),
   )
   const width = useViewportStore((state) => state.width)
   const height = useViewportStore((state) => state.height)
-  const { getNodes, getNodesBounds, setViewport, viewportInitialized } = useReactFlow()
-  const placed = useRef(false)
+  const { getNodes, getNodesBounds, getViewport, setViewport, viewportInitialized } = useReactFlow()
+  const placed = useRef<Viewport | null>(null) // 마지막으로 놓은 자리
 
   // 요소를 잰 그 커밋에서 그리기 전에 놓는다(잠깐 1배·왼쪽 위로 보였다가 옮겨 가지 않게)
   useLayoutEffect(() => {
     // 밀기·확대(panZoom)가 준비되기 전에 놓으면 무시된다
-    if (placed.current || !viewportInitialized || !measured || width === 0 || height === 0) return
-    placed.current = true
+    if (!viewportInitialized || !measured || width === 0 || height === 0) return
+    if (placed.current !== null && !(refit && isSameViewport(placed.current, getViewport()))) return
     // id 로 물어야 잰 크기(React Flow 안의 요소)로 범위를 구한다
-    void setViewport(initialViewport(getNodesBounds(getNodes().map((node) => node.id)), { width, height }))
-  }, [viewportInitialized, measured, width, height, getNodes, getNodesBounds, setViewport])
+    placed.current = initialViewport(getNodesBounds(getNodes().map((node) => node.id)), { width, height })
+    void setViewport(placed.current)
+  }, [refit, viewportInitialized, measured, width, height, getNodes, getNodesBounds, getViewport, setViewport])
 
   return null
+}
+
+function isSameViewport(a: Viewport, b: Viewport): boolean {
+  return a.x === b.x && a.y === b.y && a.zoom === b.zoom
 }
 
 type PlacementHandleProps = {

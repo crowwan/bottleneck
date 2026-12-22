@@ -1,5 +1,6 @@
 // 한 걸음 (SPEC-001 "한 걸음"). 화면이 아는 것은 셋뿐이다:
 //   createState(아키텍처) → 처음 상태, step(아키텍처, 상태) → 다음 상태, readResult(상태) → 결과
+// 계산 고리는 하나 더 쓴다: withoutRemoved(아키텍처, 상태) → 지운 요소를 잊은 상태(걸음 없이 지웠다 되돌릴 때)
 // 상태는 바꾸지 않고 새 값을 돌려준다. 난수와 진짜 시계를 쓰지 않아 같은 입력이면 같은 출력이다
 import type { Architecture, Connection, ConnectionMode, SimElement } from './architecture'
 import { initialAutoscale, nextAutoscale, type AutoscaleState } from './autoscale'
@@ -238,6 +239,27 @@ export function step(architecture: Architecture, previous: SimState): SimState {
   )
   const statuses = judgeStatuses(architecture, { elements, queues }, previous.statuses, time)
   return { steps, elements, connections, queues, sources: sourcesOf(architecture, elements), autoscale, statuses }
+}
+
+// 아키텍처에 없는 요소의 상태를 뺀다. 빠진 것이 없으면 받은 상태 그대로다
+// 걸음이 하는 일과 같지만, 걸음 사이에 지웠다가 되돌리면 걸음은 지운 것을 모르므로 고친 때에 바로 뺀다.
+// 먼저 무너진 곳이 빠졌으면 다음 걸음이 다시 정할 때까지 없음이다
+export function withoutRemoved(architecture: Architecture, state: SimState): SimState {
+  const ids = new Set(architecture.elements.map(({ id }) => id))
+  if ([...state.elements.keys()].every((id) => ids.has(id))) return state
+
+  function kept<T>(values: ReadonlyMap<string, T>): Map<string, T> {
+    return new Map([...values].filter(([id]) => ids.has(id)))
+  }
+  const { elements, firstDown } = state.statuses
+  return {
+    ...state,
+    elements: kept(state.elements),
+    queues: kept(state.queues),
+    sources: kept(state.sources),
+    autoscale: kept(state.autoscale),
+    statuses: { elements: kept(elements), firstDown: firstDown !== null && ids.has(firstDown) ? firstDown : null },
+  }
 }
 
 // 상태에서 화면이 읽을 결과를 꺼낸다

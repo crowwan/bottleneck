@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
 
 // 그래프 띠의 클러스터 칸의 실제 배치(SPEC-006 #141): 그래프의 오른쪽·아래, 기본값의 범위가 스크롤 없이 드는지, 넘칠 때, 색과 대비,
-// 폭 1024 미만과 390, 칸이 있을 때 예시 넷의 블록.
+// 폭 1024 미만과 390(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 넷의 블록.
 // 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성과 클래스로 찾는다("요소 찾기"의 예외).
 // 예시의 정확한 시각에 기대지 않고 그 모습이 되기를 기다린다
 
@@ -49,6 +49,13 @@ function hiddenHeight(page: Page): Promise<number> {
 
 function pageWidth(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth)
+}
+
+// 캔버스의 크기가 바뀐 것을 React Flow 가 재고 그 결과가 그려질 때까지(프레임 셋). "그대로다"는 기다릴 바뀜이 없어 프레임으로 기다린다
+async function afterResize(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve))
+  })
 }
 
 async function visit(page: Page, width: number, height: number): Promise<void> {
@@ -203,10 +210,16 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
       await visit(page, width, 844)
       await openCluster(page, { count: 44 })
       const graphBefore = await boxOf(graphOf(page))
+      const { height } = await boxOf(canvasOf(page))
+      const block = await boxOf(blockNamed(page, 'API 서버'))
       await pickApi(page)
 
       const graph = await boxOf(graphOf(page))
       const cluster = await boxOf(clusterOf(page))
+      // 캔버스가 낮아져도 누른 블록은 그 자리다(고치는 화면은 다시 놓지 않는다)
+      await expect.poll(async () => (await boxOf(canvasOf(page))).height).toBeLessThan(height)
+      await afterResize(page)
+      expect((await boxOf(blockNamed(page, 'API 서버'))).y).toBe(block.y)
       expect(graph.width).toBe(graphBefore.width)
       expect(cluster.y).toBeGreaterThanOrEqual(graph.y + graph.height)
       expect(cluster.x).toBeCloseTo(graph.x, 0)
@@ -231,6 +244,42 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(cluster.x + cluster.width).toBeLessThanOrEqual(390)
     await expectAllInside(page)
     expect(await pageWidth(page)).toBe(390)
+  })
+
+  test('AC-25 폭 390 에서 띠를 펼치고 접으면 블록이 바뀐 캔버스 높이의 가운데에 다시 놓이고, 손으로 민 뒤에는 그대로다', async ({ page }) => {
+    await visit(page, 390, 844)
+    await openFromMenu(page, AUTOSCALE)
+    await expect.poll(() => blocksOf(page).count()).toBe(4)
+    const user = blockNamed(page, '사용자')
+    await expect(user).toBeVisible()
+    const start = await boxOf(user)
+    // 블록 가운데와 캔버스 가운데의 세로 거리
+    const offset = async () => {
+      const [canvas, block] = await Promise.all([boxOf(canvasOf(page)), boxOf(user)])
+      return block.y + block.height / 2 - (canvas.y + canvas.height / 2)
+    }
+    const centered = await offset()
+
+    await toggleOf(page).click()
+    await expect(clusterOf(page)).toBeVisible()
+    expect((await boxOf(canvasOf(page))).height).toBeLessThan(330)
+    await expect.poll(offset).toBeCloseTo(centered, 0)
+    expect((await boxOf(user)).width).toBeCloseTo(start.width, 0)
+    await toggleOf(page).click()
+    await expect.poll(async () => (await boxOf(user)).y).toBeCloseTo(start.y, 0)
+
+    const canvas = await boxOf(canvasOf(page))
+    await page.mouse.move(canvas.x + 30, canvas.y + 30)
+    await page.mouse.down()
+    await page.mouse.move(canvas.x + 70, canvas.y + 60, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(async () => (await boxOf(user)).y).toBeCloseTo(start.y + 30, 0)
+    const moved = await boxOf(user)
+    await toggleOf(page).click()
+    await expect(clusterOf(page)).toBeVisible()
+    await expect.poll(async () => (await boxOf(canvasOf(page))).height).toBeLessThan(330)
+    await afterResize(page)
+    expect(await boxOf(user)).toEqual(moved)
   })
 
   test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 넷의 블록이 처음 화면에 다 보인다', async ({ page }) => {

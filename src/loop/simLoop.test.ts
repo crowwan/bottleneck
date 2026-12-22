@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import type { Architecture, LoadShape } from '../sim/architecture'
+import { PRODUCTS } from '../sim/products'
 import { connect, compute, HUNDRED, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
@@ -183,6 +184,64 @@ describe('SPEC-002 흐름 보기 — 계산 고리', () => {
 
     expect(loop.getResult().time).toBeCloseTo(0.25)
     expect(loop.getResult().elements.get('user')?.outgoing).toBe(1500)
+  })
+
+  it('SPEC-003 SPEC-006 멈춘 채 지웠다가 걸음 없이 되돌린 요소는 처음 상태에서 시작하고, 시각과 다른 요소의 상태는 이어진다', () => {
+    const scaled = compute('c', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1 } })
+    const architecture: Architecture = {
+      duration: 300,
+      elements: [source('s', 300), scaled, source('t', 150), compute('other', HUNDRED)],
+      connections: [connect('s', 'c', { timeout: 60 }), connect('t', 'other', { timeout: 60 })],
+    }
+    const frames = manualFrames()
+    const loop = createSimLoop(architecture, { frames, visibility: manualVisibility(), speed: 16 })
+    loop.start()
+    frames.advance(0)
+    for (let frame = 0; frame < 60; frame += 1) frames.advance(37.5) // 36초: 파드가 둘 더 생겼다
+    loop.setRunning(false)
+    const before = loop.getResult()
+    expect(before.elements.get('c')?.starting).toBeGreaterThan(0)
+    expect(before.elements.get('c')?.queue).toBeGreaterThan(1000)
+    expect(before.firstDown).not.toBeNull()
+
+    loop.setArchitecture({
+      ...architecture,
+      elements: architecture.elements.filter(({ id }) => id !== 'c'),
+      connections: architecture.connections.filter(({ to }) => to !== 'c'),
+    })
+    loop.setArchitecture(architecture)
+    expect(loop.getResult().elements.has('c')).toBe(false)
+    expect(loop.getResult().time).toBe(before.time)
+
+    loop.setRunning(true)
+    frames.advance(0)
+    frames.advance(50 / 16)
+    const after = loop.getResult()
+    expect(after.time).toBeCloseTo(before.time + 0.05)
+    // 한 걸음에 쌓이는 것: (300 − 100) × 0.05 = 10
+    expect(after.elements.get('c')?.queue).toBeCloseTo(10)
+    expect(after.elements.get('c')).toMatchObject({ count: 1, starting: 0 })
+    expect(after.elements.get('other')?.queue).toBeCloseTo((before.elements.get('other')?.queue ?? 0) + 2.5)
+  })
+
+  it('멈춘 채 먼저 무너진 곳을 지우면 결과에서 바로 빠진다. 지우지 않은 고침은 결과를 바꾸지 않는다', () => {
+    const { loop, frames } = startLoop()
+    const busy = baselineAt(1500)
+    loop.setArchitecture(busy)
+    frames.advance(500)
+    loop.setRunning(false)
+    const before = loop.getResult()
+    expect(before.firstDown).toBe('db')
+    loop.setArchitecture(baselineAt(700))
+    expect(loop.getResult()).toBe(before)
+
+    loop.setArchitecture({
+      ...busy,
+      elements: busy.elements.filter(({ id }) => id !== 'db'),
+      connections: busy.connections.filter(({ from, to }) => from !== 'db' && to !== 'db'),
+    })
+    expect(loop.getResult().firstDown).toBeNull()
+    expect(loop.getResult().elements.get('api')).toEqual(before.elements.get('api'))
   })
 
   it('끝내면(stop) 프레임과 탭 가림 알림을 모두 놓는다', () => {

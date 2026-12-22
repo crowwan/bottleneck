@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { blockNamed, opened, openFromMenu } from './docPage'
 
-// SPEC-005 부하 테스트를 한 번에 지나가는 흐름(AC-43, #118): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
+// 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
 
 const FINISHED = '끝 값으로 이어 가기'
@@ -63,5 +63,39 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
     expect(after).toHaveLength(1)
     expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
     expect(after[0].to - after[0].from).toBeLessThan(before[0].to - before[0].from - 10)
+  })
+})
+
+test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
+  test('AC-40 "자동 확장하는 API"를 끝까지 돌린 뒤 노드가 뜨는 시간을 줄여 처음부터 다시 돌리면, 그래프의 못 따라간 동안이 짧아진다', async ({ page }) => {
+    test.setTimeout(240_000)
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, '자동 확장하는 API')
+    await blockNamed(page, 'API 서버').click()
+    await page.getByRole('radio', { name: '16배' }).check()
+    await finished(page)
+
+    // 1:00 ~ 3:00 의 120초(스펙 "예시 자동 확장하는 API"). 점이 초마다라 두 초의 여유
+    const before = await behindSpans(page)
+    expect(before).toHaveLength(1)
+    expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(Math.abs(before[0].to - 180)).toBeLessThanOrEqual(2)
+    const cluster = page.getByRole('img', { name: /^API 서버 클러스터\. / })
+    await expect(cluster).toHaveAccessibleName(/^API 서버 클러스터\. 노드 4\. /)
+
+    const startup = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드가 뜨는 시간' })
+    await expect(startup).toHaveValue('60')
+    await startup.fill('30')
+    await startup.press('Enter')
+    await page.getByRole('button', { name: '처음부터' }).click()
+    await expect(page.getByRole('button', { name: '멈춤' })).toBeVisible()
+    await finished(page)
+
+    // 노드를 30초 덜 기다려 2:30 에 따라잡는다(90초)
+    const after = await behindSpans(page)
+    expect(after).toHaveLength(1)
+    expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(Math.abs(after[0].to - 150)).toBeLessThanOrEqual(2)
   })
 })
