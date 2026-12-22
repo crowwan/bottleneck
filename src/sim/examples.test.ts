@@ -98,8 +98,8 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
 describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
   const example = exampleById('autoscaleApi')
 
-  it('"자동 확장하는 API" 는 사용자 → ALB → API 서버(EKS) → DB(RDS 보통) 다', () => {
-    expect(linksOf(example.architecture)).toEqual(['사용자(user) → ALB(alb)', 'ALB(alb) → API 서버(eks)', 'API 서버(eks) → DB(rdsMedium)'])
+  it('"자동 확장하는 API" 는 사용자 → ALB → API 서버(EKS) → DB(RDS 크게) 다', () => {
+    expect(linksOf(example.architecture)).toEqual(['사용자(user) → ALB(alb)', 'ALB(alb) → API 서버(eks)', 'API 서버(eks) → DB(rdsLarge)'])
   })
 
   it('AC-41 사용자의 모양은 "갑자기", 꼭대기는 초당 600, 시험 길이는 5분이다', () => {

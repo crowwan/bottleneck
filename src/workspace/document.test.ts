@@ -6,6 +6,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById, EXAMPLES } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { exampleInV2 } from '../test/examplesInV2'
 import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
 import { blankDocument, documentFromExample, documentFromFile, isOpenUntouched, nameFromField, readSavedText } from './document'
 
@@ -83,10 +84,17 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
     for (const [id, text] of texts) {
       const file = documentFromFile(text, 'a.json')
       if (!file.ok) throw new Error('열지 못했다')
-      const example = documentFromExample(exampleById(id))
+      const example = documentFromExample(exampleInV2(id))
       expect(file.document).toEqual(example)
       expect(isOpenUntouched(file.document, example)).toBe(true)
     }
+  })
+
+  it('SPEC-006 판 2 로 내보낸 "자동 확장하는 API"는 DB 가 그때의 RDS 보통 그대로라, 지금의 그 예시가 열린 것이 아니다', () => {
+    const file = documentFromFile(V2_EXAMPLE_TEXTS.autoscaleApi, 'a.json')
+    if (!file.ok) throw new Error('열지 못했다')
+    expect(file.document.architecture.elements.find(({ id }) => id === 'db')?.product).toBe('rdsMedium')
+    expect(isOpenUntouched(file.document, documentFromExample(exampleById('autoscaleApi')))).toBe(false)
   })
 
   it('AC-34 순환이 있는 파일은 검사에 걸린 실패 값이고 문제 목록을 함께 준다', () => {
