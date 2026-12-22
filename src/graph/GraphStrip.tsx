@@ -1,8 +1,6 @@
 import { useId, type ReactNode } from 'react'
+import type { LegendItem } from './graphData'
 import './Graph.css'
-
-// 범례 한 항목: 그래프의 어느 선인가와 그 이름
-export type LegendItem = { readonly line: 'traffic' | 'upcoming' | 'incoming' | 'limit' | 'behind' | 'waiting'; readonly label: string }
 
 type GraphStripProps = {
   open: boolean

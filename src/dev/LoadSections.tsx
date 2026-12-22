@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { DURATION_OPTIONS, SHAPE_OPTIONS, shapePoints } from '../controls/loadTest'
 import { Graph } from '../graph/Graph'
-import type { GraphAxis, GraphData, GraphMarkerData, GraphPoint } from '../graph/graphData'
-import { GraphStrip, type LegendItem } from '../graph/GraphStrip'
+import type { GraphAxis, GraphData, GraphMarkerData, GraphPoint, LegendItem } from '../graph/graphData'
+import { GraphStrip } from '../graph/GraphStrip'
 import { ShapeSelect } from '../graph/ShapeSelect'
 import { SelectBox } from '../panel/fields'
 import { DEFAULT_DURATION, isLoadShape, type LoadShape } from '../sim/architecture'
@@ -22,8 +22,9 @@ const TRAFFIC_ONLY: GraphData = {
   traffic: TRAFFIC,
   upcoming: [[NOW, 1200], [240, 1200], [240, 300], [300, 300]],
   picked: null,
-  response: { points: [[0, 0.06], [NOW, 0.06]], max: 3.5, down: [] },
+  response: { lines: [[[0, 0.06], [NOW, 0.06]]], max: 3.5, down: [] },
 }
+const RESPONSE: readonly GraphPoint[] = [[0, 0.06], [59, 0.06], [64, 1.4], [72, 3], [NOW, 3]]
 // API 서버를 골랐을 때: 1:00 부터 못 따라가고 개수가 15초마다 는다. 따라잡지 못한 채 무너져 있다
 const PICKED: GraphData = {
   ...TRAFFIC_ONLY,
@@ -33,7 +34,7 @@ const PICKED: GraphData = {
     limit: [[0, 500], [90, 600], [105, 700], [120, 900], [NOW, 1000]],
     behind: [{ from: 59, to: NOW }],
   },
-  response: { points: [[0, 0.06], [59, 0.06], [64, 1.4], [72, 3], [NOW, 3]], max: 3.5, down: [{ from: 60, to: NOW }] },
+  response: { lines: [RESPONSE], max: 3.5, down: [{ from: 60, to: NOW }] },
 }
 const QUEUE: GraphData = {
   ...TRAFFIC_ONLY,
@@ -51,7 +52,7 @@ const SHIFTED: GraphData = {
     limit: [[80, 500], [105, 700], [135, 900], [165, 1100], [195, 1300], [270, 1200], [285, 1100], [300, 1000], [315, 900], [380, 900]],
     behind: [{ from: 80, to: 195 }],
   },
-  response: { points: [[80, 3], [195, 3], [215, 0.06], [380, 0.06]], max: 3.5, down: [{ from: 80, to: 215 }] },
+  response: { lines: [[[80, 3], [195, 3], [215, 0.06], [380, 0.06]]], max: 3.5, down: [{ from: 80, to: 215 }] },
 }
 
 // 좁은 폭: 2:50, 축의 반을 넘은 때
@@ -59,7 +60,7 @@ const NARROW: GraphData = {
   ...TRAFFIC_ONLY,
   traffic: [...TRAFFIC, [170, 1200]],
   upcoming: [[170, 1200], [240, 1200], [240, 300], [300, 300]],
-  response: { points: [...PICKED.response.points, [170, 3]], max: 3.5, down: [{ from: 60, to: 170 }] },
+  response: { lines: [[...RESPONSE, [170, 3]]], max: 3.5, down: [{ from: 60, to: 170 }] },
 }
 
 const TRAFFIC_NOW: GraphMarkerData = { at: NOW, rate: ['초당 1,200'], response: '응답 60ms', down: false }
@@ -107,9 +108,19 @@ const GRAPHS: readonly Sample[] = [
     pointer: { at: 270, rate: ['초당 300'], response: null, down: false },
   },
   {
+    caption: '보내는 요청이 없던 동안(0:45~1:30): 응답 시간의 선이 끊긴다',
+    legend: TRAFFIC_LEGEND,
+    data: {
+      ...TRAFFIC_ONLY,
+      traffic: [[0, 1200], [44, 1200], [45, 0], [89, 0], [90, 1200], [NOW, 1200]],
+      response: { lines: [[[0, 0.06], [44, 0.06]], [[90, 0.06], [NOW, 0.06]]], max: 0.08, down: [] },
+    },
+    now: TRAFFIC_NOW,
+  },
+  {
     caption: '아직 돌지 않음, 꼭대기 0: 올 모양이 바닥에 붙는다',
     legend: TRAFFIC_LEGEND,
-    data: { ...TRAFFIC_ONLY, max: 0, traffic: [], upcoming: [[0, 0], [300, 0]], response: { points: [], max: 0, down: [] } },
+    data: { ...TRAFFIC_ONLY, max: 0, traffic: [], upcoming: [[0, 0], [300, 0]], response: { lines: [], max: 0, down: [] } },
     now: null,
   },
 ]

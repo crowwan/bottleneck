@@ -77,7 +77,7 @@ describe('디자인 카탈로그', () => {
     expect(selects.map((select) => within(select).getByRole('option', { selected: true }).textContent)).toEqual(['일정', '서서히', '갑자기', '계단', '5분'])
   })
 
-  it('SPEC-005 그래프 띠를 펼침과 접힘으로, 그래프를 여덟 가지 상태로 보인다', () => {
+  it('SPEC-005 그래프 띠를 펼침과 접힘으로, 그래프를 아홉 가지 상태로 보인다', () => {
     render(<Catalog />)
     const [strips, graphs] = ['그래프 띠', '그래프'].map((title) => {
       const section = screen.getByRole('heading', { level: 2, name: title }).closest('section')
@@ -87,7 +87,7 @@ describe('디자인 카탈로그', () => {
 
     expect(strips.getAllByRole('button', { name: '그래프' }).map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     expect(strips.getAllByRole('img')).toHaveLength(1)
-    expect(graphs.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(8)
+    expect(graphs.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(9)
   })
 
   it('색 견본마다 토큰 이름이 붙는다', () => {

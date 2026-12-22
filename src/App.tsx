@@ -16,13 +16,14 @@ import { connectableKinds, newElementName, type EditCommand } from './edit/comma
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
-import { GraphStrip, type LegendItem } from './graph/GraphStrip'
+import { GraphStrip } from './graph/GraphStrip'
+import { legendOf, pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
 import { LiveGraph } from './graph/LiveGraph'
 import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
-import { documentVisibility, useSimLoop } from './loop/useSimLoop'
+import { documentVisibility, useSimLoop, useSimValue } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
@@ -206,11 +207,6 @@ type LiveViewProps = {
   onGraphToggle(): void
 }
 
-const GRAPH_LEGEND: readonly LegendItem[] = [
-  { line: 'traffic', label: '트래픽' },
-  { line: 'upcoming', label: '올 모양' },
-]
-
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
@@ -240,6 +236,9 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 푼다. 되살아난 요소는 고르지 않는다
   if (selection !== null && (!wide || !existsIn(architecture, selection))) setSelection(null)
+  // 그래프에 선을 더 그릴 고른 요소와, 범례가 가르는 처리 한도의 있고 없음(놓고 아직 돌지 않은 요소는 있는 것으로 본다)
+  const picked = pickedElementOf(architecture, selection?.type === 'element' ? selection.id : null)
+  const hasLimit = useSimValue(loop, (result) => picked !== null && result.elements.get(picked.id)?.capacity !== null)
   const editActions = useMemo(() => createEditActions(editorStore, setSelection), [editorStore])
   // 놓기 줄에서 놓기: 그 자리에 놓기 명령, 새 요소를 고른다
   const canvas = useRef<CanvasPlacement>(null)
@@ -319,8 +318,8 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
         </Canvas>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
-      <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={GRAPH_LEGEND}>
-        <LiveGraph loop={loop} history={history} architecture={architecture} narrow={!wide} />
+      <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={legendOf(picked, hasLimit)}>
+        <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} narrow={!wide} />
       </GraphStrip>
       <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (

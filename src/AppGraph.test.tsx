@@ -1,0 +1,243 @@
+// SPEC-005 그래프 띠(#117): 앱에서 고른 것에 따라 그래프의 선·이름표·범례가 바뀌는 것과 포인터 값.
+// 그릴 값의 규칙은 src/graph/graphView.test.ts, 이름표의 실제 자리는 e2e/graph.spec.ts 가 본다
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { App } from './App'
+import type { SimElement } from './sim/architecture'
+import { exampleById, type ExampleId } from './sim/examples'
+import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { memoryStorage } from './test/storage'
+import { documentFromExample } from './workspace/document'
+
+const TRAFFIC_LEGEND = ['트래픽', '올 모양']
+
+// change 는 예시의 요소를 바꾼다
+function renderApp(id: ExampleId = 'autoscaleApi', { wide = true, change = (element) => element }: { wide?: boolean; change?: (element: SimElement) => SimElement } = {}): ManualFrames {
+  const document = documentFromExample(exampleById(id))
+  const frames = manualFrames()
+  render(
+    <App
+      initialDocument={{ ...document, architecture: { ...document.architecture, elements: document.architecture.elements.map(change) } }}
+      frames={frames}
+      visibility={manualVisibility()}
+      screenWidth={manualScreenWidth(wide)}
+      storage={memoryStorage()}
+      saveTimer={manualTimer()}
+      pageHide={manualPageHide()}
+    />,
+  )
+  act(() => frames.advance(0))
+  fireEvent.click(screen.getByRole('radio', { name: '16배' }))
+  return frames
+}
+
+// 16배로 계산의 시각 seconds 초(0.6 의 배수로 올림)가 지나게 한다. 한 프레임 37.5ms = 12걸음(상한)
+function runFor(frames: ManualFrames, seconds: number): void {
+  act(() => {
+    frames.advance(0)
+    for (let frame = 0; frame < Math.ceil(seconds / 0.6); frame += 1) frames.advance(37.5)
+  })
+}
+
+function pick(name: string): void {
+  fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: new RegExp(`^${name},`) }))
+}
+
+function graph(): HTMLElement {
+  return screen.getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+}
+
+function legend(): Array<string | null> {
+  return within(screen.getByRole('list', { name: '범례' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+}
+
+// 선에는 역할도 글자도 없어 어느 선인지(data-line)로 찾는다. 위 칸에 그려진 선
+function linesInRate(): Array<string | undefined> {
+  return [...graph().querySelectorAll<SVGPathElement>('[data-lane="rate"] [data-line]')].map((path) => path.dataset.line)
+}
+
+function pathOf(line: string): string {
+  return graph().querySelector(`[data-line="${line}"]`)?.getAttribute('d') ?? ''
+}
+
+// 선이 시작하는 시각(초). 축은 0:00~5:00 이고 그림의 폭이 1000 이다
+function startOf(line: string): number {
+  return Math.round((Number(/^M([\d.]+)/.exec(pathOf(line))?.[1]) / 1000) * 300)
+}
+
+function marker(kind: 'now' | 'pointer'): HTMLElement | null {
+  return graph().querySelector<HTMLElement>(`[data-marker="${kind}"]`)
+}
+
+// jsdom 에는 배치가 없어 그래프의 폭(축 5분 = 300px)을 넣어 준다
+function pointAt(seconds: number): void {
+  vi.spyOn(graph(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 150))
+  fireEvent.pointerMove(graph(), { clientX: seconds })
+}
+
+describe('SPEC-005 그래프 띠 — 고른 요소의 선', () => {
+  it('AC-19 AC-20 컴퓨트를 고르면 들어오는 양·처리 한도·못 따라간 동안과 "처리 한도 N · 개수 N+M" 이 보이고, 풀면 사라진다', () => {
+    const frames = renderApp()
+    runFor(frames, 80.4)
+    expect(linesInRate()).toEqual(['upcoming', 'traffic'])
+    expect(legend()).toEqual(TRAFFIC_LEGEND)
+
+    pick('API 서버')
+    expect(linesInRate()).toEqual(['limit', 'behind', 'upcoming', 'traffic', 'incoming'])
+    expect(legend()).toEqual([...TRAFFIC_LEGEND, '들어오는 양', '처리 한도', '못 따라간 동안'])
+    expect(within(graph()).getByText('초당 600')).toBeInTheDocument()
+    expect(within(graph()).getByText('처리 한도 300 · 개수 3+1')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(linesInRate()).toEqual(['upcoming', 'traffic'])
+    expect(legend()).toEqual(TRAFFIC_LEGEND)
+  })
+
+  it('AC-19 컴퓨트가 아니면 개수가 없고, 넘은 적이 없으면 못 따라간 동안의 면도 없다', () => {
+    const frames = renderApp()
+    runFor(frames, 80.4)
+    pick('DB')
+
+    expect(linesInRate()).toEqual(['limit', 'upcoming', 'traffic', 'incoming'])
+    expect(within(graph()).getByText('처리 한도 800')).toBeInTheDocument()
+  })
+
+  it('처리 한도가 없는 요소를 고르면 들어오는 양만 있고 범례에도 처리 한도가 없다', () => {
+    // 한 건에 걸리는 시간이 0 이면 처리 한도가 없다
+    const frames = renderApp('autoscaleApi', {
+      change: (element) => (element.kind === 'db' ? { ...element, settings: { ...element.settings, workTime: 0 } } : element),
+    })
+    runFor(frames, 6)
+    pick('DB')
+
+    expect(legend()).toEqual([...TRAFFIC_LEGEND, '들어오는 양'])
+    expect(pathOf('incoming')).toMatch(/^M.+/)
+    expect(pathOf('limit')).toBe('')
+    expect(marker('now')?.textContent).toMatch(/^0:06초당 150응답/)
+  })
+
+  it('AC-21 큐를 고르면 쌓인 것의 선과 "쌓임 N" 이 보인다', () => {
+    const frames = renderApp('asyncQueue')
+    runFor(frames, 6)
+    pick('큐')
+
+    expect(linesInRate()).toEqual(['upcoming', 'traffic', 'waiting'])
+    expect(legend()).toEqual([...TRAFFIC_LEGEND, '쌓인 것'])
+    expect(within(graph()).getByText(/^쌓임 [\d,]+$/)).toBeInTheDocument()
+  })
+
+  it('발생원이나 연결을 고르면 더 그리지 않는다', () => {
+    const frames = renderApp()
+    runFor(frames, 6)
+    pick('사용자')
+    expect(screen.getByRole('textbox', { name: '이름' })).toHaveValue('사용자')
+    expect(linesInRate()).toEqual(['upcoming', 'traffic'])
+
+    fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('img', { name: /^호출: API 서버에서 DB까지/ }))
+    expect(screen.getByRole('heading', { name: 'API 서버에서 DB까지' })).toBeInTheDocument()
+    expect(linesInRate()).toEqual(['upcoming', 'traffic'])
+    expect(legend()).toEqual(TRAFFIC_LEGEND)
+  })
+
+  it('AC-22 멈춘 채 고른 요소를 바꾸면 새 요소의 지난 선이 처음 시각(0:01)부터 그려진다', () => {
+    const frames = renderApp()
+    runFor(frames, 90)
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    pick('API 서버')
+    const before = pathOf('incoming')
+    expect(startOf('incoming')).toBe(1)
+
+    pick('DB')
+    expect(pathOf('incoming')).not.toBe(before)
+    expect(startOf('incoming')).toBe(1)
+    expect(startOf('limit')).toBe(1)
+  })
+
+  it('AC-24 도는 중에 모양을 바꿔도 고른 요소의 지난 선은 그대로이고 올 모양만 바뀐다', () => {
+    const frames = renderApp()
+    runFor(frames, 30)
+    pick('API 서버')
+    // 꼭대기가 그대로라 눈금도 그대로다: 지난 선은 경로까지 같다
+    const past = ['traffic', 'incoming', 'limit'].map(pathOf)
+    for (const path of past) expect(path).toMatch(/^M.+/)
+    const upcoming = pathOf('upcoming')
+
+    fireEvent.change(screen.getByRole('combobox', { name: '사용자 모양' }), { target: { value: 'step' } })
+    expect(pathOf('upcoming')).not.toBe(upcoming)
+    expect(['traffic', 'incoming', 'limit'].map(pathOf)).toEqual(past)
+  })
+
+  it('AC-27 요소를 지우면 선이 사라지고, 되돌려 다시 골라도 지우기 전과 지운 동안의 점은 없다', () => {
+    const frames = renderApp()
+    runFor(frames, 30)
+    pick('DB')
+    expect(startOf('incoming')).toBe(1)
+
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    expect(linesInRate()).toEqual(['upcoming', 'traffic'])
+    expect(legend()).toEqual(TRAFFIC_LEGEND)
+
+    runFor(frames, 12)
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    expect(linesInRate()).toEqual(['upcoming', 'traffic'])
+    runFor(frames, 6)
+    pick('DB')
+    expect(startOf('incoming')).toBeGreaterThanOrEqual(42)
+    expect(startOf('traffic')).toBe(1)
+  })
+
+  it('AC-27 멈춘 채 지웠다 바로 되돌려도 지우기 전의 점은 없다', () => {
+    const frames = renderApp()
+    runFor(frames, 30)
+    fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
+    pick('DB')
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    pick('DB')
+
+    expect(pathOf('incoming')).toBe('')
+    expect(startOf('traffic')).toBe(1)
+  })
+})
+
+describe('SPEC-005 그래프 띠 — 포인터 값', () => {
+  it('AC-25 올리면 그 시각의 고른 요소 값이 뜨고, 지나지 않은 시각은 올 모양의 값만, 벗어나면 사라진다', () => {
+    const frames = renderApp()
+    runFor(frames, 90)
+    pick('API 서버')
+    expect(marker('pointer')).toBeNull()
+
+    pointAt(30)
+    expect(marker('pointer')).toHaveTextContent('0:30초당 150처리 한도 300 · 개수 3응답 80ms')
+    pointAt(270)
+    expect(marker('pointer')?.textContent).toBe('4:30초당 150')
+
+    fireEvent.pointerLeave(graph())
+    expect(marker('pointer')).toBeNull()
+    expect(marker('now')).not.toBeNull()
+  })
+
+  it('가만히 올려 둔 자리의 시각이 지나면 올 모양의 값에서 그때의 값으로 바뀐다', () => {
+    const frames = renderApp()
+    runFor(frames, 30)
+    pointAt(40)
+    expect(marker('pointer')?.textContent).toBe('0:40초당 150')
+
+    runFor(frames, 12)
+    expect(marker('pointer')?.textContent).toBe('0:40초당 150응답 80ms')
+  })
+
+  it('좁은 화면에서는 고르기가 없어 트래픽과 올 모양만 있고, 포인터 값은 뜬다', () => {
+    const frames = renderApp('autoscaleApi', { wide: false })
+    fireEvent.click(screen.getByRole('button', { name: '그래프' }))
+    runFor(frames, 30)
+    pick('API 서버')
+    expect(linesInRate()).toEqual(['upcoming', 'traffic'])
+    expect(legend()).toEqual(TRAFFIC_LEGEND)
+
+    pointAt(20)
+    expect(marker('pointer')).toHaveTextContent('0:20초당 150응답 80ms')
+  })
+})

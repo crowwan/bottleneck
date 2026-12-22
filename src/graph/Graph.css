@@ -84,8 +84,10 @@
   height: var(--space-gutter);
 }
 
-/* 그래프: 높이는 토큰, 폭은 받은 만큼 */
+/* 그래프: 높이는 토큰, 폭은 받은 만큼. 누른 채 옆으로 끌어 값을 읽으므로 글자가 골라지거나 화면이 옆으로 밀리지 않게 한다 */
 .graph {
+  touch-action: pan-y;
+  user-select: none;
   position: relative;
   height: var(--graph-h);
   font-variant-numeric: tabular-nums;
