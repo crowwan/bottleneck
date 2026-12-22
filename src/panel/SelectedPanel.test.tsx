@@ -9,6 +9,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, PRODUCTS } from '../sim/products'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
+import { useGroupFolds } from './useGroupFolds'
 
 // 패널을 실제 편집 상태 저장소와 명령에 잇는다(App 과 같은 길). 고른 것은 바꿔 그릴 수 있다.
 // 글자만 주면 요소를 고른 것이다
@@ -17,7 +18,8 @@ function renderPanel(selected: string | Selection, architecture: Architecture = 
   function Harness({ selection }: { selection: Selection }) {
     const editor = useSyncExternalStore(store.subscribe, store.get)
     const actions = useMemo(() => createPanelActions(store), [])
-    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} onDelete={onDelete} />
+    const folds = useGroupFolds()
+    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} onDelete={onDelete} />
   }
   const view = render(<Harness selection={typeof selected === 'string' ? { type: 'element', id: selected } : selected} />)
   return {
@@ -62,6 +64,11 @@ function type(name: string, text: string): void {
   fireEvent.change(textbox(name), { target: { value: text } })
 }
 
+// 접는 묶음(SPEC-008)의 머리를 눌러 펼치거나 접는다
+function toggleGroup(...titles: string[]): void {
+  for (const title of titles) fireEvent.click(within(panel()).getByRole('button', { name: title }))
+}
+
 function enter(name: string): void {
   fireEvent.keyDown(textbox(name), { key: 'Enter' })
 }
@@ -74,12 +81,14 @@ function numberFields(): Array<[string, string]> {
     .map((field) => (field instanceof HTMLInputElement ? [field.labels?.[0]?.textContent ?? '', field.value] : ['', '']))
 }
 
-// EKS 의 패널 끝에 늘 있는 노드 묶음 네 줄(SPEC-006, 제품 기본값)
+// 펼친 "노드 확장" 묶음의 숫자 줄(제품 기본값 = Karpenter)
 const NODE_FIELDS: Array<[string, string]> = [
   ['노드당 파드 수', '4'],
   ['노드 최소', '1'],
   ['노드 최대', '10'],
+  ['부르기까지', '1'],
   ['노드가 뜨는 시간', '60'],
+  ['빈 노드를 지우기까지', '0'],
 ]
 
 const AUTOSCALE_ON: Architecture = {
@@ -104,10 +113,10 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
       ['개수', '16'],
       ['하나당 동시 처리 수', '8'],
       ['자기 일 시간', '60'],
-      ...NODE_FIELDS,
     ])
     expect(textbox('자기 일 시간')).toHaveAccessibleDescription('ms')
     expect(within(panel()).getByRole('slider', { name: '개수' })).toHaveAttribute('aria-valuetext', '16개')
+    toggleGroup('파드 확장')
     expect(within(panel()).getByRole('switch', { name: '자동 확장' })).not.toBeChecked()
   })
 
@@ -259,8 +268,9 @@ describe('SPEC-003 설정 패널: 요소 — 슬라이더', () => {
 })
 
 describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
-  it('AC-19 자동 확장을 켜면 다섯 줄이 더 보이고, 끄면 사라진다', () => {
+  it('AC-19 자동 확장을 켜면 방식의 줄이 더 보이고, 끄면 사라진다', () => {
     const { store } = renderPanel('api')
+    toggleGroup('파드 확장')
 
     fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
 
@@ -272,8 +282,8 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
       ['파드 최대', '30'],
       ['기준 사용률', '70'],
       ['확인 주기', '15'],
+      ['줄이기 전 기다림', '300'],
       ['파드가 뜨는 시간', '30'],
-      ...NODE_FIELDS,
     ])
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ enabled: true })
     fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
@@ -285,6 +295,7 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
     ['파드 최대', '1'],
   ])('AC-19 %s 에 %s 를 넣어 파드 최소가 파드 최대보다 커지면 받지 않고 "파드 최소는 파드 최대보다 클 수 없습니다"', (label, text) => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
     const before = settingsOf(store, 'api')
 
     type(label, text)
@@ -296,6 +307,7 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
 
   it('AC-19 기준 사용률은 % 로 넣는다', () => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
 
     type('기준 사용률', '50')
     enter('기준 사용률')
@@ -306,37 +318,39 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
 
 describe('SPEC-006 설정 패널의 노드 묶음', () => {
   function nodeGroup(): HTMLElement {
-    return within(panel()).getByRole('group', { name: '노드' })
+    return within(panel()).getByRole('group', { name: '노드 확장' })
   }
 
   function changeProduct(product: string): void {
     fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: product } })
   }
 
-  it('AC-31 자동 확장을 꺼도 켜도 EKS 의 패널에 "노드" 묶음이 있고, 네 줄의 이름·값·단위가 묶음 안에서 읽힌다', () => {
+  it('AC-31 자동 확장을 꺼도 켜도 EKS 의 패널에 "노드 확장" 묶음이 있고, 줄의 이름·값·단위가 묶음 안에서 읽힌다', () => {
     renderPanel('api')
+    toggleGroup('파드 확장', '노드 확장')
 
     for (const name of ['끔', '켬']) {
-      expect(within(nodeGroup()).getAllByRole('textbox'), name).toHaveLength(4)
+      expect(within(nodeGroup()).getAllByRole('textbox'), name).toHaveLength(NODE_FIELDS.length)
       for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(value)
       expect(within(nodeGroup()).getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveAccessibleDescription('초')
       fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
     }
   })
 
-  it('AC-31 Lambda 의 패널에는 "노드" 묶음이 없다', () => {
+  it('AC-31 Lambda 의 패널에는 "노드 확장" 묶음이 없다', () => {
     renderPanel('worker')
 
-    expect(within(panel()).queryByRole('group', { name: '노드' })).not.toBeInTheDocument()
+    expect(within(panel()).queryByRole('group', { name: '노드 확장' })).not.toBeInTheDocument()
   })
 
   it('AC-31 제품을 EKS 에서 Lambda 로 바꾸면 묶음이 사라지고, Lambda 에서 EKS 로 바꾸면 기본값으로 생긴다', () => {
     renderPanel('api')
+    toggleGroup('노드 확장')
     type('노드 최대', '20')
     enter('노드 최대')
 
     changeProduct('lambda')
-    expect(within(panel()).queryByRole('group', { name: '노드' })).not.toBeInTheDocument()
+    expect(within(panel()).queryByRole('group', { name: '노드 확장' })).not.toBeInTheDocument()
 
     changeProduct('eks')
     for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(value)
@@ -354,6 +368,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     ['노드가 뜨는 시간', 'abc', '0 이상의 값만 받습니다'],
   ])('AC-32 %s 에 "%s" 를 넣으면 받지 않고 친 글자를 둔 채 "%s" 가 보인다', (label, text, alert) => {
     const { store } = renderPanel('api')
+    toggleGroup('노드 확장')
     const before = settingsOf(store, 'api')
 
     type(label, text)
@@ -371,6 +386,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     ['노드 최대', '2', '3'],
   ])('AC-32 %s 에 %s 를 넣어 노드 최소가 노드 최대보다 커지면 받지 않고 알림이 뜬다. 같아지는 %s 는 받는다', (label, text, equal) => {
     const { store } = renderPanel('api')
+    toggleGroup('노드 확장')
     type('노드 최소', '3')
     enter('노드 최소')
     const before = settingsOf(store, 'api')
@@ -390,6 +406,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
 
   it('AC-33 노드 설정 줄 하나를 바꾸는 것이 되돌리기 한 단계이고, 되돌리면 칸의 값이 돌아온다', () => {
     const { store } = renderPanel('api')
+    toggleGroup('노드 확장')
     const changed: Array<[string, string]> = [
       ['노드당 파드 수', '8'],
       ['노드 최소', '2'],
@@ -403,12 +420,248 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     }
     expect(settingsOf(store, 'api').nodes).toEqual({ ...PRODUCTS.eks.settings.nodes, podsPerNode: 8, min: 2, max: 20, startupTime: 15.5 })
 
+    const before = new Map(NODE_FIELDS)
     for (const index of [3, 2, 1, 0]) {
       act(() => store.update(undo))
-      expect(textbox(changed[index][0])).toHaveValue(NODE_FIELDS[index][1])
+      expect(textbox(changed[index][0])).toHaveValue(before.get(changed[index][0]))
       expect(steps(store)).toBe(index)
     }
     expect(settingsOf(store, 'api').nodes).toEqual({ ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
+  })
+})
+
+describe('SPEC-008 설정 패널의 확장 묶음', () => {
+  function head(title: string): HTMLElement {
+    return within(panel()).getByRole('button', { name: title })
+  }
+
+  function methodOf(title: string): HTMLElement {
+    return within(within(panel()).getByRole('group', { name: title })).getByRole('combobox', { name: '방식' })
+  }
+
+  function choose(select: HTMLElement, value: string): void {
+    fireEvent.change(select, { target: { value } })
+  }
+
+  function labelsIn(title: string): string[] {
+    return within(within(panel()).getByRole('group', { name: title }))
+      .getAllByRole('textbox')
+      .map((field) => (field instanceof HTMLInputElement ? (field.labels?.[0]?.textContent ?? '') : ''))
+  }
+
+  it('AC-13 EKS 의 패널에 "파드 확장"·"노드 확장"이 처음에는 접혀 요약이 보이고, 누르면 펼쳐지고 다시 누르면 접힌다', () => {
+    renderPanel('api', AUTOSCALE_ON)
+
+    for (const [title, summary, line] of [
+      ['파드 확장', '사용률 70% · 15초마다', '파드 최소'],
+      ['노드 확장', 'Karpenter · 뜨는 데 60초', '노드 최소'],
+    ]) {
+      expect(head(title)).toHaveAttribute('aria-expanded', 'false')
+      expect(within(panel()).getByText(summary)).toBeVisible()
+      expect(within(panel()).queryByRole('textbox', { name: line })).not.toBeInTheDocument()
+
+      toggleGroup(title)
+      expect(head(title)).toHaveAttribute('aria-expanded', 'true')
+      expect(within(panel()).queryByText(summary)).not.toBeInTheDocument()
+      expect(textbox(line)).toBeVisible()
+
+      toggleGroup(title)
+      expect(head(title)).toHaveAttribute('aria-expanded', 'false')
+    }
+  })
+
+  it('AC-14 값과 방식을 바꾸고 접으면 요약이 바뀌어 있다', () => {
+    renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장', '노드 확장')
+    choose(methodOf('파드 확장'), 'queue')
+    type('확인 주기', '5')
+    enter('확인 주기')
+    choose(methodOf('노드 확장'), 'clusterAutoscaler')
+    toggleGroup('파드 확장', '노드 확장')
+
+    expect(head('파드 확장')).toHaveAccessibleDescription('파드 하나에 5건 · 5초마다')
+    expect(head('노드 확장')).toHaveAccessibleDescription('Cluster Autoscaler · 뜨는 데 180초')
+  })
+
+  it('AC-15 파드 방식을 바꾸면 그 방식의 줄이 보이고 기본값이 채워진다. 파드 최대·파드가 뜨는 시간은 그대로다', () => {
+    const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+    for (const [label, value] of [
+      ['파드 최대', '40'],
+      ['확인 주기', '3'],
+      ['줄이기 전 기다림', '10'],
+      ['파드가 뜨는 시간', '12'],
+    ]) {
+      type(label, value)
+      enter(label)
+    }
+
+    choose(methodOf('파드 확장'), 'queue')
+
+    expect(methodOf('파드 확장')).toHaveValue('queue')
+    expect(numberFields().slice(3)).toEqual([
+      ['파드 최소', '0'],
+      ['파드 최대', '40'],
+      ['파드 하나가 맡을 건수', '5'],
+      ['확인 주기', '15'],
+      ['0개에서 깨우는 주기', '30'],
+      ['줄이기 전 기다림', '300'],
+      ['파드가 뜨는 시간', '12'],
+    ])
+    expect(textbox('파드 하나가 맡을 건수')).toHaveAccessibleDescription('건')
+
+    choose(methodOf('파드 확장'), 'utilization')
+    expect(labelsIn('파드 확장')).toEqual(['파드 최소', '파드 최대', '기준 사용률', '확인 주기', '줄이기 전 기다림', '파드가 뜨는 시간'])
+    expect(settingsOf(store, 'api').autoscale).toMatchObject({ method: 'utilization', min: 2, max: 40, targetUtilization: 0.7, startupTime: 12 })
+  })
+
+  it('AC-16 노드 방식을 바꾸면 부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지가 채워지고 나머지는 그대로다', () => {
+    renderPanel('api')
+    toggleGroup('노드 확장')
+    for (const [label, value] of [
+      ['노드 최대', '20'],
+      ['노드 최소', '2'],
+      ['노드당 파드 수', '8'],
+      ['노드가 뜨는 시간', '15'],
+    ]) {
+      type(label, value)
+      enter(label)
+    }
+
+    choose(methodOf('노드 확장'), 'clusterAutoscaler')
+
+    expect(numberFields().slice(3)).toEqual([
+      ['노드당 파드 수', '8'],
+      ['노드 최소', '2'],
+      ['노드 최대', '20'],
+      ['부르기까지', '10'],
+      ['노드가 뜨는 시간', '180'],
+      ['빈 노드를 지우기까지', '600'],
+    ])
+  })
+
+  it('AC-17 방식을 바꾼 것이 되돌리기 한 단계이고, 되돌리면 줄과 고친 값이 돌아온다', () => {
+    const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장', '노드 확장')
+    type('기준 사용률', '55')
+    enter('기준 사용률')
+    const before = numberFields()
+
+    choose(methodOf('파드 확장'), 'queue')
+    choose(methodOf('노드 확장'), 'clusterAutoscaler')
+    expect(steps(store)).toBe(3)
+    act(() => store.update(undo))
+    expect(methodOf('노드 확장')).toHaveValue('karpenter')
+    expect(methodOf('파드 확장')).toHaveValue('queue')
+    act(() => store.update(undo))
+
+    expect(methodOf('파드 확장')).toHaveValue('utilization')
+    expect(numberFields()).toEqual(before)
+    expect(steps(store)).toBe(1)
+  })
+
+  it('"한 번에 늘리기"를 고르면 그 값만 바뀌고 되돌리기 한 단계다', () => {
+    const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+    const before = settingsOf(store, 'api').autoscale
+    const step = within(panel()).getByRole('combobox', { name: '한 번에 늘리기' })
+    expect(step).toHaveDisplayValue('두 배까지')
+
+    choose(step, 'one')
+
+    expect(step).toHaveDisplayValue('하나씩')
+    expect(settingsOf(store, 'api').autoscale).toEqual({ ...PRODUCTS.eks.settings.autoscale, enabled: true, step: 'one' })
+    expect(before).toMatchObject({ step: 'double' })
+    expect(steps(store)).toBe(1)
+  })
+
+  it('AC-18 자동 확장을 끄면 "파드 확장"에 켬·끔 줄만 남고 요약이 "꺼짐"이다. "노드 확장"은 그대로 있다', () => {
+    renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+
+    fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
+
+    const pods = within(within(panel()).getByRole('group', { name: '파드 확장' }))
+    expect(pods.queryAllByRole('textbox')).toEqual([])
+    expect(pods.queryAllByRole('combobox')).toEqual([])
+    toggleGroup('파드 확장')
+    expect(head('파드 확장')).toHaveAccessibleDescription('꺼짐')
+    expect(head('노드 확장')).toHaveAccessibleDescription('Karpenter · 뜨는 데 60초')
+  })
+
+  it('AC-18 Lambda 의 패널에는 두 묶음이 없다', () => {
+    renderPanel('worker')
+
+    expect(within(panel()).queryByRole('group')).not.toBeInTheDocument()
+  })
+
+  it('AC-19 펼침은 다른 요소를 골랐다 돌아와도, 제품을 바꿔도 이어지고 되돌릴 것을 만들지 않는다', () => {
+    const { store, select } = renderPanel('api')
+    toggleGroup('노드 확장')
+
+    select('cache')
+    expect(within(panel()).queryByRole('group')).not.toBeInTheDocument()
+    select('api')
+
+    expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'true')
+    expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'false')
+    expect(steps(store)).toBe(0)
+  })
+
+  it.each([
+    ['파드 확장', '파드 하나가 맡을 건수', '0', '1~10,000 사이의 정수만 받습니다'],
+    ['파드 확장', '파드 하나가 맡을 건수', '2.5', '1~10,000 사이의 정수만 받습니다'],
+    ['파드 확장', '0개에서 깨우는 주기', '601', '1~600 사이의 값만 받습니다'],
+    ['파드 확장', '줄이기 전 기다림', '3601', '0~3,600 사이의 값만 받습니다'],
+    ['노드 확장', '부르기까지', '0', '1~600 사이의 값만 받습니다'],
+    ['노드 확장', '빈 노드를 지우기까지', '-1', '0~3,600 사이의 값만 받습니다'],
+  ])('AC-21 "%s"의 %s 에 "%s" 를 넣으면 받지 않고 "%s" 가 보인다', (title, label, text, alert) => {
+    const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장', '노드 확장')
+    choose(methodOf('파드 확장'), 'queue')
+    const before = settingsOf(store, 'api')
+
+    type(label, text)
+    enter(label)
+
+    expect(settingsOf(store, 'api')).toEqual(before)
+    expect(within(within(panel()).getByRole('group', { name: title })).getByText(alert)).toBeVisible()
+    expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('AC-9 사용률 기준에서 파드 최소 0 은 받지 않고 알리며, 큐 기준에서는 받는다', () => {
+    const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+
+    type('파드 최소', '0')
+    enter('파드 최소')
+    expect(textbox('파드 최소')).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    expect(settingsOf(store, 'api').autoscale).toMatchObject({ min: 2 })
+    fireEvent.blur(textbox('파드 최소'))
+
+    choose(methodOf('파드 확장'), 'queue')
+    type('파드 최소', '3')
+    enter('파드 최소')
+    type('파드 최소', '0')
+    enter('파드 최소')
+    expect(textbox('파드 최소')).not.toHaveAttribute('aria-invalid')
+    expect(settingsOf(store, 'api').autoscale).toMatchObject({ min: 0 })
+  })
+
+  it('파드 최대가 0 이라 사용률 기준을 고를 수 없으면 큐 기준인 채로 까닭을 알리고, 칸을 떠나면 알림이 사라진다', () => {
+    const { store } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+    choose(methodOf('파드 확장'), 'queue')
+    type('파드 최대', '0')
+    enter('파드 최대')
+
+    choose(methodOf('파드 확장'), 'utilization')
+
+    expect(methodOf('파드 확장')).toHaveValue('queue')
+    expect(methodOf('파드 확장')).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    expect(steps(store)).toBe(2)
+    fireEvent.blur(methodOf('파드 확장'))
+    expect(methodOf('파드 확장')).not.toHaveAccessibleDescription()
   })
 })
 
@@ -598,10 +851,11 @@ describe('SPEC-003 설정 패널: 연결 — 값 바꾸기', () => {
   it('다른 연결을 고르면 칸이 그 연결의 것으로 바뀐다(앞 연결에서 치던 글자가 남지 않는다)', () => {
     const store = createEditorStore(createEditor(BASELINE_ARCHITECTURE), () => undefined)
     const actions = createPanelActions(store)
-    const view = render(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c7' }} actions={actions} />)
+    const folds = { isOpen: () => false, toggle: () => undefined }
+    const view = render(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c7' }} actions={actions} folds={folds} />)
     type('타임아웃', '9')
 
-    view.rerender(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c2' }} actions={actions} />)
+    view.rerender(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c2' }} actions={actions} folds={folds} />)
 
     expect(textbox('타임아웃')).toHaveValue('3')
   })

@@ -4,8 +4,8 @@ import type { RejectReason } from '../edit/commands'
 import { checkValue } from '../edit/values'
 import { rangeOf, type Range, type ValueField } from '../sim/validate'
 
-// 칸 뒤의 단위 글자. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번은 아키텍처 값 그대로다
-export type Unit = 'ms' | '%' | '초' | '번' | null
+// 칸 뒤의 단위 글자. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번·건은 아키텍처 값 그대로다
+export type Unit = 'ms' | '%' | '초' | '번' | '건' | null
 
 // 화면 값 = 아키텍처 값 × 배수
 function scaleOf(unit: Unit): number {
@@ -45,6 +45,11 @@ export function checkScreenText(field: ValueField, unit: Unit, text: string): Sc
 
 const NUMBER_FORMAT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 6 })
 
+// 문장 속의 값(접힌 묶음의 요약): "70%", "3,600초"
+export function summaryNumber(value: number, unit: Unit): string {
+  return `${NUMBER_FORMAT.format(toScreen(value, unit))}${unit ?? ''}`
+}
+
 // 받는 범위 문장: "0~100 사이의 값만 받습니다", "0~5 사이의 정수만 받습니다", "0 이상의 값만 받습니다"
 export function rangeText(range: Range, unit: Unit): string {
   const what = range.integer ? '정수만' : '값만'
@@ -53,9 +58,10 @@ export function rangeText(range: Range, unit: Unit): string {
   return `${min}~${NUMBER_FORMAT.format(toScreen(range.max, unit))} 사이의 ${what} 받습니다`
 }
 
-// 명령이 받지 않은 이유 → 칸 아래 알림 문장. 두 줄이 어긋난 것은 어느 두 줄인지를 줄 이름으로, 그 밖은 그 줄이 받는 범위로 알린다
+// 명령이 받지 않은 이유 → 칸 아래 알림 문장. 두 줄이 어긋난 것은 어느 두 줄인지를 줄 이름으로, 방식에 맞지 않는 것은 방식과 함께, 그 밖은 그 줄이 받는 범위로 알린다
 export function rejectText(reason: RejectReason, field: ValueField, unit: Unit): string {
   if (reason === 'minAboveMax') return '파드 최소는 파드 최대보다 클 수 없습니다'
+  if (reason === 'podMinZero') return '사용률 기준의 파드 최소는 1 이상이어야 합니다'
   if (reason === 'nodeMinAboveMax') return '노드 최소는 노드 최대보다 클 수 없습니다'
   return rangeText(rangeOf(field), unit)
 }
