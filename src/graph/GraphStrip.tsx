@@ -9,7 +9,7 @@ type GraphStripProps = {
   children: ReactNode // 그래프. 접히면 그리지 않는다
 }
 
-// 캔버스와 조작 줄 사이의 그래프 띠(SPEC-005): 머리 줄(접는 단추 + 범례)과 그래프 자리. 접으면 머리 줄만 남는다
+// 캔버스 아래의 그래프 띠(SPEC-005): 머리 줄(접는 단추 + 범례)과 그래프 자리. 접으면 머리 줄만 남는다
 export function GraphStrip({ open, onToggle, legend, children }: GraphStripProps) {
   const bodyId = useId()
   return (

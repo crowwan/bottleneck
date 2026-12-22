@@ -34,7 +34,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
       { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
       { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
       { id: 'asyncQueue', name: '큐로 나눈 비동기 작업', description: '느린 외부 API 를 큐 뒤로' },
-      { id: 'autoscaleApi', name: '자동 확장하는 API', description: '갑자기 몰리면 늘어나는 동안 밀린다' },
+      { id: 'autoscaleApi', name: '자동 확장하는 API', description: '몰리면 늘어나는 동안 밀린다' },
     ])
   })
 

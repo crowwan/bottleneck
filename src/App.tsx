@@ -20,7 +20,7 @@ import { GraphStrip } from './graph/GraphStrip'
 import { legendOf, pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
 import { LiveGraph } from './graph/LiveGraph'
-import { useWideScreen, type ScreenWidth } from './layout/wideScreen'
+import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
 import { documentVisibility, useSimLoop, useSimValue } from './loop/useSimLoop'
@@ -59,7 +59,7 @@ type AppProps = {
   pageHide?: PageHide
 }
 
-// 첫 화면: 위 줄, [놓기 줄 · 캔버스 · 설정 패널], 그래프 띠(SPEC-005), 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
+// 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
 // 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약·그래프 띠·조작 줄은 두지 않는다.
 // 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다.
 // 이름 메뉴(SPEC-004)로 다른 것을 열면 연 문서를 바꾸고 LiveView 를 연 횟수(key)로 다시 세운다 — 계산 0·고른 것 풂·
@@ -81,7 +81,7 @@ export function App({
   const [opened, setOpened] = useState(() => ({ document: workspace.get().workspace.current, count: 0 }))
   const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)
   const saveState = useSyncExternalStore(workspace.subscribe, () => workspace.get().saveState)
-  const wide = useWideScreen(screenWidth)
+  const { wide, roomy } = useScreenWidth(screenWidth)
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState(1)
   // 지금 도는 계산 고리(문제 목록 화면이면 null). 다른 것을 열 때 끝나서 멈춘 것인지 묻는다
@@ -158,6 +158,7 @@ export function App({
       frames={frames}
       visibility={visibility}
       wide={wide}
+      roomy={roomy}
       notices={notices}
       onNoticeClosed={focusNameButton}
       running={running}
@@ -193,6 +194,7 @@ type LiveViewProps = {
   frames?: FrameSource
   visibility?: Visibility
   wide: boolean
+  roomy: boolean // 그래프가 이름표를 선 옆에 두고도 남을 만큼 긴 화면인가(wideScreen.ts)
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
   // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
@@ -211,7 +213,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle }: LiveViewProps) {
+function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -313,14 +315,16 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
             onRedo={() => travel('redo')}
           />
         )}
-        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
-          <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
-        </Canvas>
+        <div className="app-stage">
+          <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
+            <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
+          </Canvas>
+          <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={legendOf(picked, hasLimit)}>
+            <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} narrow={!roomy} />
+          </GraphStrip>
+        </div>
         {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
       </div>
-      <GraphStrip open={graphOpen} onToggle={onGraphToggle} legend={legendOf(picked, hasLimit)}>
-        <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} narrow={!wide} />
-      </GraphStrip>
       <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (
           <TrafficControl

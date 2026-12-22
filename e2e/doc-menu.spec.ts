@@ -274,6 +274,17 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
     await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('spike')
   })
 
+  test('"자동 확장하는 API"가 열려 있어 줄 끝에 표시가 붙어도 설명이 한 줄이다(예시 넷의 줄 높이가 같다)', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, AUTOSCALE_NAME)
+    await nameButtonOf(page).click()
+    await expect(rowOf(page, AUTOSCALE_NAME)).toHaveAttribute('aria-current', 'true')
+    const heights = new Set<number>()
+    for (const { name } of EXAMPLES) heights.add(Math.round((await boxOf(rowOf(page, name))).height))
+    expect(heights.size).toBe(1)
+  })
+
   for (const size of [
     { width: 390, height: 844 },
     { width: 1280, height: 720 },

@@ -11,7 +11,7 @@ type LiveGraphProps = {
   history: GraphHistory
   architecture: Architecture // 고친 것까지의 지금 아키텍처(멈춘 동안 바꿔도 올 모양이 바로 바뀐다)
   picked: SimElement | null // 선을 더 그릴 고른 요소(pickedElementOf)
-  narrow: boolean
+  narrow: boolean // 그래프가 짧은가(Graph)
 }
 
 // 도는 계산을 그리는 그래프. 선은 기록·올 모양·고른 요소가 바뀔 때만, 지금 선과 이름표는 걸음이 있는 프레임마다 다시 그린다.

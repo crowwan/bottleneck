@@ -9,7 +9,7 @@ type GraphProps = {
   data: GraphData
   now: GraphMarkerData | null // 지금 선과 이름표. 아직 돌지 않았으면 null
   pointer?: GraphMarkerData | null // 포인터를 올린 시각의 선과 이름표
-  narrow?: boolean // 좁은 화면(이름표가 왼쪽으로 넘어가는 자리가 다르다)
+  narrow?: boolean // 그래프가 짧은가(이름표가 왼쪽으로 넘어가는 자리가 다르다)
   // 포인터가 올라 있는 자리(축의 비율 0~1), 벗어나면 null. 터치는 누르고 있는 동안이다(손을 떼면 벗어난 것으로 온다)
   onPointer?(ratio: number | null): void
 }

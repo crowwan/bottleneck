@@ -96,6 +96,7 @@ export function manualScreenWidth(wide = true): ManualScreenWidth {
   const listeners = new Set<() => void>()
   return {
     wide: () => value,
+    roomy: () => value,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
