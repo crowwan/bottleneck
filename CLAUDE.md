@@ -18,8 +18,11 @@
 
 - 마일스톤: v0.1 은 릴리스함(v0.1.0, 2026-12-22, 릴리스 이슈 #104). 미룬 수동 QA 가 있으면 그 이슈에 남긴다
 - 지금 마일스톤: v0.2 "자동 확장 보기"(`docs/ideas/autoscale-view.md`) — 부하 테스트 모양과 시간 그래프 → 클러스터 펼쳐 보기 → 확장 방식 설정. 단계마다 시안 → 스펙 → 이슈
+- 나중에 할 생각(2026-12-22, 스펙 전): 앱 안의 릴리스 노트 `docs/ideas/release-notes.md`, 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다
 - 진행 중인 스펙: SPEC-006 클러스터 펼쳐 보기 (`docs/specs/SPEC-006-cluster-view.md`, in-progress — 승인 2026-12-22, 상위 이슈 #134, 하위 #135~#143). v0.2 의 둘째 단계. 시안(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`)에서 넷 다 추천안으로 고름: 그래프 옆·노드당 파드 수 하나·빨강 그대로 배지만 "늘리는 중"·노드도 저절로
   - 순서: #135 부품(design.md·카탈로그) · #136 노드 설정(값·검사·저장 형식 판 3) → #137 파드·노드 계산 · #140 설정 패널의 노드 묶음 → #138 예시 넷째 · #139 "늘리는 중" 배지·올리면 뜨는 정보 · #141 클러스터 칸 붙이기 → #142 그래프 이름표·노드가 뜬 시각 → #143 마무리
+  - #135: 클러스터 부품(모양만, 카탈로그) — 클러스터 칸 `src/cluster`(`<Cluster data={ClusterData} />`, 그릴 값은 `clusterData.ts`: 이름·도는 중 수·뜬 노드 수·걸린 까닭 `cappedBy`·노드 목록(`slots` 는 노드당 파드 수만큼, 놓인 파드가 앞)·자리 없는 수·무너짐·요약 문장. "파드 N · 노드 N"·"파드 최대"·"자리 없음 N" 글자는 칸이 붙인다), 그래프의 노드가 뜬 시각(`GraphData.nodeUps`, 글자가 null 이면 선만. `graphView.ts` 는 아직 빈 목록), 띠의 몸통(`GraphStrip` 에 그래프 뒤로 칸을 넣으면 오른쪽, `stacked` 면 아래. 오른쪽 폭 280px), 배지 "늘리는 중"(`StatusBadge` 는 글자를 받는다), 패널 묶음 제목 `FieldGroup`(`src/panel/fields.tsx`). 파드 칸 10px·한 줄에 넷(노드당 파드 수가 8 을 넘으면 여덟), 아주 많으면 칸 안 스크롤. 앱에 붙이는 것은 #139~#142
+  - #136: 노드 설정(값·검사·저장 형식). `ComputeSettings.nodes`(`NodeSettings` — podsPerNode·min·max·startupTime, Lambda 는 null), 기본값은 제품 표(`defaultNodesOf`), 범위는 `validate.ts`(`nodes.*`), 새 문제 `nodeMinAboveMax`. 저장 형식 판 3: 판 1 → 2 → 3 을 차례로 옮기고, 앞 판의 파드(개수·파드 최대 가운데 큰 쪽)가 다 안 들어가면 노드 최대를 올린다(100 까지). 있고 없음은 읽기가 거르고 검사는 범위만. SPEC-005 가 쓴 글자는 `src/test/savedV2.ts` — 다시 쓰지 않는다. 테스트의 `LARGE`(파드 100)는 노드 최대 25. 계산은 #137
 - 끝난 스펙: SPEC-005 부하 테스트 모양과 시간 그래프 (`docs/specs/SPEC-005-load-test.md`, done 2026-12-22, 상위 이슈 #109, 하위 #110~#118). 수동 QA(AC-31·45 실제 브라우저의 프레임, AC-46 실제 폰, AC-47 VoiceOver, AC-48 Safari/Firefox, AC-25 폰 터치)는 `docs/qa-checklist.md`. 시안(`docs/sian/load-v1.html`, https://claude.ai/artifact/5afr4STGxS25Be2k8Ysfwj)에서 조작 줄에서 고르기·캔버스 아래 띠·트래픽·응답 시간 + 고른 요소·멈추고 그래프를 남기기로 고름
   - 순서: #110 부품(design.md·카탈로그) · #111 모양과 시험 길이(값·계산·검사·저장 형식 판 2) → #112 끝에서 멈추는 고리 · #113 그래프 기록 저장소 · #114 예시 넷째 → #115 조작 줄 · #116 그래프 띠 → #117 고른 요소·포인터 값 → #118 마무리
   - #110: 부하 테스트 부품(모양만, `src/graph`) — 그래프 띠·시간 그래프·모양 고르는 칸, 레이블 없는 고르는 칸 `SelectBox`. 그릴 값은 `GraphData`(graphData.ts, 새 점이 들어오거나 올 모양이 바뀔 때만 새 객체로), 폭은 재지 않고 CSS 가 늘린다(지금 선은 `translateX(비율%)`). `Graph` 는 `GraphStrip` 안에 둔다(옆으로 넘치는 층을 띠가 자른다). 앱에 붙이는 것은 #115~#117, 배치를 지키는 E2E 는 #116 에서
@@ -198,6 +201,7 @@ src/
     NumberLineField  숫자 줄 하나(숫자 칸·슬라이더, 받은 값 → 명령). 요소·연결 패널이 같이 쓴다
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받는 범위 문장
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
+  cluster/        클러스터 칸(SPEC-006). 그릴 값(clusterData.ts)만 받는 그림, 계산을 모른다
   graph/          부하 테스트의 그래프 부품(SPEC-005). 그릴 값과 처리기만 받는다
     graphData.ts  그릴 값의 타입(GraphData·GraphMarkerData·GraphPoint·GraphSpan·LegendItem)
     geometry.ts   (시각, 값) → 그림 좌표, 못 따라간 동안의 면, 이름표·눈금 글자의 자리. 순수 함수
@@ -237,12 +241,12 @@ src/
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
     workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·restore(방금 것 되살리기, 없으면 null)·flush·saveNow, 실패가 시작될 때만 onSaveFailed
     fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
-  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·Section(묶음)
+  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
-    format.ts        저장 형식(판 번호 2 JSON — 이름 name·시험 길이 duration·발생원의 shape, 판 1 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
+    format.ts        저장 형식(판 번호 3 JSON — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes, 판 1·2 는 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
     examples.ts      예시 넷(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
@@ -253,7 +257,7 @@ src/
     autoscale.ts     자동 확장: 지금 개수·뜨는 중인 것·마지막 확인. 걸음 수로 센다(배수가 아니면 올림)
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
-  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts), v0.1.0 이 쓴 저장 형식 판 1 글자(savedV1.ts)
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts), v0.1.0 이 쓴 저장 형식 판 1 글자(savedV1.ts), SPEC-005 가 쓴 저장 형식 판 2 글자(savedV2.ts)
 e2e/              Playwright 테스트(docPage.ts: SPEC-004 E2E 가 같이 쓰는 도우미)
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트(qa/: 수동 QA 에 쓰는 파일), 아이디어
 dev/              작업 계획 문서
