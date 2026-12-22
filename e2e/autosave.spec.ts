@@ -278,13 +278,19 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
       ['노드 최대', '20'],
       ['노드가 뜨는 시간', '15'],
     ]
-    const expectFields = async () => {
+    // "노드 확장" 묶음은 새로 고치면 접힌다. 펼침은 다른 것을 열어도 이어져, 접혀 있을 때만 누른다
+    const openNodes = async () => {
       await blockNamed(page, 'API 서버').click()
+      const head = page.getByRole('complementary', { name: '설정' }).getByRole('button', { name: '노드 확장' })
+      if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+    }
+    const expectFields = async () => {
+      await openNodes()
       for (const [name, value] of fields) await expect(fieldOf(page, name)).toHaveValue(value)
     }
     await page.goto('/')
     await opened(page)
-    await blockNamed(page, 'API 서버').click()
+    await openNodes()
     for (const [name, value] of fields) {
       await fieldOf(page, name).fill(value)
       await fieldOf(page, name).press('Enter')

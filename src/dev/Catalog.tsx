@@ -460,7 +460,7 @@ function EditSections() {
       </Section>
 
       <Section title="설정 패널">
-        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS 자동 확장 켬·끔 — 끝에 "노드" 묶음, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
+        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS — 묶음 "파드 확장"·"노드 확장"을 펼침·접힘, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
         <div className="catalog-floor catalog-edit">
           <PanelFrame>
             <SettingsPanel />
@@ -475,8 +475,8 @@ function EditSections() {
               <PanelNote>초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다</PanelNote>
             </SettingsPanel>
           </PanelFrame>
-          <ComputePanelSample name="API 서버" autoscale />
-          <ComputePanelSample name="작업 처리" autoscale={false} />
+          <ComputePanelSample name="API 서버" open />
+          <ComputePanelSample name="작업 처리" open={false} />
           <PanelFrame>
             <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={fixedText('주문 함수')} />} onDelete={() => undefined}>
               <SelectField label="제품" value="lambda" options={COMPUTE_PRODUCTS} onChange={() => undefined} />
@@ -636,6 +636,18 @@ const COMPUTE_PRODUCTS = [
   { value: 'eks', label: 'EKS' },
   { value: 'lambda', label: 'Lambda' },
 ] as const
+const POD_METHODS = [
+  { value: 'utilization', label: '사용률 기준 (HPA)' },
+  { value: 'queue', label: '큐에 쌓인 것 기준 (KEDA)' },
+] as const
+const SCALE_STEPS = [
+  { value: 'one', label: '하나씩' },
+  { value: 'double', label: '두 배까지' },
+] as const
+const NODE_METHODS = [
+  { value: 'karpenter', label: 'Karpenter' },
+  { value: 'clusterAutoscaler', label: 'Cluster Autoscaler' },
+] as const
 const DB_PRODUCTS = [
   { value: 'rds-small', label: 'RDS 작게' },
   { value: 'rds-medium', label: 'RDS 보통' },
@@ -673,9 +685,11 @@ function SliderSample({ label, unit, value, max }: { label: string; unit?: strin
   )
 }
 
-// 컴퓨트(EKS) 견본: 자동 확장을 켜면 다섯 줄이 더 보인다(켠 패널은 틀보다 길어 패널만 스크롤한다)
-function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: string; autoscale: boolean }) {
-  const [autoscale, setAutoscale] = useState(initialAutoscale)
+// 컴퓨트(EKS) 견본: 묶음 둘이 접힌 것 / 펼친 것(펼친 패널은 틀보다 길어 패널만 스크롤한다). 눌러 접고 펼치고, 자동 확장을 끄면 켬/끔 줄만 남는다
+function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
+  const [autoscale, setAutoscale] = useState(true)
+  const [podsOpen, setPodsOpen] = useState(open)
+  const [nodesOpen, setNodesOpen] = useState(open)
   const nameField = useSampleText(name)
   return (
     <PanelFrame>
@@ -684,21 +698,32 @@ function ComputePanelSample({ name, autoscale: initialAutoscale }: { name: strin
         <SliderSample label="개수" value={16} max={64} />
         <NumberField label="하나당 동시 처리 수" {...fixedText('8')} />
         <NumberField label="자기 일 시간" unit="ms" {...fixedText('60')} />
-        <SwitchField label="자동 확장" checked={autoscale} onChange={setAutoscale} />
-        {autoscale && (
-          <>
-            <NumberField label="파드 최소" {...fixedText('4')} />
-            <NumberField label="파드 최대" {...fixedText('40')} />
-            <NumberField label="기준 사용률" unit="%" {...fixedText('70')} />
-            <NumberField label="확인 주기" unit="초" {...fixedText('15')} />
-            <NumberField label="파드가 뜨는 시간" unit="초" {...fixedText('30')} />
-          </>
-        )}
-        <FieldGroup title="노드">
+        <FieldGroup
+          title="파드 확장"
+          fold={{ summary: autoscale ? '사용률 70% · 15초마다' : '꺼짐', open: podsOpen, onToggle: () => setPodsOpen(!podsOpen) }}
+        >
+          <SwitchField label="자동 확장" checked={autoscale} onChange={setAutoscale} />
+          {autoscale && (
+            <>
+              <SelectField label="방식" value="utilization" options={POD_METHODS} onChange={() => undefined} />
+              <NumberField label="파드 최소" {...fixedText('2')} />
+              <NumberField label="파드 최대" {...fixedText('30')} />
+              <NumberField label="기준 사용률" unit="%" {...fixedText('70')} />
+              <NumberField label="확인 주기" unit="초" {...fixedText('15')} />
+              <SelectField label="한 번에 늘리기" value="double" options={SCALE_STEPS} onChange={() => undefined} />
+              <NumberField label="줄이기 전 기다림" unit="초" {...fixedText('300')} />
+              <NumberField label="파드가 뜨는 시간" unit="초" {...fixedText('30')} />
+            </>
+          )}
+        </FieldGroup>
+        <FieldGroup title="노드 확장" fold={{ summary: 'Karpenter · 뜨는 데 60초', open: nodesOpen, onToggle: () => setNodesOpen(!nodesOpen) }}>
+          <SelectField label="방식" value="karpenter" options={NODE_METHODS} onChange={() => undefined} />
           <NumberField label="노드당 파드 수" {...fixedText('4')} />
           <NumberField label="노드 최소" {...fixedText('1')} />
           <NumberField label="노드 최대" {...fixedText('10')} />
+          <NumberField label="부르기까지" unit="초" {...fixedText('1')} />
           <NumberField label="노드가 뜨는 시간" unit="초" {...fixedText('60')} />
+          <NumberField label="빈 노드를 지우기까지" unit="초" {...fixedText('0')} />
         </FieldGroup>
       </SettingsPanel>
     </PanelFrame>

@@ -149,24 +149,6 @@ describe('SPEC-003 설정 패널의 설명 줄', () => {
   })
 })
 
-describe('SPEC-006 설정 패널의 묶음', () => {
-  it('AC-31 작은 제목이 이름인 묶음 안에 줄들이 차례로 있고, 묶음 밖의 줄은 들지 않는다', () => {
-    render(
-      <>
-        <NumberField label="파드가 뜨는 시간" text="30" onTextChange={noop} onCommit={noop} />
-        <FieldGroup title="노드">
-          <NumberField label="노드 최소" text="1" onTextChange={noop} onCommit={noop} />
-          <NumberField label="노드 최대" text="10" onTextChange={noop} onCommit={noop} />
-        </FieldGroup>
-      </>,
-    )
-    const group = within(screen.getByRole('group', { name: '노드' }))
-
-    expect(group.getByText('노드')).toBeVisible()
-    expect(group.getAllByRole('textbox')).toEqual([screen.getByRole('textbox', { name: '노드 최소' }), screen.getByRole('textbox', { name: '노드 최대' })])
-  })
-})
-
 describe('SPEC-008 접는 묶음', () => {
   const summary = '사용률 70% · 15초마다'
   const group = (open: boolean, onToggle: () => void = noop) => (
@@ -212,10 +194,32 @@ describe('SPEC-008 접는 묶음', () => {
     expect(screen.getByText(summary)).toHaveAttribute('title', summary)
   })
 
-  it('접지 않는 묶음("노드")에는 단추가 없다', () => {
-    render(<FieldGroup title="노드">줄</FieldGroup>)
+  it('AC-13 묶음의 이름은 제목이고, 묶음 밖의 줄은 들지 않는다', () => {
+    render(
+      <>
+        <NumberField label="자기 일 시간" text="60" onTextChange={noop} onCommit={noop} />
+        {group(true)}
+      </>,
+    )
 
-    expect(screen.getByRole('group', { name: '노드' })).toHaveTextContent('노드줄')
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: '파드 확장' })).getAllByRole('textbox')).toEqual([screen.getByRole('textbox', { name: '파드 최소' })])
+  })
+})
+
+describe('SPEC-008 고르는 칸의 알림', () => {
+  it('알림이 있으면 칸 아래에 보이고 칸의 설명으로 읽힌다. 떠난 것을 알린다', () => {
+    const onLeave = vi.fn()
+    const field = (alert: string | null) => (
+      <SelectField label="방식" value="queue" options={[{ value: 'queue', label: '큐에 쌓인 것 기준 (KEDA)' }]} onChange={noop} alert={alert} onLeave={onLeave} />
+    )
+    const { rerender } = render(field(null))
+    const select = screen.getByRole('combobox', { name: '방식' })
+    expect(select).not.toHaveAccessibleDescription()
+
+    rerender(field('사용률 기준의 파드 최소는 1 이상이어야 합니다'))
+    expect(screen.getByText('사용률 기준의 파드 최소는 1 이상이어야 합니다')).toBeVisible()
+    expect(select).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    fireEvent.blur(select)
+    expect(onLeave).toHaveBeenCalledTimes(1)
   })
 })

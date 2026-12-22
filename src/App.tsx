@@ -42,6 +42,7 @@ import type { KeyValueStorage } from './workspace/storage'
 import type { WorkspaceStore } from './workspace/workspaceStore'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
+import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
 import { Summary } from './summary/Summary'
 import './App.css'
 
@@ -90,6 +91,7 @@ export function App({
   const loop = useRef<SimLoop>(null)
   // 그래프 띠의 펼침. 처음에만 화면 폭을 따른다(좁으면 접힘). 저장하지 않는다
   const [graphOpen, setGraphOpen] = useState(wide)
+  const folds = useGroupFolds()
   const [menuOpen, setMenuOpen] = useState(false)
   // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
   const nameButton = useRef<HTMLButtonElement>(null)
@@ -169,6 +171,7 @@ export function App({
       onSpeedChange={setSpeed}
       graphOpen={graphOpen}
       onGraphToggle={() => setGraphOpen((open) => !open)}
+      folds={folds}
     />
   )
 }
@@ -209,13 +212,15 @@ type LiveViewProps = {
   // 그래프 띠의 펼침. 다른 것을 열어도 그대로라 App 이 갖는다
   graphOpen: boolean
   onGraphToggle(): void
+  // 설정 패널에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
+  folds: GroupFolds
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle }: LiveViewProps) {
+function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -329,7 +334,7 @@ function LiveView({ loopRef, initial, menu, workspace, frames, visibility, wide,
             {clustered && <LiveCluster loop={loop} element={clustered} />}
           </GraphStrip>
         </div>
-        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} onDelete={deleteSelected} />}
+        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} folds={folds} onDelete={deleteSelected} />}
       </div>
       <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (
