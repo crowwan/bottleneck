@@ -2,6 +2,7 @@
 // 계산 결과 → 올리면 뜨는 정보의 내용(이름, 종류·제품·설정 한 줄, 값 목록). 화면 없이 계산을 실제로 돌려 확인한다
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
+import { PRODUCTS } from '../sim/products'
 import { readResult } from '../sim/step'
 import { compute, connect, externalApi, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
@@ -281,8 +282,8 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보의 파
   function growingApi(enabled: boolean): Architecture {
     const api = compute('api', {
       count: 6,
-      autoscale: { enabled, min: 2, max: 30, targetUtilization: 0.7, interval: 1, startupTime: 30 },
-      nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
+      autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled, min: 2, max: 30, targetUtilization: 0.7, interval: 1, startupTime: 30 },
+      nodes: { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
     })
     return { duration: 300, elements: [source('user', 5000), api], connections: [connect('user', 'api')] }
   }

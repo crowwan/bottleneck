@@ -1,11 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } from './architecture'
+import { PRODUCTS } from './products'
 import { createState, readResult, step, type SimState } from './step'
 import { compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source } from './testing'
 
 // 확인 주기 1초(20걸음), 뜨는 시간 2초(40걸음)
 const AUTOSCALE: AutoscaleSettings = {
+  ...PRODUCTS.eks.settings.autoscale,
   enabled: true,
   min: 1,
   max: 5,
@@ -168,7 +170,7 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', () => {
-  const NODES: NodeSettings = { podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const NODES: NodeSettings = { ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
   // 제품 기본값과 같은 시간: 확인 15초, 파드가 뜨는 시간 30초
   const DEFAULTS = { max: 30, interval: 15, startupTime: 30 }
   const BUSY = 100_000

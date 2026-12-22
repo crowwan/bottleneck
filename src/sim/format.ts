@@ -4,6 +4,9 @@ import {
   DEFAULT_DURATION,
   isLoadShape,
   KINDS,
+  NODE_SCALE_METHODS,
+  POD_SCALE_METHODS,
+  SCALE_STEPS,
   type Architecture,
   type AutoscaleSettings,
   type Connection,
@@ -14,20 +17,22 @@ import {
   type SettingsByKind,
   type SimElement,
 } from './architecture'
+import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 import { defaultNodesOf, isProductId, PRODUCTS, type ProductId } from './products'
 import { rangeOf, unknownShape, type Problem } from './validate'
 
 // 판 2(SPEC-005): 맨 위 duration(시험 길이), 발생원 설정값의 shape(모양)
 // 판 3(SPEC-006): 컴퓨트 설정값의 nodes(노드 설정, Lambda 는 null)
-// 앞 판은 읽을 때 1 → 2 → 3 을 차례로 옮긴다(fromVersion1, fromVersion2)
-export const FORMAT_VERSION = 3
+// 판 4(SPEC-008): 자동 확장과 노드의 방식(method)과 방식마다의 값
+// 앞 판은 읽을 때 1 → 2 → 3 → 4 를 차례로 옮긴다(MIGRATIONS)
+export const FORMAT_VERSION = 4
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1·2)도 아니다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1·2·3)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -70,13 +75,12 @@ export function parseArchitecture(text: string): ParseResult {
   if (!isRecord(data)) return failure('wrongShape', ['맨 위가 객체가 아니다'])
   // 판이 다르면 필드 모양도 다를 수 있으니 더 읽지 않는다
   const version = data.version
-  if (version !== 1 && version !== 2 && version !== FORMAT_VERSION) {
-    const message = `판 번호가 1·2·${FORMAT_VERSION} 이 아니다: ${String(version)}`
-    if (!isFiniteNumber(version)) return failure('wrongShape', [message])
-    return failure(version > FORMAT_VERSION ? 'newerVersion' : 'otherVersion', [message])
-  }
+  const message = `판 번호가 1~${FORMAT_VERSION} 의 정수가 아니다: ${String(version)}`
+  if (!isFiniteNumber(version)) return failure('wrongShape', [message])
+  if (version > FORMAT_VERSION) return failure('newerVersion', [message])
+  if (version < 1 || !Number.isInteger(version)) return failure('otherVersion', [message])
 
-  const saved = version === FORMAT_VERSION ? data : fromVersion2(version === 1 ? fromVersion1(data) : data)
+  const saved = MIGRATIONS.slice(version - 1).reduce((older, migrate) => migrate(older), data)
 
   const errors: string[] = []
   const problems: Problem[] = []
@@ -93,6 +97,9 @@ export function parseArchitecture(text: string): ParseResult {
   if (problems.length > 0) return { ok: false, code: 'invalid', problems, errors }
   return { ok: true, name, architecture: { duration, elements, connections } }
 }
+
+// 판 n 을 다음 판으로 옮기는 함수가 n - 1 번째에 있다
+const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string, unknown>> = [fromVersion1, fromVersion2, fromVersion3]
 
 // 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
 // 모양이 다른 값은 그대로 두어 읽는 쪽이 어디가 다른지 알린다
@@ -130,6 +137,41 @@ function podsOf(settings: Record<string, unknown>): number {
 function roomFor(pods: number, nodes: NodeSettings): NodeSettings {
   const needed = Math.ceil(pods / nodes.podsPerNode)
   return { ...nodes, max: Math.min(Math.max(nodes.max, needed), rangeOf('nodes.max').max) }
+}
+
+// 판 3(SPEC-006) → 판 4: 파드는 사용률 기준, 노드는 Karpenter 와 그 방식의 기본값. 그때 넣은 값은 그대로 둔다
+// 판 3 에는 없던 필드라 들어 있어도 보지 않는다
+function fromVersion3(data: Record<string, unknown>): Record<string, unknown> {
+  const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withDefaultMethods) : data.elements
+  return { ...data, elements }
+}
+
+function withDefaultMethods(element: unknown): unknown {
+  if (!isRecord(element) || element.kind !== 'compute' || !isRecord(element.settings)) return element
+  const { autoscale, nodes } = element.settings
+  const settings = {
+    ...element.settings,
+    autoscale: isRecord(autoscale) ? withUtilizationMethod(autoscale) : autoscale,
+    nodes: isRecord(nodes) ? withKarpenter(nodes) : nodes,
+  }
+  return { ...element, settings }
+}
+
+function withUtilizationMethod(autoscale: Record<string, unknown>): Record<string, unknown> {
+  const { step, scaleDownWait } = POD_METHOD_DEFAULTS.utilization.values
+  const { perPod, wakeInterval } = POD_METHOD_DEFAULTS.queue.values
+  return { ...withOnePod(autoscale), method: 'utilization', perPod, wakeInterval, step, scaleDownWait }
+}
+
+// 앞 판은 파드 최소 0 을 받았지만 사용률 기준은 1 부터다. 저장된 것이 열리지 않게 되지 않도록 1 로 올린다(최대도 0 이면 함께)
+function withOnePod(autoscale: Record<string, unknown>): Record<string, unknown> {
+  if (autoscale.min !== 0) return autoscale
+  return { ...autoscale, min: 1, max: autoscale.max === 0 ? 1 : autoscale.max }
+}
+
+function withKarpenter(nodes: Record<string, unknown>): Record<string, unknown> {
+  const { callInterval, emptyWait } = NODE_METHOD_DEFAULTS.karpenter.values
+  return { ...nodes, method: 'karpenter', callInterval, emptyWait }
 }
 
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
@@ -218,19 +260,27 @@ function readShape(value: unknown): LoadShape {
 function readAutoscale(f: Fields): AutoscaleSettings {
   return {
     enabled: f.boolean('enabled'),
+    method: f.oneOf('method', POD_SCALE_METHODS),
     min: f.number('min'),
     max: f.number('max'),
     targetUtilization: f.number('targetUtilization'),
+    perPod: f.number('perPod'),
     interval: f.number('interval'),
+    wakeInterval: f.number('wakeInterval'),
+    step: f.oneOf('step', SCALE_STEPS),
+    scaleDownWait: f.number('scaleDownWait'),
     startupTime: f.number('startupTime'),
   }
 }
 
 function readNodes(f: Fields): NodeSettings {
   return {
+    method: f.oneOf('method', NODE_SCALE_METHODS),
     podsPerNode: f.number('podsPerNode'),
     min: f.number('min'),
     max: f.number('max'),
+    callInterval: f.number('callInterval'),
+    emptyWait: f.number('emptyWait'),
     startupTime: f.number('startupTime'),
   }
 }
@@ -248,6 +298,7 @@ type Fields = {
   number(key: string): number
   string(key: string): string
   boolean(key: string): boolean
+  oneOf<T extends string>(key: string, options: readonly [T, ...T[]]): T
   object(key: string): Fields
 }
 
@@ -268,6 +319,8 @@ function fieldsOf(value: unknown, path: string, errors: string[]): Fields {
     number: (key) => read(key, isFiniteNumber, '수가 아니다', 0),
     string: (key) => read(key, (field) => typeof field === 'string', '글자가 아니다', ''),
     boolean: (key) => read(key, (field) => typeof field === 'boolean', '참·거짓이 아니다', false),
+    oneOf: (key, options) =>
+      read(key, (field): field is (typeof options)[number] => options.some((option) => option === field), `${options.join('·')} 가운데 하나가 아니다`, options[0]),
     object: (key) => fieldsOf(record[key], `${path}.${key}`, errors),
   }
 }

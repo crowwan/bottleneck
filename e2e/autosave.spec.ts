@@ -270,7 +270,7 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
 })
 
 test.describe('SPEC-006 노드 설정의 저장', () => {
-  test('AC-35 노드 설정을 바꾸고 새로 고치면 그대로이고, 내보낸 파일은 판 3 에 그 값이며 다시 불러오면 같은 값이다', async ({ page }) => {
+  test('AC-35 노드 설정을 바꾸고 새로 고치면 그대로이고, 내보낸 파일에 그 값이 있으며 다시 불러오면 같은 값이다', async ({ page }) => {
     const changed = { podsPerNode: 8, min: 2, max: 20, startupTime: 15 }
     const fields: Array<[string, string]> = [
       ['노드당 파드 수', '8'],
@@ -290,7 +290,7 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
       await fieldOf(page, name).press('Enter')
     }
     const savedNodes = async () => (await savedFile(page))?.elements.find((element) => element.name === 'API 서버')?.settings.nodes
-    await expect.poll(savedNodes).toEqual(changed)
+    await expect.poll(savedNodes).toMatchObject(changed)
 
     await page.reload()
     await opened(page)
@@ -298,8 +298,8 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
 
     const exported = await exportFile(page)
     const file: { version: number; elements: SavedElement[] } = JSON.parse(exported.text)
-    expect(file.version).toBe(3)
-    expect(file.elements.find((element) => element.name === 'API 서버')?.settings.nodes).toEqual(changed)
+    expect(file.version).toBe(4)
+    expect(file.elements.find((element) => element.name === 'API 서버')?.settings.nodes).toMatchObject(changed)
 
     await openFromMenu(page, '빈 캔버스')
     await expect(blocksOf(page)).toHaveCount(0)

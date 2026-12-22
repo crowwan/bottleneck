@@ -274,3 +274,22 @@ describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
     expect(validateArchitecture(after)).toEqual([])
   })
 })
+
+describe('SPEC-008 확장 방식 바꾸기와 되돌리기', () => {
+  it.each<[string, EditCommand]>([
+    ['파드', { type: 'setScaleMethod', id: 'api', target: 'pods', method: 'queue' }],
+    ['노드', { type: 'setScaleMethod', id: 'api', target: 'nodes', method: 'clusterAutoscaler' }],
+  ])('AC-17 %s 방식을 바꾼 것은 되돌리기 한 단계이고, 되돌리면 방식과 채워진 값이 모두 앞의 것이다', (_, command) => {
+    const start = createEditor(BASE)
+    const changed = apply(start, command)
+    expect(changed.present).not.toEqual(BASE)
+    const undone = undo(changed)
+    expect(undone.present).toEqual(BASE)
+    expect(canUndo(undone)).toBe(false)
+    expect(redo(undone).present).toEqual(changed.present)
+  })
+
+  it('이미 그 방식인 것을 다시 고르면 되돌릴 단계가 생기지 않는다', () => {
+    expect(canUndo(apply(createEditor(BASE), { type: 'setScaleMethod', id: 'api', target: 'pods', method: 'utilization' }))).toBe(false)
+  })
+})

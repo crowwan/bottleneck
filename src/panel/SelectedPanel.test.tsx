@@ -6,7 +6,7 @@ import { createEditor, undo } from '../edit/editor'
 import { createEditorStore, type EditorStore } from '../edit/editorStore'
 import { createConnection, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement } from '../sim/products'
+import { createElement, PRODUCTS } from '../sim/products'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
 
@@ -401,14 +401,14 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
       enter(label)
       expect(steps(store)).toBe(index + 1)
     }
-    expect(settingsOf(store, 'api').nodes).toEqual({ podsPerNode: 8, min: 2, max: 20, startupTime: 15.5 })
+    expect(settingsOf(store, 'api').nodes).toEqual({ ...PRODUCTS.eks.settings.nodes, podsPerNode: 8, min: 2, max: 20, startupTime: 15.5 })
 
     for (const index of [3, 2, 1, 0]) {
       act(() => store.update(undo))
       expect(textbox(changed[index][0])).toHaveValue(NODE_FIELDS[index][1])
       expect(steps(store)).toBe(index)
     }
-    expect(settingsOf(store, 'api').nodes).toEqual({ podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
+    expect(settingsOf(store, 'api').nodes).toEqual({ ...PRODUCTS.eks.settings.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
   })
 })
 

@@ -6,6 +6,7 @@ import { createSimLoop } from '../loop/simLoop'
 import type { Architecture, ComputeSettings, NodeSettings, SimElement } from '../sim/architecture'
 import { sourceRateAt } from '../sim/shape'
 import { exampleById } from '../sim/examples'
+import { PRODUCTS } from '../sim/products'
 import { readResult } from '../sim/step'
 import { compute, connect, db, HUNDRED, LARGE, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
@@ -85,7 +86,7 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
       duration: 300,
       elements: [
         source('사용자', 500),
-        compute('서버', { ...HUNDRED, autoscale: { enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 5, startupTime: 10 } }),
+        compute('서버', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 5, startupTime: 10 } }),
         queue('큐'),
         db('DB'),
       ],
