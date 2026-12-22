@@ -101,7 +101,7 @@ describe('SPEC-005 그래프 띠 — 고른 요소의 선', () => {
     pick('DB')
 
     expect(linesInRate()).toEqual(['limit', 'upcoming', 'traffic', 'incoming'])
-    expect(within(graph()).getByText('처리 한도 800')).toBeInTheDocument()
+    expect(within(graph()).getByText('처리 한도 1,600')).toBeInTheDocument()
   })
 
   it('처리 한도가 없는 요소를 고르면 들어오는 양만 있고 범례에도 처리 한도가 없다', () => {

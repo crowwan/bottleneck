@@ -6,6 +6,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { exampleInV2 } from '../test/examplesInV2'
 import { V2_STORED_CURRENT, V2_STORED_KEPT } from '../test/savedV2'
 import { memoryStorage } from '../test/storage'
 import { documentFromExample, isOpenUntouched, type WorkDocument } from './document'
@@ -158,7 +159,7 @@ describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', (
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽기', () => {
-  const AUTOSCALE_API = documentFromExample(exampleById('autoscaleApi'))
+  const AUTOSCALE_API = documentFromExample(exampleInV2('autoscaleApi')) // 그때의 값(DB 는 RDS 보통)
   const storedV2 = () => memoryStorage({ [CURRENT_KEY]: V2_STORED_CURRENT, [KEPT_KEY]: V2_STORED_KEPT })
 
   it('AC-36 판 2 로 저장된 지금 문서와 방금 것이 알림 없이 열리고, EKS 컴퓨트에 노드 기본값이 들어 있다', () => {
@@ -172,7 +173,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
     }
   })
 
-  it('판 2 로 저장된 손대지 않은 예시도 이름 메뉴에서 지금 열린 것이다', () => {
+  it('판 2 로 저장된 손대지 않은 문서는 그때의 예시와 같아 손대지 않은 것으로 본다', () => {
     const { current } = loadWorkspace(storedV2()).workspace
     expect(isOpenUntouched(current, AUTOSCALE_API)).toBe(true)
     expect(isOpenUntouched(current, ASYNC_QUEUE)).toBe(false)

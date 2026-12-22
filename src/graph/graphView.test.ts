@@ -379,7 +379,7 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     const database = read(architecture, pickedElementOf(architecture, 'db'))
 
     expect(api.picked).toMatchObject({ limit: expect.arrayContaining([[1, expect.closeTo(300)]]) })
-    expect(database.picked).toMatchObject({ limit: expect.arrayContaining([[1, expect.closeTo(800)]]) })
+    expect(database.picked).toMatchObject({ limit: expect.arrayContaining([[1, expect.closeTo(1600)]]) })
     expect(database.picked?.kind === 'load' && database.picked.incoming).toHaveLength(90)
     // 이름을 바꾸는 것처럼 요소가 새 객체가 되어도 같은 요소면 그대로다
     expect(read(architecture, compute('db'))).toBe(database)

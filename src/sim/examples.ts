@@ -60,10 +60,11 @@ const CACHED_API: Architecture = {
   ],
 }
 
-// 사용자(모양 "갑자기") → ALB → API 서버(EKS, 자동 확장 켬) → DB(RDS 보통). SPEC-005 "예시 넷째"
+// 사용자(모양 "갑자기") → ALB → API 서버(EKS, 자동 확장 켬) → DB(RDS 크게). SPEC-005 "예시 넷째", SPEC-006 "예시 자동 확장하는 API"
 // 파드 하나가 초당 100(동시 처리 8 ÷ (자기 일 60ms + DB 20ms)). 바닥 150 은 파드 셋으로 50%, 꼭대기 600 은 여섯부터 따라잡는다
-// 1:00 에 뛰어, 다섯째부터 노드를 기다리다가 3:00 에 여덟이 되어 따라잡는다. 4:00 에 내리면 하나씩 줄어 넷까지 간다
-// DB(처리 한도 초당 800)는 꼭대기에서 75% 지만 3:00 부터 6초 동안 밀린 것을 받아 꽉 찬다. 값은 #138 이 맞춘다
+// 1:00 에 뛰어, 다섯째부터 노드를 기다리다가 3:00 에 여덟이 되어 따라잡는다. 4:00 에 내린 뒤 하나씩 줄어 넷까지 간다
+// DB 가 RDS 크게(처리 한도 초당 1,600)인 까닭: 파드 넷이 한꺼번에 들어온 3:00 부터 6초 동안 밀린 것까지 초당 800 이 DB 로 간다
+// RDS 보통(800)이면 그 6초에 무너진다. 크게면 그때 50%, 꼭대기에서 37.5% 다
 const AUTOSCALE_API: Architecture = {
   duration: DEFAULT_DURATION,
   elements: [
@@ -87,7 +88,7 @@ const AUTOSCALE_API: Architecture = {
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 3, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true } },
     },
-    createElement('rdsMedium', { id: 'db', name: 'DB', x: COLUMN * 3, y: 0 }),
+    createElement('rdsLarge', { id: 'db', name: 'DB', x: COLUMN * 3, y: 0 }),
   ],
   connections: [createConnection('c1', 'user', 'alb'), createConnection('c2', 'alb', 'api'), createConnection('c3', 'api', 'db')],
 }

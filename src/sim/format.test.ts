@@ -7,6 +7,7 @@ import { BLANK_ARCHITECTURE, exampleById, EXAMPLES } from './examples'
 import { createElement } from './products'
 import { validateArchitecture } from './validate'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { exampleInV2 } from '../test/examplesInV2'
 import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
 
 // 종류 일곱 개가 다 들어간 아키텍처. 기본값에서 바꾼 연결도 하나 둔다
@@ -281,9 +282,9 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 저장 형식 판 3', () => {
     expect(nodesOf(V1_API_DB_TEXT, 'api')).toEqual(DEFAULT_NODES)
   })
 
-  it.each(EXAMPLES)('AC-36 SPEC-005 가 쓴 판 2 의 "$name" 을 읽으면 노드 기본값이 든 지금의 예시와 같다', ({ id, name, architecture }) => {
+  it.each(EXAMPLES)('AC-36 SPEC-005 가 쓴 판 2 의 "$name" 을 읽으면 노드 기본값이 든 그 예시와 같다', ({ id, name }) => {
     expect(JSON.parse(V2_EXAMPLE_TEXTS[id]).version).toBe(2)
-    expect(parseArchitecture(V2_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture })
+    expect(parseArchitecture(V2_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture: exampleInV2(id).architecture })
   })
 
   it('AC-36 판 1·2 에 노드 설정이 들어 있어도 보지 않는다(판 3 전에는 없던 필드다)', () => {
