@@ -18,7 +18,7 @@
 
 - 마일스톤: v0.1 은 릴리스함(v0.1.0, 2026-12-22, 릴리스 이슈 #104). 미룬 수동 QA 가 있으면 그 이슈에 남긴다
 - 지금 마일스톤: v0.2 "자동 확장 보기"(`docs/ideas/autoscale-view.md`) — 부하 테스트 모양과 시간 그래프 → 클러스터 펼쳐 보기 → 확장 방식 설정. 단계마다 시안 → 스펙 → 이슈
-- 진행 중인 스펙: 없음. v0.2 의 둘째 단계 "클러스터 펼쳐 보기"는 시안을 만들어 고르기를 기다린다(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`). 고를 것 넷: 펼친 모습이 놓이는 곳·노드 하나에 파드 몇 개·늘리는 동안의 표시·노드에 자리가 없으면
+- 진행 중인 스펙: SPEC-006 클러스터 펼쳐 보기 (`docs/specs/SPEC-006-cluster-view.md`, **draft** 2026-12-22, 승인 대기 — 스펙 리뷰함). v0.2 의 둘째 단계. 시안(`docs/sian/cluster-v1.html`, https://claude.ai/artifact/8Q9zESyQBJtJpBzoT2TYHc, 고른 것은 그 페이지의 `picks/cluster-v1`)에서 넷 다 추천안으로 고름: 그래프 옆·노드당 파드 수 하나·빨강 그대로 배지만 "늘리는 중"·노드도 저절로. 승인 전에는 이슈를 만들지 않는다
 - 끝난 스펙: SPEC-005 부하 테스트 모양과 시간 그래프 (`docs/specs/SPEC-005-load-test.md`, done 2026-12-22, 상위 이슈 #109, 하위 #110~#118). 수동 QA(AC-31·45 실제 브라우저의 프레임, AC-46 실제 폰, AC-47 VoiceOver, AC-48 Safari/Firefox, AC-25 폰 터치)는 `docs/qa-checklist.md`. 시안(`docs/sian/load-v1.html`, https://claude.ai/artifact/5afr4STGxS25Be2k8Ysfwj)에서 조작 줄에서 고르기·캔버스 아래 띠·트래픽·응답 시간 + 고른 요소·멈추고 그래프를 남기기로 고름
   - 순서: #110 부품(design.md·카탈로그) · #111 모양과 시험 길이(값·계산·검사·저장 형식 판 2) → #112 끝에서 멈추는 고리 · #113 그래프 기록 저장소 · #114 예시 넷째 → #115 조작 줄 · #116 그래프 띠 → #117 고른 요소·포인터 값 → #118 마무리
   - #110: 부하 테스트 부품(모양만, `src/graph`) — 그래프 띠·시간 그래프·모양 고르는 칸, 레이블 없는 고르는 칸 `SelectBox`. 그릴 값은 `GraphData`(graphData.ts, 새 점이 들어오거나 올 모양이 바뀔 때만 새 객체로), 폭은 재지 않고 CSS 가 늘린다(지금 선은 `translateX(비율%)`). `Graph` 는 `GraphStrip` 안에 둔다(옆으로 넘치는 층을 띠가 자른다). 앱에 붙이는 것은 #115~#117, 배치를 지키는 E2E 는 #116 에서
