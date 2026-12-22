@@ -3,8 +3,10 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { BLANK_NAME, exampleById } from '../sim/examples'
+import { BLANK_NAME, exampleById, EXAMPLES } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
+import { V1_API_DB_TEXT } from '../test/savedV1'
+import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
 import { blankDocument, documentFromExample, documentFromFile, isOpenUntouched, nameFromField, readSavedText } from './document'
 
 // 순환이 있는 아키텍처(검사에 걸린다): API 서버 → 작업 처리 → API 서버
@@ -56,7 +58,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   })
 
   it('AC-34 판 번호가 더 큰 파일은 newerVersion 실패 값이다', () => {
-    const text = JSON.stringify({ version: 3, name: 'x', ...BASELINE_ARCHITECTURE })
+    const text = JSON.stringify({ version: 4, name: 'x', ...BASELINE_ARCHITECTURE })
     expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'newerVersion' } })
   })
 
@@ -66,6 +68,25 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   ])('SPEC-005 AC-6 %s인 파일은 열리지 않고 검사 문제를 준다', (_, from, to, problem) => {
     const text = serializeArchitecture(BASELINE_ARCHITECTURE, 'x').replace(from, to)
     expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'invalid', problems: [problem] } })
+  })
+
+  it.each([
+    ['노드당 파드 수가 범위 밖', '"podsPerNode": 4', '"podsPerNode": 33', { code: 'outOfRange', target: 'element', id: 'api', field: 'nodes.podsPerNode' }],
+    ['노드 최소가 최대보다 큼', '"max": 10,\n          "min": 1', '"max": 2,\n          "min": 3', { code: 'nodeMinAboveMax', target: 'element', id: 'api', field: 'nodes.min' }],
+  ])('SPEC-006 AC-11 %s인 파일은 열리지 않고 검사 문제를 준다', (_, from, to, problem) => {
+    const text = serializeArchitecture(BASELINE_ARCHITECTURE, 'x').replace(from, to)
+    expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'invalid', problems: [problem] } })
+  })
+
+  it('SPEC-006 AC-36 판 1·2 의 파일을 불러오면 노드 기본값이 든 문서가 열리고, 손대지 않은 그 예시와 같다', () => {
+    const texts = [['apiDb', V1_API_DB_TEXT], ...EXAMPLES.map(({ id }) => [id, V2_EXAMPLE_TEXTS[id]] as const)] as const
+    for (const [id, text] of texts) {
+      const file = documentFromFile(text, 'a.json')
+      if (!file.ok) throw new Error('열지 못했다')
+      const example = documentFromExample(exampleById(id))
+      expect(file.document).toEqual(example)
+      expect(isOpenUntouched(file.document, example)).toBe(true)
+    }
   })
 
   it('AC-34 순환이 있는 파일은 검사에 걸린 실패 값이고 문제 목록을 함께 준다', () => {

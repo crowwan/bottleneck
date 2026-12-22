@@ -42,12 +42,21 @@ export type AutoscaleSettings = {
   readonly startupTime: number // 뜨는 시간
 }
 
+// 컴퓨트의 노드(SPEC-006): 파드가 놓이는 자리의 묶음. 범위는 validate.ts, 기본값은 제품 표
+export type NodeSettings = {
+  readonly podsPerNode: number // 노드당 파드 수
+  readonly min: number
+  readonly max: number
+  readonly startupTime: number // 노드가 뜨는 시간
+}
+
 // 컴퓨트: 처리 한도 = 개수 × 동시 처리 수 ÷ 한 건에 걸리는 시간
 export type ComputeSettings = {
   readonly count: number
   readonly concurrency: number // 하나당 동시 처리 수
   readonly workTime: number // 자기 일 시간
   readonly autoscale: AutoscaleSettings | null // 자동 확장이 없는 제품(Lambda)은 null
+  readonly nodes: NodeSettings | null // 노드가 없는 제품(Lambda)은 null. 자동 확장을 꺼도 있다
 }
 
 // 큐: 쌓이기만 한다

@@ -113,12 +113,25 @@ describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
       concurrency: 8,
       workTime: 0.06,
       autoscale: { enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
+      nodes: { podsPerNode: 4, min: 1, max: 10, startupTime: 60 },
     })
   })
 
   it('AC-1 앞의 예시 셋의 모양은 모두 "일정"이다', () => {
     for (const id of ['apiDb', 'cachedApi', 'asyncQueue'] as const) {
       expect(elementNamed(exampleById(id), '사용자').settings, id).toMatchObject({ shape: 'flat' })
+    }
+  })
+})
+
+describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () => {
+  it('예시 넷의 EKS 컴퓨트는 노드 기본값이고 Lambda 는 노드가 없다(null)', () => {
+    const nodes = EXAMPLES.flatMap(({ architecture }) =>
+      architecture.elements.flatMap((element) => (element.kind === 'compute' ? [[element.product, element.settings.nodes] as const] : [])),
+    )
+    expect(nodes).toHaveLength(5)
+    for (const [product, value] of nodes) {
+      expect(value).toEqual(product === 'lambda' ? null : { podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
     }
   })
 })
