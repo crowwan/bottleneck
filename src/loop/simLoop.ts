@@ -1,6 +1,7 @@
 // 계산 고리 (SPEC-002 기술 메모). 프레임마다 지난 실제 시간 × 빠르기만큼 고정 걸음(STEP_SECONDS)을 돌린다.
 // React 를 모르는 작은 저장소다: 화면은 subscribe·getResult 로 결과를 받는다(useSyncExternalStore).
 // 시계와 프레임 요청(FrameSource), 탭 가림(Visibility)은 밖에서 넣어 테스트가 진짜 시간에 기대지 않는다
+// 부하 테스트의 끝도 여기서 안다(SPEC-005 "모양이 끝나면"): 시험 길이의 걸음에서 스스로 멈추고, 길이·모양이 바뀌면 처음부터 돈다
 import type { Architecture } from '../sim/architecture'
 import { createState, readResult, step, STEP_SECONDS, type SimResult, type SimState } from '../sim/step'
 
@@ -25,27 +26,33 @@ export type SimLoopOptions = {
   visibility: Visibility
   speed?: number // 빠르기(배). 기본 1
   running?: boolean // 기본 true. false 면 멈춤
+  // 고리가 스스로 멈추거나(시험이 끝남) 다시 돌 때(끝난 뒤 처음부터)만 부른다. setRunning 으로 바꾼 것은 알리지 않는다
+  onRunningChange?: (running: boolean) => void
 }
 
 export type SimLoop = {
   subscribe(listener: () => void): () => void
   getResult(): SimResult // 알릴 때까지 같은 객체
+  isFinished(): boolean // 부하 테스트가 끝나서 멈춰 있는가. 바뀌면 subscribe 로 알린다
   getArchitecture(): Architecture
   start(): void // 프레임 요청과 탭 가림 듣기를 시작한다
   stop(): void // 모두 놓는다(화면에서 빠질 때)
-  setArchitecture(architecture: Architecture): void // 다음 걸음부터 새 아키텍처로. 상태(대기열·시각)는 이어진다(SPEC-001 AC-36)
+  // 다음 걸음부터 새 아키텍처로. 상태(대기열·시각)는 이어진다(SPEC-001 AC-36).
+  // 길이가 바뀌었거나, 시각이 길이에 닿은 뒤 모양이 바뀌었으면 시각과 대기열을 0 으로(멈춤·빠르기는 그대로, SPEC-005)
+  setArchitecture(architecture: Architecture): void
   setSpeed(speed: number): void
-  setRunning(running: boolean): void
-  reset(): void // 처음부터: 시각과 대기열을 0 으로
+  setRunning(running: boolean): void // 끝난 뒤의 true 는 "끝 값으로 이어 가기": 다시 스스로 멈추지 않는다
+  reset(): void // 처음부터: 시각과 대기열을 0 으로. 끝나서 멈춘 채였으면 바로 돈다
 }
 
 export function createSimLoop(initial: Architecture, options: SimLoopOptions): SimLoop {
-  const { frames, visibility } = options
+  const { frames, visibility, onRunningChange } = options
   let architecture = initial
   let state: SimState = createState(architecture)
   let result: SimResult = readResult(state)
   let speed = options.speed ?? 1
   let running = options.running ?? true
+  let finished = false
   let started = false
   let handle: number | null = null
   let last: number | null = null // 앞 프레임의 시각. null 이면 다음 프레임은 시각만 잡는다
@@ -53,9 +60,27 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
   let stopListening: (() => void) | null = null
   const listeners = new Set<() => void>()
 
+  function notify(): void {
+    for (const listener of listeners) listener()
+  }
+
   function publish(): void {
     result = readResult(state)
-    for (const listener of listeners) listener()
+    notify()
+  }
+
+  // 스스로 멈출 때까지 남은 걸음. 시험 길이에 이미 닿았으면(끝 값으로 이어 가는 중) 다시 멈추지 않는다
+  function stepsUntilStop(): number {
+    const left = lastStepOf(architecture) - state.steps
+    return left > 0 && hasLoadTest(architecture) ? left : Infinity
+  }
+
+  // 시각과 대기열을 0 으로. 멈춤·빠르기는 그대로다
+  function restart(): void {
+    state = createState(architecture)
+    carry = 0
+    finished = false
+    publish()
   }
 
   function onFrame(now: number): void {
@@ -64,9 +89,18 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
       carry += ((now - last) / 1000) * speed
       // 0.2 ÷ 0.05 가 3.9999… 가 되지 않게 아주 작은 값을 더해 센다
       const due = Math.floor(carry / STEP_SECONDS + 1e-9)
-      const steps = Math.min(due, MAX_STEPS_PER_FRAME)
+      const untilStop = stepsUntilStop()
+      const steps = Math.min(due, MAX_STEPS_PER_FRAME, untilStop)
       carry = steps < due ? 0 : Math.max(0, carry - steps * STEP_SECONDS)
       for (let i = 0; i < steps; i += 1) state = step(architecture, state)
+      if (steps === untilStop) {
+        running = false
+        finished = true
+        pause()
+        publish()
+        onRunningChange?.(false)
+        return
+      }
       if (steps > 0) publish()
     }
     last = now
@@ -98,6 +132,7 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
       return () => listeners.delete(listener)
     },
     getResult: () => result,
+    isFinished: () => finished,
     getArchitecture: () => architecture,
     start() {
       if (started) return
@@ -112,20 +147,62 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
       stopListening = null
     },
     setArchitecture(next) {
+      const previous = architecture
       architecture = next
+      const pastEnd = state.steps >= lastStepOf(previous)
+      if (next.duration !== previous.duration || (pastEnd && shapeChanged(previous, next))) {
+        restart()
+      } else if (finished && !hasLoadTest(next)) {
+        // 끝난 시험이 없어졌다: 그냥 멈춤이 된다
+        finished = false
+        notify()
+      }
     },
     setSpeed(next) {
       speed = next
     },
     setRunning(next) {
       running = next
-      if (running) schedule()
-      else pause()
+      if (!running) {
+        pause()
+        return
+      }
+      schedule()
+      if (finished) {
+        finished = false
+        notify()
+      }
     },
     reset() {
-      state = createState(architecture)
-      carry = 0
-      publish()
+      const rerun = finished
+      restart()
+      if (!rerun) return
+      running = true
+      schedule()
+      onRunningChange?.(true)
     },
   }
+}
+
+// 시험 길이에 닿는 걸음(5분이면 6000번째)
+function lastStepOf(architecture: Architecture): number {
+  return Math.round(architecture.duration / STEP_SECONDS)
+}
+
+// 끝이 있는 시험인가: 이어진(나가는 연결이 있는) 발생원 가운데 "일정"이 아닌 것이 있다
+function hasLoadTest({ elements, connections }: Architecture): boolean {
+  return elements.some(
+    (element) =>
+      element.kind === 'source' && element.settings.shape !== 'flat' && connections.some((connection) => connection.from === element.id),
+  )
+}
+
+// 둘 다에 있는 발생원의 모양이 바뀌었는가. 발생원을 놓거나 지운 것은 모양 바꾸기가 아니다
+function shapeChanged(previous: Architecture, next: Architecture): boolean {
+  const shapes = new Map(previous.elements.flatMap((element) => (element.kind === 'source' ? [[element.id, element.settings.shape] as const] : [])))
+  return next.elements.some((element) => {
+    if (element.kind !== 'source') return false
+    const before = shapes.get(element.id)
+    return before !== undefined && before !== element.settings.shape
+  })
 }

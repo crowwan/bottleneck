@@ -2,6 +2,8 @@
 // 계산 고리: 지난 실제 시간 × 빠르기만큼 고정 걸음을 돈다. 시계와 프레임은 테스트가 넣어 준다(진짜 시간에 기대지 않는다)
 import { describe, expect, it } from 'vitest'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import type { Architecture, LoadShape } from '../sim/architecture'
+import { connect, compute, HUNDRED, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { createSimLoop, MAX_STEPS_PER_FRAME } from './simLoop'
@@ -179,5 +181,271 @@ describe('SPEC-002 흐름 보기 — 계산 고리', () => {
 
     expect(frames.waiting).toBe(false)
     expect(visibility.listening).toBe(0)
+  })
+})
+
+// 발생원 하나 → 처리 한도 초당 100 인 컴퓨트. 꼭대기 200 이면 바닥(50)에서는 버티고 꼭대기에서는 쌓인다
+function loadTest(shape: LoadShape, duration = 300): Architecture {
+  return { duration, elements: [source('user', 200, shape), compute('api', HUNDRED)], connections: [connect('user', 'api')] }
+}
+
+function startTest(architecture: Architecture, speed = 16) {
+  const frames = manualFrames()
+  const runningChanges: boolean[] = []
+  const loop = createSimLoop(architecture, {
+    frames,
+    visibility: manualVisibility(),
+    speed,
+    onRunningChange: (running) => runningChanges.push(running),
+  })
+  loop.start()
+  frames.advance(0)
+  // 계산의 시각으로 seconds 초. 한 프레임은 10 걸음(걸음 상한 안쪽)
+  const runFor = (seconds: number) => {
+    for (let left = seconds * 2; left > 0; left -= 1) frames.advance(500 / speed)
+  }
+  return { loop, frames, runFor, runningChanges }
+}
+
+describe('SPEC-005 부하 테스트 — 모양이 끝나면 멈추는 고리', () => {
+  it.each([1, 4, 16])('AC-32 "갑자기"로 돌리면 %i배에서도 지난 시간이 정확히 5:00(6000 걸음)에서 멈추고 넘기지 않는다', (speed) => {
+    const { loop, frames, runningChanges } = startTest(loadTest('spike'), speed)
+    // 한 프레임에 7 걸음이라 끝의 걸음(6000)이 프레임의 가운데에 온다
+    const frameMs = 350 / speed
+    for (let frame = 0; frame < 857; frame += 1) frames.advance(frameMs)
+    expect(loop.getResult().time).toBeCloseTo(5999 * 0.05)
+    expect(loop.isFinished()).toBe(false)
+
+    frames.advance(frameMs)
+
+    expect(loop.getResult().time).toBe(300)
+    expect(loop.isFinished()).toBe(true)
+    expect(runningChanges).toEqual([false])
+    expect(frames.waiting).toBe(false)
+    frames.advance(60_000)
+    expect(loop.getResult().time).toBe(300)
+  })
+
+  it('AC-32 길이가 10분이면 10:00 에서 멈춘다', () => {
+    const { loop, runFor } = startTest(loadTest('step', 600))
+
+    runFor(700)
+
+    expect(loop.getResult().time).toBe(600)
+  })
+
+  it('끝난 것은 마지막 결과와 같이 한 번 알린다', () => {
+    const { loop, frames, runFor } = startTest(loadTest('spike'))
+    runFor(299.5)
+    const seen: Array<{ time: number; finished: boolean }> = []
+    loop.subscribe(() => seen.push({ time: loop.getResult().time, finished: loop.isFinished() }))
+
+    frames.advance(500 / 16)
+
+    expect(seen).toEqual([{ time: 300, finished: true }])
+  })
+
+  it('AC-34 끝난 뒤 이어 가면 그 시각에서 이어 돌고, 발생원이 바닥을 보내며, 다시 저절로 멈추지 않는다', () => {
+    const { loop, frames, runFor, runningChanges } = startTest(loadTest('spike'))
+    runFor(301)
+
+    loop.setRunning(true)
+    expect(loop.isFinished()).toBe(false)
+    frames.advance(0)
+    frames.advance(500 / 16)
+    expect(loop.getResult().time).toBeCloseTo(300.5)
+    expect(loop.getResult().elements.get('user')?.outgoing).toBe(50)
+
+    runFor(400)
+    expect(loop.getResult().time).toBeCloseTo(700.5)
+    expect(runningChanges).toEqual([false])
+
+    // 이어 가던 중에 멈춘 것은 끝난 것이 아니다
+    loop.setRunning(false)
+    expect(loop.isFinished()).toBe(false)
+  })
+
+  it('AC-35 끝나서 멈춘 채 처음부터를 하면 0:00 에서 바로 돌고, 다시 5:00 에서 멈춘다', () => {
+    const { loop, frames, runFor, runningChanges } = startTest(loadTest('spike'))
+    runFor(301)
+
+    loop.reset()
+
+    expect(loop.getResult().time).toBe(0)
+    expect(loop.isFinished()).toBe(false)
+    expect(runningChanges).toEqual([false, true])
+    frames.advance(0)
+    runFor(301)
+    expect(loop.getResult().time).toBe(300)
+    expect(loop.isFinished()).toBe(true)
+  })
+
+  it('AC-35 그냥 멈춘 채 처음부터를 하면 멈춘 채 0:00 이다', () => {
+    const { loop, frames, runFor, runningChanges } = startTest(loadTest('spike'))
+    runFor(10)
+    loop.setRunning(false)
+
+    loop.reset()
+
+    expect(loop.getResult().time).toBe(0)
+    expect(frames.waiting).toBe(false)
+    expect(runningChanges).toEqual([])
+  })
+
+  it('AC-36 모든 발생원이 "일정"이면 시험 길이를 지나도 멈추지 않는다', () => {
+    const { loop, runFor, runningChanges } = startTest(loadTest('flat'))
+
+    runFor(310)
+
+    expect(loop.getResult().time).toBeCloseTo(310)
+    expect(runningChanges).toEqual([])
+  })
+
+  it('이어지지 않은 발생원만 "일정"이 아니면 멈추지 않는다', () => {
+    const flat = loadTest('flat')
+    const { loop, runFor } = startTest({ ...flat, elements: [...flat.elements, source('alone', 100, 'spike')] })
+
+    runFor(310)
+
+    expect(loop.getResult().time).toBeCloseTo(310)
+  })
+
+  it('발생원이 여럿이면 이어진 것 하나만 "일정"이 아니어도 멈춘다', () => {
+    const flat = loadTest('flat')
+    const { loop, runFor } = startTest({
+      ...flat,
+      elements: [...flat.elements, source('batch', 10, 'ramp')],
+      connections: [...flat.connections, connect('batch', 'api')],
+    })
+
+    runFor(310)
+
+    expect(loop.getResult().time).toBe(300)
+  })
+
+  it('끝나서 멈춘 뒤 "일정" 아닌 발생원이 없어지면 끝남이 풀리고 그냥 멈춘 채다', () => {
+    const { loop, frames, runFor } = startTest(loadTest('spike'))
+    runFor(301)
+    let calls = 0
+    loop.subscribe(() => {
+      calls += 1
+    })
+
+    loop.setArchitecture({ duration: 300, elements: [compute('api', HUNDRED)], connections: [] })
+
+    expect(loop.isFinished()).toBe(false)
+    expect(calls).toBe(1)
+    expect(loop.getResult().time).toBe(300)
+    expect(frames.waiting).toBe(false)
+    // 지운 것을 되돌려도 끝남이 돌아오지 않는다
+    loop.setArchitecture(loadTest('spike'))
+    expect(loop.isFinished()).toBe(false)
+    expect(loop.getResult().time).toBe(300)
+    // 그냥 멈춘 것이라 처음부터를 해도 멈춘 채다
+    loop.reset()
+    expect(frames.waiting).toBe(false)
+  })
+
+  it('끝나서 멈춘 뒤 모양·길이가 아닌 것을 고치면 끝난 채다', () => {
+    const { loop, runFor } = startTest(loadTest('spike'))
+    runFor(301)
+
+    loop.setArchitecture({ ...loadTest('spike'), elements: [source('user', 900, 'spike'), compute('api', HUNDRED)] })
+
+    expect(loop.isFinished()).toBe(true)
+    expect(loop.getResult().time).toBe(300)
+  })
+
+  it('AC-10 도는 중에 길이가 바뀌면 시각과 대기열이 0 이 되고, 같은 빠르기로 계속 돈다', () => {
+    const { loop, frames, runFor, runningChanges } = startTest(loadTest('spike'))
+    runFor(100)
+    expect(loop.getResult().elements.get('api')?.queue).toBeGreaterThan(0)
+
+    loop.setArchitecture(loadTest('spike', 600))
+
+    expect(loop.getResult().time).toBe(0)
+    expect(loop.getResult().elements.get('api')?.queue).toBe(0)
+    expect(runningChanges).toEqual([])
+    frames.advance(500 / 16)
+    expect(loop.getResult().time).toBeCloseTo(0.5)
+  })
+
+  it.each([
+    { name: '그냥 멈춘', seconds: 100 },
+    { name: '끝나서 멈춘', seconds: 301 },
+  ])('AC-10 $name 채 길이가 바뀌면 멈춘 채 0:00 이고 끝남은 없다', ({ seconds }) => {
+    const { loop, frames, runFor } = startTest(loadTest('spike'))
+    runFor(seconds)
+    loop.setRunning(false)
+
+    loop.setArchitecture(loadTest('spike', 600))
+
+    expect(loop.getResult().time).toBe(0)
+    expect(loop.isFinished()).toBe(false)
+    expect(frames.waiting).toBe(false)
+  })
+
+  it('AC-11 "일정"으로 길이를 지난 뒤 모양이 바뀌면 0:00 에서 다시 돌고, 이번에는 5:00 에서 멈춘다', () => {
+    const { loop, runFor } = startTest(loadTest('flat'))
+    runFor(310)
+
+    loop.setArchitecture(loadTest('spike'))
+
+    expect(loop.getResult().time).toBe(0)
+    expect(loop.getResult().elements.get('api')?.queue).toBe(0)
+    runFor(310)
+    expect(loop.getResult().time).toBe(300)
+  })
+
+  it('AC-11 끝 값으로 이어 가던 중 모양이 바뀌어도 0:00 에서 다시 돈다', () => {
+    const { loop, frames, runFor } = startTest(loadTest('spike'))
+    runFor(301)
+    loop.setRunning(true)
+    frames.advance(0)
+    runFor(10)
+
+    loop.setArchitecture(loadTest('ramp'))
+
+    expect(loop.getResult().time).toBe(0)
+    runFor(1)
+    expect(loop.getResult().time).toBeCloseTo(1)
+  })
+
+  it('AC-11 끝나서 멈춘 채 모양이 바뀌면 멈춘 채 0:00 이다', () => {
+    const { loop, frames, runFor } = startTest(loadTest('spike'))
+    runFor(301)
+
+    loop.setArchitecture(loadTest('ramp'))
+
+    expect(loop.getResult().time).toBe(0)
+    expect(loop.isFinished()).toBe(false)
+    expect(frames.waiting).toBe(false)
+  })
+
+  it('시각이 길이를 지난 뒤 "일정" 아닌 발생원을 잇는 것은 모양 바꾸기가 아니다: 처음부터 돌지도 멈추지도 않는다', () => {
+    const flat = loadTest('flat')
+    const { loop, runFor } = startTest(flat)
+    runFor(310)
+
+    loop.setArchitecture({
+      ...flat,
+      elements: [...flat.elements, source('batch', 100, 'spike')],
+      connections: [...flat.connections, connect('batch', 'api')],
+    })
+    runFor(10)
+
+    expect(loop.getResult().time).toBeCloseTo(320)
+    expect(loop.getResult().elements.get('batch')?.outgoing).toBe(25)
+  })
+
+  it('AC-9 시각이 길이에 닿기 전에 모양이 바뀌면 시각과 대기열이 이어진다', () => {
+    const { loop, runFor } = startTest(loadTest('spike'))
+    runFor(100)
+    const queue = loop.getResult().elements.get('api')?.queue
+
+    loop.setArchitecture(loadTest('step'))
+
+    expect(loop.getResult().time).toBeCloseTo(100)
+    expect(loop.getResult().elements.get('api')?.queue).toBe(queue)
   })
 })

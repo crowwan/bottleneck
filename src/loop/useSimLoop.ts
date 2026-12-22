@@ -25,14 +25,16 @@ export type SimLoopSettings = {
   visibility?: Visibility
   speed?: number
   running?: boolean
+  // 고리가 스스로 멈추거나 다시 돌 때(부하 테스트의 끝). 멈춤을 가진 쪽이 받아 running 을 맞춘다
+  onRunningChange?: (running: boolean) => void
 }
 
 export function useSimLoop(
   architecture: Architecture,
-  { frames = browserFrames, visibility = documentVisibility, speed = 1, running = true }: SimLoopSettings = {},
+  { frames = browserFrames, visibility = documentVisibility, speed = 1, running = true, onRunningChange }: SimLoopSettings = {},
 ): SimLoop {
-  // 프레임·탭 가림은 처음 받은 것을 쓴다(테스트가 넣거나 브라우저 것)
-  const [loop] = useState(() => createSimLoop(architecture, { frames, visibility, speed, running }))
+  // 프레임·탭 가림·onRunningChange 는 처음 받은 것을 쓴다(테스트가 넣거나 브라우저 것, App 의 상태 바꾸기)
+  const [loop] = useState(() => createSimLoop(architecture, { frames, visibility, speed, running, onRunningChange }))
 
   useEffect(() => {
     loop.start()
