@@ -40,7 +40,7 @@ test.describe('SPEC-004 저장과 예시 — 전체 흐름', () => {
     // 처음 방문: 저장된 것이 없고 "큐로 나눈 비동기 작업"이 열린다
     await page.goto('/')
     await opened(page)
-    expect(await page.evaluate(() => localStorage.length)).toBe(0)
+    expect(await page.evaluate(() => localStorage.getItem('bottleneck.current'))).toBeNull()
     await expect(nameButtonOf(page)).toHaveAccessibleName(FIRST_NAME)
 
     // 요소 하나 놓기 → 저절로 저장된다

@@ -35,13 +35,14 @@ import { ExampleRows } from './doc/ExampleRows'
 import { FileInput, FileRows } from './doc/FileRows'
 import { KeptRows } from './doc/KeptRows'
 import { NameMenu } from './doc/NameMenu'
-import { browserPageHide, useWorkspace, type PageHide } from './doc/useWorkspace'
+import { browserPageHide, browserStorage, useWorkspace, type PageHide } from './doc/useWorkspace'
 import { BROWSER_TIMER, type Timer } from './timer'
 import { isOpenUntouched, type WorkDocument } from './workspace/document'
 import type { KeyValueStorage } from './workspace/storage'
 import type { WorkspaceStore } from './workspace/workspaceStore'
 import { RELEASE_NOTES, WHATS_NEW } from './release/notes'
 import { APP_VERSION, versionLabel } from './release/version'
+import { useNewVersion } from './release/useNewVersion'
 import { VersionButton } from './release/VersionButton'
 import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { createPanelActions } from './panel/panelActions'
@@ -63,6 +64,8 @@ type AppProps = {
   storage?: KeyValueStorage | null
   saveTimer?: Timer
   pageHide?: PageHide
+  // 앱의 버전. 테스트가 옛것·새것을 본 브라우저를 가르려고 넣는다. 없으면 package.json 의 것
+  version?: string
 }
 
 // 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005, 클러스터 칸은 SPEC-006) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
@@ -79,10 +82,12 @@ export function App({
   storage,
   saveTimer = BROWSER_TIMER,
   pageHide = browserPageHide,
+  version = APP_VERSION,
 }: AppProps) {
   // 알림은 다른 것을 열어 LiveView 를 다시 세워도 이어지도록 그 바깥에서 갖는다
   const [notices] = useState(() => givenNotices ?? createNoticeStore())
-  const workspace = useWorkspace({ initialDocument, storage, timer: saveTimer, notices, visibility, pageHide })
+  const [usedStorage] = useState(() => (storage === undefined ? browserStorage() : storage))
+  const { workspace, unreadable } = useWorkspace({ initialDocument, storage: usedStorage, timer: saveTimer, notices, visibility, pageHide })
   // 연 문서(계산 고리·편집 상태·슬라이더 끝의 처음 값)와 연 횟수. 고치는 동안의 문서는 작업 공간에 있다
   const [opened, setOpened] = useState(() => ({ document: workspace.get().workspace.current, count: 0 }))
   const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)
@@ -136,6 +141,9 @@ export function App({
 
   // 지금 떠 있는 창(없으면 null). 닫으면 포커스는 버전 단추로(누른 단추에 포커스를 주지 않는 브라우저에서도)
   const [dialog, setDialog] = useState<'whatsNew' | null>(null)
+  const showWhatsNew = useCallback(() => setDialog('whatsNew'), [])
+  // 새 버전 알림과 본 버전. 저장된 것을 읽지 못했다는 알림이 먼저다(SPEC-007 AC-20)
+  const whatsNew = useNewVersion({ storage: usedStorage, version, notices, held: unreadable, onOpen: showWhatsNew })
   const versionButton = useRef<HTMLButtonElement>(null)
   const closeWhatsNew = useCallback(() => {
     setDialog(null)
@@ -146,9 +154,9 @@ export function App({
     <>
       <VersionButton
         ref={versionButton}
-        text={versionLabel(APP_VERSION)}
-        name={`${WHATS_NEW}, ${versionLabel(APP_VERSION)}`}
-        onOpen={() => setDialog('whatsNew')}
+        text={versionLabel(version)}
+        name={`${WHATS_NEW}, ${versionLabel(version)}`}
+        onOpen={whatsNew.open}
       />
       <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
         <KeptRows workspace={workspace} onRestore={restoreKept} />
@@ -160,8 +168,7 @@ export function App({
   )
   const problems = validateArchitecture(opened.document.architecture)
 
-  // 본 버전을 읽고 쓰는 것은 #167. 그때까지는 없는 것(null)이라 "새로"가 붙지 않는다
-  const whatsNew = dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={null} onClose={closeWhatsNew} />
+  const whatsNewDialog = dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={whatsNew.seenAtOpen} onClose={closeWhatsNew} />
 
   if (problems.length > 0) {
     return (
@@ -170,7 +177,7 @@ export function App({
           <AppTop wide={wide} start={topStart} />
           <ProblemList problems={problems} />
         </div>
-        {whatsNew}
+        {whatsNewDialog}
       </>
     )
   }
@@ -196,7 +203,7 @@ export function App({
         onGraphToggle={() => setGraphOpen((open) => !open)}
         dialogOpen={dialog !== null}
       />
-      {whatsNew}
+      {whatsNewDialog}
     </>
   )
 }
