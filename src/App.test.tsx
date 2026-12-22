@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { SEEN_VERSION_KEY } from './release/seen'
 import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
@@ -2100,13 +2101,13 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
     expect(elapsed()).toHaveTextContent('0:01')
   })
 
-  it('처음 방문에 손대지 않으면 아무것도 저장하지 않는다', () => {
+  it('처음 방문에 손대지 않으면 문서를 저장하지 않는다(본 버전만 적는다, SPEC-007)', () => {
     const storage = memoryStorage()
     const saveTimer = manualTimer()
     renderApp({ storage, saveTimer })
 
     act(() => saveTimer.advance(SAVE_DELAY_MS * 4))
-    expect(storage.writes).toBe(0)
+    expect([...storage.items.keys()]).toEqual([SEEN_VERSION_KEY])
   })
 
   it('AC-1 요소를 놓고 0.5초 뒤 저장되고, 다시 열면 그 요소가 그대로 있다', () => {

@@ -38,24 +38,28 @@ export function browserStorage(): KeyValueStorage | null {
 
 type WorkspaceOptions = {
   initialDocument?: WorkDocument
-  // undefined 면 브라우저의 localStorage, null 이면 저장소가 없는 것
-  storage?: KeyValueStorage | null
+  storage: KeyValueStorage | null // null 이면 저장소가 없는 것
   timer: Timer
   notices: NoticeStore
   visibility: Visibility
   pageHide: PageHide
 }
 
-export function useWorkspace({ initialDocument, storage, timer, notices, visibility, pageHide }: WorkspaceOptions): WorkspaceStore {
+type OpenedWorkspace = {
+  readonly workspace: WorkspaceStore
+  // 저장된 것을 읽지 못해 예시로 열었는가(알림은 여기서 띄운다)
+  readonly unreadable: boolean
+}
+
+export function useWorkspace({ initialDocument, storage, timer, notices, visibility, pageHide }: WorkspaceOptions): OpenedWorkspace {
   // 저장소·타이머·알림은 처음 받은 것을 쓴다(프레임·탭 가림과 같은 규칙)
   const [start] = useState(() => {
-    const usedStorage = storage === undefined ? browserStorage() : storage
     const loaded: LoadResult = initialDocument
       ? { workspace: { current: initialDocument, kept: null }, unreadable: false }
-      : loadWorkspace(usedStorage)
+      : loadWorkspace(storage)
     const store = createWorkspaceStore({
       initial: loaded.workspace,
-      storage: usedStorage,
+      storage,
       timer,
       onSaveFailed: () => notices.show(SAVE_FAILED_TEXT),
     })
@@ -81,5 +85,5 @@ export function useWorkspace({ initialDocument, storage, timer, notices, visibil
     }
   }, [store, visibility, pageHide])
 
-  return store
+  return { workspace: store, unreadable: start.unreadable }
 }

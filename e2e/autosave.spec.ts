@@ -57,7 +57,7 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
     await page.goto('/')
     await opened(page)
 
-    expect(await page.evaluate(() => localStorage.length)).toBe(0)
+    expect(await page.evaluate(() => localStorage.getItem('bottleneck.current'))).toBeNull()
     await expect(page.getByRole('banner').getByText(FIRST_NAME)).toBeVisible()
     await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT)
     await expect(page.getByRole('dialog')).toHaveCount(0)

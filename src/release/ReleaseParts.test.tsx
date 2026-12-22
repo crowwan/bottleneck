@@ -58,7 +58,8 @@ describe('SPEC-007 제목 있는 창', () => {
         <p>몸의 글자</p>
       </TitledDialog>,
     )
-    const body = screen.getByRole('group', { name: '새로운 기능' })
+    // 창과 이름이 같으면 화면 읽기 프로그램이 제목을 거듭 읽는다
+    const body = screen.getByRole('group', { name: '내용' })
 
     expect(body).toHaveTextContent(/^몸의 글자$/)
     expect(body).toHaveAttribute('tabindex', '0')

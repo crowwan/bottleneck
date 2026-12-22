@@ -242,9 +242,9 @@ test.describe('SPEC-002 흐름 보기 — 캔버스(좁은 화면, 폭 759)', ()
   })
 
   test('AC-4 요소를 골라 지울 수 없다(누른 뒤 Delete·Backspace 를 눌러도 그대로)', async ({ page }) => {
-    // 좁은 화면에서는 요소를 고를 수 없다. 그 자리를 눌러 본다(고를 수 있었다면 골라진다)
-    const db = await boxOf(blockNamed(page, 'DB'))
-    await page.mouse.click(db.x + db.width / 2, db.y + db.height / 2)
+    // 좁은 화면에서는 요소를 고를 수 없다. 화면 안에 있는 요소를 눌러 본다(고를 수 있었다면 골라진다.
+    // DB 는 이 폭에서 화면 밖이라 눌러도 아무것도 눌리지 않는다). click() 은 누를 수 있는 자리인지까지 본다
+    await blockNamed(page, 'API 서버').click()
     await page.keyboard.press('Delete')
     await page.keyboard.press('Backspace')
 

@@ -2,8 +2,9 @@
 // 쓰는 법: 앱을 열 때, 저장을 시작하기 전에 한 번
 //   seenOnOpen({ seen: readSeenVersion(저장소), current: 지금 버전, hasSavedDocument: hasSavedDocument(저장소) })
 //   → write 가 있으면 writeSeenVersion 으로 적고, notify 면 알림을 띄운다. 사람이 알림을 닫거나 창을 열면 지금 버전을 적는다
+//   화면에 잇는 것은 useNewVersion.ts
 // 저장소는 넣어 받는다. 읽기·쓰기 모두 던지지 않는다
-import { getItemSafely, type KeyValueStorage, type SaveResult } from '../workspace/storage'
+import { getItemSafely, writeSafely, type KeyValueStorage, type SaveResult } from '../workspace/storage'
 import { compareVersions, isVersion } from './versionOrder'
 
 export const SEEN_VERSION_KEY = 'bottleneck.seenVersion'
@@ -17,13 +18,7 @@ export function readSeenVersion(storage: KeyValueStorage | null): string | null 
 }
 
 export function writeSeenVersion(storage: KeyValueStorage | null, version: string): SaveResult {
-  if (storage === null) return { ok: false }
-  try {
-    storage.setItem(SEEN_VERSION_KEY, version)
-    return { ok: true }
-  } catch {
-    return { ok: false }
-  }
+  return writeSafely(storage, (to) => to.setItem(SEEN_VERSION_KEY, version))
 }
 
 export type SeenOnOpen = {
@@ -49,6 +44,6 @@ export function seenOnOpen({ seen, current, hasSavedDocument }: OpenedWith): See
   return { notify: isOlder(seen, current), write: null }
 }
 
-function isOlder(version: string, current: string): boolean {
+export function isOlder(version: string, current: string): boolean {
   return compareVersions(version, current) < 0
 }

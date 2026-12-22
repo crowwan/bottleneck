@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, boxOf, canvasOf, menuOf, nameButtonOf, opened, paletteButton, versionButtonOf } from './docPage'
+import { blockNamed, boxOf, canvasOf, elapsedSeconds, menuOf, nameButtonOf, noticeOf, opened, openFromMenu, paletteButton, versionButtonOf } from './docPage'
 import { ringArea } from './focusRing'
 
 // SPEC-007 새로운 기능 보기 가운데 실제 브라우저가 있어야 확인되는 것: 위 줄의 배치(한 줄·폭 390), 누르는 곳과 포커스 링,
-// 창의 포커스(열 때 안으로, Tab 가두기, 닫으면 버전 단추로)와 뒤 막기, Esc 가 창만 닫는 것, 창의 크기와 스크롤
+// 창의 포커스(열 때 안으로, Tab 가두기, 닫으면 버전 단추로)와 뒤 막기, Esc 가 창만 닫는 것, 창의 크기와 스크롤,
+// 새로 고쳐도 이어지는 본 버전과 새 버전 알림(실제 localStorage)
 
 const TOUCH_MIN = 44 // --touch-min
 const DIALOG_W = 460 // --dialog-w
@@ -19,7 +20,7 @@ function closeOf(page: Page): Locator {
 }
 
 function bodyOf(page: Page): Locator {
-  return dialogOf(page).getByRole('group', { name: '새로운 기능' })
+  return dialogOf(page).getByRole('group', { name: '내용' })
 }
 
 async function visit(page: Page, width: number, height: number): Promise<void> {
@@ -239,5 +240,146 @@ test.describe('SPEC-007 새로운 기능 보기 — 창', () => {
     await expect(last).toBeInViewport({ ratio: 1 })
     expect(await boxOf(closeOf(page))).toEqual(head)
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+})
+
+const SEEN_KEY = 'bottleneck.seenVersion'
+const NOTICE = /^v\d+\.\d+ 에 새 기능이 있습니다$/
+
+function viewOf(page: Page): Locator {
+  return canvasOf(page).getByRole('button', { name: '보기', exact: true })
+}
+
+function freshOf(page: Page): Locator {
+  return dialogOf(page).getByText('새로', { exact: true })
+}
+
+// 브라우저에 적힌 것을 바꾸고 새로 고친다
+async function reopenWith(page: Page, items: Record<string, string>): Promise<void> {
+  await page.evaluate((entries) => entries.forEach(([key, value]) => localStorage.setItem(key, value)), Object.entries(items))
+  await page.reload()
+  await opened(page)
+}
+
+// 옛것(글 묶음의 어느 버전보다도 앞)을 본 브라우저로 연다. 어느 버전에서 돌려도 알림이 뜬다
+async function visitAfterOldVersion(page: Page, width = 1280, height = 720): Promise<void> {
+  await visit(page, width, height)
+  await reopenWith(page, { [SEEN_KEY]: '0.0' })
+  await expect(noticeOf(page)).toHaveText(NOTICE)
+}
+
+// 새로 고쳐도 알림이 없다. 알림은 여는 때에만 뜨므로 계산이 돌기 시작한 뒤에 본다
+async function expectNoNoticeAfterReload(page: Page): Promise<void> {
+  await page.reload()
+  await opened(page)
+  await expect.poll(() => elapsedSeconds(page)).toBeGreaterThanOrEqual(1)
+  await expect(noticeOf(page)).toBeEmpty()
+  await expect(viewOf(page)).toHaveCount(0)
+}
+
+test.describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
+  test('AC-14·AC-15·AC-11 "보기"로 열면 알림이 사라지고 "새로"가 붙으며, 닫으면 버전 단추로 가고 새로 고쳐도 다시 뜨지 않는다', async ({ page }) => {
+    await visitAfterOldVersion(page)
+    await expect(canvasOf(page).getByRole('button', { name: '알림 닫기' })).toBeVisible()
+
+    await viewOf(page).click()
+    await expect(freshOf(page).first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialogOf(page)).toHaveCount(0)
+    await expect(noticeOf(page)).toBeEmpty()
+    await expect(versionButtonOf(page)).toBeFocused()
+
+    await openWhatsNew(page)
+    await expect(freshOf(page)).toHaveCount(0)
+    await expectNoNoticeAfterReload(page)
+  })
+
+  test('AC-16 알림의 ×를 누르거나 버전 단추로 창을 열면 새로 고쳐도 다시 뜨지 않는다', async ({ page }) => {
+    await visitAfterOldVersion(page)
+    await canvasOf(page).getByRole('button', { name: '알림 닫기' }).click()
+    await expectNoNoticeAfterReload(page)
+
+    await reopenWith(page, { [SEEN_KEY]: '0.0' })
+    await expect(noticeOf(page)).toHaveText(NOTICE)
+    await openWhatsNew(page)
+    await expectNoNoticeAfterReload(page)
+  })
+
+  test('AC-17 다른 알림에 자리를 내주고 사라졌으면 새로 고칠 때 다시 뜬다', async ({ page }) => {
+    await visitAfterOldVersion(page)
+    await openFromMenu(page, 'API 서버 + DB')
+    await expect(noticeOf(page)).toHaveText(/^API 서버 \+ DB 열림/)
+    await expect(viewOf(page)).toHaveCount(0)
+
+    await page.reload()
+    await expect(noticeOf(page)).toHaveText(NOTICE)
+  })
+
+  test('AC-18 처음 온 사람에게는 알림이 없고, 새로 고쳐도 없다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await expect.poll(() => elapsedSeconds(page)).toBeGreaterThanOrEqual(1)
+    await expect(noticeOf(page)).toBeEmpty()
+    await expectNoNoticeAfterReload(page)
+  })
+
+  test('AC-20 저장된 것을 읽지 못했으면 그 알림이 보이고, 새 버전 알림은 다음에 열 때 뜬다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await reopenWith(page, { [SEEN_KEY]: '0.0', 'bottleneck.current': '{깨짐' })
+    await expect(noticeOf(page)).toHaveText('저장된 것을 읽지 못해 예시를 열었습니다')
+    await expect(viewOf(page)).toHaveCount(0)
+
+    await page.reload()
+    await expect(noticeOf(page)).toHaveText(NOTICE)
+  })
+
+  test('AC-14 폭 390 에서 알림이 한 줄로 캔버스 안에 있고, "보기"로 연 창이 화면에 들어온다', async ({ page }) => {
+    await visitAfterOldVersion(page, 390, 844)
+    const [canvas, text, close] = [
+      await boxOf(canvasOf(page)),
+      await boxOf(noticeOf(page)),
+      await boxOf(canvasOf(page).getByRole('button', { name: '알림 닫기' })),
+    ]
+    expect(text.x).toBeGreaterThanOrEqual(canvas.x)
+    expect(close.x + close.width).toBeLessThanOrEqual(canvas.x + canvas.width)
+    // 글자가 차지한 줄의 수
+    const lines = await noticeOf(page).evaluate((line) => {
+      const range = document.createRange()
+      range.selectNodeContents(line)
+      return new Set([...range.getClientRects()].map(({ top }) => top)).size
+    })
+    expect(lines).toBe(1)
+
+    await viewOf(page).click()
+    const box = await boxOf(dialogOf(page))
+    expect(box.x).toBeGreaterThanOrEqual(EDGE - 0.5)
+    expect(box.x + box.width).toBeLessThanOrEqual(390 - EDGE + 0.5)
+  })
+
+  test('AC-28 키보드만으로 알림의 "보기" → 읽기 → 닫기 → 버전 단추 → 다시 열어 읽기 → 닫기가 된다', async ({ page }) => {
+    await visitAfterOldVersion(page, 1280, 400)
+    // 읽기: 닫기에서 Tab 으로 몸에 가서 End 로 끝까지 스크롤하고, Esc 로 닫으면 버전 단추다
+    const readAndClose = async (): Promise<void> => {
+      await expect(closeOf(page)).toBeFocused()
+      const last = bodyOf(page).getByRole('listitem').last()
+      await expect(last).not.toBeInViewport()
+      await page.keyboard.press('Tab')
+      await expect(bodyOf(page)).toBeFocused()
+      await page.keyboard.press('End')
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(dialogOf(page)).toHaveCount(0)
+      await expect(versionButtonOf(page)).toBeFocused()
+    }
+
+    // 위 줄에서 Tab 으로만 "보기"까지 간다(놓기 줄·블록을 지난다)
+    await expect(async () => {
+      await page.keyboard.press('Tab')
+      await expect(viewOf(page)).toBeFocused({ timeout: 50 })
+    }).toPass({ intervals: [0] })
+    await page.keyboard.press('Enter')
+    await readAndClose()
+
+    await page.keyboard.press('Enter')
+    await readAndClose()
   })
 })
