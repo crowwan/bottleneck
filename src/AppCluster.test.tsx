@@ -130,8 +130,8 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     runUntil(frames, () => boxes().some(({ box }) => box === 'waiting'))
     expect(boxes().map(({ box }) => box)).toEqual(['ready', 'starting', 'waiting'])
     expect(boxes()[1].pods).toEqual(['empty', 'empty', 'empty', 'empty'])
-    expect(boxes()[2].pods).toEqual(['waiting'])
-    expect(within(cluster()).getByText('자리 없음 1')).toBeInTheDocument()
+    expect(boxes()[2].pods).toEqual(['waiting', 'waiting', 'waiting'])
+    expect(within(cluster()).getByText('자리 없음 3')).toBeInTheDocument()
     expect(cluster().querySelector('[data-down="true"]')).not.toBeNull()
 
     runUntil(frames, () => boxes()[1].box === 'ready')
