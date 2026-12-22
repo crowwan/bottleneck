@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } from './architecture'
-import { NODE_METHOD_DEFAULTS } from './methods'
+import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 import { PRODUCTS } from './products'
 import { createState, readResult, step, type SimState } from './step'
 import { compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source } from './testing'
@@ -447,8 +447,13 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
     const KEDA: Partial<AutoscaleSettings> = { method: 'queue', min: 0, perPod: 5, wakeInterval: 3 }
 
     // 사용자 → 받는 곳(Lambda) → 큐 → 워커(EKS). 워커의 파드 하나가 초당 10
-    function worker(requestsPerSecond: number, count: number, autoscale: Partial<AutoscaleSettings> = {}): Architecture {
-      const settings = { concurrency: 1, workTime: 0.1, count, nodes: ROOMY, autoscale: { ...AUTOSCALE, ...POD_RULES, ...KEDA, ...autoscale } }
+    function worker(
+      requestsPerSecond: number,
+      count: number,
+      autoscale: Partial<AutoscaleSettings> = {},
+      pod: Pick<ComputeSettings, 'concurrency' | 'workTime'> = { concurrency: 1, workTime: 0.1 },
+    ): Architecture {
+      const settings = { ...pod, count, nodes: ROOMY, autoscale: { ...AUTOSCALE, ...POD_RULES, ...KEDA, ...autoscale } }
       return {
         duration: 300,
         elements: [source('s', requestsPerSecond), compute('in', { count: 1000, concurrency: 1, workTime: 0.01 }, 'lambda'), queue('q'), compute('c', settings)],
@@ -458,15 +463,39 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
 
     const storedIn = (state: SimState, id = 'q') => readResult(state).queues.get(id)?.stored ?? 0
 
-    it('AC-5 원하는 수가 올림(쌓인 건수 ÷ 파드 하나가 맡을 건수)이다', () => {
-      // 초당 40 이 들어오고 둘이 20 을 꺼내 1초 앞 걸음에 19건쯤 쌓인다
+    it('AC-5 원하는 수가 올림((쌓인 건수 + 처리 중인 건수) ÷ 파드 하나가 맡을 건수)이다', () => {
+      // 초당 40 이 들어오고 둘이 20 을 꺼내 1초 앞 걸음에 19건쯤 쌓인다. 처리 중인 것은 20 × 0.1초 = 2건
       const architecture = worker(40, 2, { max: 100 })
       const before = run(architecture, ONE_SECOND - 1)
       expect(storedIn(before)).toBeCloseTo(19, 5)
-      expect(totalOf(step(architecture, before))).toBe(Math.ceil(19 / 5))
-      expect(totalOf(after(worker(40, 2, { perPod: 7 }), 1))).toBe(Math.ceil(19 / 7))
+      expect(totalOf(step(architecture, before))).toBe(Math.ceil((19 + 2) / 5))
+      expect(totalOf(after(worker(40, 2, { perPod: 20 }), 1))).toBe(Math.ceil((19 + 2) / 20))
       // 사용률(100%)은 보지 않는다: 맡을 건수가 넉넉하면 하나로 준다
       expect(totalOf(after(worker(40, 2, { perPod: 100 }), 1))).toBe(1)
+    })
+
+    it('AC-5 쌓인 것이 없어도 처리 중인 건수만큼 파드를 둔다. 뒤 요소를 기다리는 시간도 처리 중이다', () => {
+      // 초당 40 을 열이 다 받아 큐가 비어 있다. 처리 중인 것은 40 × 0.1초 = 4건
+      const keeping = worker(40, 10, { perPod: 1 })
+      expect(storedIn(run(keeping, ONE_SECOND - 1))).toBe(0)
+      expect(totalsAt(keeping, 5)).toEqual([4, 4, 4, 4, 4])
+      // 한 건이 DB 를 0.1초 더 기다리면 40 × 0.2초 = 8건
+      const waiting: Architecture = {
+        ...keeping,
+        elements: [...keeping.elements, db('d', { concurrency: 100, workTime: 0.1 })],
+        connections: [...keeping.connections, connect('c', 'd')],
+      }
+      expect(totalsAt(waiting, 5)).toEqual([8, 8, 8, 8, 8])
+    })
+
+    it('AC-5 대기열을 다 비운 걸음에는 들어온 양이 아니라 처리한 양으로 센다', () => {
+      // 열이 초당 1,000 까지 처리한다. 초당 1,040 이 들어와 한 걸음에 2건씩 18걸음에 36건이 밀린 뒤 끊긴다
+      const settings = { ...KEDA, perPod: 10 }
+      const quiet = pods(0, 10, settings)
+      const before = step(quiet, run(pods(1040, 10, settings), ONE_SECOND - 2))
+      // 들어온 것은 0(사용률 0)이지만 밀린 36건을 한 걸음에 내보냈다: 초당 720 × 0.1초 = 72건
+      expect(elementOf(readResult(before), 'c')).toMatchObject({ incoming: 0, utilization: 0, queue: 0, outgoing: expect.closeTo(720, 5) })
+      expect(totalOf(step(quiet, before))).toBe(8)
     })
 
     it('AC-5 큐 여럿에서 꺼내면 쌓인 것을 더한다', () => {
@@ -479,11 +508,12 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
       // 큐마다 38 씩 넣었고, 먼저 이은 q 에서만 19 를 꺼냈다: 19 + 38 = 57
       const before = run(both, ONE_SECOND - 1)
       expect([storedIn(before), storedIn(before, 'q2')]).toEqual([expect.closeTo(19, 5), expect.closeTo(38, 5)])
+      // 처리 중인 2 를 더해 59
       expect(totalOf(step(both, before))).toBe(3)
     })
 
     it('AC-5 꺼내 오는 큐가 없으면 이 컴퓨트의 대기열만 보고, 둘 다 있으면 더한다', () => {
-      // 초당 150 을 하나가 100 씩: 19걸음에 대기열 47.5
+      // 초당 150 을 하나가 100 씩: 19걸음에 대기열 47.5, 처리 중인 것 10
       const direct = pods(150, 1, { ...KEDA, perPod: 20 })
       expect(elementOf(readResult(run(direct, ONE_SECOND - 1)), 'c').queue).toBeCloseTo(47.5, 5)
       expect(totalOf(after(direct, 1))).toBe(3)
@@ -495,7 +525,7 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
         connections: [...queued.connections, connect('s2', 'c', { timeout: 60 })],
       }
       const before = run(mixed, ONE_SECOND - 1)
-      // 호출을 먼저 처리해 큐에서는 꺼내지 못한다: 큐 38 + 대기열 19
+      // 호출을 먼저 처리해 큐에서는 꺼내지 못한다: 큐 38 + 대기열 19 + 처리 중 2
       expect([storedIn(before), elementOf(readResult(before), 'c').queue]).toEqual([expect.closeTo(38, 5), expect.closeTo(19, 5)])
       expect(totalOf(step(mixed, before))).toBe(3)
     })
@@ -517,6 +547,26 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
       expect(elementOf(result, 'c').responseTime).toBeCloseTo(0.1, 10)
       // 파드 최소가 1 이면 하나가 남는다
       expect(totalsAt(worker(0, 4, { min: 1, scaleDownWait: 5 }), 6)).toEqual([4, 4, 4, 4, 1, 1])
+    })
+
+    // 초당 100 을 파드 셋(하나가 초당 100)이 받는 워커. 확장 값은 방식의 기본값(확인 15초, 맡을 건수 5, 기다림 300초)이다
+    const steady = (requestsPerSecond: number) =>
+      worker(requestsPerSecond, 3, { ...POD_METHOD_DEFAULTS.queue.values, startupTime: 30 }, { concurrency: 8, workTime: 0.08 })
+
+    it('AC-6 일을 받는 동안에는 큐가 비어 있어도 0개로 줄지 않고, 파드 수가 한 값에 머문다', () => {
+      // 처리 중인 것 8건 → 원하는 수 2. 처음 파드 수가 창에서 나가는 5:00 에 2 가 되고, 20분까지 그대로다
+      const counts = countsOver(steady(100), 1200 * ONE_SECOND)
+      const changes = counts.flatMap((count, i) => (i > 0 && count !== counts[i - 1] ? [[(i + 1) / ONE_SECOND, count]] : []))
+      expect(changes).toEqual([[300, 2]])
+      expect(storedIn(run(steady(100), 1200 * ONE_SECOND))).toBe(0)
+    })
+
+    it('AC-6 들어오는 것이 끊기고 일이 끝나면 줄이기 전 기다림 뒤에 0개가 된다', () => {
+      // 6:00 에 끊긴다. 그 확인은 앞 걸음의 처리 중인 것을 보아 2 이고, 300초 뒤 11:00 에 창 밖으로 나간다
+      const busy = run(steady(100), 360 * ONE_SECOND - 1)
+      const before = run(steady(0), 300 * ONE_SECOND, busy)
+      expect(totalOf(before)).toBe(2)
+      expect(totalOf(step(steady(0), before))).toBe(0)
     })
 
     it('AC-7 0개일 때 쌓이면 확인 주기가 아니라 깨우는 주기에 하나를 만들고, 뜨는 시간 뒤부터 처리하며, 그 뒤로는 확인 주기마다 늘린다', () => {

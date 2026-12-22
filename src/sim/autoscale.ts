@@ -6,7 +6,7 @@
 // 스펙에 없는 경계는 단순한 쪽으로 정했다
 // - 시간은 걸은 수로 센다. 확인 주기·부르기까지·뜨는 시간이 걸음 크기의 배수가 아니면 걸음 수를 올림한다(0.12초 → 3걸음)
 //   확인 주기와 부르기까지는 적어도 1걸음이다
-// - 확인은 걸음의 처음에, 앞 걸음의 값(사용률과 그때 도는 중인 파드 수, 쌓인 건수)만 보고 한다(주기 동안의 평균을 내지 않는다).
+// - 확인은 걸음의 처음에, 앞 걸음의 값(사용률과 그때 도는 중인 파드 수, 쌓인 건수와 처리 중인 건수)만 보고 한다(주기 동안의 평균을 내지 않는다).
 //   그래서 줄이는 것은 그 걸음의 처리 한도에 바로 들어가고, 늘린 것은 뜨는 시간이 지난 걸음부터 들어간다
 // - 놓기가 노드 늘리기보다 앞이라, 노드가 뜬 걸음에 기다리던 파드가 바로 놓인다
 //   노드가 뜨는 시간이 0 이면 노드 늘리기에서 띄운 노드가 그 걸음에 이미 뜬 것이라, 노드를 늘린 뒤 한 번 더 놓는다
@@ -51,6 +51,7 @@ type ClusterSettings = ComputeSettings & { readonly nodes: NodeSettings }
 export type AutoscaleClock = Clock & {
   readonly utilization: number | null // 앞 걸음의 사용률
   readonly backlog: number // 앞 걸음의 쌓인 건수: 꺼내 오는 큐에 쌓인 것 + 대기열(step.ts 의 backlogOf)
+  readonly inFlight: number // 앞 걸음의 처리 중인 건수(step.ts 의 inFlightOf)
 }
 
 // 노드가 있는 컴퓨트의 설정값. 아니면 null
@@ -166,8 +167,8 @@ const ROUNDING = 1e-9 // 나누기의 아주 작은 오차로 올림이 하나 �
 
 // 원하는 파드 수(파드 최소·최대로 자르기 전). 정할 수 없으면 지금 수다:
 // 처리 한도가 없어 사용률이 없거나, 도는 중인 파드가 없어 사용률을 잴 곳이 없을 때
-function desiredPods(count: number, { method, targetUtilization, perPod }: AutoscaleSettings, { utilization, running, backlog }: CheckInput): number {
-  if (method === 'queue') return Math.ceil(backlog / perPod - ROUNDING)
+function desiredPods(count: number, { method, targetUtilization, perPod }: AutoscaleSettings, { utilization, running, backlog, inFlight }: CheckInput): number {
+  if (method === 'queue') return Math.ceil((backlog + inFlight) / perPod - ROUNDING)
   if (utilization === null || running === 0) return count
   const ratio = utilization / targetUtilization
   return Math.abs(ratio - 1) <= TOLERANCE + ROUNDING ? count : Math.ceil(running * ratio - ROUNDING)
