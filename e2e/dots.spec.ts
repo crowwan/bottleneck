@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { opened } from './docPage'
 
 // 흐르는 점을 실제 브라우저(빌드 결과)에서 본다: 수, 모양(채운 점·빈 고리·빨강), 동작 줄이기, 멈춤, 확대.
 // 연결 선은 이름("호출: 사용자에서 ALB까지")으로 찾는다. 점은 장식이라 역할·이름이 없어(aria-hidden)
@@ -176,6 +177,7 @@ test.describe('SPEC-002 흐름 보기 — 흐르는 점', () => {
 
   test('점은 확대·밀기와 같이 움직여 늘 연결 선 위에 있다', async ({ page }) => {
     await page.goto('/')
+    await opened(page)
     const name = CONNECTIONS[0]
     await expect.poll(() => dotsOn(page, name).count()).toBeGreaterThan(0)
 

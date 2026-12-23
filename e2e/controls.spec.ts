@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { opened } from './docPage'
 import { ringArea } from './focusRing'
 
 // 위 줄과 아래 조작 줄을 실제 브라우저에서 만진다(슬라이더 끌기·화살표 키·단추·빠르기, 좁은 화면의 줄바꿈).
@@ -94,6 +95,7 @@ test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
 
   test('슬라이더에 키보드 포커스가 가면 링은 손잡이에 둘리고, 누르는 칸 전체(높이 44)를 감싸지 않는다', async ({ page }) => {
     await page.goto('/')
+    await opened(page)
     // 키보드로 포커스를 옮긴다(:focus-visible). 숫자 칸에서 Shift+Tab 이면 바로 앞이 슬라이더다
     await page.getByRole('textbox', { name: '사용자 초당 요청 수' }).focus()
     await page.keyboard.press('Shift+Tab')
@@ -169,6 +171,7 @@ test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
   test('AC-26 화면 폭 390 에서 가로로 넘치지 않고, 조작 줄이 줄을 바꿔 쌓여 모두 화면 안에서 눌린다', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
+    await opened(page)
     const footer = page.getByRole('contentinfo')
     await expect(footer).toBeVisible()
 

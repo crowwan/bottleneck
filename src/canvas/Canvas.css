@@ -75,7 +75,13 @@
   cursor: crosshair;
 }
 
-/* 캔버스 위 단추(전체 보기): 흰 면, 평소 테두리, 손가락 하나 크기 */
+/* 캔버스 위 단추 줄 */
+.canvas-buttons {
+  display: flex;
+  gap: var(--space-stack);
+}
+
+/* 캔버스 위 단추(전체 보기, 좁은 화면의 알아보기): 흰 면, 평소 테두리, 손가락 하나 크기 */
 .canvas-button {
   min-width: var(--touch-min);
   min-height: var(--control-h);

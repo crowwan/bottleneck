@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectInView } from './docPage'
+import { expectInView, opened } from './docPage'
 
 // SPEC-003 "놓으면서 잇는 ＋" 가운데 실제 배치·포커스가 있어야 확인되는 것: ＋ 의 자리(오른쪽 아래 모서리)와 붙는 자리가
 // 겹치지 않는지, 누르면 판이 뜨고 잇기가 시작되지 않는지, 확대를 따라가는지, 탭 순서(블록 → ＋), 판의 키보드, 잇는 중 숨김.
@@ -56,7 +56,7 @@ async function zoomOf(page: Page): Promise<number> {
 // 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
 async function settled(page: Page): Promise<void> {
   await expect(canvasOf(page).getByRole('group')).toHaveCount(ELEMENT_COUNT)
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  await opened(page)
   let previous = await boxOf(blockNamed(page, 'DB'))
   await expect(async () => {
     const now = await boxOf(blockNamed(page, 'DB'))

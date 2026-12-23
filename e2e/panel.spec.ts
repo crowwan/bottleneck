@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { opened } from './docPage'
 
 // SPEC-003 "설정 패널: 요소" 가운데 실제 브라우저의 포커스·배치가 있어야 확인되는 것: 칸을 떠나는 것(다른 블록 누르기)으로
 // 반영되는지, 슬라이더를 끄는 동안 블록이 따라 바뀌는지, 확장 묶음을 펼친 컴퓨트가 낮은 화면에서 패널만 스크롤되는지(SPEC-008).
@@ -29,7 +30,7 @@ async function utilizationOf(page: Page, name: string): Promise<number> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  await opened(page)
 })
 
 test.describe('SPEC-003 설정 패널: 요소', () => {

@@ -26,6 +26,7 @@ const VIEW_KEYS: ReadonlyArray<[string, Partial<KeyPress>, string]> = [
   ['BracketLeft', {}, 'speedDown'],
   ['KeyF', {}, 'fitView'],
   ['KeyG', {}, 'toggleGraph'],
+  ['KeyI', {}, 'toggleLearn'],
   ['Slash', { shiftKey: true }, 'toggleShortcuts'],
 ]
 const NEW_EDIT_KEYS: ReadonlyArray<[string, Partial<KeyPress>, string]> = [
@@ -146,10 +147,18 @@ describe('SPEC-009 단축키의 표 — 지금 받는가', () => {
     }
   })
 
-  it('단축키 목록이 떠 있으면 "?" 만 받는다(같은 키로 닫게)', () => {
-    expect([...NEW_KEYS, ...EARLIER_KEYS].map(([code, change]) => actionOf(code, change, { overlay: 'learn' })).filter((action) => action !== null)).toEqual([])
-    const received = [...NEW_KEYS, ...EARLIER_KEYS].map(([code, change]) => actionOf(code, change, { overlay: 'shortcuts' }))
-    expect(received.filter((action) => action !== null)).toEqual(['toggleShortcuts'])
+  it('단축키 목록이 떠 있으면 "?" 만, 알아보기 창이 떠 있으면 I 만 받는다(같은 키로 닫게)', () => {
+    for (const [overlay, action] of [['shortcuts', 'toggleShortcuts'], ['learn', 'toggleLearn']] as const) {
+      const received = [...NEW_KEYS, ...EARLIER_KEYS].map(([code, change]) => actionOf(code, change, { overlay }))
+      expect(received.filter((received) => received !== null)).toEqual([action])
+    }
+  })
+
+  it('SPEC-011 AC-22 고르는 칸에 포커스가 있으면 I 는 칸의 것이다(글자로 항목 찾기). 창이 떠 있어도 같다', () => {
+    const target = document.createElement('select')
+    expect(actionOf('KeyI', { target })).toBeNull()
+    expect(actionOf('KeyI', { target }, { overlay: 'learn' })).toBeNull()
+    expect(actionOf('KeyI', { target: document.createElement('button') }, { overlay: 'learn' })).toBe('toggleLearn')
   })
 
   it('포인터를 누른 손동작 중에는 되돌리기와 숫자를 받지 않는다', () => {
@@ -180,7 +189,7 @@ describe('SPEC-009 단축키의 표 — 목록에 보이는 줄', () => {
           '되돌리기 · 다시 하기',
         ],
       ],
-      ['보기', ['멈춤 · 이어 가기', '처음부터', '빠르기 올리기 · 내리기', '전체 보기', '그래프 접기 · 펼치기', '단축키 보기']],
+      ['보기', ['멈춤 · 이어 가기', '처음부터', '빠르기 올리기 · 내리기', '전체 보기', '그래프 접기 · 펼치기', '알아보기', '단축키 보기']],
     ])
     for (const { rows } of groups) expect(new Set(rows.map(({ label }) => label)).size).toBe(rows.length)
   })

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { opened } from './docPage'
 
 // 계산 고리가 실제 브라우저(requestAnimationFrame)에서 도는지 본다.
 // 기다림은 시간에 기대지 않는다: 값이 바뀔 때까지 단언을 다시 해 보는 toHaveText·toHaveAccessibleName·expect.poll 만 쓴다
@@ -35,6 +36,7 @@ test.describe('SPEC-002 흐름 보기 — 계산 고리', () => {
 
   test('블록 안의 숫자가 블록 폭을 넘치지 않는다', async ({ page }) => {
     await page.goto('/')
+    await opened(page)
     await expect(page.getByRole('group', { name: /^ALB,/ })).toHaveAccessibleName('ALB, 괜찮음, 사용률 10%')
 
     // 숫자 줄은 글자가 아니라 배치를 보는 것이라 클래스로 찾는다

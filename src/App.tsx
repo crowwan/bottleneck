@@ -38,7 +38,7 @@ import { LiveStrip } from './graph/LiveStrip'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
 import type { EntryId } from './learn/entries'
-import { LearnDialog } from './learn/LearnDialog'
+import { LearnDialog, type LearnDialogHandle } from './learn/LearnDialog'
 import { useLearn } from './learn/useLearn'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
 import { documentVisibility, useSimLoop } from './loop/useSimLoop'
@@ -181,7 +181,12 @@ export function App({
 
   // 알아보기 창(SPEC-011)이 여는 항목. 닫힌 뒤의 포커스는 단축키 목록처럼 창이 돌려준다
   const learn = useLearn(useCallback(() => setDialog('learn'), []))
+  const learnDialog = useRef<LearnDialogHandle>(null)
   const closeLearn = useCallback(() => setDialog(null), [])
+  function toggleLearn(): void {
+    if (dialog === 'learn') learnDialog.current?.close()
+    else learn.open()
+  }
 
   const topStart = (
     <>
@@ -238,12 +243,12 @@ export function App({
         mac={mac}
         overlay={dialog ?? (menuOpen ? 'nameMenu' : null)}
         onToggleShortcuts={toggleShortcuts}
-        onOpenLearn={learn.open}
+        onToggleLearn={toggleLearn}
         onLearnEntry={learn.openAt}
       />
       {whatsNewDialog}
       {dialog === 'shortcuts' && <ShortcutsDialog ref={shortcutsDialog} mac={mac} wide={wide} onClose={closeShortcuts} />}
-      {dialog === 'learn' && <LearnDialog entryId={learn.entryId} onSelect={learn.select} wide={wide} onClose={closeLearn} />}
+      {dialog === 'learn' && <LearnDialog ref={learnDialog} entryId={learn.entryId} onSelect={learn.select} wide={wide} onClose={closeLearn} />}
     </>
   )
 }
@@ -291,8 +296,8 @@ type LiveViewProps = {
   mac: boolean // 단축키가 ⌘ 인가 Ctrl 인가
   // 단축키 목록 창을 연다. 떠 있으면 닫는다("?" 키, 놓기 줄의 ? 단추)
   onToggleShortcuts(): void
-  // 알아보기 창을 마지막에 본 항목으로 연다(놓기 줄의 단추)
-  onOpenLearn(): void
+  // 알아보기 창을 마지막에 본 항목으로 연다. 떠 있으면 닫는다(I 키, 놓기 줄의 단추, 좁은 화면은 캔버스의 단추)
+  onToggleLearn(): void
   // 알아보기 창을 그 항목으로 연다(설정 패널의 "더 보기"와 방식 옆 단추)
   onLearnEntry(id: EntryId): void
 }
@@ -301,7 +306,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts, onOpenLearn, onLearnEntry }: LiveViewProps) {
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -464,6 +469,9 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
       case 'toggleGraph':
         onGraphToggle()
         return true
+      case 'toggleLearn':
+        onToggleLearn()
+        return true
       case 'toggleShortcuts':
         onToggleShortcuts()
         return true
@@ -521,12 +529,12 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             onUndo={() => travel('undo')}
             onRedo={() => travel('redo')}
             showDigits
-            onShowLearn={onOpenLearn}
+            onShowLearn={onToggleLearn}
             onShowShortcuts={onToggleShortcuts}
           />
         )}
         <div className="app-stage">
-          <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
+          <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} onShowLearn={wide ? undefined : onToggleLearn}>
             <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
           </Canvas>
           <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
