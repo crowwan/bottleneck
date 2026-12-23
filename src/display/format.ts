@@ -56,7 +56,7 @@ export function formatErrorRate(rate: number): string {
 }
 
 // 계산의 부동소수 오차(1,500 ÷ 1,333.3… = 1.1249999…)가 반올림을 한 칸 내리지 않게, 유효 숫자 12자리에서 끊는다
-function withoutNoise(value: number): number {
+export function withoutNoise(value: number): number {
   return Number(value.toPrecision(12))
 }
 

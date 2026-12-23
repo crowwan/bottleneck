@@ -327,7 +327,29 @@
   width: var(--cluster-w-sized);
 }
 
-/* 글꼴이 넓은 기기를 흉내 낸다 */
-.catalog-wide-font .cluster {
-  letter-spacing: var(--border-w-warn);
+/* 비용 보기(SPEC-013) 견본. 위 줄은 화면 폭 그대로 그리고, 카탈로그가 더 좁으면 옆으로 스크롤한다 */
+.catalog-cost-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
+  overflow-x: auto;
+}
+
+.catalog-cost-bars .app-top {
+  flex: none;
+}
+
+/* 넓은 글꼴을 흉내 낸다: 글자 사이를 0.06em 벌린다 */
+.catalog-wide-font {
+  letter-spacing: calc(var(--tracking) * -6);
+}
+
+/* 펼친 내역이 뜰 자리 */
+.catalog-cost-open {
+  min-height: calc(var(--block-h) * 6.5);
+}
+
+/* 낮은 화면의 내역 */
+.catalog-cost-low > .cost-breakdown {
+  max-height: calc(var(--block-h) * 4);
 }
