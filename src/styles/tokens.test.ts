@@ -2,6 +2,7 @@
 // 화면 없이 파일만 읽는 테스트라 jsdom 대신 Node 에서 돈다 (import.meta.url 이 파일 주소가 된다)
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
 import { BLOCK_SIZE } from '../edit/footprint'
 import { contrast } from '../test/contrast'
 import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
@@ -19,6 +20,8 @@ const graphStyles = withoutComments(readFileSync(new URL('../graph/Graph.css', i
 const paletteStyles = withoutComments(readFileSync(new URL('../palette/Palette.css', import.meta.url), 'utf8'))
 const shortcutStyles = withoutComments(readFileSync(new URL('../controls/ShortcutList.css', import.meta.url), 'utf8'))
 const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css', import.meta.url), 'utf8'))
+// 클러스터 틀(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
+const frameStyles = withoutComments(readFileSync(new URL('../canvas/ClusterFrame.css', import.meta.url), 'utf8'))
 // 클러스터 칸의 파드(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
 const clusterStyles = withoutComments(readFileSync(new URL('../cluster/Cluster.css', import.meta.url), 'utf8'))
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
@@ -107,6 +110,17 @@ function rules(css: string): Array<{ selector: string; body: Map<string, string>
 
 function tokensIn(value = ''): string[] {
   return [...value.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name)
+}
+
+// 막(rgba 토큰)을 어떤 색 위에 깐 결과
+function veiled(veil: string, name: string): string {
+  const [r, g, b, alpha] = (tokenValue(sheet, veil).match(/[\d.]+/g) ?? []).map(Number)
+  const base = tokenValue(sheet, name)
+  const mixed = [r, g, b].map((channel, index) => {
+    const below = Number.parseInt(base.slice(1 + index * 2, 3 + index * 2), 16)
+    return Math.round(channel * alpha + below * (1 - alpha))
+  })
+  return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
 }
 
 // src 아래 CSS 파일 중 토큰 파일이 아닌 것
@@ -261,16 +275,7 @@ describe('디자인 토큰', () => {
       const line = tokensIn(box?.body.get('border')).find((name) => name.startsWith('--color-')) ?? ''
       const [fill] = tokensIn(box?.body.get('background'))
 
-      // 막(rgba)을 어떤 색 위에 깐 결과
-      function under(name: string): string {
-        const [r, g, b, alpha] = (tokenValue(sheet, fill).match(/[\d.]+/g) ?? []).map(Number)
-        const base = tokenValue(sheet, name)
-        const mixed = [r, g, b].map((channel, index) => {
-          const below = Number.parseInt(base.slice(1 + index * 2, 3 + index * 2), 16)
-          return Math.round(channel * alpha + below * (1 - alpha))
-        })
-        return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
-      }
+      const under = (name: string) => veiled(fill, name)
 
       it.each(['--color-canvas', '--color-block'])('선은 %s 과 그 위에 막을 깐 면 양쪽에서 3:1 을 넘는다', (surface) => {
         expect(ratio(line, surface)).toBeGreaterThanOrEqual(3)
@@ -289,6 +294,33 @@ describe('디자인 토큰', () => {
         const group = rules(canvasStyles).find(({ selector }) => selector === '.react-flow__nodesselection')
         expect(group?.body.get('display')).toBe('none')
       })
+    })
+  })
+
+  describe('SPEC-010 클러스터 틀', () => {
+    it('네모를 구하는 값(src/canvas/frameRect)은 토큰과 같고, 배지의 자리는 배지와 띄움이 든다', () => {
+      expect([pixels('--frame-pad'), pixels('--frame-head-h'), pixels('--text-canvas-sub')]).toEqual([FRAME_PAD, FRAME_HEAD_H, LABEL_TEXT])
+      expect(BADGE_SPACE).toBeGreaterThanOrEqual(pixels('--badge-h') + pixels('--space-stack-tight'))
+    })
+
+    it('AC-14 평소와 고른 틀의 선은 바닥과 틀의 안에서 3:1, 머리의 글자는 틀의 안에서 4.5:1 을 넘는다', () => {
+      const inside = veiled('--color-frame', '--color-canvas')
+      const lines = rules(frameStyles).filter(({ selector }) => selector.startsWith('.cluster-frame') && !selector.includes('head'))
+      const colors = lines.flatMap(({ body }) => tokensIn(body.get('border'))).filter((name) => name.startsWith('--color-'))
+      expect(colors).toEqual(['--color-edge', '--color-selected'])
+      for (const color of colors) {
+        expect(ratio(color, '--color-canvas')).toBeGreaterThanOrEqual(3)
+        expect(contrast(tokenValue(sheet, color), inside)).toBeGreaterThanOrEqual(3)
+      }
+
+      const texts = [...new Set(rules(frameStyles).flatMap(({ body }) => tokensIn(body.get('color'))))]
+      expect(texts.sort()).toEqual(['--color-ink', '--color-ink-sub'])
+      for (const text of texts) expect(contrast(tokenValue(sheet, text), inside)).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it('AC-17 고른 틀의 선은 고른 블록의 링과 같은 굵기의 실선이라 색을 못 봐도 갈린다', () => {
+      const selected = rules(frameStyles).find(({ selector }) => selector === ".cluster-frame[data-selected='true']::before")
+      expect(selected?.body.get('border')).toBe('var(--select-ring-w) solid var(--color-selected)')
     })
   })
 

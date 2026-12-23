@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KINDS } from '../sim/architecture'
 import { shortcutGroups, shortcutOf, usesCommandKey, type KeyPress, type ShortcutContext } from './shortcuts'
 
-const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false }
+const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false, clusterPicked: false }
 
 function press(code: string, change: Partial<KeyPress> = {}): KeyPress {
   return { code, key: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false, target: document.body, ...change }
@@ -200,5 +200,31 @@ describe('SPEC-009 단축키의 표 — 목록에 보이는 줄', () => {
   it('맥·아이패드는 ⌘, 윈도우·리눅스는 Ctrl 을 쓴다', () => {
     expect(['MacIntel', 'iPad', 'iPhone'].map(usesCommandKey)).toEqual([true, true, true])
     expect(['Win32', 'Linux x86_64', ''].map(usesCommandKey)).toEqual([false, false, false])
+  })
+})
+
+describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 동안의 키', () => {
+  const clusterPicked = { clusterPicked: true }
+
+  it('AC-19 Delete·Backspace·⌘D·화살표·숫자 키를 받지 않는다', () => {
+    const keys: ReadonlyArray<[string, Partial<KeyPress>]> = [
+      ['Delete', { key: 'Delete' }],
+      ['Backspace', { key: 'Backspace' }],
+      ['KeyD', { metaKey: true }],
+      ['ArrowLeft', { key: 'ArrowLeft' }],
+      ['Digit3', { key: '3' }],
+      ['Numpad3', { key: '3' }],
+    ]
+    for (const [code, change] of keys) {
+      expect(actionOf(code, change), code).not.toBeNull()
+      expect(actionOf(code, change, clusterPicked), code).toBeNull()
+    }
+  })
+
+  it('AC-17 Esc·⌘A·되돌리기와 보는 키는 그대로 받는다', () => {
+    expect(actionOf('Escape', { key: 'Escape' }, clusterPicked)).toBe('unselect')
+    expect(actionOf('KeyA', { metaKey: true }, clusterPicked)).toBe('selectAll')
+    expect(actionOf('KeyZ', { key: 'z', metaKey: true }, clusterPicked)).toBe('undo')
+    for (const [code, change, action] of VIEW_KEYS) expect(actionOf(code, change, clusterPicked)).toBe(action)
   })
 })

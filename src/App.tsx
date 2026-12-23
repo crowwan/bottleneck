@@ -284,7 +284,7 @@ type LiveViewProps = {
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
-// 고른 것(요소 여럿 또는 연결 하나)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
+// 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
 function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
@@ -361,9 +361,10 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로
   // (사라진 단추·블록에 남지 않게). 지운 요소의 모양이 한 번 더 그려져도 깨지지 않는다(blockStore 가 null, 모양은 빈 것)
   const deleteSelected = useCallback(() => {
-    if (selection === null) return
+    const command = selection && removeCommandOf(selection)
+    if (command === null) return
     canvas.current?.focus()
-    editorStore.update(applying(removeCommandOf(selection)))
+    editorStore.update(applying(command))
     setSelection(null)
   }, [editorStore, selection])
 
@@ -390,7 +391,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   }, [])
 
   // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없으면 놓기 줄의 단추처럼 가운데에 놓는다.
-  // 이을 수 없는 종류면 이유를 알린다. 연결이나 여럿을 골랐으면 받지 않는다(false). 새 요소는 고른 상태가 되고 포커스도 받는다
+  // 이을 수 없는 종류면 이유를 알린다. 연결·클러스터나 여럿을 골랐으면 받지 않는다(false). 새 요소는 고른 상태가 되고 포커스도 받는다
   function placeByDigit(kind: Kind): boolean {
     const from = architecture.elements.find(({ id }) => id === onlyElementId(selection))
     if (from === undefined) {
@@ -475,7 +476,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
 
   // 앱의 단축키. 어떤 키를 언제 받는지(칸의 키인가, 메뉴·창이 떠 있는가, 좁은 화면인가)는 표가 정한다(src/controls/shortcuts)
   const onShortcutKey = useEffectEvent((event: KeyboardEvent) => {
-    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false })
+    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false, clusterPicked: selection?.type === 'cluster' })
     if (action !== null && runShortcut(action)) event.preventDefault()
   })
   useEffect(() => {
@@ -569,9 +570,16 @@ function applying(command: EditCommand): (editor: Editor) => Editor {
   }
 }
 
-// 고른 것을 지우는 명령. 요소를 지우면 닿은 연결도 같이 지워진다(명령 하나, 되돌리기 한 단계)
-function removeCommandOf(selection: Selection): EditCommand {
-  return selection.type === 'elements' ? { type: 'removeElements', ids: selection.ids } : { type: 'removeConnection', id: selection.id }
+// 고른 것을 지우는 명령. 요소를 지우면 닿은 연결도 같이 지워진다(명령 하나, 되돌리기 한 단계). 클러스터는 지울 수 없어 null(SPEC-010)
+function removeCommandOf(selection: Selection): EditCommand | null {
+  switch (selection.type) {
+    case 'elements':
+      return { type: 'removeElements', ids: selection.ids }
+    case 'connection':
+      return { type: 'removeConnection', id: selection.id }
+    case 'cluster':
+      return null
+  }
 }
 
 // 캔버스의 손동작 → 편집 상태·고른 것. 고른 것을 바꾸면 화살표로 옮기던 묶음을 먼저 닫는다. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다

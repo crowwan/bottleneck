@@ -1,0 +1,35 @@
+// 클러스터 틀의 네모 (SPEC-010 "캔버스의 틀"): 모든 Deployment 블록을 이름표까지 감싼다. 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다
+import type { Rect } from '@xyflow/react'
+import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
+import type { SimElement } from '../sim/architecture'
+import { isDeployment } from '../sim/products'
+
+// 자리를 JS 가 구하므로 값으로 갖는다. 토큰(--frame-pad·--frame-head-h·--badge-h·--text-canvas-sub)과 맞는지는 src/styles/tokens.test.ts 가 본다
+export const FRAME_PAD = 20 // 블록(아래는 이름표)과 틀의 선 사이
+export const FRAME_HEAD_H = 28 // 머리 한 줄
+export const BADGE_SPACE = 24 // 블록 위 배지의 자리(배지 19px + 띄움 4px). 맨 윗줄 블록의 배지가 머리를 가리지 않게
+export const FRAME_MIN_W = 220 // Deployment 가 하나여도 머리의 글자("EKS 클러스터 노드 10 +2 노드 최대")가 들어가는 폭
+
+// Deployment 가 없으면 null
+export function clusterFrameOf(elements: readonly SimElement[]): Rect | null {
+  const deployments = elements.filter(isDeployment)
+  if (deployments.length === 0) return null
+
+  const sides = deployments.map(({ x, name }) => {
+    const overhang = Math.max(0, labelWidthOf(name) - BLOCK_SIZE.width) / 2 // 이름표는 블록 아래 가운데라 양옆으로 나온다
+    return { left: x - overhang, right: x + BLOCK_SIZE.width + overhang }
+  })
+  const left = Math.min(...sides.map((side) => side.left)) - FRAME_PAD
+  const right = Math.max(...sides.map((side) => side.right)) + FRAME_PAD
+  const top = Math.min(...deployments.map(({ y }) => y)) - BADGE_SPACE - FRAME_HEAD_H
+  const bottom = Math.max(...deployments.map(({ y }) => y)) + BLOCK_SIZE.height + LABEL_SPACE + FRAME_PAD
+  const width = Math.max(FRAME_MIN_W, right - left)
+  return { x: (left + right - width) / 2, y: top, width, height: bottom - top }
+}
+
+// 이름표의 폭을 어림한다. 화면을 재지 않아 그리기 전에도 같은 값이고, 잘리지 않게 글자마다 넉넉한 쪽으로 잡는다
+export const LABEL_TEXT = 11.5 // --text-canvas-sub
+function labelWidthOf(name: string): number {
+  const ems = [...name].reduce((sum, letter) => sum + (/[a-z0-9 .,:;'"!|()[\]/_-]/.test(letter) && !/[mw]/.test(letter) ? 0.65 : 1), 0)
+  return ems * LABEL_TEXT
+}

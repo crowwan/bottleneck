@@ -1,0 +1,71 @@
+/* 클러스터의 틀(SPEC-010): 블록과 연결 선 뒤의 조용한 네모. 색은 쓰지 않는다. 뷰포트 안이라 화면을 줄이면 같이 줄어든다 */
+.cluster-frame {
+  position: absolute;
+  z-index: -1;
+  border-radius: var(--frame-radius);
+  background: var(--color-frame);
+  pointer-events: none;
+}
+
+/* 선은 덧그린다. 골라서 굵어져도 머리의 글자가 움직이지 않게(요소 블록과 같다) */
+.cluster-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--edge-w) dashed var(--color-edge);
+  border-radius: inherit;
+}
+
+/* 고른 틀: 고른 블록의 링과 같은 먹색·굵기의 실선 */
+.cluster-frame[data-selected='true']::before {
+  border: var(--select-ring-w) solid var(--color-selected);
+}
+
+/* 머리: 왼쪽 위 한 줄 */
+.cluster-frame-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack);
+  height: var(--frame-head-h);
+  padding: 0 var(--space-gutter);
+  border: 0;
+  border-radius: var(--frame-radius);
+  background: none;
+  color: var(--color-ink-sub);
+  font-family: inherit;
+  font-size: var(--text-canvas-sub);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.cluster-frame-head b {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+/* 머리만 포인터를 받는다 */
+button.cluster-frame-head {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* 누르는 곳은 손가락 하나 높이(--touch-min). 보이는 줄보다 위아래로 넓게 */
+button.cluster-frame-head::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--frame-head-h) - var(--touch-min)) / 2) 0;
+}
+
+button.cluster-frame-head:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+button.cluster-frame-head:focus-visible {
+  outline: var(--ring-w) solid var(--color-ring);
+  outline-offset: var(--ring-offset);
+}
