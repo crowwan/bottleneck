@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 노드의 크기와 비용 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck v0.3 둘째 단계 시안. 파드의 요청량(requests)으로 노드의 자리를 계산하고, 인스턴스 종류와 가용 영역을 넣고, 그 값으로 비용을 어림한다. 요청량을 적는 법, 인스턴스를 정하는 법, 노드를 그리는 법, 가용 영역을 어디까지 넣을지를 고른다. 요청량과 인스턴스를 바꿔 보는 계산기와 인스턴스 표 포함.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 넷, 아래로 만져 보기(패널 · 클러스터 칸 · 비용) → 인스턴스 표 → 고르지 않고 가는 것 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --down:#C81E1E;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 묶음 하나 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.look-head{display:flex;flex-direction:column;gap:6px;padding:14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{font-size:13.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:#3A4048}
+.chips li.minus{background:#fff;border:1px dashed #B8BEC7;color:var(--muted)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule)}
+.hint{padding:8px 16px 12px;font-size:13.5px;color:var(--muted)}
+.later{display:flex;flex-direction:column;gap:10px}
+
+
+/* 만져 보기 */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 16px;border-top:1px solid var(--rule);font-size:13.5px}
+.bar b.logo{font-size:15px}
+.bar .sum{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted)}
+.bar .sum b{color:var(--ink)}
+.bar .cost{padding:3px 9px;border:1px solid var(--ink);border-radius:8px;background:#fff;color:var(--muted)}
+.bar .cost b{color:var(--ink)}
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:1px;background:var(--rule);border-top:1px solid var(--rule)}
+@media(max-width:760px){.split{grid-template-columns:1fr}}
+.split>div{background:#fff;padding:14px 16px;min-width:0}
+.panel{display:flex;flex-direction:column;gap:14px}
+.panel h3{margin:0;font-size:14px}
+.grp{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.grp:last-child{border-bottom:0;padding-bottom:0}
+.grp>b{font-size:13px;color:var(--muted);font-weight:600}
+.row{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.row code,.tables code{font:500 12.5px ui-monospace,Menlo,Consolas,monospace}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-variant-numeric:tabular-nums}
+.seg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.panel select{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+.checks{display:flex;flex-direction:column;gap:2px}
+.checks label{display:flex;gap:8px;align-items:center;min-height:32px;font-size:13.5px;cursor:pointer}
+.checks input{width:16px;height:16px;accent-color:var(--ink)}
+.checks label.won{font-weight:700}
+.fit{padding:9px 10px;border-radius:8px;background:var(--soft);font-size:13.5px}
+.fit b{font-variant-numeric:tabular-nums}
+.fit small{display:block;color:var(--muted);font-size:12.5px}
+.say{font-size:13px;color:var(--muted)}
+.deck{display:flex;flex-direction:column;gap:12px}
+.deck h3{margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.deck h3 small{font-weight:400;color:var(--muted);font-size:13px}
+.azs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.azs[data-az=none]{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+@media(max-width:560px){.azs{grid-template-columns:1fr}}
+.az{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px dashed var(--line);border-radius:10px;min-width:0}
+.azs[data-az=none] .az{display:contents}
+.azs[data-az=none] .az>header{display:none}
+.az>header{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.az>header button{min-height:28px;padding:2px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:12px;cursor:pointer}
+.az[data-off=true]{background:repeating-linear-gradient(135deg,#fff 0 6px,var(--soft) 6px 12px)}
+.az[data-off=true] .nd{opacity:.35}
+.nd{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:0}
+.nd>span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+.use{display:grid;grid-template-columns:34px 1fr 34px;gap:6px;align-items:center;font-size:11.5px;color:var(--muted)}
+.use i{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;display:block}
+.use i b{display:block;height:100%;background:var(--ink);border-radius:3px}
+.use[data-full=true]{color:var(--ink);font-weight:700}
+.use em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.pods{display:flex;flex-wrap:wrap;gap:3px}
+.pods s{width:14px;height:14px;border-radius:3px;background:var(--ink);text-decoration:none;flex:none}
+.pods s.free{background:#fff;border:1px dashed #B8BEC7}
+.pods[data-draw=size]{flex-wrap:nowrap;gap:2px;height:22px;border:1px solid var(--line);border-radius:4px;padding:2px;overflow:hidden}
+.pods[data-draw=size] s{height:auto;width:auto;min-width:3px}
+.pend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border:1px dashed #C2410C;border-radius:8px;font-size:13px;color:#9A3412}
+.list{display:flex;flex-direction:column;border-top:1px solid var(--rule);padding:10px 16px 14px}
+.list h3{margin:0 0 4px;font-size:14px}
+.item{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:13.5px}
+.item small{color:var(--muted)}
+.item b{font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;padding:8px 0 0;font-weight:700}
+.total small{font-weight:400;color:var(--muted)}
+.tables{padding:0 16px 14px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
+th,td{text-align:right;padding:6px 0 6px 12px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tr.on td{font-weight:700}
+.fixed{margin:0;padding:0 16px 14px;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 20px;font-size:14px}
+.fixed li{padding-left:12px;border-left:2px solid var(--rule)}
+.fixed li small{display:block;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>노드의 크기와 비용 시안</h1>
+    <p class="lead">v0.3 의 둘째 단계입니다. 노드에 파드가 몇 개 놓이는지를 "노드당 파드 수" 하나가 아니라 파드의 요청량과 인스턴스의 크기로 계산하고, 그 인스턴스 값으로 비용을 보여 줍니다. 아래에서 값을 바꿔 보고 넷을 골라 주세요.</p>
+    <ul class="chips" aria-label="이미 정해 둔 것"><li>쿠버네티스의 말 그대로</li><li>비용은 위 줄에 한 값, 누르면 내역</li><li>지금 켜져 있는 것의 시간당 · 한 달</li><li>서울 리전 · 온디맨드 · 달러</li></ul>
+  </div>
+
+  <form class="pick" id="pick" autocomplete="off">
+    <fieldset><legend>1. 요청량을 적는 법</legend>
+      <label class="opt"><input type="radio" name="req" value="nums"><span>가. CPU · 메모리를 값으로<span class="rec">추천</span><small>Deployment 패널에 <code>requests.cpu</code> · <code>requests.memory</code> 두 칸. 매니페스트에 적는 그대로다</small></span></label>
+      <label class="opt"><input type="radio" name="req" value="size"><span>나. 크기 셋 가운데 고른다<small>작게 · 보통 · 크게. 빠르지만 실제 값과 멀어진다</small></span></label>
+    </fieldset>
+    <fieldset><legend>2. 인스턴스를 정하는 법</legend>
+      <label class="opt"><input type="radio" name="inst" value="one"><span>가. 클러스터에 하나를 고른다<span class="rec">추천</span><small>노드는 모두 같은 종류. 이번 단계가 작아지고, 여럿은 다음에 넓힌다</small></span></label>
+      <label class="opt"><input type="radio" name="inst" value="many"><span>나. 후보 여럿, Karpenter 가 고른다<small>실제와 가장 같다(Cluster Autoscaler 는 하나만). 크기가 다른 노드가 섞여 계산과 그림이 커진다</small></span></label>
+    </fieldset>
+    <fieldset><legend>3. 노드를 그리는 법</legend>
+      <label class="opt"><input type="radio" name="draw" value="bars"><span>가. CPU · 메모리 막대 + 파드 칸<span class="rec">추천</span><small>어느 쪽이 먼저 차는지, 무엇이 남는지 보인다</small></span></label>
+      <label class="opt"><input type="radio" name="draw" value="size"><span>나. 파드 칸의 폭을 요청량만큼<small>한 줄로 단순하다. 메모리가 보이지 않는다</small></span></label>
+      <label class="opt"><input type="radio" name="draw" value="count"><span>다. 지금처럼 칸 수만<small>바뀌는 것이 가장 적다. 왜 그 수인지는 패널에서만</small></span></label>
+    </fieldset>
+    <fieldset><legend>4. 가용 영역</legend>
+      <label class="opt"><input type="radio" name="az" value="cols"><span>가. 영역 셋으로 묶어 보여 준다<span class="rec">추천</span><small>노드가 영역에 돌아가며 놓인다. 영역 장애는 뒤의 "사건" 단계에서</small></span></label>
+      <label class="opt"><input type="radio" name="az" value="off"><span>나. 가 + 영역 하나를 끄는 단추<small>그 영역의 노드가 사라지고 파드가 Pending 이 된다. 이번 단계가 커진다</small></span></label>
+      <label class="opt"><input type="radio" name="az" value="none"><span>다. 넣지 않는다<small>노드를 한 줄로. 영역은 사건 단계에서 같이</small></span></label>
+    </fieldset>
+    <label class="memo" for="note">의견 (고친 뒤 칸을 벗어나면 저장됩니다)
+      <textarea id="note" placeholder="예: 스팟도 보고 싶다, limits 도 넣자"></textarea>
+    </label>
+    <div id="status" role="status">고른 것을 불러오는 중…</div>
+  </form>
+
+  <section class="look">
+    <div class="look-head"><h2>만져 보기 — 요청량과 인스턴스를 바꾸면</h2><p class="lead">왼쪽이 설정 패널, 오른쪽이 클러스터 칸입니다. 위에서 고른 것에 따라 모양이 바뀝니다.</p></div>
+    <div class="bar"><b class="logo">bottleneck</b><span class="sum"><span>응답 시간 <b>68ms</b></span><span>오류율 <b>0%</b></span><span class="cost" id="bar-cost"></span></span></div>
+    <div class="split">
+      <div class="panel">
+        <div class="grp"><b>Deployment · API 서버</b>
+          <div class="row"><span>replicas</span><div class="seg" id="s-rep"></div></div>
+          <div id="req"></div>
+          <div class="fit" id="fit" aria-live="polite"></div>
+        </div>
+        <div class="grp"><b>EKS 클러스터 · 노드</b>
+          <div id="inst"></div>
+          <p class="say" id="inst-say"></p>
+        </div>
+      </div>
+      <div class="deck">
+        <h3>클러스터 칸 <small id="deck-say"></small></h3>
+        <div class="azs" id="azs"></div>
+        <div class="pend" id="pend" hidden></div>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section class="look">
+    <div class="look-head"><h2>인스턴스 표</h2><p class="lead">줄 수 있는 양은 인스턴스의 크기에서 kubelet 과 시스템 몫을 뺀 것이고, 파드 수 상한은 네트워크 인터페이스 수로 정해집니다(VPC CNI). 값은 EKS 의 식으로 계산했습니다.</p></div>
+    <div class="tables"><table><thead><tr><th>인스턴스</th><th>vCPU</th><th>메모리</th><th>줄 수 있는 CPU</th><th>줄 수 있는 메모리</th><th>파드 수 상한</th><th>시간당</th></tr></thead><tbody id="tbody"></tbody></table></div>
+    <p class="hint">2026-12-23 에 EKS · EC2 문서와 EKS AMI 의 코드, 서울 리전 요금 데이터에서 확인. 메모리는 위쪽으로 어림한 값(실제는 조금 작다).</p>
+  </section>
+
+  <section class="look">
+    <div class="look-head"><h2>고르지 않고 가는 것</h2></div>
+    <ul class="fixed">
+      <li>요청량은 자리만 정한다<small>파드 하나의 처리 한도(동시 처리 수 · 걸리는 시간)는 지금 값 그대로. CPU 를 늘려도 빨라지지 않는다</small></li>
+      <li>requests 만, limits 는 없다<small>스케줄러는 requests 의 합으로 자리를 잰다</small></li>
+      <li>CPU · 메모리 · 파드 수 상한 가운데 먼저 차는 것이 한도<small>패널에 "노드 하나에 N개, CPU 가 먼저 찬다"로 적는다</small></li>
+      <li>"노드당 파드 수" 칸은 없어진다<small>저장된 것은 그 수가 그대로 나오게 요청량을 맞춰 연다</small></li>
+      <li>시스템 파드(DaemonSet)의 몫은 넣지 않는다<small>기본값을 문서에서 확인하지 못했다. 화면에 뺀 것으로 적는다</small></li>
+      <li>비용은 클러스터 $0.10 + 노드 수 × 인스턴스 값<small>노드가 늘면 위 줄의 값이 같이 오른다. 다른 제품은 대표 값 하나</small></li>
+      <li>Deployment 마다 요청량이 다를 수 있다<small>한 노드에 크기가 다른 파드가 섞인다. 놓는 차례는 지금처럼 먼저 생긴 것부터</small></li>
+      <li>스팟 · 예약 할인 · 영역 사이 전송 값은 뺀다</li>
+    </ul>
+  </section>
+</div>
+<script>
+const KEYS=['req','inst','draw','az'], REC={req:'nums',inst:'one',draw:'bars',az:'cols'};
+const picks={...REC,note:''};
+// 이름, vCPU, 메모리 GiB, 파드 수 상한, 줄 수 있는 CPU(m), 줄 수 있는 메모리(Mi), 시간당 달러
+const INST=[['t4g.medium',2,4,17,1930,3554,0.0416],['c7g.large',2,4,29,1930,3422,0.0816],['m7g.large',2,8,29,1930,7518,0.1003],['r7g.large',2,16,29,1930,15710,0.1292],['m7g.xlarge',4,16,58,3920,15391,0.2006],['m7g.2xlarge',8,32,58,7910,31775,0.4012]];
+const CPUS=[250,500,1000,2000], MEMS=[256,512,1024,2048,4096], REPS=[6,12,24], SIZES=[['작게',250,512],['보통',500,1024],['크게',1000,2048]];
+const st={cpu:500,mem:1024,rep:12,one:'m7g.large',many:new Set(['c7g.large','m7g.large','m7g.xlarge']),off:-1};
+const $=id=>document.getElementById(id);
+const money=v=>'$'+v.toFixed(2), month=v=>'$'+Math.round(v*730).toLocaleString('en-US');
+const cpuText=v=>v>=1000&&v%1000===0?String(v/1000):v+'m', memText=v=>v>=1024?(v/1024)+'Gi':v+'Mi';
+function planOf(row){
+  const [name,,,maxPods,aCpu,aMem,price]=row;
+  const by=[['CPU',Math.floor(aCpu/st.cpu)],['메모리',Math.floor(aMem/st.mem)],['파드 수 상한',maxPods]];
+  const fit=Math.min(...by.map(b=>b[1])), first=by.find(b=>b[1]===fit)[0];
+  const nodes=fit>0?Math.ceil(st.rep/fit):0;
+  return {name,row,by,fit,first,nodes,cost:nodes*price};
+}
+function chosen(){
+  if(picks.inst==='one') return planOf(INST.find(r=>r[0]===st.one));
+  const plans=INST.filter(r=>st.many.has(r[0])).map(planOf).filter(p=>p.fit>0);
+  return plans.sort((a,b)=>a.cost-b.cost)[0]||planOf(INST.find(r=>st.many.has(r[0]))||INST[2]);
+}
+const seg=(list,cur,key,text)=>list.map(v=>`<button type="button" data-k="${key}" data-v="${v}" aria-pressed="${v===cur}">${text(v)}</button>`).join('');
+function draw(){
+  const plan=chosen(), [name,,,,aCpu,aMem,price]=plan.row;
+  $('s-rep').innerHTML=seg(REPS,st.rep,'rep',String);
+  $('req').innerHTML=picks.req==='nums'
+    ?`<div class="row"><span><code>requests.cpu</code></span><div class="seg">${seg(CPUS,st.cpu,'cpu',cpuText)}</div></div><div class="row" style="margin-top:8px"><span><code>requests.memory</code></span><div class="seg">${seg(MEMS,st.mem,'mem',memText)}</div></div>`
+    :`<div class="row"><span>파드의 크기</span><div class="seg">${SIZES.map(([n,c,m])=>`<button type="button" data-k="size" data-v="${c},${m}" aria-pressed="${c===st.cpu&&m===st.mem}">${n}</button>`).join('')}</div><small class="say">${cpuText(st.cpu)} · ${memText(st.mem)}</small></div>`;
+  $('fit').innerHTML=plan.fit>0
+    ?`${name} 하나에 <b>${plan.fit}개</b> — ${plan.first}${plan.first==='파드 수 상한'?'에 먼저 닿는다':'가 먼저 찬다'}<small>${plan.by.map(([n,v])=>`${n}${n==='파드 수 상한'?'으로는':'로는'} ${v}개`).join(' · ')}</small>`
+    :`${name} 에는 <b>한 개도 놓이지 않는다</b><small>요청량이 노드가 줄 수 있는 양보다 크다</small>`;
+  $('inst').innerHTML=picks.inst==='one'
+    ?`<div class="row"><label for="one">인스턴스 종류</label><select id="one">${INST.map(r=>`<option${r[0]===st.one?' selected':''} value="${r[0]}">${r[0]} · ${r[1]} vCPU · ${r[2]} GiB · ${money(r[6])}</option>`).join('')}</select></div>`
+    :`<div class="row"><span>인스턴스 후보</span><div class="checks">${INST.map(r=>`<label class="${r[0]===name?'won':''}"><input type="checkbox" data-many="${r[0]}"${st.many.has(r[0])?' checked':''}>${r[0]} <small class="say">${r[1]} vCPU · ${r[2]} GiB · ${money(r[6])}</small></label>`).join('')}</div></div>`;
+  $('inst-say').textContent=picks.inst==='one'?'노드는 모두 이 종류로 뜬다':`지금 요청량에는 ${name} 이 가장 싸다. 굵은 것이 고른 것(시안의 어림)`;
+  const nodes=[]; let left=st.rep;
+  for(let i=0;i<plan.nodes;i++){const n=Math.min(plan.fit,left); left-=n; nodes.push({i,n,az:i%3})}
+  const off=picks.az==='off'?st.off:-1, lost=nodes.filter(n=>n.az===off).reduce((s,n)=>s+n.n,0);
+  const pct=v=>Math.min(100,Math.round(v*100));
+  const node=n=>{
+    const c=n.n*st.cpu/aCpu, m=n.n*st.mem/aMem;
+    const pods=picks.draw==='size'
+      ?`<div class="pods" data-draw="size">${Array.from({length:n.n},()=>`<s style="flex:0 0 calc(${st.cpu/aCpu*100}% - 2px)"></s>`).join('')}</div>`
+      :`<div class="pods">${Array.from({length:plan.fit},(_,k)=>`<s class="${k<n.n?'':'free'}"></s>`).join('')}</div>`;
+    const bars=picks.draw==='bars'?`<div class="use" data-full="${plan.first==='CPU'&&n.n===plan.fit}"><span>CPU</span><i><b style="width:${pct(c)}%"></b></i><em>${pct(c)}%</em></div><div class="use" data-full="${plan.first==='메모리'&&n.n===plan.fit}"><span>메모리</span><i><b style="width:${pct(m)}%"></b></i><em>${pct(m)}%</em></div>`:'';
+    return `<div class="nd"><span><b>${name}</b><em style="font-style:normal">파드 ${n.n}</em></span>${bars}${pods}</div>`;
+  };
+  $('azs').dataset.az=picks.az;
+  $('azs').innerHTML=['a','b','c'].map((z,i)=>`<div class="az" data-off="${off===i}"><header><span>ap-northeast-2${z}</span>${picks.az==='off'?`<button type="button" data-off="${i}" aria-pressed="${off===i}">${off===i?'다시 켜기':'영역 끄기'}</button>`:''}</header>${nodes.filter(n=>n.az===i).map(node).join('')||(picks.az==='none'?'':'<span class="say">노드 없음</span>')}</div>`).join('');
+  $('deck-say').textContent=plan.fit>0?`노드 ${plan.nodes} · 파드 ${st.rep}${plan.fit*plan.nodes>st.rep?' · 빈자리 '+(plan.fit*plan.nodes-st.rep):''}`:'';
+  const pend=$('pend');
+  pend.hidden=plan.fit>0&&lost===0;
+  pend.textContent=plan.fit===0?`Pending ${st.rep} — 어느 노드에도 들어가지 않는다. 노드를 늘려도 풀리지 않는다`:`Pending ${lost} — 꺼진 영역의 파드가 다른 영역의 빈자리와 새 노드를 기다린다`;
+  const hour=0.10+plan.cost;
+  $('bar-cost').innerHTML=`비용 <b>시간당 ${money(hour)}</b> · 월 ${month(hour)} ▾`;
+  $('list').innerHTML=`<h3>비용 내역 <small style="font-weight:400;color:var(--muted)">위 줄의 "비용"을 누르면</small></h3><div class="item"><span>EKS 클러스터</span><b>${money(0.10)}</b></div><div class="item"><span>노드 <small>${name} × ${plan.nodes}</small></span><b>${money(plan.cost)}</b></div><div class="total"><span>합 <small>시간당</small></span><span>${money(hour)} <small>· 월 ${month(hour)}</small></span></div>`;
+  $('tbody').innerHTML=INST.map(r=>`<tr class="${r[0]===name?'on':''}"><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]} GiB</td><td>${r[4].toLocaleString('en-US')}m</td><td>${r[5].toLocaleString('en-US')}Mi</td><td>${r[3]}</td><td>${'$'+r[6].toFixed(4)}</td></tr>`).join('');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-k],button[data-off]'); if(!b) return;
+  if(b.dataset.off!==undefined){const i=Number(b.dataset.off); st.off=st.off===i?-1:i}
+  else if(b.dataset.k==='size'){const [c,m]=b.dataset.v.split(',').map(Number); st.cpu=c; st.mem=m}
+  else st[b.dataset.k]=Number(b.dataset.v);
+  draw();
+  const again=b.dataset.k?document.querySelector(`button[data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`):document.querySelector(`button[data-off="${b.dataset.off}"]`);
+  again?.focus();
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='one'){st.one=e.target.value; draw(); $('one').focus()}
+  if(e.target.dataset.many){const k=e.target.dataset.many; e.target.checked?st.many.add(k):st.many.size>1&&st.many.delete(k); draw(); document.querySelector(`input[data-many="${k}"]`)?.focus()}
+});
+const form=document.getElementById('pick'), note=document.getElementById('note'), status=document.getElementById('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+const lock=on=>form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on);
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''; draw()}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'&&e.target.name==='az') st.off=-1;
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; draw(); save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+show();
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/sizing-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 보이는 것은 추천입니다: 값으로 적기 · 하나를 고른다 · 막대와 파드 칸 · 영역 셋으로 묶기.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
