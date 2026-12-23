@@ -11,10 +11,10 @@ function architectureOf(elements: readonly SimElement[], cluster = DEFAULT_CLUST
   return { duration: 300, cluster, elements, connections: [] }
 }
 
-// 요소마다의 초당 양을 적어 만든 결과. nodes 는 노드 수
-function resultOf(flows: Record<string, { incoming?: number; outgoing?: number }> = {}, nodes: number | null = null): CostSource {
+// 요소마다의 초당 양과 한 건에 걸리는 시간을 적어 만든 결과. nodes 는 노드 수
+function resultOf(flows: Record<string, { incoming?: number; outgoing?: number; serviceTime?: number }> = {}, nodes: number | null = null): CostSource {
   return {
-    elements: new Map(Object.entries(flows).map(([id, flow]) => [id, { incoming: 0, outgoing: 0, ...flow }])),
+    elements: new Map(Object.entries(flows).map(([id, flow]) => [id, { incoming: 0, outgoing: 0, serviceTime: 0, ...flow }])),
     cluster: nodes === null ? null : { nodes: Array.from({ length: nodes }) },
   }
 }
@@ -88,7 +88,7 @@ describe('SPEC-013 비용 보기 — EKS', () => {
 })
 
 describe('SPEC-013 비용 보기 — 쓴 만큼 내는 것', () => {
-  const FUNCTION = compute('fn', { workTime: 0.2 }, 'lambda')
+  const FUNCTION = compute('fn', {}, 'lambda')
 
   it('AC-5 ALB 는 초당 처리한 요청 × 10KB 로 LCU 를 센다. 거절한 것은 세지 않는다', () => {
     // 초당 150 × 3,600초 × 10KB = 5.4GB → 5.4 LCU. 0.0225 + 5.4 × 0.008
@@ -100,8 +100,43 @@ describe('SPEC-013 비용 보기 — 쓴 만큼 내는 것', () => {
 
   it('AC-5 Lambda 는 초당 처리한 요청으로 요청 수와 GB-초를 센다', () => {
     // 초당 120 × 3,600초 = 432,000건 → 0.0864, 432,000 × 0.5GB × 0.2초 = 43,200 GB-초 → 0.72000144
-    const cost = costOf(architectureOf([FUNCTION]), resultOf({ fn: { incoming: 300, outgoing: 120 } }))
+    const cost = costOf(architectureOf([FUNCTION]), resultOf({ fn: { incoming: 300, outgoing: 120, serviceTime: 0.2 } }))
     expect(cost.lines).toEqual([{ id: 'fn', unit: 'function', hourly: expect.closeTo(0.80640144, 12), perSecond: 120, gigabytes: 0.5, seconds: 0.2 }])
+  })
+
+  it('AC-5 Lambda 의 시간은 자기 일에 호출한 뒤 요소를 기다린 시간을 더한 것이다. 큐에 넣는 것과 대기열에서 기다린 것은 들지 않는다', () => {
+    // 모두 자기 일 0.2초이고 초당 10건이 온다. 외부 API 는 2초 걸린다
+    const lambda = (id: string, count = 1000) => compute(id, { count, workTime: 0.2 }, 'lambda')
+    const architecture: Architecture = {
+      ...architectureOf([
+        ...['alone', 'calls', 'cutOff', 'enqueues', 'crowded'].map((id) => source(`s-${id}`, 10)),
+        lambda('alone'),
+        lambda('calls'),
+        lambda('cutOff'),
+        lambda('enqueues'),
+        lambda('crowded', 1), // 초당 5건까지라 나머지는 대기열에서 기다린다
+        externalApi('ai', { workTime: 2 }),
+        queue('q'),
+      ]),
+      connections: [
+        ...['alone', 'calls', 'cutOff', 'enqueues', 'crowded'].map((id) => connect(`s-${id}`, id)),
+        connect('calls', 'ai', { timeout: 30 }),
+        connect('cutOff', 'ai', { timeout: 1 }),
+        connect('enqueues', 'q'),
+      ],
+    }
+    const result = readResult(run(architecture, 60 * ONE_SECOND))
+    expect(result.elements.get('crowded')?.responseTime).toBeGreaterThan(1)
+
+    const functions = costOf(architecture, result).lines.flatMap((line) => (line.unit === 'function' ? [[line.id, line.perSecond, line.seconds, line.hourly]] : []))
+    // 초당 10건은 시간당 36,000건 → 0.0072, 거기에 36,000 × 0.5GB × 시간 × 0.0000166667
+    expect(functions).toEqual([
+      ['alone', 10, 0.2, expect.closeTo(0.06720012, 9)], // 3,600 GB-초
+      ['calls', 10, expect.closeTo(2.2, 9), expect.closeTo(0.66720132, 9)], // 39,600 GB-초
+      ['cutOff', 10, expect.closeTo(1.2, 9), expect.closeTo(0.36720072, 9)], // 타임아웃 1초에서 끊는다. 21,600 GB-초
+      ['enqueues', 10, 0.2, expect.closeTo(0.06720012, 9)],
+      ['crowded', expect.closeTo(5, 9), 0.2, expect.closeTo(0.03360006, 9)], // 처리한 5건만. 1,800 GB-초
+    ])
   })
 
   it('AC-5 SQS 는 초당 넣은 메시지마다 요청 셋이다. 꺼내 간 양은 세지 않는다', () => {
@@ -143,9 +178,9 @@ describe('SPEC-013 비용 보기 — 합', () => {
 
     it('처음 트래픽(초당 500)이 흐를 때', () => {
       const cost = costAt(architecture, run(architecture, 60 * ONE_SECOND))
-      expect(pricesOf(cost)).toEqual([['alb', 0.1665], [null, 0.5012], ['cache', 0.192], ['db', 0.102], ['queue', 0.0432], ['worker', 0.0072]])
-      expect(cost.hourly).toBeCloseTo(1.0121, 9)
-      expect(cost.monthly).toBeCloseTo(738.833, 6)
+      expect(pricesOf(cost)).toEqual([['alb', 0.1665], [null, 0.5012], ['cache', 0.192], ['db', 0.102], ['queue', 0.0432], ['worker', 0.6072012]])
+      expect(cost.hourly).toBeCloseTo(1.6121012, 9)
+      expect(cost.monthly).toBeCloseTo(1176.833876, 6)
     })
   })
 })

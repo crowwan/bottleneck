@@ -172,6 +172,7 @@ const IDLE: ElementResult = {
   queue: 0,
   rejected: 0,
   timedOut: 0,
+  serviceTime: 0,
   responseTime: 0,
   utilization: null,
   failureRate: 0,

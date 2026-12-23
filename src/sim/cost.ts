@@ -3,7 +3,6 @@
 import type { Architecture, InstanceType, SimElement } from './architecture'
 import { INSTANCES } from './instances'
 import { PRICES, type ClusterPrice, type ProductPrice } from './prices'
-import { workTimeOf } from './rules'
 import type { ElementResult } from './step'
 
 export const HOURS_PER_MONTH = 730 // 365일 × 24시간 ÷ 12달. AWS 계산기의 가정과 같다
@@ -19,6 +18,7 @@ const REQUESTS_PER_MESSAGE = 3 // SQS: 보내기 · 받기 · 지우기
 export type ElementCostLine = { readonly id: string; readonly hourly: number } & (
   | { readonly unit: 'loadBalancer'; readonly basePrice: number; readonly lcu: number; readonly requestKilobytes: number }
   | { readonly unit: 'instance'; readonly instance: string; readonly count: number }
+  // seconds: 한 건에 걸리는 시간(자기 일 + 호출한 뒤 요소를 기다린 시간)
   | { readonly unit: 'function'; readonly perSecond: number; readonly gigabytes: number; readonly seconds: number }
   | { readonly unit: 'queue'; readonly perSecond: number; readonly requestsPerMessage: number }
 )
@@ -43,7 +43,7 @@ export type Cost = {
 
 // 비용이 읽는 결과. 멈춘 동안 놓아 아직 결과에 없는 요소는 양이 0 이다
 export type CostSource = {
-  readonly elements: ReadonlyMap<string, Pick<ElementResult, 'incoming' | 'outgoing'>>
+  readonly elements: ReadonlyMap<string, Pick<ElementResult, 'incoming' | 'outgoing' | 'serviceTime'>>
   readonly cluster: { readonly nodes: readonly unknown[] } | null
 }
 
@@ -59,9 +59,8 @@ export function costOf(architecture: Architecture, result: CostSource): Cost {
   return { lines, hourly, monthly: hourly * HOURS_PER_MONTH }
 }
 
-function elementLineOf(element: SimElement, price: Exclude<ProductPrice, ClusterPrice>, { elements }: CostSource): ElementCostLine {
-  const { id } = element
-  const { incoming, outgoing } = elements.get(id) ?? { incoming: 0, outgoing: 0 }
+function elementLineOf({ id }: SimElement, price: Exclude<ProductPrice, ClusterPrice>, { elements }: CostSource): ElementCostLine {
+  const { incoming, outgoing, serviceTime } = elements.get(id) ?? { incoming: 0, outgoing: 0, serviceTime: 0 }
   switch (price.unit) {
     case 'loadBalancer': {
       const lcu = (outgoing * SECONDS_PER_HOUR * REQUEST_KILOBYTES) / KILOBYTES_PER_LCU
@@ -70,9 +69,9 @@ function elementLineOf(element: SimElement, price: Exclude<ProductPrice, Cluster
     case 'instance':
       return { id, unit: price.unit, hourly: price.hourly, instance: price.instance, count: 1 }
     case 'function': {
-      const seconds = workTimeOf(element)
-      const requestPrice = price.perMillionRequests / MILLION + FUNCTION_GIGABYTES * seconds * price.perGigabyteSecond
-      return { id, unit: price.unit, hourly: outgoing * SECONDS_PER_HOUR * requestPrice, perSecond: outgoing, gigabytes: FUNCTION_GIGABYTES, seconds }
+      // 함수가 끝날 때까지의 시간에 값을 낸다. 대기열에서 기다린 시간은 함수가 돌기 전이라 들지 않는다
+      const requestPrice = price.perMillionRequests / MILLION + FUNCTION_GIGABYTES * serviceTime * price.perGigabyteSecond
+      return { id, unit: price.unit, hourly: outgoing * SECONDS_PER_HOUR * requestPrice, perSecond: outgoing, gigabytes: FUNCTION_GIGABYTES, seconds: serviceTime }
     }
     case 'queue': {
       const requests = incoming * SECONDS_PER_HOUR * REQUESTS_PER_MESSAGE
