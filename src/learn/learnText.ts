@@ -1,5 +1,5 @@
 // 알아보기(SPEC-011)의 화면의 말과, 글을 그릴 조각으로 가르는 순수 함수. 글 자체는 entries.ts 에 있다
-import type { LearnEntry } from './entries'
+import { ENTRY_BY_ID, type EntryId, type LearnEntry } from './entries'
 
 export const LEARN_TITLE = '알아보기'
 export const ENTRY_LIST_LABEL = '항목'
@@ -13,6 +13,21 @@ export const ENTRY_FIELDS = [
   { key: 'care', label: '주의할 점' },
   { key: 'here', label: '이 앱에서는' },
 ] as const satisfies readonly { key: keyof LearnEntry; label: string }[]
+
+/** 설정 패널의 묶음에 보이는 칸. 나머지는 "더 보기"로 여는 창에 있다 */
+export const PANEL_ENTRY_FIELDS = ENTRY_FIELDS.filter(({ key }) => key === 'role' || key === 'when')
+
+export const MORE_LABEL = '더 보기'
+
+/** "더 보기"의 접근성 이름: 무엇의 더 보기인지 */
+export function moreName(id: EntryId): string {
+  return `${ENTRY_BY_ID[id].name} ${MORE_LABEL}`
+}
+
+/** 방식 옆 단추의 이름("HPA 알아보기") */
+export function learnName(id: EntryId): string {
+  return `${ENTRY_BY_ID[id].name} ${LEARN_TITLE}`
+}
 
 /** 공식 문서 링크의 접근성 이름 */
 export function docLinkName(label: string): string {

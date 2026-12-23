@@ -94,19 +94,23 @@ type SelectOptions = {
 
 type SelectFieldProps = SelectOptions & {
   label: string
+  aside?: ReactNode // 레이블 바로 옆의 단추(방식의 알아보기)
   alert?: string | null // 고른 것을 받지 않았을 때 칸 아래 한 줄
   onLeave?(): void // 칸을 떠날 때(알림을 지우는 쪽)
 }
 
 // 고르는 칸(제품·방식·한 번에 늘리기): 레이블 왼쪽, 칸 오른쪽
-export function SelectField({ label, alert, ...select }: SelectFieldProps) {
+export function SelectField({ label, aside, alert, ...select }: SelectFieldProps) {
   const ids = useFieldIds()
   return (
     <div className="panel-field">
       <div className="panel-row">
-        <label htmlFor={ids.input} className="panel-label">
-          {label}
-        </label>
+        <span className="panel-label-group">
+          <label htmlFor={ids.input} className="panel-label">
+            {label}
+          </label>
+          {aside}
+        </span>
         <Select id={ids.input} describedBy={alert ? ids.alert : undefined} {...select} />
       </div>
       <FieldAlert id={ids.alert} alert={alert} />

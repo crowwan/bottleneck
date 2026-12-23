@@ -7,7 +7,7 @@ function dialogOf(page: Page): Locator {
   return page.getByRole('dialog', { name: '알아보기' })
 }
 
-// 넓은 화면은 놓기 줄에, 좁은 화면은 캔버스의 "전체 보기" 옆에 있다. 늘 하나다
+// 넓은 화면은 놓기 줄에, 좁은 화면은 캔버스의 "전체 보기" 옆에 있다. 고른 것이 없는 동안은 하나다(고르면 패널의 묶음 머리도 같은 이름이다)
 function learnButton(page: Page): Locator {
   return page.getByRole('button', { name: '알아보기', exact: true })
 }

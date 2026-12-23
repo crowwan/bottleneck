@@ -1,7 +1,10 @@
 import type { ReactNode, Ref } from 'react'
 import { CLUSTER_NAME } from '../display/clusterHead'
+import type { EntryId } from '../learn/entries'
+import { ENTRY_OF_CLUSTER } from '../learn/entryOf'
 import type { NodeSettings } from '../sim/architecture'
 import { nodeGroup } from './elementLines'
+import { LearnGroup } from './LearnGroup'
 import type { PanelActions } from './panelActions'
 import { PanelLines } from './PanelLines'
 import { SettingsPanel } from './SettingsPanel'
@@ -13,10 +16,11 @@ type ClusterPanelProps = {
   nodes: NodeSettings
   actions: PanelActions
   folds: GroupFolds
+  onLearn(id: EntryId): void // 알아보기 창을 그 항목으로 연다
 }
 
-// 클러스터를 골랐을 때의 설정 패널(SPEC-010): 제목, Deployment 와 파드의 수, 묶음 "노드 확장". 지우기·복제는 없다
-export function ClusterPanel({ titleRef, counts, nodes, actions, folds }: ClusterPanelProps) {
+// 클러스터를 골랐을 때의 설정 패널(SPEC-010): 제목, Deployment 와 파드의 수, 묶음 "노드 확장"과 "알아보기". 지우기·복제는 없다
+export function ClusterPanel({ titleRef, counts, nodes, actions, folds, onLearn }: ClusterPanelProps) {
   const head = (
     <div className="panel-head">
       <h2 ref={titleRef} className="panel-title" tabIndex={-1}>
@@ -27,7 +31,8 @@ export function ClusterPanel({ titleRef, counts, nodes, actions, folds }: Cluste
   )
   return (
     <SettingsPanel head={head}>
-      <PanelLines lines={[nodeGroup(nodes)]} commandOf={(changed) => ({ type: 'setNodes', nodes: changed })} actions={actions} folds={folds} />
+      <PanelLines lines={[nodeGroup(nodes)]} commandOf={(changed) => ({ type: 'setNodes', nodes: changed })} actions={actions} folds={folds} onLearn={onLearn} />
+      <LearnGroup entryId={ENTRY_OF_CLUSTER} folds={folds} onLearn={onLearn} />
     </SettingsPanel>
   )
 }

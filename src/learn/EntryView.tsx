@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import { ENTRY_BY_ID, type EntryId, type LearnEntry } from './entries'
-import { DOC_LABEL, docLinkName, ENTRY_FIELDS, RELATED_LABEL, textParts } from './learnText'
+import { EntryText } from './EntryText'
+import { DOC_LABEL, docLinkName, ENTRY_FIELDS, RELATED_LABEL } from './learnText'
 import './Learn.css'
 
 type EntryViewProps = {
@@ -23,7 +24,9 @@ export function EntryView({ entry, onFollow, titleRef }: EntryViewProps) {
       {ENTRY_FIELDS.map(({ key, label }) => (
         <section key={key} data-field={key}>
           <h4>{label}</h4>
-          <p>{textParts(entry[key]).map(({ text, code }, index) => (code ? <code key={index}>{text}</code> : text))}</p>
+          <p>
+            <EntryText text={entry[key]} />
+          </p>
         </section>
       ))}
       <section>

@@ -18,8 +18,8 @@ function renderPanel(selected: string | Selection, architecture: Architecture = 
   function Harness({ selection }: { selection: Selection }) {
     const editor = useSyncExternalStore(store.subscribe, store.get)
     const actions = useMemo(() => createPanelActions(store), [])
-    const folds = useGroupFolds()
-    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} clusterCounts="Deployment 1개 · 파드 16" onPickCluster={pickCluster} onDelete={onDelete} />
+    const folds = useGroupFolds(null)
+    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} clusterCounts="Deployment 1개 · 파드 16" onPickCluster={pickCluster} onLearn={noop} onDelete={onDelete} />
   }
   const view = render(<Harness selection={selectionOf(selected)} />)
   const select = (next: string | Selection) => view.rerender(<Harness selection={selectionOf(next)} />)
@@ -29,6 +29,7 @@ function renderPanel(selected: string | Selection, architecture: Architecture = 
   return { store, select }
 }
 
+const noop = () => undefined
 const CLUSTER: Selection = { type: 'cluster' }
 
 function selectionOf(selected: string | Selection): Selection {
@@ -340,7 +341,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     expect(numberFields()).toEqual(NODE_FIELDS)
     expect(within(nodeGroup()).getAllByRole('textbox')).toHaveLength(NODE_FIELDS.length)
     expect(within(nodeGroup()).getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveAccessibleDescription('초')
-    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['노드 확장▾'])
+    for (const name of ['지우기', '복제']) expect(within(panel()).queryByRole('button', { name })).not.toBeInTheDocument()
   })
 
   it('SPEC-010 AC-35 자동 확장을 꺼도 켜도 EKS 의 패널에는 "노드 확장" 대신 한 줄과 "클러스터 설정"이 있고, Lambda 에는 둘 다 없다', () => {
@@ -604,10 +605,10 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect(head('파드 확장')).toHaveAccessibleDescription('꺼짐')
   })
 
-  it('AC-18 Lambda 의 패널에는 묶음이 없다', () => {
+  it('AC-18 Lambda 의 패널에는 확장 묶음이 없다', () => {
     renderPanel('worker')
 
-    expect(within(panel()).queryByRole('group')).not.toBeInTheDocument()
+    expect(within(panel()).queryByRole('group', { name: /확장$/ })).not.toBeInTheDocument()
   })
 
   it('AC-19 펼침은 다른 요소를 골랐다 돌아와도, 제품을 바꿔도 이어지고 되돌릴 것을 만들지 않는다', () => {
@@ -615,7 +616,7 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     toggleGroup('파드 확장')
 
     select('cache')
-    expect(within(panel()).queryByRole('group')).not.toBeInTheDocument()
+    expect(within(panel()).queryByRole('group', { name: '파드 확장' })).not.toBeInTheDocument()
     select('api')
 
     expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'true')
