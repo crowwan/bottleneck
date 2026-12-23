@@ -82,8 +82,9 @@ export async function expectInView(page: Page, names: readonly string[]): Promis
 }
 
 // 지난 시간(분:초)을 초로
+// 창이 떠 있으면 뒤의 것은 접근성 트리에서 빠지므로 숨은 것까지 찾는다
 export async function elapsedSeconds(page: Page): Promise<number> {
-  const text = (await page.getByRole('timer', { name: '지난 시간' }).textContent()) ?? ''
+  const text = (await page.getByRole('timer', { name: '지난 시간', includeHidden: true }).textContent()) ?? ''
   const match = /(\d+):(\d+)/.exec(text)
   if (!match) throw new Error(`지난 시간을 읽지 못했다: ${text}`)
   return Number(match[1]) * 60 + Number(match[2])

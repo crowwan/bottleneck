@@ -17,14 +17,14 @@
   list-style: none;
 }
 
-/* 줄: 하는 일 왼쪽, 키 오른쪽 끝. 좁아서 나란히 들지 않으면 키가 다음 줄의 오른쪽 끝으로 간다 */
+/* 줄: 하는 일 왼쪽, 키 오른쪽 끝. 위아래 여백은 열일곱 줄이 화면 높이 720 에 스크롤 없이 들 만큼이다. 좁아서 나란히 들지 않으면 키가 다음 줄의 오른쪽 끝으로 간다 */
 .shortcut-group li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-stack-tight) var(--space-gutter);
-  padding: var(--space-stack-tight) 0;
+  padding: calc(var(--space-stack-tight) / 2) 0;
 }
 
 .shortcut-group li + li {

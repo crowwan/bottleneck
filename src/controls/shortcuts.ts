@@ -4,6 +4,7 @@
 // match 가 없는 줄은 여기서 받지 않는다: 누르기·끌기는 캔버스가 받고, 숫자는 한 줄만 갖는다. 블록에 포커스가 있을 때의 화살표는 블록(ElementNode)이 받는다
 import { KINDS, type Kind } from '../sim/architecture'
 import { nudgeOf, type Nudge } from '../edit/moves'
+import { LEARN_TITLE } from '../learn/learnText'
 import { historyKeyOf } from './historyKeys'
 import type { ShortcutGroup, ShortcutRow } from './ShortcutList'
 import { isTextField, isTypingTarget, takesArrows, takesSpace } from './typingTarget'
@@ -26,6 +27,7 @@ type SimpleAction =
   | 'speedDown'
   | 'fitView'
   | 'toggleGraph'
+  | 'toggleLearn' // 알아보기 창을 열고, 떠 있으면 닫는다(SPEC-011)
   | 'toggleShortcuts' // "?": 단축키 목록을 열고, 떠 있으면 닫는다
   | 'held' // 새 키를 누르고 있어 되풀이된 것. 하는 일은 없고 브라우저의 것(Space 의 스크롤)만 막는다
 
@@ -143,6 +145,8 @@ const VIEW: readonly Shortcut[] = [
   { label: '빠르기 올리기 · 내리기', keys: () => [[']'], ['[']], rule: newKey(plain({ BracketRight: 'speedUp', BracketLeft: 'speedDown' })) },
   { label: '전체 보기', keys: () => [['F']], rule: newKey(plain({ KeyF: 'fitView' })) },
   { label: '그래프 접기 · 펼치기', keys: () => [['G']], rule: newKey(plain({ KeyG: 'toggleGraph' })) },
+  // 창이 떠 있을 때도 받아 같은 키로 닫는다. 좁은 창의 항목을 고르는 칸에서는 글자로 항목을 찾는 키라 고르는 칸의 것이다
+  { label: LEARN_TITLE, keys: () => [['I']], rule: newKey(plain({ KeyI: 'toggleLearn' }), { ownedBy: isTypingTarget, during: ['learn'] }) },
   // 단축키 목록이 떠 있을 때도 받아 같은 키로 닫는다
   { label: '단축키 보기', keys: () => [['?']], rule: newKey(plain({ Slash: 'toggleShortcuts' }, true), { during: ['shortcuts'] }) },
 ]

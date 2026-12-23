@@ -377,3 +377,41 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expectVisibleFocus(page)
   })
 })
+
+test.describe('SPEC-011 알아보기 — 키보드', () => {
+  test('AC-25 키보드만으로 I 로 열어 목록에서 항목을 바꾸고, 이어진 항목을 따라가고, 닫으면 포커스가 연 곳에 있다', async ({ page }) => {
+    const dialog = page.getByRole('dialog', { name: '알아보기' })
+    const list = dialog.getByRole('navigation', { name: '항목' })
+    const text = dialog.getByRole('group', { name: '내용' })
+    const title = text.getByRole('heading', { level: 3 })
+    await tabTo(page, blockNamed(page, 'DB'))
+    await page.keyboard.press('i')
+    await expect(dialog.getByRole('button', { name: '닫기' })).toBeFocused()
+
+    for (const [name, key] of [['Deployment', 'Enter'], ['HPA', 'Space']] as const) {
+      const item = list.getByRole('button', { name, exact: true })
+      await tabTo(page, item)
+      await page.keyboard.press(key)
+      await expect(title).toHaveText(name)
+      await expect(item).toBeFocused()
+      await expectVisibleFocus(page)
+    }
+
+    await tabTo(page, text.getByRole('button', { name: 'Deployment', exact: true }))
+    await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
+    await expect(title).toHaveText('Deployment')
+    await expect(title).toBeFocused()
+    await expectVisibleFocus(page)
+
+    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog')).toHaveCount(0)
+    await expect(blockNamed(page, 'DB')).toBeFocused()
+
+    await page.keyboard.press('i')
+    await expect(title).toHaveText('Deployment')
+    await page.keyboard.press('i')
+    await expect(page.locator('dialog')).toHaveCount(0)
+    await expect(blockNamed(page, 'DB')).toBeFocused()
+  })
+})

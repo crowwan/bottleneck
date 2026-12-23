@@ -28,6 +28,7 @@ import { ConnectingOverlay } from './ConnectingOverlay'
 import { ConnectingFlowLine, ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
 import { ElementNode } from './ElementNode'
 import { inPlusMenu } from './inPlusMenu'
+import { CanvasButtons } from './CanvasButtons'
 import { CanvasEmpty } from './CanvasEmpty'
 import { EditContext, SelectedIdsContext, type EditActions } from './EditContext'
 import { createFocusRequest, FocusRequestContext, type FocusRequest } from './focusRequest'
@@ -75,6 +76,8 @@ type CanvasProps = {
   // 고치는 처리기(넓은 화면, SPEC-003). 없으면 보기만 하는 캔버스(좁은 화면, SPEC-002): 옮기기·고르기가 꺼진다
   editActions?: EditActions | null
   selection?: Selection | null
+  // "전체 보기" 옆의 알아보기 단추(SPEC-011). 놓기 줄이 없는 좁은 화면에서만 받는다. 없으면 단추가 없다
+  onShowLearn?(): void
   // 앱이 캔버스에 묻고 시키는 길: 놓을 자리, 포커스, 보이는 자리(placement.ts)
   ref?: Ref<CanvasPlacement>
   // 캔버스 위에 뜨는 앱의 층(알림 한 줄, SPEC-004). 캔버스(position: relative) 안, React Flow 밖에 그린다
@@ -88,7 +91,7 @@ type CanvasProps = {
 // 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
-export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, ref, children }: CanvasProps) {
+export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, onShowLearn, ref, children }: CanvasProps) {
   const editable = editActions !== null
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
@@ -163,7 +166,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             <InitialView refit={!editable} frame={frame} />
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             <Panel position="bottom-left">
-              <FitViewButton frame={frame} section={section} />
+              <CanvasTools frame={frame} section={section} onShowLearn={onShowLearn} />
             </Panel>
             {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
             {editActions && <SelectBox onChange={setBoxed} onSelect={editActions.addElements} />}
@@ -280,13 +283,9 @@ function blockSize(element: HTMLElement): Size {
   return { width: lengthOf(style, '--block-w'), height: lengthOf(style, '--block-h') }
 }
 
-function FitViewButton({ frame, section }: { frame: Rect | null; section: RefObject<HTMLElement | null> }) {
+function CanvasTools({ frame, section, onShowLearn }: { frame: Rect | null; section: RefObject<HTMLElement | null>; onShowLearn?(): void }) {
   const fitView = useFitView(frame)
-  return (
-    <button type="button" className="canvas-button" onClick={() => fitView(section.current)}>
-      전체 보기
-    </button>
-  )
+  return <CanvasButtons onFitView={() => fitView(section.current)} onShowLearn={onShowLearn} />
 }
 
 type FlowHandlers = {
