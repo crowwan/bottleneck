@@ -16,6 +16,8 @@ export const K8S_WORDS = {
   replicas: { word: 'replicas', hint: 'Deployment 의 파드 수' },
   minReplicas: { word: 'minReplicas', hint: '파드 확장이 지키는 가장 적은 파드 수' },
   maxReplicas: { word: 'maxReplicas', hint: '파드 확장이 지키는 가장 많은 파드 수' },
+  requestsCpu: { word: 'requests.cpu', hint: '파드 하나가 노드에서 차지하는 CPU 의 자리(1,000m = vCPU 하나)' },
+  requestsMemory: { word: 'requests.memory', hint: '파드 하나가 노드에서 차지하는 메모리의 자리' },
   running: { word: 'Running', hint: '처리 한도에 드는 파드' },
   containerCreating: { word: 'ContainerCreating', hint: '노드에 놓였고 파드가 뜨는 시간이 지나는 중' },
   pending: { word: 'Pending', hint: ENTRY_BY_ID.pending.one },

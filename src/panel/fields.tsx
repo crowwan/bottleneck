@@ -1,4 +1,4 @@
-import { useId, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useId, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Slider } from '../controls/Slider'
 import type { FieldText } from '../controls/useDraft'
 import { formatPercent } from '../display/format'
@@ -247,12 +247,22 @@ function NumberRow({ ids, label, hint, unit, field }: NumberRowProps) {
   return (
     <div ref={anchor} className="panel-row" {...(hint && focus)}>
       <label htmlFor={ids.input} className="panel-label" data-hint={hint ? true : undefined} {...(hint && pointer)}>
-        {label}
+        <BreakableLabel label={label} />
       </label>
       <NumberInput ids={ids} unit={unit} hintId={describedBy} field={field} />
       {hint && describedBy && <WordTip id={id} hint={hint} anchor={anchor} />}
     </div>
   )
+}
+
+// 점으로 이은 말("requests.memory")은 한 낱말이라 자리가 모자라면 칸을 오른쪽으로 민다. 점 뒤에서만 줄이 바뀔 수 있게 한다(글자는 그대로다)
+function BreakableLabel({ label }: { label: string }) {
+  return label.split(/(?<=\.)/).map((part, index) => (
+    <Fragment key={part}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
 }
 
 // 숫자 칸과 단위. 단위·알림·떠 있는 설명은 칸의 설명으로 읽힌다(이름은 레이블)

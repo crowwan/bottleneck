@@ -7,22 +7,26 @@ import type { EditCommand } from '../edit/commands'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD } from '../learn/entryOf'
 import {
+  INSTANCE_TYPES,
   NODE_SCALE_METHODS,
   POD_SCALE_METHODS,
   SCALE_STEPS,
   type AutoscaleSettings,
   type ComputeElement,
   type ComputeSettings,
+  type InstanceType,
   type Kind,
   type KindSettings,
   type NodeScaleMethod,
   type NodeSettings,
+  type PodRequests,
   type PodScaleMethod,
   type ScaleStep,
   type SimElement,
 } from '../sim/architecture'
 import { isDeployment, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import type { ValueField } from '../sim/validate'
+import { allocatableText, fitText, instanceLabel } from './sizingText'
 import { summaryNumber, type Unit } from './units'
 
 // 숫자 줄 하나. Change 는 값을 바꾸면 돌려주는 것(요소는 KindSettings, 클러스터는 노드 설정, 연결은 연결 값 통째로)
@@ -47,7 +51,7 @@ export type SwitchLine<Change = KindSettings> = {
 
 export type NoteLine = { readonly type: 'note'; readonly text: string }
 
-// 고르는 줄 하나(방식·한 번에 늘리기). command 는 고른 값을 넣는 명령, 목록에 없는 값이면 null
+// 고르는 줄 하나(방식·인스턴스 종류·한 번에 늘리기). command 는 고른 값을 넣는 명령, 목록에 없는 값이면 null
 export type SelectLine = {
   readonly type: 'select'
   readonly field: ValueField // 받지 않았을 때 알릴 범위의 값 이름
@@ -80,7 +84,8 @@ export function numberLine<Change = KindSettings>({ slider = null, ...spec }: Nu
   return { type: 'number', slider, ...spec }
 }
 
-export function linesOf(element: SimElement): PanelLine[] {
+// instanceType 은 클러스터의 것이다: Deployment 의 요청량이 노드 하나에 몇 개 놓이는지 말하는 데 쓴다
+export function linesOf(element: SimElement, instanceType: InstanceType): PanelLine[] {
   switch (element.kind) {
     case 'source':
       return [{ type: 'note', text: SOURCE_NOTE }]
@@ -91,7 +96,7 @@ export function linesOf(element: SimElement): PanelLine[] {
       ]
     }
     case 'compute':
-      return computeLines(element)
+      return computeLines(element, instanceType)
     case 'queue': {
       const { settings } = element
       return [
@@ -166,15 +171,25 @@ const STEP_NAMES: { readonly [Step in ScaleStep]: string } = { one: '하나씩',
 
 type ChangeCompute = (change: Partial<ComputeSettings>) => KindSettings
 
-// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장". Lambda 는 자동 확장이 없어 셋만
-function computeLines(element: ComputeElement): PanelLine[] {
+// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 하나당 동시 처리 수, 자기 일 시간, 요청량, 묶음 "파드 확장". Lambda 는 노드에 놓이지 않고 자동 확장이 없어 앞의 셋만
+function computeLines(element: ComputeElement, instanceType: InstanceType): PanelLine[] {
   const { id, settings } = element
   const compute: ChangeCompute = (change) => ({ kind: 'compute', settings: { ...settings, ...change } })
   return [
     numberLine({ field: 'count', ...(isDeployment(element) ? labelOf(K8S_WORDS.replicas) : { label: '개수' }), unit: null, slider: 'count', value: settings.count, change: (count) => compute({ count }) }),
     numberLine({ field: 'concurrency', label: '하나당 동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => compute({ concurrency }) }),
     numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => compute({ workTime }) }),
+    ...(isDeployment(element) ? requestLines(settings.requests, instanceType, compute) : []),
     ...(settings.autoscale === null ? [] : [podGroup(id, settings.autoscale, compute)]),
+  ]
+}
+
+// 요청량 두 칸과 그 아래 한 줄(SPEC-012): 이 Deployment 의 파드만 놓을 때 노드 하나에 몇 개인가
+function requestLines(requests: PodRequests, instanceType: InstanceType, compute: ChangeCompute): PanelLine[] {
+  return [
+    numberLine({ field: 'requests.cpu', ...labelOf(K8S_WORDS.requestsCpu), unit: 'm', value: requests.cpu, change: (cpu) => compute({ requests: { ...requests, cpu } }) }),
+    numberLine({ field: 'requests.memory', ...labelOf(K8S_WORDS.requestsMemory), unit: 'Mi', value: requests.memory, change: (memory) => compute({ requests: { ...requests, memory } }) }),
+    { type: 'note', text: fitText(instanceType, requests) },
   ]
 }
 
@@ -196,7 +211,7 @@ function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompu
       label: '방식',
       value: autoscale.method,
       values: POD_SCALE_METHODS,
-      names: POD_METHOD_NAMES,
+      nameOf: (method) => POD_METHOD_NAMES[method],
       learn: ENTRY_OF_POD_METHOD[autoscale.method],
       command: (method) => ({ type: 'setScaleMethod', id, target: 'pods', method }),
     }),
@@ -206,7 +221,7 @@ function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompu
       label: '한 번에 늘리기',
       value: autoscale.step,
       values: SCALE_STEPS,
-      names: STEP_NAMES,
+      nameOf: (step) => STEP_NAMES[step],
       command: (step) => ({ type: 'setSettings', id, change: withAutoscale({ step }) }),
     }),
     ...POD_LAST_LINES.map(number),
@@ -225,10 +240,19 @@ export function nodeGroup(nodes: NodeSettings): GroupLine<NodeSettings> {
         label: '방식',
         value: nodes.method,
         values: NODE_SCALE_METHODS,
-        names: NODE_METHOD_NAMES,
+        nameOf: (method) => NODE_METHOD_NAMES[method],
         learn: ENTRY_OF_NODE_METHOD[nodes.method],
         command: (method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
       }),
+      selectLine({
+        field: 'nodes.min',
+        label: '인스턴스 종류',
+        value: nodes.instanceType,
+        values: INSTANCE_TYPES,
+        nameOf: instanceLabel,
+        command: (instanceType) => ({ type: 'setInstanceType', instanceType }),
+      }),
+      { type: 'note', text: allocatableText(nodes.instanceType) },
       ...NODE_LINES.map(({ key, label, unit }) =>
         numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ ...nodes, [key]: value }) }),
       ),
@@ -252,19 +276,19 @@ type SelectLineSpec<Value extends string> = {
   label: string
   value: Value
   values: readonly Value[]
-  names: { readonly [Key in Value]: string }
+  nameOf(value: Value): string
   learn?: EntryId
   command(value: Value): EditCommand
 }
 
 // 고르는 칸이 돌려준 글자를 목록의 값으로 좁혀 명령을 만든다
-function selectLine<Value extends string>({ field, label, value, values, names, learn, command }: SelectLineSpec<Value>): SelectLine {
+function selectLine<Value extends string>({ field, label, value, values, nameOf, learn, command }: SelectLineSpec<Value>): SelectLine {
   return {
     type: 'select',
     field,
     label,
     value,
-    options: values.map((candidate) => ({ value: candidate, label: names[candidate] })),
+    options: values.map((candidate) => ({ value: candidate, label: nameOf(candidate) })),
     learn,
     command(text) {
       const picked = values.find((candidate) => candidate === text)

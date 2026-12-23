@@ -75,13 +75,15 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     }))
 
-  test('AC-20 높이 720 에서 "파드 확장"을 접은 EKS 패널은 스크롤 없이 "클러스터 설정"과 맨 아래 "지우기"까지 다 보인다', async ({ page }) => {
+  test('AC-20 높이 720 에서 "파드 확장"을 접은 EKS 패널은 접힌 묶음의 머리까지 처음에 보이고, 나머지는 패널만 스크롤해 "지우기"까지 보인다(SPEC-012 로 바뀜)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await blockNamed(page, 'API 서버').click()
 
     await expect(panelOf(page).getByRole('button', { name: '파드 확장', expanded: false })).toBeInViewport({ ratio: 1 })
+    expect((await overflowOf(page)).page).toBe(0)
+    await panelOf(page).hover()
+    await page.mouse.wheel(0, 5000)
     for (const name of ['클러스터 설정', '지우기']) await expect(panelOf(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 })
-    expect(await overflowOf(page)).toEqual({ panel: 0, page: 0 })
   })
 
   test('AC-20 높이 720 에서 펼치면 패널만 스크롤하고, 휠로 끝까지 내리면 마지막 줄과 "지우기"가 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
