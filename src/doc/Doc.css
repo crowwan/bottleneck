@@ -122,11 +122,11 @@
   color: var(--color-ink);
 }
 
-/* 묶음: 위에 구분선, 작은 제목(보조 글자) */
+/* 묶음: 위에 구분선, 작은 제목(보조 글자). 줄 사이에 틈을 두지 않는다(줄마다 안쪽 여백이 있다):
+ * 예시 여섯에 방금 것까지 있어도 화면 높이 720 에 스크롤 없이 든다(#233) */
 .doc-menu-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-stack-tight);
   padding-top: var(--space-stack-tight);
   border-top: var(--border-w-thin) solid var(--color-line);
 }

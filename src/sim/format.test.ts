@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture, type AutoscaleSettings, type ComputeSettings, type NodeSettings } from './architecture'
 import { parseArchitecture, serializeArchitecture, type ParseFailureCode } from './format'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { BLANK_ARCHITECTURE, exampleById, EXAMPLES } from './examples'
+import { BLANK_ARCHITECTURE, exampleById, EXAMPLES, type Example } from './examples'
 import { createElement, DEFAULT_CLUSTER, isDeployment } from './products'
 import { validateArchitecture } from './validate'
 import { V1_API_DB_TEXT } from '../test/savedV1'
@@ -464,11 +464,20 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 저장 형식 
     expect(nodesOf(JSON.stringify({ version: 4, name: '', duration: 300, elements: [], connections: [] }))).toEqual(DEFAULT_CLUSTER.nodes)
   })
 
-  // 넷은 지금의 그 예시와 같다. 다섯째는 합치는 규칙이 노드 최소 1 을 그대로 두어, 노드 최소가 3 인 지금의 예시와 그것만 다르다
-  it.each(EXAMPLES)('AC-38 v0.2.0 이 쓴 판 4 의 "$name" 이 열리고, 컴퓨트에는 노드 설정이 없다', ({ id, name, architecture }) => {
+  // v0.2.0 에 있던 예시. 여섯째 "노드를 나눠 쓰는 API 와 워커"는 판 5 부터 있다(#233)
+  const V4_EXAMPLES = (['apiDb', 'cachedApi', 'asyncQueue', 'autoscaleApi', 'idleWorker'] as const).map((id) => ({ ...exampleById(id), id }))
+
+  // 그때의 "쉬다가 깨어나는 워커"는 한 줄이었다. 지금은 큐가 클러스터의 틀 밖에 있게 두 줄이다(#233)
+  function elementsInV4({ id, architecture }: Example) {
+    return id === 'idleWorker' ? architecture.elements.map((element, index) => ({ ...element, x: index * 200, y: 0 })) : architecture.elements
+  }
+
+  // 넷은 지금의 그 예시와 같다. 다섯째는 합치는 규칙이 노드 최소 1 을 그대로 두어, 노드 최소가 3 인 지금의 예시와 그것과 자리만 다르다
+  it.each(V4_EXAMPLES)('AC-38 v0.2.0 이 쓴 판 4 의 "$name" 이 열리고, 컴퓨트에는 노드 설정이 없다', (example) => {
+    const { id, name, architecture } = example
     expect(JSON.parse(V4_EXAMPLE_TEXTS[id]).version).toBe(4)
     const { nodes } = architecture.cluster
-    expect(parseArchitecture(V4_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture: { ...architecture, cluster: { nodes: { ...nodes, min: 1 } } } })
+    expect(parseArchitecture(V4_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture: { ...architecture, elements: elementsInV4(example), cluster: { nodes: { ...nodes, min: 1 } } } })
   })
 
   it.each([
