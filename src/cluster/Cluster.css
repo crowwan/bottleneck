@@ -57,12 +57,14 @@
   overflow: hidden auto;
 }
 
-/* 노드 상자: 그래프 높이에 세 줄이 들게 글자 줄의 높이를 글자만큼으로 줄인다. 뜬 것은 실선, 뜨는 중은 점선. 폭은 머리의 글자("노드 3 · c")로 정해져 파드의 수로는 바뀌지 않는다 */
+/* 노드 상자: 그래프 높이에 세 줄이 들게 글자 줄의 높이를 글자만큼으로 줄인다. 뜬 것은 실선, 뜨는 중은 점선. 폭은 한 줄의 파드 칸 자리와 가장 작은 폭(토큰)이 정하고 머리 글자는 끼지 않는다.
+ * 글꼴이 넓어도 한 줄에 드는 상자의 수가 같다 */
 .cluster-box {
   display: flex;
   flex-direction: column;
   gap: var(--pod-gap);
-  padding: var(--pod-gap) var(--space-stack-tight);
+  min-width: var(--cluster-box-w);
+  padding: var(--pod-gap);
   border: var(--border-w-thin) solid var(--color-edge);
   border-radius: calc(var(--radius-sm) * 2);
   line-height: 1;
@@ -70,6 +72,18 @@
 
 .cluster-box[data-box='starting'] {
   border-style: dashed;
+}
+
+/* 노드 상자의 머리: 상자의 폭에 끼지 않고(contain) 그 안에 그린다. 넘치면 앞의 낱말이 윗줄로 밀려 가려지고 번호와 영역 글자가 남는다 */
+.cluster-box[data-node] .cluster-box-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  height: 1lh;
+  white-space: normal;
+  word-spacing: var(--cluster-label-word);
+  contain: inline-size;
 }
 
 /* 자리 없음 묶음: 노드 밖이라 상자가 없다 */
