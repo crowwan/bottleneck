@@ -46,6 +46,7 @@ import { baselineAt } from '../test/architectures'
 // 이름 단추 견본을 앱의 위 줄(.app-top) 안에 그대로 놓는다
 import '../App.css'
 import { ClusterSections } from './ClusterSections'
+import { CostSections } from './CostSections'
 import { FrameSections } from './FrameSections'
 import { LearnPanelSections } from './LearnPanelSections'
 import { LearnSections } from './LearnSections'
@@ -423,6 +424,7 @@ export function Catalog() {
       <QuickSections />
       <FrameSections />
       <LearnSections />
+      <CostSections />
     </main>
   )
 }

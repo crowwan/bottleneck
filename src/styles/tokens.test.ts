@@ -25,6 +25,8 @@ const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css'
 const frameStyles = withoutComments(readFileSync(new URL('../canvas/ClusterFrame.css', import.meta.url), 'utf8'))
 // 클러스터 칸의 파드(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
 const clusterStyles = withoutComments(readFileSync(new URL('../cluster/Cluster.css', import.meta.url), 'utf8'))
+// 비용 보기(SPEC-013). 실제로 쓴 토큰을 읽어 잰다
+const costStyles = withoutComments(readFileSync(new URL('../cost/Cost.css', import.meta.url), 'utf8'))
 // 알아보기 창(SPEC-011). 실제로 쓴 토큰을 읽어 잰다
 const learnStyles = withoutComments(readFileSync(new URL('../learn/Learn.css', import.meta.url), 'utf8'))
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
@@ -317,6 +319,17 @@ describe('디자인 토큰', () => {
       const [surface] = tokensIn(here?.body.get('background'))
       expect(ratio(line, surface)).toBeGreaterThanOrEqual(3)
       expect(ratio(line, '--color-block')).toBeGreaterThanOrEqual(3)
+    })
+  })
+
+  describe('SPEC-013 비용 보기', () => {
+    it('단추와 내역의 글자는 흰 면에서 4.5:1, 몫의 막대는 빈 자리와 3:1 을 넘는다', () => {
+      const colors = [...new Set(rules(costStyles).flatMap(({ body }) => tokensIn(body.get('color'))))]
+      expect(colors.sort()).toEqual(['--color-ink', '--color-ink-sub'])
+      for (const color of colors) expect(ratio(color, '--color-block')).toBeGreaterThanOrEqual(4.5)
+
+      const surfaceOf = (selector: string) => tokensIn(rules(costStyles).find((rule) => rule.selector === selector)?.body.get('background'))[0]
+      expect(ratio(surfaceOf('.cost-share-fill'), surfaceOf('.cost-share'))).toBeGreaterThanOrEqual(3)
     })
   })
 
