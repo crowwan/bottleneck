@@ -89,9 +89,19 @@ export async function elapsedSeconds(page: Page): Promise<number> {
   return Number(match[1]) * 60 + Number(match[2])
 }
 
-// 처음 방문 문서("큐로 나눈 비동기 작업")가 캔버스에 그려질 때까지
+// 처음 방문 문서("큐로 나눈 비동기 작업")가 캔버스에 그려지고 글꼴이 실릴 때까지. 자리를 재는 테스트는 열거나 새로 고친 뒤 이것을 지나서 잰다.
+// 글꼴이 늦게 실리면 재는 사이에 대체 글꼴에서 바뀌어 글자의 폭과 줄 높이가 달라진다(#242)
 export async function opened(page: Page): Promise<void> {
   await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  await loadFonts(page)
+}
+
+// 웹폰트는 글자 범위마다 조각으로 나뉘어 그 글자가 처음 그려질 때 실린다. document.fonts.ready 는 이미 달라고 한 조각만 기다려서,
+// 뒤에 여는 창·메뉴의 글자(예: 닫기의 ×)가 또 바뀐다. 그래서 조각을 모두 싣는다
+async function loadFonts(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await Promise.all(Array.from(document.fonts, (font) => font.load()))
+  })
 }
 
 export async function openFromMenu(page: Page, name: string): Promise<void> {

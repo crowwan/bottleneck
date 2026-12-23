@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectInView, shownBlocksOf } from './docPage'
+import { expectInView, opened, shownBlocksOf } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -127,6 +127,7 @@ async function panBy(page: Page, dx: number, dy: number): Promise<void> {
 // 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
 async function settled(page: Page): Promise<void> {
   await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT)
+  await opened(page)
   let previous = await boxOf(blockNamed(page, 'DB'))
   await expect(async () => {
     const now = await boxOf(blockNamed(page, 'DB'))

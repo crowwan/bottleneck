@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { opened } from './docPage'
 
 // SPEC-003 되돌리기 가운데 실제 끌기·배치가 있어야 확인되는 것: 끌기 한 번이 한 단계(블록·놓기 줄·슬라이더),
 // 슬라이더 밖에서 놓아도 끌기가 끝나는지, 손동작(끄는 중·잇는 중) 동안의 ⌘Z, 트래픽 슬라이더를 끌어 넣은 값(AC-30).
@@ -62,7 +63,7 @@ async function spotOf(page: Page, name: string): Promise<Point> {
 // 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
 async function settled(page: Page): Promise<void> {
   await expect(canvasOf(page).getByRole('group')).toHaveCount(ELEMENT_COUNT)
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  await opened(page)
   let previous = await boxOf(blockNamed(page, 'DB'))
   await expect(async () => {
     const now = await boxOf(blockNamed(page, 'DB'))
