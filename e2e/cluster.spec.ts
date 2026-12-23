@@ -32,7 +32,7 @@ function toggleOf(page: Page): Locator {
 }
 
 function clusterOf(page: Page): Locator {
-  return stripOf(page).getByRole('img', { name: / 클러스터\. / })
+  return stripOf(page).getByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 // 가운데(노드 상자들과 자리 없음 묶음). 여기만 스크롤한다
@@ -130,12 +130,42 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     const strip = await boxOf(stripOf(page))
     await pickApi(page)
 
-    await expect(clusterOf(page)).toHaveAccessibleName('API 서버 클러스터. 노드 10. 파드 도는 중 40, 자리 없음 4. 노드 최대')
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 10. API 서버 파드 도는 중 40, 자리 없음 4. 노드 최대')
     await expect(podsOf(page, 'running')).toHaveCount(40)
     await expect(podsOf(page, 'waiting')).toHaveCount(4)
     expect(await hiddenHeight(page)).toBe(0)
     await expectAllInside(page)
     expect((await boxOf(stripOf(page))).height).toBe(strip.height)
+  })
+
+  test('SPEC-010 AC-29 AC-23 글자가 넓게 그려져도 기본값의 범위가 스크롤 없이 다 보이고, 노드 상자의 머리에 번호와 영역 글자가 남는다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await openCluster(page, { count: 44 })
+    // 글꼴은 기기마다 다르니 글자 사이를 벌려 "노드 3 · c" 를 늘 상자보다 길게 만든다
+    await page.addStyleTag({ content: '.cluster-nodes { letter-spacing: 3px; }' })
+    await pickApi(page)
+
+    expect(await hiddenHeight(page)).toBe(0)
+    await expectAllInside(page)
+    const labels = await middleOf(page).locator('[data-node] .cluster-box-label').evaluateAll((all) =>
+      all.map((label) => {
+        const text = label.firstChild
+        if (!(text instanceof Text)) throw new Error('머리에 글자가 없다')
+        const area = label.getBoundingClientRect()
+        // 보이는 자리 안에 온전히 그려진 글자만 모은다
+        const shown = [...text.data].filter((_, index) => {
+          const range = document.createRange()
+          range.setStart(text, index)
+          range.setEnd(text, index + 1)
+          const { left, right, top, bottom } = range.getBoundingClientRect()
+          const middle = (top + bottom) / 2
+          return middle > area.top && middle < area.bottom && left >= area.left - 0.5 && right <= area.right + 3.5 // 끝 글자 뒤의 벌린 틈(3)까지
+        })
+        return { width: label.closest('[data-box]')?.getBoundingClientRect().width, text: shown.join('').replace(/\s+/g, ' ').trim() }
+      }),
+    )
+    expect(new Set(labels.map(({ width }) => width)).size).toBe(1)
+    expect(labels.map(({ text }) => text)).toEqual(['1 · a', '2 · b', '3 · c', '4 · a', '5 · b', '6 · c', '7 · a', '8 · b', '9 · c', '10 · a'])
   })
 
   test('AC-19 AC-23 더 많으면 칸 안에서만 세로로 스크롤하고 띠의 높이는 그대로다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {

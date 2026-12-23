@@ -111,10 +111,12 @@ describe('디자인 카탈로그', () => {
     const cells = within(screen.getByRole('region', { name: '클러스터 칸' })).getAllByRole('img', { name: /클러스터/ })
     const strips = within(screen.getByRole('region', { name: '그래프 띠의 클러스터 칸' }))
 
-    expect(cells).toHaveLength(10)
+    expect(cells).toHaveLength(12)
     expect(cells.some((cell) => cell.textContent?.includes('파드 최대'))).toBe(true)
     expect(cells.some((cell) => cell.textContent?.includes('노드 최대'))).toBe(true)
     expect(cells.some((cell) => cell.textContent?.includes('+1,168'))).toBe(true)
+    // SPEC-010 다른 워크로드의 파드가 옅게 섞인 것: 평소, 고른 것이 무너진 동안
+    expect(cells.filter((cell) => cell.textContent?.includes('다른 워크로드'))).toHaveLength(2)
     expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(3)
     expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(3)
   })

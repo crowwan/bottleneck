@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { createConnection, DEFAULT_DURATION, type Architecture, type AutoscaleSettings, type ComputeElement, type NodeSettings } from '../sim/architecture'
 import type { ClusterResult, PodPhase, PodResult } from '../sim/cluster'
 import { createElement, PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
-import { createState, readResult, step, type SimState } from '../sim/step'
-import { cappedByOf, clusterDataOf, createClusterReader, firstClusterOf, pickedClusterOf } from './clusterView'
+import { createState, readResult, step, type SimResult, type SimState } from '../sim/step'
+import { MAX_WAITING_PODS, type ClusterData, type ClusterPod } from './clusterData'
+import { cappedByOf, clusterDataOf, createClusterReader, firstClusterOf, pickedClusterOf, type Workload } from './clusterView'
 
 const EKS = PRODUCTS.eks.settings
 // 도는 중 4(노드 1) + 도는 중 1·뜨는 중 2(노드 2) + 뜨는 중인 노드 3, 자리 없음 1
@@ -21,7 +22,13 @@ function podsOf(deployment: string, ...phases: PodPhase[]): PodResult[] {
   return phases.map((phase) => ({ deployment, phase }))
 }
 
-const API = { id: 'api', name: 'API 서버' }
+const API: Workload = { id: 'api', name: 'API 서버', down: false }
+const WORKER: Workload = { id: 'worker', name: '워커', down: false }
+
+// 칸마다의 상태만. 빈자리는 empty
+function statesOf(data: ClusterData | null): string[][] {
+  return data?.nodes.map(({ slots }) => slots.map((pod) => pod?.state ?? 'empty')) ?? []
+}
 
 type Change = { count?: number; autoscale?: Partial<AutoscaleSettings> }
 
@@ -72,23 +79,23 @@ const edited = (current: Architecture, stepped: Architecture, state: SimState) =
 
 describe('SPEC-006 클러스터 칸의 그릴 값', () => {
   it('AC-18 AC-19 노드마다 놓인 파드가 앞, 빈자리가 뒤이고, 자리 없는 수는 따로다', () => {
-    const data = clusterDataOf(API, GROWING, null, true)
+    const data = clusterDataOf(GROWING, [API], 'api', null)
 
-    expect(data.nodes).toEqual([
-      { number: 1, ready: true, slots: ['running', 'running', 'running', 'running'] },
-      { number: 2, ready: true, slots: ['running', 'starting', 'starting', 'empty'] },
-      { number: 3, ready: false, slots: ['empty', 'empty', 'empty', 'empty'] },
+    expect(statesOf(data)).toEqual([
+      ['running', 'running', 'running', 'running'],
+      ['running', 'starting', 'starting', 'empty'],
+      ['empty', 'empty', 'empty', 'empty'],
     ])
-    expect(data).toMatchObject({ name: 'API 서버', running: 5, readyNodes: 2, waiting: 1, down: true })
+    expect(data.nodes.map(({ number, ready }) => [number, ready])).toEqual([[1, true], [2, true], [3, false]])
+    expect(data).toMatchObject({ name: 'API 서버', running: 5, readyNodes: 2, waiting: 1, hasOthers: false })
   })
 
   it('AC-26 요약 문장에 노드와 파드의 수가 있고, 0 인 것은 빼고, 걸린 까닭은 뒤에 붙는다', () => {
-    expect(clusterDataOf(API, GROWING, null, false).summary).toBe('API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 5, 뜨는 중 2, 자리 없음 1')
-
-    const steady: ClusterResult = { ...GROWING, pending: [], nodes: GROWING.nodes.slice(0, 1) }
-    expect(clusterDataOf(API, steady, null, false).summary).toBe('API 서버 클러스터. 노드 1. 파드 도는 중 4')
-    expect(clusterDataOf(API, { ...GROWING, pending: [{ deployment: 'api', count: 999_968 }], nodes: [] }, 'nodes', false).summary).toBe(
-      'API 서버 클러스터. 노드 0. 파드 도는 중 0, 자리 없음 999,968. 노드 최대',
+    const summary = (cluster: ClusterResult, cappedBy: ClusterData['cappedBy'] = null) => clusterDataOf(cluster, [API], 'api', cappedBy).summary
+    expect(summary(GROWING)).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 도는 중 5, 뜨는 중 2, 자리 없음 1')
+    expect(summary({ ...GROWING, pending: [], nodes: GROWING.nodes.slice(0, 1) })).toBe('EKS 클러스터. 노드 1. API 서버 파드 도는 중 4')
+    expect(summary({ ...GROWING, pending: [{ deployment: 'api', count: 999_968 }], nodes: [] }, 'nodes')).toBe(
+      'EKS 클러스터. 노드 0. API 서버 파드 자리 없음 999,968. 노드 최대',
     )
   })
 
@@ -126,16 +133,64 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       pending: [{ deployment: 'api', count: 3 }, { deployment: 'worker', count: 2 }],
     }
 
-    it('노드와 칸, 자리 없는 묶음은 클러스터의 것 모두이고, 머리와 요약의 파드는 고른 Deployment 의 것이다', () => {
-      const api = clusterDataOf(API, SHARED, null, false)
-      expect(api.nodes.map(({ slots }) => slots)).toEqual([
+    // 칸마다 "이름:상태", 옅으면 뒤에 "-", 문제 색이면 "!"
+    const marksOf = (pods: readonly (ClusterPod | null)[]) => pods.map((pod) => (pod === null ? '빈자리' : `${pod.workload}:${pod.state}${pod.other ? '-' : ''}${pod.down ? '!' : ''}`))
+    const nodeMarks = (data: ClusterData | null) => data?.nodes.map(({ slots }) => marksOf(slots))
+
+    it('AC-24 어느 것을 골라도 모든 Deployment 의 파드가 놓인 노드에 있고, 머리의 파드 수는 고른 것의 것이다', () => {
+      const api = clusterDataOf(SHARED, [API, WORKER], 'api', null)
+      expect(statesOf(api)).toEqual([
         ['running', 'running', 'running', 'running'],
         ['starting', 'empty', 'empty', 'empty'],
       ])
-      expect(api).toMatchObject({ running: 2, readyNodes: 2, waiting: 5, summary: 'API 서버 클러스터. 노드 2. 파드 도는 중 2, 자리 없음 3' })
-      const worker = clusterDataOf({ id: 'worker', name: '워커' }, SHARED, null, false)
-      expect(worker).toMatchObject({ running: 2, waiting: 5, summary: '워커 클러스터. 노드 2. 파드 도는 중 2, 뜨는 중 1, 자리 없음 2' })
-      expect(worker.nodes).toEqual(api.nodes)
+      expect(api).toMatchObject({ name: 'API 서버', running: 2, readyNodes: 2, waiting: 5, hasOthers: true })
+      const worker = clusterDataOf(SHARED, [API, WORKER], 'worker', null)
+      expect(worker).toMatchObject({ name: '워커', running: 2, waiting: 5, hasOthers: true })
+      expect(statesOf(worker)).toEqual(statesOf(api))
+    })
+
+    it('AC-25 고른 Deployment 의 파드만 진하고 다른 것은 옅다. 자리 없는 파드도 만든 차례 그대로 갈린다', () => {
+      const api = clusterDataOf(SHARED, [API, WORKER], 'api', null)
+      expect(nodeMarks(api)).toEqual([
+        ['API 서버:running', 'API 서버:running', '워커:running-', '워커:running-'],
+        ['워커:starting-', '빈자리', '빈자리', '빈자리'],
+      ])
+      expect(marksOf(api.waitingPods)).toEqual(['API 서버:waiting', 'API 서버:waiting', 'API 서버:waiting', '워커:waiting-', '워커:waiting-'])
+
+      const worker = clusterDataOf(SHARED, [API, WORKER], 'worker', null)
+      expect(nodeMarks(worker)?.[0]).toEqual(['API 서버:running-', 'API 서버:running-', '워커:running', '워커:running'])
+      expect(marksOf(worker.waitingPods)).toEqual(['API 서버:waiting-', 'API 서버:waiting-', 'API 서버:waiting-', '워커:waiting', '워커:waiting'])
+    })
+
+    it('AC-25 고른 Deployment 가 없으면(클러스터를 고름) 모두 진하고, 머리의 파드 수는 모두를 더한 것이다', () => {
+      const data = clusterDataOf(SHARED, [API, WORKER], null, null)
+      const pods = [...data.nodes.flatMap(({ slots }) => slots), ...data.waitingPods]
+      expect(pods.some((pod) => pod?.other)).toBe(false)
+      expect(data).toMatchObject({ name: 'EKS 클러스터', running: 4, readyNodes: 2, waiting: 5, hasOthers: false })
+    })
+
+    it('문제 색은 진하게 그리는 파드 가운데 무너진 Deployment 의 도는 중에만 있다', () => {
+      const downWorker = { ...WORKER, down: true }
+      const downsOf = (picked: string | null) =>
+        clusterDataOf(SHARED, [API, downWorker], picked, null).nodes.map(({ slots }) => marksOf(slots).filter((mark) => mark.endsWith('!')))
+      expect(downsOf('worker')).toEqual([['워커:running!', '워커:running!'], []])
+      expect(downsOf('api')).toEqual([[], []])
+      expect(downsOf(null)).toEqual([['워커:running!', '워커:running!'], []])
+    })
+
+    it(`자리 없는 파드가 아주 많아도 칸으로 그릴 것은 앞의 ${MAX_WAITING_PODS}개까지다`, () => {
+      const pending = [{ deployment: 'worker', count: 30 }, { deployment: 'api', count: 1_000_000 }]
+      const data = clusterDataOf({ ...SHARED, pending }, [API, WORKER], 'api', null)
+      expect(data.waiting).toBe(1_000_030)
+      expect(data.waitingPods.map(({ other }) => other)).toEqual([...Array.from({ length: 30 }, () => true), false, false])
+    })
+
+    it('AC-30 요약 문장은 고른 것과 상관없이 Deployment 마다의 수를 요소 목록의 차례로 읽는다', () => {
+      const text = 'EKS 클러스터. 노드 2. API 서버 파드 도는 중 2, 자리 없음 3. 워커 파드 도는 중 2, 뜨는 중 1, 자리 없음 2'
+      for (const picked of ['api', 'worker', null]) expect(clusterDataOf(SHARED, [API, WORKER], picked, null).summary).toBe(text)
+      expect(clusterDataOf(SHARED, [WORKER, API], 'api', 'nodes').summary).toBe(
+        'EKS 클러스터. 노드 2. 워커 파드 도는 중 2, 뜨는 중 1, 자리 없음 2. API 서버 파드 도는 중 2, 자리 없음 3. 노드 최대',
+      )
     })
 
     it('노드 최대는 다른 Deployment 의 파드만 자리가 없어도 걸린 것이고, 파드 최대는 고른 Deployment 의 수로 본다', () => {
@@ -155,6 +210,35 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       const result = readResult(createState(both))
       expect(read(first, same(both), result)?.running).toBe(2)
       expect(read(second, same(both), result)?.running).toBe(5)
+    })
+
+    it('고르지 않은 Deployment 의 이름을 바꾸면 바로 바뀌고, 멈춘 동안 지운 것은 앞의 이름, 놓은 것은 아직 없다', () => {
+      const [api, worker] = [eks('api'), eks('worker')]
+      const architecture = architectureWith(api)
+      const both: Architecture = { ...architecture, elements: [...architecture.elements, worker] }
+      const result = readResult(createState(both))
+      const read = createClusterReader()
+      const summaryAfter = (elements: Architecture['elements']) => read(api, { ...same(both), current: { ...both, elements } }, result)?.summary
+      expect(summaryAfter(both.elements)).toMatch(/\. api 파드 도는 중 3\. worker 파드 도는 중 3$/)
+      expect(summaryAfter([...architecture.elements, { ...worker, name: '워커' }])).toMatch(/\. 워커 파드 도는 중 3$/)
+      expect(summaryAfter(architecture.elements)).toMatch(/\. worker 파드 도는 중 3$/)
+      expect(summaryAfter([...both.elements, eks('added')])).not.toContain('added')
+    })
+
+    it('고르지 않은 Deployment 가 무너져도 앞의 객체를 그대로 주고, 고른 것이 무너지면 새로 만든다', () => {
+      const [api, worker] = [eks('api'), eks('worker')]
+      const architecture = architectureWith(api)
+      const both: Architecture = { ...architecture, elements: [...architecture.elements, worker] }
+      const result = readResult(createState(both))
+      const withDown = (id: string): SimResult => {
+        const values = result.elements.get(id)
+        if (values === undefined) throw new Error(`${id} 가 결과에 없다`)
+        return { ...result, elements: new Map([...result.elements, [id, { ...values, status: 'down' }]]) }
+      }
+      const read = createClusterReader()
+      const before = read(api, same(both), result)
+      expect(read(api, same(both), withDown('worker'))).toBe(before)
+      expect(nodeMarks(read(api, same(both), withDown('api')))?.[0]).toEqual(['api:running!', 'api:running!', 'api:running!', 'worker:running-'])
     })
   })
 
@@ -176,11 +260,11 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
         const data = read(api, same(architecture), result)
         clusters.add(cluster)
         drawn.add(data)
-        marks.add(`${data?.down} ${data?.cappedBy} ${clusters.size}`)
+        marks.add(`${result.elements.get('api')?.status === 'down'} ${data?.cappedBy} ${clusters.size}`)
         const slots = data?.nodes.flatMap((node) => node.slots) ?? []
         expect(slots).toHaveLength(cluster.nodes.length * 4)
-        expect(slots.filter((slot) => slot === 'running')).toHaveLength(result.elements.get('api')?.count ?? -1)
-        expect(slots.filter((slot) => slot === 'starting')).toHaveLength(result.elements.get('api')?.starting ?? -1)
+        expect(slots.filter((slot) => slot?.state === 'running')).toHaveLength(result.elements.get('api')?.count ?? -1)
+        expect(slots.filter((slot) => slot?.state === 'starting')).toHaveLength(result.elements.get('api')?.starting ?? -1)
         expect(data?.waiting).toBe(result.elements.get('api')?.unplaced)
       }
       // 노드가 늘 만큼 돌았고, 새로 만든 것은 모습·걸린 까닭·무너짐이 바뀐 때뿐이다
@@ -194,7 +278,8 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       const before = read(api, same(architecture), result)
 
       expect(read(api, same(architecture), result)).toBe(before)
-      expect(read({ ...api, name: '주문 API' }, same(architecture), result)?.name).toBe('주문 API')
+      const renamed = { ...api, name: '주문 API' }
+      expect(read(renamed, { ...same(architecture), current: architectureWith(renamed) }, result)?.name).toBe('주문 API')
     })
 
     it('멈춘 동안 바꾼 설정은 걸음이 있기 전까지 걸린 까닭도 칸의 수도 바꾸지 않는다', () => {
@@ -221,9 +306,11 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       const next: Architecture = { ...architecture, elements: [...architecture.elements, added] }
       const read = createClusterReader()
       const data = read(added, edited(next, architecture, state), result)
-      expect(data).toMatchObject({ running: 6, down: false })
+      expect(data).toMatchObject({ running: 6, hasOthers: true })
+      expect(data?.nodes.some(({ slots }) => slots.some((pod) => pod?.down))).toBe(false)
       const pods = data?.nodes.flatMap(({ slots }) => slots) ?? []
-      expect(pods.filter((pod) => pod === 'running')).toHaveLength(6 + (api?.count ?? NaN))
+      expect(pods.filter((pod) => pod?.state === 'running' && !pod.other)).toHaveLength(6)
+      expect(pods.filter((pod) => pod?.state === 'running' && pod.other)).toHaveLength(api?.count ?? NaN)
       expect(read(added, edited(next, architecture, state), result)).toBe(data)
 
       // 이어 가서 한 걸음 간 뒤의 칸과 같다(노드 번호까지)

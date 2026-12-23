@@ -64,7 +64,7 @@ function legend(): Array<string | null> {
 }
 
 function clusters(): HTMLElement[] {
-  return within(strip()).queryAllByRole('img', { name: / 클러스터\. / })
+  return within(strip()).queryAllByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 function shownConnectPoints(): HTMLElement[] {
