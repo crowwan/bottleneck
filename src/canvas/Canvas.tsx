@@ -95,7 +95,8 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const shown = useMemo(() => (boxed === null ? selection : addElements(selection, boxed)), [selection, boxed])
   const { nodes, edges } = useFlow(architecture, editable, shown)
   // 클러스터의 틀(SPEC-010). 옮기는 동안 아키텍처를 따라 커지고 줄어든다
-  const frame = useMemo(() => clusterFrameOf(architecture.elements), [architecture.elements])
+  const { elements, connections } = architecture
+  const frame = useMemo(() => clusterFrameOf({ elements, connections }), [elements, connections])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
   const tips = useMemo(() => createTipController(), [])

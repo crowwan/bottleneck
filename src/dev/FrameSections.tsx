@@ -9,7 +9,7 @@ import { Section } from './Section'
 
 const noop = () => undefined
 
-const FRAME = clusterFrameOf([createElement('eks', { id: 'api', name: 'API 서버', x: 0, y: 0 })])
+const FRAME = clusterFrameOf({ elements: [createElement('eks', { id: 'api', name: 'API 서버', x: 0, y: 0 })], connections: [] })
 const CALM: ClusterHead = { up: 3, starting: 0, capped: false }
 const LONGEST: ClusterHead = { up: 10, starting: 2, capped: true }
 

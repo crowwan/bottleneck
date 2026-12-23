@@ -1,18 +1,21 @@
-// 클러스터 틀의 네모 (SPEC-010 "캔버스의 틀"): 모든 Deployment 블록을 이름표까지 감싼다. 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다
+// 클러스터 틀의 네모 (SPEC-010 "캔버스의 틀"): 모든 Deployment 블록을 이름표와 Service 이름표까지 감싼다. 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다
 import type { Rect } from '@xyflow/react'
 import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
-import type { SimElement } from '../sim/architecture'
+import type { Architecture } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
+import { serviceBoxOf } from './servicePlace'
+import { servicePlacesOf } from './toFlow'
 
 // 자리를 JS 가 구하므로 값으로 갖는다. 토큰(--frame-pad·--frame-head-h·--badge-h·--text-canvas-sub)과 맞는지는 src/styles/tokens.test.ts 가 본다
 export const FRAME_PAD = 20 // 블록(아래는 이름표)과 틀의 선 사이
 export const FRAME_HEAD_H = 28 // 머리 한 줄
 export const BADGE_SPACE = 24 // 블록 위 배지의 자리(배지 19px + 띄움 4px). 맨 윗줄 블록의 배지가 머리를 가리지 않게
-export const FRAME_MIN_W = 220 // Deployment 가 하나여도 머리의 글자("EKS 클러스터 노드 10 +2 노드 최대")가 들어가는 폭
+export const FRAME_MIN_W = 240 // Deployment 가 하나여도 머리의 글자("EKS 클러스터 노드 10 +2 노드 최대")와 양옆의 Service 이름표가 들어가는 폭
+export const SERVICE_BREATHING = 2 // Service 이름표의 상자(폭이 넉넉하다)와 틀의 선 사이
 
 // Deployment 가 없으면 null
-export function clusterFrameOf(elements: readonly SimElement[]): Rect | null {
-  const deployments = elements.filter(isDeployment)
+export function clusterFrameOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Rect | null {
+  const deployments = architecture.elements.filter(isDeployment)
   if (deployments.length === 0) return null
 
   const sides = deployments.map(({ x, name }) => {
@@ -21,10 +24,27 @@ export function clusterFrameOf(elements: readonly SimElement[]): Rect | null {
   })
   const left = Math.min(...sides.map((side) => side.left)) - FRAME_PAD
   const right = Math.max(...sides.map((side) => side.right)) + FRAME_PAD
-  const top = Math.min(...deployments.map(({ y }) => y)) - BADGE_SPACE - FRAME_HEAD_H
+  const widening = Math.max(0, FRAME_MIN_W - (right - left)) / 2
+  const top = Math.min(...deployments.map(({ y }) => y)) - BADGE_SPACE
   const bottom = Math.max(...deployments.map(({ y }) => y)) + BLOCK_SIZE.height + LABEL_SPACE + FRAME_PAD
-  const width = Math.max(FRAME_MIN_W, right - left)
-  return { x: (left + right - width) / 2, y: top, width, height: bottom - top }
+
+  // Service 이름표가 틀의 선에 걸치지 않게, 이름표가 그보다 나가는 쪽만 넓힌다
+  const services = serviceBoxesOf(architecture)
+  const frameLeft = Math.min(left - widening, ...services.map(({ x }) => x - SERVICE_BREATHING))
+  const frameRight = Math.max(right + widening, ...services.map(({ x, width }) => x + width + SERVICE_BREATHING))
+  const frameTop = Math.min(top, ...services.map(({ y }) => y)) - FRAME_HEAD_H // 머리의 글자도 비킨다
+  const frameBottom = Math.max(bottom, ...services.map(({ y, height }) => y + height + SERVICE_BREATHING))
+  return { x: frameLeft, y: frameTop, width: frameRight - frameLeft, height: frameBottom - frameTop }
+}
+
+function serviceBoxesOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Rect[] {
+  const places = servicePlacesOf(architecture)
+  const byId = new Map(architecture.elements.map((element) => [element.id, element]))
+  return architecture.connections.flatMap(({ id, to }) => {
+    const place = places.get(id)
+    const block = byId.get(to)
+    return place && block ? [serviceBoxOf(block, place)] : []
+  })
 }
 
 // 이름표의 폭을 어림한다. 화면을 재지 않아 그리기 전에도 같은 값이고, 잘리지 않게 글자마다 넉넉한 쪽으로 잡는다

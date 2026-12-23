@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
+import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
 import { BLOCK_SIZE } from '../edit/footprint'
 import { contrast } from '../test/contrast'
 import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
@@ -301,6 +302,12 @@ describe('디자인 토큰', () => {
     it('네모를 구하는 값(src/canvas/frameRect)은 토큰과 같고, 배지의 자리는 배지와 띄움이 든다', () => {
       expect([pixels('--frame-pad'), pixels('--frame-head-h'), pixels('--text-canvas-sub')]).toEqual([FRAME_PAD, FRAME_HEAD_H, LABEL_TEXT])
       expect(BADGE_SPACE).toBeGreaterThanOrEqual(pixels('--badge-h') + pixels('--space-stack-tight'))
+    })
+
+    it('Service 이름표의 상자를 구하는 값(src/canvas/servicePlace)은 토큰과 같고, 높이는 글자 두 줄이다', () => {
+      const tokens = ['--edge-gap', '--edge-port-shift', '--service-gap', '--service-rise', '--service-arrow'].map(pixels)
+      expect(tokens).toEqual([EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_GAP, SERVICE_RISE, SERVICE_ARROW])
+      expect(SERVICE_SIZE.height).toBeCloseTo(2 * pixels('--text-canvas-note') * Number(tokenValue(sheet, '--leading-tight')))
     })
 
     it('AC-14 평소와 고른 틀의 선은 바닥과 틀의 안에서 3:1, 머리의 글자는 틀의 안에서 4.5:1 을 넘는다', () => {

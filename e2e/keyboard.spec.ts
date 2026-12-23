@@ -233,6 +233,37 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     expect(await walkWithTab(page, panelOf(page))).toBe(8)
   })
 
+  test('SPEC-010 AC-42 키보드만으로 틀의 머리에 가서 클러스터를 고르고 노드 설정을 바꾸면, 틀의 노드 수가 따라 바뀐다. "클러스터 설정" 단추로 가도 같다', async ({ page }) => {
+    const minimum = panelOf(page).getByRole('textbox', { name: '노드 최소' })
+    const changeMinimum = async (value: string) => {
+      await tabTo(page, minimum)
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type(value)
+      await page.keyboard.press('Enter')
+      await expect(minimum).toHaveValue(value)
+      // 모자란 노드가 뜨기 시작한다(뜨는 데 60초). 느린 기기라 벌써 떴어도 받는다
+      await expect(clusterHeadOf(page)).toHaveAccessibleName(new RegExp(`^EKS 클러스터, (노드 4, 뜨는 중 ${Number(value) - 4}|노드 ${value}), 고름$`))
+    }
+
+    // 기준 예시: 파드 16개가 노드 넷에 있다
+    await tabTo(page, clusterHeadOf(page))
+    await expectVisibleFocus(page)
+    await expect(clusterHeadOf(page)).toHaveAccessibleName('EKS 클러스터, 노드 4')
+    await page.keyboard.press('Enter')
+    await expect(clusterHeadOf(page)).toHaveAccessibleName(/, 고름$/)
+    await changeMinimum('6')
+
+    // Deployment 를 골라 그 패널의 단추로 간다
+    await tabTo(page, blockNamed(page, 'API 서버'))
+    await page.keyboard.press('Enter')
+    await tabTo(page, panelOf(page).getByRole('button', { name: '클러스터 설정' }))
+    await page.keyboard.press('Enter')
+    await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
+    await changeMinimum('7')
+  })
+
   test('SPEC-006 AC-34 키보드만으로 노드 설정을 바꿀 수 있고(받지 않는 값은 알림 뒤 고쳐 넣기) 칸마다 포커스 링이 보인다', async ({ page }) => {
     await tabTo(page, clusterHeadOf(page))
     await page.keyboard.press('Enter')

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { blockNamed, clusterHeadOf, opened, openFromMenu } from './docPage'
 
-// 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
+// 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180, SPEC-010 AC-41 #234): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
 
 const FINISHED = '끝 값으로 이어 가기'
@@ -164,5 +164,42 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     await expect(behindTime).toHaveText('못 따라간 동안 없음')
     await expect(previousLegend).toHaveCount(0)
     await expect(line('previous')).toHaveCount(0)
+  })
+})
+
+test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 전체 흐름', () => {
+  test('AC-41 "노드를 나눠 쓰는 API 와 워커"를 끝까지 돌린 뒤 틀의 머리로 클러스터를 골라 노드 최소를 3 으로 올리고 처음부터 돌리면, api 의 못 따라간 동안이 105초에서 45초로 짧아진다', async ({ page }) => {
+    test.setTimeout(240_000)
+    const minimum = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드 최소' })
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, '노드를 나눠 쓰는 API 와 워커')
+    await blockNamed(page, 'api').click()
+    await page.getByRole('radio', { name: '16배' }).check()
+    await finished(page)
+
+    // 1:00 ~ 2:45 의 105초(SPEC-010 "예시"). 점이 초마다라 두 초의 여유
+    const before = await behindSpans(page)
+    expect(before).toHaveLength(1)
+    expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(Math.abs(before[0].to - 165)).toBeLessThanOrEqual(2)
+
+    await clusterHeadOf(page).click()
+    await expect(clusterHeadOf(page)).toHaveAccessibleName(/, 고름$/)
+    await expect(minimum).toHaveValue('1')
+    await minimum.fill('3')
+    await minimum.press('Enter')
+    // 못 따라간 동안은 api 를 고른 그래프에 있다
+    await blockNamed(page, 'api').click()
+    await page.getByRole('button', { name: '처음부터' }).click()
+    await expect(page.getByRole('button', { name: '멈춤' })).toBeVisible()
+    await finished(page)
+
+    // 빈 노드가 미리 있어 1:15 에 만든 파드가 바로 놓이고, 뜨는 시간 30초 뒤인 1:45 에 따라잡는다
+    const after = await behindSpans(page)
+    expect(after).toHaveLength(1)
+    expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
+    expect(Math.abs(after[0].to - 105)).toBeLessThanOrEqual(2)
+    await expect(page.getByRole('region', { name: '그래프' }).getByText(/^못 따라간 동안 0:4\d · 앞 시험 1:4\d$/)).toBeVisible()
   })
 })

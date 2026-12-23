@@ -65,7 +65,7 @@
   /* 블록 안(도면 위) 글자는 앱 글자보다 작다(design.md 오버라이드). 캔버스 밖은 14px 이상, rem 으로 기기 글자 크기를 따른다 */
   --text-canvas-num: 12.5px;
   --text-canvas-sub: 11.5px;
-  /* 연결 선 곁의 글자(Service 이름표, SPEC-010). 블록 사이 틈에 들어가게 블록 안 글자보다 한 단계 작다(시안 10.5) */
+  /* 연결 선 곁의 글자(Service 이름표, SPEC-010). 블록과 틀의 선 사이에 두 줄로 들어가게 블록 안 글자보다 한 단계 작다(시안 10.5) */
   --text-canvas-note: 10.5px;
   --text-sm: 0.875rem;
   --text-base: 1rem;

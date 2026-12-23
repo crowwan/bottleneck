@@ -52,7 +52,7 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
     }),
   )
 
-  const places = servicePlaces(inboundLines(architecture, byId))
+  const places = servicePlacesOf(architecture)
 
   // 검사를 통과한 아키텍처만 받으므로 앞·뒤 요소는 늘 있다. 없으면 그리지 않는다
   const edges = architecture.connections.flatMap((connection): ConnectionEdge[] => {
@@ -111,8 +111,14 @@ export function sameLayout(a: Architecture, b: Architecture): boolean {
   )
 }
 
+// Service 이름표가 붙는 연결마다의 자리. 클러스터 틀(frameRect.ts)도 같은 자리를 읽어 이름표까지 감싼다
+export function servicePlacesOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Map<string, ServicePlace> {
+  return servicePlaces(inboundLines(architecture))
+}
+
 // Deployment 로 들어오는 연결들. Service 이름표의 자리를 같은 끝에 닿는 연결끼리 견줘 정한다
-function inboundLines(architecture: Architecture, byId: ReadonlyMap<string, SimElement>): InboundLine[] {
+function inboundLines(architecture: Pick<Architecture, 'elements' | 'connections'>): InboundLine[] {
+  const byId = new Map(architecture.elements.map((element) => [element.id, element]))
   return architecture.connections.flatMap((connection) => {
     const from = byId.get(connection.from)
     const to = byId.get(connection.to)

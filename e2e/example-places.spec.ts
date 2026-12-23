@@ -71,17 +71,22 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시의
     })
   }
 
-  for (const { name, deployments, others } of EXAMPLES.filter((example) => example.deployments.length > 1)) {
-    test(`"${name}"의 Service 이름표가 틀 안에 들어 선에 걸치지 않고, 어느 블록과도 겹치지 않는다`, async ({ page }) => {
-      await openExample(page, name, deployments.length + others.length)
-      await expect(serviceOf(page)).toHaveCount(1)
+  // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴로도 잰다
+  for (const spacing of ['0px', '1.5px']) {
+    for (const { name, deployments, others } of EXAMPLES) {
+      test(`"${name}"의 Service 이름표가 틀 안에 들어 선에 걸치지 않고, 머리와 어느 블록과도 겹치지 않는다(글자 사이 ${spacing})`, async ({ page }) => {
+        await openExample(page, name, deployments.length + others.length)
+        await page.addStyleTag({ content: `.service-label { letter-spacing: ${spacing}; }` })
+        await expect(serviceOf(page)).toHaveCount(1)
 
-      await expect(async () => {
-        const label = await boxOf(serviceOf(page))
-        expect(contains(await boxOf(frameOf(page)), label)).toBe(true)
-        for (const block of [...deployments, ...others]) for (const part of await partsOf(page, block)) expect(overlaps(label, part), block).toBe(false)
-      }).toPass({ timeout: 5000 })
-    })
+        await expect(async () => {
+          const label = await boxOf(serviceOf(page))
+          expect(contains(await boxOf(frameOf(page)), label)).toBe(true)
+          expect(overlaps(label, await boxOf(clusterHeadOf(page))), '머리').toBe(false)
+          for (const block of [...deployments, ...others]) for (const part of await partsOf(page, block)) expect(overlaps(label, part), block).toBe(false)
+        }).toPass({ timeout: 5000 })
+      })
+    }
   }
 })
 
