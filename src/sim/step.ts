@@ -23,6 +23,7 @@ export type ElementResult = {
   readonly queue: number // 대기열
   readonly rejected: number // 거절(대기열이 없는 종류)
   readonly timedOut: number // 타임아웃(대기열이 넘친 양)
+  readonly serviceTime: number // 한 건에 걸리는 시간 = 자기 일 + 호출한 뒤 요소를 기다린 시간(대기열에서 기다린 시간은 뺀 값)
   readonly responseTime: number // 대기열 ÷ 처리 한도 + 한 건에 걸리는 시간
   readonly utilization: number | null // 들어오는 양 ÷ 처리 한도. 한도가 없으면 null
   readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
@@ -69,10 +70,8 @@ export type SimResult = {
   readonly cluster: ClusterResult | null
 }
 
-// 계산 중의 요소 상태: 결과의 흐름 값에 한 건에 걸리는 시간(대기열 없는 값)을 더한 것. 문제 신호와 상태는 SimState.statuses 에 따로 둔다
-type ElementState = Omit<ElementResult, 'status' | 'downAt' | 'downRole'> & {
-  readonly serviceTime: number
-}
+// 계산 중의 요소 상태: 결과의 흐름 값. 문제 신호와 상태는 SimState.statuses 에 따로 둔다
+type ElementState = Omit<ElementResult, 'status' | 'downAt' | 'downRole'>
 
 export type SimState = {
   readonly steps: number // 걸은 수. 시각은 걸은 수 × 걸음 크기(더해 가며 생기는 오차를 피한다)
@@ -272,6 +271,7 @@ export function readResult(state: SimState): SimResult {
       queue: element.queue,
       rejected: element.rejected,
       timedOut: element.timedOut,
+      serviceTime: element.serviceTime,
       responseTime: element.responseTime,
       utilization: element.utilization,
       failureRate: element.failureRate,
