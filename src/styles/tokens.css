@@ -184,6 +184,15 @@
   /* 노드 상자의 가장 작은 폭(그래프 오른쪽의 칸 안 267px 에 넷과 틈 셋), 상자 머리의 빈칸을 좁히는 만큼 */
   --cluster-box-w: 63px;
   --cluster-label-word: -0.1em;
+  /* 노드의 크기(SPEC-012). 막대가 있는 칸이 그래프 옆에 놓일 때의 가장 작은 폭과 띠에서 차지하는 몫(둘 가운데 넓은 쪽), 아래에 놓일 때의 내용 높이,
+   * 노드 상자의 가장 작은 폭, 상자의 왼쪽 칸(이름·파드 칸 넷), 아주 좁은 폰에서도 막대와 백분율에 남기는 자리, 백분율의 자리("100%") */
+  --cluster-w-sized: 380px;
+  --cluster-share-sized: 46%;
+  --cluster-h-low-sized: 132px;
+  --node-box-w: 104px;
+  --node-name-w: 46px;
+  --node-usage-w: 57px;
+  --node-usage-value-w: 4.5ch;
   --pod-size: 10px;
   --pod-gap: 2px;
   --pod-hatch-w: 1.5px;

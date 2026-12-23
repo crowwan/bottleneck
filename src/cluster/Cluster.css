@@ -180,3 +180,191 @@
   align-items: center;
   gap: var(--space-stack-tight);
 }
+
+/* 노드의 크기(SPEC-012): 노드마다의 막대 둘과 가용 영역 셋의 묶음. 스크롤하는 것은 영역 묶음뿐이고 Pending·걸린 까닭의 줄은 범례 위에 늘 있다.
+ * 옆에 놓였을 때의 높이의 셈(150): 머리 17.5 + 묶음 84(여백 4 + 이름표 14 + 상자 32 × 2 + 틈 2) + Pending 줄 14 + 범례 28 + 틈 2 × 3 = 149.5.
+ * 노드 여섯(영역마다 둘)과 Pending 이 스크롤 없이 든다. 줄 높이가 모두 글꼴과 상관없다 */
+.cluster[data-sized] {
+  width: max(var(--cluster-w-sized), var(--cluster-share-sized));
+}
+
+/* 아래: 노드 한 줄과 다음 줄의 머리가 보인다 */
+.graph-body[data-stacked='true'] > .cluster[data-sized] {
+  width: 100%;
+  height: calc(var(--cluster-h-low-sized) + var(--space-stack) + var(--border-w-thin));
+}
+
+/* 채움이 붙은 머리: 아주 길면 이름이 먼저 준다 */
+.cluster[data-sized] .cluster-head {
+  overflow: hidden;
+}
+
+/* 영역 셋은 늘 폭을 똑같이 나눈 세로 묶음이다. 폭이 글자에 기대지 않아 글꼴이 넓어도 노드 상자의 자리가 같다 */
+.cluster-zones {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-stack);
+  width: 100%;
+}
+
+.cluster-zone {
+  padding: var(--pod-gap);
+  border-radius: calc(var(--radius-sm) * 2);
+  background: var(--color-canvas);
+}
+
+/* 이름표: 넘치면 앞이 윗줄로 밀려 가려지고 "2a" 가 남는다(노드 상자의 머리와 같은 방식) */
+.cluster-zone-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  height: 1lh;
+  line-height: 1;
+  white-space: normal;
+}
+
+/* 가려진 윗줄의 글자 끝(p 의 꼬리)이 비치지 않게 줄 사이를 벌리고, 벌린 반만큼 내려 글자의 자리는 그대로 둔다 */
+.cluster-zone-label > span {
+  margin-bottom: calc((var(--text-sm) - 1lh) / 2);
+  line-height: 1.25;
+}
+
+.cluster-region {
+  white-space: nowrap;
+}
+
+/* 묶음이 넓으면 상자가 여럿씩, 좁으면 하나씩. 상자의 폭은 모두 같다 */
+.cluster-zone-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--node-box-w)), 1fr));
+  align-items: start;
+  gap: var(--pod-gap);
+}
+
+/* 두 줄 상자. 왼쪽 칸(이름·파드 칸 넷)의 폭이 글자와 상관없이 정해져 막대 둘이 같은 자리에서 시작하고 파드 칸의 줄 수가 글꼴에 흔들리지 않는다.
+ * 글꼴이 넓으면 막대가 짧아지고 백분율은 남는다. 아주 좁은 폰에서는 왼쪽 칸이 준다 */
+.cluster-zone .cluster-box {
+  display: grid;
+  grid-template-columns: min(var(--node-name-w), 100% - var(--node-usage-w)) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 0 var(--space-stack-tight);
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-block);
+}
+
+/* 막대의 두 칸(길이·백분율)은 상자의 칸에 바로 놓인다 */
+.node-usage {
+  display: contents;
+}
+
+.node-usage-track {
+  grid-column: 2;
+  height: var(--gauge-h);
+  border-radius: var(--radius-sm);
+  background: var(--color-track);
+}
+
+.node-usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-ink);
+}
+
+/* 자릿수가 달라도("8%"·"100%") 막대의 길이가 같다 */
+.node-usage-value {
+  grid-column: 3;
+  min-width: var(--node-usage-value-w);
+  text-align: right;
+}
+
+.node-usage[data-resource='cpu'] > * {
+  grid-row: 1;
+}
+
+.node-usage[data-resource='memory'] > * {
+  grid-row: 2;
+}
+
+/* 놓인 파드만. 넷까지는 메모리 막대 옆, 넘으면 막대 아래에서 상자의 폭을 다 쓴다 */
+.node-pods {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1;
+  flex-wrap: wrap;
+  gap: var(--pod-gap);
+}
+
+.node-pods[data-below] {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  padding-bottom: var(--pod-gap);
+}
+
+/* "+N" 이 칸의 줄을 높이지 않게 */
+.node-pods .cluster-more {
+  line-height: var(--pod-size);
+}
+
+/* 노드 아래의 한 줄: 왼쪽에 Pending 과 그 칸, 오른쪽 끝에 걸린 까닭. 늘 한 줄이고, 자리가 모자라면 칸이 먼저 가려진다(수는 글자가 말한다) */
+.cluster-stuck {
+  display: flex;
+  flex: none;
+  gap: var(--space-stack);
+  height: 1lh;
+  line-height: 1;
+}
+
+.cluster-stuck .cluster-box {
+  flex: 0 1 auto;
+  flex-direction: row;
+  gap: var(--space-stack);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cluster-stuck .cluster-box-label {
+  flex: none;
+}
+
+.cluster-stuck .cluster-pods {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  overflow: hidden;
+  min-width: 0;
+  height: 1lh;
+}
+
+/* 칸을 글자 줄의 가운데에 */
+.cluster-stuck .pod {
+  margin-block: var(--pod-gap);
+}
+
+.cluster-cap {
+  flex: none;
+  margin-left: auto;
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+/* 범례의 셋째 칸: 막대 둘의 이름. 상자에서처럼 위아래로 놓인다. 범례의 말은 늘 앞의 두 칸에 둘씩 */
+.cluster[data-sized] .cluster-legend {
+  grid-template-columns: repeat(2, max-content) minmax(0, max-content);
+}
+
+.cluster-legend > .cluster-usage-key {
+  display: block;
+  grid-row: 1;
+  grid-column: 3;
+  overflow: hidden;
+}
+
+.cluster-legend > .cluster-usage-key[data-key='memory'] {
+  grid-row: 2;
+}
