@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, elapsedSeconds, menuOf, nameButtonOf, opened, versionButtonOf } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, elapsedSeconds, menuOf, nameButtonOf, opened, shownBlocksOf, versionButtonOf } from './docPage'
 
 // SPEC-009 빠르게 고치기 — 보는 키(#184) 가운데 실제 브라우저가 있어야 확인되는 것: 전체 보기의 배치,
 // 포커스를 받은 단추의 Space(keydown 뒤의 click 까지), 칸에 들어가는 글자, 창이 떠 있는 동안
@@ -14,7 +14,7 @@ function graphButton(page: Page): Locator {
 
 async function allInside(page: Page): Promise<boolean> {
   const canvas = await boxOf(canvasOf(page))
-  for (const block of await blocksOf(page).all()) {
+  for (const block of await (await shownBlocksOf(page)).all()) {
     const box = await boxOf(block)
     if (box.x < canvas.x || box.y < canvas.y || box.x + box.width > canvas.x + canvas.width || box.y + box.height > canvas.y + canvas.height) return false
   }
