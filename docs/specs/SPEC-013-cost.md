@@ -1,9 +1,9 @@
 ---
 id: SPEC-013
 title: 비용 보기 — 지금 구성이 시간당 · 한 달에 얼마쯤 드는가
-status: approved
+status: in-progress
 milestone: v0.3
-issue:
+issue: "#274"
 prototype: https://claude.ai/artifact/Y2CCZyVSm5UzoU7efyGDzw
 updated: 2026-12-23
 ---
@@ -190,3 +190,4 @@ updated: 2026-12-23
 |---|---|
 | 2026-12-23 | 초안. 시안의 넷은 2026-12-22 에 추천안으로 골랐다(`picks/cost-v1`). 노드의 값은 SPEC-012 의 인스턴스 종류에서 온다 |
 | 2026-12-23 | 승인. Lambda 0.5GB · ALB 10KB 는 어림값으로 두고 내역에 적는다(열린 질문 1). AC-25 는 릴리스 PR 에서 채운다고 적음 |
+| 2026-12-23 | 이슈 분해: 상위 #274, 하위 #275 부품 · #276 요금 표와 계산 · #277 비용 단추 · #278 내역 · #279 패널의 값 한 줄 · #280 마무리 |

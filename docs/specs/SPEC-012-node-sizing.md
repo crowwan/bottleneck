@@ -1,9 +1,9 @@
 ---
 id: SPEC-012
 title: 노드의 크기 — 파드의 요청량과 인스턴스 종류로 자리를 잰다
-status: approved
+status: in-progress
 milestone: v0.3
-issue:
+issue: "#267"
 prototype: https://claude.ai/artifact/A2NYfyi8vy2czYHFvzfC3W
 updated: 2026-12-23
 ---
@@ -231,3 +231,4 @@ Deployment 마다 둘을 가진다.
 |---|---|
 | 2026-12-23 | 초안. 시안의 넷은 추천안으로 골랐다(`picks/sizing-v1`) |
 | 2026-12-23 | 승인. 기본 요청량은 450m 그대로(열린 질문 2). AC-31 은 릴리스 PR 에서 채운다고 적음 |
+| 2026-12-23 | 이슈 분해: 상위 #267, 하위 #268 부품 · #269 계산과 판 6 · #270 설정 패널 · #271 클러스터 칸 · #272 예시와 알아보기의 글 · #273 마무리 |
