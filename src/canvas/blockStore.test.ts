@@ -84,3 +84,18 @@ describe('SPEC-002 흐름 보기 — 요소마다의 블록 값', () => {
     expect(store.get('alb')).toMatchObject({ name: 'ALB' })
   })
 })
+
+describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 연결마다의 Service 글자', () => {
+  it('걸음이 지나도 글자가 그대로면 같은 객체를 돌려준다(그 연결은 다시 그리지 않는다). Service 가 없는 연결은 null 이다', () => {
+    const { loop, frames, store } = setup(500)
+    const service = store.getService('c2')
+    expect(service).toMatchObject({ label: 'Service 16/16' })
+    const before = loop.getResult()
+
+    frames.advance(500)
+
+    expect(loop.getResult()).not.toBe(before)
+    expect(store.getService('c2')).toBe(service)
+    expect(store.getService('c1')).toBeNull()
+  })
+})

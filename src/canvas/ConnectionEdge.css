@@ -14,6 +14,11 @@
   fill: var(--color-edge);
 }
 
+/* 올리면 정보가 뜨는 선(SPEC-010). 고를 수 없는 좁은 화면에서는 React Flow 가 선의 포인터를 끄므로 다시 받는다 */
+.connection-hover {
+  pointer-events: visibleStroke;
+}
+
 /* 고른 연결(SPEC-003): 굵은 먹색 선. 넣기·꺼내기의 점선은 그대로 */
 .connection-line[data-selected='true'] {
   stroke: var(--color-selected);
