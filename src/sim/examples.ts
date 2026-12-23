@@ -1,4 +1,4 @@
-// 예시 여섯과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
+// 예시 일곱과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
 import { createConnection, DEFAULT_DURATION, type Architecture, type ClusterSettings, type SimElement } from './architecture'
@@ -6,7 +6,7 @@ import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS } from './products'
 
-export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes'
+export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker'
 
 export type Example = {
   readonly id: ExampleId
@@ -193,6 +193,48 @@ const SHARED_NODES: Architecture = {
   ],
 }
 
+// 사용자(모양 "갑자기") → 접수(Lambda) → 큐(SQS) → 워커(EKS, 큐에 쌓인 것 기준). SPEC-012 "예시"
+// 워커의 요청량 250m · 3,072Mi 는 m7g.large 에 둘씩만 놓인다: 메모리로 둘, CPU 로 일곱. r7g.large 면 다섯(메모리로 다섯, CPU 로 일곱)이다
+// 파드 하나가 초당 133(동시 처리 8 ÷ 자기 일 60ms). 바닥 250 은 파드 넷으로 47%, 꼭대기 1,000 은 열로 75% 다
+// 파드 최소 4 · 최대 10 인 까닭: 바닥에서 노드 둘, 꼭대기에서 노드 다섯을 꽉 채운다. r7g.large 면 하나와 둘이다
+// 앞을 Lambda 로 받는 까닭: Deployment 가 워커 하나라 클러스터의 노드가 모두 워커의 것이고, 메모리가 부른 노드 수가 바로 읽힌다
+const MEMORY_WORKER: Architecture = {
+  duration: DEFAULT_DURATION,
+  cluster: DEFAULT_CLUSTER,
+  elements: [
+    {
+      id: 'user',
+      name: '사용자',
+      x: 0,
+      y: 0,
+      product: 'user',
+      kind: 'source',
+      settings: { requestsPerSecond: 1000, shape: 'spike' },
+    },
+    createElement('lambda', { id: 'intake', name: '접수', x: COLUMN, y: 0 }),
+    createElement('sqs', { id: 'queue', name: '큐', x: COLUMN * 2, y: 0 }),
+    {
+      id: 'worker',
+      name: '워커',
+      x: COLUMN * 3,
+      y: 0,
+      product: 'eks',
+      kind: 'compute',
+      settings: {
+        ...PRODUCTS.eks.settings,
+        count: 4,
+        requests: { cpu: 250, memory: 3072 },
+        autoscale: { ...PRODUCTS.eks.settings.autoscale, ...POD_METHOD_DEFAULTS.queue.values, enabled: true, method: 'queue', min: 4, max: 10 },
+      },
+    },
+  ],
+  connections: [
+    createConnection('c1', 'user', 'intake'),
+    createConnection('c2', 'intake', 'queue'),
+    createConnection('c3', 'queue', 'worker'),
+  ],
+}
+
 export const EXAMPLES: readonly Example[] = [
   { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: API_DB },
   { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다', architecture: CACHED_API },
@@ -219,6 +261,12 @@ export const EXAMPLES: readonly Example[] = [
     name: '노드를 나눠 쓰는 API 와 워커',
     description: '자리가 없어 노드를 기다린다',
     architecture: SHARED_NODES,
+  },
+  {
+    id: 'memoryWorker',
+    name: '메모리가 먼저 차는 워커',
+    description: 'CPU 는 남는데 노드가 는다',
+    architecture: MEMORY_WORKER,
   },
 ]
 

@@ -773,7 +773,7 @@ function ClusterPanelSample() {
   )
 }
 
-// 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 여섯은 src/sim/examples 그대로, 작은 그림의 경계(하나·세로로만)는 여기서 놓는다
+// 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 일곱은 src/sim/examples 그대로, 작은 그림의 경계(하나·세로로만)는 여기서 놓는다
 function rowOf(products: readonly ProductId[]): Architecture {
   const elements = products.map((product, index) => createElement(product, { id: `e${index}`, name: product, x: index * 200, y: 0 }))
   const connections = elements.slice(1).map((element, index) => createConnection(`c${index}`, elements[index].id, element.id))
@@ -803,7 +803,7 @@ function SaveSections() {
       </Section>
 
       <Section title="예시 작은 그림">
-        <p className="catalog-caption">요소 자리만 줄인 네모와 선(종류 그림 없음). 요소 없음 · 하나 · 세로로만 · 예시 여섯</p>
+        <p className="catalog-caption">요소 자리만 줄인 네모와 선(종류 그림 없음). 요소 없음 · 하나 · 세로로만 · 예시 일곱</p>
         <div className="catalog-floor catalog-thumbs">
           <ArchitectureThumb architecture={BLANK_ARCHITECTURE} />
           <ArchitectureThumb architecture={rowOf(['eks'])} />
