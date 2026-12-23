@@ -41,7 +41,7 @@ type RenderOptions = {
   notices?: NoticeStore
   // 브라우저 저장소. 없으면 테스트마다 빈 메모리 저장소(실제 localStorage 에 쓰지 않는다)
   storage?: KeyValueStorage | null
-  saveTimer?: Timer
+  timer?: Timer
   pageHide?: ManualPageHide
 }
 
@@ -56,7 +56,7 @@ function renderApp(props: RenderOptions = {}): ManualFrames {
       screenWidth={props.screenWidth ?? manualScreenWidth(true)}
       notices={props.notices}
       storage={props.storage === undefined ? memoryStorage() : props.storage}
-      saveTimer={props.saveTimer ?? manualTimer()}
+      timer={props.timer ?? manualTimer()}
       pageHide={props.pageHide ?? manualPageHide()}
     />,
   )
@@ -2052,6 +2052,15 @@ describe('SPEC-004 저장과 예시 — 알림 한 줄', () => {
     expect(region).toBeEmptyDOMElement()
   })
 
+  it('AC-37 알림 저장소를 넣지 않아도 알림의 4초는 앱이 받은 타이머로 센다', () => {
+    const timer = manualTimer()
+    renderApp({ storage: memoryStorage({ [CURRENT_KEY]: '깨진 글자', ...SEEN_CURRENT }), timer })
+    expect(noticeRegion()).toHaveTextContent('저장된 것을 읽지 못해 예시를 열었습니다')
+    act(() => timer.advance(NOTICE_MS))
+    expect(noticeRegion()).toBeEmptyDOMElement()
+    expect(timer.pending).toBe(0)
+  })
+
   it('AC-37 열지 못한 알림은 시간이 지나도 남고 "알림 닫기"를 누르면 없어진다', () => {
     const timer = manualTimer()
     const notices = createNoticeStore(timer)
@@ -2105,22 +2114,22 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('처음 방문에 손대지 않으면 문서를 저장하지 않는다(본 버전만 적는다, SPEC-007)', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
 
-    act(() => saveTimer.advance(SAVE_DELAY_MS * 4))
+    act(() => timer.advance(SAVE_DELAY_MS * 4))
     expect([...storage.items.keys()]).toEqual([SEEN_VERSION_KEY])
   })
 
   it('AC-1 요소를 놓고 0.5초 뒤 저장되고, 다시 열면 그 요소가 그대로 있다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
 
     fireEvent.click(paletteButton('컴퓨트'))
-    act(() => saveTimer.advance(SAVE_DELAY_MS - 1))
+    act(() => timer.advance(SAVE_DELAY_MS - 1))
     expect(savedCurrent(storage)).toBeNull()
-    act(() => saveTimer.advance(1))
+    act(() => timer.advance(1))
     expect(savedCurrent(storage)?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
 
     reopen({ storage })
@@ -2130,8 +2139,8 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('AC-2 트래픽·설정값·요소 이름·자리를 바꾼 것도 다시 연 뒤 그대로다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
     typeTraffic('800')
     fireEvent.keyDown(trafficInput(), { key: 'Enter' })
     fireEvent.click(block('API 서버'))
@@ -2140,7 +2149,7 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
     block('앞단 서버').focus()
     press('ArrowRight')
     const moved = placed('앞단 서버')
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
 
     reopen({ storage })
     expect(slider()).toHaveValue('800')
@@ -2151,11 +2160,11 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('AC-4 다시 연 문서의 트래픽 슬라이더 끝은 연 문서의 처음 값의 4배다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
     typeTraffic('800')
     fireEvent.keyDown(trafficInput(), { key: 'Enter' })
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
 
     reopen({ storage })
     expect(slider()).toHaveAttribute('max', '3200')
@@ -2163,12 +2172,12 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('AC-5 다시 연 문서는 지난 시간 0:00 에서 시작하고 되돌리기 단추가 꺼져 있다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    const frames = renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    const frames = renderApp({ storage, timer })
     runFor(frames, 3, 1)
     fireEvent.click(paletteButton('컴퓨트'))
     expect(undoButton()).toBeEnabled()
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
 
     reopen({ storage })
     expect(elapsed()).toHaveTextContent('0:00')
@@ -2199,12 +2208,12 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('AC-7 좁은 화면에서 트래픽을 바꾸면 저장되고, 다시 열면 그 값이다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer, screenWidth: manualScreenWidth(false) })
+    const timer = manualTimer()
+    renderApp({ storage, timer, screenWidth: manualScreenWidth(false) })
 
     typeTraffic('700')
     fireEvent.keyDown(trafficInput(), { key: 'Enter' })
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
 
     reopen({ storage, screenWidth: manualScreenWidth(false) })
     expect(slider()).toHaveValue('700')
@@ -2212,13 +2221,13 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
 
   it('고친 것 표시는 첫 고침에 켜지고, 되돌리기로 처음 값에 돌아가도 켜진 채 저장된다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
 
     fireEvent.click(paletteButton('컴퓨트'))
     fireEvent.click(undoButton())
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
 
     expect(savedCurrent(storage)).toEqual({ ...FIRST_VISIT, modified: true })
   })
@@ -2239,7 +2248,7 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
   it('AC-38 저장이 실패하면 알림이 한 번 뜨고 고치기는 계속 된다. 실패가 이어지는 동안은 다시 뜨지 않는다', () => {
     const timer = manualTimer()
     const notices = createNoticeStore(timer)
-    renderApp({ storage: failingStorage(), saveTimer: timer, notices })
+    renderApp({ storage: failingStorage(), timer, notices })
 
     fireEvent.click(paletteButton('컴퓨트'))
     act(() => timer.advance(SAVE_DELAY_MS))
@@ -2256,7 +2265,7 @@ describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () =
   it('AC-38 저장소가 아예 없어도(localStorage 를 못 씀) 앱이 열리고, 고치면 저장 실패 알림이 뜬다', () => {
     const timer = manualTimer()
     const notices = createNoticeStore(timer)
-    renderApp({ storage: null, saveTimer: timer, notices })
+    renderApp({ storage: null, timer, notices })
 
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
     fireEvent.click(paletteButton('컴퓨트'))
@@ -2380,14 +2389,14 @@ describe('SPEC-004 저장과 예시 — 이름 메뉴', () => {
 
   it('AC-12 이름 칸에서 이름을 바꾸고 Enter 를 누르면 위 줄의 단추 글자가 바뀌고, 0.5초 뒤 저장된다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
     fireEvent.click(nameButton())
 
     typeDocName('우리 서비스')
     fireEvent.keyDown(docNameField(), { key: 'Enter' })
     expect(nameButton()).toHaveAccessibleName('우리 서비스')
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
     expect(loadWorkspace(storage).workspace.current).toMatchObject({ name: '우리 서비스', modified: true })
   })
 
@@ -2451,7 +2460,7 @@ describe('SPEC-004 저장과 예시 — 이름 메뉴', () => {
 
   it('AC-38 저장이 실패하는 동안 메뉴에 "저장하지 못하고 있습니다"가 보인다', () => {
     const timer = manualTimer()
-    renderApp({ storage: failingStorage(), saveTimer: timer, notices: createNoticeStore(timer) })
+    renderApp({ storage: failingStorage(), timer, notices: createNoticeStore(timer) })
     fireEvent.click(paletteButton('컴퓨트'))
     act(() => timer.advance(SAVE_DELAY_MS))
 
@@ -2542,8 +2551,8 @@ describe('SPEC-004 저장과 예시 — 예시 열기', () => {
 
   it('고친 예시에는 표시가 없고, 같은 예시를 고르면 처음 값으로 열리며 고치던 것은 방금 것 칸(bottleneck.kept)에 저장된다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
     fireEvent.click(paletteButton('컴퓨트'))
 
     fireEvent.click(nameButton())
@@ -2552,7 +2561,7 @@ describe('SPEC-004 저장과 예시 — 예시 열기', () => {
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
     expect(noticeText()).toBe('큐로 나눈 비동기 작업 열림 · 방금 것은 메뉴에 남았습니다')
 
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
     expect(storage.items.has(KEPT_KEY)).toBe(true)
     expect(loadWorkspace(storage).workspace.kept?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
     expect(loadWorkspace(storage).workspace.current).toEqual(FIRST_VISIT)
@@ -2560,15 +2569,15 @@ describe('SPEC-004 저장과 예시 — 예시 열기', () => {
 
   it('키보드로 옮기던 블록(묶음이 열린 채)에서 예시를 열어도 옮긴 자리까지 방금 것에 들어간다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
     fireEvent.click(block('API 서버'))
     block('API 서버').focus()
     press('ArrowRight')
     const moved = placed('API 서버')
 
     openFromMenu('API 서버 + DB')
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
     const kept = loadWorkspace(storage).workspace.kept
     expect(kept?.architecture.elements.find((element) => element.name === 'API 서버')).toMatchObject(moved)
     expect(undoButton()).toBeDisabled()
@@ -2702,24 +2711,24 @@ describe('SPEC-004 저장과 예시 — 방금 것', () => {
 
   it('AC-24 손대지 않은 문서에서 다른 것을 열면 방금 것 칸이 바뀌지 않고 알림에 뒷말이 없다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
     keepPlaced()
 
     openFromMenu('캐시를 둔 API')
     expect(noticeText()).toBe('캐시를 둔 API 열림')
     fireEvent.click(nameButton())
     expect(keptRow()).toHaveAccessibleDescription('큐로 나눈 비동기 작업')
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
     expect(loadWorkspace(storage).workspace.kept?.architecture.elements).toHaveLength(BASE_ELEMENTS.length + 1)
   })
 
   it('AC-25 방금 것은 저장되어 새로 고친 뒤에도 메뉴에 있고 되살릴 수 있다', () => {
     const storage = memoryStorage()
-    const saveTimer = manualTimer()
-    renderApp({ storage, saveTimer })
+    const timer = manualTimer()
+    renderApp({ storage, timer })
     keepPlaced()
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
     cleanup()
 
     renderApp({ storage })

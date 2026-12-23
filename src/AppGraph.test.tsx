@@ -22,7 +22,7 @@ function renderApp(id: ExampleId = 'autoscaleApi', { wide = true, change = (elem
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )

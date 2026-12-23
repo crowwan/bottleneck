@@ -19,7 +19,7 @@ function renderApp(screenWidth: ManualScreenWidth = manualScreenWidth(true)): vo
       visibility={manualVisibility()}
       screenWidth={screenWidth}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )

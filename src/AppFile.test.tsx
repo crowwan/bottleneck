@@ -20,25 +20,25 @@ const CYCLE: Architecture = {
   connections: [...BASELINE_ARCHITECTURE.connections, createConnection('loop', 'worker', 'api')],
 }
 
-type Rendered = { storage: MemoryStorage; saveTimer: ManualTimer }
+type Rendered = { storage: MemoryStorage; timer: ManualTimer }
 
 // 처음 방문(저장된 것 없음 → "큐로 나눈 비동기 작업")으로 연다. 화면은 넓은 화면이 기본
 function renderApp({ wide = true }: { wide?: boolean } = {}): Rendered {
   const frames = manualFrames()
   const storage = memoryStorage()
-  const saveTimer = manualTimer()
+  const timer = manualTimer()
   render(
     <App
       frames={frames}
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={storage}
-      saveTimer={saveTimer}
+      timer={timer}
       pageHide={manualPageHide()}
     />,
   )
   act(() => frames.advance(0))
-  return { storage, saveTimer }
+  return { storage, timer }
 }
 
 // 위 줄에서 버전 단추 다음이 이름 단추다
@@ -168,8 +168,8 @@ describe('SPEC-004 저장과 예시 — 앱의 파일 줄', () => {
   })
 
   it('AC-34 순환이 있는 파일은 열리지 않고 캔버스·저장된 것이 그대로이며, 닫기가 있는 알림에 첫 문제가 알림 말투로(id 없이) 있다', async () => {
-    const { storage, saveTimer } = renderApp()
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    const { storage, timer } = renderApp()
+    act(() => timer.advance(SAVE_DELAY_MS))
     const saved = new Map(storage.items)
     const before = blockNames()
 
@@ -178,7 +178,7 @@ describe('SPEC-004 저장과 예시 — 앱의 파일 줄', () => {
     await waitFor(() => expect(noticeText()).toBe('파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(연결이 순환을 이룹니다)'))
     expect(nameButton()).toHaveAccessibleName(FIRST_NAME)
     expect(blockNames()).toEqual(before)
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
     expect(storage.items).toEqual(saved)
     expect(screen.getByRole('button', { name: '알림 닫기' })).toBeInTheDocument()
   })

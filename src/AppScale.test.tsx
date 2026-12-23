@@ -17,7 +17,7 @@ function renderApp(): ManualFrames {
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(true)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )

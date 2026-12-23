@@ -5,9 +5,9 @@
 //   (같은 말을 되풀이하지 않는다)
 // - 단추 달린 알림(showWithAction, SPEC-007 "새 버전 알림")도 닫기나 다음 알림까지 남는다. 사람이 닫은 것(닫기 · 단추)만 알려 주고,
 //   다른 알림에 밀려 사라진 것은 알리지 않는다
-// 타이머는 넣어 받는다(테스트는 src/test/frames.ts 의 manualTimer 로 손으로 넘긴다)
+// 타이머는 넣어 받는다(앱은 App 의 timer, 테스트는 src/test/frames.ts 의 manualTimer 로 손으로 넘긴다)
 
-import { BROWSER_TIMER, type Timer } from '../timer'
+import type { Timer } from '../timer'
 
 export const NOTICE_MS = 4000
 
@@ -32,7 +32,7 @@ export type NoticeStore = {
   close(): void
 }
 
-export function createNoticeStore(timer: Timer = BROWSER_TIMER): NoticeStore {
+export function createNoticeStore(timer: Timer): NoticeStore {
   let notice: Notice | null = null
   let hideTimer: number | null = null
   // 떠 있는 알림을 사람이 닫으면 부를 것(단추 달린 알림만)
