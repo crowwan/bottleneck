@@ -76,7 +76,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     // 노드 셋(열두 자리)에 API 서버 6 과 워커 6, 워커 둘은 자리가 없다
     await openShared(page, { api: 6, worker: 8, nodeMax: 3 })
     const [ink, faint, warn] = await Promise.all(['--color-ink', '--color-pod-other', '--color-warn'].map((token) => colorOf(page, token)))
-    const summary = 'EKS 클러스터. 노드 3. API 서버 파드 Running 6. 워커 파드 Running 6, Pending 2. 노드 최대'
+    const summary = 'EKS 클러스터. 노드 3. CPU 93%, 메모리 54%. API 서버 파드 Running 6. 워커 파드 Running 6, Pending 2. 노드 최대'
 
     await pick(page, 'API 서버')
     await expect(clusterOf(page)).toHaveAccessibleName(summary)
@@ -108,13 +108,13 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     expect(await fills('other')).toBe(faint)
   })
 
-  test('AC-28 파드 칸에 올리면 포인터 곁에 "이름 · 상태"가 화면 안에 뜨고, 벗어나면 사라진다', async ({ page }) => {
+  test('AC-28 파드 칸에 올리면 포인터 곁에 "이름 · 상태 · 요청량"이 화면 안에 뜨고, 벗어나면 사라진다', async ({ page }) => {
     await openShared(page, { api: 6, worker: 5, nodeMax: 3 })
     await pick(page, 'API 서버')
     const tip = page.getByRole('tooltip')
     const cases = [
-      [podsOf(page, 'running', 'picked').first(), 'API 서버 · Running'],
-      [podsOf(page, 'running', 'other').first(), '워커 · Running'],
+      [podsOf(page, 'running', 'picked').first(), 'API 서버 · Running · 450m · 1,024Mi'],
+      [podsOf(page, 'running', 'other').first(), '워커 · Running · 450m · 1,024Mi'],
     ] as const
     for (const [cell, text] of cases) {
       await cell.hover()
@@ -128,14 +128,22 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
       expect(box.y + box.height <= at.y || box.y >= at.y + at.height).toBe(true)
     }
     await blockNamed(page, 'API 서버').hover()
-    await expect(page.getByText('워커 · Running')).toHaveCount(0)
+    await expect(page.getByText(/^워커 · Running/)).toHaveCount(0)
   })
 
-  test('AC-29 노드 상자의 머리에 영역 글자가 a·b·c 로 돌아가고, 다른 워크로드가 있으면 범례의 넷째 자리에 놓여 칸 안에 다 보인다', async ({ page }) => {
+  test('AC-29 SPEC-012 AC-19 노드 상자가 이름표가 있는 영역 셋의 묶음에 번호 차례로 돌아가며 놓이고, 다른 워크로드가 있으면 범례의 넷째 자리에 놓여 칸 안에 다 보인다', async ({ page }) => {
     await openShared(page, { api: 10, worker: 6, nodeMax: 4 })
     await pick(page, 'API 서버')
     const cluster = clusterOf(page)
-    await expect(cluster.getByText(/^노드\s\d+\s·\s[abc]$/)).toHaveText(['노드 1 · a', '노드 2 · b', '노드 3 · c', '노드 4 · a'])
+    // 묶음의 가로 자리 안에 그 영역의 노드가 있다
+    for (const [zone, names] of [['2a', ['노드 1', '노드 4']], ['2b', ['노드 2']], ['2c', ['노드 3']]] as const) {
+      const group = await boxOf(cluster.locator('.cluster-zone').filter({ hasText: `ap-northeast-${zone}` }))
+      for (const name of names) {
+        const box = await boxOf(cluster.getByText(name, { exact: true }))
+        expect(box.x).toBeGreaterThanOrEqual(group.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(group.x + group.width)
+      }
+    }
     const area = await boxOf(cluster)
     for (const label of ['Running', 'ContainerCreating', 'Pending', '다른 워크로드']) {
       const box = await boxOf(cluster.getByText(label, { exact: true }))
@@ -174,7 +182,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     expect(last.y).toBeGreaterThanOrEqual(first.y + first.height)
     await podsOf(page, 'waiting', 'picked').first().hover()
     const tip = page.getByRole('tooltip')
-    await expect(tip).toHaveText('워커 · Pending')
+    await expect(tip).toHaveText('워커 · Pending · 450m · 1,024Mi')
     const box = await boxOf(tip)
     expect(box.y + box.height).toBeLessThanOrEqual(844)
     expect(box.x + box.width).toBeLessThanOrEqual(760)

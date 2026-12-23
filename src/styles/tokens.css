@@ -177,22 +177,17 @@
   --graph-key-w: 20px;
   --shape-glyph-w: 28px;
 
-  /* 클러스터 칸(SPEC-006). 그래프 오른쪽에 놓일 때의 폭(왼쪽 구분선·틈 포함), 그래프 아래에 놓일 때의 내용 높이(상자 두 줄),
+  /* 클러스터 칸(SPEC-006, SPEC-012). 그래프 옆에 놓일 때의 가장 작은 폭(왼쪽 구분선·틈 포함)과 띠에서 차지하는 몫(둘 가운데 넓은 쪽), 아래에 놓일 때의 내용 높이,
+   * 노드 상자의 가장 작은 폭, 상자의 왼쪽 칸(이름·파드 칸 넷), 아주 좁은 폰에서도 막대와 백분율에 남기는 자리, 백분율의 자리("100%"), 노드 상자들의 가는 스크롤바,
    * 파드 칸의 한 변과 사이 틈, 뜨는 중인 칸의 빗금(칠의 굵기 / 되풀이 간격) */
-  --cluster-w: 280px;
-  --cluster-h-low: 114px;
-  /* 노드 상자의 가장 작은 폭(그래프 오른쪽의 칸 안 267px 에 넷과 틈 셋), 상자 머리의 빈칸을 좁히는 만큼 */
-  --cluster-box-w: 63px;
-  --cluster-label-word: -0.1em;
-  /* 노드의 크기(SPEC-012). 막대가 있는 칸이 그래프 옆에 놓일 때의 가장 작은 폭과 띠에서 차지하는 몫(둘 가운데 넓은 쪽), 아래에 놓일 때의 내용 높이,
-   * 노드 상자의 가장 작은 폭, 상자의 왼쪽 칸(이름·파드 칸 넷), 아주 좁은 폰에서도 막대와 백분율에 남기는 자리, 백분율의 자리("100%") */
-  --cluster-w-sized: 380px;
-  --cluster-share-sized: 46%;
-  --cluster-h-low-sized: 132px;
-  --node-box-w: 104px;
+  --cluster-w: 380px;
+  --cluster-share: 46%;
+  --cluster-h-low: 132px;
+  --node-box-w: 110px;
   --node-name-w: 46px;
-  --node-usage-w: 57px;
+  --node-usage-w: 51px;
   --node-usage-value-w: 4.5ch;
+  --cluster-scroll-w: 4px;
   --pod-size: 10px;
   --pod-gap: 2px;
   --pod-hatch-w: 1.5px;

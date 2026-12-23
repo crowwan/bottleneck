@@ -52,8 +52,6 @@ describe('디자인 카탈로그', () => {
       '클러스터 틀',
       '알아보기 창',
       '캔버스 단추',
-      '노드의 크기',
-      '그래프 띠의 노드의 크기',
       '설정 패널의 노드의 크기',
       '비용 단추',
       '비용 단추가 있는 위 줄',
@@ -139,19 +137,18 @@ describe('디자인 카탈로그', () => {
     expect(graphs.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(9)
   })
 
-  it('SPEC-006 클러스터 칸을 상태마다, 그래프 옆·아래·좁은 폭의 띠 안에서 보인다', () => {
+  it('SPEC-006 SPEC-010 SPEC-012 클러스터 칸을 노드 하나 · 섞인 파드 · 노드 12 · 노드보다 큰 파드로, 띠의 옆 · 아래 · 좁은 폭 · 넓은 글꼴로 보인다', () => {
     render(<Catalog />)
     const cells = within(screen.getByRole('region', { name: '클러스터 칸' })).getAllByRole('img', { name: /클러스터/ })
     const strips = within(screen.getByRole('region', { name: '그래프 띠의 클러스터 칸' }))
 
-    expect(cells).toHaveLength(13)
-    expect(cells.some((cell) => cell.textContent?.includes('파드 최대'))).toBe(true)
-    expect(cells.some((cell) => cell.textContent?.includes('노드 최대'))).toBe(true)
-    expect(cells.some((cell) => cell.textContent?.includes('+1,168'))).toBe(true)
-    // SPEC-010 다른 워크로드의 파드가 옅게 섞인 것: 평소, 고른 것이 무너진 동안
-    expect(cells.filter((cell) => cell.textContent?.includes('다른 워크로드'))).toHaveLength(2)
-    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(3)
-    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(3)
+    expect(cells.map((cell) => cell.querySelectorAll('[data-node]').length)).toEqual([1, 4, 2, 2, 3, 3, 2, 1, 1, 3, 12, 12, 2])
+    for (const cell of cells) expect(cell.querySelectorAll('[data-zone]')).toHaveLength(3)
+    for (const cap of ['파드 최대', '노드 최대', '노드보다 큰 파드']) expect(cells.some((cell) => cell.textContent?.includes(cap))).toBe(true)
+    expect(cells.some((cell) => cell.textContent?.includes('+1,192'))).toBe(true)
+    expect(cells.some((cell) => cell.querySelector('[data-box="waiting"] [data-other]'))).toBe(true)
+    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(5)
+    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(5)
   })
 
   it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음의 줄을 클러스터 견본에 보인다', () => {
@@ -507,19 +504,6 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getAllByRole('group').map((block) => block.getAttribute('aria-label')?.endsWith('고름'))).toEqual([true, true, false])
     // 네모는 글자·역할이 없는 그림이라 React Flow 의 클래스로 찾는다(PLAYBOOK "요소 찾기"의 예외)
     expect(section.querySelectorAll('.react-flow__selection')).toHaveLength(1)
-  })
-
-  it('SPEC-012 노드의 크기를 노드 하나 · 섞인 파드 · 노드 12 · 노드보다 큰 파드로, 띠의 옆 · 아래 · 좁은 폭 · 넓은 글꼴로 보인다', () => {
-    render(<Catalog />)
-    const cells = within(screen.getByRole('region', { name: '노드의 크기' })).getAllByRole('img')
-    const strips = within(screen.getByRole('region', { name: '그래프 띠의 노드의 크기' }))
-    const nodesIn = (cell: HTMLElement) => cell.querySelectorAll('[data-node]').length
-
-    expect(cells).toHaveLength(11)
-    expect(cells.map(nodesIn)).toEqual([1, 4, 3, 3, 2, 1, 1, 3, 12, 12, 2])
-    for (const cell of cells) expect(cell.querySelectorAll('[data-zone]')).toHaveLength(3)
-    expect(cells.filter((cell) => cell.textContent?.includes('노드보다 큰 파드'))).toHaveLength(2)
-    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(5)
   })
 
   it('SPEC-012 설정 패널의 요청량 두 칸과 한 줄 셋(놓이는 수 · 놓이지 않는 까닭 · 줄 수 있는 양)을 보인다', () => {
