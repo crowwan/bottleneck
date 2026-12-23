@@ -318,7 +318,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
       const cluster = stripOf(page).getByRole('img', { name: /^EKS 클러스터\. / })
       const clusterName = (await cluster.getAttribute('aria-label')) ?? ''
       await pointAt(page, 0.4) // 2:00
-      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4자리 없음 5')
+      await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4Pending 5')
       await expectLabelsInside(page, 'pointer')
       const lane = await boxOf(graphOf(page).locator('[data-lane="rate"]'))
       const label = await boxOf(labelsOf(page, 'pointer').nth(1))
@@ -341,7 +341,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
         const box = await labelsOf(page, 'pointer').nth(1).evaluate((label) => {
           const longest = label.cloneNode()
           if (!(longest instanceof HTMLElement)) throw new Error('이름표가 아니다')
-          for (const text of ['초당 20,000', '처리 한도 20,000 · 파드 100+12', '자리 없음 999,760']) longest.append(Object.assign(document.createElement('span'), { textContent: text }))
+          for (const text of ['초당 20,000', '처리 한도 20,000 · 파드 100+12', 'Pending 999,760']) longest.append(Object.assign(document.createElement('span'), { textContent: text }))
           label.replaceWith(longest)
           const { left, right } = longest.getBoundingClientRect()
           longest.replaceWith(label)

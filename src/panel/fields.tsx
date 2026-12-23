@@ -2,6 +2,8 @@ import { useId, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'rea
 import { Slider } from '../controls/Slider'
 import type { FieldText } from '../controls/useDraft'
 import { formatPercent } from '../display/format'
+import { useWordTip } from '../tip/useWordTip'
+import { WordTip } from '../tip/WordTip'
 import './Panel.css'
 
 // 설정 패널의 줄(SPEC-003 "설정 패널: 요소·연결"). 값과 처리기만 받는다. 아키텍처·계산을 모르고, 치는 중의 글자(초안)와
@@ -47,20 +49,16 @@ export function FieldInput({ text, alert, onTextChange, onCommit, onLeave, onCan
 
 type NumberFieldProps = FieldText & {
   label: string
+  hint?: string // 레이블에 올리거나 칸에 포커스가 가면 뜨는 설명 한 줄
   unit?: string // 칸 뒤의 단위 글자(ms, 초, %, 번)
 }
 
 // 숫자 칸: 레이블 왼쪽, 칸과 단위 오른쪽. 알림이 있으면 칸 아래 한 줄
-export function NumberField({ label, unit, ...field }: NumberFieldProps) {
+export function NumberField({ label, hint, unit, ...field }: NumberFieldProps) {
   const ids = useFieldIds()
   return (
     <div className="panel-field">
-      <div className="panel-row">
-        <label htmlFor={ids.input} className="panel-label">
-          {label}
-        </label>
-        <NumberInput ids={ids} unit={unit} field={field} />
-      </div>
+      <NumberRow ids={ids} label={label} hint={hint} unit={unit} field={field} />
       <FieldAlert id={ids.alert} alert={field.alert} />
     </div>
   )
@@ -77,16 +75,11 @@ type SliderFieldProps = NumberFieldProps & {
 }
 
 // 슬라이더 + 숫자 칸: 첫 줄에 레이블과 숫자 칸, 둘째 줄에 줄 폭 전체의 슬라이더(트래픽 슬라이더와 같은 모양)
-export function SliderField({ label, unit, slider, ...field }: SliderFieldProps) {
+export function SliderField({ label, hint, unit, slider, ...field }: SliderFieldProps) {
   const ids = useFieldIds()
   return (
     <div className="panel-field">
-      <div className="panel-row">
-        <label htmlFor={ids.input} className="panel-label">
-          {label}
-        </label>
-        <NumberInput ids={ids} unit={unit} field={field} />
-      </div>
+      <NumberRow ids={ids} label={label} hint={hint} unit={unit} field={field} />
       <Slider className="panel-slider" label={label} {...slider} />
       <FieldAlert id={ids.alert} alert={field.alert} />
     </div>
@@ -242,9 +235,25 @@ function useFieldIds(): FieldIds {
   return { input: `${id}-input`, unit: `${id}-unit`, alert: `${id}-alert` }
 }
 
-// 숫자 칸과 단위. 단위와 알림은 칸의 설명으로 읽힌다(이름은 레이블)
-function NumberInput({ ids, unit, field }: { ids: FieldIds; unit?: string; field: FieldText }) {
-  const describedBy = [unit ? ids.unit : '', field.alert ? ids.alert : ''].filter(Boolean).join(' ')
+type NumberRowProps = { ids: FieldIds; label: string; hint?: string; unit?: string; field: FieldText }
+
+// 레이블과 숫자 칸의 한 줄. 설명이 있으면 레이블에 올릴 때는 포인터 곁에, 칸에 포커스가 가면 줄 옆(패널 밖)에 뜬다
+function NumberRow({ ids, label, hint, unit, field }: NumberRowProps) {
+  const { id, anchor, pointer, focus, describedBy } = useWordTip<HTMLDivElement>()
+  return (
+    <div ref={anchor} className="panel-row" {...(hint && focus)}>
+      <label htmlFor={ids.input} className="panel-label" data-hint={hint ? true : undefined} {...(hint && pointer)}>
+        {label}
+      </label>
+      <NumberInput ids={ids} unit={unit} hintId={describedBy} field={field} />
+      {hint && describedBy && <WordTip id={id} hint={hint} anchor={anchor} />}
+    </div>
+  )
+}
+
+// 숫자 칸과 단위. 단위·알림·떠 있는 설명은 칸의 설명으로 읽힌다(이름은 레이블)
+function NumberInput({ ids, unit, hintId, field }: { ids: FieldIds; unit?: string; hintId?: string; field: FieldText }) {
+  const describedBy = [unit ? ids.unit : '', field.alert ? ids.alert : '', hintId].filter(Boolean).join(' ')
   return (
     <span className="panel-number">
       <FieldInput {...field} id={ids.input} className="panel-input-number" inputMode="decimal" describedBy={describedBy} />

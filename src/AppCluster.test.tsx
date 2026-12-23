@@ -121,7 +121,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(findCluster()).toBeNull()
 
     pick('API 서버')
-    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 도는 중 16')
+    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 Running 16')
   })
 
   it('AC-18 AC-19 AC-21 도는 동안 자리 없음이 쌓이고 노드가 떠 파드가 놓이는 것이 칸에 그대로 보인다', () => {
@@ -135,7 +135,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(boxes().map(({ box }) => box)).toEqual(['ready', 'starting', 'waiting'])
     expect(boxes()[1].pods).toEqual(['empty', 'empty', 'empty', 'empty'])
     expect(boxes()[2].pods).toEqual(['waiting', 'waiting', 'waiting'])
-    expect(within(cluster()).getByText('자리 없음 3')).toBeInTheDocument()
+    expect(within(cluster()).getByText('Pending 3')).toBeInTheDocument()
     expect(cluster().querySelector('[data-down="true"]')).not.toBeNull()
 
     runUntil(frames, () => boxes()[1].box === 'ready')
@@ -163,7 +163,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
   it('AC-19 자리 없는 파드가 아주 많아도(개수 100만) 칸을 다 그리지 않고 정확한 수가 보인다', () => {
     renderApp({ id: 'apiDb', compute: (settings) => ({ ...settings, count: 1_000_000 }) })
     pick('API 서버')
-    expect(within(cluster()).getByText('자리 없음 999,960')).toBeInTheDocument()
+    expect(within(cluster()).getByText('Pending 999,960')).toBeInTheDocument()
     expect(cluster().querySelectorAll('[data-pod]').length).toBeLessThan(100)
   })
 
@@ -219,7 +219,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     })
     // API 서버의 16 과 작업 처리의 8 이 노드 여섯에
     pick('API 서버')
-    const both = 'EKS 클러스터. 노드 6. API 서버 파드 도는 중 16. 작업 처리 파드 도는 중 8'
+    const both = 'EKS 클러스터. 노드 6. API 서버 파드 Running 16. 작업 처리 파드 Running 8'
     const othersOf = () => cluster().querySelectorAll('[data-box] [data-other]').length
     expect(summary()).toBe(both)
     expect(within(cluster()).getByText('파드 16 · 노드 6')).toBeInTheDocument()
@@ -247,7 +247,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     runFor(frames, 6)
     fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
     const before = summary()
-    const count = screen.getByRole('textbox', { name: '개수' })
+    const count = screen.getByRole('textbox', { name: 'replicas' })
     fireEvent.change(count, { target: { value: '6' } })
     fireEvent.keyDown(count, { key: 'Enter' })
     expect(summary()).toBe(before)
@@ -257,7 +257,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
     runFor(frames, 0.6)
-    expect(summary()).toBe('EKS 클러스터. 노드 2. API 서버 파드 도는 중 6')
+    expect(summary()).toBe('EKS 클러스터. 노드 2. API 서버 파드 Running 6')
   })
 
   it('시험이 끝나 멈춘 동안에도 칸은 멈춘 순간의 모습으로 남는다', () => {
@@ -266,7 +266,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     runFor(frames, 306)
     expect(screen.getByRole('button', { name: '끝 값으로 이어 가기' })).toBeInTheDocument()
     const last = summary()
-    expect(last).not.toBe('EKS 클러스터. 노드 1. API 서버 파드 도는 중 3')
+    expect(last).not.toBe('EKS 클러스터. 노드 1. API 서버 파드 Running 3')
     act(() => frames.advance(1000))
     expect(summary()).toBe(last)
   })
@@ -275,7 +275,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     renderApp({ wide: false })
     expect(findCluster()).toBeNull()
     fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
-    expect(summary()).toBe('EKS 클러스터. 노드 1. API 서버 파드 도는 중 3')
+    expect(summary()).toBe('EKS 클러스터. 노드 1. API 서버 파드 Running 3')
     expect(within(cluster()).getByText('EKS 클러스터')).toBeInTheDocument()
     expect(cluster().closest('[data-stacked="true"]')).not.toBeNull()
     expect(within(within(strip()).getByRole('list', { name: '범례' })).getAllByRole('listitem')).toHaveLength(2)
@@ -284,7 +284,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
   it('AC-25 SPEC-010 좁은 화면에 Deployment 가 있으면 자동 확장을 꺼도 칸이 있고, 하나도 없으면 없다', () => {
     renderApp({ id: 'asyncQueue', wide: false })
     fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
-    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 도는 중 16')
+    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 Running 16')
     cleanup()
 
     renderApp({ wide: false, change: (architecture) => ({ ...architecture, elements: architecture.elements.filter(({ kind }) => kind !== 'compute'), connections: [] }) })
@@ -309,7 +309,7 @@ describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
     expect(within(cluster()).getByText('파드 0 · 노드 3')).toBeInTheDocument()
     const full = { box: 'ready', pods: ['running', 'running', 'running', 'running'] }
     expect(boxes()).toEqual([full, full, { box: 'ready', pods: ['empty', 'empty', 'empty', 'empty'] }])
-    expect(summary()).toBe('EKS 클러스터. 노드 3. API 서버 파드 도는 중 8. 워커 파드 0')
+    expect(summary()).toBe('EKS 클러스터. 노드 3. API 서버 파드 Running 8. 워커 파드 0')
   })
 
   it('AC-8 큐에 쌓이면 "늘리는 중"으로 바뀌고 칸에 뜨는 중인 파드가 생긴다', () => {
@@ -430,7 +430,7 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
     const before = summary()
     type('노드 최대', '3')
     runFor(frames, 0.6)
-    expect(summary()).toBe('EKS 클러스터. 노드 3. API 서버 파드 도는 중 8. 워커 파드 도는 중 4, 자리 없음 4. 노드 최대')
+    expect(summary()).toBe('EKS 클러스터. 노드 3. API 서버 파드 Running 8. 워커 파드 Running 4, Pending 4. 노드 최대')
 
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
@@ -460,9 +460,9 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
 
     changeProduct('eks')
     runFor(frames, 0.6)
-    expect(summary()).toBe('EKS 클러스터. 노드 6. API 서버 파드 도는 중 16. 작업 처리 파드 도는 중 8')
+    expect(summary()).toBe('EKS 클러스터. 노드 6. API 서버 파드 Running 16. 작업 처리 파드 Running 8')
     pick('API 서버')
-    expect(summary()).toBe('EKS 클러스터. 노드 6. API 서버 파드 도는 중 16. 작업 처리 파드 도는 중 8')
+    expect(summary()).toBe('EKS 클러스터. 노드 6. API 서버 파드 Running 16. 작업 처리 파드 Running 8')
     expect(slots()).toEqual(['ready:4', 'ready:4', 'ready:4', 'ready:4', 'ready:4', 'ready:4'])
 
     pick('작업 처리')
@@ -471,7 +471,7 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
     expect(findCluster()).toBeNull()
     pick('API 서버')
     // 비운 노드 둘은 빈 노드를 지우기까지(기본값 0초)가 지나 사라졌다
-    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 도는 중 16')
+    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 Running 16')
     expect(slots()).toEqual(['ready:4', 'ready:4', 'ready:4', 'ready:4'])
   })
 
@@ -489,7 +489,7 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
     // API 서버의 노드 둘(뜨는 중인 것까지)은 그대로 있다
     expect(before[1]).toBe('starting:0')
     expect(shown).toContain('starting:0')
-    expect(summary()).toMatch(/\. 정산 파드 도는 중 8/)
+    expect(summary()).toMatch(/\. 정산 파드 Running 8/)
 
     // 1배로 한 걸음(50ms)
     fireEvent.click(screen.getByRole('radio', { name: '1배' }))
@@ -507,15 +507,15 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
     runUntil(frames, () => boxes().some(({ box }) => box === 'starting'))
     const podsOf = () => /API 서버 파드 ([^.]*)/.exec(summary())?.[1] ?? ''
     const before = podsOf()
-    expect(before).toContain('자리 없음')
+    expect(before).toContain('Pending')
 
     pick('정산')
-    const count = screen.getByRole('textbox', { name: '개수' })
+    const count = screen.getByRole('textbox', { name: 'replicas' })
     // 8 → 12: 있던 여덟 자리와, 바로 더 두는 노드 하나를 다 채운다(남는 자리가 있으면 기다리던 API 서버의 파드가 놓인다)
     fireEvent.change(count, { target: { value: '12' } })
     fireEvent.keyDown(count, { key: 'Enter' })
     runFor(frames, 0.6)
-    expect(summary()).toContain('정산 파드 도는 중 12')
+    expect(summary()).toContain('정산 파드 Running 12')
     pick('API 서버')
     expect(boxes().some(({ box }) => box === 'starting')).toBe(true)
     expect(podsOf()).toBe(before)

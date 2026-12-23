@@ -14,3 +14,24 @@
     opacity: 0;
   }
 }
+
+/* 한 줄 정보(파드 칸에 올리면, 말의 설명): 요소의 정보와 같은 종이. 아주 긴 이름은 폭 안에서 감긴다 */
+.tip-line {
+  box-sizing: border-box;
+  max-width: var(--tip-w);
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+/* 말의 설명은 늘 한 줄이다. 가장 긴 설명도 폭 390 에 든다 */
+.word-tip {
+  max-width: none;
+  white-space: nowrap;
+}

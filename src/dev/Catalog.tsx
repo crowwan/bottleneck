@@ -6,6 +6,7 @@ import { DotSample } from '../dots/ConnectionDots'
 import { TimeControls } from '../controls/TimeControls'
 import { TrafficControl } from '../controls/TrafficControl'
 import { blocksOf } from '../display/blocks'
+import { K8S_WORDS } from '../display/k8sWords'
 import { tipOf, withBlockState, type Tip } from '../display/tips'
 import { ElementBlock, type ElementBlockProps } from '../element/ElementBlock'
 import { ConnectPoints } from '../element/ConnectPoints'
@@ -489,14 +490,14 @@ function EditSections() {
       </Section>
 
       <Section title="설정 패널">
-        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS — 묶음 "파드 확장"을 펼침·접힘, 그 아래 "클러스터 설정" 단추, Lambda, 캐시, DB) · 클러스터("노드 확장"뿐, 지우기 없음) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
+        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, Deployment — replicas·minReplicas·maxReplicas 에 올리거나 칸에 포커스가 가면 설명, 묶음 "파드 확장"을 펼침·접힘, 그 아래 "클러스터 설정" 단추, Lambda, 캐시, DB) · 클러스터("노드 확장"뿐, 지우기 없음) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
         <div className="catalog-floor catalog-edit">
           <PanelFrame>
             <SettingsPanel />
           </PanelFrame>
           <PanelFrame>
             {/* 앱의 #57~#60 화면: 머리만, 이름은 읽기 전용, 지우기 없음 */}
-            <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={fixedText('API 서버')} readOnly />} />
+            <SettingsPanel head={<ElementHead kindLabel="Deployment" name={fixedText('API 서버')} readOnly />} />
           </PanelFrame>
           <PanelFrame>
             <SettingsPanel head={<ElementHead kindLabel="발생원" name={fixedText('사용자')} />} onDelete={() => undefined}>
@@ -696,12 +697,13 @@ function useSampleText(initial: string): FieldText {
 }
 
 // 슬라이더 + 숫자 칸 견본: 슬라이더를 움직이면 숫자 칸도 따라 바뀐다
-function SliderSample({ label, unit, value, max }: { label: string; unit?: string; value: number; max: number }) {
+function SliderSample({ label, hint, unit, value, max }: { label: string; hint?: string; unit?: string; value: number; max: number }) {
   const [current, setCurrent] = useState(value)
   const suffix = unit ?? '개'
   return (
     <SliderField
       label={label}
+      hint={hint}
       unit={unit}
       text={String(current)}
       onTextChange={() => undefined}
@@ -718,9 +720,9 @@ function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
   const nameField = useSampleText(name)
   return (
     <PanelFrame>
-      <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={nameField} />} onDelete={() => undefined}>
+      <SettingsPanel head={<ElementHead kindLabel={K8S_WORDS.deployment.word} kindHint={K8S_WORDS.deployment.hint} name={nameField} />} onDelete={() => undefined}>
         <SelectField label="제품" value="eks" options={COMPUTE_PRODUCTS} onChange={() => undefined} />
-        <SliderSample label="개수" value={16} max={64} />
+        <SliderSample label={K8S_WORDS.replicas.word} hint={K8S_WORDS.replicas.hint} value={16} max={64} />
         <NumberField label="하나당 동시 처리 수" {...fixedText('8')} />
         <NumberField label="자기 일 시간" unit="ms" {...fixedText('60')} />
         <FieldGroup
@@ -731,8 +733,8 @@ function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
           {autoscale && (
             <>
               <SelectField label="방식" value="utilization" options={POD_METHODS} onChange={() => undefined} />
-              <NumberField label="파드 최소" {...fixedText('2')} />
-              <NumberField label="파드 최대" {...fixedText('30')} />
+              <NumberField label={K8S_WORDS.minReplicas.word} hint={K8S_WORDS.minReplicas.hint} {...fixedText('2')} />
+              <NumberField label={K8S_WORDS.maxReplicas.word} hint={K8S_WORDS.maxReplicas.hint} {...fixedText('30')} />
               <NumberField label="기준 사용률" unit="%" {...fixedText('70')} />
               <NumberField label="확인 주기" unit="초" {...fixedText('15')} />
               <SelectField label="한 번에 늘리기" value="double" options={SCALE_STEPS} onChange={() => undefined} />

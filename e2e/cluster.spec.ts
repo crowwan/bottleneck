@@ -124,13 +124,13 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(await boxOf(graphOf(page))).toEqual(graphBefore)
   })
 
-  test('AC-23 1280×720 에서 기본값의 범위(노드 10, 노드당 파드 4, 자리 없음 4)가 스크롤 없이 다 보인다', async ({ page }) => {
+  test('AC-23 1280×720 에서 기본값의 범위(노드 10, 노드당 파드 4, Pending 4)가 스크롤 없이 다 보인다', async ({ page }) => {
     await visit(page, 1280, 720)
     await openCluster(page, { count: 44 })
     const strip = await boxOf(stripOf(page))
     await pickApi(page)
 
-    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 10. API 서버 파드 도는 중 40, 자리 없음 4. 노드 최대')
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 10. API 서버 파드 Running 40, Pending 4. 노드 최대')
     await expect(podsOf(page, 'running')).toHaveCount(40)
     await expect(podsOf(page, 'waiting')).toHaveCount(4)
     expect(await hiddenHeight(page)).toBe(0)
@@ -168,6 +168,28 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(labels.map(({ text }) => text)).toEqual(['1 · a', '2 · b', '3 · c', '4 · a', '5 · b', '6 · c', '7 · a', '8 · b', '9 · c', '10 · a'])
   })
 
+  test('SPEC-010 AC-32 AC-23 말의 글자가 조금 넓게 그려져도 범례가 한 줄이라 기본값의 범위가 스크롤 없이 보이고, 더 넓으면 칸 안에서 감긴다', async ({ page }) => {
+    await visit(page, 1280, 720)
+    await openCluster(page, { count: 44 })
+    await pickApi(page)
+    const words = ['Running', 'ContainerCreating', 'Pending']
+    // 글꼴은 기기마다 다르니 글자 사이를 벌려 본다: 0.5px 는 글자 하나의 폭이 정수로 올림될 때의 평균쯤이다
+    for (const [spacing, lines] of [['0.5px', 1], ['3px', 2]] as const) {
+      await page.addStyleTag({ content: `.cluster { letter-spacing: ${spacing}; }` })
+      const area = await boxOf(clusterOf(page))
+      const boxes = await Promise.all(words.map((word) => boxOf(clusterOf(page).getByText(word, { exact: true }))))
+      expect(new Set(boxes.map(({ y }) => Math.round(y))).size).toBe(lines)
+      for (const box of boxes) {
+        expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width + 0.5)
+        expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 0.5)
+      }
+      if (lines === 1) {
+        expect(await hiddenHeight(page)).toBe(0)
+        await expectAllInside(page)
+      }
+    }
+  })
+
   test('AC-19 AC-23 더 많으면 칸 안에서만 세로로 스크롤하고 띠의 높이는 그대로다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {
     await visit(page, 1280, 720)
     await openCluster(page, { count: 1_000_000, podsPerNode: 8, nodeMax: 30 })
@@ -181,12 +203,12 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     const more = middleOf(page).getByText('+999,728')
     await more.scrollIntoViewIfNeeded()
     await expect(more).toBeInViewport()
-    await expect(middleOf(page).getByText('자리 없음 999,760')).toBeVisible()
-    await expect(clusterOf(page).getByText('도는 중')).toBeInViewport()
+    await expect(middleOf(page).getByText('Pending 999,760')).toBeVisible()
+    await expect(clusterOf(page).getByText('Running')).toBeInViewport()
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720)
   })
 
-  test('AC-21 AC-27 무너진 동안 도는 중인 칸이 문제 색이고, 글자는 4.5:1, 상자와 칸의 선은 3:1 을 넘는다', async ({ page }) => {
+  test('AC-21 AC-27 무너진 동안 Running 인 칸이 문제 색이고, 글자는 4.5:1, 상자와 칸의 선은 3:1 을 넘는다', async ({ page }) => {
     await visit(page, 1280, 720)
     await openFromMenu(page, AUTOSCALE)
     await expect.poll(() => blocksOf(page).count()).toBe(4)

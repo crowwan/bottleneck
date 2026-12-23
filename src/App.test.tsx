@@ -858,7 +858,7 @@ describe('SPEC-003 놓고 잇기 — 고르기', () => {
     expect(selectedNames()).toEqual(['API 서버, 괜찮음, 사용률 0%, 고름'])
     expect(block('API 서버')).toHaveAttribute('data-selected', 'true')
     expect(within(panel()).getByRole('textbox', { name: '이름' })).toHaveValue('API 서버')
-    expect(within(panel()).getByText('컴퓨트')).toBeVisible()
+    expect(within(panel()).getByText('Deployment')).toBeVisible()
   })
 
   it('AC-9 다른 블록을 누르면 앞의 것은 풀리고 하나만 고른 상태다', () => {
@@ -1069,7 +1069,7 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length + 1)
     expect(selectedNames()).toEqual(['EKS, 괜찮음, 사용률 없음, 고름'])
     expect(within(panel()).getByRole('textbox', { name: '이름' })).toHaveValue('EKS')
-    expect(within(panel()).getByText('컴퓨트')).toBeVisible()
+    expect(within(panel()).getByText('Deployment')).toBeVisible()
   })
 
   it('AC-6 같은 종류를 두 번 누르면 이름에 번호가 붙고(EKS, EKS 2), 두 번째는 첫 번째와 겹치지 않게 오른쪽 아래로 비켜 놓인다', () => {
@@ -1225,7 +1225,7 @@ describe('SPEC-003 놓고 잇기 — 설정 패널: 요소', () => {
     expect(before).toBeGreaterThan(1000)
 
     fireEvent.click(block('API 서버'))
-    commitPanelField('개수', '32')
+    commitPanelField('replicas', '32')
     act(() => frames.advance(50))
 
     expect(piled('API 서버')).toBeGreaterThan(0)
@@ -1233,11 +1233,11 @@ describe('SPEC-003 놓고 잇기 — 설정 패널: 요소', () => {
     expect(elapsed()).toHaveTextContent('0:10')
   })
 
-  it('AC-18 개수 슬라이더를 움직이면 움직이는 동안 블록의 값이 따라 바뀐다', () => {
+  it('AC-18 replicas 슬라이더를 움직이면 움직이는 동안 블록의 값이 따라 바뀐다', () => {
     const frames = renderApp()
     runFor(frames, 1, 1)
     fireEvent.click(block('API 서버'))
-    const countSlider = within(panel()).getByRole('slider', { name: '개수' })
+    const countSlider = within(panel()).getByRole('slider', { name: 'replicas' })
 
     fireEvent.change(countSlider, { target: { value: '8' } })
     act(() => frames.advance(50))
@@ -1836,7 +1836,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   it('AC-25 설정 패널의 슬라이더를 끈 한 번은 한 단계다', () => {
     renderApp()
     fireEvent.click(block('API 서버'))
-    const countSlider = within(panel()).getByRole('slider', { name: '개수' })
+    const countSlider = within(panel()).getByRole('slider', { name: 'replicas' })
     fireEvent.pointerDown(countSlider)
     fireEvent.change(countSlider, { target: { value: '20' } })
     fireEvent.change(countSlider, { target: { value: '30' } })
@@ -1844,7 +1844,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
 
     fireEvent.click(undoButton())
 
-    expect(within(panel()).getByRole('slider', { name: '개수' })).toHaveValue('16')
+    expect(within(panel()).getByRole('slider', { name: 'replicas' })).toHaveValue('16')
     expect(undoButton()).toBeDisabled()
   })
 
@@ -1993,7 +1993,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   it('패널 칸(슬라이더)에 포커스가 있는 채 그 요소가 되돌리기로 사라져도 깨지지 않고, 패널은 안내 한 줄이 된다', () => {
     renderApp()
     fireEvent.click(paletteButton('컴퓨트'))
-    within(panel()).getByRole('slider', { name: '개수' }).focus()
+    within(panel()).getByRole('slider', { name: 'replicas' }).focus()
 
     shortcut(UNDO_KEY)
 

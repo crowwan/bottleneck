@@ -4,6 +4,7 @@ import { MODE_LABELS } from '../element/kinds'
 import { connectionMode, type Architecture } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
 import type { ElementResult, SimResult } from '../sim/step'
+import { K8S_WORDS } from './k8sWords'
 import { formatWhole } from './tipFormat'
 
 // Service 가 있는 연결 하나의 글자
@@ -31,7 +32,7 @@ export function servicesOf(architecture: Architecture, result: SimResult): Map<s
       to: to.name,
       mode: MODE_LABELS[mode],
       label: `Service ${formatWhole(running)}/${formatWhole(total)}`,
-      line: `Service — 파드 ${formatWhole(total)}개 가운데 Running ${formatWhole(running)}개가 받는다`,
+      line: `Service — 파드 ${formatWhole(total)}개 가운데 ${K8S_WORDS.running.word} ${formatWhole(running)}개가 받는다`,
     })
   }
   return services

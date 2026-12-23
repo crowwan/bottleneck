@@ -62,20 +62,20 @@ function lineOf(element: SimElement, title: string, label: string): FieldLine {
 }
 
 describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
-  it('AC-15 컴퓨트(EKS)는 개수·하나당 동시 처리 수·자기 일 시간(ms)·자동 확장 켬/끔. 꺼져 있으면 그 아래 줄이 없다', () => {
-    expect(shown(linesOf(baseline('api')))).toEqual(['개수 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', '[파드 확장]', '자동 확장 끔'])
+  it('AC-15 컴퓨트(EKS)는 replicas·하나당 동시 처리 수·자기 일 시간(ms)·자동 확장 켬/끔. 꺼져 있으면 그 아래 줄이 없다', () => {
+    expect(shown(linesOf(baseline('api')))).toEqual(['replicas 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', '[파드 확장]', '자동 확장 끔'])
   })
 
   it('AC-19 자동 확장을 켜면 방식과 그 방식(사용률 기준)의 줄이 더 있다', () => {
     expect(shown(linesOf(AUTOSCALE_ON))).toEqual([
-      '개수 16',
+      'replicas 16',
       '하나당 동시 처리 수 8',
       '자기 일 시간 60 ms',
       '[파드 확장]',
       '자동 확장 켬',
       '방식 사용률 기준 (HPA)',
-      '파드 최소 2',
-      '파드 최대 30',
+      'minReplicas 2',
+      'maxReplicas 30',
       '기준 사용률 70 %',
       '확인 주기 15 초',
       '한 번에 늘리기 두 배까지',
@@ -100,11 +100,11 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
     expect(shown(linesOf(baseline('user')))).toEqual(['초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다'])
   })
 
-  it('AC-18 슬라이더를 두는 줄은 컴퓨트의 개수와 캐시의 적중률뿐이다', () => {
+  it('AC-18 슬라이더를 두는 줄은 컴퓨트의 replicas 와 캐시의 적중률뿐이다', () => {
     const sliders = [baseline('api'), baseline('cache'), AUTOSCALE_ON, baseline('db')].flatMap((element) =>
       linesOf(element).flatMap((line) => (line.type === 'number' && line.slider !== null ? [`${line.label}:${line.slider}`] : [])),
     )
-    expect(sliders).toEqual(['개수:count', '적중률:percent', '개수:count'])
+    expect(sliders).toEqual(['replicas:count', '적중률:percent', 'replicas:count'])
   })
 
   it('AC-16 줄의 값을 바꾸면 종류와 설정값을 통째로 돌려준다(나머지 값은 그대로)', () => {
@@ -117,7 +117,7 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
 
   it('AC-19 자동 확장 켬/끔과 그 안의 값은 autoscale 안만 바꾼다', () => {
     const toggle = lineOf(AUTOSCALE_ON, '파드 확장', '자동 확장')
-    const max = lineOf(AUTOSCALE_ON, '파드 확장', '파드 최대')
+    const max = lineOf(AUTOSCALE_ON, '파드 확장', 'maxReplicas')
     if (toggle.type !== 'switch' || max.type !== 'number') throw new Error('자동 확장 줄이 없다')
 
     expect(toggle.change(false)).toEqual({ kind: 'compute', settings: { ...AUTOSCALE_ON.settings, autoscale: { ...AUTOSCALE, enabled: false } } })
@@ -155,8 +155,8 @@ describe('SPEC-008 설정 패널의 확장 묶음 — 줄 목록', () => {
       '[파드 확장]',
       '자동 확장 켬',
       '방식 큐에 쌓인 것 기준 (KEDA)',
-      '파드 최소 0',
-      '파드 최대 30',
+      'minReplicas 0',
+      'maxReplicas 30',
       '파드 하나가 맡을 건수 5 건',
       '확인 주기 15 초',
       '0개에서 깨우는 주기 30 초',

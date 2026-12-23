@@ -107,8 +107,14 @@
   min-width: 0;
 }
 
+/* 옆에 클러스터 칸이 오면 이만큼은 남긴다(모자라면 칸이 준다) */
+.graph-body:has(> .cluster) > .graph {
+  min-width: var(--graph-w-min);
+}
+
 .graph-body[data-stacked='true'] > .graph {
   flex: none;
+  min-width: 0;
 }
 
 /* 그래프: 높이는 토큰, 폭은 받은 만큼. 누른 채 옆으로 끌어 값을 읽으므로 글자가 골라지거나 화면이 옆으로 밀리지 않게 한다 */

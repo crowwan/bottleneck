@@ -17,7 +17,7 @@ function panelOf(page: Page): Locator {
 }
 
 function fieldOf(page: Page, name: string): Locator {
-  return panelOf(page).getByRole('textbox', { name })
+  return panelOf(page).getByRole('textbox', { name, exact: true })
 }
 
 // 블록 이름에서 "사용률 N%" 의 N
@@ -45,10 +45,10 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
     await expect(fieldOf(page, '자기 일 시간')).toHaveValue('120')
   })
 
-  test('AC-18 개수 슬라이더를 끄는 동안(놓기 전에도) 블록의 값이 따라 바뀐다', async ({ page }) => {
+  test('AC-18 replicas 슬라이더를 끄는 동안(놓기 전에도) 블록의 값이 따라 바뀐다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
     await expect.poll(() => utilizationOf(page, 'API 서버')).toBe(27)
-    const slider = panelOf(page).getByRole('slider', { name: '개수' })
+    const slider = panelOf(page).getByRole('slider', { name: 'replicas' })
     await expect(slider).toHaveAttribute('max', '64')
     const box = await slider.boundingBox()
     if (box === null) throw new Error('슬라이더가 그려지지 않았다')
@@ -62,7 +62,7 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
 
     // 아직 놓지 않았다: 개수가 반쯤으로 줄어 사용률이 오른다
     await expect.poll(() => utilizationOf(page, 'API 서버')).toBeGreaterThan(40)
-    await expect(fieldOf(page, '개수')).not.toHaveValue('16')
+    await expect(fieldOf(page, 'replicas')).not.toHaveValue('16')
     await page.mouse.up()
   })
 })
@@ -235,5 +235,48 @@ test.describe('SPEC-003 지우기', () => {
     await expect(page.getByRole('slider', { name: '사용자 트래픽' })).toHaveCount(0)
     await expect(page.getByRole('banner')).toContainText('응답 시간 —')
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
+  test('AC-33 키보드로 minReplicas 칸에 가면 설명이 패널을 가리지 않고 그 줄의 옆에 뜨고, 패널을 밀어도 줄을 따라간다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 480 }) // 패널이 스크롤되는 높이
+    await blockNamed(page, 'API 서버').click()
+    await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
+    await panelOf(page).getByText('자동 확장').click()
+    await panelOf(page).getByRole('combobox', { name: '방식' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(fieldOf(page, 'minReplicas')).toBeFocused()
+
+    const tip = page.getByRole('tooltip')
+    await expect(tip).toHaveText('파드 확장이 지키는 가장 적은 파드 수')
+    await expect(fieldOf(page, 'minReplicas')).toHaveAccessibleDescription('파드 확장이 지키는 가장 적은 파드 수')
+    const distance = async () => {
+      const [layer, field] = await Promise.all([tip.boundingBox(), fieldOf(page, 'minReplicas').boundingBox()])
+      return layer === null || field === null ? Number.NaN : layer.y - field.y
+    }
+    const [layer, panel] = await Promise.all([tip.boundingBox(), panelOf(page).boundingBox()])
+    if (layer === null || panel === null) throw new Error('화면에 그려지지 않았다')
+    expect(layer.x + layer.width).toBeLessThanOrEqual(panel.x)
+    const before = await distance()
+    await panelOf(page).evaluate((element) => element.scrollBy(0, 40))
+    await expect.poll(async () => Math.abs((await distance()) - before)).toBeLessThanOrEqual(1)
+
+    await page.keyboard.press('Escape')
+    await expect(tip).toHaveCount(0)
+    await expect(fieldOf(page, 'minReplicas')).toBeFocused()
+  })
+
+  test('AC-32 minReplicas·maxReplicas 가 글자가 넓게 그려져도 한 줄이고 숫자 칸과 겹치지 않는다', async ({ page }) => {
+    await page.addStyleTag({ content: '.settings-panel { letter-spacing: 1px; }' })
+    await blockNamed(page, 'API 서버').click()
+    await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
+    await panelOf(page).getByText('자동 확장').click()
+    for (const word of ['replicas', 'minReplicas', 'maxReplicas']) {
+      const [label, field] = await Promise.all([panelOf(page).getByText(word, { exact: true }).boundingBox(), fieldOf(page, word).boundingBox()])
+      if (label === null || field === null) throw new Error('화면에 그려지지 않았다')
+      expect(label.height).toBeLessThan(30)
+      expect(label.x + label.width).toBeLessThanOrEqual(field.x)
+    }
   })
 })

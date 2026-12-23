@@ -32,13 +32,13 @@ describe('SPEC-003 설정 패널의 화면 단위', () => {
   })
 
   it('SPEC-006 AC-32 최소가 최대보다 커서 받지 않은 것은 파드·노드의 줄 이름으로, 범위 밖은 그 줄의 범위로 알린다', () => {
-    expect(rejectText('minAboveMax', 'autoscale.max', null)).toBe('파드 최소는 파드 최대보다 클 수 없습니다')
+    expect(rejectText('minAboveMax', 'autoscale.max', null)).toBe('minReplicas는 maxReplicas보다 클 수 없습니다')
     expect(rejectText('nodeMinAboveMax', 'nodes.max', null)).toBe('노드 최소는 노드 최대보다 클 수 없습니다')
     expect(rejectText('outOfRange', 'nodes.podsPerNode', null)).toBe('1~32 사이의 정수만 받습니다')
   })
 
   it('SPEC-008 AC-9 사용률 기준에 맞지 않는 파드 최소 0 은 방식과 함께 알린다', () => {
-    expect(rejectText('podMinZero', 'autoscale.min', null)).toBe('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    expect(rejectText('podMinZero', 'autoscale.min', null)).toBe('사용률 기준의 minReplicas는 1 이상이어야 합니다')
   })
 
   it('SPEC-008 AC-14 요약 속의 값은 화면 단위의 수(큰 수는 쉼표)에 단위를 붙인다', () => {

@@ -239,7 +239,7 @@ test.describe('SPEC-003 놓고 잇기 — 고르기', () => {
     await expect(selectedOf(page)).toHaveCount(1)
     await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/, 고름$/)
     await expect(panelOf(page).getByRole('textbox', { name: '이름' })).toHaveValue('API 서버')
-    await expect(panelOf(page)).toContainText('컴퓨트')
+    await expect(panelOf(page)).toContainText('Deployment')
 
     await blockNamed(page, '캐시').click()
     await expect(selectedOf(page)).toHaveCount(1)

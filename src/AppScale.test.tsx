@@ -74,7 +74,7 @@ describe('SPEC-008 확장 방식 — 앱', () => {
     runFrames(frames, 165)
     const before = { summary: clusterSummary(), elapsed: elapsedSeconds() }
     expect(before.summary).not.toBe(atStart)
-    expect(before.summary).toMatch(/뜨는 중|자리 없음/)
+    expect(before.summary).toMatch(/ContainerCreating|Pending/)
 
     chooseMethod('파드 확장', 'queue')
     pickCluster()
