@@ -248,6 +248,26 @@ describe('디자인 토큰', () => {
     })
   })
 
+  describe('SPEC-012 노드의 막대와 가용 영역 묶음', () => {
+    const styleOf = (name: string) => rules(clusterStyles).find(({ selector }) => selector === name)?.body
+
+    it('막대의 채움은 빈 자리와 상자 양쪽에서 3:1 을 넘는다', () => {
+      const [fill] = tokensIn(styleOf('.node-usage-fill')?.get('background'))
+      const [track] = tokensIn(styleOf('.node-usage-track')?.get('background'))
+      const [box] = tokensIn(styleOf('.cluster-zone .cluster-box')?.get('background'))
+      expect(ratio(fill, track)).toBeGreaterThanOrEqual(3)
+      expect(ratio(fill, box)).toBeGreaterThanOrEqual(3)
+    })
+
+    it('묶음의 면 위에서 이름표(보조)는 4.5:1, 노드 상자의 선은 3:1 을 넘는다', () => {
+      const [zone] = tokensIn(styleOf('.cluster-zone')?.get('background'))
+      const [text] = tokensIn(styleOf('.cluster')?.get('color'))
+      const line = tokensIn(styleOf('.cluster-box')?.get('border')).find((name) => name.startsWith('--color-')) ?? ''
+      expect(ratio(text, zone)).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(line, zone)).toBeGreaterThanOrEqual(3)
+    })
+  })
+
   describe('SPEC-009 빠르게 고치기', () => {
     it('AC-6 종류 단추의 숫자는 캔버스 밖 글자 크기이고, 색을 따로 정하지 않아 단추의 상태마다 4.5:1 을 넘는다', () => {
       const digit = rules(paletteStyles).find(({ selector }) => selector === '.kind-button-digit')

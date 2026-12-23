@@ -32,3 +32,32 @@ export type ClusterData = {
 
 // "Pending" 묶음에 그리는 칸의 끝(여덟씩 네 줄). 개수에는 위 끝이 없어(100만도 된다) 다 그리면 화면이 멈춘다. 넘는 것은 칸 아래에 "+N" 으로
 export const MAX_WAITING_PODS = 32
+
+// 노드의 크기(SPEC-012). 칸은 이 값(SizedClusterData)을 받으면 노드마다의 막대와 가용 영역 묶음을 그리고, ClusterData 를 받으면 앞의 모양 그대로다
+
+// 자리를 재는 두 가지. CPU 는 m, 메모리는 Mi
+export type Resource = 'cpu' | 'memory'
+export type ResourceAmounts = Readonly<Record<Resource, number>>
+
+// 막대 둘의 값: 놓인 파드의 요청량 합과 줄 수 있는 양. 나누는 것은 칸이 한다
+export type ResourceUsage = { readonly used: ResourceAmounts; readonly allocatable: ResourceAmounts }
+
+export type SizedPod = ClusterPod & { readonly requests: ResourceAmounts }
+
+export type SizedNode = {
+  readonly number: number // 뜬 차례의 번호. 가용 영역도 이 번호로 정해진다
+  readonly ready: boolean
+  readonly usage: ResourceUsage
+  readonly pods: readonly SizedPod[] // 놓인 파드만, 모두. 칸은 MAX_NODE_PODS 개까지 그린다
+  readonly room?: number // 고른 Deployment 의 파드가 더 들어가는 수. 카탈로그의 "견줘 보기"만 준다(SPEC-012 열린 질문 1): 주면 점선 칸을 그린다
+}
+
+export type SizedClusterData = Omit<ClusterData, 'cappedBy' | 'nodes' | 'waitingPods'> & {
+  readonly cappedBy: ClusterData['cappedBy'] | 'oversized' // oversized: 빈 노드에도 들어가지 않는 파드가 있다("노드보다 큰 파드")
+  readonly usage: ResourceUsage // 머리의 채움: 뜬 노드에 놓인 파드의 요청량 합과 뜬 노드의 줄 수 있는 양 합
+  readonly nodes: readonly SizedNode[]
+  readonly waitingPods: readonly SizedPod[]
+}
+
+// 노드 상자 하나에 그리는 파드 칸의 끝. 넘는 것은 "+N"
+export const MAX_NODE_PODS = 32

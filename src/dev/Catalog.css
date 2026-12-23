@@ -321,3 +321,13 @@
 .catalog-frame-block {
   position: absolute;
 }
+
+/* 노드의 크기(SPEC-012) 견본 */
+.catalog-sized figure {
+  width: var(--cluster-w-sized);
+}
+
+/* 글꼴이 넓은 기기를 흉내 낸다 */
+.catalog-wide-font .cluster {
+  letter-spacing: var(--border-w-warn);
+}

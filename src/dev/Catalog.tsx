@@ -54,6 +54,7 @@ import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
 import { ScaleSections } from './ScaleSections'
 import { Section } from './Section'
+import { SizingSections } from './SizingSections'
 import './Catalog.css'
 
 // 색 토큰과 역할(docs/design.md "토큰 역할 > 색")
@@ -423,6 +424,7 @@ export function Catalog() {
       <QuickSections />
       <FrameSections />
       <LearnSections />
+      <SizingSections />
     </main>
   )
 }

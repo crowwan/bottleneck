@@ -138,6 +138,11 @@
   background: repeating-linear-gradient(135deg, var(--color-ink) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
 }
 
+/* 견줘 보기(SPEC-012 열린 질문 1): 고른 Deployment 의 파드가 더 들어가는 자리. 앱은 그리지 않는다 */
+.pod[data-pod='room'] {
+  border-style: dashed;
+}
+
 .pod[data-pod='waiting'] {
   border: var(--border-w-thin) dashed var(--color-warn);
   background: var(--color-warn-fill);
@@ -179,4 +184,164 @@
   display: flex;
   align-items: center;
   gap: var(--space-stack-tight);
+}
+
+/* 노드의 크기(SPEC-012): 노드마다의 막대 둘과 가용 영역 셋의 묶음.
+ * 옆에 놓이면 폭만 넓고(--cluster-w-sized) 높이는 그래프와 같다. 가운데의 자리는 100.5 이고 노드 한 줄의 묶음이 80(위아래 여백 4 + 이름표 14 + 틈 2 + 상자 60)이라,
+ * 둘째 줄은 머리("노드 4")까지 보이고 나머지는 스크롤한다 */
+.cluster[data-sized] {
+  width: var(--cluster-w-sized);
+}
+
+/* 아래: 노드 한 줄이 잘리지 않게 --cluster-h-low 보다 높다 */
+.graph-body[data-stacked='true'] > .cluster[data-sized] {
+  width: 100%;
+  height: calc(var(--cluster-h-low-sized) + var(--space-stack) + var(--border-w-thin));
+}
+
+/* 영역 셋은 늘 폭을 똑같이 나눈 세로 묶음이다. 폭이 글자에 기대지 않아 글꼴이 넓어도 노드 상자의 자리가 같다 */
+.cluster-zones {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-stack);
+  width: 100%;
+}
+
+.cluster-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pod-gap);
+  padding: var(--pod-gap);
+  border-radius: calc(var(--radius-sm) * 2);
+  background: var(--color-canvas);
+}
+
+/* 이름표: 넘치면 앞이 윗줄로 밀려 가려지고 "2a" 가 남는다(노드 상자의 머리와 같은 방식) */
+.cluster-zone-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  height: 1lh;
+  line-height: 1;
+  white-space: normal;
+}
+
+/* 가려진 윗줄의 글자 끝(p 의 꼬리)이 비치지 않게 줄 사이를 벌리고, 벌린 반만큼 내려 글자의 자리는 그대로 둔다 */
+.cluster-zone-label > span {
+  margin-bottom: calc((var(--text-sm) - 1lh) / 2);
+  line-height: 1.25;
+}
+
+.cluster-region {
+  white-space: nowrap;
+}
+
+/* 묶음이 넓으면(화면 폭 1024 바로 아래) 상자가 둘씩, 좁으면 하나씩. 상자의 폭은 모두 같다 */
+.cluster-zone-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--node-box-w)), 1fr));
+  gap: var(--space-stack-tight);
+}
+
+.cluster-zone .cluster-box {
+  min-width: 0;
+  background: var(--color-block);
+}
+
+/* 머리는 "노드 3" 뿐이라 상자에 넉넉히 든다. 빈칸을 좁히지 않는다 */
+.cluster-zone .cluster-box-label {
+  word-spacing: normal;
+}
+
+/* Pending 묶음: 글자 옆에 칸을 이어 놓는 낮은 한 줄. 그래프 옆에서 노드 한 줄 아래에 스크롤 없이 든다(80 + 틈 4 + 14 = 98) */
+.cluster[data-sized] .cluster-box[data-box='waiting'] {
+  flex-direction: row;
+  gap: var(--space-stack);
+  width: 100%;
+  padding-block: 0;
+  border-width: 0;
+}
+
+.cluster[data-sized] .cluster-box[data-box='waiting'] .cluster-pods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* 막대 둘: 이름 · 길이 · 백분율의 칸을 두 줄이 같이 써 길이를 서로 견줄 수 있다. 글꼴이 넓으면 막대가 먼저 줄고, 그다음 이름이 잘린다. 백분율은 남는다 */
+.node-usage {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(var(--node-usage-min-w), 1fr) max-content;
+  column-gap: var(--space-stack-tight);
+  align-items: center;
+  contain: inline-size;
+}
+
+.node-usage-row {
+  display: contents;
+}
+
+.node-usage-name {
+  overflow: hidden;
+}
+
+.node-usage-track {
+  height: var(--gauge-h);
+  border-radius: var(--radius-sm);
+  background: var(--color-track);
+}
+
+.node-usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-ink);
+}
+
+/* 자릿수가 달라도("8%"·"100%") 막대의 자리가 같다 */
+.node-usage-value {
+  min-width: var(--node-usage-value-w);
+  text-align: right;
+}
+
+/* 놓인 파드만. 상자 안에서 줄을 바꾸고, 파드가 없어도 한 줄의 자리는 있다 */
+.node-pods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pod-gap);
+  min-height: var(--pod-size);
+}
+
+/* "+N" 이 칸의 줄을 높이지 않게 */
+.node-more {
+  line-height: var(--pod-size);
+}
+
+/* 채움이 붙은 머리: 아주 길면 이름이 먼저 준다 */
+.cluster[data-sized] .cluster-head {
+  overflow: hidden;
+}
+
+/* 걸린 까닭: 범례 두 줄의 오른쪽 끝. 글꼴이 넓으면 두 줄로 감긴다 */
+.cluster[data-sized] .cluster-legend {
+  grid-template-columns: repeat(2, max-content) minmax(0, 1fr);
+}
+
+/* 셋째 칸은 걸린 까닭의 자리다. 범례의 말은 늘 앞의 두 칸에 둘씩 */
+.cluster[data-sized] .cluster-legend > span:nth-child(odd) {
+  grid-column: 1;
+}
+
+.cluster[data-sized] .cluster-legend > span:nth-child(even) {
+  grid-column: 2;
+}
+
+.cluster[data-sized] .cluster-cap {
+  grid-area: 1 / 3 / span 2;
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+  text-align: right;
+  white-space: normal;
 }

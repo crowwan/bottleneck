@@ -48,3 +48,12 @@ describe('SPEC-010 클러스터 칸의 글자', () => {
     )
   })
 })
+
+describe('SPEC-012 클러스터 칸의 글자', () => {
+  it('요약 문장의 노드 뒤에 클러스터 전체의 채움이 붙고, 걸린 까닭 "노드보다 큰 파드"는 맨 뒤다', () => {
+    const usage = { used: { cpu: 3120, memory: 6560 }, allocatable: { cpu: 4000, memory: 16_000 } }
+    expect(summaryOf({ readyNodes: 3, startingNodes: 1, usage, workloads: [workload('api', { running: 5 })], cappedBy: 'oversized' })).toBe(
+      'EKS 클러스터. 노드 3, 뜨는 중 1. CPU 78%, 메모리 41%. api 파드 Running 5. 노드보다 큰 파드',
+    )
+  })
+})
