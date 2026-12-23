@@ -178,7 +178,7 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
     await expectCenteredAt(page, 'EKS', floor)
     await expectOnGrid(page, 'EKS')
     await expect(panelOf(page).getByRole('textbox', { name: '이름' })).toHaveValue('EKS')
-    await expect(panelOf(page)).toContainText('컴퓨트')
+    await expect(panelOf(page)).toContainText('Deployment')
 
     // 놓은 뒤에는 올리면 뜨는 정보가 다시 뜬다
     await page.mouse.move(...xy(centerOf(await boxOf(blockNamed(page, 'DB')))), { steps: 4 })

@@ -9,14 +9,14 @@ import { checkScreenText, fromScreen, rejectText, screenText, toScreen } from '.
 
 type NumberLineFieldProps = {
   // 줄의 모양(값 이름·레이블·단위·슬라이더·값). 요소의 줄과 연결의 줄이 같이 쓴다
-  line: Pick<NumberLine<unknown>, 'field' | 'label' | 'unit' | 'slider' | 'value'>
+  line: Pick<NumberLine<unknown>, 'field' | 'label' | 'hint' | 'unit' | 'slider' | 'value'>
   command(value: number): EditCommand // 받은 값(아키텍처 값) → 고치는 명령
   actions: PanelActions
 }
 
 // 숫자 줄 하나(요소·연결 패널): 숫자 칸(Enter·떠날 때 반영, 화면 단위), 개수·비율은 슬라이더도(움직이는 동안 반영, 놓을 때 한 단계)
 export function NumberLineField({ line, command, actions }: NumberLineFieldProps) {
-  const { field, label, unit, slider } = line
+  const { field, label, hint, unit, slider } = line
   const screenValue = toScreen(line.value, unit)
   // 개수 슬라이더의 끝: 이 줄을 연 때 값의 4배. 숫자 칸에 더 큰 값을 넣으면 늘고 줄지 않는다(트래픽 슬라이더와 같다)
   const [countMax, setCountMax] = useState(() => sliderMax(screenValue))
@@ -29,11 +29,12 @@ export function NumberLineField({ line, command, actions }: NumberLineFieldProps
   // 받은 값이 끝보다 크면 끝을 늘린다(받은 값은 곧 line.value 로 돌아온다)
   if (slider === 'count' && screenValue > countMax) setCountMax(screenValue)
 
-  if (slider === null) return <NumberField label={label} unit={unit ?? undefined} {...text} />
+  if (slider === null) return <NumberField label={label} hint={hint} unit={unit ?? undefined} {...text} />
   const suffix = slider === 'count' ? '개' : '%'
   return (
     <SliderField
       label={label}
+      hint={hint}
       unit={unit ?? undefined}
       {...text}
       slider={{

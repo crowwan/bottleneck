@@ -273,7 +273,7 @@ describe('SPEC-005 그래프가 그릴 값 — 고른 요소의 이름표', () =
 
   it('AC-19 뜨는 중인 것이 있으면 파드가 "N+M" 이다', () => {
     // 1:00 에 뛰고 15초 뒤 첫 확인에서 넷을 만들어, 빈자리에 놓인 하나가 뜨기 시작한다
-    expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1', '자리 없음 3'])
+    expect(rateOf(exampleById('autoscaleApi').architecture, 'api', 80)).toEqual(['초당 600', '처리 한도 300 · 파드 3+1', 'Pending 3'])
   })
 
   it('SPEC-008 AC-8 파드가 0개로 쉬는 중이면 "파드 0", 깨어나는 중이면 "파드 0+1" 이다', () => {
@@ -311,7 +311,7 @@ describe('SPEC-005 그래프가 그릴 값 — 포인터 값', () => {
     pass(120)
 
     expect(pointed(history, 30.4)).toEqual({ at: 30, rate: ['초당 150', '처리 한도 300 · 파드 3'], response: '응답 80ms', down: false })
-    expect(pointed(history, 80)).toMatchObject({ at: 80, rate: ['초당 600', '처리 한도 300 · 파드 3+1', '자리 없음 3'], response: '응답 3.0초 · 오류 50%', down: true })
+    expect(pointed(history, 80)).toMatchObject({ at: 80, rate: ['초당 600', '처리 한도 300 · 파드 3+1', 'Pending 3'], response: '응답 3.0초 · 오류 50%', down: true })
     expect(pointed(history, 80, null).rate).toEqual(['초당 600'])
   })
 
@@ -463,21 +463,21 @@ describe('SPEC-006 그래프가 그릴 값 — 파드·자리 없음 이름표',
   const { architecture } = exampleById('autoscaleApi')
   const api = pickedElementOf(architecture, 'api')
 
-  it('AC-28 AC-30 자리 없는 파드가 있는 동안만 셋째 줄에 "자리 없음 N" 이 있다. 지금 값도 포인터 값도 같은 모양이다', () => {
+  it('AC-28 AC-30 자리 없는 파드가 있는 동안만 셋째 줄에 "Pending N" 이 있다. 지금 값도 포인터 값도 같은 모양이다', () => {
     const { loop, history, pass } = setup(architecture)
     const { axis } = graphDataOf(architecture, [])
     const now = () => nowMarkerOf(architecture, loop.getResult(), axis, api)?.rate
     const pointed = (at: number) => pointerMarkerOf(architecture, history, axis, at / 300, api).rate
 
     pass(76)
-    expect(now()).toEqual(['초당 600', '처리 한도 300 · 파드 3+1', '자리 없음 3'])
+    expect(now()).toEqual(['초당 600', '처리 한도 300 · 파드 3+1', 'Pending 3'])
     pass(44) // 2:00
-    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 5'])
+    expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4', 'Pending 5'])
     pass(32) // 2:32
     expect(now()).toEqual(['초당 600', '처리 한도 400 · 파드 4+5'])
 
     expect(pointed(72)).toEqual(['초당 600', '처리 한도 300 · 파드 3'])
-    expect(pointed(120)).toEqual(['초당 600', '처리 한도 400 · 파드 4', '자리 없음 5'])
+    expect(pointed(120)).toEqual(['초당 600', '처리 한도 400 · 파드 4', 'Pending 5'])
   })
 
   it('AC-28 Lambda 는 지금처럼 "개수 N" 이다', () => {

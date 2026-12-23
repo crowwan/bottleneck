@@ -1,6 +1,7 @@
 // 파일을 열지 못한 알림의 문장 (SPEC-004 "파일 불러오기"의 표). 코드 → 문장은 여기 한곳에.
 // 판 번호가 더 작거나 0·소수인 파일(otherVersion)과 읽기 자체가 실패한 파일(unreadable)은 표에 없어
 // "bottleneck 파일이 아닙니다"와 같이 본다(#91 에서 정함, 스펙 변경 이력)
+import { K8S_WORDS } from '../display/k8sWords'
 import type { Problem, ProblemCode } from '../sim/validate'
 import type { ReadFailure } from '../workspace/document'
 
@@ -44,7 +45,7 @@ const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   cycle: () => '연결이 순환을 이룹니다',
   outOfRange: (problem) => `${VALUE_OWNERS[problem.target]}의 값이 범위를 벗어났습니다`,
   minAboveMax: () => '자동 확장의 최소가 최대보다 큽니다',
-  podMinZero: () => '사용률 기준의 파드 최소가 0입니다',
+  podMinZero: () => `사용률 기준의 ${K8S_WORDS.minReplicas.word}가 0입니다`,
   nodeMinAboveMax: () => '노드 최소가 노드 최대보다 큽니다',
   unknownShape: () => '트래픽의 모양이 일정·서서히·갑자기·계단·몰아서 가운데 하나가 아닙니다',
   unknownDuration: () => '시험 길이가 5분이나 10분이 아닙니다',

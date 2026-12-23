@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Cluster } from './Cluster'
 import type { ClusterData, ClusterPod, PodState } from './clusterData'
 
-const SUMMARY = 'EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 도는 중 5, 뜨는 중 2, 자리 없음 3'
+const SUMMARY = 'EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 Running 5, ContainerCreating 2, Pending 3'
 
 function pod(state: PodState, change: Partial<ClusterPod> = {}): ClusterPod {
   return { workload: 'API 서버', state, other: false, down: false, ...change }
@@ -53,9 +53,9 @@ describe('SPEC-006 클러스터 칸', () => {
     ])
   })
 
-  it('AC-19 자리 없는 파드는 맨 뒤의 "자리 없음 N" 묶음에 그 수만큼 있고, 없으면 묶음이 없다', () => {
+  it('AC-19 자리 없는 파드는 맨 뒤의 "Pending N" 묶음에 그 수만큼 있고, 없으면 묶음이 없다', () => {
     const { rerender } = render(<Cluster data={DATA} />)
-    expect(boxes().at(-1)).toEqual({ box: 'waiting', label: '자리 없음 3', pods: ['waiting', 'waiting', 'waiting'] })
+    expect(boxes().at(-1)).toEqual({ box: 'waiting', label: 'Pending 3', pods: ['waiting', 'waiting', 'waiting'] })
 
     rerender(<Cluster data={{ ...DATA, waiting: 0, waitingPods: [] }} />)
     expect(boxes().map(({ box }) => box)).toEqual(['ready', 'ready', 'starting'])
@@ -63,11 +63,11 @@ describe('SPEC-006 클러스터 칸', () => {
 
   it('AC-19 그리지 않은 자리 없는 파드는 "+N", 글자는 정확한 수다', () => {
     const { rerender } = render(<Cluster data={{ ...DATA, waiting: 32, waitingPods: waitingPods(32) }} />)
-    expect(boxes().at(-1)?.label).toBe('자리 없음 32')
+    expect(boxes().at(-1)?.label).toBe('Pending 32')
     expect(boxes().at(-1)?.pods).toHaveLength(32)
 
     rerender(<Cluster data={{ ...DATA, waiting: 999_968, waitingPods: waitingPods(32) }} />)
-    expect(within(cluster()).getByText('자리 없음 999,968')).toBeVisible()
+    expect(within(cluster()).getByText('Pending 999,968')).toBeVisible()
     expect(within(cluster()).getByText('+999,936')).toBeVisible()
     expect(boxes().at(-1)?.pods).toHaveLength(32)
   })
@@ -84,9 +84,9 @@ describe('SPEC-006 클러스터 칸', () => {
     expect(within(cluster()).getByText('노드 최대')).toBeVisible()
   })
 
-  it('AC-21 범례에 도는 중·뜨는 중·자리 없음이 저마다 다른 모양의 견본과 함께 있다', () => {
+  it('AC-21 범례에 Running·ContainerCreating·Pending 이 저마다 다른 모양의 견본과 함께 있다', () => {
     render(<Cluster data={{ ...DATA, nodes: [], waiting: 0, waitingPods: [] }} />)
-    const keys = ['도는 중', '뜨는 중', '자리 없음'].map((label) => within(cluster()).getByText(label).querySelector<HTMLElement>('[data-pod]')?.dataset.pod)
+    const keys = ['Running', 'ContainerCreating', 'Pending'].map((label) => within(cluster()).getByText(label).querySelector<HTMLElement>('[data-pod]')?.dataset.pod)
 
     expect(keys).toEqual(['running', 'starting', 'waiting'])
   })
@@ -141,7 +141,7 @@ describe('SPEC-010 클러스터 칸 — 여러 Deployment', () => {
       fireEvent.pointerMove(cell)
       return tip()?.textContent
     })
-    expect(texts).toEqual(['API 서버 · 도는 중', '워커 · 도는 중', '워커 · 뜨는 중', '빈자리', 'API 서버 · 자리 없음', '워커 · 자리 없음'])
+    expect(texts).toEqual(['API 서버 · Running', '워커 · Running', '워커 · ContainerCreating', '빈자리', 'API 서버 · Pending', '워커 · Pending'])
 
     fireEvent.pointerMove(within(cluster()).getByText('노드 1 · a'))
     expect(tip()).toBeNull()
@@ -151,7 +151,7 @@ describe('SPEC-010 클러스터 칸 — 여러 Deployment', () => {
     const { rerender } = render(<Cluster data={SHARED} />)
     fireEvent.pointerMove(cells()[2])
     rerender(<Cluster data={{ ...SHARED, nodes: [{ number: 1, ready: true, slots: [pod('running'), null, pod('running', OTHER), null] }] }} />)
-    expect(tip()).toHaveTextContent('워커 · 도는 중')
+    expect(tip()).toHaveTextContent('워커 · Running')
     rerender(<Cluster data={{ ...SHARED, nodes: [] }} />)
     expect(tip()).toBeNull()
   })
@@ -160,8 +160,33 @@ describe('SPEC-010 클러스터 칸 — 여러 Deployment', () => {
     render(<Cluster data={SHARED} />)
     fireEvent.pointerDown(cells()[1], { pointerType: 'touch' })
     fireEvent.pointerLeave(cells()[1], { pointerType: 'touch' })
-    expect(tip()).toHaveTextContent('워커 · 도는 중')
+    expect(tip()).toHaveTextContent('워커 · Running')
     fireEvent.pointerDown(document.body, { pointerType: 'touch' })
     expect(tip()).toBeNull()
+  })
+})
+
+describe('SPEC-010 클러스터 칸 — 범례의 설명', () => {
+  it.each([
+    ['Running', '처리 한도에 드는 파드'],
+    ['ContainerCreating', '노드에 놓였고 파드가 뜨는 시간이 지나는 중'],
+    ['Pending', '만들어졌지만 놓일 노드가 없다'],
+  ])('AC-33 범례의 %s 에 올리면 "%s" 가 뜨고 벗어나면 사라진다', (word, hint) => {
+    render(<Cluster data={DATA} />)
+    const label = within(cluster()).getByText(word)
+
+    fireEvent.pointerEnter(label, { clientX: 10, clientY: 10 })
+    expect(screen.getByRole('tooltip')).toHaveTextContent(hint)
+    fireEvent.pointerLeave(label)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('AC-33 터치로 누르면 뜨고, 다른 곳을 누르면 사라진다. "다른 워크로드"에는 뜨지 않는다', () => {
+    render(<Cluster data={{ ...DATA, hasOthers: true }} />)
+    fireEvent.pointerDown(within(cluster()).getByText('Pending'), { pointerType: 'touch' })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('만들어졌지만 놓일 노드가 없다')
+
+    fireEvent.pointerDown(within(cluster()).getByText('다른 워크로드'), { pointerType: 'touch' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })

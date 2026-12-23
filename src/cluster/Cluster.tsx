@@ -1,8 +1,10 @@
 import { memo, useCallback, useState, type PointerEvent, type ReactNode } from 'react'
 import { formatCount } from '../display/format'
 import { formatWhole } from '../display/tipFormat'
+import { useWordTip } from '../tip/useWordTip'
+import { WordTip } from '../tip/WordTip'
 import type { ClusterData, ClusterNode, ClusterPod, PodState } from './clusterData'
-import { CAP_LABELS, nodeLabelOf, OTHERS_LABEL, POD_LABELS, podTipOf } from './clusterText'
+import { CAP_LABELS, nodeLabelOf, OTHERS_LABEL, POD_WORDS, podTipOf } from './clusterText'
 import { PodTip } from './PodTip'
 import './Cluster.css'
 
@@ -12,7 +14,7 @@ const NARROW_BOX_MAX = 8
 
 // 포인터 아래의 칸. 파드가 아니라 자리를 기억해, 포인터가 그대로인 채 그 자리의 파드가 바뀌면 글자도 바뀐다
 type PodSpot = {
-  readonly node: number | null // 노드의 번호. null 이면 "자리 없음" 묶음
+  readonly node: number | null // 노드의 번호. null 이면 "Pending" 묶음
   readonly seat: number
   readonly x: number
   readonly y: number
@@ -59,7 +61,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: Cl
           <NodeBox key={node.number} node={node} />
         ))}
         {waiting > 0 && (
-          <PodGroup box="waiting" label={`${POD_LABELS.waiting} ${formatWhole(waiting)}`} wide>
+          <PodGroup box="waiting" label={`${POD_WORDS.waiting.word} ${formatWhole(waiting)}`} wide>
             {waitingPods.map((pod, index) => (
               <Pod key={index} pod={pod} />
             ))}
@@ -69,10 +71,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: Cl
       </div>
       <div className="cluster-legend">
         {LEGEND.map((state) => (
-          <span key={state}>
-            <i className="pod" data-pod={state} />
-            {POD_LABELS[state]}
-          </span>
+          <LegendWord key={state} state={state} />
         ))}
         {hasOthers && (
           <span>
@@ -84,6 +83,19 @@ const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: Cl
     </div>
   )
 })
+
+// 범례의 말 하나. 올리면 설명 한 줄이 뜬다. 칸은 그림 하나라 포커스는 받지 않는다(SPEC-010 "클러스터 칸")
+function LegendWord({ state }: { state: PodState }) {
+  const { word, hint } = POD_WORDS[state]
+  const { id, anchor, pointer, describedBy } = useWordTip<HTMLSpanElement>()
+  return (
+    <span ref={anchor} className="cluster-word" {...pointer}>
+      <i className="pod" data-pod={state} />
+      {word}
+      {describedBy && <WordTip id={id} hint={hint} anchor={anchor} />}
+    </span>
+  )
+}
 
 function NodeBox({ node }: { node: ClusterNode }) {
   return (
@@ -97,7 +109,7 @@ function NodeBox({ node }: { node: ClusterNode }) {
 
 type PodGroupProps = { box: 'ready' | 'starting' | 'waiting'; number?: number; label: string; wide: boolean; children: ReactNode }
 
-// 글자 한 줄과 그 아래의 파드 칸들. 노드 상자(실선·점선)와 상자가 없는 "자리 없음" 묶음이 같이 쓴다
+// 글자 한 줄과 그 아래의 파드 칸들. 노드 상자(실선·점선)와 상자가 없는 "Pending" 묶음이 같이 쓴다
 function PodGroup({ box, number, label, wide, children }: PodGroupProps) {
   return (
     <div className="cluster-box" data-box={box} data-node={number}>

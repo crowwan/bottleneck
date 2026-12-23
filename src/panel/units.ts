@@ -1,5 +1,6 @@
 // 설정 패널의 화면 단위 (SPEC-003 "설정 패널: 요소"). 화면 값 ↔ 아키텍처 값을 바꾸는 곳은 여기 하나다.
 // 아키텍처는 시간이 초, 적중률·기준 사용률이 0~1 이다(SPEC-001). 화면은 자기 일 시간을 ms, 비율을 % 로 보인다
+import { K8S_WORDS } from '../display/k8sWords'
 import type { RejectReason } from '../edit/commands'
 import { checkValue } from '../edit/values'
 import { rangeOf, type Range, type ValueField } from '../sim/validate'
@@ -60,8 +61,8 @@ export function rangeText(range: Range, unit: Unit): string {
 
 // 명령이 받지 않은 이유 → 칸 아래 알림 문장. 두 줄이 어긋난 것은 어느 두 줄인지를 줄 이름으로, 방식에 맞지 않는 것은 방식과 함께, 그 밖은 그 줄이 받는 범위로 알린다
 export function rejectText(reason: RejectReason, field: ValueField, unit: Unit): string {
-  if (reason === 'minAboveMax') return '파드 최소는 파드 최대보다 클 수 없습니다'
-  if (reason === 'podMinZero') return '사용률 기준의 파드 최소는 1 이상이어야 합니다'
+  if (reason === 'minAboveMax') return `${K8S_WORDS.minReplicas.word}는 ${K8S_WORDS.maxReplicas.word}보다 클 수 없습니다`
+  if (reason === 'podMinZero') return `사용률 기준의 ${K8S_WORDS.minReplicas.word}는 1 이상이어야 합니다`
   if (reason === 'nodeMinAboveMax') return '노드 최소는 노드 최대보다 클 수 없습니다'
   return rangeText(rangeOf(field), unit)
 }

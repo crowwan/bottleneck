@@ -76,7 +76,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     // 노드 셋(열두 자리)에 API 서버 6 과 워커 6, 워커 둘은 자리가 없다
     await openShared(page, { api: 6, worker: 8, nodeMax: 3 })
     const [ink, faint, warn] = await Promise.all(['--color-ink', '--color-pod-other', '--color-warn'].map((token) => colorOf(page, token)))
-    const summary = 'EKS 클러스터. 노드 3. API 서버 파드 도는 중 6. 워커 파드 도는 중 6, 자리 없음 2. 노드 최대'
+    const summary = 'EKS 클러스터. 노드 3. API 서버 파드 Running 6. 워커 파드 Running 6, Pending 2. 노드 최대'
 
     await pick(page, 'API 서버')
     await expect(clusterOf(page)).toHaveAccessibleName(summary)
@@ -114,8 +114,8 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     const tip = page.getByRole('tooltip')
     const empty = clusterOf(page).locator('[data-box] [data-pod="empty"]')
     const cases = [
-      [podsOf(page, 'running', 'picked').first(), 'API 서버 · 도는 중'],
-      [podsOf(page, 'running', 'other').first(), '워커 · 도는 중'],
+      [podsOf(page, 'running', 'picked').first(), 'API 서버 · Running'],
+      [podsOf(page, 'running', 'other').first(), '워커 · Running'],
       [empty, '빈자리'],
     ] as const
     for (const [cell, text] of cases) {
@@ -139,22 +139,43 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     const cluster = clusterOf(page)
     await expect(cluster.getByText(/^노드\s\d+\s·\s[abc]$/)).toHaveText(['노드 1 · a', '노드 2 · b', '노드 3 · c', '노드 4 · a'])
     const area = await boxOf(cluster)
-    for (const label of ['도는 중', '뜨는 중', '자리 없음', '다른 워크로드']) {
+    for (const label of ['Running', 'ContainerCreating', 'Pending', '다른 워크로드']) {
       const box = await boxOf(cluster.getByText(label, { exact: true }))
       expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width)
       expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 0.5)
     }
   })
 
+  test('AC-33 범례의 말에 올리면 설명 한 줄이 포인터 곁, 화면 안에 뜨고 벗어나면 사라진다', async ({ page }) => {
+    await openShared(page, { api: 6, worker: 8, nodeMax: 3 })
+    await pick(page, 'API 서버')
+    const tip = page.getByRole('tooltip')
+    for (const [word, hint] of [
+      ['Running', '처리 한도에 드는 파드'],
+      ['ContainerCreating', '노드에 놓였고 파드가 뜨는 시간이 지나는 중'],
+      ['Pending', '만들어졌지만 놓일 노드가 없다'],
+    ]) {
+      await clusterOf(page).getByText(word, { exact: true }).hover()
+      await expect(tip).toHaveText(hint)
+      const box = await boxOf(tip)
+      expect(box.height).toBeLessThan(40) // 한 줄
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(1280)
+      expect(box.y + box.height).toBeLessThanOrEqual(720)
+    }
+    await clusterOf(page).getByText('다른 워크로드', { exact: true }).hover()
+    await expect(tip).toHaveCount(0)
+  })
+
   test('AC-28 폭 1024 미만에서는 칸이 그래프 아래에 있고, 범례는 한 줄이며, 뜨는 정보가 화면 안에 있다', async ({ page }) => {
     await page.setViewportSize({ width: 760, height: 844 })
     await openShared(page, { api: 6, worker: 8, nodeMax: 3 })
     await pick(page, '워커')
-    const [first, last] = await Promise.all(['도는 중', '다른 워크로드'].map((label) => boxOf(clusterOf(page).getByText(label, { exact: true }))))
+    const [first, last] = await Promise.all(['Running', '다른 워크로드'].map((label) => boxOf(clusterOf(page).getByText(label, { exact: true }))))
     expect(last.y).toBeCloseTo(first.y, 0)
     await podsOf(page, 'waiting', 'picked').first().hover()
     const tip = page.getByRole('tooltip')
-    await expect(tip).toHaveText('워커 · 자리 없음')
+    await expect(tip).toHaveText('워커 · Pending')
     const box = await boxOf(tip)
     expect(box.y + box.height).toBeLessThanOrEqual(844)
     expect(box.x + box.width).toBeLessThanOrEqual(760)

@@ -24,7 +24,7 @@ describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
     ],
     [
       { code: 'podMinZero', target: 'element', id: 'api', field: 'autoscale.min' },
-      '요소 api 의 autoscale.min: 사용률 기준의 파드 최소가 0이다',
+      '요소 api 의 autoscale.min: 사용률 기준의 minReplicas가 0이다',
     ],
     [
       { code: 'nodeMinAboveMax', target: 'element', id: 'api', field: 'nodes.min' },

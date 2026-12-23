@@ -16,7 +16,12 @@ export const TipContext = createContext<TipLink | null>(null)
 export function useTipTrigger(elementId: string) {
   const link = useContext(TipContext)
   if (!link) throw new Error('요소 모양은 캔버스(TipContext) 안에서만 그린다')
-  const { tips, tipId } = link
+  const trigger = useTipHandlers(link, elementId)
+  return { ...trigger, quietly: link.tips.quietly }
+}
+
+// 뜨는 것 하나의 처리기. 캔버스 밖의 것(말의 설명, useWordTip)도 자기 저장소로 같은 규칙을 쓴다
+export function useTipHandlers({ tips, tipId }: TipLink, elementId: string) {
   // 떠 있는 요소가 이 요소로 바뀌거나 이 요소에서 바뀔 때만 다시 그린다
   const shown = useSyncExternalStore(tips.subscribe, () => tips.getTarget()?.id === elementId)
 
@@ -44,5 +49,5 @@ export function useTipTrigger(elementId: string) {
     }
   }, [tips, elementId])
 
-  return { handlers, quietly: tips.quietly, describedBy: shown ? tipId : undefined }
+  return { handlers, describedBy: shown ? tipId : undefined }
 }

@@ -24,7 +24,7 @@ export function PodTip({ text, x, y, onClose }: { text: string; x: number; y: nu
   }, [text, x, y])
 
   return (
-    <div ref={layer} role="tooltip" className="tip-layer pod-tip">
+    <div ref={layer} role="tooltip" className="tip-layer tip-line">
       {text}
     </div>
   )

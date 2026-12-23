@@ -93,10 +93,10 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
 
   it('AC-26 요약 문장에 노드와 파드의 수가 있고, 0 인 것은 빼고, 걸린 까닭은 뒤에 붙는다', () => {
     const summary = (cluster: ClusterResult, cappedBy: ClusterData['cappedBy'] = null) => clusterDataOf(cluster, [API], 'api', cappedBy).summary
-    expect(summary(GROWING)).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 도는 중 5, 뜨는 중 2, 자리 없음 1')
-    expect(summary({ ...GROWING, pending: [], nodes: GROWING.nodes.slice(0, 1) })).toBe('EKS 클러스터. 노드 1. API 서버 파드 도는 중 4')
+    expect(summary(GROWING)).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 Running 5, ContainerCreating 2, Pending 1')
+    expect(summary({ ...GROWING, pending: [], nodes: GROWING.nodes.slice(0, 1) })).toBe('EKS 클러스터. 노드 1. API 서버 파드 Running 4')
     expect(summary({ ...GROWING, pending: [{ deployment: 'api', count: 999_968 }], nodes: [] }, 'nodes')).toBe(
-      'EKS 클러스터. 노드 0. API 서버 파드 자리 없음 999,968. 노드 최대',
+      'EKS 클러스터. 노드 0. API 서버 파드 Pending 999,968. 노드 최대',
     )
   })
 
@@ -170,7 +170,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       expect(data).toMatchObject({ name: 'EKS 클러스터', running: 4, readyNodes: 2, waiting: 5, hasOthers: false })
     })
 
-    it('문제 색은 진하게 그리는 파드 가운데 무너진 Deployment 의 도는 중에만 있다', () => {
+    it('문제 색은 진하게 그리는 파드 가운데 무너진 Deployment 의 Running 에만 있다', () => {
       const downWorker = { ...WORKER, down: true }
       const downsOf = (picked: string | null) =>
         clusterDataOf(SHARED, [API, downWorker], picked, null).nodes.map(({ slots }) => marksOf(slots).filter((mark) => mark.endsWith('!')))
@@ -187,10 +187,10 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     })
 
     it('AC-30 요약 문장은 고른 것과 상관없이 Deployment 마다의 수를 요소 목록의 차례로 읽는다', () => {
-      const text = 'EKS 클러스터. 노드 2. API 서버 파드 도는 중 2, 자리 없음 3. 워커 파드 도는 중 2, 뜨는 중 1, 자리 없음 2'
+      const text = 'EKS 클러스터. 노드 2. API 서버 파드 Running 2, Pending 3. 워커 파드 Running 2, ContainerCreating 1, Pending 2'
       for (const picked of ['api', 'worker', null]) expect(clusterDataOf(SHARED, [API, WORKER], picked, null).summary).toBe(text)
       expect(clusterDataOf(SHARED, [WORKER, API], 'api', 'nodes').summary).toBe(
-        'EKS 클러스터. 노드 2. 워커 파드 도는 중 2, 뜨는 중 1, 자리 없음 2. API 서버 파드 도는 중 2, 자리 없음 3. 노드 최대',
+        'EKS 클러스터. 노드 2. 워커 파드 Running 2, ContainerCreating 1, Pending 2. API 서버 파드 Running 2, Pending 3. 노드 최대',
       )
     })
 
@@ -220,9 +220,9 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       const result = readResult(createState(both))
       const read = createClusterReader()
       const summaryAfter = (elements: Architecture['elements']) => read(api, { ...same(both), current: { ...both, elements } }, result)?.summary
-      expect(summaryAfter(both.elements)).toMatch(/\. api 파드 도는 중 3\. worker 파드 도는 중 3$/)
-      expect(summaryAfter([...architecture.elements, { ...worker, name: '워커' }])).toMatch(/\. 워커 파드 도는 중 3$/)
-      expect(summaryAfter(architecture.elements)).toMatch(/\. worker 파드 도는 중 3$/)
+      expect(summaryAfter(both.elements)).toMatch(/\. api 파드 Running 3\. worker 파드 Running 3$/)
+      expect(summaryAfter([...architecture.elements, { ...worker, name: '워커' }])).toMatch(/\. 워커 파드 Running 3$/)
+      expect(summaryAfter(architecture.elements)).toMatch(/\. worker 파드 Running 3$/)
       expect(summaryAfter([...both.elements, eks('added')])).not.toContain('added')
     })
 

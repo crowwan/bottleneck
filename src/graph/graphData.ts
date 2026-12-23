@@ -54,7 +54,7 @@ export type LegendItem = { readonly line: 'traffic' | 'upcoming' | 'incoming' | 
 // 세로 선 하나와 그 옆 이름표. 지금 선과 포인터 선이 같은 모양을 쓴다
 export type GraphMarkerData = {
   readonly at: number
-  readonly rate: readonly string[] // 위 칸의 글자, 한 줄에 하나. 첫 줄이 굵다("초당 1,200", "처리 한도 1,000 · 파드 10+2", "자리 없음 2")
+  readonly rate: readonly string[] // 위 칸의 글자, 한 줄에 하나. 첫 줄이 굵다("초당 1,200", "처리 한도 1,000 · 파드 10+2", "Pending 2")
   readonly response: string | null // 아래 칸의 글자("응답 3.0초 · 오류 20%"). 지나지 않은 시각이면 null
   readonly down: boolean // 먼저 무너진 곳이 있는 때인가(아래 칸 글자가 빨강)
 }

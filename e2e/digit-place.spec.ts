@@ -78,7 +78,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
     // 화면이 따라가 ALB 는 위 끝에 걸린다. 다 보이는 앞 블록에 올린다
     const eks = centerOf(await boxOf(blockNamed(page, 'EKS')))
     await page.mouse.move(eks.x + 3, eks.y)
-    await expect(tip).toContainText('컴퓨트 · EKS')
+    await expect(tip).toContainText('Deployment · EKS')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Shift+Tab')
     await expect(blockNamed(page, 'SQS')).toBeFocused()

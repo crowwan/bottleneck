@@ -1,13 +1,13 @@
 /* 클러스터 칸(SPEC-006). 상자와 칸은 먹과 회색, 빨강은 무너진 동안의 도는 중인 파드, 주황은 자리 없음뿐이다.
  * 고르지 않은 Deployment 의 파드는 옅은 회색 하나로만 그린다(SPEC-010). 움직임 효과는 없다 */
 
-/* 그래프의 오른쪽: 폭은 토큰, 높이는 그래프와 같다. 머리·범례는 남고 가운데만 스크롤한다 */
+/* 그래프의 오른쪽: 폭은 토큰(그래프가 --graph-w-min 보다 짧아지면 그만큼 준다), 높이는 그래프와 같다. 머리·범례는 남고 가운데만 스크롤한다 */
 .cluster {
   display: flex;
-  flex: none;
+  flex: 0 1 var(--cluster-w);
   flex-direction: column;
   gap: var(--space-stack-tight);
-  width: var(--cluster-w);
+  min-width: 0;
   height: var(--graph-h);
   padding-left: var(--space-gutter);
   border-left: var(--border-w-thin) solid var(--color-line);
@@ -20,6 +20,7 @@
 
 /* 그래프의 아래: 폭 전체에 낮게(기본값의 범위가 상자 두 줄에 든다) */
 .graph-body[data-stacked='true'] > .cluster {
+  flex: none;
   width: 100%;
   height: calc(var(--cluster-h-low) + var(--space-stack) + var(--border-w-thin));
   padding-top: var(--space-stack);
@@ -158,31 +159,21 @@
   background: none;
 }
 
-/* 범례: 한 줄에 들지 않으면(다른 워크로드가 있을 때) 감긴다. 그만큼 가운데가 낮아진다 */
+/* 올리면 설명이 뜨는 말 */
+.cluster-word {
+  cursor: help;
+}
+
+/* 범례: 한 줄에 들지 않으면(다른 워크로드가 있을 때, 화면 폭 1024 안팎) 감긴다. 그만큼 가운데가 낮아진다 */
 .cluster-legend {
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 0 var(--space-gutter);
+  gap: 0 var(--space-stack);
 }
 
 .cluster-legend span {
   display: flex;
   align-items: center;
   gap: var(--space-stack-tight);
-}
-
-/* 파드 칸에 올리면 뜨는 정보: 요소의 정보와 같은 종이에 한 줄. 아주 긴 이름은 폭 안에서 감긴다 */
-.pod-tip {
-  box-sizing: border-box;
-  max-width: var(--tip-w);
-  padding: var(--space-stack-tight) var(--space-stack);
-  border: var(--border-w-thin) solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-block);
-  box-shadow: var(--shadow-float);
-  color: var(--color-ink);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-  overflow-wrap: anywhere;
 }

@@ -113,16 +113,16 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
 
     expect(textbox('이름')).toHaveValue('API 서버')
     expect(textbox('이름')).not.toHaveAttribute('readonly')
-    expect(within(panel()).getByText('컴퓨트')).toBeVisible()
+    expect(within(panel()).getByText('Deployment')).toBeVisible()
     expect(within(panel()).getByRole('combobox', { name: '제품' })).toHaveValue('eks')
     expect(within(panel()).getAllByRole('option').map((option) => option.textContent)).toEqual(['EKS', 'Lambda'])
     expect(numberFields()).toEqual([
-      ['개수', '16'],
+      ['replicas', '16'],
       ['하나당 동시 처리 수', '8'],
       ['자기 일 시간', '60'],
     ])
     expect(textbox('자기 일 시간')).toHaveAccessibleDescription('ms')
-    expect(within(panel()).getByRole('slider', { name: '개수' })).toHaveAttribute('aria-valuetext', '16개')
+    expect(within(panel()).getByRole('slider', { name: 'replicas' })).toHaveAttribute('aria-valuetext', '16개')
     toggleGroup('파드 확장')
     expect(within(panel()).getByRole('switch', { name: '자동 확장' })).not.toBeChecked()
   })
@@ -231,13 +231,13 @@ describe('SPEC-003 설정 패널: 요소 — 숫자 칸', () => {
 })
 
 describe('SPEC-003 설정 패널: 요소 — 슬라이더', () => {
-  it('AC-18 개수 슬라이더를 움직이는 동안 바로 반영되고, 끌기 한 번(놓을 때까지)은 되돌리기 한 단계다', () => {
+  it('AC-18 replicas 슬라이더를 움직이는 동안 바로 반영되고, 끌기 한 번(놓을 때까지)은 되돌리기 한 단계다', () => {
     const { store } = renderPanel('api')
-    const slider = within(panel()).getByRole('slider', { name: '개수' })
+    const slider = within(panel()).getByRole('slider', { name: 'replicas' })
 
     fireEvent.change(slider, { target: { value: '20' } })
     expect(settingsOf(store, 'api').count).toBe(20)
-    expect(textbox('개수')).toHaveValue('20')
+    expect(textbox('replicas')).toHaveValue('20')
     fireEvent.change(slider, { target: { value: '24' } })
     fireEvent.pointerUp(slider)
 
@@ -260,13 +260,13 @@ describe('SPEC-003 설정 패널: 요소 — 슬라이더', () => {
     expect(steps(store)).toBe(1)
   })
 
-  it('AC-18 개수 슬라이더의 끝은 패널을 연 때 값의 4배이고, 숫자 칸에 더 큰 값을 넣으면 늘어나 슬라이더를 내려도 줄지 않는다', () => {
+  it('AC-18 replicas 슬라이더의 끝은 패널을 연 때 값의 4배이고, 숫자 칸에 더 큰 값을 넣으면 늘어나 슬라이더를 내려도 줄지 않는다', () => {
     renderPanel('api')
-    const slider = () => within(panel()).getByRole('slider', { name: '개수' })
+    const slider = () => within(panel()).getByRole('slider', { name: 'replicas' })
     expect(slider()).toHaveAttribute('max', '64')
 
-    type('개수', '100')
-    enter('개수')
+    type('replicas', '100')
+    enter('replicas')
     expect(slider()).toHaveAttribute('max', '100')
     fireEvent.change(slider(), { target: { value: '10' } })
 
@@ -282,11 +282,11 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
     fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
 
     expect(numberFields()).toEqual([
-      ['개수', '16'],
+      ['replicas', '16'],
       ['하나당 동시 처리 수', '8'],
       ['자기 일 시간', '60'],
-      ['파드 최소', '2'],
-      ['파드 최대', '30'],
+      ['minReplicas', '2'],
+      ['maxReplicas', '30'],
       ['기준 사용률', '70'],
       ['확인 주기', '15'],
       ['줄이기 전 기다림', '300'],
@@ -294,13 +294,13 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
     ])
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ enabled: true })
     fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
-    expect(within(panel()).queryByRole('textbox', { name: '파드 최소' })).not.toBeInTheDocument()
+    expect(within(panel()).queryByRole('textbox', { name: 'minReplicas' })).not.toBeInTheDocument()
   })
 
   it.each([
-    ['파드 최소', '40'],
-    ['파드 최대', '1'],
-  ])('AC-19 %s 에 %s 를 넣어 파드 최소가 파드 최대보다 커지면 받지 않고 "파드 최소는 파드 최대보다 클 수 없습니다"', (label, text) => {
+    ['minReplicas', '40'],
+    ['maxReplicas', '1'],
+  ])('AC-19 %s 에 %s 를 넣어 minReplicas 가 maxReplicas 보다 커지면 받지 않고 "minReplicas는 maxReplicas보다 클 수 없습니다"', (label, text) => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
     toggleGroup('파드 확장')
     const before = settingsOf(store, 'api')
@@ -309,7 +309,7 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
     enter(label)
 
     expect(settingsOf(store, 'api')).toEqual(before)
-    expect(within(panel()).getByText('파드 최소는 파드 최대보다 클 수 없습니다')).toBeVisible()
+    expect(within(panel()).getByText('minReplicas는 maxReplicas보다 클 수 없습니다')).toBeVisible()
   })
 
   it('AC-19 기준 사용률은 % 로 넣는다', () => {
@@ -460,7 +460,7 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     const { select } = renderPanel('api', AUTOSCALE_ON)
 
     for (const [selected, title, summary, line] of [
-      ['api', '파드 확장', '사용률 70% · 15초마다', '파드 최소'],
+      ['api', '파드 확장', '사용률 70% · 15초마다', 'minReplicas'],
       [CLUSTER, '노드 확장', 'Karpenter · 뜨는 데 60초', '노드 최소'],
     ] as const) {
       select(selected)
@@ -497,11 +497,11 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect(head('노드 확장')).toHaveAccessibleDescription('Cluster Autoscaler · 뜨는 데 180초')
   })
 
-  it('AC-15 파드 방식을 바꾸면 그 방식의 줄이 보이고 기본값이 채워진다. 파드 최대·파드가 뜨는 시간은 그대로다', () => {
+  it('AC-15 파드 방식을 바꾸면 그 방식의 줄이 보이고 기본값이 채워진다. maxReplicas·파드가 뜨는 시간은 그대로다', () => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
     toggleGroup('파드 확장')
     for (const [label, value] of [
-      ['파드 최대', '40'],
+      ['maxReplicas', '40'],
       ['확인 주기', '3'],
       ['줄이기 전 기다림', '10'],
       ['파드가 뜨는 시간', '12'],
@@ -514,8 +514,8 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
 
     expect(methodOf('파드 확장')).toHaveValue('queue')
     expect(numberFields().slice(3)).toEqual([
-      ['파드 최소', '0'],
-      ['파드 최대', '40'],
+      ['minReplicas', '0'],
+      ['maxReplicas', '40'],
       ['파드 하나가 맡을 건수', '5'],
       ['확인 주기', '15'],
       ['0개에서 깨우는 주기', '30'],
@@ -525,7 +525,7 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect(textbox('파드 하나가 맡을 건수')).toHaveAccessibleDescription('건')
 
     choose(methodOf('파드 확장'), 'utilization')
-    expect(labelsIn('파드 확장')).toEqual(['파드 최소', '파드 최대', '기준 사용률', '확인 주기', '줄이기 전 기다림', '파드가 뜨는 시간'])
+    expect(labelsIn('파드 확장')).toEqual(['minReplicas', 'maxReplicas', '기준 사용률', '확인 주기', '줄이기 전 기다림', '파드가 뜨는 시간'])
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ method: 'utilization', min: 2, max: 40, targetUtilization: 0.7, startupTime: 12 })
   })
 
@@ -647,36 +647,36 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('AC-9 사용률 기준에서 파드 최소 0 은 받지 않고 알리며, 큐 기준에서는 받는다', () => {
+  it('AC-9 사용률 기준에서 minReplicas 0 은 받지 않고 알리며, 큐 기준에서는 받는다', () => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
     toggleGroup('파드 확장')
 
-    type('파드 최소', '0')
-    enter('파드 최소')
-    expect(textbox('파드 최소')).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    type('minReplicas', '0')
+    enter('minReplicas')
+    expect(textbox('minReplicas')).toHaveAccessibleDescription('사용률 기준의 minReplicas는 1 이상이어야 합니다')
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ min: 2 })
-    fireEvent.blur(textbox('파드 최소'))
+    fireEvent.blur(textbox('minReplicas'))
 
     choose(methodOf('파드 확장'), 'queue')
-    type('파드 최소', '3')
-    enter('파드 최소')
-    type('파드 최소', '0')
-    enter('파드 최소')
-    expect(textbox('파드 최소')).not.toHaveAttribute('aria-invalid')
+    type('minReplicas', '3')
+    enter('minReplicas')
+    type('minReplicas', '0')
+    enter('minReplicas')
+    expect(textbox('minReplicas')).not.toHaveAttribute('aria-invalid')
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ min: 0 })
   })
 
-  it('파드 최대가 0 이라 사용률 기준을 고를 수 없으면 큐 기준인 채로 까닭을 알리고, 칸을 떠나면 알림이 사라진다', () => {
+  it('maxReplicas 가 0 이라 사용률 기준을 고를 수 없으면 큐 기준인 채로 까닭을 알리고, 칸을 떠나면 알림이 사라진다', () => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
     toggleGroup('파드 확장')
     choose(methodOf('파드 확장'), 'queue')
-    type('파드 최대', '0')
-    enter('파드 최대')
+    type('maxReplicas', '0')
+    enter('maxReplicas')
 
     choose(methodOf('파드 확장'), 'utilization')
 
     expect(methodOf('파드 확장')).toHaveValue('queue')
-    expect(methodOf('파드 확장')).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    expect(methodOf('파드 확장')).toHaveAccessibleDescription('사용률 기준의 minReplicas는 1 이상이어야 합니다')
     expect(steps(store)).toBe(2)
     fireEvent.blur(methodOf('파드 확장'))
     expect(methodOf('파드 확장')).not.toHaveAccessibleDescription()
@@ -732,7 +732,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
 
   it('다른 요소를 고르면 패널의 칸과 슬라이더 끝이 그 요소의 것으로 바뀐다(앞 요소에서 치던 글자가 남지 않는다)', () => {
     const { select } = renderPanel('api')
-    type('개수', '99')
+    type('replicas', '99')
 
     select('worker')
 
@@ -874,5 +874,86 @@ describe('SPEC-003 설정 패널: 연결 — 값 바꾸기', () => {
     select({ type: 'connection', id: 'c2' })
 
     expect(textbox('타임아웃')).toHaveValue('3')
+  })
+})
+
+describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
+  const tip = () => screen.queryByRole('tooltip')
+
+  it('AC-32 Deployment 를 고르면 종류가 "Deployment", 개수가 replicas 이고 나머지 칸의 이름은 그대로다', () => {
+    renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+
+    expect(within(panel()).getByText('Deployment')).toBeVisible()
+    expect(within(panel()).queryByText('컴퓨트')).not.toBeInTheDocument()
+    expect(numberFields().map(([label]) => label)).toEqual([
+      'replicas',
+      '하나당 동시 처리 수',
+      '자기 일 시간',
+      'minReplicas',
+      'maxReplicas',
+      '기준 사용률',
+      '확인 주기',
+      '줄이기 전 기다림',
+      '파드가 뜨는 시간',
+    ])
+  })
+
+  it('AC-32 AC-33 Lambda 는 "컴퓨트"와 "개수" 그대로이고, 올리거나 포커스가 가도 설명이 없다', () => {
+    renderPanel('worker')
+    const kind = within(panel()).getByText('컴퓨트')
+    expect(within(panel()).queryByRole('button', { name: '컴퓨트' })).not.toBeInTheDocument()
+
+    fireEvent.pointerEnter(kind)
+    fireEvent.pointerEnter(within(panel()).getByText('개수'))
+    act(() => textbox('개수').focus())
+    expect(tip()).toBeNull()
+  })
+
+  it.each([
+    ['Deployment', '같은 파드를 여럿 띄우는 워크로드'],
+    ['replicas', 'Deployment 의 파드 수'],
+    ['minReplicas', '파드 확장이 지키는 가장 적은 파드 수'],
+    ['maxReplicas', '파드 확장이 지키는 가장 많은 파드 수'],
+  ])('AC-33 %s 에 올리면 "%s" 가 뜨고 벗어나면 사라진다', (word, hint) => {
+    renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+    const label = within(panel()).getByText(word)
+
+    fireEvent.pointerEnter(label, { clientX: 10, clientY: 10 })
+    expect(tip()).toHaveTextContent(hint)
+    fireEvent.pointerLeave(label)
+    expect(tip()).toBeNull()
+  })
+
+  it('AC-33 칸이나 Deployment 에 포커스가 가면 설명이 뜨고 그 설명으로 읽히며, 하나만 뜬다. 떠나거나 Esc 면 사라진다', () => {
+    renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
+
+    act(() => textbox('replicas').focus())
+    expect(textbox('replicas')).toHaveAccessibleDescription('Deployment 의 파드 수')
+    act(() => textbox('minReplicas').focus())
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1)
+    expect(textbox('minReplicas')).toHaveAccessibleDescription('파드 확장이 지키는 가장 적은 파드 수')
+    expect(textbox('replicas')).not.toHaveAccessibleDescription()
+
+    fireEvent.keyDown(textbox('minReplicas'), { key: 'Escape' })
+    expect(tip()).toBeNull()
+
+    act(() => within(panel()).getByText('Deployment').focus())
+    expect(within(panel()).getByText('Deployment')).toHaveAccessibleDescription('같은 파드를 여럿 띄우는 워크로드')
+    act(() => textbox('자기 일 시간').focus())
+    expect(tip()).toBeNull()
+  })
+
+  it('AC-33 설명이 떠 있는 채로 다른 요소를 고르면 설명도 사라지고, 다시 골라도 저절로 뜨지 않는다', () => {
+    const { select } = renderPanel('api')
+    fireEvent.pointerEnter(within(panel()).getByText('replicas'))
+    expect(tip()).not.toBeNull()
+
+    select('db')
+    expect(tip()).toBeNull()
+    select('api')
+    expect(tip()).toBeNull()
   })
 })

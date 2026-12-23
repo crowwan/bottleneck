@@ -297,7 +297,8 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeInTheDocument()
     expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true])
     expect(within(section).getAllByRole('button', { name: '파드 확장' }).map((head) => head.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
-    expect(within(section).getAllByRole('slider', { name: '개수' })).toHaveLength(3)
+    expect(within(section).getAllByRole('slider', { name: 'replicas' })).toHaveLength(2)
+    expect(within(section).getAllByRole('slider', { name: '개수' })).toHaveLength(1) // Lambda
     // SPEC-010 EKS 견본 둘의 "클러스터 설정"과 클러스터를 고른 패널
     expect(within(section).getAllByRole('button', { name: '클러스터 설정' })).toHaveLength(2)
     expect(within(section).getByRole('heading', { name: 'EKS 클러스터' })).toBeInTheDocument()
@@ -406,7 +407,7 @@ describe('디자인 카탈로그', () => {
     ])
     fireEvent.click(heads[0])
     expect(heads[0]).toHaveAttribute('aria-expanded', 'true')
-    expect(section.getAllByRole('combobox', { name: '방식' }).at(-1)).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    expect(section.getAllByRole('combobox', { name: '방식' }).at(-1)).toHaveAccessibleDescription('사용률 기준의 minReplicas는 1 이상이어야 합니다')
   })
 
   it('SPEC-008 "쉬는 중" 블록을 평소와 고름으로 보인다', () => {
