@@ -1,9 +1,9 @@
 ---
 id: SPEC-014
 title: 뜬 화면 틀 — 캔버스가 화면 전부, 고른 것은 카드 하나에
-status: approved
+status: in-progress
 milestone: v0.4
-issue:
+issue: "#302"
 prototype: https://claude.ai/artifact/PpuoDAX8D9zjAA4LmEfSic
 updated: 2026-12-24
 ---
@@ -280,3 +280,4 @@ updated: 2026-12-24
 |---|---|
 | 2026-12-23 | 초안. 화면 점검 · 전체 레이아웃 시안 · 디자인 시안에서 고른 것으로 씀 |
 | 2026-12-24 | 승인. 열린 질문 셋은 초안에 적은 추천대로 정함 |
+| 2026-12-24 | 이슈 분해: 상위 #302, 하위 #303~#310 |
