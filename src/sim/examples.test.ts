@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 예시 여섯의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010 "예시"). 돌렸을 때의 숫자는 examples-run.test.ts
+// 예시 일곱의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시"). 돌렸을 때의 숫자는 examples-run.test.ts
 import { describe, expect, it } from 'vitest'
 import type { Architecture, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
@@ -30,7 +30,7 @@ function withoutPlace({ name, product, kind, settings }: SimElement) {
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
-  it('AC-16 예시는 여섯이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시") 표의 순서·이름·한 줄 설명 그대로다', () => {
+  it('AC-16 예시는 일곱이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시", 일곱째는 SPEC-012 AC-28) 표의 순서·이름·한 줄 설명 그대로다', () => {
     expect(EXAMPLES.map(({ id, name, description }) => ({ id, name, description }))).toEqual([
       { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
       { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
@@ -38,6 +38,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
       { id: 'autoscaleApi', name: '자동 확장하는 API', description: '몰리면 늘어나는 동안 밀린다' },
       { id: 'idleWorker', name: '쉬다가 깨어나는 워커', description: '쌓이면 깨어나고 비우면 쉰다' },
       { id: 'sharedNodes', name: '노드를 나눠 쓰는 API 와 워커', description: '자리가 없어 노드를 기다린다' },
+      { id: 'memoryWorker', name: '메모리가 먼저 차는 워커', description: 'CPU 는 남는데 노드가 는다' },
     ])
   })
 
@@ -80,7 +81,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
   })
 
   it('AC-16 Deployment 가 하나인 예시의 요소는 기준 예시의 가로 간격(200)으로 왼쪽에서 오른쪽 한 줄에 놓인다', () => {
-    for (const id of ['apiDb', 'cachedApi', 'autoscaleApi'] as const) {
+    for (const id of ['apiDb', 'cachedApi', 'autoscaleApi', 'memoryWorker'] as const) {
       const elements = exampleById(id).architecture.elements
       expect(elements.map((element) => element.y), id).toEqual(elements.map(() => 0))
       expect(elements.map((element) => element.x), id).toEqual(elements.map((_, index) => index * 200))
@@ -188,5 +189,28 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시 여섯�
     const { settings } = PRODUCTS.eks
     expect(elementNamed(example, 'api').settings).toEqual({ ...settings, count: 2, autoscale: { ...settings.autoscale, enabled: true } })
     expect(elementNamed(example, 'worker').settings).toEqual({ ...settings, count: 6 })
+  })
+})
+
+describe('SPEC-012 노드의 크기 — 예시 일곱째의 구성', () => {
+  const example = exampleById('memoryWorker')
+
+  it('AC-28 "메모리가 먼저 차는 워커" 는 사용자 → 접수(Lambda) → 큐(SQS) → 워커(EKS) 다', () => {
+    expect(linksOf(example.architecture)).toEqual(['사용자(user) → 접수(lambda)', '접수(lambda) → 큐(sqs)', '큐(sqs) → 워커(eks)'])
+  })
+
+  it('AC-28 사용자의 모양은 "갑자기", 꼭대기는 초당 1,000, 시험 길이는 5분이다', () => {
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 1000, shape: 'spike' })
+    expect(example.architecture.duration).toBe(300)
+  })
+
+  it('AC-28 워커는 요청량 250m · 3,072Mi, 큐에 쌓인 것 기준·파드 4~10 이고 나머지는 그 방식과 EKS 의 기본값이다', () => {
+    const { settings } = PRODUCTS.eks
+    expect(elementNamed(example, '워커').settings).toEqual({
+      ...settings,
+      count: 4,
+      requests: { cpu: 250, memory: 3072 },
+      autoscale: { ...settings.autoscale, enabled: true, method: 'queue', min: 4, max: 10, perPod: 5, wakeInterval: 30, interval: 15, scaleDownWait: 300 },
+    })
   })
 })
