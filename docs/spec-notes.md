@@ -2,6 +2,8 @@
 
 `CLAUDE.md` 의 "현재 상태"에 있던 이슈별 기록이다. 그 부분의 코드를 고치기 전에 해당 스펙을 찾아 읽는다. 지금 동작의 기준은 스펙과 코드다.
 
+E2E 요령: 자리를 재는 테스트는 열거나 새로 고친 뒤 `e2e/docPage.ts` 의 `opened` 를 지나서 잰다(블록이 보이고 글꼴 조각이 모두 실릴 때까지). `document.fonts.ready` 는 이미 달라고 한 조각만 기다려, 뒤에 여는 창의 글자가 또 바뀐다(#242).
+
 - 끝난 스펙: SPEC-010 클러스터 하나에 워크로드 여럿 (`docs/specs/SPEC-010-shared-cluster.md`, done 2026-12-23, 상위 이슈 #225, 하위 #226~#234, 수동 QA AC-26·43 의 눈으로 보기와 AC-44·45·46 이 남음 — `docs/qa-checklist.md`). v0.3 의 첫 단계. 시안 `docs/sian/workloads-v1.html`(https://claude.ai/artifact/5oPAQyye2DSnXhgt79BVrq)에서 셋 다 추천안: 틀은 저절로(클러스터 하나) · 고른 워크로드만 진하게 · Service 는 연결 선의 이름표. EKS 컴퓨트가 클러스터 하나의 Deployment 가 되고 노드는 클러스터의 것이 된다(저장 형식 판 5). 차례: #226 계산과 저장(바탕) → #227 도는 중 설정 · #228 클러스터 칸 · #230 틀과 고르기 · #232 Service 이름표(서로 겹치지 않음) → #229 말 · #231 클러스터 패널 · #233 예시 → #234 마무리
   - #226(PR #236): 클러스터 하나의 계산과 저장 형식 판 5. 문서에 `Architecture.cluster`(기본값 `DEFAULT_CLUSTER`), Deployment 인지는 `isDeployment` 하나로 묻는다. 파드는 만든 차례의 한 목록(`src/sim/cluster.ts`), `nextAutoscale` 이 걸음의 처음에 클러스터를 한 번 맞춘다(Deployment 마다 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기). 노드 목록은 `SimResult.cluster`, 요소에는 `unplaced`·`canGrow`. 명령 `setNodes`. v0.2 와 같은지는 `src/test/v02Runs.ts` 와 견준다(다시 만들지 않는다), v0.2.0 이 쓴 판 4 글자는 `src/test/savedV4.ts`. 예시 "쉬다가 깨어나는 워커"는 노드 최소 3·최대 20
   - #227(PR #237): 도는 중에 replicas·파드 확장 켜고 끄기·들어온 Deployment 는 그것만 처음 상태로(`admitPods`), 노드당 파드 수만 클러스터 전체. 멈춘 채 놓은 EKS 의 칸은 고리의 `getNextCluster()`(다음 한 걸음의 모습). 노드 번호는 개수를 바꿔도 1 로 돌아가지 않는다
