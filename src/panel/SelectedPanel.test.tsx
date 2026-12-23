@@ -120,6 +120,8 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
       ['replicas', '16'],
       ['하나당 동시 처리 수', '8'],
       ['자기 일 시간', '60'],
+      ['requests.cpu', '450'],
+      ['requests.memory', '1024'],
     ])
     expect(textbox('자기 일 시간')).toHaveAccessibleDescription('ms')
     expect(within(panel()).getByRole('slider', { name: 'replicas' })).toHaveAttribute('aria-valuetext', '16개')
@@ -285,6 +287,8 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
       ['replicas', '16'],
       ['하나당 동시 처리 수', '8'],
       ['자기 일 시간', '60'],
+      ['requests.cpu', '450'],
+      ['requests.memory', '1024'],
       ['minReplicas', '2'],
       ['maxReplicas', '30'],
       ['기준 사용률', '70'],
@@ -509,7 +513,7 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     choose(methodOf('파드 확장'), 'queue')
 
     expect(methodOf('파드 확장')).toHaveValue('queue')
-    expect(numberFields().slice(3)).toEqual([
+    expect(numberFields().slice(5)).toEqual([
       ['minReplicas', '0'],
       ['maxReplicas', '40'],
       ['파드 하나가 맡을 건수', '5'],
@@ -884,6 +888,8 @@ describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
       'replicas',
       '하나당 동시 처리 수',
       '자기 일 시간',
+      'requests.cpu',
+      'requests.memory',
       'minReplicas',
       'maxReplicas',
       '기준 사용률',
@@ -909,6 +915,8 @@ describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
     ['replicas', 'Deployment 의 파드 수'],
     ['minReplicas', '파드 확장이 지키는 가장 적은 파드 수'],
     ['maxReplicas', '파드 확장이 지키는 가장 많은 파드 수'],
+    ['requests.cpu', '파드 하나가 노드에서 차지하는 CPU 의 자리(1,000m = vCPU 하나)'],
+    ['requests.memory', '파드 하나가 노드에서 차지하는 메모리의 자리'],
   ])('AC-33 %s 에 올리면 "%s" 가 뜨고 벗어나면 사라진다', (word, hint) => {
     renderPanel('api', AUTOSCALE_ON)
     toggleGroup('파드 확장')
@@ -949,5 +957,110 @@ describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
     expect(tip()).toBeNull()
     select('api')
     expect(tip()).toBeNull()
+  })
+})
+
+describe('SPEC-012 설정 패널의 노드의 크기', () => {
+  const note = (text: string) => within(panel()).getByText(text)
+  const instance = () => within(within(panel()).getByRole('group', { name: '노드 확장' })).getByRole('combobox', { name: '인스턴스 종류' })
+  const requestsOf = (store: EditorStore) => settingsOf(store, 'api').requests
+
+  function commit(name: string, text: string): void {
+    type(name, text)
+    enter(name)
+  }
+
+  it('AC-12 "자기 일 시간" 아래에 단위 m·Mi 의 두 칸이 있고, 값 하나를 고치는 것이 되돌리기 한 단계다. 다른 값은 그대로다', () => {
+    const { store } = renderPanel('api')
+    const before = settingsOf(store, 'api')
+    expect(numberFields().slice(2)).toEqual([
+      ['자기 일 시간', '60'],
+      ['requests.cpu', '450'],
+      ['requests.memory', '1024'],
+    ])
+    expect(textbox('requests.cpu')).toHaveAccessibleDescription('m')
+    expect(textbox('requests.memory')).toHaveAccessibleDescription('Mi')
+
+    commit('requests.cpu', '250')
+    expect(steps(store)).toBe(1)
+    commit('requests.memory', '3072')
+    expect(steps(store)).toBe(2)
+    expect(settingsOf(store, 'api')).toEqual({ ...before, requests: { cpu: 250, memory: 3072 } })
+
+    act(() => store.update(undo))
+    expect(requestsOf(store)).toEqual({ cpu: 250, memory: 1024 })
+    expect(textbox('requests.memory')).toHaveValue('1024')
+    act(() => store.update(undo))
+    expect(settingsOf(store, 'api')).toEqual(before)
+  })
+
+  it.each([
+    ['requests.cpu', '9', '10~8,000 사이의 정수만 받습니다'],
+    ['requests.cpu', '450.5', '10~8,000 사이의 정수만 받습니다'],
+    ['requests.memory', '32769', '16~32,768 사이의 정수만 받습니다'],
+  ])('AC-12 %s 에 "%s" 를 넣으면 받지 않고 "%s" 가 보인다', (label, text, alert) => {
+    const { store } = renderPanel('api')
+    commit(label, text)
+
+    expect(steps(store)).toBe(0)
+    expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
+    expect(within(panel()).getByText(alert)).toBeVisible()
+  })
+
+  it('AC-12 Lambda 에는 요청량의 칸과 한 줄이 없다', () => {
+    renderPanel('worker')
+    expect(within(panel()).queryByRole('textbox', { name: /^requests/ })).not.toBeInTheDocument()
+    expect(within(panel()).queryByText(/하나에 \d+개/)).not.toBeInTheDocument()
+  })
+
+  it('AC-13 칸 아래 한 줄이 요청량을 바꾸면 따라 바뀌고, 클러스터의 인스턴스 종류를 바꾸고 돌아와도 따라 바뀌어 있다', () => {
+    const { select } = renderPanel('api')
+    expect(note('m7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
+
+    commit('requests.cpu', '250')
+    expect(note('m7g.large 하나에 7개 — CPU 가 먼저 찬다')).toBeVisible()
+    commit('requests.memory', '3072')
+    expect(note('m7g.large 하나에 2개 — 메모리가 먼저 찬다')).toBeVisible()
+
+    select(CLUSTER)
+    fireEvent.change(instance(), { target: { value: 'r7g.large' } })
+    select('api')
+    expect(note('r7g.large 하나에 5개 — 메모리가 먼저 찬다')).toBeVisible()
+  })
+
+  it('AC-14 하나도 들어가지 않는 요청량은 받고, 한 줄이 놓이지 않는 까닭을 말한다', () => {
+    const { store } = renderPanel('api')
+    commit('requests.cpu', '2000')
+
+    expect(requestsOf(store)).toEqual({ cpu: 2000, memory: 1024 })
+    expect(note('m7g.large 에는 놓이지 않는다 — CPU 요청이 줄 수 있는 양(1,930m)보다 크다')).toBeVisible()
+    commit('requests.cpu', '450')
+    commit('requests.memory', '8000')
+    expect(note('m7g.large 에는 놓이지 않는다 — 메모리 요청이 줄 수 있는 양(7,518Mi)보다 크다')).toBeVisible()
+  })
+
+  it('AC-15 클러스터의 "노드 확장"에 인스턴스 종류 여섯과 줄 수 있는 양이 있고 "노드당 파드 수"는 없다. 고르는 것이 되돌리기 한 단계다', () => {
+    const { store } = renderPanel(CLUSTER)
+    const nodes = store.get().present.cluster.nodes
+    expect(instance()).toHaveValue('m7g.large')
+    expect(within(instance()).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      't4g.medium · 2 vCPU · 4 GiB',
+      'c7g.large · 2 vCPU · 4 GiB',
+      'm7g.large · 2 vCPU · 8 GiB',
+      'r7g.large · 2 vCPU · 16 GiB',
+      'm7g.xlarge · 4 vCPU · 16 GiB',
+      'm7g.2xlarge · 8 vCPU · 32 GiB',
+    ])
+    expect(note('줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지')).toBeVisible()
+    expect(within(panel()).queryByText('노드당 파드 수')).not.toBeInTheDocument()
+
+    fireEvent.change(instance(), { target: { value: 'm7g.xlarge' } })
+    expect(store.get().present.cluster.nodes).toEqual({ ...nodes, instanceType: 'm7g.xlarge' })
+    expect(steps(store)).toBe(1)
+    expect(note('줄 수 있는 양 CPU 3,920m · 메모리 15,391Mi · 파드 58개까지')).toBeVisible()
+
+    act(() => store.update(undo))
+    expect(instance()).toHaveValue('m7g.large')
+    expect(note('줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지')).toBeVisible()
   })
 })

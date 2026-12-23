@@ -5,8 +5,8 @@ import type { RejectReason } from '../edit/commands'
 import { checkValue } from '../edit/values'
 import { rangeOf, type Range, type ValueField } from '../sim/validate'
 
-// 칸 뒤의 단위 글자. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번·건은 아키텍처 값 그대로다
-export type Unit = 'ms' | '%' | '초' | '번' | '건' | null
+// 칸 뒤의 단위 글자. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번·건·m·Mi 는 아키텍처 값 그대로다
+export type Unit = 'ms' | '%' | '초' | '번' | '건' | 'm' | 'Mi' | null
 
 // 화면 값 = 아키텍처 값 × 배수
 function scaleOf(unit: Unit): number {

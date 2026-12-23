@@ -172,6 +172,28 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     }
   })
 
+  it('SPEC-012 AC-14 AC-22 패널에서 요청량을 빈 노드보다 크게 넣으면 패널의 "놓이지 않는다"와 칸의 "노드보다 큰 파드"가 같이 나오고, 되돌리면 같이 사라진다', () => {
+    const frames = renderApp()
+    pick('API 서버')
+    const panel = within(screen.getByRole('complementary', { name: '설정' }))
+    const shown = () => [panel.queryByText(/에는 놓이지 않는다/) !== null, within(cluster()).queryByText('노드보다 큰 파드') !== null]
+    const setCpu = (text: string) => {
+      const field = panel.getByRole('textbox', { name: 'requests.cpu' })
+      fireEvent.change(field, { target: { value: text } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      runFor(frames, 0.6)
+    }
+    // 경계: 1,930m 이 m7g.large 의 줄 수 있는 양이다
+    setCpu('1930')
+    expect(shown()).toEqual([false, false])
+    setCpu('1931')
+    expect(shown()).toEqual([true, true])
+    expect(within(cluster()).getByText('Pending 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    runFor(frames, 0.6)
+    expect(shown()).toEqual([false, false])
+  })
+
   it('AC-19 자리 없는 파드가 아주 많아도(개수 100만) 칸을 다 그리지 않고 정확한 수가 보인다', () => {
     renderApp({ id: 'apiDb', compute: (settings) => ({ ...settings, count: 1_000_000 }) })
     pick('API 서버')

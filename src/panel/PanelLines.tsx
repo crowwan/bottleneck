@@ -30,7 +30,7 @@ export function PanelLines<Change extends KindSettings | NodeSettings>({ lines, 
         </FieldGroup>
       )
     }
-    if (line.type === 'note') return <PanelNote key="note">{line.text}</PanelNote>
+    if (line.type === 'note') return <PanelNote key={line.text}>{line.text}</PanelNote>
     if (line.type === 'switch') {
       return <SwitchField key={line.label} label={line.label} checked={line.checked} onChange={(checked) => actions.edit(commandOf(line.change(checked)))} />
     }

@@ -140,18 +140,51 @@ describe('SPEC-012 노드의 크기 — 놓기와 노드 늘리기', () => {
   })
 })
 
-describe('SPEC-012 노드의 크기 — 도는 중에 값이 바뀌면 앞 크기로 놓인 채 남지 않는다', () => {
-  const sizes = (requests: PodRequests) => ({ a: { count: 3, requests }, b: { count: 4, requests: SMALL } })
-  const before = at(cluster(sizes(HALF)), 1)
+describe('SPEC-012 노드의 크기 — 도는 중에 설정을 바꾸면', () => {
+  // a 는 셋 그대로, b 는 5초의 확인에서 넷이 여덟이 되어 2초 동안 뜬다
+  const sizes = (requests: PodRequests) => ({ a: { count: 3, requests }, b: { count: 4, requests: SMALL, autoscale: { enabled: true } } })
+  const BUSY = 1000
+  const running = cluster(sizes(HALF), {}, BUSY)
+  const before = at(running, 5.5)
 
-  it('요청량이 바뀐 Deployment 는 새 크기로 다시 놓인다', () => {
-    expect(shapeOf(before)).toBe('aab abbb')
-    expect(shapeOf(step(cluster(sizes(SMALL)), before))).toBe('baaa bbb')
+  // 노드마다 그 Deployment 의 파드: 도는 중 o, 뜨는 중 ~
+  const podsOf = (state: SimState, deployment: string) =>
+    clusterOf(readResult(state)).nodes.map(({ number, pods }) => {
+      const phases = pods.filter((pod) => pod.deployment === deployment).map(({ phase }) => (phase === 'running' ? 'o' : '~'))
+      return `${number}:${phases.join('')}`
+    })
+
+  it('AC-9 한 Deployment 의 요청량을 바꾸면 그것만 새 크기의 처음 상태로 놓이고, 다른 Deployment 의 파드는 노드도 뜨는 중인 것도 그대로다', () => {
+    expect(podsOf(before, 'a')).toEqual(['1:oo', '2:o'])
+    expect(podsOf(before, 'b')).toEqual(['1:o', '2:ooo~~~~'])
+
+    const changed = cluster(sizes({ cpu: 300, memory: 256 }), {}, BUSY)
+    const after = step(changed, before)
+    // a 는 번호가 낮은 노드부터: 노드 1 에 셋(900m)이 다 들어간다
+    expect(podsOf(after, 'a')).toEqual(['1:ooo', '2:'])
+    expect(podsOf(after, 'b')).toEqual(['1:o', '2:ooo~~~~'])
+    expect(clusterOf(readResult(after)).nodes.map(({ used }) => used.cpu)).toEqual([1000, 700])
+
+    // 뜨는 시간도 처음부터 다시 세지 않는다: 바꾸지 않은 것과 같은 걸음에 도는 중이 된다
+    for (let steps = 1; steps <= 2 * ONE_SECOND; steps += 1) {
+      expect(podsOf(run(changed, steps, before), 'b'), `${steps}걸음 뒤`).toEqual(podsOf(run(running, steps, before), 'b'))
+    }
+    expect(podsOf(at(changed, 2, before), 'b')).toEqual(['1:o', '2:ooooooo'])
   })
 
-  it('인스턴스 종류가 바뀌면 클러스터 전체가 새 크기의 처음 상태다', () => {
-    const larger = cluster(sizes(HALF), { instanceType: 'm7g.xlarge' })
-    expect(shapeOf(step(larger, before))).toBe(shapeOf(createState(larger)))
-    expect(shapeOf(createState(larger))).toBe('aaabbbb')
+  it('AC-9 요청량을 빈 노드보다 크게 바꾸면 그 Deployment 만 모두 Pending 이 되고 다른 Deployment 는 그대로다', () => {
+    const after = step(cluster(sizes(HUGE), {}, BUSY), before)
+    expect(clusterOf(readResult(after)).pending).toEqual([{ deployment: 'a', count: 3 }])
+    expect(podsOf(after, 'b')).toEqual(['1:o', '2:ooo~~~~'])
+  })
+
+  it('AC-10 인스턴스 종류를 바꾸면 클러스터 전체가 처음 상태다: 늘어난 파드와 뜨는 중인 것이 없고 노드가 새 크기로 다시 놓인다. 시각은 이어진다', () => {
+    const larger = cluster(sizes(HALF), { instanceType: 'm7g.xlarge' }, BUSY)
+    const after = step(larger, before)
+
+    expect(shapeOf(after)).toBe(shapeOf(createState(larger)))
+    expect(podsOf(after, 'a')).toEqual(['1:ooo'])
+    expect(podsOf(after, 'b')).toEqual(['1:oooo'])
+    expect(readResult(after).time).toBeGreaterThan(readResult(before).time)
   })
 })

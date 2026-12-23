@@ -212,10 +212,10 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await tabTo(page, panelOf(page).getByRole('textbox', { name: '이름' }))
     const visited = await walkWithTab(page, panelOf(page))
 
-    // 이름·Deployment(설명)·제품·replicas(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간,
+    // 이름·Deployment(설명)·제품·replicas(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·requests.cpu·requests.memory,
     // 파드 확장(머리·자동 확장·HPA 알아보기·방식·minReplicas·maxReplicas·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림·파드가 뜨는 시간),
     // 클러스터 설정, 알아보기, 지우기
-    expect(visited).toBe(21)
+    expect(visited).toBe(23)
   })
 
   test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {
@@ -229,8 +229,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
-    // 머리·Karpenter 알아보기·방식·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지, 알아보기
-    expect(await walkWithTab(page, panelOf(page))).toBe(9)
+    // 머리·Karpenter 알아보기·방식·인스턴스 종류·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지, 알아보기
+    expect(await walkWithTab(page, panelOf(page))).toBe(10)
   })
 
   test('SPEC-010 AC-42 키보드만으로 틀의 머리에 가서 클러스터를 고르고 노드 설정을 바꾸면, 틀의 노드 수가 따라 바뀐다. "클러스터 설정" 단추로 가도 같다', async ({ page }) => {
