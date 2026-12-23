@@ -27,7 +27,7 @@ function renderApp({ wide = true, architecture = BASELINE_ARCHITECTURE }: { wide
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )

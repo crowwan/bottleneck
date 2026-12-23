@@ -77,11 +77,11 @@ type AppProps = {
   frames?: FrameSource
   visibility?: Visibility
   screenWidth?: ScreenWidth
-  // 알림 한 줄의 저장소(SPEC-004). 테스트가 손으로 넘기는 타이머로 만든 것을 넣는다. 없으면 브라우저 타이머로 만든다
+  // 알림 한 줄의 저장소(SPEC-004). 테스트가 저장소를 직접 다룰 때 넣는다. 없으면 timer 로 만든다
   notices?: NoticeStore
-  // 브라우저 저장소(없으면 localStorage, null 은 저장소가 없는 것), 저장을 미루는 타이머, 페이지 닫힘. 테스트가 넣는다
+  // 브라우저 저장소(없으면 localStorage, null 은 저장소가 없는 것), 타이머(저장을 미루는 0.5초와 알림의 4초), 페이지 닫힘. 테스트가 넣는다
   storage?: KeyValueStorage | null
-  saveTimer?: Timer
+  timer?: Timer
   pageHide?: PageHide
   // 앱의 버전. 테스트가 옛것·새것을 본 브라우저를 가르려고 넣는다. 없으면 package.json 의 것
   version?: string
@@ -101,15 +101,15 @@ export function App({
   screenWidth,
   notices: givenNotices,
   storage,
-  saveTimer = BROWSER_TIMER,
+  timer = BROWSER_TIMER,
   pageHide = browserPageHide,
   version = APP_VERSION,
   mac = usesCommandKey(navigator.platform),
 }: AppProps) {
   // 알림은 다른 것을 열어 LiveView 를 다시 세워도 이어지도록 그 바깥에서 갖는다
-  const [notices] = useState(() => givenNotices ?? createNoticeStore())
+  const [notices] = useState(() => givenNotices ?? createNoticeStore(timer))
   const [usedStorage] = useState(() => (storage === undefined ? browserStorage() : storage))
-  const { workspace, unreadable } = useWorkspace({ initialDocument, storage: usedStorage, timer: saveTimer, notices, visibility, pageHide })
+  const { workspace, unreadable } = useWorkspace({ initialDocument, storage: usedStorage, timer, notices, visibility, pageHide })
   // 연 문서(계산 고리·편집 상태·슬라이더 끝의 처음 값)와 연 횟수. 고치는 동안의 문서는 작업 공간에 있다
   const [opened, setOpened] = useState(() => ({ document: workspace.get().workspace.current, count: 0 }))
   const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)

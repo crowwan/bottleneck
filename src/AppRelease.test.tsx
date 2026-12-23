@@ -18,12 +18,12 @@ import { CURRENT_KEY, type KeyValueStorage } from './workspace/storage'
 
 const VERSION = `v${packageVersion.split('.').slice(0, 2).join('.')}`
 
-type Rendered = { frames: ManualFrames; storage: MemoryStorage; saveTimer: ManualTimer }
+type Rendered = { frames: ManualFrames; storage: MemoryStorage; timer: ManualTimer }
 
 function renderApp({ wide = true, initialDocument }: { wide?: boolean; initialDocument?: WorkDocument } = {}): Rendered {
   const frames = manualFrames()
   const storage = memoryStorage()
-  const saveTimer = manualTimer()
+  const timer = manualTimer()
   render(
     <App
       initialDocument={initialDocument}
@@ -31,12 +31,12 @@ function renderApp({ wide = true, initialDocument }: { wide?: boolean; initialDo
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={storage}
-      saveTimer={saveTimer}
+      timer={timer}
       pageHide={manualPageHide()}
     />,
   )
   act(() => frames.advance(0))
-  return { frames, storage, saveTimer }
+  return { frames, storage, timer }
 }
 
 // 연결 하나가 없는 요소를 가리켜 문제 목록 화면이 뜨는 문서
@@ -147,13 +147,13 @@ describe('SPEC-007 새로운 기능 보기 — 창이 떠 있는 동안의 앱',
   })
 
   it('AC-13 여닫아도 되돌릴 것이 생기지 않고 저장소에 쓰지 않는다', () => {
-    const { storage, saveTimer } = renderApp()
-    act(() => saveTimer.advance(SAVE_DELAY_MS * 2))
+    const { storage, timer } = renderApp()
+    act(() => timer.advance(SAVE_DELAY_MS * 2))
     const before = { writes: storage.writes, items: new Map(storage.items) }
 
     openWhatsNew()
     fireEvent.click(closeButton())
-    act(() => saveTimer.advance(SAVE_DELAY_MS * 2))
+    act(() => timer.advance(SAVE_DELAY_MS * 2))
 
     expect(undoButton()).toBeDisabled()
     expect(storage.items).toEqual(before.items)
@@ -179,7 +179,7 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
         screenWidth={manualScreenWidth(true)}
         notices={createNoticeStore(noticeTimer)}
         storage={storage}
-        saveTimer={manualTimer()}
+        timer={manualTimer()}
         pageHide={manualPageHide()}
       />,
     )

@@ -26,7 +26,7 @@ function renderApp({ id = 'autoscaleApi', wide = true, compute = (settings) => s
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )

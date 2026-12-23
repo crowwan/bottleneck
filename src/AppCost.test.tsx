@@ -19,7 +19,7 @@ function renderApp({ architecture = exampleById('asyncQueue').architecture, wide
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )

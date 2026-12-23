@@ -15,7 +15,7 @@ function renderApp(requestsPerSecond = 500, speed: '1배' | '16배' = '1배'): M
       frames={frames}
       visibility={manualVisibility()}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )
