@@ -52,7 +52,32 @@ describe('디자인 카탈로그', () => {
       '클러스터 틀',
       '알아보기 창',
       '캔버스 단추',
+      '비용 단추',
+      '비용 단추가 있는 위 줄',
+      '비용 내역',
+      '패널의 값 한 줄',
     ])
+  })
+
+  it('SPEC-013 비용 단추가 있는 위 줄을 폭 1280 · 760 · 390 에서 보통 · 긴 값 · 넓은 글꼴로 보이고, 1024 미만은 짧은 글자다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '비용 단추가 있는 위 줄' })
+    const buttons = within(section).getAllByRole('button', { name: /^비용 시간당/ })
+
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      ...['비용 시간당 $0.50▾', '비용 시간당 $12,345▾', '비용 시간당 $12,345▾'],
+      ...['$0.50/시간▾', '$12,345/시간▾', '$12,345/시간▾'],
+      ...['$0.50/시간▾', '$12,345/시간▾', '$12,345/시간▾'],
+      '$3.33/시간▾',
+    ])
+    expect(within(section).getByRole('group', { name: '비용 내역' })).toBeInTheDocument()
+  })
+
+  it('SPEC-013 비용 내역을 제품마다의 줄 · 요소 30개 · 빈 것으로 보인다', () => {
+    render(<Catalog />)
+    const samples = within(screen.getByRole('region', { name: '비용 내역' })).getAllByRole('group', { name: '비용 내역' })
+
+    expect(samples.map((sample) => within(sample).queryAllByRole('listitem').length)).toEqual([6, 30, 0])
   })
 
   it('SPEC-004 이름 단추를 위 줄 안에서 평소·펼침·긴 이름으로 보인다', () => {
