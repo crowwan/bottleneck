@@ -9,7 +9,7 @@ export type TipLink = {
 
 export const TipContext = createContext<TipLink | null>(null)
 
-// 요소 하나를 올리면 뜨는 정보에 잇는다: 요소를 감싸는 곳에 달 처리기와, 그 요소의 것이 떠 있을 때의 aria-describedby
+// 요소(또는 연결 선, SPEC-010) 하나를 올리면 뜨는 정보에 잇는다: 요소를 감싸는 곳에 달 처리기와, 그 요소의 것이 떠 있을 때의 aria-describedby
 // - 마우스(펜): 들어오고 움직이면 포인터를 따라 뜨고, 벗어나면 사라진다
 // - 누르기: 그 자리에 뜬다. 터치는 손가락을 떼도 남고 다른 곳을 누르면 사라진다(TipLayer)
 // - 포커스: 블록 옆에 뜨고, 포커스가 나가면 사라진다. 앱이 넘긴 포커스(quietly 안에서 옮긴 것)로는 뜨지 않는다
@@ -21,7 +21,7 @@ export function useTipTrigger(elementId: string) {
   const shown = useSyncExternalStore(tips.subscribe, () => tips.getTarget()?.id === elementId)
 
   const handlers = useMemo(() => {
-    function hover(event: PointerEvent<HTMLElement>): void {
+    function hover(event: PointerEvent<Element>): void {
       if (event.pointerType !== 'touch') tips.pointerAt(elementId, event.clientX, event.clientY)
     }
     return {
@@ -31,10 +31,10 @@ export function useTipTrigger(elementId: string) {
       onPointerLeave() {
         tips.pointerLeave(elementId)
       },
-      onPointerDown(event: PointerEvent<HTMLElement>) {
+      onPointerDown(event: PointerEvent<Element>) {
         tips.press(elementId, event.clientX, event.clientY, event.pointerType === 'touch' ? 'touch' : 'mouse')
       },
-      onFocus(event: FocusEvent<HTMLElement>) {
+      onFocus(event: FocusEvent<Element>) {
         const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect()
         tips.focus(elementId, { left, top, right, bottom })
       },

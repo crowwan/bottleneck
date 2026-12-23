@@ -1,0 +1,46 @@
+/* Service 이름표(SPEC-010): 선의 Deployment 쪽 끝 곁의 보조 글자. 평소 색이 없고, 바닥 색을 깔아 밑을 지나는 다른 선·점과 섞이지 않는다.
+ * 자리의 기준은 선의 끝(left·top)이고, 어느 쪽 몇째 줄인지(data-side·x·y, --service-row, servicePlace.ts)에 따라 띄운다 */
+.service-label {
+  position: absolute;
+  color: var(--color-ink-sub);
+  background: var(--color-canvas);
+  font-size: var(--text-canvas-note);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(var(--service-x), var(--service-y));
+}
+
+/* 옆면: 화살촉과 점을 비켜 위·아래로 */
+.service-label:is([data-side='left'], [data-side='right']) {
+  --service-shift-x: 0%;
+  --service-shift-y: var(--service-gap);
+}
+
+/* 같은 끝에 다른 연결도 닿으면 비스듬히 오는 그 화살촉까지 비킨다. 위·아래 면은 이미 멀리 있다 */
+.service-label[data-crowded='true']:is([data-side='left'], [data-side='right']) {
+  --service-shift-x: var(--service-arrow);
+}
+
+/* 위·아래 면: 선의 옆으로, 그리고 블록의 배지·이름표보다 멀리 */
+.service-label:is([data-side='top'], [data-side='bottom']) {
+  --service-shift-x: var(--service-gap);
+  --service-shift-y: var(--service-rise);
+}
+
+.service-label[data-x='before'] {
+  --service-x: calc(-100% - var(--service-shift-x));
+}
+
+.service-label[data-x='after'] {
+  --service-x: var(--service-shift-x);
+}
+
+.service-label[data-y='above'] {
+  --service-y: calc(-100% - var(--service-shift-y) - var(--service-row) * 100%);
+}
+
+.service-label[data-y='below'] {
+  --service-y: calc(var(--service-shift-y) + var(--service-row) * 100%);
+}

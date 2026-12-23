@@ -29,6 +29,12 @@
   color: var(--color-ink-sub);
 }
 
+.element-tip .element-tip-line {
+  margin: var(--space-stack) 0 0;
+  padding-top: var(--space-stack);
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
 .element-tip-values {
   display: grid;
   gap: var(--space-stack-tight);

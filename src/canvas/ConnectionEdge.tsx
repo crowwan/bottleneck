@@ -1,6 +1,10 @@
-import { BaseEdge, getStraightPath, useViewport, type ConnectionLineComponentProps, type EdgeProps } from '@xyflow/react'
+import { BaseEdge, EdgeLabelRenderer, getStraightPath, useViewport, type ConnectionLineComponentProps, type EdgeProps } from '@xyflow/react'
 import { ConnectionDots } from '../dots/ConnectionDots'
 import type { ConnectionMode } from '../sim/architecture'
+import { useTipTrigger } from '../tip/TipContext'
+import { connectionTipId } from '../tip/tipStore'
+import { useService } from './BlockContext'
+import { ServiceLabel } from './ServiceLabel'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode } from './toFlow'
 import './ConnectionEdge.css'
 
@@ -10,12 +14,30 @@ const SELECTED_ARROW_ID = 'connection-arrow-selected'
 
 // 연결 선: 두 요소의 붙는 자리를 곧게 잇고, 그 위로 흐르는 점(#27)을 얹는다
 // 고른 연결(selected)은 굵은 먹색 선과 먹색 화살촉
+// Deployment 로 들어오는 호출이면 끝에 Service 이름표가 붙고, 선에 올리면 그 정보가 뜬다(SPEC-010). 이름표는 모든 선·점 위,
+// 블록 아래의 층(EdgeLabelRenderer)에 그려 어느 연결의 점도 이름표를 덮지 않는다
 export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: EdgeProps<ConnectionEdgeType>) {
   const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY })
+  const service = useService(id)
+  const { handlers } = useTipTrigger(connectionTipId(id))
+  // Service 가 없는 연결에는 뜰 정보가 없다. 감싸는 곳은 그대로 둬 Service 가 생기고 없어져도 점이 처음부터 다시 흐르지 않는다
   return (
     <>
-      <ConnectionLine id={id} path={path} mode={data?.mode} selected={selected} />
-      <ConnectionDots id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} />
+      <g
+        className={service ? 'connection-hover' : undefined}
+        onPointerEnter={service ? handlers.onPointerEnter : undefined}
+        onPointerMove={service ? handlers.onPointerMove : undefined}
+        onPointerLeave={service ? handlers.onPointerLeave : undefined}
+        onPointerDown={service ? handlers.onPointerDown : undefined}
+      >
+        <ConnectionLine id={id} path={path} mode={data?.mode} selected={selected} />
+        <ConnectionDots id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} />
+      </g>
+      {service && data?.service && (
+        <EdgeLabelRenderer>
+          <ServiceLabel label={service.label} place={data.service} x={targetX} y={targetY} />
+        </EdgeLabelRenderer>
+      )}
     </>
   )
 }

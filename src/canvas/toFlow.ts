@@ -4,6 +4,8 @@
 import type { Edge, Node } from '@xyflow/react'
 import { connectionMode, type Architecture, type ConnectionMode, type SimElement } from '../sim/architecture'
 import { MODE_LABELS } from '../element/kinds'
+import { isDeployment } from '../sim/products'
+import { servicePlaces, type InboundLine, type ServicePlace } from './servicePlace'
 import { hasManyElements, selectedElementIds, type Selection } from './selection'
 
 // 요소에는 블록 값을 싣지 않는다. 값은 요소 모양(ElementNode)이 자기 id 로 저장소에서 읽는다(blockStore.ts).
@@ -11,7 +13,8 @@ import { hasManyElements, selectedElementIds, type Selection } from './selection
 export type ElementNodeData = Record<string, never>
 export type ElementNode = Node<ElementNodeData, 'element'>
 
-export type ConnectionEdgeData = { mode: ConnectionMode }
+// service: Service 이름표가 붙는 연결(SPEC-010)이면 그 자리
+export type ConnectionEdgeData = { mode: ConnectionMode; service?: ServicePlace }
 export type ConnectionEdge = Edge<ConnectionEdgeData, 'connection'> & { data: ConnectionEdgeData }
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -49,6 +52,8 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
     }),
   )
 
+  const places = servicePlaces(inboundLines(architecture, byId))
+
   // 검사를 통과한 아키텍처만 받으므로 앞·뒤 요소는 늘 있다. 없으면 그리지 않는다
   const edges = architecture.connections.flatMap((connection): ConnectionEdge[] => {
     const from = byId.get(connection.from)
@@ -65,7 +70,7 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
         target: to.id,
         sourceHandle: `out-${out}`,
         targetHandle: `in-${into}`,
-        data: { mode },
+        data: { mode, service: places.get(connection.id) },
         // 선은 그림이라 이름으로 방식과 앞·뒤를 읽힌다. 조사가 이름의 받침에 따라 바뀌지 않게 "에서 … 까지"
         // 고른 선은 요소 블록처럼 이름 끝에 "고름"
         ariaLabel: `${MODE_LABELS[mode]}: ${from.name}에서 ${to.name}까지${selected ? ', 고름' : ''}`,
@@ -80,14 +85,22 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
   return { nodes, edges }
 }
 
-// 그리는 모양이 같은가: 요소의 id·종류·이름·자리와 연결의 id·앞·뒤. 트래픽·설정값·연결의 값은 보지 않는다.
+// 그리는 모양이 같은가: 요소의 id·종류·제품·이름·자리와 연결의 id·앞·뒤. 제품은 Service 이름표가 있고 없음을 가른다
+// (EKS 와 Lambda, SPEC-010. 멈춘 동안 바꿔도 걸음을 기다리지 않고 붙고 사라진다). 트래픽·설정값·연결의 값은 보지 않는다.
 // 같으면 캔버스가 React Flow 의 요소·연결을 새로 만들지 않는다(걸음마다 바뀌는 값으로 React Flow 가 다시 맞추지 않게)
 export function sameLayout(a: Architecture, b: Architecture): boolean {
   if (a === b) return true
   if (a.elements.length !== b.elements.length || a.connections.length !== b.connections.length) return false
   const elementsSame = a.elements.every((element, index) => {
     const other = b.elements[index]
-    return element.id === other.id && element.kind === other.kind && element.name === other.name && element.x === other.x && element.y === other.y
+    return (
+      element.id === other.id &&
+      element.kind === other.kind &&
+      element.product === other.product &&
+      element.name === other.name &&
+      element.x === other.x &&
+      element.y === other.y
+    )
   })
   return (
     elementsSame &&
@@ -96,6 +109,17 @@ export function sameLayout(a: Architecture, b: Architecture): boolean {
       return connection.id === other.id && connection.from === other.from && connection.to === other.to
     })
   )
+}
+
+// Deployment 로 들어오는 연결들. Service 이름표의 자리를 같은 끝에 닿는 연결끼리 견줘 정한다
+function inboundLines(architecture: Architecture, byId: ReadonlyMap<string, SimElement>): InboundLine[] {
+  return architecture.connections.flatMap((connection) => {
+    const from = byId.get(connection.from)
+    const to = byId.get(connection.to)
+    if (from === undefined || to === undefined || !isDeployment(to)) return []
+    const hasService = connectionMode(from.kind, to.kind) === 'call'
+    return [{ id: connection.id, to: to.id, side: facingSides(from, to)[1], dx: to.x - from.x, dy: to.y - from.y, hasService }]
+  })
 }
 
 // 두 요소가 놓인 방향에서 마주 보는 면: 가로로 더 떨어졌으면 옆면끼리, 세로로 더 떨어졌으면 위·아래끼리

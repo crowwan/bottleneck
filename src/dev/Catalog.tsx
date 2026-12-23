@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { CanvasEmpty } from '../canvas/CanvasEmpty'
 import { ConnectingLine, ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
+import { ServiceLabel } from '../canvas/ServiceLabel'
 import { DotSample } from '../dots/ConnectionDots'
 import { TimeControls } from '../controls/TimeControls'
 import { TrafficControl } from '../controls/TrafficControl'
@@ -9,6 +10,7 @@ import { tipOf, withBlockState, type Tip } from '../display/tips'
 import { ElementBlock, type ElementBlockProps } from '../element/ElementBlock'
 import { ConnectPoints } from '../element/ConnectPoints'
 import { ConnectReason } from '../element/ConnectReason'
+import { ConnectionTip } from '../element/ConnectionTip'
 import { ElementTip } from '../element/ElementTip'
 import { PlusButton } from '../element/PlusButton'
 import { KindIcon } from '../element/KindIcon'
@@ -368,6 +370,20 @@ export function Catalog() {
               <figcaption>{caption}</figcaption>
             </figure>
           ))}
+        </div>
+      </Section>
+
+      <Section title="Service 이름표">
+        <p className="catalog-caption">Deployment 로 들어오는 호출의 끝 곁에 붙는다(SPEC-010). Running 인 파드 수 / 파드 수. 오른쪽은 그 연결에 올리면 뜨는 정보</p>
+        <div className="catalog-floor catalog-tips">
+          <figure className="catalog-service">
+            <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
+              <ConnectionLine path="M4 6H112" mode="call" />
+            </svg>
+            {/* 견본 그림에서 선의 끝 자리 */}
+            <ServiceLabel label="Service 5/8" place={{ side: 'left', x: 'before', y: 'above', row: 0, crowded: false }} x={112} y={6} />
+          </figure>
+          <ConnectionTip from="ALB" to="API 서버" mode="호출" line="Service — 파드 8개 가운데 Running 5개가 받는다" />
         </div>
       </Section>
 
