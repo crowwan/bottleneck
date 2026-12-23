@@ -47,6 +47,7 @@ import { baselineAt } from '../test/architectures'
 import '../App.css'
 import { ClusterSections } from './ClusterSections'
 import { CostSections } from './CostSections'
+import { FloatingSections } from './FloatingSections'
 import { FrameSections } from './FrameSections'
 import { LearnPanelSections } from './LearnPanelSections'
 import { LearnSections } from './LearnSections'
@@ -427,6 +428,7 @@ export function Catalog() {
       <LearnSections />
       <SizingSections />
       <CostSections />
+      <FloatingSections />
     </main>
   )
 }
