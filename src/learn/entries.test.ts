@@ -81,3 +81,18 @@ describe('SPEC-011 요소 알아보기 — 원고와 같은지', () => {
     expect(parseLearnDraft(draft.replace('- 이어진 항목: 로드 밸런서 · ALB', '- 이어진 항목: 없는 항목'))[0].related[0]).toBe('없는 항목')
   })
 })
+
+describe('SPEC-012 노드의 크기 — 알아보기의 글', () => {
+  it.each([
+    ['eks', ['인스턴스 종류', '가용 영역', '파드 수 상한']],
+    ['deployment', ['requests.cpu', 'requests.memory', 'limits 는 없다']],
+    ['node', ['인스턴스 종류', '요청량 합', 'DaemonSet', '커널']],
+    ['pending', ['요청량 합', '파드 수 상한', '빈 노드의 줄 수 있는 양보다 큰 파드']],
+  ] as const)('AC-29 %s 의 "이 앱에서는"이 요청량과 인스턴스 종류로 말한다', (id, words) => {
+    for (const word of words) expect(ENTRY_BY_ID[id].here).toContain(word)
+  })
+
+  it('AC-29 없어진 설정 "노드당 파드 수"를 말하는 글이 없다', () => {
+    for (const { name, role, when, care, here } of ENTRIES) expect([role, when, care, here].join(' '), name).not.toMatch(/노드당 파드 수|한 가지 크기/)
+  })
+})

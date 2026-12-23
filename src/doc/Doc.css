@@ -123,7 +123,7 @@
 }
 
 /* 묶음: 위에 구분선, 작은 제목(보조 글자). 줄 사이에 틈을 두지 않는다(줄마다 안쪽 여백이 있다):
- * 예시 여섯에 방금 것까지 있어도 화면 높이 720 에 스크롤 없이 든다(#233) */
+ * 예시 일곱에 방금 것까지 있어도 화면 높이 720 에 스크롤 없이 든다(#233, #272) */
 .doc-menu-group {
   display: flex;
   flex-direction: column;
@@ -137,7 +137,8 @@
   color: var(--color-ink-sub);
 }
 
-/* 줄: 작은 그림 + 이름(굵게)·한 줄 설명(보조 글자) + 지금 열린 표시. 높이 --control-h 이상 */
+/* 줄: 작은 그림 + 이름(굵게)·한 줄 설명(보조 글자) + 지금 열린 표시. 높이 --control-h 이상.
+ * 위아래 여백은 테두리까지 쳐서 --space-stack-tight 다(테두리를 더하면 예시 일곱일 때 화면 높이 720 을 넘는다, #272) */
 .doc-menu-row {
   display: flex;
   flex: none;
@@ -145,7 +146,7 @@
   gap: var(--space-stack);
   width: 100%;
   min-height: var(--control-h);
-  padding: var(--space-stack-tight) var(--space-stack);
+  padding: calc(var(--space-stack-tight) - var(--border-w-thin)) var(--space-stack);
   border: var(--border-w-thin) solid transparent;
   border-radius: var(--radius-md);
   background: none;

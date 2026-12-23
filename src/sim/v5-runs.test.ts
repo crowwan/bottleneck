@@ -1,6 +1,7 @@
 // @vitest-environment node
 // SPEC-012 앞 판과 같은가: "노드당 파드 수"로 놓던 계산이 낸 걸음마다의 결과(src/test/v5Runs.ts)와 견준다
 import { describe, expect, it } from 'vitest'
+import { V5_EXAMPLES } from '../test/examplesInV5'
 import { recordRun } from '../test/recordRun'
 import { V4_EXAMPLE_TEXTS, V4_STORED_CURRENT, V4_STORED_KEPT } from '../test/savedV4'
 import { V5_EXAMPLE_TEXTS, V5_STORED_CURRENT, V5_STORED_KEPT, v5TextWith } from '../test/savedV5'
@@ -9,7 +10,6 @@ import { memoryStorage } from '../test/storage'
 import { documentFromFile } from '../workspace/document'
 import { CURRENT_KEY, KEPT_KEY, loadWorkspace } from '../workspace/storage'
 import type { Architecture } from './architecture'
-import { EXAMPLES } from './examples'
 
 function opened(text: string): Architecture {
   const file = documentFromFile(text, '파일.json')
@@ -18,14 +18,14 @@ function opened(text: string): Architecture {
 }
 
 describe('SPEC-012 노드의 크기 — 앞 판과 같은가', () => {
-  it.each(EXAMPLES.map(({ id, name, architecture }) => [name, id, architecture] as const))(
+  it.each(V5_EXAMPLES.map(({ id, name, architecture }) => [name, id, architecture] as const))(
     'AC-8·27 예시 "%s"의 걸음마다의 파드·노드·상태와 흐른 양이 "노드당 파드 수"일 때와 같다',
     (_, id, architecture) => {
       expect(recordRun(architecture, V5_RUNS[id].seconds)).toEqual(V5_RUNS[id])
     },
   )
 
-  it.each(EXAMPLES.map(({ id, name }) => [name, id] as const))('AC-26 판 5 로 내보낸 "%s"를 열어 돌린 결과가 앞 판과 같다', (_, id) => {
+  it.each(V5_EXAMPLES.map(({ id, name }) => [name, id] as const))('AC-26 판 5 로 내보낸 "%s"를 열어 돌린 결과가 앞 판과 같다', (_, id) => {
     expect(recordRun(opened(V5_EXAMPLE_TEXTS[id]), V5_RUNS[id].seconds)).toEqual(V5_RUNS[id])
   })
 

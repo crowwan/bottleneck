@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, canvasOf, clusterHeadOf, nameButtonOf, opened, openFromMenu, type Box } from './docPage'
 
-// SPEC-010 "예시"(#233) 가운데 실제 배치가 있어야 확인되는 것: 예시마다 처음 화면에서 클러스터의 틀이 다른 종류의 블록과 겹치지 않는지,
+// SPEC-010 "예시"(#233)·SPEC-012 "예시"(#272) 가운데 실제 배치가 있어야 확인되는 것: 예시마다 처음 화면에서 클러스터의 틀이 다른 종류의 블록과 겹치지 않는지,
 // Service 이름표가 틀의 선·블록에 걸치지 않는지, 새 예시를 열어 보기만 해도 파드가 기다리다 놓이는지. 시각과 값은 src/sim/examples-run.test.ts
 
 const FIRST_NAME = '큐로 나눈 비동기 작업' // 처음에 열려 있는 것
 const SHARED_NAME = '노드를 나눠 쓰는 API 와 워커'
+const MEMORY_NAME = '메모리가 먼저 차는 워커'
 
-// 예시마다 Deployment 와 다른 종류의 이름
+// 예시마다 Deployment 와 다른 종류의 이름. Service 이름표는 Deployment 로 들어오는 호출에 붙어서, 큐에서 꺼내기만 하는 워커뿐인 예시에는 없다
 const EXAMPLES = [
   { name: FIRST_NAME, deployments: ['API 서버'], others: ['사용자', 'ALB', '캐시', 'DB', '큐', '작업 처리', '외부 AI API'] },
   { name: 'API 서버 + DB', deployments: ['API 서버'], others: ['사용자', 'ALB', 'DB'] },
@@ -15,7 +16,9 @@ const EXAMPLES = [
   { name: '자동 확장하는 API', deployments: ['API 서버'], others: ['사용자', 'ALB', 'DB'] },
   { name: '쉬다가 깨어나는 워커', deployments: ['API 서버', '워커'], others: ['사용자', '큐', 'DB'] },
   { name: SHARED_NAME, deployments: ['api', 'worker'], others: ['사용자', 'ALB', '큐'] },
+  { name: MEMORY_NAME, deployments: ['워커'], others: ['사용자', '접수', '큐'] },
 ] as const
+const WITH_SERVICE = EXAMPLES.filter(({ name }) => name !== MEMORY_NAME)
 
 function overlaps(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
@@ -73,7 +76,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시의
 
   // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴로도 잰다
   for (const spacing of ['0px', '1.5px']) {
-    for (const { name, deployments, others } of EXAMPLES) {
+    for (const { name, deployments, others } of WITH_SERVICE) {
       test(`"${name}"의 Service 이름표가 틀 안에 들어 선에 걸치지 않고, 머리와 어느 블록과도 겹치지 않는다(글자 사이 ${spacing})`, async ({ page }) => {
         await openExample(page, name, deployments.length + others.length)
         await page.addStyleTag({ content: `.service-label { letter-spacing: ${spacing}; }` })
@@ -112,5 +115,18 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 새 예�
     await expect(waiting).toHaveCount(0)
     await expect(head).toContainText('노드 3')
     await expect(head).not.toContainText('+')
+  })
+})
+
+test.describe('SPEC-012 노드의 크기 — 새 예시', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('AC-28 이름 메뉴에서 "메모리가 먼저 차는 워커"를 열면 노드 둘로 시작하고, 워커가 늘면서 노드가 다섯이 된다', async ({ page }) => {
+    await openExample(page, MEMORY_NAME, 4)
+    const head = clusterHeadOf(page)
+    await expect(head).toContainText('노드 2')
+    await expect(serviceOf(page)).toHaveCount(0)
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect(head).toContainText('노드 5', { timeout: 30_000 })
   })
 })
