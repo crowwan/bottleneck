@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 전체 레이아웃 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 의 화면 전체 틀을 바꾸는 시안. 지금 고른 틀과 견주어 넷을 눌러 본다: 지도 앱처럼 캔버스가 전부이고 카드 하나만 뜨는 틀, 영상 편집기처럼 시간 줄이 등뼈인 틀, 클러스터 안으로 들어가는 층 틀, 실험을 왼쪽에 쌓는 실험 노트 틀. 틀마다 넣을지 고른다. 레이아웃 목업, UI 시안.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 지금 고른 틀(견줄 기준) → 틀 넷. 틀마다 왼쪽에 눌러 보는 화면, 오른쪽에 닮은 것 · 풀리는 것 · 크기 · 고르기 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --mark:#1D4ED8; --mark-soft:rgba(29,78,216,.12); --bad:#C8281E;
+  --r:10px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;word-break:keep-all;-webkit-text-size-adjust:100%}
+main{max-width:1180px;margin:0 auto;padding:40px 20px 96px}
+h1{font-size:28px;line-height:1.25;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:22px;margin:0;line-height:1.3}
+.sub{color:var(--muted);margin:0}
+b{font-weight:650}
+.idea{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:48px;padding-top:28px;border-top:1px solid var(--rule)}
+.idea .letter{font-size:14px;font-weight:650;color:var(--muted)}
+.idea .one{margin:6px 0 0;font-size:17px}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:14px}
+.facts dt{color:var(--muted)} .facts dd{margin:0}
+.rec{font-size:14px;color:var(--muted);margin:0} .rec b{color:var(--ink)}
+.mock{min-width:0}
+.tabs{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.tabs button{font:inherit;font-size:14px;min-height:36px;padding:4px 14px;border:0;border-right:1px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer}
+.tabs button:last-child{border-right:0}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible,.pick label:focus-within{outline:2px solid var(--mark);outline-offset:2px}
+
+/* 화면 그림: 글자와 틈은 그림 폭에 맞춰 줄어든다 */
+.screen{position:relative;aspect-ratio:16/9;container-type:inline-size;border:1px solid #AEB4BD;border-radius:8px;overflow:hidden;background:#fff}
+.screen>div{position:absolute;font-size:1.72cqw;line-height:1.3;overflow:hidden}
+.cv{background:var(--soft);background-image:radial-gradient(#C9CED6 .12cqw,transparent .12cqw);background-size:2cqw 2cqw}
+.cv svg{width:100%;height:100%;display:block}
+.ch{background:#fff;border:0 solid var(--rule)}
+.bt{border-top-width:1px} .bb{border-bottom-width:1px} .bl{border-left-width:1px} .br{border-right-width:1px}
+.fl{background:#fff;border:1px solid var(--rule);border-radius:1.4cqw;box-shadow:0 .4cqw 1.6cqw rgba(20,24,32,.14)}
+.row{display:flex;align-items:center;gap:1.1cqw;height:100%;padding:0 1.4cqw;white-space:nowrap}
+.col{display:flex;flex-direction:column;gap:.9cqw;padding:1.3cqw}
+.sp{flex:1}
+.m{color:var(--muted)} .red{color:var(--bad);font-weight:650}
+.chip{border:1px solid var(--rule);border-radius:.8cqw;padding:.25cqw .9cqw;background:#fff}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.hot{border-color:var(--mark);color:var(--mark);background:var(--mark-soft);font-weight:650}
+.big{font-size:3.2cqw;font-weight:700;line-height:1.1}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:1cqw}
+.kv i{font-style:normal;border:1px solid var(--rule);border-radius:.6cqw;padding:.1cqw .8cqw;min-width:5cqw;text-align:right;font-weight:650}
+.tool{width:2.6cqw;height:2.6cqw;border:1px solid var(--rule);border-radius:.6cqw;background:#fff;flex:none}
+.dock{display:flex;flex-direction:column;align-items:center;gap:.9cqw;padding:1cqw 0}
+.gr{position:relative;flex:1;min-height:0}
+.gr svg{position:absolute;inset:0;width:100%;height:100%}
+.gr path{fill:none;stroke:var(--ink);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.gr path.r{stroke:var(--bad)} .gr path.d{stroke:#9AA1AC;stroke-dasharray:4 3} .gr path.g{stroke:#9AA1AC}
+.ph{position:absolute;top:0;bottom:0;width:0;border-left:.18cqw solid var(--ink)}
+.trk{display:grid;grid-template-columns:17% 1fr;align-items:stretch;border-top:1px solid var(--rule);flex:1;min-height:0}
+.trk>span{display:flex;align-items:center;padding:0 1.2cqw;border-right:1px solid var(--rule);white-space:nowrap;overflow:hidden}
+.trk .gr{height:auto}
+.seg{position:absolute;top:22%;bottom:22%;border-radius:.5cqw;background:var(--ink);color:#fff;font-size:1.4cqw;display:flex;align-items:center;padding:0 .7cqw;white-space:nowrap;overflow:hidden}
+.seg.p{background:transparent;border:.15cqw dashed var(--bad);color:var(--bad)}
+.seg.n{background:#9AA1AC}
+.lab{position:absolute;top:50%;transform:translateY(-50%);color:var(--bad);font-weight:650;white-space:nowrap}
+.card{border:1px solid var(--rule);border-radius:.9cqw;padding:.9cqw 1cqw;display:flex;flex-direction:column;gap:.3cqw;background:#fff}
+.card.on{border-color:var(--ink);box-shadow:0 0 0 .12cqw var(--ink)}
+.crumb b{border-bottom:.2cqw solid var(--ink)}
+
+svg text{font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;fill:var(--ink)}
+.blk rect.box{fill:#fff;stroke:var(--rule);stroke-width:1.2}
+.blk.bad rect.box{stroke:var(--bad);stroke-width:2.2}
+.blk.sel rect.box{stroke:var(--ink);stroke-width:2.4}
+.blk .v{font-size:17px;font-weight:700;text-anchor:middle}
+.blk.bad .v{fill:var(--bad)}
+.blk .nm{font-size:11.5px;fill:var(--muted);text-anchor:middle}
+.blk .g0{fill:#E6E8EC} .blk .g1{fill:var(--ink)} .blk.bad .g1{fill:var(--bad)}
+.blk .ic{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.edge{stroke:#6B7280;stroke-width:1.4;fill:none} .edge.dash{stroke-dasharray:5 4}
+.frame rect{fill:rgba(255,255,255,.55);stroke:#9AA1AC;stroke-dasharray:4 3}
+.frame.in rect{stroke:var(--mark);stroke-width:2;stroke-dasharray:none}
+.frame text{font-size:11.5px;font-weight:600} .frame .fx{font-weight:400;fill:var(--muted)} .frame .go{fill:var(--mark);font-weight:650}
+.zone rect{fill:#ECEEF1} .zone text{font-size:11px;fill:var(--muted)}
+.node rect.nb{fill:#fff;stroke:#9AA1AC} .node.new rect.nb{stroke-dasharray:4 3;fill:transparent} .node text{font-size:11px}
+.pod{fill:var(--ink)} .pod.w{fill:#9AA1AC} .pod.p{fill:none;stroke:var(--bad);stroke-dasharray:3 2;stroke-width:1.4}
+.small{font-size:11px;fill:var(--muted)}
+
+.pick{display:flex;gap:6px;border:0;padding:0;margin:0;min-width:0}
+.pick legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pick label{flex:1;text-align:center;font-size:14px;border:1px solid var(--rule);border-radius:8px;padding:8px 4px;cursor:pointer;min-height:40px}
+.pick input{position:absolute;opacity:0}
+.pick label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}
+.sum{margin-top:48px;padding-top:28px;border-top:1px solid var(--rule)}
+.sum p{max-width:65ch}
+textarea{width:100%;font:inherit;border:1px solid var(--rule);border-radius:8px;padding:10px 12px;min-height:84px;margin-top:8px;resize:vertical}
+.foot{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.copy{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:#fff;cursor:pointer}
+#status{color:var(--muted);font-size:14px} #status.bad{color:var(--bad)}
+@media (max-width:860px){.idea{grid-template-columns:1fr} h1{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>화면 전체의 틀을 바꾸는 생각 넷</h1>
+  <p class="sub">bottleneck 전체 레이아웃 시안 · 2026-12-23 · 그림 위의 단추로 고르기 전과 뒤를 바꿔 봅니다</p>
+</header>
+<form id="pick">
+<div id="ideas"></div>
+<section class="sum">
+  <h2>섞어 쓴다면</h2>
+  <p>3 은 "어디까지 보이는가"를, 2 는 "시간과 조작이 어디 있는가"를 정합니다. 둘은 겹치지 않아 지금 고른 틀 위에 함께 얹을 수 있습니다. 1 과 4 는 틀을 통째로 바꿉니다.</p>
+  <textarea id="note" aria-label="덧붙일 말"></textarea>
+  <div class="foot"><button type="button" class="copy" id="copy">고른 것 복사하기</button><span id="status" role="status"></span></div>
+</section>
+</form>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+// ── 캔버스 그림
+const W=92,H=66;
+const B={user:[20,70,'사용자'],alb:[150,70,'ALB'],api:[296,70,'api'],cache:[452,70,'캐시'],db:[582,70,'DB'],queue:[452,196,'큐'],worker:[296,196,'worker']};
+const E=[['user','alb'],['alb','api'],['api','cache'],['cache','db'],['api','queue','dash'],['queue','worker','dash']];
+const V={user:{v:'초당 500'},alb:{v:'10%',ratio:.10},api:{v:'188%',ratio:1,bad:true},cache:{v:'3%',ratio:.03},db:{v:'38%',ratio:.38},queue:{v:'0%',ratio:0},worker:{v:'33%',ratio:.33}};
+const IC={
+ user:'<circle cx="0" cy="-4" r="4.5"/><path d="M-8 8a8 8 0 0 1 16 0"/>',
+ alb:'<circle cx="-8" cy="0" r="2.5"/><path d="M-5.5 0H0M0 0L7 -6M0 0H7M0 0L7 6"/><circle cx="9" cy="-6" r="2"/><circle cx="9" cy="0" r="2"/><circle cx="9" cy="6" r="2"/>',
+ api:'<rect x="-10" y="-9" width="20" height="5" rx="1"/><rect x="-10" y="-2.5" width="20" height="5" rx="1"/><rect x="-10" y="4" width="20" height="5" rx="1"/>',
+ cache:'<rect x="-9" y="-9" width="18" height="18" rx="2"/><path d="M1 -6L-3 1h4l-2 5 5-7H1z"/>',
+ db:'<ellipse cx="0" cy="-6" rx="9" ry="3.5"/><path d="M-9 -6v12c0 2 4 3.5 9 3.5s9-1.5 9-3.5V-6"/>',
+ queue:'<rect x="-13" y="-4" width="6" height="8"/><rect x="-5" y="-4" width="6" height="8"/><rect x="3" y="-4" width="6" height="8"/><path d="M11 0h4m-2-2l2 2-2 2"/>',
+};
+IC.worker=IC.api;
+function edgePath(a,b){
+  const [ax,ay]=B[a],[bx,by]=B[b];
+  if(ay===by) return ax<bx?`M${ax+W+4} ${ay+H/2}H${bx-6}`:`M${ax-4} ${ay+H/2}H${bx+W+6}`;
+  return `M${ax+W+4} ${ay+H-6}L${bx-6} ${by+12}`;
+}
+let uid=0;
+function flow({sel=null,enter=false}={}){
+  const id='ar'+(uid++);
+  let s=`<svg viewBox="0 0 700 300" role="img" aria-label="캔버스"><defs><marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#6B7280"/></marker></defs>`;
+  s+=`<g class="frame${enter?' in':''}"><rect x="272" y="34" width="${enter?196:140}" height="256" rx="10"/><text x="282" y="52">EKS 클러스터 <tspan class="fx">노드 2 +1</tspan>${enter?' <tspan class="go" dx="6">⤢ 들어가기</tspan>':''}</text></g>`;
+  for(const [a,b,dash] of E) s+=`<path class="edge${dash?' dash':''}" d="${edgePath(a,b)}" marker-end="url(#${id})"/>`;
+  for(const [k,[x,y,name]] of Object.entries(B)){
+    const d=V[k];
+    s+=`<g class="blk${d.bad?' bad':''}${sel===k?' sel':''}" transform="translate(${x} ${y})"><rect class="box" width="${W}" height="${H}" rx="9"/><g class="ic" transform="translate(${W/2} 17)">${IC[k]}</g>`;
+    if(d.ratio!=null) s+=`<rect class="g0" x="12" y="32" width="${W-24}" height="4" rx="2"/><rect class="g1" x="12" y="32" width="${Math.min(1,d.ratio)*(W-24)}" height="4" rx="2"/>`;
+    s+=`<text class="v" x="${W/2}" y="56">${d.v}</text><text class="nm" x="${W/2}" y="${H+15}">${name}</text></g>`;
+  }
+  return s+'</svg>';
+}
+function inside(){
+  const id='ar'+(uid++);
+  let s=`<svg viewBox="0 0 700 290" role="img" aria-label="클러스터 안"><defs><marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#6B7280"/></marker></defs>`;
+  s+=`<path class="edge" d="M0 100H74" marker-end="url(#${id})"/><text class="small" x="6" y="92">ALB 에서</text><path class="edge" d="M626 100H694" marker-end="url(#${id})"/><text class="small" x="640" y="92">캐시로</text>`;
+  s+='<g class="frame"><rect x="80" y="16" width="540" height="258" rx="12"/><text x="94" y="36">EKS 클러스터 <tspan class="fx">m7g.large · 노드 2 +1</tspan></text></g>';
+  ['2a','2b','2c'].forEach((z,i)=>{
+    const x=96+i*172, fresh=i===2;
+    s+=`<g class="zone"><rect x="${x}" y="48" width="160" height="150" rx="6"/><text x="${x+8}" y="64">ap-northeast-${z}</text></g>`;
+    s+=`<g class="node${fresh?' new':''}" transform="translate(${x+10} 74)"><rect class="nb" width="140" height="112" rx="6"/><text x="10" y="20">${fresh?'뜨는 중':'노드 '+(i+1)}</text>`;
+    if(!fresh) s+='<text class="small" x="130" y="20" text-anchor="end">CPU 93%</text><rect class="pod" x="12" y="34" width="24" height="24" rx="3"/><rect class="pod w" x="42" y="34" width="24" height="24" rx="3"/><rect class="pod w" x="72" y="34" width="24" height="24" rx="3"/><rect class="pod w" x="102" y="34" width="24" height="24" rx="3"/><text class="small" x="12" y="78">api 1 · worker 1 · 다른 것 2</text>';
+    s+='</g>';
+  });
+  s+='<text x="96" y="226" style="font-size:12.5px;font-weight:600;fill:var(--bad)">Pending 4</text>';
+  for(let i=0;i<4;i++) s+=`<rect class="pod p" x="${170+i*30}" y="210" width="24" height="24" rx="3"/>`;
+  return s+'<text class="small" x="300" y="226">api 의 파드. 노드에 자리가 없어 기다립니다</text></svg>';
+}
+// ── 화면 조각
+const R=(l,t,w,h,cls,html='')=>`<div class="${cls}" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">${html}</div>`;
+const TOP=(mid='')=>`<div class="row"><b>bottleneck</b><span class="m">v0.3</span><span class="chip">자동 확장하는 API ▾</span>${mid}<span class="sp"></span><span class="red">먼저 무너진 곳 api</span><span class="chip">$0.84/시간</span></div>`;
+const DOCK=`<div class="dock">${'<span class="tool"></span>'.repeat(7)}</div>`;
+const PLAY=`<span class="chip on">멈춤</span><span class="chip">처음부터</span><span class="m">1배 4배 <b style="color:var(--ink)">16배</b></span>`;
+const CTRL=`<div class="row"><span>사용자</span><span class="chip">초당 500</span><span class="chip">갑자기 ▾</span><span class="chip">5분 ▾</span>${PLAY}<span class="sp"></span><span class="m">지난 시간</span><b>1:45</b></div>`;
+// 선: 0~300 폭, 지금은 105(1:45)
+const L={traffic:'M0 22H60V6H105',plan:'M105 6H240V18H300',resp:'M0 25H60C63 25 62 8 68 8H105',cap:'M0 14H105',resp2:'M0 25H60C63 25 62 8 68 8H210C214 8 213 25 218 25H300',resp1:'M0 25H60C63 25 62 8 68 8H165C169 8 168 25 173 25H300',full:'M0 22H60V6H240V18H300'};
+const GR=(paths,now=35)=>`<div class="gr"><svg viewBox="0 0 300 30" preserveAspectRatio="none">${paths.map(([d,c])=>`<path class="${c||''}" d="${d}"/>`).join('')}</svg>${now==null?'':`<div class="ph" style="left:${now}%"></div>`}</div>`;
+const INSP=`<div><b style="font-size:2.1cqw">api</b> <span class="m">Deployment</span></div><div><span class="big red">188%</span> <span class="red">못 따라가는 중</span></div>`;
+const SET=`<div class="kv"><span>replicas</span><i>2</i></div><div class="kv"><span>requests.cpu</span><i>450m</i></div><div class="kv"><span>requests.memory</span><i>1024Mi</i></div><div class="kv"><span>파드 확장</span><span class="m">HPA 2~10 ▸</span></div>`;
+const PODS=`<div class="m">파드 2 / 6 · Pending 4</div>`;
+
+// ── 틀마다: 상태 → 화면
+const IDEAS=[
+ {key:'now',letter:'지금 고른 틀',title:'나. 고른 것은 한 곳에',one:'견줄 기준입니다. 고른 요소의 그래프와 설정이 오른쪽 한 곳에 모입니다.',
+  states:[['none','고르기 전'],['sel','api 를 고름']],start:'sel',
+  draw:s=>R(0,0,100,8,'ch bb',TOP())+R(0,8,5,84,'ch br',DOCK)
+    +R(5,8,s==='sel'?69:95,62,'cv',flow({sel:s==='sel'?'api':null}))
+    +R(5,70,s==='sel'?69:95,22,'ch bt',`<div class="col" style="height:100%"><span class="m">전체 그래프</span>${GR([[L.traffic],[L.plan,'d'],[L.resp,'r']])}</div>`)
+    +(s==='sel'?R(74,8,26,84,'ch bl',`<div class="col">${INSP}<div class="row" style="padding:0;height:auto"><span class="chip on">보기</span><span class="chip">설정</span></div><div style="height:9cqw;display:flex">${GR([[L.cap,'g'],[L.traffic]])}</div>${PODS}${SET}</div>`):'')
+    +R(0,92,100,8,'ch bt',CTRL)},
+ {key:'map',letter:'생각 1',title:'지도 앱처럼',one:'캔버스가 화면 전부입니다. 나머지는 그 위에 뜬 작은 조각이고, 고르면 카드 하나만 뜹니다.',
+  like:'지도 앱에서 장소를 누르면 왼쪽에 카드가 뜨는 것',solve:'7 캔버스가 좁다 · 1 한꺼번에 열린다',size:'큼. 화면의 모든 줄이 자리를 옮깁니다',lose:'뜬 조각이 캔버스를 가립니다. 고른 블록이 가려지지 않게 캔버스를 밀어야 합니다',
+  rec:'<b>추천: 나중에.</b> 폰 화면과 같은 모양이 되는 장점이 있지만 가장 많이 바뀝니다.',pick:'later',
+  states:[['none','고르기 전'],['sel','api 를 고름']],start:'sel',
+  draw:s=>R(0,0,100,100,'cv')+R(s==='sel'?24:2,10,s==='sel'?72:92,72,'',flow({sel:s==='sel'?'api':null}))
+    +R(1.5,2.5,31,7.5,'fl',`<div class="row"><b>bottleneck</b><span class="m">v0.3</span><span>자동 확장하는 API ▾</span></div>`)
+    +R(64,2.5,34.5,7.5,'fl',`<div class="row"><span class="red">먼저 무너진 곳 api</span><span class="sp"></span><span>$0.84/시간</span></div>`)
+    +R(95.2,14,3.4,38,'fl',DOCK)
+    +(s==='sel'?R(1.5,12.5,24,70,'fl',`<div class="col">${INSP}<div style="height:8cqw;display:flex">${GR([[L.cap,'g'],[L.traffic]])}</div>${PODS}${SET}<div class="chip hot" style="text-align:center">⤢ 클러스터 안 보기</div></div>`):'')
+    +R(20,87,60,9.5,'fl',`<div class="row"><span class="chip on">멈춤</span><div style="flex:1;height:70%;display:flex">${GR([[L.traffic],[L.plan,'d'],[L.resp,'r']])}</div><b>1:45</b><span class="m">16배</span><span class="chip">초당 500</span></div>`)},
+ {key:'timeline',letter:'생각 2',title:'영상 편집기처럼',one:'시간 줄이 화면의 등뼈입니다. 조작과 그래프가 한 줄이 되고, 고른 요소는 트랙으로 쌓입니다.',
+  like:'영상 편집기의 타임라인과 트랙',solve:'1 한꺼번에 열린다 · 2 같은 값 되풀이 · 9 조작 줄',size:'중간. 그래프 띠 · 클러스터 칸 · 조작 줄을 하나로 합칩니다',lose:'노드마다의 자세한 칸. 트랙에는 수만 남습니다',
+  rec:'<b>추천: 넣기.</b> 아래 세 구역이 하나가 되고, 요소 둘을 트랙으로 나란히 견줄 수 있습니다.',pick:'do',
+  states:[['none','고르기 전'],['sel','api 를 고름']],start:'sel',
+  draw:s=>{const t=s==='sel'?52:66, tr=(name,body)=>`<div class="trk"><span>${name}</span><div class="gr">${body}<div class="ph" style="left:35%"></div></div></div>`, ln=p=>`<svg viewBox="0 0 300 30" preserveAspectRatio="none">${p.map(([d,c])=>`<path class="${c||''}" d="${d}"/>`).join('')}</svg>`;
+   return R(0,0,100,7.5,'ch bb',TOP())+R(0,7.5,5,t-7.5,'ch br',DOCK)
+    +R(5,7.5,s==='sel'?70:95,t-7.5,'cv',flow({sel:s==='sel'?'api':null}))
+    +(s==='sel'?R(75,7.5,25,t-7.5,'ch bl',`<div class="col">${INSP}${SET}</div>`):'')
+    +R(0,t,100,100-t,'ch bt',`<div style="display:flex;flex-direction:column;height:100%"><div class="row" style="height:5cqw;flex:none">${PLAY}<b>1:45</b><span class="m">/ 5:00</span><span class="sp"></span><span class="m">0:00 · 1:00 · 2:00 · 3:00 · 4:00 · 5:00</span></div>`
+      +tr('트래픽 <span class="chip" style="margin-left:.6cqw">초당 500</span>',ln([[L.traffic],[L.plan,'d']]))
+      +tr('응답 · 오류',ln([[L.resp,'r']]))
+      +(s==='sel'?tr('<b>api</b>&nbsp;처리 한도',ln([[L.cap,'g']]))
+        +tr('<b>api</b>&nbsp;파드','<span class="seg" style="left:0;width:35%">Running 2</span><span class="lab" style="left:36.5%">Pending 4 · 1:15 부터</span>')
+        +tr('노드','<span class="seg n" style="left:0;width:35%">노드 2</span><span class="lab" style="left:36.5%">+1 뜨는 중</span>'):'')
+      +'</div>')}},
+ {key:'levels',letter:'생각 3',title:'안으로 들어가기',one:'층마다 화면 하나입니다. 흐름에서는 흐름만, 클러스터 안에서는 노드와 파드만 보입니다.',
+  like:'폴더를 열고 들어가는 것. 위 줄에 지금 있는 곳이 적힙니다',solve:'1 한꺼번에 열린다 · 5 범례 · 6 패널이 섞여 있다',size:'큼. 캔버스에 층이 생깁니다',lose:'흐름과 노드를 한 화면에서 같이 보기',
+  rec:'<b>추천: 넣기.</b> 마음에 드신 생각이고, "EKS 처럼 보기"가 갈 길(파드 상태 · 이벤트)을 담을 자리가 됩니다.',pick:'do',
+  states:[['flow','흐름'],['in','클러스터 안']],start:'in',
+  draw:s=>s==='flow'
+   ?R(0,0,100,8,'ch bb',TOP())+R(0,8,5,84,'ch br',DOCK)+R(5,8,95,62,'cv',flow({enter:true}))
+    +R(5,70,95,22,'ch bt',`<div class="col" style="height:100%"><span class="m">흐름의 그래프: 트래픽 · 응답</span>${GR([[L.traffic],[L.plan,'d'],[L.resp,'r']])}</div>`)+R(0,92,100,8,'ch bt',CTRL)
+   :R(0,0,100,8,'ch bb',`<div class="row crumb"><b style="border:0">bottleneck</b><span class="chip">자동 확장하는 API</span><span class="m">›</span><b>EKS 클러스터</b><span class="sp"></span><span class="red">Pending 4</span><span class="chip">$0.84/시간</span></div>`)
+    +R(0,8,74,62,'cv',inside())
+    +R(74,8,26,84,'ch bl',`<div class="col"><div><b style="font-size:2.1cqw">EKS 클러스터</b></div><div class="kv"><span>인스턴스 종류</span><i>m7g.large</i></div><div class="kv"><span>노드 확장</span><span class="m">Karpenter 1~10 ▸</span></div><div class="m" style="margin-top:.6cqw">Deployment</div><div class="card"><b>api</b><span class="red">파드 2 / 6</span></div><div class="card"><b>worker</b><span class="m">파드 2 / 2</span></div></div>`)
+    +R(0,70,74,22,'ch bt',`<div class="col" style="height:100%"><span class="m">이 층의 그래프: 원하는 파드 · 뜬 파드</span>${GR([['M0 24H60V6H105','d'],['M0 24H105']])}</div>`)+R(0,92,100,8,'ch bt',CTRL)},
+ {key:'notebook',letter:'생각 4',title:'실험 노트',one:'돌린 시험이 왼쪽에 카드로 쌓입니다. 무엇을 바꿨고 결과가 어땠는지가 화면의 중심입니다.',
+  like:'실험 노트, API 도구의 보낸 기록',solve:'3 먼저 볼 곳이 없다(결과 한 줄이 답입니다)',size:'중간. 시험을 여럿 기억해야 합니다(지금은 앞 시험 하나)',lose:'왼쪽 폭. 놓기 줄은 다른 곳으로 가야 합니다',
+  rec:'<b>추천: 나중에.</b> 공부하는 도구로는 가장 맞지만, 틀이라기보다 새 기능에 가깝습니다.',pick:'later',
+  states:[['one','시험 하나'],['two','둘 견주기']],start:'two',
+  draw:s=>R(0,0,100,8,'ch bb',TOP())
+    +R(0,8,25,92,'ch br',`<div class="col"><div class="kv"><b>시험</b><span class="chip">＋ 새 시험</span></div>
+      <div class="card on"><b>③ 지금</b><span class="m">노드 확장 Karpenter</span><span>못 따라간 동안 <b>1분 45초</b> · $0.84</span></div>
+      <div class="card${s==='two'?' on':''}"><b>② Cluster Autoscaler 로</b><span class="m">노드 확장만 바꿈</span><span>못 따라간 동안 <b>3분 00초</b> · $0.84</span></div>
+      <div class="card"><b>① replicas 6 으로 시작</b><span class="m">파드 확장 끔</span><span>못 따라간 동안 <b>없음</b> · $1.04</span></div></div>`)
+    +R(25,8,75,54,'cv',flow())
+    +R(25,62,75,30,'ch bt',`<div class="col" style="height:100%"><span class="m">${s==='two'?'응답 시간: <b style="color:var(--bad)">③ 지금</b> 과 <b style="color:var(--muted)">② Cluster Autoscaler</b>':'응답 시간 · 트래픽'}</span>${GR(s==='two'?[[L.full,'d'],[L.resp2,'g'],[L.resp1,'r']]:[[L.full],[L.resp1,'r']],null)}</div>`)
+    +R(25,92,75,8,'ch bt',CTRL)},
+];
+const CHOICE={do:'넣을래요',later:'나중에',no:'안 해요'};
+$('ideas').innerHTML=IDEAS.map(d=>`<section class="idea" aria-labelledby="h-${d.key}">
+  <div class="mock"><div class="tabs" role="group" aria-label="${d.title} 의 상태" data-idea="${d.key}">${d.states.map(([k,n])=>`<button type="button" data-state="${k}">${n}</button>`).join('')}</div><div class="screen" id="s-${d.key}"></div></div>
+  <div class="side"><div><span class="letter">${d.letter}</span><h2 id="h-${d.key}">${d.title}</h2><p class="one">${d.one}</p></div>
+  ${d.pick?`<dl class="facts"><dt>닮은 것</dt><dd>${d.like}</dd><dt>풀리는 것</dt><dd>${d.solve}</dd><dt>크기</dt><dd>${d.size}</dd><dt>잃는 것</dt><dd>${d.lose}</dd></dl>
+  <fieldset class="pick"><legend>${d.title}</legend>${Object.entries(CHOICE).map(([v,t])=>`<label><input type="radio" name="${d.key}" value="${v}">${t}</label>`).join('')}</fieldset><p class="rec">${d.rec}</p>`:''}
+  </div></section>`).join('');
+const state=Object.fromEntries(IDEAS.map(d=>[d.key,d.start]));
+function paint(key){
+  const d=IDEAS.find(x=>x.key===key);
+  $('s-'+key).innerHTML=d.draw(state[key]);
+  document.querySelectorAll(`.tabs[data-idea=${key}] button`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.state===state[key])));
+}
+IDEAS.forEach(d=>paint(d.key));
+$('ideas').addEventListener('click',e=>{const b=e.target.closest('.tabs button'); if(b){const key=b.parentElement.dataset.idea; state[key]=b.dataset.state; paint(key)}});
+
+// ── 고른 것: db 의 picks/ui-layout-v1
+const KEYS=IDEAS.filter(d=>d.pick).map(d=>d.key), NAME=Object.fromEntries(IDEAS.map(d=>[d.key,d.title]));
+const picks={...Object.fromEntries(IDEAS.filter(d=>d.pick).map(d=>[d.key,d.pick])),note:''};
+const form=$('pick'), note=$('note'), status=$('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''}
+function save(){
+  if(!doc) return;
+  say('저장하는 중…');
+  const data={...picks,at:new Date().toISOString()};
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 복사해서 채팅에 붙여 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+$('copy').addEventListener('click',async()=>{
+  const lines=KEYS.map(k=>`${NAME[k]}: ${CHOICE[picks[k]]}`); if(picks.note) lines.push(`메모: ${picks.note}`);
+  try{await navigator.clipboard.writeText(lines.join('\n')); say('복사했습니다.')}catch(err){say('복사하지 못했습니다. 고른 것을 채팅으로 알려 주세요.',true)}
+});
+show();
+(async()=>{
+  const timer=setTimeout(()=>say('저장 연결이 안 됩니다. 복사해서 채팅에 붙여 주세요.',true),10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/ui-layout-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 눌린 것은 추천입니다.');
+  }catch(err){clearTimeout(timer); say('저장 연결이 안 됩니다. 복사해서 채팅에 붙여 주세요.',true)}
+})();
+</script>
+</body>
+</html>

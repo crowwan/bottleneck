@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 캔버스 보는 법 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 의 화면 정리 시안. 화면 틀은 그대로 두고 캔버스가 값을 보여 주는 법을 바꾸는 생각 넷을 만져 본다: 한 번에 한 가지만 보는 렌즈, 지금을 한 문장으로 말하는 이야기 줄, 원인만 남기는 보기, 클러스터 안으로 들어가기. 생각마다 넣을지 고른다. UI 시안, 목업.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 고른 것 한 줄 → 생각 넷(왼쪽에 만져 보는 그림, 오른쪽에 풀리는 것 · 크기 · 고르기) → 같이 쓰면 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --mark:#1D4ED8; --mark-soft:rgba(29,78,216,.12); --bad:#C8281E; --bad-soft:#FDECEA;
+  --r:10px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;word-break:keep-all;-webkit-text-size-adjust:100%}
+main{max-width:1120px;margin:0 auto;padding:40px 20px 96px}
+h1{font-size:28px;line-height:1.25;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:22px;margin:0;line-height:1.3}
+.sub{color:var(--muted);margin:0}
+b{font-weight:650}
+.num{font-variant-numeric:tabular-nums}
+.picked{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.picked li{font-size:14px;border:1px solid var(--rule);border-radius:999px;padding:4px 12px}
+.picked li b{margin-right:6px}
+
+.idea{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.idea .letter{font-size:14px;font-weight:650;color:var(--muted)}
+.idea .one{margin:6px 0 0;font-size:17px}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:14px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+.like{font-size:14px;color:var(--muted);margin:0}
+
+.mock{border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;background:#fff;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--rule);min-height:52px}
+.bar .cap{font-size:14px;color:var(--muted);margin-left:auto}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;min-height:36px;padding:4px 14px;border:0;border-right:1px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible,.pick label:focus-within{outline:2px solid var(--mark);outline-offset:2px}
+.stage{background:var(--soft);background-image:radial-gradient(#C9CED6 1px,transparent 1px);background-size:16px 16px}
+.stage svg{display:block;width:100%;height:auto}
+.say{padding:12px 14px;border-bottom:1px solid var(--rule);font-size:18px;font-weight:600;line-height:1.4;min-height:76px}
+.say small{display:block;font-size:14px;font-weight:400;color:var(--muted)}
+.say.bad b{color:var(--bad)}
+.line{position:relative;height:66px;border-top:1px solid var(--rule);background:#fff}
+.line .axis{position:absolute;left:24px;right:24px;top:22px;height:2px;background:var(--rule)}
+.line .now{position:absolute;top:8px;bottom:22px;width:2px;background:var(--ink);transition:left .2s}
+.line button{position:absolute;top:11px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:2px solid var(--ink);background:#fff;cursor:pointer;padding:0}
+.line button[aria-pressed=true]{background:var(--ink)}
+.line button.bad{border-color:var(--bad)}
+.line button.bad[aria-pressed=true]{background:var(--bad)}
+.line span{position:absolute;top:40px;font-size:12px;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+
+/* 그림 속 글자 */
+svg text{font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;fill:var(--ink)}
+.blk rect.box{fill:#fff;stroke:var(--rule);stroke-width:1.2}
+.blk.bad rect.box{stroke:var(--bad);stroke-width:2.2}
+.blk .v{font-size:17px;font-weight:700;text-anchor:middle}
+.blk.bad .v{fill:var(--bad)}
+.blk .nm{font-size:11.5px;fill:var(--muted);text-anchor:middle}
+.blk .g0{fill:#E6E8EC} .blk .g1{fill:var(--ink)} .blk.bad .g1{fill:var(--bad)}
+.blk .ic{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.blk.dim,.edge.dim,.frame.dim{opacity:.22}
+.edge{stroke:#6B7280;stroke-width:1.4;fill:none}
+.edge.dash{stroke-dasharray:5 4}
+.edge.hot{stroke:var(--bad);stroke-width:2.2}
+.frame rect{fill:rgba(255,255,255,.55);stroke:#9AA1AC;stroke-dasharray:4 3}
+.frame text{font-size:11.5px;font-weight:600}
+.frame .fx{font-weight:400;fill:var(--muted)}
+.step circle{fill:var(--bad)} .step text{fill:#fff;font-size:12px;font-weight:700;text-anchor:middle}
+.note rect{fill:#fff;stroke:var(--bad)} .note text{font-size:12.5px}
+.zone rect{fill:#ECEEF1} .zone text{font-size:11px;fill:var(--muted)}
+.node rect.nb{fill:#fff;stroke:#9AA1AC}
+.node.new rect.nb{stroke-dasharray:4 3;fill:transparent}
+.node text{font-size:11px}
+.pod{fill:var(--ink)} .pod.w{fill:#9AA1AC} .pod.p{fill:none;stroke:var(--bad);stroke-dasharray:3 2;stroke-width:1.4}
+.small{font-size:11px;fill:var(--muted)}
+
+.pick{display:flex;gap:6px;border:0;padding:0;margin:0;min-width:0}
+.pick legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pick label{flex:1;text-align:center;font-size:14px;border:1px solid var(--rule);border-radius:8px;padding:8px 4px;cursor:pointer;min-height:40px}
+.pick input{position:absolute;opacity:0}
+.pick label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}
+.rec{font-size:13px;color:var(--muted);margin:0}
+.rec b{color:var(--ink)}
+
+.sum{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.sum p{max-width:65ch}
+textarea{width:100%;font:inherit;border:1px solid var(--rule);border-radius:8px;padding:10px 12px;min-height:84px;margin-top:8px;resize:vertical}
+.foot{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.copy{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:#fff;cursor:pointer}
+#status{color:var(--muted);font-size:14px}
+#status.bad{color:var(--bad)}
+@media (max-width:820px){.idea{grid-template-columns:1fr} h1{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.line .now{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>틀은 그대로, 캔버스가 보여 주는 법을 바꾸는 생각 넷</h1>
+  <p class="sub">bottleneck 화면 정리 시안 · 2026-12-23 · 그림은 눌러 볼 수 있습니다</p>
+  <ul class="picked" aria-label="앞에서 고르신 것">
+    <li><b>틀</b>나. 고른 것은 한 곳에</li>
+    <li><b>언제</b>v0.3 을 먼저 릴리스</li>
+    <li><b>까닭 아홉</b>모두 할래요</li>
+  </ul>
+</header>
+
+<form id="pick">
+<section class="idea" aria-labelledby="h-lens">
+  <div class="mock">
+    <div class="bar"><div class="seg" id="lens" role="group" aria-label="렌즈"></div><span class="cap" id="lensCap"></span></div>
+    <div class="stage" id="lensStage"></div>
+  </div>
+  <div class="side">
+    <div><span class="letter">생각 1</span><h2 id="h-lens">렌즈</h2><p class="one">한 번에 한 가지만 봅니다. 블록의 숫자는 어디서나 같은 뜻입니다.</p></div>
+    <dl class="facts"><dt>풀리는 것</dt><dd>4 블록의 숫자가 다른 뜻 · 2 같은 값 되풀이 · 5 범례</dd><dt>크기</dt><dd>중간</dd><dt>잃는 것</dt><dd>두 값을 한눈에 견주기</dd></dl>
+    <p class="like">지도 앱에서 교통 · 위성을 바꿔 보는 것과 같습니다.</p>
+    <fieldset class="pick"><legend>렌즈</legend><label><input type="radio" name="lens" value="do">넣을래요</label><label><input type="radio" name="lens" value="later">나중에</label><label><input type="radio" name="lens" value="no">안 해요</label></fieldset>
+    <p class="rec"><b>추천: 넣기.</b> 뜻이 안 읽힌다는 문제를 뿌리에서 풉니다.</p>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="h-story">
+  <div class="mock">
+    <div class="say" id="storySay" aria-live="polite"></div>
+    <div class="stage" id="storyStage"></div>
+    <div class="line" id="storyLine" role="group" aria-label="사건"></div>
+  </div>
+  <div class="side">
+    <div><span class="letter">생각 2</span><h2 id="h-story">이야기 줄</h2><p class="one">지금 무슨 일인지 한 문장으로 말하고, 사건을 시간 줄에 찍습니다.</p></div>
+    <dl class="facts"><dt>풀리는 것</dt><dd>3 먼저 볼 곳이 없다 · 1 고르기 전에도 답이 보인다</dd><dt>크기</dt><dd>중간</dd><dt>잃는 것</dt><dd>위 줄의 숫자 셋(문장 안으로 들어갑니다)</dd></dl>
+    <p class="like">사건을 누르면 그 시각으로 가는 것은 뒤로 미룰 수 있습니다. 문장과 점만으로도 됩니다.</p>
+    <fieldset class="pick"><legend>이야기 줄</legend><label><input type="radio" name="story" value="do">넣을래요</label><label><input type="radio" name="story" value="later">나중에</label><label><input type="radio" name="story" value="no">안 해요</label></fieldset>
+    <p class="rec"><b>추천: 넣기.</b> 공부가 목적이라면 숫자보다 "왜"가 먼저입니다.</p>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="h-cause">
+  <div class="mock">
+    <div class="bar"><div class="seg" id="cause" role="group" aria-label="보기"></div><span class="cap">무너진 것이 있을 때만 켤 수 있습니다</span></div>
+    <div class="stage" id="causeStage"></div>
+  </div>
+  <div class="side">
+    <div><span class="letter">생각 3</span><h2 id="h-cause">원인만 보기</h2><p class="one">무너지면 원인으로 이어지는 길만 남기고 나머지는 흐리게 합니다.</p></div>
+    <dl class="facts"><dt>풀리는 것</dt><dd>3 먼저 볼 곳이 없다</dd><dt>크기</dt><dd>작음. 원인을 따라가는 계산은 이미 있습니다</dd><dt>잃는 것</dt><dd>없음(끄면 그대로)</dd></dl>
+    <fieldset class="pick"><legend>원인만 보기</legend><label><input type="radio" name="cause" value="do">넣을래요</label><label><input type="radio" name="cause" value="later">나중에</label><label><input type="radio" name="cause" value="no">안 해요</label></fieldset>
+    <p class="rec"><b>추천: 넣기.</b> 가장 싸고, 이야기 줄과 잘 맞습니다.</p>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="h-zoom">
+  <div class="mock">
+    <div class="bar"><div class="seg" id="zoom" role="group" aria-label="거리"></div><span class="cap" id="zoomCap"></span></div>
+    <div class="stage" id="zoomStage"></div>
+  </div>
+  <div class="side">
+    <div><span class="letter">생각 4</span><h2 id="h-zoom">안으로 들어가기</h2><p class="one">클러스터 칸을 없애고, 캔버스의 클러스터를 확대하면 노드와 파드가 그 안에 보입니다.</p></div>
+    <dl class="facts"><dt>풀리는 것</dt><dd>1 세 곳이 한꺼번에 열린다 · 7 캔버스가 좁다</dd><dt>크기</dt><dd>큼. 캔버스의 구조를 바꿉니다</dd><dt>잃는 것</dt><dd>전체 흐름과 노드를 같이 보기</dd></dl>
+    <p class="like">"EKS 처럼 보기"라는 큰 목표에는 가장 가깝습니다.</p>
+    <fieldset class="pick"><legend>안으로 들어가기</legend><label><input type="radio" name="zoom" value="do">넣을래요</label><label><input type="radio" name="zoom" value="later">나중에</label><label><input type="radio" name="zoom" value="no">안 해요</label></fieldset>
+    <p class="rec"><b>추천: 나중에.</b> 앞의 셋으로 정리한 뒤, 따로 한 판으로 다룰 크기입니다.</p>
+  </div>
+</section>
+
+<section class="sum">
+  <h2>같이 쓰면</h2>
+  <p>렌즈가 블록을, 이야기 줄이 위 줄을, 원인만 보기가 무너진 순간을 맡습니다. 셋은 서로 자리가 겹치지 않아 나의 틀 안에 함께 들어갑니다. 고르신 것으로 나의 자세한 시안을 그립니다.</p>
+  <textarea id="note" aria-label="덧붙일 말"></textarea>
+  <div class="foot"><button type="button" class="copy" id="copy">고른 것 복사하기</button><span id="status" role="status"></span></div>
+</section>
+</form>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+// ── 그림: 블록 · 연결 · 클러스터 틀
+const W=92,H=66;
+const B={user:[20,70,'사용자'],alb:[150,70,'ALB'],api:[296,70,'api'],cache:[452,70,'캐시'],db:[582,70,'DB'],queue:[452,196,'큐'],worker:[296,196,'worker']};
+const E=[['user','alb'],['alb','api'],['api','cache'],['cache','db'],['api','queue','dash'],['queue','worker','dash']];
+const IC={
+ user:'<circle cx="0" cy="-4" r="4.5"/><path d="M-8 8a8 8 0 0 1 16 0"/>',
+ alb:'<circle cx="-8" cy="0" r="2.5"/><path d="M-5.5 0H0M0 0L7 -6M0 0H7M0 0L7 6"/><circle cx="9" cy="-6" r="2"/><circle cx="9" cy="0" r="2"/><circle cx="9" cy="6" r="2"/>',
+ api:'<rect x="-10" y="-9" width="20" height="5" rx="1"/><rect x="-10" y="-2.5" width="20" height="5" rx="1"/><rect x="-10" y="4" width="20" height="5" rx="1"/>',
+ worker:'<rect x="-10" y="-9" width="20" height="5" rx="1"/><rect x="-10" y="-2.5" width="20" height="5" rx="1"/><rect x="-10" y="4" width="20" height="5" rx="1"/>',
+ cache:'<rect x="-9" y="-9" width="18" height="18" rx="2"/><path d="M1 -6L-3 1h4l-2 5 5-7H1z"/>',
+ db:'<ellipse cx="0" cy="-6" rx="9" ry="3.5"/><path d="M-9 -6v12c0 2 4 3.5 9 3.5s9-1.5 9-3.5V-6"/>',
+ queue:'<rect x="-13" y="-4" width="6" height="8"/><rect x="-5" y="-4" width="6" height="8"/><rect x="3" y="-4" width="6" height="8"/><path d="M11 0h4m-2-2l2 2-2 2"/>',
+};
+function edgePath(a,b){
+  const [ax,ay]=B[a],[bx,by]=B[b];
+  if(ay===by) return ax<bx?`M${ax+W+4} ${ay+H/2}H${bx-6}`:`M${ax-4} ${ay+H/2}H${bx+W+6}`;
+  return `M${ax+W+4} ${ay+H-6}L${bx-6} ${by+12}`;
+}
+// values: {id:{v,ratio,bad}}, dim: 흐리게 할 id, hot: 빨간 연결, steps: {id:n}, frame: 틀의 글자, note: 까닭 상자
+function draw({values={},dim=[],hot=[],steps={},frame='노드 2 +1',note=null,height=302}){
+  const dimmed=id=>dim.includes(id);
+  let s=`<svg viewBox="0 0 700 ${height}" role="img" aria-label="캔버스 그림"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#6B7280"/></marker></defs>`;
+  s+=`<g class="frame${dimmed('frame')?' dim':''}"><rect x="272" y="34" width="140" height="256" rx="10"/><text x="282" y="52">EKS 클러스터 <tspan class="fx">${frame}</tspan></text></g>`;
+  for(const [a,b,dash] of E) s+=`<path class="edge${dash?' dash':''}${hot.includes(a+b)?' hot':''}${dimmed(a)||dimmed(b)?' dim':''}" d="${edgePath(a,b)}" marker-end="url(#ar)"/>`;
+  for(const [id,[x,y,name]] of Object.entries(B)){
+    const d=values[id]||{}, cls=`blk${d.bad?' bad':''}${dimmed(id)?' dim':''}`;
+    s+=`<g class="${cls}" transform="translate(${x} ${y})"><rect class="box" width="${W}" height="${H}" rx="9"/><g class="ic" transform="translate(${W/2} 17)">${IC[id]}</g>`;
+    if(d.ratio!=null) s+=`<rect class="g0" x="12" y="32" width="${W-24}" height="4" rx="2"/><rect class="g1" x="12" y="32" width="${Math.min(1,d.ratio)*(W-24)}" height="4" rx="2"/>`;
+    s+=`<text class="v num" x="${W/2}" y="56">${d.v??''}</text><text class="nm" x="${W/2}" y="${H+15}">${name}</text>`;
+    if(steps[id]) s+=`<g class="step" transform="translate(${W-2} 2)"><circle r="10"/><text y="4">${steps[id]}</text></g>`;
+    s+='</g>';
+  }
+  if(note) s+=`<g class="note" transform="translate(${note.x} ${note.y})"><rect width="${note.w}" height="${note.lines.length*18+14}" rx="6"/>${note.lines.map((t,i)=>`<text x="10" y="${i*18+22}">${t}</text>`).join('')}</g>`;
+  return s+'</svg>';
+}
+function seg(el,items,get,set){
+  el.innerHTML=items.map(([key,name])=>`<button type="button" data-key="${key}">${name}</button>`).join('');
+  const paint=()=>{for(const b of el.children) b.setAttribute('aria-pressed',String(b.dataset.key===get()))};
+  el.addEventListener('click',e=>{const b=e.target.closest('button'); if(b){set(b.dataset.key); paint()}});
+  paint();
+}
+
+// ── 1. 렌즈
+const LENS={
+ load:{name:'부하',cap:'숫자 = 얼마나 찼나',frame:'노드 2 +1',values:{user:{v:'초당 500'},alb:{v:'10%',ratio:.10},api:{v:'188%',ratio:1,bad:true},cache:{v:'3%',ratio:.03},db:{v:'38%',ratio:.38},queue:{v:'0%',ratio:0},worker:{v:'33%',ratio:.33}}},
+ time:{name:'지연',cap:'숫자 = 여기서 걸리는 시간',frame:'노드 2 +1',values:{user:{v:'3.0초',bad:true},alb:{v:'1ms'},api:{v:'3.0초',bad:true},cache:{v:'1ms'},db:{v:'12ms'},queue:{v:'0초'},worker:{v:'60ms'}}},
+ scale:{name:'확장',cap:'숫자 = 뜬 것 / 원하는 것',frame:'노드 2 / 3',values:{user:{v:''},alb:{v:''},api:{v:'파드 2/6',ratio:2/6,bad:true},cache:{v:''},db:{v:''},queue:{v:''},worker:{v:'파드 2/2',ratio:1}}},
+ cost:{name:'비용',cap:'숫자 = 시간당 값',frame:'$0.84',values:{user:{v:''},alb:{v:'$0.03'},api:{v:'노드 몫'},cache:{v:'$0.07'},db:{v:'$0.41'},queue:{v:'$0.00'},worker:{v:'노드 몫'}}},
+};
+let lens='load';
+const drawLens=()=>{$('lensStage').innerHTML=draw(LENS[lens]); $('lensCap').textContent=LENS[lens].cap};
+seg($('lens'),Object.entries(LENS).map(([k,v])=>[k,v.name]),()=>lens,k=>{lens=k; drawLens()});
+drawLens();
+
+// ── 2. 이야기 줄
+const ok=api=>({user:{v:'초당 '+(api.t||500)},alb:{v:'10%',ratio:.1},api,cache:{v:'3%',ratio:.03},db:{v:'38%',ratio:.38},queue:{v:'0%',ratio:0},worker:{v:'33%',ratio:.33}});
+const STORY=[
+ {at:'0:30',x:10,say:'<b>모두 버티고 있습니다.</b><small>초당 100 · 응답 60ms</small>',frame:'노드 2',values:{...ok({v:'38%',ratio:.38}),user:{v:'초당 100'},alb:{v:'2%',ratio:.02}}},
+ {at:'1:00',x:20,bad:true,say:'<b>api 가 못 따라갑니다.</b> 초당 500 이 들어오는데 266 까지만 받습니다.<small>트래픽이 갑자기 다섯 배가 됐습니다</small>',frame:'노드 2',values:ok({v:'188%',ratio:1,bad:true})},
+ {at:'1:15',x:25,bad:true,say:'<b>파드 넷이 놓일 자리가 없습니다.</b> 노드 하나를 불렀습니다.<small>HPA 가 파드 6개를 원함 · Pending 4 · Karpenter</small>',frame:'노드 2 +1',values:ok({v:'188%',ratio:1,bad:true})},
+ {at:'2:15',x:45,bad:true,say:'<b>새 노드가 떴습니다.</b> 파드가 뜨는 중입니다.<small>ContainerCreating 4</small>',frame:'노드 3',values:ok({v:'188%',ratio:1,bad:true})},
+ {at:'2:45',x:55,say:'<b>따라잡았습니다.</b> 못 따라간 동안은 1분 45초였습니다.<small>파드 6 · 노드 3 · 응답 60ms</small>',frame:'노드 3',values:ok({v:'63%',ratio:.63})},
+];
+let story=2;
+function drawStory(){
+  const s=STORY[story];
+  $('storySay').innerHTML=s.say; $('storySay').classList.toggle('bad',!!s.bad);
+  $('storyStage').innerHTML=draw({values:s.values,frame:s.frame});
+  const line=$('storyLine');
+  line.querySelector('.now').style.left=`calc(24px + (100% - 48px) * ${s.x/100})`;
+  line.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===story)));
+}
+$('storyLine').innerHTML='<div class="axis"></div><div class="now"></div>'+STORY.map((s,i)=>`<button type="button" data-i="${i}" class="${s.bad?'bad':''}" style="left:calc(24px + (100% - 48px) * ${s.x/100})" aria-label="${s.at} 의 사건"></button><span style="left:calc(24px + (100% - 48px) * ${s.x/100})">${s.at}</span>`).join('')+'<span style="left:calc(100% - 24px)">5:00</span>';
+$('storyLine').addEventListener('click',e=>{const b=e.target.closest('button'); if(b){story=+b.dataset.i; drawStory()}});
+drawStory();
+
+// ── 3. 원인만 보기
+let cause='only';
+const drawCause=()=>{$('causeStage').innerHTML=draw(cause==='only'
+ ?{values:LENS.load.values,dim:['cache','db','queue','worker'],hot:['useralb','albapi'],steps:{user:1,api:2},note:{x:430,y:150,w:250,lines:['① 초당 500 이 들어오는데','② api 는 266 까지만 받습니다','③ 파드 4개가 Pending: 노드에 자리 없음']}}
+ :{values:LENS.load.values})};
+seg($('cause'),[['all','전체'],['only','원인만']],()=>cause,k=>{cause=k; drawCause()});
+drawCause();
+
+// ── 4. 안으로 들어가기
+function drawInside(){
+  const zones=['2a','2b','2c'];
+  let s='<svg viewBox="0 0 700 290" role="img" aria-label="확대한 클러스터 그림"><defs><marker id="ar2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#6B7280"/></marker></defs>';
+  s+='<path class="edge" d="M0 100H74" marker-end="url(#ar2)"/><text class="small" x="6" y="92">ALB 에서</text><path class="edge" d="M626 100H694" marker-end="url(#ar2)"/><text class="small" x="640" y="92">캐시로</text>';
+  s+='<g class="frame"><rect x="80" y="16" width="540" height="258" rx="12"/><text x="94" y="36">EKS 클러스터 <tspan class="fx">m7g.large · 노드 2 +1</tspan></text></g>';
+  zones.forEach((z,i)=>{
+    const x=96+i*172;
+    s+=`<g class="zone"><rect x="${x}" y="48" width="160" height="150" rx="6"/><text x="${x+8}" y="64">ap-northeast-${z}</text></g>`;
+    const fresh=i===2;
+    s+=`<g class="node${fresh?' new':''}" transform="translate(${x+10} 74)"><rect class="nb" width="140" height="112" rx="6"/><text x="10" y="20">${fresh?'뜨는 중':'노드 '+(i+1)}</text>`;
+    if(!fresh){
+      s+='<text class="small" x="130" y="20" text-anchor="end">CPU 93%</text>';
+      s+='<rect class="pod" x="12" y="34" width="24" height="24" rx="3"/><rect class="pod w" x="42" y="34" width="24" height="24" rx="3"/><rect class="pod w" x="72" y="34" width="24" height="24" rx="3"/><rect class="pod w" x="102" y="34" width="24" height="24" rx="3"/>';
+      s+='<text class="small" x="12" y="78">api 1 · worker 1 · 다른 것 2</text>';
+    }
+    s+='</g>';
+  });
+  s+='<text x="96" y="226" style="font-size:12.5px;font-weight:600;fill:var(--bad)">Pending 4</text>';
+  for(let i=0;i<4;i++) s+=`<rect class="pod p" x="${170+i*30}" y="210" width="24" height="24" rx="3"/>`;
+  s+='<text class="small" x="300" y="226">api 의 파드. 노드에 자리가 없어 기다립니다</text>';
+  s+='<rect class="pod" x="96" y="246" width="12" height="12" rx="2"/><text class="small" x="114" y="256">api</text><rect class="pod w" x="150" y="246" width="12" height="12" rx="2"/><text class="small" x="168" y="256">그 밖</text>';
+  return s+'</svg>';
+}
+let zoom='near';
+const drawZoom=()=>{$('zoomStage').innerHTML=zoom==='near'?drawInside():draw({values:LENS.load.values}); $('zoomCap').textContent=zoom==='near'?'클러스터를 확대한 모습':'전체 흐름'};
+seg($('zoom'),[['far','멀리'],['near','가까이']],()=>zoom,k=>{zoom=k; drawZoom()});
+drawZoom();
+
+// ── 고른 것: db 의 picks/ui-novel-v1
+const REC={lens:'do',story:'do',cause:'do',zoom:'later'}, KEYS=Object.keys(REC);
+const NAME={lens:'렌즈',story:'이야기 줄',cause:'원인만 보기',zoom:'안으로 들어가기'}, CHOICE={do:'넣을래요',later:'나중에',no:'안 해요'};
+const picks={...REC,note:''};
+const form=$('pick'), note=$('note'), status=$('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''}
+function save(){
+  if(!doc) return;
+  say('저장하는 중…');
+  const data={...picks,at:new Date().toISOString()};
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 복사해서 채팅에 붙여 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+$('copy').addEventListener('click',async()=>{
+  const lines=KEYS.map(k=>`${NAME[k]}: ${CHOICE[picks[k]]}`); if(picks.note) lines.push(`메모: ${picks.note}`);
+  try{await navigator.clipboard.writeText(lines.join('\n')); say('복사했습니다.')}catch(err){say('복사하지 못했습니다. 고른 것을 채팅으로 알려 주세요.',true)}
+});
+show();
+(async()=>{
+  const timer=setTimeout(()=>say('저장 연결이 안 됩니다. 복사해서 채팅에 붙여 주세요.',true),10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/ui-novel-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 눌린 것은 추천입니다.');
+  }catch(err){clearTimeout(timer); say('저장 연결이 안 됩니다. 복사해서 채팅에 붙여 주세요.',true)}
+})();
+</script>
+</body>
+</html>
