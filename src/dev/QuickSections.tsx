@@ -25,7 +25,7 @@ export function QuickSections() {
         <p className="catalog-caption">놓기 줄의 종류 단추 오른쪽 위에 1~7, 맨 아래에 ?. 올리면 테두리가 진해지고, Tab 으로 포커스 링</p>
         <div className="catalog-floor catalog-edit">
           <div className="catalog-rail">
-            <Palette onPick={noop} canUndo canRedo={false} onUndo={noop} onRedo={noop} showDigits onShowShortcuts={noop} />
+            <Palette onPick={noop} canUndo canRedo={false} onUndo={noop} onRedo={noop} showDigits onShowLearn={noop} onShowShortcuts={noop} />
           </div>
         </div>
       </Section>

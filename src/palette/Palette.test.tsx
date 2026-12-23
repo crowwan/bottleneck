@@ -96,6 +96,22 @@ describe('SPEC-009 놓기 줄의 숫자와 ? 단추', () => {
   })
 })
 
+describe('SPEC-011 놓기 줄의 알아보기 단추', () => {
+  it('? 바로 위에 "알아보기" 단추가 있고, 누르면 단추가 포커스를 받은 뒤 처리기를 부른다', () => {
+    const onShowLearn = vi.fn(() => document.activeElement?.getAttribute('aria-label'))
+    renderPalette({ onShowLearn, onShowShortcuts: vi.fn() })
+
+    expect(screen.getAllByRole('button').slice(-2).map((button) => button.getAttribute('aria-label'))).toEqual(['알아보기', '단축키'])
+    fireEvent.click(screen.getByRole('button', { name: '알아보기' }))
+    expect(onShowLearn).toHaveReturnedWith('알아보기')
+  })
+
+  it('처리기를 주지 않으면 단추가 없다', () => {
+    renderPalette()
+    expect(screen.queryByRole('button', { name: '알아보기' })).not.toBeInTheDocument()
+  })
+})
+
 describe('SPEC-003 종류 판(＋)', () => {
   it('AC-13 받은 종류만 그림과 이름으로 보이고, 누르면 그 종류를 알린다', () => {
     const onPick = vi.fn()

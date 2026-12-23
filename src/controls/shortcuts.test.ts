@@ -110,7 +110,7 @@ describe('SPEC-009 단축키의 표 — 블록 밖에서 누른 화살표', () =
     for (const target of [field('text'), field('range'), field('radio'), document.createElement('select'), document.createElement('button'), block]) {
       expect(actionOf('ArrowRight', { ...ARROW, target }), target.outerHTML).toBeNull()
     }
-    for (const overlay of ['nameMenu', 'whatsNew', 'shortcuts'] as const) expect(actionOf('ArrowRight', ARROW, { overlay })).toBeNull()
+    for (const overlay of ['nameMenu', 'whatsNew', 'shortcuts', 'learn'] as const) expect(actionOf('ArrowRight', ARROW, { overlay })).toBeNull()
     expect(actionOf('ArrowRight', ARROW, { pointerHeld: true })).toBeNull()
     expect(actionOf('ArrowRight', ARROW, { wide: false })).toBeNull()
   })
@@ -147,6 +147,7 @@ describe('SPEC-009 단축키의 표 — 지금 받는가', () => {
   })
 
   it('단축키 목록이 떠 있으면 "?" 만 받는다(같은 키로 닫게)', () => {
+    expect([...NEW_KEYS, ...EARLIER_KEYS].map(([code, change]) => actionOf(code, change, { overlay: 'learn' })).filter((action) => action !== null)).toEqual([])
     const received = [...NEW_KEYS, ...EARLIER_KEYS].map(([code, change]) => actionOf(code, change, { overlay: 'shortcuts' }))
     expect(received.filter((action) => action !== null)).toEqual(['toggleShortcuts'])
   })

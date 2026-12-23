@@ -25,6 +25,8 @@ const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css'
 const frameStyles = withoutComments(readFileSync(new URL('../canvas/ClusterFrame.css', import.meta.url), 'utf8'))
 // 클러스터 칸의 파드(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
 const clusterStyles = withoutComments(readFileSync(new URL('../cluster/Cluster.css', import.meta.url), 'utf8'))
+// 알아보기 창(SPEC-011). 실제로 쓴 토큰을 읽어 잰다
+const learnStyles = withoutComments(readFileSync(new URL('../learn/Learn.css', import.meta.url), 'utf8'))
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
@@ -295,6 +297,26 @@ describe('디자인 토큰', () => {
         const group = rules(canvasStyles).find(({ selector }) => selector === '.react-flow__nodesselection')
         expect(group?.body.get('display')).toBe('none')
       })
+    })
+  })
+
+  describe('SPEC-011 알아보기 창', () => {
+    it('글자는 놓이는 면(흰 면·올린 면·고른 항목의 먹 면)에서 4.5:1 을 넘는다', () => {
+      const inked = rules(learnStyles).filter(({ body }) => body.has('color'))
+      expect([...new Set(inked.flatMap(({ body }) => tokensIn(body.get('color'))))].sort()).toEqual(['--color-block', '--color-ink', '--color-ink-sub'])
+      for (const { body } of inked) {
+        const [text] = tokensIn(body.get('color'))
+        const [surface = '--color-block'] = tokensIn(body.get('background'))
+        expect(ratio(text, surface)).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it('"이 앱에서는" 칸은 면뿐 아니라 3:1 을 넘는 왼쪽 선으로 갈린다', () => {
+      const here = rules(learnStyles).find(({ selector }) => selector === ".learn-entry [data-field='here']")
+      const line = tokensIn(here?.body.get('border-left')).find((name) => name.startsWith('--color-')) ?? ''
+      const [surface] = tokensIn(here?.body.get('background'))
+      expect(ratio(line, surface)).toBeGreaterThanOrEqual(3)
+      expect(ratio(line, '--color-block')).toBeGreaterThanOrEqual(3)
     })
   })
 

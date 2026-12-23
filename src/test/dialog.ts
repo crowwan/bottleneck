@@ -12,3 +12,8 @@ if (typeof HTMLDialogElement !== 'undefined' && !('showModal' in HTMLDialogEleme
     },
   })
 }
+
+// jsdom 에는 배치가 없어 scrollIntoView 도 없다. 아무 일도 하지 않는다(알아보기의 목록은 e2e/learn.spec.ts 가 본다)
+if (typeof Element !== 'undefined' && !('scrollIntoView' in Element.prototype)) {
+  Object.assign(Element.prototype, { scrollIntoView: () => undefined })
+}
