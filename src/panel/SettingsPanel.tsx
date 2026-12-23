@@ -6,7 +6,7 @@ import './Panel.css'
 // 고른 것이 없을 때는 아무것도 받지 않는다
 type EmptyPanelProps = { head?: undefined; onDelete?: undefined; children?: undefined }
 type FilledPanelProps = {
-  head: ReactNode // ElementHead 또는 ConnectionHead
+  head: ReactNode // ElementHead, ConnectionHead 또는 제목 한 줄
   onDelete?(): void // 없으면 "지우기" 단추가 없다
   children?: ReactNode // 줄들(fields.tsx)
 }

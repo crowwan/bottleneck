@@ -110,6 +110,13 @@ v0.2 까지 EKS 컴퓨트는 블록마다 노드 묶음을 따로 가진다. 실
 - "전체 보기"와 처음 자리는 틀까지 들어오게 맞춘다.
 - 좁은 화면(보기만)에도 틀과 머리가 보인다. 누를 수는 없다.
 - 틀의 네모 안에 다른 종류(RDS·SQS·Lambda·ALB 등)가 겹쳐 놓일 수 있다. 그래도 그것은 클러스터에 속하지 않는다(열린 질문 3). 예시는 겹치지 않게 놓는다.
+- 구현하며 정한 것(#230)
+  - Deployment 가 하나여도 틀은 머리의 글자가 다 들어가는 폭이고 블록이 가운데다. 이름이 블록보다 길면 이름표의 폭을 글자 수로 어림해 넓힌다.
+  - 머리는 Tab 으로 블록들보다 먼저 닿는다. Space 로도 골라진다(머리에 포커스가 있으면 Space 는 멈춤이 아니다). 머리에서 끌어도 화면이 밀리지 않는다.
+  - 머리의 이름은 "EKS 클러스터, 노드 3, 뜨는 중 1, 노드 최대"이고 고른 채면 요소 블록처럼 "고름"으로 끝난다.
+  - 멈춘 채 놓은 첫 Deployment 처럼 결과에 아직 없으면 머리의 수는 처음 상태의 것이다(클러스터 칸과 같다).
+  - 클러스터를 고른 동안 막는 키는 앱이 받지 않을 뿐이라 브라우저의 것은 그대로다(⌘D 의 북마크. 연결을 골랐을 때와 같다).
+  - 클러스터를 고른 패널은 #231 까지 제목과 안내 한 줄이다. 클러스터 칸도 그때까지 없다.
 
 ### Service 이름표
 
@@ -197,13 +204,13 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 
 ### 캔버스의 틀
 
-- [ ] AC-14 Deployment 가 하나 이상이면 모든 Deployment 블록과 이름표를 감싸는 틀이 블록 뒤에 보이고, 없으면 보이지 않는다 (자동)
-- [ ] AC-15 블록을 옮기면 틀이 따라 커지고 줄어든다 (자동)
-- [ ] AC-16 머리에 "EKS 클러스터"와 뜬 노드 수가 있고, 뜨는 중인 노드는 "+N", 걸렸으면 "노드 최대"가 붙는다 (자동)
-- [ ] AC-17 머리를 누르거나 포커스를 주고 Enter 를 누르면 클러스터가 골라지고, 빈 곳을 누르거나 Esc 면 풀린다 (자동)
-- [ ] AC-18 틀의 안쪽 빈 곳을 끌면 화면이 밀리고 Shift 를 누른 채 끌면 네모로 고른다 (자동)
-- [ ] AC-19 클러스터를 고른 동안 Delete·⌘D·화살표·숫자 키가 아무 일도 하지 않고 되돌릴 것이 생기지 않는다 (자동)
-- [ ] AC-20 "전체 보기"와 처음 자리가 틀까지 들어오게 맞춘다. 좁은 화면에도 틀이 보인다 (자동)
+- [x] AC-14 Deployment 가 하나 이상이면 모든 Deployment 블록과 이름표를 감싸는 틀이 블록 뒤에 보이고, 없으면 보이지 않는다 (자동)
+- [x] AC-15 블록을 옮기면 틀이 따라 커지고 줄어든다 (자동)
+- [x] AC-16 머리에 "EKS 클러스터"와 뜬 노드 수가 있고, 뜨는 중인 노드는 "+N", 걸렸으면 "노드 최대"가 붙는다 (자동)
+- [x] AC-17 머리를 누르거나 포커스를 주고 Enter 를 누르면 클러스터가 골라지고, 빈 곳을 누르거나 Esc 면 풀린다 (자동)
+- [x] AC-18 틀의 안쪽 빈 곳을 끌면 화면이 밀리고 Shift 를 누른 채 끌면 네모로 고른다 (자동)
+- [x] AC-19 클러스터를 고른 동안 Delete·⌘D·화살표·숫자 키가 아무 일도 하지 않고 되돌릴 것이 생기지 않는다 (자동)
+- [x] AC-20 "전체 보기"와 처음 자리가 틀까지 들어오게 맞춘다. 좁은 화면에도 틀이 보인다 (자동)
 
 ### Service 이름표
 
@@ -263,6 +270,8 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 - **상태**(`src/sim/cluster.ts` · `autoscale.ts`): `ClusterState` 는 노드 목록과 파드 목록 하나다. 파드 목록은 **모든 Deployment 의 파드를 만든 차례로** 둔 것이고, 놓인 파드(`PlacedPod`)는 하나씩, 자리 없는 파드(`PendingPods` — `{ deployment, count }`)는 이어서 만든 것끼리 수로 묶는다(개수에 위 끝이 없다). 둘 다 `deployment`(요소 id)를 갖는다. `AutoscaleState` 가 그것과 마지막으로 노드를 부를지 본 걸음, Deployment 마다의 `DeploymentState`(마지막 확인 · 줄이기 창 · `reading`)를 갖는다. `nextAutoscale` 이 걸음의 처음에 클러스터 전체를 한 번 맞춘다(보는 것이 모두 앞 걸음의 값이라 요소를 지나는 차례와 상관없다). Deployment 하나를 처음 상태로 들이는 것은 `admitPods` 이고, 클러스터의 처음 상태(`initialCluster`)도 그것을 차례대로 부른 것이다. 결과에 아직 없는 Deployment 의 칸은 고리의 `getNextCluster()`(한 걸음 미리 계산한 모습)를 읽는다.
 - **결과**: 요소마다 `count`(Running) · `starting`(ContainerCreating) · `unplaced`(Pending, Deployment 가 아니면 `null`) · `canGrow`("늘리는 중"). 노드 목록은 결과의 맨 위 `SimResult.cluster: ClusterResult | null` 이다(Deployment 가 없으면 `null`): `podsPerNode`, `nodes`(번호 · `up` · `upAt` · `pods` — 파드마다 `{ deployment, phase }`), `pending`(`{ deployment, count }` 의 목록, 만든 차례). 같은 값이면 앞의 객체를 그대로 준다(다시 그리지 않게). 그 모습에서 Deployment 하나의 수는 `podsIn(cluster, id)`, 자리 없는 수의 합은 `pendingIn(pending)`. 그래프의 기록은 `readNodeUps(from, to)` 가 클러스터의 것이다.
 - **v0.2 와 같은가**(AC-12): 고치기 전의 계산으로 뽑은 걸음마다의 결과(`src/test/v02Runs.ts`)와 견준다(`src/sim/shared-cluster.test.ts`). 다시 만들지 않는다.
+- **고른 것**(`src/canvas/selection.ts`): `{ type: 'cluster' }` 를 더한다. 키 표(`src/controls/shortcuts.ts`)의 줄이 클러스터를 받지 않는 것은 표의 조건으로(`onCluster`, 문맥의 `clusterPicked`).
+- **틀**: React Flow 의 노드가 아니라 뷰포트에 붙는 그림으로 그린다(`src/canvas/LiveClusterFrame` · `ClusterFrame`). `ViewportPortal` 이 아니라 `EdgeLabelRenderer` 에 그린다: 둘 다 뷰포트에 붙는 층인데 `ViewportPortal` 은 DOM 에서 블록들 뒤라 Tab 이 머리에 마지막에 닿는다. 그릴 네모는 Deployment 블록의 자리와 이름에서 순수 함수 `clusterFrameOf`(`src/canvas/frameRect.ts`)로 구하고, 머리의 값과 글자는 `src/display/clusterHead.ts` 다. 머리만 포인터를 받는다. 전체 보기는 React Flow 의 `fitView` 가 요소만 알아 `boundsWithFrame` · `fitViewport`(`viewport.ts`)로 직접 놓는다.
 - **고른 것**(`src/canvas/selection.ts`): `{ type: 'cluster' }` 를 더한다. 키 표(`src/controls/shortcuts.ts`)의 줄이 클러스터를 받지 않는 것은 표의 조건으로.
 - **틀**: React Flow 의 노드가 아니라 뷰포트에 붙는 그림(`ViewportPortal`)으로 그린다. 그릴 네모는 Deployment 블록의 자리와 크기에서 순수 함수로 구한다(`src/canvas`). 머리만 포인터를 받는다.
 - **Service 이름표**: 글자는 `src/display/service.ts`(`servicesOf`), 자리는 `src/canvas/servicePlace.ts`(`servicePlaces` — 아키텍처에서만 나와 `toFlow` 가 연결에 싣는다), 그림은 `src/canvas/ServiceLabel`. 연결 그림(`ConnectionEdge`)이 `blockStore` 의 `getService` 로 자기 글자만 읽어, 글자가 바뀐 연결만 다시 그린다. 모든 선·점 위에 오게 React Flow 의 `EdgeLabelRenderer` 에 그린다.
@@ -288,6 +297,7 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 | 2026-12-23 | 승인("시안봤고 추천대로 가자"). 열린 질문 2~4 는 추천안대로 간다 |
 | 2026-12-23 | 이슈 분해: 상위 #225, 하위 #226~#234(계산과 저장 판 5 → 도는 중 설정 · 클러스터 칸 · 말 · 틀과 고르기 · 클러스터 패널 · Service 이름표 · 예시 → 마무리) |
 | 2026-12-23 | #226 클러스터 하나의 계산과 저장 형식 판 5. "한 걸음에서"에 구현하며 정한 경계, 예시 "쉬다가 깨어나는 워커"의 클러스터는 노드 최소 3 · 노드 최대 20(그래야 결과가 v0.2 와 같다), 앞 판의 모양이 다른 값과 v0.2 에서 저장한 그 예시의 다른 점을 "저장 형식 판 5"에. 기술 메모에 실제 타입과 함수. 도는 중에 한 Deployment 만 맞추는 것은 #227 까지 클러스터 전체를 맞춘다 |
+| 2026-12-23 | #230 캔버스의 틀과 클러스터 고르기. "캔버스의 틀"에 구현하며 정한 것, 기술 메모의 틀을 그리는 층을 `EdgeLabelRenderer` 로(Tab 이 블록들보다 먼저 머리에 닿게) |
 | 2026-12-23 | #232 Service 이름표. "구현하며 정한 것"에 연결에 올리면 뜨는 정보(Service 가 있는 연결에만 새로), 여럿일 때의 자리, 아직 클러스터에 들어오지 않은 Deployment 의 수, 읽히는 이름은 그대로 |
 | 2026-12-23 | #227 도는 중에 replicas · 파드 확장 켜고 끄기 · 들어오는 Deployment 는 그것만 처음 상태로 맞춘다. "도는 중에 설정을 바꾸면"에 구현하며 정한 경계(뜨는 중인 노드, 기다리던 Pending 과의 차례, 새로 세는 것과 이어 세는 것, 하나뿐일 때 v0.2 와 다른 점, 멈춘 동안의 칸) |
 | 2026-12-23 | #228 클러스터 칸에 고른 워크로드만 진하게. "클러스터 칸"에 정한 것(고르지 않은 것이 무너진 동안 · 뜨는 정보가 바뀌고 사라지는 때 · 뜨는 중인 노드의 영역 글자 · 감기는 범례 · 파드가 없는 Deployment 의 요약). 화면의 말은 #229 까지 "도는 중 · 뜨는 중 · 자리 없음" 이다 |

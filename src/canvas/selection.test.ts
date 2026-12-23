@@ -47,3 +47,30 @@ describe('SPEC-009 여럿 고르기 — 고른 것', () => {
     for (const other of [API, LINE, null]) expect(isSameSelection(API_DB, other)).toBe(false)
   })
 })
+
+describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 것', () => {
+  const CLUSTER: Selection = { type: 'cluster' }
+
+  it('AC-17 클러스터를 고른 동안 고른 요소는 없다', () => {
+    expect(onlyElementId(CLUSTER)).toBeNull()
+    expect(hasManyElements(CLUSTER)).toBe(false)
+  })
+
+  it('AC-17 클러스터와 요소를 같이 고르지 않는다: 요소를 더하면 클러스터가 풀리고, 빈 네모는 그대로 둔다', () => {
+    expect(toggleElement(CLUSTER, 'api')).toEqual(API)
+    expect(addElements(CLUSTER, ['api', 'db'])).toEqual(API_DB)
+    expect(addElements(CLUSTER, [])).toBe(CLUSTER)
+  })
+
+  it('클러스터끼리는 같은 것이고 요소·연결과는 다르다', () => {
+    expect(isSameSelection(CLUSTER, { type: 'cluster' })).toBe(true)
+    expect(isSameSelection(CLUSTER, API)).toBe(false)
+    expect(isSameSelection(LINE, CLUSTER)).toBe(false)
+  })
+
+  it('Deployment 가 하나라도 있으면 고른 채이고, 모두 없어지면 풀린다', () => {
+    expect(existingSelection(BASELINE_ARCHITECTURE, CLUSTER)).toBe(CLUSTER)
+    const withoutApi = { ...BASELINE_ARCHITECTURE, elements: BASELINE_ARCHITECTURE.elements.filter(({ id }) => id !== 'api') }
+    expect(existingSelection(withoutApi, CLUSTER)).toBeNull()
+  })
+})

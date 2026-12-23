@@ -1,8 +1,12 @@
-// 고른 것(SPEC-003 "옮기기와 고르기", SPEC-009 "여럿 고르기"): 요소 여럿 또는 연결 하나. 앱(App)의 상태다.
+// 고른 것(SPEC-003 "옮기기와 고르기", SPEC-009 "여럿 고르기", SPEC-010 "캔버스의 틀"): 요소 여럿, 연결 하나, 또는 클러스터. 앱(App)의 상태다.
 // 하나를 고른 것은 ids 가 하나다. ids 는 비지 않는다(고른 것이 없으면 null)
 import type { Architecture } from '../sim/architecture'
+import { isDeployment } from '../sim/products'
 
-export type Selection = { readonly type: 'elements'; readonly ids: readonly string[] } | { readonly type: 'connection'; readonly id: string }
+export type Selection =
+  | { readonly type: 'elements'; readonly ids: readonly string[] }
+  | { readonly type: 'connection'; readonly id: string }
+  | { readonly type: 'cluster' } // 문서에 하나라 id 가 없다
 
 export function elementsSelection(ids: readonly string[]): Selection | null {
   return ids.length === 0 ? null : { type: 'elements', ids }
@@ -29,13 +33,13 @@ export function hasManyElements(selection: Selection | null): boolean {
   return selectedElementIds(selection).length > 1
 }
 
-// Shift + 누르기 · Shift + Enter: 더하고, 이미 골랐으면 뺀다. 연결을 고른 채면 연결을 풀고 그 요소 하나
+// Shift + 누르기 · Shift + Enter: 더하고, 이미 골랐으면 뺀다. 연결이나 클러스터를 고른 채면 그것을 풀고 그 요소 하나
 export function toggleElement(selection: Selection | null, id: string): Selection | null {
   const ids = selectedElementIds(selection)
   return elementsSelection(ids.includes(id) ? ids.filter((each) => each !== id) : [...ids, id])
 }
 
-// 네모에 걸친 요소를 더한다. 더할 것이 없으면 그대로(고른 연결도 그대로)
+// 네모에 걸친 요소를 더한다. 더할 것이 없으면 그대로(고른 연결·클러스터도 그대로)
 export function addElements(selection: Selection | null, added: readonly string[]): Selection | null {
   const ids = selectedElementIds(selection)
   const fresh = added.filter((id) => !ids.includes(id))
@@ -44,14 +48,28 @@ export function addElements(selection: Selection | null, added: readonly string[
 
 export function isSameSelection(a: Selection | null, b: Selection | null): boolean {
   if (a === null || b === null) return a === b
-  if (a.type === 'connection') return b.type === 'connection' && a.id === b.id
-  return b.type === 'elements' && a.ids.length === b.ids.length && a.ids.every((id, index) => id === b.ids[index])
+  switch (a.type) {
+    case 'cluster':
+      return b.type === 'cluster'
+    case 'connection':
+      return b.type === 'connection' && a.id === b.id
+    case 'elements':
+      return b.type === 'elements' && a.ids.length === b.ids.length && a.ids.every((id, index) => id === b.ids[index])
+  }
 }
 
 // 아키텍처에 남아 있는 것만. 모두 있으면 같은 객체를 돌려준다
 export function existingSelection({ elements, connections }: Architecture, selection: Selection | null): Selection | null {
   if (selection === null) return null
-  if (selection.type === 'connection') return connections.some(({ id }) => id === selection.id) ? selection : null
-  const ids = selection.ids.filter((id) => elements.some((element) => element.id === id))
-  return ids.length === selection.ids.length ? selection : elementsSelection(ids)
+  switch (selection.type) {
+    case 'cluster':
+      // 틀은 Deployment 가 있을 때만 있다
+      return elements.some(isDeployment) ? selection : null
+    case 'connection':
+      return connections.some(({ id }) => id === selection.id) ? selection : null
+    case 'elements': {
+      const ids = selection.ids.filter((id) => elements.some((element) => element.id === id))
+      return ids.length === selection.ids.length ? selection : elementsSelection(ids)
+    }
+  }
 }

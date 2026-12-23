@@ -184,6 +184,13 @@
   --pod-hatch-w: 1.5px;
   --pod-hatch-step: 4px;
 
+  /* 클러스터 틀(SPEC-010). 안의 옅은 흰 막(바닥의 점이 비친다), 모서리(안의 블록보다 둥글게), 블록과 선 사이, 머리의 높이.
+   * 틀의 네모는 src/canvas/frameRect.ts 가 같은 값으로 구한다 */
+  --color-frame: rgba(255, 255, 255, 0.55);
+  --frame-radius: 14px;
+  --frame-pad: 20px;
+  --frame-head-h: 28px;
+
   /* 제목 있는 창(SPEC-007). 창의 폭, 화면 끝과 창 사이에 남기는 거리(창 안의 좌우 여백도 같다) */
   --dialog-w: 460px;
   --dialog-edge: 16px;
