@@ -1,9 +1,10 @@
 // 화면이 지금 보일 클러스터의 모습 (SPEC-010). 틀의 머리 · 클러스터 칸 · 클러스터를 고른 패널이 모두 이것을 읽어, 같은 순간에 서로 다른 수나 까닭을 말하지 않는다.
 // React 를 모르는 순수 함수
 import type { SimLoop } from '../loop/simLoop'
-import type { Architecture, NodeSettings } from '../sim/architecture'
+import type { Architecture } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { isDeployment } from '../sim/products'
+import { emptyRoomOf, fits } from '../sim/room'
 import type { SimResult } from '../sim/step'
 
 // current: 지금 아키텍처. stepped: 지금 결과를 낸 아키텍처(멈춘 동안 고친 것이 들어 있지 않다)
@@ -37,7 +38,18 @@ export function createShownClusterReader(): (pickedId: string | null, architectu
   }
 }
 
-// "노드 최대"에 걸렸는가: 어느 Deployment 의 파드라도 자리가 없는데 노드 수(뜨는 중 포함)가 노드 최대다
-export function isNodeCapped({ nodes, pending }: ClusterResult, { max }: NodeSettings): boolean {
-  return pending.length > 0 && nodes.length >= max
+// "노드 최대"에 걸렸는가: 노드가 더 있으면 놓일 파드가 어느 Deployment 의 것이라도 자리가 없는데 노드 수(뜨는 중 포함)가 노드 최대다.
+// 빈 노드에도 들어가지 않는 파드는 노드 최대를 올려도 놓이지 않아 세지 않는다(SPEC-012)
+export function isNodeCapped({ cluster, drawn }: ShownCluster): boolean {
+  if (cluster.pending.length === 0 || cluster.nodes.length < drawn.cluster.nodes.max) return false
+  const oversized = oversizedIn({ cluster, drawn })
+  return cluster.pending.some(({ deployment }) => !oversized.has(deployment))
+}
+
+// 빈 노드에도 들어가지 않아 끝까지 자리가 없는 파드가 있는 Deployment 들(SPEC-012 "노드보다 큰 파드")
+export function oversizedIn({ cluster, drawn }: ShownCluster): ReadonlySet<string> {
+  if (cluster.pending.length === 0) return new Set()
+  const waiting = new Set(cluster.pending.map(({ deployment }) => deployment))
+  const emptyRoom = emptyRoomOf(cluster.instanceType)
+  return new Set(drawn.elements.filter(isDeployment).filter(({ id, settings }) => waiting.has(id) && !fits(emptyRoom, settings.requests)).map(({ id }) => id))
 }

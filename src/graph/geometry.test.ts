@@ -136,9 +136,9 @@ describe('SPEC-005 이름표가 놓이는 쪽', () => {
 describe('SPEC-006 노드가 뜬 시각의 글자', () => {
   it('AC-29 선의 왼쪽에 놓이고, 축의 왼쪽 끝이라 글자가 들지 않으면 오른쪽으로 간다. 번호가 길면 더 넓게 본다', () => {
     expect(nodeUpPlace(0, 2)).toMatchObject({ side: 'right', from: 0 })
-    expect(nodeUpPlace(0.09, 2)).toMatchObject({ side: 'right', from: 0.09 })
-    expect(nodeUpPlace(0.11, 2)).toMatchObject({ side: 'left', to: 0.11 })
-    expect(nodeUpPlace(0.11, 10)).toMatchObject({ side: 'right' })
+    expect(nodeUpPlace(0.12, 2)).toMatchObject({ side: 'right', from: 0.12 })
+    expect(nodeUpPlace(0.14, 2)).toMatchObject({ side: 'left', to: 0.14 })
+    expect(nodeUpPlace(0.14, 10)).toMatchObject({ side: 'right' })
     expect(nodeUpPlace(1, 2)).toMatchObject({ side: 'left', to: 1 })
   })
 })

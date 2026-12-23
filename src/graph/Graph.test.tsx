@@ -142,7 +142,9 @@ describe('SPEC-005 그래프', () => {
     const changes = observer.takeRecords()
     observer.disconnect()
     expect(redraw).not.toHaveBeenCalled()
-    expect(changes.map(({ target, attributeName }) => [target, attributeName])).toEqual([[marker('now'), 'style']])
+    // 자리(transform)와 이름표가 쓰는 비율(--marker-at), 둘 다 style 이다
+    expect(new Set(changes.map(({ target }) => target))).toEqual(new Set([marker('now')]))
+    expect(new Set(changes.map(({ attributeName }) => attributeName))).toEqual(new Set(['style']))
   })
 
   it('AC-26 아직 돌지 않았으면(점 없음, 지금 없음) 눈금과 올 모양만 남고 깨지지 않는다', () => {

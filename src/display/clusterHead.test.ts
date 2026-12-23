@@ -5,9 +5,7 @@ import type { ClusterResult } from '../sim/cluster'
 import { createElement, DEFAULT_CLUSTER } from '../sim/products'
 import { createState, readResult, step, type SimState } from '../sim/step'
 import { clusterHeadLabel, clusterHeadOf, createClusterHeadReader } from './clusterHead'
-import type { ClusterArchitectures } from './shownCluster'
-
-const NODES = { ...DEFAULT_CLUSTER.nodes, max: 3 }
+import type { ClusterArchitectures, ShownCluster } from './shownCluster'
 
 function cluster(ups: readonly boolean[], pending = 0): ClusterResult {
   return {
@@ -15,6 +13,11 @@ function cluster(ups: readonly boolean[], pending = 0): ClusterResult {
     nodes: ups.map((up, index) => ({ number: index + 1, up, upAt: 0, used: { cpu: 0, memory: 0 }, pods: [] })),
     pending: pending === 0 ? [] : [{ deployment: 'api', count: pending }],
   }
+}
+
+// 노드 최대가 셋인 클러스터의 모습
+function shown(ups: readonly boolean[], pending = 0): ShownCluster {
+  return { cluster: cluster(ups, pending), drawn: { ...architectureWith('api'), cluster: { nodes: { ...DEFAULT_CLUSTER.nodes, max: 3 } } } }
 }
 
 function architectureWith(...ids: string[]): Architecture {
@@ -33,13 +36,13 @@ function readingOf(current: Architecture, stepped: Architecture, state: SimState
 
 describe('SPEC-010 캔버스의 틀 — 머리', () => {
   it('AC-16 뜬 노드와 뜨는 중인 노드를 따로 센다', () => {
-    expect(clusterHeadOf(cluster([true, true, false]), NODES)).toEqual({ up: 2, starting: 1, capped: false })
+    expect(clusterHeadOf(shown([true, true, false]))).toEqual({ up: 2, starting: 1, capped: false })
   })
 
   it('AC-16 자리 없는 파드가 있는데 노드 수가 노드 최대면 걸린 것이다. 뜨는 중인 노드도 센다', () => {
-    expect(clusterHeadOf(cluster([true, true, false], 1), NODES).capped).toBe(true)
-    expect(clusterHeadOf(cluster([true, true], 1), NODES).capped).toBe(false)
-    expect(clusterHeadOf(cluster([true, true, true]), NODES).capped).toBe(false)
+    expect(clusterHeadOf(shown([true, true, false], 1)).capped).toBe(true)
+    expect(clusterHeadOf(shown([true, true], 1)).capped).toBe(false)
+    expect(clusterHeadOf(shown([true, true, true])).capped).toBe(false)
   })
 
   it('AC-16 이름은 0 인 것을 빼고 읽고, 고른 채면 요소 블록처럼 "고름"으로 끝난다', () => {
