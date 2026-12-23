@@ -1,0 +1,62 @@
+# 알아보기 글 — 공식 문서와 견준 기록
+
+SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을 적는다. 릴리스 전에 한 번 더 본다(주소가 살아 있는지는 AC-31).
+
+- 견주는 법: 문서를 받아 글에 쓴 문장이 있는지 찾았다. 수는 문서의 기본값과 같은지 봤다.
+- **문서에서 본 것**은 그 문서에 문장이 있는 것이다. **풀어 쓴 것**은 문서의 사실에서 끌어낸 설명이거나 널리 알려진 설계 지식으로, 문서에 같은 문장이 없다. 사람이 한 번 더 읽어야 하는 곳이다.
+- "이 앱에서는" 칸은 문서가 아니라 스펙(SPEC-001 · 006 · 008 · 010)과 `src/sim/products.ts` · `src/sim/methods.ts` 와 견줬다.
+
+## 1차 — 2026-12-23 (원고를 쓰면서)
+
+| 항목 | 본 곳 | 문서에서 본 것 | 풀어 쓴 것 · 못 본 것 |
+|---|---|---|---|
+| 사용자 | Distributed Load Testing on AWS(개요), Well-Architected PERF05-BP04 | 부하 테스트로 릴리스 전에 병목을 찾는다. 일부만 시험하거나 운영과 다른 구성에서 시험하는 것은 안티 패턴 | 모양마다 무엇을 보는지, 실패한 사용자의 재시도는 풀어 쓴 것. PERF05-BP04 가 있는 Performance Efficiency Pillar 문서는 "historical reference" 로 표시되어 있어 링크로는 쓰지 않았다 |
+| 로드 밸런서 · ALB | ALB 소개, 대상 그룹 속성, 로드 밸런서 속성, 문제 해결, LCU reservation, EKS 의 ALB Ingress | 7계층 · 리스너 규칙 · 대상 그룹 · 헬스 체크. 대상은 인스턴스 · IP · Lambda. 라우팅 기본 round_robin(least_outstanding_requests 가능). idle timeout 기본 60초, deregistration delay 기본 300초. 등록된 대상이 없으면 503. 자동으로 용량을 늘리고 급증에는 LCU reservation. Ingress 를 만들면 ALB 가 생기고 target-type ip 는 파드를 대상으로 등록 | "걸리는 시간이 다르면 부하가 달라진다"는 풀어 쓴 것 |
+| EKS | EKS 란, 인스턴스 종류 고르기 | 컨트롤 플레인을 AWS 가 운영. Auto Mode 는 노드까지. 파드마다 IP 주소를 받아 인스턴스 종류의 IP 주소 수가 파드 수를 정하는 요인 | 확장이 두 층이라는 설명, Lambda 와의 견줌은 풀어 쓴 것 |
+| Lambda | 동시 실행, 확장 동작, 할당량, 실행 환경 수명 | 계정 동시 실행 기본 1,000(리전의 함수 전체). 함수마다 10초에 실행 환경 1,000개. 넘으면 429. cold start 와 provisioned concurrency. **함수 타임아웃 1,800초(30분)** | 타임아웃은 문서에 1,800초로 적혀 있다(전에는 900초였다 — 릴리스 전에 다시 본다). "DB 연결이 는다"와 비용 견줌은 풀어 쓴 것 |
+| 큐 · SQS | SQS 란, 표준 큐, FIFO 큐, visibility timeout, dead-letter queue, short · long polling | at-least-once, 표준 큐의 순서는 best-effort, FIFO 는 순서 보장. visibility timeout 기본 30초(최대 12시간). maxReceiveCount 를 넘으면 DLQ. 보존 기간 기본 4일. long polling 최대 20초 | "큐는 처리 한도를 늘리지 않는다"는 풀어 쓴 것 |
+| 캐시 · ElastiCache | ElastiCache 란, 캐싱 전략 | Valkey · Memcached · Redis OSS. lazy loading · write-through · TTL, lazy loading 의 오래된 값(stale) | 캐시가 비었을 때 DB 로 몰리는 것, "적중률은 결과"는 풀어 쓴 것 |
+| DB · RDS | RDS 란, 할당량과 제약, DB 인스턴스 설정, RDS Proxy | 엔진 목록, 백업 · 패치 · 장애 감지를 AWS 가. Multi-AZ 대기 인스턴스, read replica. max_connections 기본값은 DBInstanceClassMemory 에서 계산. 인스턴스 클래스 변경은 다운타임. RDS Proxy 는 연결을 풀로 나눠 쓴다 | "마지막에 남는 병목", "복제본은 쓰기를 늘리지 않는다"는 풀어 쓴 것 |
+| 외부 API | API Gateway 요청 스로틀링, 재시도와 백오프 패턴 | token bucket(속도로 토큰이 차고 요청 하나가 토큰 하나), 넘으면 429 Too Many Requests. 재시도는 exponential backoff | 문서는 API 를 내주는 쪽의 설명이다. 부르는 쪽에서 본 설계(큐로 속도 맞추기)는 풀어 쓴 것 |
+| 호출 | 재시도와 백오프 패턴(Prescriptive Guidance) | 일시적 오류에 재시도, 잦은 재시도는 과부하를 부른다, exponential backoff, 멱등이어야 한다 | (r+1)배와 층마다 곱해지는 것은 풀어 쓴 것. Amazon Builders' Library 의 글은 주소가 builder.aws.com 으로 옮겨 가 링크로 쓰지 않았다 |
+| 넣기와 꺼내기 | SQS visibility timeout, short · long polling | 받은 메시지는 지울 때까지 큐에 남고, 지우지 않으면 timeout 뒤에 다시 보인다. long polling 최대 20초 | "가장 오래된 메시지의 나이를 본다", "꼭대기를 편다"는 풀어 쓴 것 |
+| Deployment | Deployments, 컨테이너의 자원 관리 | ReplicaSet, 롤링 업데이트의 maxUnavailable · maxSurge 기본 25%. 스케줄러는 requests 합이 노드 용량을 넘지 않게 한다 | StatefulSet · DaemonSet 과의 견줌은 이 문서에서 보지 않았다 |
+| Pod | Pods, Pod Lifecycle | 가장 작은 배포 단위, 네트워크 · 스토리지를 함께 쓴다, 늘 같이 놓인다, 직접 만드는 일은 드물다, 일회용으로 다룬다. phase Pending · Running 의 뜻 | 사이드카의 예는 풀어 쓴 것 |
+| Node | Nodes, 컨테이너의 자원 관리, EKS 인스턴스 종류 고르기 | 가상 · 물리 머신, kubelet. 사용량이 낮아도 requests 합이 차면 스케줄러가 놓지 않는다. IP 주소 수와 파드 수 | 큰 노드 · 작은 노드의 견줌, 뜨는 시간은 풀어 쓴 것(문서에 기본값이 없다) |
+| Service | Service, EndpointSlices, Pod Lifecycle | 셀렉터, ClusterIP, EndpointSlice. 조건 serving · terminating · ready 의 뜻. 종료 유예 시간 기본 30초. type LoadBalancer | "얼마나 바쁜지는 보지 않는다", 워커에는 필요 없다는 것은 풀어 쓴 것 |
+| HPA | Horizontal Pod Autoscaling | 주기 15초, 원하는 수의 식, tolerance 0.1, 늘릴 때 15초마다 100% 또는 4개 가운데 큰 쪽, 줄일 때 stabilization window 300초. **minReplicas 0 은 object · external 지표에서만(v1.37 부터 베타, 기본 켬)**, resource 지표로는 안 된다 | 시안의 초안은 "0에서는 깨우지 못한다"였다. 문서가 바뀌어 고쳐 썼다 |
+| KEDA | Concepts, ScaledObject 명세(둘 다 2.21), `docs/ideas/autoscale-defaults.md`(2026-12-22 조사) | HPA 와 같이 일한다. 0 ↔ 1 은 오퍼레이터, 1 ↔ N 은 HPA. pollingInterval 30초, cooldownPeriod 300초(0 으로 줄일 때만), maxReplicaCount 100. CPU · 메모리 트리거로는 0 까지 못 줄인다 | "API 서버에는 맞지 않는다", maxReplicaCount 를 뒤의 한도에 맞추라는 것은 풀어 쓴 것 |
+| Cluster Autoscaler | EKS 모범 사례 — Cluster Autoscaler | scan-interval 10초, 놓지 못한 파드를 찾아 노드 그룹마다 모의 스케줄링, ASG 의 원하는 수를 고친다. 한 그룹의 노드는 스케줄링 조건이 같아야 하고 첫 인스턴스 종류로 모의 계산. scale-down-utilization-threshold 0.5, scale-down-unneeded-time 10분, scale-down-delay-after-add 10분 | 공식 저장소(GitHub)의 FAQ 는 정해 둔 사이트가 아니라 AWS 문서를 링크로 썼다 |
+| Karpenter | Docs 첫 장, Concepts, Settings, Disruption | unschedulable 파드를 지켜보고 제약을 모아 노드를 만든다. NodePool 과 limits. batch idle 1초 · max 10초. consolidationPolicy 기본 WhenEmptyOrUnderutilized, consolidateAfter 기본 0초. PDB 와 `karpenter.sh/do-not-disrupt` | "노드 그룹을 거치지 않는다"는 풀어 쓴 것 |
+| Pending | Scheduler, Pod Lifecycle, 파드 디버깅 | filtering · scoring, 맞는 노드가 없으면 배정되지 않은 채 남는다. phase Pending 은 스케줄을 기다리는 시간과 이미지를 받는 시간을 모두 포함한다. PodScheduled 조건. `kubectl describe` 의 스케줄러 메시지 | **ContainerCreating 이라는 말은 본 문서들에 없다**(kubectl 이 보여 주는 말로 알려져 있다). 글에서는 "이 앱이 그렇게 부른다"로만 적었다 |
+
+## 본 문서의 주소
+
+글마다의 링크는 원고에 있다. 그 밖에 견준 문서:
+
+- https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html
+- https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html
+- https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html
+- https://docs.aws.amazon.com/elasticloadbalancing/latest/application/capacity-unit-reservation.html
+- https://docs.aws.amazon.com/eks/latest/userguide/alb-ingress.html
+- https://docs.aws.amazon.com/eks/latest/userguide/choosing-instance-type.html
+- https://docs.aws.amazon.com/lambda/latest/dg/scaling-behavior.html
+- https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html
+- https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html
+- https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html
+- https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fifo-queues.html
+- https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html
+- https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html
+- https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html
+- https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Limits.html
+- https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ModifyInstance.Settings.html
+- https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html
+- https://docs.aws.amazon.com/wellarchitected/latest/performance-efficiency-pillar/perf_process_culture_load_test.html
+- https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+- https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+- https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/
+- https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+- https://keda.sh/docs/latest/reference/scaledobject-spec/
+- https://karpenter.sh/docs/
+- https://karpenter.sh/docs/reference/settings/
+- https://karpenter.sh/docs/concepts/disruption/
