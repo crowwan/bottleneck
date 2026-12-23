@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { opened } from './docPage'
 
 // SPEC-003 놓고 잇기 가운데 실제 배치가 있어야 확인되는 것: 화면 틀의 폭(놓기 줄 64 · 캔버스 · 설정 패널 232),
 // 고르거나 풀어도 캔버스 폭이 그대로인지, 블록 끌기(20px 격자, 선이 따라옴)·화살표 키, 빈 곳을 눌러 풀기, 좁은 화면,
@@ -94,7 +95,7 @@ async function drag(page: Page, from: Point, by: Point): Promise<void> {
 // 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
 async function settled(page: Page): Promise<void> {
   await expect(canvasOf(page).getByRole('group')).toHaveCount(ELEMENT_COUNT)
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  await opened(page)
   let previous = await boxOf(blockNamed(page, 'DB'))
   await expect(async () => {
     const now = await boxOf(blockNamed(page, 'DB'))

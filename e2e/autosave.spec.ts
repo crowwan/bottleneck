@@ -147,7 +147,7 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
     expect(saved).toContain('"workTime":0.12')
 
     await page.reload()
-    await expect(blockNamed(page, '앞단 서버')).toBeVisible()
+    await opened(page)
     const slider = page.getByRole('slider', { name: '사용자 트래픽' })
     await expect(slider).toHaveValue('800')
     await expect(slider).toHaveAttribute('max', '3200')
@@ -192,6 +192,7 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
     await page.evaluate((key) => localStorage.setItem(key, '{깨짐'), CURRENT_KEY)
 
     await page.reload()
+    await opened(page)
     await expect(noticeOf(page)).toHaveText(UNREADABLE)
     const notice = await boxOf(noticeSurfaceOf(page))
     const fit = await boxOf(page.getByRole('button', { name: '전체 보기' }))

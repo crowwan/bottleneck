@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { opened } from './docPage'
 
 // SPEC-003 놓고 잇기를 한 번에 지나가는 흐름(AC-27·28): 기준 예시에서 설정을 바꿔 큐에 쌓고, 큐·작업 처리·외부 AI API 를 지우고,
 // 다시 놓아 잇고(놓기 줄·붙는 자리·＋), 설정을 바꾸는 동안 지난 시간이 계속 오르고 이은 다음 걸음부터 새 요소로 양이 흐르는지 본다.
@@ -87,7 +88,7 @@ function primaryText(page: Page, name: string): Promise<string> {
 // 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
 async function settled(page: Page): Promise<void> {
   await expect(canvasOf(page).getByRole('group')).toHaveCount(ELEMENT_COUNT)
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  await opened(page)
   let previous = await boxOf(blockNamed(page, 'DB'))
   await expect(async () => {
     const now = await boxOf(blockNamed(page, 'DB'))

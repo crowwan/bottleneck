@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { importFile } from './docPage'
+import { importFile, opened } from './docPage'
 
 // 올리면 뜨는 정보를 실제 배치에서 본다: 포인터 옆 간격, 따라오기, 화면 끝에서 뒤집힘(화면 밖으로 나가지 않음),
 // 키보드 포커스·Esc, 터치, 그리고 블록이 포인터를 받아도 캔버스 밀기·확대가 그대로인지.
@@ -70,6 +70,7 @@ async function drag(page: Page, from: Point, by: Point): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
+  await opened(page)
   await expect(canvasOf(page).getByRole('group')).toHaveCount(8)
 })
 
@@ -102,7 +103,7 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await page.goto('/')
     // 좁은 화면은 왼쪽부터 보인다. 오른쪽 끝 요소(DB, 외부 AI API)까지 화면에 들이려고 전체를 맞춘다.
     // 요소를 재기 전(블록이 숨겨져 있음)에 누르면 맞출 것이 없으니 블록이 보인 뒤에 누른다
-    await expect(blockNamed(page, '사용자')).toBeVisible()
+    await opened(page)
     await page.getByRole('button', { name: '전체 보기' }).click()
     // 캔버스가 다 움직인 뒤에 올린다(캔버스가 움직이면 떠 있는 것이 닫힌다)
     await expect(async () => {
