@@ -162,7 +162,7 @@ describe('디자인 카탈로그', () => {
     expect(nodeUps.getAllByRole('img')).toHaveLength(3)
     expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 100'])
     expect(groups).toHaveLength(1)
-    for (const name of ['노드당 파드 수', '노드 최소', '노드 최대', '부르기까지', '노드가 뜨는 시간', '빈 노드를 지우기까지']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
+    for (const name of ['노드 최소', '노드 최대', '부르기까지', '노드가 뜨는 시간', '빈 노드를 지우기까지']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
   })
 
   it('색 견본마다 토큰 이름이 붙는다', () => {

@@ -229,8 +229,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
-    // 머리·Karpenter 알아보기·방식·노드당 파드 수·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지, 알아보기
-    expect(await walkWithTab(page, panelOf(page))).toBe(10)
+    // 머리·Karpenter 알아보기·방식·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지, 알아보기
+    expect(await walkWithTab(page, panelOf(page))).toBe(9)
   })
 
   test('SPEC-010 AC-42 키보드만으로 틀의 머리에 가서 클러스터를 고르고 노드 설정을 바꾸면, 틀의 노드 수가 따라 바뀐다. "클러스터 설정" 단추로 가도 같다', async ({ page }) => {
@@ -276,9 +276,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
     await tabTo(page, nodes.getByRole('button', { name: '노드 확장' }))
     await expectVisibleFocus(page)
-    await tabTo(page, nodes.getByRole('textbox', { name: '노드당 파드 수' }))
+    await tabTo(page, nodes.getByRole('textbox', { name: '노드 최소' }))
     for (const [name, value] of [
-      ['노드당 파드 수', '8'],
       ['노드 최소', '2'],
       ['노드 최대', '20'],
       ['부르기까지', '5'],

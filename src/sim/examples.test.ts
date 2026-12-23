@@ -115,6 +115,7 @@ describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
       count: 3,
       concurrency: 8,
       workTime: 0.06,
+      requests: { cpu: 450, memory: 1024 },
       autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
     })
   })
@@ -143,6 +144,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
       count: 0,
       concurrency: 8,
       workTime: 0.06,
+      requests: { cpu: 450, memory: 1024 },
       autoscale: {
         enabled: true,
         method: 'queue',
@@ -162,7 +164,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () => {
   it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다. EKS 는 다섯째와 여섯째만 둘이다', () => {
-    const DEFAULT_NODES = { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 }
+    const DEFAULT_NODES = { method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 }
     for (const { id, architecture } of EXAMPLES) {
       expect(architecture.cluster.nodes, id).toEqual(id === 'idleWorker' ? { ...DEFAULT_NODES, min: 3, max: 20 } : DEFAULT_NODES)
       expect(architecture.elements.filter(isDeployment), id).toHaveLength(id === 'idleWorker' || id === 'sharedNodes' ? 2 : 1)

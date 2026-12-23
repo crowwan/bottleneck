@@ -7,10 +7,12 @@ import {
   type Architecture,
   type ComputeSettings,
   type Connection,
+  type InstanceType,
   type Kind,
   type KindSettings,
   type NodeScaleMethod,
   type NodeSettings,
+  type PodRequests,
   type PodScaleMethod,
   type SimElement,
 } from '../sim/architecture'
@@ -48,6 +50,10 @@ export type EditCommand =
   | { readonly type: 'setSettings'; readonly id: string; readonly change: KindSettings }
   // 확장 방식 바꾸기(SPEC-008): 그 방식의 표에 있는 값만 기본값으로 채운다. 이미 그 방식이면 그대로. 자동 확장이 없으면 kindMismatch
   | ({ readonly type: 'setScaleMethod' } & ScaleMethodChange)
+  // 요청량 바꾸기(SPEC-012): 그 컴퓨트의 다른 설정값은 그대로. 요청량이 없는 종류면 kindMismatch
+  | { readonly type: 'setRequests'; readonly id: string; readonly requests: PodRequests }
+  // 인스턴스 종류 바꾸기(SPEC-012): 클러스터의 다른 노드 설정은 그대로
+  | { readonly type: 'setInstanceType'; readonly instanceType: InstanceType }
   // 클러스터의 노드 설정 바꾸기(SPEC-010). 통째로 준다
   | { readonly type: 'setNodes'; readonly nodes: NodeSettings }
   // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 모양은 setSettings(발생원)로 바꾼다
@@ -114,6 +120,10 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       return command.target === 'pods'
         ? setPodMethod(architecture, command.id, command.method, nextId)
         : setNodes(architecture, withNodeMethod(architecture.cluster.nodes, command.method), nextId)
+    case 'setRequests':
+      return setRequests(architecture, command.id, command.requests, nextId)
+    case 'setInstanceType':
+      return setNodes(architecture, { ...architecture.cluster.nodes, instanceType: command.instanceType }, nextId)
     case 'setNodes':
       return setNodes(architecture, command.nodes, nextId)
     case 'setDuration':
@@ -348,6 +358,13 @@ function setSettings(architecture: Architecture, id: string, change: KindSetting
   if (element.kind !== change.kind) return rejected('kindMismatch')
   const { product, name, x, y } = element
   return checked(replaceElement(architecture, { id, product, name, x, y, ...change }), 'element', id, NOTHING_CREATED, nextId)
+}
+
+function setRequests(architecture: Architecture, id: string, requests: PodRequests, nextId: number): CommandResult {
+  const element = architecture.elements.find((candidate) => candidate.id === id)
+  if (element === undefined) return rejected('unknownElement')
+  if (element.kind !== 'compute') return rejected('kindMismatch')
+  return setSettings(architecture, id, { kind: 'compute', settings: { ...element.settings, requests } }, nextId)
 }
 
 function setPodMethod(architecture: Architecture, id: string, method: PodScaleMethod, nextId: number): CommandResult {

@@ -1,8 +1,8 @@
 // @vitest-environment node
 // 클러스터의 다섯 차례와 처음 상태를 하나씩. 걸음으로 이어 돌린 것은 autoscale.test.ts
 import { describe, expect, it } from 'vitest'
-import type { NodeSettings } from './architecture'
-import { DEFAULT_CLUSTER } from './products'
+import type { NodeSettings, PodRequests } from './architecture'
+import { DEFAULT_CLUSTER, DEFAULT_REQUESTS } from './products'
 import {
   createPods,
   fitNodes,
@@ -19,7 +19,8 @@ import {
   type ClusterState,
 } from './cluster'
 
-const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
+const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
+const requestsOf = () => DEFAULT_REQUESTS // 노드(m7g.large) 하나에 넷
 const POD_STARTUP = 30
 const STEP = 0.05
 const MINUTE = 60 / STEP
@@ -28,31 +29,31 @@ const HALF_MINUTE = 30 / STEP
 const at = (steps: number) => ({ steps, stepSeconds: STEP })
 
 // Deployment 하나(api)만 있는 클러스터. 둘 이상은 아래 SPEC-010 묶음이 본다
-const initial = (count: number, nodes: NodeSettings, steps: number) => initialCluster([{ deployment: 'api', count }], nodes, steps)
+const initial = (count: number, nodes: NodeSettings, steps: number) => initialCluster([{ deployment: 'api', count }], nodes, requestsOf, steps)
 const create = (state: ClusterState, count: number) => createPods(state, 'api', count)
 const remove = (state: ClusterState, count: number) => removePods(state, 'api', count)
 
 // 클러스터의 모습과 api 의 파드 수
 function read(state: ClusterState, nodes: NodeSettings, podMax: number | null, steps: number, previous: ClusterResult | null = null) {
-  const cluster = readCluster(state, nodes, at(steps), previous)
-  return { cluster, ...readPods(cluster, 'api', podMax, nodes.max) }
+  const cluster = readCluster(state, nodes, requestsOf, at(steps), previous)
+  return { cluster, ...readPods(cluster, 'api', DEFAULT_REQUESTS, podMax, nodes.max) }
 }
 
 // 노드마다 [번호, 놓인 파드 수]
 function layout(state: ClusterState): [number, number][] {
-  return readCluster(state, NODES, at(0), null).nodes.map(({ number, pods }) => [number, pods.length])
+  return readCluster(state, NODES, requestsOf, at(0), null).nodes.map(({ number, pods }) => [number, pods.length])
 }
 
 function unplaced(state: ClusterState): number {
-  return readPods(readCluster(state, NODES, at(0), null), 'api', null, NODES.max).unplaced
+  return readPods(readCluster(state, NODES, requestsOf, at(0), null), 'api', DEFAULT_REQUESTS, null, NODES.max).unplaced
 }
 
 function place(state: ClusterState, steps: number, podStartup = POD_STARTUP): ClusterState {
-  return placePods(state, NODES.podsPerNode, () => podStartup, at(steps))
+  return placePods(state, NODES, requestsOf, () => podStartup, at(steps))
 }
 
 describe('SPEC-006 클러스터 — 처음 상태', () => {
-  it('AC-2 노드 수가 올림(파드 수 ÷ 노드당 파드 수)이고 번호가 낮은 노드부터 채운다', () => {
+  it('AC-2 노드 수가 올림(파드 수 ÷ 노드 하나에 놓이는 수)이고 번호가 낮은 노드부터 채운다', () => {
     const state = initial(6, NODES, 0)
     expect(layout(state)).toEqual([[1, 4], [2, 2]])
     expect(unplaced(state)).toBe(0)
@@ -65,7 +66,7 @@ describe('SPEC-006 클러스터 — 처음 상태', () => {
     expect(state.nodes.map(({ emptySince }) => emptySince)).toEqual([null, 0, 0])
   })
 
-  it('AC-3 노드 최대 × 노드당 파드 수를 넘는 파드는 자리 없음이다', () => {
+  it('AC-3 노드 최대까지 다 채우고 남는 파드는 자리 없음이다', () => {
     const state = initial(11, { ...NODES, max: 2 }, 0)
     expect(layout(state)).toEqual([[1, 4], [2, 4]])
     expect(read(state, { ...NODES, max: 2 }, null, 0, null)).toMatchObject({ count: 8, unplaced: 3 })
@@ -97,13 +98,13 @@ describe('SPEC-006 클러스터 — 없애기와 놓기', () => {
   })
 
   it('뜨는 중인 노드에는 놓지 않고, 노드가 뜬 걸음부터 놓는다', () => {
-    const grown = growNodes(create(initial(4, NODES, 0), 1), NODES, at(10))
+    const grown = growNodes(create(initial(4, NODES, 0), 1), NODES, requestsOf, at(10))
     expect(unplaced(place(grown, 10 + MINUTE - 1))).toBe(1)
     expect(layout(place(grown, 10 + MINUTE))).toEqual([[1, 4], [2, 1]])
   })
 
   it('AC-29 노드가 뜨는 시각은 띄운 노드만 있고, 처음 상태의 노드는 도는 중에 다시 맞춘 것이어도 0 이다', () => {
-    const grown = growNodes(create(initial(4, NODES, 200), 1), NODES, at(300))
+    const grown = growNodes(create(initial(4, NODES, 200), 1), NODES, requestsOf, at(300))
     const upAt = (steps: number) => read(grown, NODES, null, steps, null).cluster.nodes.map((node) => node.upAt)
 
     expect(upAt(300)).toEqual([0, 75])
@@ -112,7 +113,7 @@ describe('SPEC-006 클러스터 — 없애기와 놓기', () => {
 
   it('모습이 같아도 노드가 뜬 시각이 다르면 앞의 객체를 다시 쓰지 않는다', () => {
     const readAt = (state: ClusterState, previous: ClusterResult | null) => read(state, NODES, null, 10 + MINUTE, previous).cluster
-    const grown = readAt(growNodes(create(initial(4, NODES, 0), 1), NODES, at(10)), null)
+    const grown = readAt(growNodes(create(initial(4, NODES, 0), 1), NODES, requestsOf, at(10)), null)
     const waiting = create(initial(4, { ...NODES, min: 2 }, 0), 1)
     const reset = readAt(waiting, grown)
 
@@ -130,20 +131,20 @@ describe('SPEC-006 클러스터 — 없애기와 놓기', () => {
 
 describe('SPEC-006 클러스터 — 노드 늘리기와 줄이기', () => {
   it('AC-6 자리 없는 파드가 뜨는 중인 노드의 자리에 다 들어가면 더 띄우지 않고, 넘으면 모자란 만큼 띄운다', () => {
-    const one = growNodes(create(initial(4, NODES, 0), 1), NODES, at(10))
+    const one = growNodes(create(initial(4, NODES, 0), 1), NODES, requestsOf, at(10))
     expect(one.nodes).toHaveLength(2)
     const four = create(one, 3)
-    expect(growNodes(four, NODES, at(20))).toBe(four)
-    expect(growNodes(create(four, 1), NODES, at(20)).nodes).toHaveLength(3)
+    expect(growNodes(four, NODES, requestsOf, at(20))).toBe(four)
+    expect(growNodes(create(four, 1), NODES, requestsOf, at(20)).nodes).toHaveLength(3)
     // 한꺼번에 아홉이 모자라면 노드 셋
-    expect(growNodes(create(four, 9), NODES, at(20)).nodes).toHaveLength(5)
+    expect(growNodes(create(four, 9), NODES, requestsOf, at(20)).nodes).toHaveLength(5)
   })
 
   it('AC-6 노드 수는 뜨는 중인 것까지 세어 노드 최대를 넘지 않는다', () => {
     const settings = { ...NODES, max: 3 }
-    const state = growNodes(create(initial(4, settings, 0), 100), settings, at(10))
+    const state = growNodes(create(initial(4, settings, 0), 100), settings, requestsOf, at(10))
     expect(state.nodes).toHaveLength(3)
-    expect(growNodes(create(state, 10), settings, at(20)).nodes).toHaveLength(3)
+    expect(growNodes(create(state, 10), settings, requestsOf, at(20)).nodes).toHaveLength(3)
   })
 
   it('AC-9 빈 노드는 빈 노드를 지우기까지(30초) 뒤에 사라지고, 사라질 수 있는 것이 남길 수보다 많으면 번호가 높은 것부터다', () => {
@@ -175,7 +176,7 @@ describe('SPEC-006 클러스터 — 노드 늘리기와 줄이기', () => {
 
   it('노드 번호는 다시 쓰지 않는다', () => {
     const shrunk = shrinkNodes(initial(4, { ...NODES, min: 2 }, 0), { ...NODES, min: 1 }, at(HALF_MINUTE))
-    const grown = growNodes(create(shrunk, 1), NODES, at(HALF_MINUTE + 1))
+    const grown = growNodes(create(shrunk, 1), NODES, requestsOf, at(HALF_MINUTE + 1))
     expect(grown.nodes.map(({ number }) => number)).toEqual([1, 3])
   })
 
@@ -199,14 +200,14 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
   it('AC-12 자리 없는 파드 수와, 노드마다 번호·뜬 것인가·놓인 파드의 상태가 있다', () => {
     const settings = { ...NODES, max: 2 }
     const placed = place(create(initial(3, settings, 0), 2), 10)
-    const { count, starting, unplaced, canGrow, cluster } = read(growNodes(placed, settings, at(10)), settings, podMax, 10)
+    const { count, starting, unplaced, canGrow, cluster } = read(growNodes(placed, settings, requestsOf, at(10)), settings, podMax, 10)
     expect({ count, starting, unplaced, canGrow }).toEqual({ count: 3, starting: 1, unplaced: 1, canGrow: true })
     const running = { deployment: 'api', phase: 'running' }
     expect(cluster).toEqual({
-      podsPerNode: 4,
+      instanceType: 'm7g.large',
       nodes: [
-        { number: 1, up: true, upAt: 0, pods: [running, running, running, { deployment: 'api', phase: 'starting' }] },
-        { number: 2, up: false, upAt: 60.5, pods: [] },
+        { number: 1, up: true, upAt: 0, used: { cpu: 1800, memory: 4096 }, pods: [running, running, running, { deployment: 'api', phase: 'starting' }] },
+        { number: 2, up: false, upAt: 60.5, used: { cpu: 0, memory: 0 }, pods: [] },
       ],
       pending: [{ deployment: 'api', count: 1 }],
     })
@@ -248,7 +249,7 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
     it('자리 없는 파드가 있으면 노드가 뜨는 중이거나 더 부를 수 있을 때 남아 있다', () => {
       const settings = { ...NODES, max: 2 }
       const waiting = create(initial(4, settings, 0), 1)
-      const grown = growNodes(waiting, settings, at(0))
+      const grown = growNodes(waiting, settings, requestsOf, at(0))
       expect(canGrow(grown, settings, 5)).toBe(true)
       // SPEC-008: 부르기까지를 기다리는 동안이다. 노드 최대면 부를 것이 없다
       expect(canGrow(waiting, settings, 5)).toBe(true)
@@ -273,12 +274,12 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
 describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 파드와 노드의 상태', () => {
   // 노드마다 놓인 파드의 Deployment 를 한 글자씩, 자리 없는 것은 만든 차례대로 "a3" 처럼
   function shape(state: ClusterState): string {
-    const { nodes, pending } = readCluster(state, NODES, at(0), null)
+    const { nodes, pending } = readCluster(state, NODES, requestsOf, at(0), null)
     return [...nodes.map(({ pods }) => pods.map(({ deployment }) => deployment).join('') || '-'), ...pending.map(({ deployment, count }) => `${deployment}${count}`)].join(' ')
   }
 
   const both = (a: number, b: number, nodes: Partial<NodeSettings> = {}) =>
-    initialCluster([{ deployment: 'a', count: a }, { deployment: 'b', count: b }], { ...NODES, ...nodes }, 0)
+    initialCluster([{ deployment: 'a', count: a }, { deployment: 'b', count: b }], { ...NODES, ...nodes }, requestsOf, 0)
 
   it('AC-1 처음 상태의 노드 수는 두 Deployment 의 파드를 더한 수로 정해지고, 받은 차례대로 번호가 낮은 노드부터 찬다', () => {
     expect(shape(both(3, 6))).toBe('aaab bbbb b')
@@ -295,10 +296,10 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 파드와 노�
   it('AC-3 자리 없는 파드는 어느 Deployment 의 것이든 만든 차례대로 놓이고, 뜨는 시간은 저마다의 것이다', () => {
     const waiting = createPods(createPods(createPods(both(3, 1), 'b', 2), 'a', 2), 'b', 1)
     expect(shape(waiting)).toBe('aaab b2 a2 b1')
-    const grown = growNodes(waiting, { ...NODES, startupTime: 0 }, at(10))
-    const placed = placePods(grown, 4, (deployment) => (deployment === 'a' ? 1 : 2), at(10))
+    const grown = growNodes(waiting, { ...NODES, startupTime: 0 }, requestsOf, at(10))
+    const placed = placePods(grown, NODES, requestsOf, (deployment) => (deployment === 'a' ? 1 : 2), at(10))
     expect(shape(placed)).toBe('aaab bbaa b')
-    const phasesAt = (steps: number) => readCluster(placed, NODES, at(steps), null).nodes[1].pods.map(({ phase }) => phase).join(' ')
+    const phasesAt = (steps: number) => readCluster(placed, NODES, requestsOf, at(steps), null).nodes[1].pods.map(({ phase }) => phase).join(' ')
     expect(phasesAt(10 + 1 / STEP)).toBe('starting starting running running')
   })
 
@@ -321,9 +322,9 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 파드와 노�
   it('AC-5 노드 늘리기는 모든 Deployment 의 자리 없는 파드를 더해 모자란 만큼 부르고, 노드 최대는 하나다', () => {
     // 저마다 세면 하나씩 둘이지만, 더한 넷은 노드 하나에 들어간다
     const waiting = createPods(createPods(both(2, 2), 'a', 2), 'b', 2)
-    expect(growNodes(waiting, NODES, at(10)).nodes).toHaveLength(2)
-    expect(growNodes(createPods(waiting, 'a', 1), NODES, at(10)).nodes).toHaveLength(3)
-    expect(growNodes(createPods(waiting, 'a', 100), { ...NODES, max: 3 }, at(10)).nodes).toHaveLength(3)
+    expect(growNodes(waiting, NODES, requestsOf, at(10)).nodes).toHaveLength(2)
+    expect(growNodes(createPods(waiting, 'a', 1), NODES, requestsOf, at(10)).nodes).toHaveLength(3)
+    expect(growNodes(createPods(waiting, 'a', 100), { ...NODES, max: 3 }, requestsOf, at(10)).nodes).toHaveLength(3)
   })
 
   it('AC-6 어느 Deployment 의 파드라도 놓인 노드는 사라지지 않고, 모두 빈 노드만 빈 노드를 지우기까지 뒤에 사라진다', () => {
@@ -345,13 +346,20 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 파드와 노�
   })
 
   it('놓인 파드의 Deployment 만 달라져도 새 객체를 준다', () => {
-    const first = readCluster(both(3, 1), NODES, at(0), null)
-    expect(readCluster(both(3, 1), NODES, at(5), first)).toBe(first)
-    expect(readCluster(both(2, 2), NODES, at(5), first)).not.toBe(first)
+    const first = readCluster(both(3, 1), NODES, requestsOf, at(0), null)
+    expect(readCluster(both(3, 1), NODES, requestsOf, at(5), first)).toBe(first)
+    expect(readCluster(both(2, 2), NODES, requestsOf, at(5), first)).not.toBe(first)
+  })
+
+  it('SPEC-012 놓인 자리가 같아도 요청량이 달라 쓴 양이 달라지면 새 객체를 준다', () => {
+    const first = readCluster(both(3, 1), NODES, requestsOf, at(0), null)
+    const sized = (requests: PodRequests) => readCluster(both(3, 1), NODES, () => requests, at(5), first)
+    expect(sized({ ...DEFAULT_REQUESTS, cpu: 400 }).nodes[0].used).toEqual({ cpu: 1600, memory: 4096 })
+    expect(sized({ ...DEFAULT_REQUESTS, memory: 512 }).nodes[0].used).toEqual({ cpu: 1800, memory: 2048 })
   })
 
   it('AC-11 늘어날 것이 남아 있는가는 클러스터의 빈자리와 노드 최대로 정해진다', () => {
-    const canGrow = (state: ClusterState, deployment: string, nodeMax: number) => readPods(readCluster(state, NODES, at(0), null), deployment, 30, nodeMax).canGrow
+    const canGrow = (state: ClusterState, deployment: string, nodeMax: number) => readPods(readCluster(state, NODES, requestsOf, at(0), null), deployment, DEFAULT_REQUESTS, 30, nodeMax).canGrow
     const full = both(2, 2)
     // 다른 Deployment 가 노드를 다 채웠고 노드 최대면 늘 곳이 없다
     expect(canGrow(full, 'a', 1)).toBe(false)
@@ -361,6 +369,6 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 파드와 노�
     // 자리 없는 파드는 노드가 뜨는 중이거나 더 부를 수 있을 때만 남은 것이다
     const waiting = createPods(full, 'a', 1)
     expect(canGrow(waiting, 'a', 1)).toBe(false)
-    expect(canGrow(growNodes(waiting, { ...NODES, max: 2 }, at(1)), 'a', 2)).toBe(true)
+    expect(canGrow(growNodes(waiting, { ...NODES, max: 2 }, requestsOf, at(1)), 'a', 2)).toBe(true)
   })
 })

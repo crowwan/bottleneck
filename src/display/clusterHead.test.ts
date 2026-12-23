@@ -11,8 +11,8 @@ const NODES = { ...DEFAULT_CLUSTER.nodes, max: 3 }
 
 function cluster(ups: readonly boolean[], pending = 0): ClusterResult {
   return {
-    podsPerNode: 4,
-    nodes: ups.map((up, index) => ({ number: index + 1, up, upAt: 0, pods: [] })),
+    instanceType: 'm7g.large',
+    nodes: ups.map((up, index) => ({ number: index + 1, up, upAt: 0, used: { cpu: 0, memory: 0 }, pods: [] })),
     pending: pending === 0 ? [] : [{ deployment: 'api', count: pending }],
   }
 }

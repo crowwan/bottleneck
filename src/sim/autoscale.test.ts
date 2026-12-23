@@ -4,7 +4,7 @@ import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } f
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 import { DEFAULT_CLUSTER, PRODUCTS } from './products'
 import { createState, readResult, step, type SimState } from './step'
-import { clusterOf, compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, run, source, ROOMY_CLUSTER } from './testing'
+import { clusterOf, compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, requestsFor, run, source, ROOMY_CLUSTER } from './testing'
 
 // 확인 주기 1초(20걸음), 뜨는 시간 2초(40걸음). 앞 스펙의 테스트는 늘어나는 차례를 하나씩 보려고
 // 하나씩 늘리고 줄이기 전 기다림이 없는 것으로 둔다. 새 기본값(두 배까지·300초)은 아래 SPEC-008 묶음이 본다
@@ -176,7 +176,7 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', () => {
   // 부르기까지 1초는 확인 주기 15초와 늘 겹쳐, 자리 없는 파드가 생긴 걸음에 부른다. 빈 노드는 이 스펙의 30초로 둔다
-  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60, emptyWait: 30 }
   // 제품 기본값과 같은 시간: 확인 15초, 파드가 뜨는 시간 30초
   const DEFAULTS = { max: 30, interval: 15, startupTime: 30 }
   const BUSY = 100_000
@@ -245,8 +245,8 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
     expect(view(at(architecture, 15))).toEqual([4, 1, 0, '1:4 2:1'])
   })
 
-  it('노드당 파드 수가 1 이면 파드마다 노드를 기다린다', () => {
-    expect(view(at(clustered(BUSY, { count: 2 }, {}, { podsPerNode: 1 }), 30))).toEqual([2, 0, 2, '1:1 2:1 3~:0 4~:0'])
+  it('노드 하나에 파드 하나만 들어가면 파드마다 노드를 기다린다', () => {
+    expect(view(at(clustered(BUSY, { count: 2, requests: requestsFor(1) }), 30))).toEqual([2, 0, 2, '1:1 2:1 3~:0 4~:0'])
   })
 
   it('AC-7 파드 최대에는 뜨는 중·자리 없는 파드도 센다', () => {
@@ -332,8 +332,8 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
 })
 
 describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
-  // 확인 1초마다, 파드가 바로 뜨고 자리는 넉넉하다(노드당 32, 노드 최대 100): 파드 수의 규칙만 본다
-  const ROOMY: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 32, min: 1, max: 100, startupTime: 0 }
+  // 확인 1초마다, 파드가 바로 뜨고 자리는 넉넉하다(노드 하나에 넷, 노드 최대 100): 파드 수의 규칙만 본다
+  const ROOMY: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 100, startupTime: 0 }
   const POD_RULES: Partial<AutoscaleSettings> = { max: 100, step: 'double', scaleDownWait: 0, startupTime: 0 }
 
   // 파드 하나가 초당 100. count 개로 시작한다
@@ -410,7 +410,7 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
       expect(totalsAt(starting, 5)).toEqual([7, 9, 9, 9, 9])
       expect(elementOf(readResult(after(starting, 5)), 'c')).toMatchObject({ count: 3, starting: 6 })
       // 노드가 하나뿐이라 나머지는 자리 없음
-      const unplaced = pods(600, 3, { startupTime: 60 }, { podsPerNode: 4, max: 1 })
+      const unplaced = pods(600, 3, { startupTime: 60 }, { max: 1 })
       expect(totalsAt(unplaced, 5)).toEqual([7, 9, 9, 9, 9])
       expect(elementOf(readResult(after(unplaced, 5)), 'c')).toMatchObject({ count: 3, starting: 1, unplaced: 5 })
     })
@@ -607,7 +607,7 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
 })
 
 describe('SPEC-008 확장 방식 설정 — 노드 확장의 계산', () => {
-  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
   // 파드는 제품 기본값과 같은 시간(확인 15초, 뜨는 시간 30초)으로 두 배까지 는다
   const PODS: Partial<AutoscaleSettings> = { max: 30, interval: 15, step: 'double', scaleDownWait: 0, startupTime: 30 }
 

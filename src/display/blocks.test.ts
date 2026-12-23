@@ -308,7 +308,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () =>
   })
 
   it('AC-14 노드 최대에 걸려 자리 없는 파드만 남으면 "먼저 무너짐"이다', () => {
-    const architecture = { ...overloaded(growing('api')), cluster: clusterWith({ podsPerNode: 2, max: 1 }) }
+    const architecture = { ...overloaded(growing('api')), cluster: clusterWith({ instanceType: 'c7g.large', max: 1 }) }
     const result = resultAfter(architecture, 6)
 
     expect(elementOf(result, 'api').unplaced).toBeGreaterThan(0)

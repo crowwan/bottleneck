@@ -12,7 +12,7 @@ import { clusterOf, compute, connect, elementOf, HUNDRED, ONE_SECOND, run, sourc
 
 // 확인 5초마다 원하는 수까지, 파드가 뜨는 시간 2초. 노드는 부르기까지 1초·뜨는 시간 10초·빈 뒤 5초
 const PODS: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 5, scaleDownWait: 0, startupTime: 2 }
-const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 10, emptyWait: 5 }
+const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, callInterval: 1, startupTime: 10, emptyWait: 5 }
 
 // 처리 한도가 파드마다 초당 100 인 Deployment
 function deployment(id: string, count: number, autoscale: Partial<AutoscaleSettings> = {}): SimElement {
@@ -246,8 +246,8 @@ describe('SPEC-010 도는 중에 설정을 바꾸면', () => {
     expect(shapeOf(step(still(6, 2), at(still(2, 6), 1)))).toBe('aaaa aabb')
   })
 
-  it('AC-9 노드당 파드 수를 바꾸면 클러스터 전체가 처음 상태로 맞춰진다', () => {
-    const next = busy(deployment('b', 4, OFF), { podsPerNode: 3 })
+  it('AC-9·SPEC-012 인스턴스 종류를 바꾸면 클러스터 전체가 처음 상태로 맞춰진다', () => {
+    const next = busy(deployment('b', 4, OFF), { instanceType: 'c7g.large' }) // 메모리로 셋
     const after = step(next, before)
     expect(shapeOf(after)).toBe('aaa bbb b')
     expect(shapeOf(after)).toBe(shapeOf(createState(next)))

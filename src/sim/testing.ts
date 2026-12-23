@@ -11,10 +11,12 @@ import {
   type ExternalApiSettings,
   type LoadShape,
   type NodeSettings,
+  type PodRequests,
   type QueueSettings,
   type SimElement,
 } from './architecture'
 import type { ClusterResult } from './cluster'
+import { INSTANCES } from './instances'
 import { createElement, DEFAULT_CLUSTER, type ProductId } from './products'
 import { createState, step, STEP_SECONDS, type ElementResult, type SimResult, type SimState } from './step'
 
@@ -85,6 +87,11 @@ export const ROOMY_CLUSTER = clusterWith({ max: 100 })
 // 기본값에서 노드 설정 몇 개만 바꾼 클러스터
 export function clusterWith(nodes: Partial<NodeSettings>): ClusterSettings {
   return { nodes: { ...DEFAULT_CLUSTER.nodes, ...nodes } }
+}
+
+// 기본 인스턴스(m7g.large) 하나에 꼭 count 개가 놓이는 요청량. CPU 가 먼저 찬다
+export function requestsFor(count: number): PodRequests {
+  return { cpu: Math.floor(INSTANCES['m7g.large'].allocatable.cpu / count), memory: 16 }
 }
 
 // 1초 = 20걸음

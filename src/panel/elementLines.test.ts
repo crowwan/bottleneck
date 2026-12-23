@@ -24,11 +24,10 @@ function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
 }
 
 const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
-const NODES = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+const NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
 const NODE_LINES = [
   '[노드 확장]',
   '방식 Karpenter',
-  '노드당 파드 수 4',
   '노드 최소 1',
   '노드 최대 10',
   '부르기까지 1 초',
@@ -42,7 +41,7 @@ const AUTOSCALE_ON = {
   x: 0,
   y: 0,
   kind: 'compute',
-  settings: { count: 16, concurrency: 8, workTime: 0.06, autoscale: AUTOSCALE },
+  settings: { count: 16, concurrency: 8, workTime: 0.06, requests: PRODUCTS.eks.settings.requests, autoscale: AUTOSCALE },
 } as const satisfies SimElement
 
 function groupsOf(element: SimElement): GroupLine[] {
@@ -139,7 +138,7 @@ describe('SPEC-006 설정 패널의 노드 묶음 — 줄 목록', () => {
     const changes = nodeGroup(NODES).lines.flatMap((line) => (line.type === 'number' ? [line.change(7)] : []))
 
     expect(changes).toEqual(
-      [{ podsPerNode: 7 }, { min: 7 }, { max: 7 }, { callInterval: 7 }, { startupTime: 7 }, { emptyWait: 7 }].map((change) => ({ ...NODES, ...change })),
+      [{ min: 7 }, { max: 7 }, { callInterval: 7 }, { startupTime: 7 }, { emptyWait: 7 }].map((change) => ({ ...NODES, ...change })),
     )
   })
 })

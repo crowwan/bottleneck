@@ -62,10 +62,15 @@ export type AutoscaleSettings = {
   readonly startupTime: number // 뜨는 시간
 }
 
+// 고를 수 있는 인스턴스 종류(SPEC-012). 이름은 저장 형식과 같고 차례는 고르는 칸의 차례다. 크기는 instances.ts
+export const INSTANCE_TYPES = ['t4g.medium', 'c7g.large', 'm7g.large', 'r7g.large', 'm7g.xlarge', 'm7g.2xlarge'] as const
+
+export type InstanceType = (typeof INSTANCE_TYPES)[number]
+
 // 클러스터의 노드(SPEC-006·010): 모든 Deployment 의 파드가 놓이는 자리의 묶음. 범위는 validate.ts, 기본값은 products.ts 의 DEFAULT_CLUSTER
 export type NodeSettings = {
   readonly method: NodeScaleMethod
-  readonly podsPerNode: number // 노드당 파드 수
+  readonly instanceType: InstanceType // 노드 한 대의 크기. 노드는 모두 같은 종류다
   readonly min: number
   readonly max: number
   readonly callInterval: number // 부르기까지: 이 간격마다 자리 없는 파드를 보고 노드를 부른다
@@ -73,11 +78,18 @@ export type NodeSettings = {
   readonly emptyWait: number // 빈 노드를 지우기까지
 }
 
+// 요청량(SPEC-012): 파드 하나가 노드에서 차지하는 자리. 쿠버네티스의 단위의 정수다
+export type PodRequests = {
+  readonly cpu: number // m. 1000m 가 vCPU 하나
+  readonly memory: number // Mi
+}
+
 // 컴퓨트: 처리 한도 = 개수 × 동시 처리 수 ÷ 한 건에 걸리는 시간
 export type ComputeSettings = {
   readonly count: number
   readonly concurrency: number // 하나당 동시 처리 수
   readonly workTime: number // 자기 일 시간
+  readonly requests: PodRequests // 자리만 정하고 처리 한도에는 들지 않는다. 노드에 놓이지 않는 제품(Lambda)에서는 쓰지 않는다
   readonly autoscale: AutoscaleSettings | null // 자동 확장이 없는 제품(Lambda)은 null
 }
 

@@ -11,7 +11,7 @@ import { UsageKey, ZoneGroups } from './ZoneGroups'
 import './Cluster.css'
 
 const LEGEND: readonly PodState[] = ['running', 'starting', 'waiting']
-// 노드당 파드 수가 이보다 많으면 상자 안의 칸을 한 줄에 넷이 아니라 여덟씩 놓는다(32개가 여덟 줄로 길어지지 않게)
+// 노드에 그리는 칸이 이보다 많으면 상자 안의 칸을 한 줄에 넷이 아니라 여덟씩 놓는다(32개가 여덟 줄로 길어지지 않게)
 const NARROW_BOX_MAX = 8
 
 // 그릴 값. SizedClusterData 면 노드마다의 막대와 가용 영역 묶음을 그린다(SPEC-012)

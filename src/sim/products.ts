@@ -1,6 +1,6 @@
 // 제품 표 (SPEC-001 "제품 (v0.1)"). 제품은 종류의 동작에 기본 설정값만 더한다
 // 시간은 초, 비율은 0~1. 값마다 출처를 적는다: 공개 문서 주소, '임의', '어림'(문서의 숫자에서 어림한 값)
-import type { ClusterSettings, ComputeElement, Kind, KindSettings, SettingsByKind, SimElement } from './architecture'
+import type { ClusterSettings, ComputeElement, Kind, KindSettings, PodRequests, SettingsByKind, SimElement } from './architecture'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 
 export type Source = '임의' | '어림' | `https://${string}`
@@ -15,6 +15,9 @@ type ProductOf<K extends Kind> = {
 export type Product = { [K in Kind]: ProductOf<K> }[Kind]
 
 const LAMBDA_QUOTAS = 'https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html'
+
+// 기본 요청량. 기본 인스턴스(m7g.large) 하나에 넷이 놓이는 값(SPEC-012 "요청량")
+export const DEFAULT_REQUESTS: PodRequests = { cpu: 450, memory: 1024 }
 
 export const PRODUCTS = {
   user: {
@@ -37,6 +40,7 @@ export const PRODUCTS = {
       count: 8, // 파드 수
       concurrency: 8, // 파드당 동시 처리
       workTime: 0.06,
+      requests: DEFAULT_REQUESTS,
       // 사용률 기준. 큐 기준에만 있는 값(perPod·wakeInterval)도 그 방식의 기본값으로 둔다. 방식이 정하는 값의 출처는 methods.ts
       autoscale: {
         ...POD_METHOD_DEFAULTS.queue.values,
@@ -47,14 +51,14 @@ export const PRODUCTS = {
         startupTime: 30,
       },
     },
-    sources: { count: '임의', concurrency: '임의', workTime: '임의', autoscale: '임의' },
+    sources: { count: '임의', concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의' },
   },
   // 동시 실행 1,000 = 개수 1,000 × 동시 처리 1. 1,000 은 계정·리전의 공개 기본 한도
   lambda: {
     kind: 'compute',
     name: 'Lambda',
-    settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null },
-    sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', autoscale: '임의' },
+    settings: { count: 1000, concurrency: 1, workTime: 0.2, requests: DEFAULT_REQUESTS, autoscale: null },
+    sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의' },
   },
   // 표준 큐는 처리량 한도가 사실상 없다(공개):
   // https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html
@@ -103,10 +107,10 @@ export function isProductId(value: string): value is ProductId {
   return Object.hasOwn(PRODUCTS, value)
 }
 
-// 클러스터의 기본값. 방식이 정하는 값의 출처는 methods.ts, 나머지(노드당 파드 수·노드 최소·최대)는 임의
+// 클러스터의 기본값. 방식이 정하는 값의 출처는 methods.ts, 나머지(인스턴스 종류·노드 최소·최대)는 임의
 // 노드 최대 10 은 Deployment 하나의 파드 최대 30 이 다 들어가는 수(SPEC-006 "노드 설정")
 export const DEFAULT_CLUSTER: ClusterSettings = {
-  nodes: { ...NODE_METHOD_DEFAULTS.karpenter.values, method: 'karpenter', podsPerNode: 4, min: 1, max: 10 },
+  nodes: { ...NODE_METHOD_DEFAULTS.karpenter.values, method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10 },
 }
 
 // 클러스터에 속한 워크로드인가(SPEC-010): 제품이 EKS 인 컴퓨트
