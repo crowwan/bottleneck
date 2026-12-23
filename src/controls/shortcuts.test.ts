@@ -111,7 +111,7 @@ describe('SPEC-009 단축키의 표 — 블록 밖에서 누른 화살표', () =
     for (const target of [field('text'), field('range'), field('radio'), document.createElement('select'), document.createElement('button'), block]) {
       expect(actionOf('ArrowRight', { ...ARROW, target }), target.outerHTML).toBeNull()
     }
-    for (const overlay of ['nameMenu', 'whatsNew', 'shortcuts', 'learn'] as const) expect(actionOf('ArrowRight', ARROW, { overlay })).toBeNull()
+    for (const overlay of ['nameMenu', 'cost', 'whatsNew', 'shortcuts', 'learn'] as const) expect(actionOf('ArrowRight', ARROW, { overlay })).toBeNull()
     expect(actionOf('ArrowRight', ARROW, { pointerHeld: true })).toBeNull()
     expect(actionOf('ArrowRight', ARROW, { wide: false })).toBeNull()
   })
@@ -136,14 +136,14 @@ describe('SPEC-009 단축키의 표 — 지금 받는가', () => {
     for (const [code, change] of [...NEW_EDIT_KEYS, ...EARLIER_KEYS]) expect(actionOf(code, change, { wide: false }), code).toBeNull()
   })
 
-  it('AC-32 "새로운 기능" 창이 떠 있으면 하나도 받지 않고, 이름 메뉴가 열려 있으면 앞 스펙의 키만 받는다', () => {
+  it('AC-32 · SPEC-013 "새로운 기능" 창이 떠 있으면 하나도 받지 않고, 이름 메뉴나 비용 내역이 열려 있으면 앞 스펙의 키만 받는다', () => {
     for (const [code, change] of NEW_KEYS) {
       expect(actionOf(code, change, { overlay: 'whatsNew' }), code).toBeNull()
-      expect(actionOf(code, change, { overlay: 'nameMenu' }), code).toBeNull()
+      for (const overlay of ['nameMenu', 'cost'] as const) expect(actionOf(code, change, { overlay }), code).toBeNull()
     }
     for (const [code, change, action] of EARLIER_KEYS) {
       expect(actionOf(code, change, { overlay: 'whatsNew' }), code).toBeNull()
-      expect(actionOf(code, change, { overlay: 'nameMenu' })).toBe(action)
+      for (const overlay of ['nameMenu', 'cost'] as const) expect(actionOf(code, change, { overlay })).toBe(action)
     }
   })
 

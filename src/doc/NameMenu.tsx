@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { useDraft } from '../controls/useDraft'
+import { useOutsidePress } from '../controls/useOutsidePress'
 import { lengthOf } from '../styles/lengthOf'
 import { nameFromField } from '../workspace/document'
 import type { SaveState } from '../workspace/workspaceStore'
@@ -35,11 +36,11 @@ export function NameMenu({ name, saveState, onRename, open, onOpenChange, button
   })
 
   // 메뉴 안의 포커스를 거둔다: 이름 칸이면 떠날 때의 반영이 먼저 일어난다(닫히며 칸이 사라져도 친 글자를 잃지 않게)
-  const close = useCallback(() => {
+  function close(): void {
     const active = document.activeElement
     if (active instanceof HTMLElement && zone.current?.querySelector('.doc-menu')?.contains(active)) active.blur()
     onOpenChange(false)
-  }, [onOpenChange])
+  }
 
   // 펼치면 그리기 전에 단추 아래 자리를 재서 화면 오른쪽 끝을 넘으면 왼쪽으로 옮긴다. 펼칠 때마다 메뉴가 새로 그려져 늘 0 에서 잰다
   useLayoutEffect(() => {
@@ -57,15 +58,7 @@ export function NameMenu({ name, saveState, onRename, open, onOpenChange, button
   }, [open])
 
   // 메뉴·단추 밖을 누르면 닫는다(포커스는 누른 곳의 것)
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: PointerEvent): void {
-      if (event.target instanceof Node && zone.current?.contains(event.target)) return
-      close()
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
-    return () => document.removeEventListener('pointerdown', onPointerDown, true)
-  }, [open, close])
+  useOutsidePress(zone, open, close)
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (!open) return

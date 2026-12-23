@@ -11,7 +11,7 @@ import { Section } from './Section'
 
 // 비용 보기(SPEC-013)의 부품 견본. 값은 스펙의 요금 표로 만든 견본이다(앱의 값은 계산에서 온다)
 const ROWS: readonly CostRow[] = [
-  { id: 'alb', name: 'ALB', product: '로드 밸런서', hourly: 0.0657, how: loadBalancerHow(0.0225, 5.4, 10) },
+  { id: 'alb', name: 'ALB', product: null, hourly: 0.0657, how: loadBalancerHow(0.0225, 5.4, 10) },
   { id: 'cluster', name: 'EKS 클러스터', product: null, hourly: 0.5012, how: clusterHow(0.1, 'm7g.large', 4) },
   { id: 'worker', name: '썸네일 만들기', product: 'Lambda', hourly: 0.8064, how: functionHow(120, 0.5, 0.2) },
   { id: 'queue', name: '큐', product: 'SQS', hourly: 1.296, how: queueHow(300, 3) },
@@ -38,7 +38,7 @@ export function CostSections() {
   return (
     <>
       <Section title="비용 단추">
-        <p className="catalog-caption">값의 표기: 0 · 10달러 아래 · 10 · 100 · 1,000 · 10,000달러부터. 둘째 줄은 폭 1024 미만의 짧은 글자이고 마지막은 펼칠 내역이 없을 때(눌리지 않음). 누르면 펼침이 바뀐다. Tab 으로 포커스 링</p>
+        <p className="catalog-caption">값의 표기: 0 · 10달러 아래 · 10 · 100 · 1,000 · 10,000달러부터. 둘째 줄은 폭 1024 미만의 짧은 글자이다. 누르면 펼침이 바뀐다. Tab 으로 포커스 링</p>
         <div className="catalog-floor catalog-controls">
           {PRICES.map((price) => (
             <ButtonSample key={price} hourly={price} />
@@ -48,7 +48,6 @@ export function CostSections() {
           {PRICES.map((price) => (
             <ButtonSample key={price} hourly={price} short />
           ))}
-          <CostButton {...amounts(0.5)} short expanded={false} />
         </div>
       </Section>
 
