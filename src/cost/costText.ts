@@ -42,7 +42,7 @@ export function instanceHow(instance: string, count: number): string {
   return `${instance} ${count}대`
 }
 
-// Lambda: 초당 요청, 메모리(어림값) × 요청 하나의 자기 일 시간
+// Lambda: 초당 요청, 메모리(어림값) × 한 건에 걸리는 시간(뒤 요소를 기다린 시간도)
 export function functionHow(perSecond: number, gigabytes: number, seconds: number): string {
   return `초당 ${formatCount(perSecond)}건 · ${gigabytes}GB × ${Number(seconds.toPrecision(3))}초`
 }

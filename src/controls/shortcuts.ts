@@ -31,8 +31,12 @@ type SimpleAction =
   | 'toggleShortcuts' // "?": 단축키 목록을 열고, 떠 있으면 닫는다
   | 'held' // 새 키를 누르고 있어 되풀이된 것. 하는 일은 없고 브라우저의 것(Space 의 스크롤)만 막는다
 
-// 앱 위에 떠 있는 것. 이름 메뉴, "새로운 기능" 창, 단축키 목록 창, 알아보기 창(SPEC-011)
-export type Overlay = 'nameMenu' | 'whatsNew' | 'shortcuts' | 'learn'
+// 위 줄의 단추 아래에 펼쳐지는 것(이름 메뉴, 비용 내역)과 앱 위에 뜨는 창("새로운 기능", 단축키 목록, 알아보기)
+export type TopMenu = 'nameMenu' | 'cost'
+export type DialogKind = 'whatsNew' | 'shortcuts' | 'learn'
+
+// 앱 위에 떠 있는 것
+export type Overlay = TopMenu | DialogKind
 
 export type ShortcutContext = {
   readonly mac: boolean // ⌘ 를 쓰는 컴퓨터인가. 아니면 Ctrl
@@ -59,9 +63,9 @@ type Shortcut = {
   readonly rule?: Rule
 }
 
-// 앞 스펙의 키(Esc · Delete · 되돌리기). 이름 메뉴가 열려 있어도 받는다: 메뉴 안에서 누른 Esc · Delete 는 메뉴가 멈춰 여기까지 오지 않고,
+// 앞 스펙의 키(Esc · Delete · 되돌리기). 이름 메뉴나 비용 내역이 열려 있어도 받는다: 그 안에서 누른 Esc · Delete 는 거기서 멈춰 여기까지 오지 않고,
 // 되돌리기는 그대로 된다(SPEC-004)
-const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld' | 'onCluster'> = { during: ['nameMenu'], repeats: true, whileHeld: true, onCluster: true }
+const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld' | 'onCluster'> = { during: ['nameMenu', 'cost'], repeats: true, whileHeld: true, onCluster: true }
 
 // SPEC-009 의 키: 글자 칸·숫자 칸에서는 칸의 것, 무엇이든 떠 있으면 받지 않고, 누르고 있어도 한 번이다
 function newKey(match: Rule['match'], change: Partial<Rule> = {}): Rule {

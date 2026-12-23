@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useOutsidePress } from '../controls/useOutsidePress'
 import { PlusButton } from '../element/PlusButton'
 import { KindPicker } from '../palette/KindPicker'
 import type { Kind } from '../sim/architecture'
@@ -44,15 +45,7 @@ export function PlusMenu({ kinds, onPick }: PlusMenuProps) {
   }, [open])
 
   // 판·＋ 밖을 누르면 닫는다(포커스는 누른 곳의 것)
-  useEffect(() => {
-    if (!open) return
-    function onPointerDown(event: PointerEvent): void {
-      if (event.target instanceof Node && zone.current?.contains(event.target)) return
-      setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
-    return () => document.removeEventListener('pointerdown', onPointerDown, true)
-  }, [open])
+  useOutsidePress(zone, open, () => setOpen(false))
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     keyboardPress.current = event.key === 'Enter' || event.key === ' '

@@ -24,7 +24,7 @@ import { ShortcutsDialog, type ShortcutsDialogHandle } from './controls/Shortcut
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
 import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
-import { shortcutOf, usesCommandKey, type Overlay, type ShortcutAction } from './controls/shortcuts'
+import { shortcutOf, usesCommandKey, type DialogKind, type Overlay, type ShortcutAction, type TopMenu } from './controls/shortcuts'
 import { stepSpeed } from './controls/speeds'
 import { sliderMax, sourcesOf, type TrafficSource } from './controls/traffic'
 import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
@@ -122,7 +122,8 @@ export function App({
   // 그래프 띠의 펼침. 처음에만 화면 폭을 따른다(좁으면 접힘). 저장하지 않는다
   const [graphOpen, setGraphOpen] = useState(wide)
   const folds = useGroupFolds(usedStorage)
-  const [menuOpen, setMenuOpen] = useState(false)
+  // 위 줄에서 펼친 것(이름 메뉴 · 비용 내역). 한 번에 하나만 열린다
+  const [topMenu, setTopMenu] = useState<TopMenu | null>(null)
   // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
   const nameButton = useRef<HTMLButtonElement>(null)
   const [focusName, setFocusName] = useState(0)
@@ -132,7 +133,7 @@ export function App({
   // 줄을 고르면 메뉴를 닫고 포커스는 이름 단추로(다른 것 열기·파일 줄). 열지 못한 알림을 닫아도 이름 단추로(불러오기를 시작한 곳)
   const focusNameButton = useCallback(() => setFocusName((count) => count + 1), [])
   const closeMenu = useCallback(() => {
-    setMenuOpen(false)
+    setTopMenu(null)
     focusNameButton()
   }, [focusNameButton])
   // "파일 불러오기"가 누르는 숨긴 파일 입력. 메뉴가 닫혀도 남게 메뉴 밖에 둔다
@@ -163,7 +164,7 @@ export function App({
   const restoreKept = useCallback(() => openWith(workspace.restore), [openWith, workspace])
 
   // 지금 떠 있는 창(없으면 null)
-  const [dialog, setDialog] = useState<Exclude<Overlay, 'nameMenu'> | null>(null)
+  const [dialog, setDialog] = useState<DialogKind | null>(null)
   const showWhatsNew = useCallback(() => setDialog('whatsNew'), [])
   // 새 버전 알림과 본 버전. 저장된 것을 읽지 못했다는 알림이 먼저다(SPEC-007 AC-20)
   const whatsNew = useNewVersion({ storage: usedStorage, version, notices, held: unreadable, onOpen: showWhatsNew })
@@ -198,7 +199,7 @@ export function App({
         name={`${WHATS_NEW}, ${versionLabel(version)}`}
         onOpen={whatsNew.open}
       />
-      <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={menuOpen} onOpenChange={setMenuOpen} buttonRef={nameButton}>
+      <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={topMenu === 'nameMenu'} onOpenChange={(open) => setTopMenu(open ? 'nameMenu' : null)} buttonRef={nameButton}>
         <KeptRows workspace={workspace} onRestore={restoreKept} />
         <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
         <FileRows workspace={workspace} onChoose={() => fileInput.current?.click()} onDone={closeMenu} />
@@ -243,7 +244,9 @@ export function App({
         onGraphToggle={() => setGraphOpen((open) => !open)}
         folds={folds}
         mac={mac}
-        overlay={dialog ?? (menuOpen ? 'nameMenu' : null)}
+        overlay={dialog ?? topMenu}
+        costOpen={topMenu === 'cost'}
+        onCostOpenChange={(open) => setTopMenu(open ? 'cost' : null)}
         onToggleShortcuts={toggleShortcuts}
         onToggleLearn={toggleLearn}
         onLearnEntry={learn.openAt}
@@ -293,8 +296,11 @@ type LiveViewProps = {
   onGraphToggle(): void
   // 설정 패널에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
   folds: GroupFolds
-  // 앱 위에 떠 있는 것(이름 메뉴·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
+  // 앱 위에 떠 있는 것(이름 메뉴·비용 내역·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
   overlay: Overlay | null
+  // 비용 내역의 펼침. 이름 메뉴와 하나만 열리게 App 이 갖는다
+  costOpen: boolean
+  onCostOpenChange(open: boolean): void
   mac: boolean // 단축키가 ⌘ 인가 Ctrl 인가
   // 단축키 목록 창을 연다. 떠 있으면 닫는다("?" 키, 놓기 줄의 ? 단추)
   onToggleShortcuts(): void
@@ -308,7 +314,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -522,7 +528,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     <div className="app" onFocus={editActions.settle}>
       <AppTop wide={wide} start={topStart}>
         <Summary loop={loop} />
-        <LiveCost costs={costs} short={!roomy} />
+        <LiveCost costs={costs} elements={architecture.elements} short={!roomy} open={costOpen} onOpenChange={onCostOpenChange} />
       </AppTop>
       <div className="app-body">
         {wide && (
