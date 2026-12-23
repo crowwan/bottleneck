@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { opened } from './docPage'
 
 // SPEC-003 "설정 패널: 요소" 가운데 실제 브라우저의 포커스·배치가 있어야 확인되는 것: 칸을 떠나는 것(다른 블록 누르기)으로
-// 반영되는지, 슬라이더를 끄는 동안 블록이 따라 바뀌는지, 확장 묶음을 펼친 컴퓨트가 낮은 화면에서 패널만 스크롤되는지(SPEC-008).
+// 반영되는지, 슬라이더를 끄는 동안 블록이 따라 바뀌는지, 확장 묶음을 펼친 컴퓨트가 낮은 화면에서 패널만 스크롤되는지(SPEC-008),
+// 제품 아래의 값 한 줄이 줄을 밀거나 넘치지 않는지(SPEC-013).
 // 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·expect.poll 류만 쓴다
 
 function canvasOf(page: Page): Locator {
@@ -282,4 +283,37 @@ test.describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
       expect(label.x + label.width).toBeLessThanOrEqual(field.x)
     }
   })
+})
+
+test.describe('SPEC-013 설정 패널의 값 한 줄', () => {
+  const PRICES = [
+    ['ALB', '시간당 $0.0225 + 지나간 양'],
+    ['API 서버', '클러스터 시간당 $0.10 + 노드 — 노드의 값은 클러스터에서 정합니다'],
+    ['작업 처리', '요청 100만 건에 $0.20 + 실행 시간'],
+    ['큐', '요청 100만 건에 $0.40'],
+    ['캐시', 'cache.m7g.large · 시간당 $0.19'],
+    ['DB', 'db.t4g.medium · 시간당 $0.10'],
+  ] as const
+
+  // 글꼴이 넓은 기기를 흉내 내 글자 사이를 벌려도 같다
+  for (const spacing of ['normal', '2px']) {
+    test(`AC-21 제품마다의 한 줄이 제품 칸 아래에 있고, 다음 줄과 겹치거나 가로로 넘치지 않는다 (글자 사이 ${spacing})`, async ({ page }) => {
+      await page.addStyleTag({ content: `.settings-panel { letter-spacing: ${spacing}; }` })
+      for (const [name, text] of PRICES) {
+        await blockNamed(page, name).click()
+        const line = panelOf(page).getByText(text, { exact: true })
+        await expect(line).toBeVisible()
+        const [product, price, next] = await Promise.all([
+          panelOf(page).getByRole('combobox', { name: '제품' }).boundingBox(),
+          line.boundingBox(),
+          panelOf(page).getByRole('textbox').nth(1).boundingBox(), // 이름 칸 다음의 첫 숫자 칸
+        ])
+        if (product === null || price === null || next === null) throw new Error('화면에 그려지지 않았다')
+        expect(price.y, name).toBeGreaterThanOrEqual(product.y + product.height)
+        expect(price.y + price.height, name).toBeLessThanOrEqual(next.y)
+        // 긴 낱말이 문단 밖으로 나가면 문단의 scrollWidth 에, 패널을 넓히면 패널의 것에 드러난다
+        for (const part of [line, panelOf(page)]) expect(await part.evaluate((element) => element.scrollWidth - element.clientWidth), name).toBe(0)
+      }
+    })
+  }
 })

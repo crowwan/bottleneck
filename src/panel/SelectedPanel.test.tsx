@@ -1044,12 +1044,12 @@ describe('SPEC-012 설정 패널의 노드의 크기', () => {
     const nodes = store.get().present.cluster.nodes
     expect(instance()).toHaveValue('m7g.large')
     expect(within(instance()).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      't4g.medium · 2 vCPU · 4 GiB',
-      'c7g.large · 2 vCPU · 4 GiB',
-      'm7g.large · 2 vCPU · 8 GiB',
-      'r7g.large · 2 vCPU · 16 GiB',
-      'm7g.xlarge · 4 vCPU · 16 GiB',
-      'm7g.2xlarge · 8 vCPU · 32 GiB',
+      't4g.medium · 2 vCPU · 4 GiB · $0.04',
+      'c7g.large · 2 vCPU · 4 GiB · $0.08',
+      'm7g.large · 2 vCPU · 8 GiB · $0.10',
+      'r7g.large · 2 vCPU · 16 GiB · $0.13',
+      'm7g.xlarge · 4 vCPU · 16 GiB · $0.20',
+      'm7g.2xlarge · 8 vCPU · 32 GiB · $0.40',
     ])
     expect(note('줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지')).toBeVisible()
     expect(within(panel()).queryByText('노드당 파드 수')).not.toBeInTheDocument()
@@ -1062,5 +1062,48 @@ describe('SPEC-012 설정 패널의 노드의 크기', () => {
     act(() => store.update(undo))
     expect(instance()).toHaveValue('m7g.large')
     expect(note('줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지')).toBeVisible()
+  })
+})
+
+describe('SPEC-013 설정 패널의 값 한 줄', () => {
+  // 제품 칸 바로 다음의 한 줄. 설명 줄은 역할이 없는 글이라 칸의 줄 다음 것을 읽는다
+  const afterProduct = () => within(panel()).getByRole('combobox', { name: '제품' }).closest('.panel-field')?.nextElementSibling
+
+  it.each([
+    ['alb', '시간당 $0.0225 + 지나간 양'],
+    ['api', '클러스터 시간당 $0.10 + 노드 — 노드의 값은 클러스터에서 정합니다'],
+    ['worker', '요청 100만 건에 $0.20 + 실행 시간'],
+    ['queue', '요청 100만 건에 $0.40'],
+    ['cache', 'cache.m7g.large · 시간당 $0.19'],
+    ['db', 'db.t4g.medium · 시간당 $0.10'],
+  ])('AC-21 %s 의 제품 바로 아래에 "%s" 가 있다', (id, text) => {
+    renderPanel(id)
+    expect(afterProduct()).toHaveTextContent(text)
+    expect(within(panel()).getByText(text)).toBeVisible()
+  })
+
+  it.each(['user', 'ai'])('AC-21 값을 세지 않는 %s 에는 값의 줄이 없다', (id) => {
+    renderPanel(id)
+    expect(within(panel()).getByRole('combobox', { name: '제품' })).toBeVisible()
+    expect(panel()).not.toHaveTextContent('$')
+  })
+
+  it('AC-21 제품을 바꾸면 그 제품의 값이 되고, 되돌리면 돌아온다', () => {
+    const { store } = renderPanel('db')
+    fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: 'rdsLarge' } })
+    expect(afterProduct()).toHaveTextContent('db.m7g.xlarge · 시간당 $0.47')
+
+    act(() => store.update(undo))
+    expect(afterProduct()).toHaveTextContent('db.t4g.medium · 시간당 $0.10')
+  })
+
+  it('AC-22 고른 인스턴스 종류의 시간당 값이 칸 아래에도 있고, 다른 것을 고르면 따라 바뀐다', () => {
+    renderPanel(CLUSTER)
+    const instance = within(panel()).getByRole('combobox', { name: '인스턴스 종류' })
+    expect(within(instance).getByRole('option', { name: 'm7g.large · 2 vCPU · 8 GiB · $0.10' })).toBeInTheDocument()
+    expect(within(panel()).getByText('노드 하나에 시간당 $0.10')).toBeVisible()
+
+    fireEvent.change(instance, { target: { value: 'm7g.2xlarge' } })
+    expect(within(panel()).getByText('노드 하나에 시간당 $0.40')).toBeVisible()
   })
 })

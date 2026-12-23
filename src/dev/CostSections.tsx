@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { CostBreakdown, type CostRow } from '../cost/CostBreakdown'
 import { CostButton } from '../cost/CostButton'
-import { clusterHow, functionHow, instanceHow, instancePriceText, loadBalancerHow, loadBalancerPriceText, queueHow, requestPriceText, withHourlyPrice } from '../cost/costText'
+import { clusterHow, clusterPriceText, functionHow, instanceHow, instancePriceText, loadBalancerHow, loadBalancerPriceText, nodePriceText, queueHow, requestPriceText, withHourlyPrice } from '../cost/costText'
 import { DocNameButton } from '../doc/DocNameButton'
 import { PanelNote, SelectField } from '../panel/fields'
 import { SettingsPanel } from '../panel/SettingsPanel'
@@ -73,12 +73,13 @@ export function CostSections() {
       </Section>
 
       <Section title="패널의 값 한 줄">
-        <p className="catalog-caption">제품 아래의 한 줄: 시간으로 내는 것 · 쓴 만큼 내는 것 · 둘 다인 것. 마지막은 인스턴스 종류를 고르는 줄에 붙는 시간당 값</p>
+        <p className="catalog-caption">제품 아래의 한 줄: 시간으로 내는 것 · 쓴 만큼 내는 것 · 둘 다인 것 · EKS. 마지막은 인스턴스 종류를 고르는 줄에 붙는 시간당 값과, 닫힌 칸에서 잘리는 값을 다시 말하는 한 줄</p>
         <div className="catalog-panels">
           <PanelSample title="DB" product="RDS 크게" text={instancePriceText('db.m7g.xlarge', 0.4688)} />
           <PanelSample title="썸네일 만들기" product="Lambda" text={requestPriceText(0.2, '실행 시간')} />
           <PanelSample title="큐" product="SQS" text={requestPriceText(0.4)} />
           <PanelSample title="ALB" product="ALB" text={loadBalancerPriceText(0.0225)} />
+          <PanelSample title="API 서버" product="EKS" text={clusterPriceText(0.1)} />
           <InstanceSample />
         </div>
       </Section>
@@ -137,15 +138,17 @@ function PanelSample({ title, product, text }: { title: string; product: string;
 }
 
 const INSTANCES = [
-  { value: 'm7g.large', label: withHourlyPrice('m7g.large · 2 vCPU · 8 GiB', 0.1003) },
-  { value: 'm7g.2xlarge', label: withHourlyPrice('m7g.2xlarge · 8 vCPU · 32 GiB', 0.4012) },
+  { value: 'm7g.large', label: withHourlyPrice('m7g.large · 2 vCPU · 8 GiB', 0.1003), hourly: 0.1003 },
+  { value: 'm7g.2xlarge', label: withHourlyPrice('m7g.2xlarge · 8 vCPU · 32 GiB', 0.4012), hourly: 0.4012 },
 ] as const
 
 function InstanceSample() {
   const [instance, setInstance] = useState<string>(INSTANCES[0].value)
+  const hourly = INSTANCES.find(({ value }) => value === instance)?.hourly ?? 0
   return (
     <SettingsPanel head={<h3 className="panel-title">EKS 클러스터</h3>}>
       <SelectField label="인스턴스 종류" value={instance} options={INSTANCES} onChange={setInstance} />
+      <PanelNote>{nodePriceText(hourly)}</PanelNote>
     </SettingsPanel>
   )
 }

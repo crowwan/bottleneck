@@ -9,6 +9,7 @@ import { PanelNote, SelectField } from './fields'
 import { LearnGroup } from './LearnGroup'
 import { accepted, type PanelActions } from './panelActions'
 import { PanelLines } from './PanelLines'
+import { productPriceText } from './priceText'
 import { ElementHead, SettingsPanel } from './SettingsPanel'
 import type { GroupFolds } from './useGroupFolds'
 
@@ -22,11 +23,12 @@ type ElementPanelProps = {
   onDelete?(): void
 }
 
-// 요소를 골랐을 때의 설정 패널(SPEC-003 "설정 패널: 요소"): 이름(고칠 수 있음)·종류, 제품, 종류마다의 줄, 묶음 "알아보기"(제품의 항목이라 제품을 바꾸면 글도 바뀐다).
+// 요소를 골랐을 때의 설정 패널(SPEC-003 "설정 패널: 요소"): 이름(고칠 수 있음)·종류, 제품과 그 값의 한 줄(SPEC-013), 종류마다의 줄, 묶음 "알아보기"(제품의 항목이라 제품을 바꾸면 글도 바뀐다).
 // 부르는 쪽이 요소 id 를 key 로 준다: 다른 요소를 고르면 치던 글자·슬라이더의 끝이 새 요소의 것으로 처음부터 정해진다
 export function ElementPanel({ element, instanceType, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
   const { id } = element
   const kind = kindWordOf(element)
+  const price = productPriceText(element.product)
   // 이름은 비울 수 없다(명령이 받지 않으면 알림 없이 앞 이름으로). 같은 이름은 막지 않는다
   const name = useDraft(element.name, (text) => accepted(actions.edit({ type: 'rename', id, name: text }), () => null))
 
@@ -37,6 +39,7 @@ export function ElementPanel({ element, instanceType, actions, folds, onPickClus
   return (
     <SettingsPanel head={<ElementHead kindLabel={kind.word} kindHint={kind.hint} name={name} />} onDelete={onDelete}>
       <SelectField label="제품" value={element.product} options={productOptions(element.kind)} onChange={changeProduct} />
+      {price !== null && <PanelNote>{price}</PanelNote>}
       {/* 제품을 바꾸면 줄을 새로 연 것으로 본다(개수 슬라이더의 끝이 새 제품의 값에서 다시 4배) */}
       <PanelLines key={element.product} lines={linesOf(element, instanceType)} commandOf={(change) => ({ type: 'setSettings', id, change })} actions={actions} folds={folds} onLearn={onLearn} />
       {isDeployment(element) && <ClusterLink onPickCluster={onPickCluster} />}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkedText,
   clusterHow,
+  clusterPriceText,
   costButtonName,
   EXCLUDED_TEXT,
   formatHourly,
@@ -11,6 +12,7 @@ import {
   instancePriceText,
   loadBalancerHow,
   loadBalancerPriceText,
+  nodePriceText,
   queueHow,
   requestPriceText,
   totalText,
@@ -82,6 +84,14 @@ describe('SPEC-013 비용의 글자', () => {
     expect(requestPriceText(0.2, '실행 시간')).toBe('요청 100만 건에 $0.20 + 실행 시간')
     expect(requestPriceText(0.4)).toBe('요청 100만 건에 $0.40')
     expect(loadBalancerPriceText(0.0225)).toBe('시간당 $0.0225 + 지나간 양')
+  })
+
+  it('AC-21 EKS 의 한 줄은 클러스터의 값과, 노드의 값이 어디서 정해지는지를 말한다', () => {
+    expect(clusterPriceText(0.1)).toBe('클러스터 시간당 $0.10 + 노드 — 노드의 값은 클러스터에서 정합니다')
+  })
+
+  it('AC-22 고른 인스턴스 종류의 값은 노드 하나의 시간당 값이다', () => {
+    expect(nodePriceText(0.1003)).toBe('노드 하나에 시간당 $0.10')
   })
 
   it('인스턴스 종류를 고르는 줄에 시간당 값이 붙는다', () => {
