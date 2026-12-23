@@ -1,8 +1,8 @@
 // 설정 패널의 노드 크기 줄(SPEC-012 "설정 패널"). 값을 받아 한 문장으로만 만든다. React 를 모르는 순수 함수.
 // 패널에는 설명 줄({ type: 'note', text })로 놓는다
-import type { Resource, ResourceAmounts } from '../cluster/clusterData'
-import { RESOURCE_LABELS, resourceText } from '../display/resourceText'
+import { RESOURCE_LABELS, resourceText, type Resource } from '../display/resourceText'
 import { formatWhole } from '../display/tipFormat'
+import type { PodRequests } from '../sim/architecture'
 
 // 한 Deployment 의 파드만 놓을 때 노드 하나에 몇 개인가
 export type NodeFit =
@@ -22,6 +22,6 @@ export function fitText(fit: NodeFit): string {
 }
 
 // "줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지"
-export function allocatableText({ cpu, memory }: ResourceAmounts, maxPods: number): string {
+export function allocatableText({ cpu, memory }: PodRequests, maxPods: number): string {
   return `줄 수 있는 양 ${RESOURCE_LABELS.cpu} ${resourceText('cpu', cpu)} · ${RESOURCE_LABELS.memory} ${resourceText('memory', memory)} · 파드 ${formatWhole(maxPods)}개까지`
 }

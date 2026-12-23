@@ -86,7 +86,7 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--color-ink', '--color-behind'],
   // 그래프의 노드가 뜬 시각(SPEC-006 AC-27): 흰 띠(위의 --color-edge 쌍)와 못 따라간 동안의 면 위의 점선
   ['--color-edge', '--color-behind'],
-  // 클러스터 칸(SPEC-006 AC-27): 자리 없음 칸의 주황 점선과 그 안의 옅은 주황 면. 노드 상자·빈자리의 테두리(--color-edge),
+  // 클러스터 칸(SPEC-006 AC-27): 자리 없음 칸의 주황 점선과 그 안의 옅은 주황 면. 노드 상자의 테두리(--color-edge),
   // 도는 중·빗금(먹), 무너진 동안(빨강), 주황 점선의 바깥은 흰 띠 위라 위의 --color-block 쌍과 같다
   ['--color-warn', '--color-warn-fill'],
 ]
@@ -241,7 +241,7 @@ describe('디자인 토큰', () => {
       expect(faint?.has('border-style')).toBe(false)
     })
 
-    it('색을 못 봐도 진하기로 갈린다: 다른 것은 흰 면에서 보이되 고른 것의 먹·빨강·주황보다 옅고 빈자리의 테두리보다도 옅다', () => {
+    it('색을 못 봐도 진하기로 갈린다: 다른 것은 흰 면에서 보이되 고른 것의 먹·빨강·주황보다 옅고 노드 상자의 테두리보다도 옅다', () => {
       const faint = ratio('--color-pod-other', '--color-block')
       expect(faint).toBeGreaterThanOrEqual(2.5)
       for (const strong of ['--color-ink', '--color-down', '--color-warn', '--color-edge']) expect(ratio(strong, '--color-pod-other')).toBeGreaterThanOrEqual(1.5)
@@ -256,7 +256,7 @@ describe('디자인 토큰', () => {
     it('막대의 채움은 빈 자리와 상자 양쪽에서 3:1 을 넘는다', () => {
       const [fill] = tokensIn(styleOf('.node-usage-fill')?.get('background'))
       const [track] = tokensIn(styleOf('.node-usage-track')?.get('background'))
-      const [box] = tokensIn(styleOf('.cluster-zone .cluster-box')?.get('background'))
+      const [box] = tokensIn(styleOf('.cluster-box')?.get('background'))
       expect(ratio(fill, track)).toBeGreaterThanOrEqual(3)
       expect(ratio(fill, box)).toBeGreaterThanOrEqual(3)
     })

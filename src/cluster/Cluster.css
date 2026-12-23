@@ -1,14 +1,15 @@
-/* 클러스터 칸(SPEC-006). 상자와 칸은 먹과 회색, 빨강은 무너진 동안의 도는 중인 파드, 주황은 자리 없음뿐이다.
+/* 클러스터 칸(SPEC-006, SPEC-012). 상자와 칸은 먹과 회색, 빨강은 무너진 동안의 도는 중인 파드, 주황은 자리 없음뿐이다.
  * 고르지 않은 Deployment 의 파드는 옅은 회색 하나로만 그린다(SPEC-010). 움직임 효과는 없다 */
 
-/* 그래프의 오른쪽: 폭은 토큰, 높이는 그래프와 같다. 머리·범례는 남고 가운데만 스크롤한다.
- * 높이의 셈(150): 머리 17.5 + 틈 2 + 상자 세 줄(30 × 3 + 틈 4 × 2 = 98) + 틈 2 + 범례 두 줄 28 = 147.5. 아래에 놓이면(114) 상자가 두 줄이라 113.5. 줄 높이가 모두 글꼴과 상관없이 정해져 기본값의 범위(노드 10 + Pending)가 늘 든다 */
+/* 그래프의 오른쪽: 폭은 토큰, 높이는 그래프와 같다. 머리·Pending 줄·범례는 남고 가운데(영역 묶음)만 스크롤한다.
+ * 높이의 셈(150): 머리 17.5 + 묶음 84(여백 4 + 이름표 14 + 상자 32 × 2 + 틈 2) + Pending 줄 14 + 범례 28 + 틈 2 × 3 = 149.5.
+ * 노드 여섯(영역마다 둘)과 Pending 이 스크롤 없이 든다. 줄 높이가 모두 글꼴과 상관없다 */
 .cluster {
   display: flex;
   flex: none;
   flex-direction: column;
   gap: var(--pod-gap);
-  width: var(--cluster-w);
+  width: max(var(--cluster-w), var(--cluster-share));
   height: var(--graph-h);
   padding-left: var(--space-gutter);
   border-left: var(--border-w-thin) solid var(--color-line);
@@ -19,7 +20,7 @@
   white-space: nowrap;
 }
 
-/* 그래프의 아래: 폭 전체에 낮게(기본값의 범위가 상자 두 줄에 든다) */
+/* 그래프의 아래: 폭 전체에 낮게. 노드 한 줄과 다음 줄의 머리가 보인다 */
 .graph-body[data-stacked='true'] > .cluster {
   width: 100%;
   height: calc(var(--cluster-h-low) + var(--space-stack) + var(--border-w-thin));
@@ -33,8 +34,9 @@
 .cluster-head {
   display: flex;
   flex: none;
-  line-height: 1.25;
+  overflow: hidden;
   gap: var(--space-stack);
+  line-height: 1.25;
 }
 
 .cluster-head b {
@@ -49,154 +51,26 @@
 }
 
 .cluster-nodes {
-  display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  align-items: flex-start;
-  gap: var(--space-stack-tight);
   min-height: 0;
   overflow: hidden auto;
 }
 
-/* 노드 상자: 그래프 높이에 세 줄이 들게 글자 줄의 높이를 글자만큼으로 줄인다. 뜬 것은 실선, 뜨는 중은 점선. 폭은 한 줄의 파드 칸 자리와 가장 작은 폭(토큰)이 정하고 머리 글자는 끼지 않는다.
- * 글꼴이 넓어도 한 줄에 드는 상자의 수가 같다 */
-.cluster-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pod-gap);
-  min-width: var(--cluster-box-w);
-  padding: var(--border-w-thin) var(--pod-gap);
-  border: var(--border-w-thin) solid var(--color-edge);
-  border-radius: calc(var(--radius-sm) * 2);
-  line-height: 1;
+/* 넘칠 때만 보이는 가는 스크롤바: 상자가 줄 끝에 딱 맞아도 노드가 더 있음을 안다(맥의 기본 스크롤바는 스크롤해야 보인다).
+ * 윈도우의 기본 폭(17)보다 가늘어 막대가 그만큼 길다 */
+.cluster-nodes::-webkit-scrollbar {
+  width: var(--cluster-scroll-w);
 }
 
-.cluster-box[data-box='starting'] {
-  border-style: dashed;
-}
-
-/* 노드 상자의 머리: 상자의 폭에 끼지 않고(contain) 그 안에 그린다. 넘치면 앞의 낱말이 윗줄로 밀려 가려지고 번호와 영역 글자가 남는다 */
-.cluster-box[data-node] .cluster-box-label {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
-  height: 1lh;
-  white-space: normal;
-  word-spacing: var(--cluster-label-word);
-  contain: inline-size;
-}
-
-/* 자리 없음 묶음: 노드 밖이라 상자가 없다 */
-.cluster-box[data-box='waiting'] {
-  border-color: transparent;
-}
-
-.cluster-box[data-box='waiting'] .cluster-box-label {
-  color: var(--color-warn-ink);
-  font-weight: var(--weight-bold);
-}
-
-.cluster-pods {
-  display: grid;
-  grid-template-columns: repeat(4, var(--pod-size));
-  gap: var(--pod-gap);
-}
-
-.cluster-pods[data-wide='true'] {
-  grid-template-columns: repeat(8, var(--pod-size));
-}
-
-/* 그리지 않은 자리 없는 파드의 수: 칸들 아래 한 줄 */
-.cluster-more {
-  grid-column: 1 / -1;
-}
-
-/* 파드 칸: 채움 / 빗금 / 테두리만 / 주황 점선. 색을 못 봐도 모양으로 갈린다 */
-.pod {
-  flex: none;
-  width: var(--pod-size);
-  height: var(--pod-size);
-  border: var(--border-w-thin) solid var(--color-edge);
+.cluster-nodes::-webkit-scrollbar-thumb {
   border-radius: var(--radius-sm);
+  background: var(--color-edge);
 }
 
-.pod[data-pod='running'] {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-}
-
-/* 고른 Deployment 가 무너진 동안. 범례의 견본은 먹 그대로다 */
-.pod[data-down] {
-  border-color: var(--color-down);
-  background: var(--color-down);
-}
-
-.pod[data-pod='starting'] {
-  border-color: var(--color-ink);
-  background: repeating-linear-gradient(135deg, var(--color-ink) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
-}
-
-.pod[data-pod='waiting'] {
-  border: var(--border-w-thin) dashed var(--color-warn);
-  background: var(--color-warn-fill);
-}
-
-/* 다른 Deployment 의 파드(SPEC-010): 채움·빗금·점선은 그대로 두고 옅은 회색 하나로. 고른 것과는 진하기로 갈린다 */
-.pod[data-other] {
-  border-color: var(--color-pod-other);
-}
-
-.pod[data-other][data-pod='running'] {
-  background: var(--color-pod-other);
-}
-
-.pod[data-other][data-pod='starting'] {
-  background: repeating-linear-gradient(135deg, var(--color-pod-other) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
-}
-
-.pod[data-other][data-pod='waiting'] {
-  background: none;
-}
-
-/* 올리면 설명이 뜨는 말 */
-.cluster-word {
-  cursor: help;
-}
-
-/* 범례: 늘 두 줄 두 칸(Running · ContainerCreating / Pending · 다른 워크로드). 글자의 폭에 따라 감기면 가운데의 높이가 글꼴마다 달라져
- * 기본값의 범위에 스크롤이 생긴다. 말이 셋이어도 둘째 줄의 자리는 있다 */
-.cluster-legend {
-  display: grid;
-  flex: none;
-  grid-template-columns: repeat(2, max-content);
-  gap: 0 var(--space-gutter);
-  line-height: 1;
-}
-
-.cluster-legend span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-stack-tight);
-}
-
-/* 노드의 크기(SPEC-012): 노드마다의 막대 둘과 가용 영역 셋의 묶음. 스크롤하는 것은 영역 묶음뿐이고 Pending·걸린 까닭의 줄은 범례 위에 늘 있다.
- * 옆에 놓였을 때의 높이의 셈(150): 머리 17.5 + 묶음 84(여백 4 + 이름표 14 + 상자 32 × 2 + 틈 2) + Pending 줄 14 + 범례 28 + 틈 2 × 3 = 149.5.
- * 노드 여섯(영역마다 둘)과 Pending 이 스크롤 없이 든다. 줄 높이가 모두 글꼴과 상관없다 */
-.cluster[data-sized] {
-  width: max(var(--cluster-w-sized), var(--cluster-share-sized));
-}
-
-/* 아래: 노드 한 줄과 다음 줄의 머리가 보인다 */
-.graph-body[data-stacked='true'] > .cluster[data-sized] {
-  width: 100%;
-  height: calc(var(--cluster-h-low-sized) + var(--space-stack) + var(--border-w-thin));
-}
-
-/* 채움이 붙은 머리: 아주 길면 이름이 먼저 준다 */
-.cluster[data-sized] .cluster-head {
-  overflow: hidden;
+@supports not selector(::-webkit-scrollbar) {
+  .cluster-nodes {
+    scrollbar-width: thin;
+  }
 }
 
 /* 영역 셋은 늘 폭을 똑같이 나눈 세로 묶음이다. 폭이 글자에 기대지 않아 글꼴이 넓어도 노드 상자의 자리가 같다 */
@@ -204,7 +78,7 @@
   display: grid;
   flex: none;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-stack);
+  gap: var(--space-stack-tight);
   width: 100%;
 }
 
@@ -214,7 +88,7 @@
   background: var(--color-canvas);
 }
 
-/* 이름표: 넘치면 앞이 윗줄로 밀려 가려지고 "2a" 가 남는다(노드 상자의 머리와 같은 방식) */
+/* 이름표: 넘치면 앞이 윗줄로 밀려 가려지고 "2a" 가 남는다 */
 .cluster-zone-label {
   display: flex;
   flex-direction: column;
@@ -243,16 +117,24 @@
   gap: var(--pod-gap);
 }
 
-/* 두 줄 상자. 왼쪽 칸(이름·파드 칸 넷)의 폭이 글자와 상관없이 정해져 막대 둘이 같은 자리에서 시작하고 파드 칸의 줄 수가 글꼴에 흔들리지 않는다.
+/* 노드 상자: 뜬 것은 실선, 뜨는 중은 점선. 두 줄이다: 이름과 CPU 막대, 파드 칸과 메모리 막대.
+ * 왼쪽 칸(이름·파드 칸 넷)의 폭이 글자와 상관없이 정해져 막대 둘이 같은 자리에서 시작하고 파드 칸의 줄 수가 글꼴에 흔들리지 않는다.
  * 글꼴이 넓으면 막대가 짧아지고 백분율은 남는다. 아주 좁은 폰에서는 왼쪽 칸이 준다 */
-.cluster-zone .cluster-box {
+.cluster-box {
   display: grid;
   grid-template-columns: min(var(--node-name-w), 100% - var(--node-usage-w)) minmax(0, 1fr) max-content;
   align-items: center;
   gap: 0 var(--space-stack-tight);
-  min-width: 0;
   overflow: hidden;
+  padding: var(--border-w-thin) var(--pod-gap);
+  border: var(--border-w-thin) solid var(--color-edge);
+  border-radius: calc(var(--radius-sm) * 2);
   background: var(--color-block);
+  line-height: 1;
+}
+
+.cluster-box[data-box='starting'] {
+  border-style: dashed;
 }
 
 /* 막대의 두 칸(길이·백분율)은 상자의 칸에 바로 놓인다 */
@@ -309,6 +191,53 @@
   line-height: var(--pod-size);
 }
 
+/* 파드 칸: 채움 / 빗금 / 테두리만 / 주황 점선. 색을 못 봐도 모양으로 갈린다 */
+.pod {
+  flex: none;
+  width: var(--pod-size);
+  height: var(--pod-size);
+  border: var(--border-w-thin) solid var(--color-edge);
+  border-radius: var(--radius-sm);
+}
+
+.pod[data-pod='running'] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+}
+
+/* 고른 Deployment 가 무너진 동안. 범례의 견본은 먹 그대로다 */
+.pod[data-down] {
+  border-color: var(--color-down);
+  background: var(--color-down);
+}
+
+.pod[data-pod='starting'] {
+  border-color: var(--color-ink);
+  background: repeating-linear-gradient(135deg, var(--color-ink) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
+}
+
+.pod[data-pod='waiting'] {
+  border: var(--border-w-thin) dashed var(--color-warn);
+  background: var(--color-warn-fill);
+}
+
+/* 다른 Deployment 의 파드(SPEC-010): 채움·빗금·점선은 그대로 두고 옅은 회색 하나로. 고른 것과는 진하기로 갈린다 */
+.pod[data-other] {
+  border-color: var(--color-pod-other);
+}
+
+.pod[data-other][data-pod='running'] {
+  background: var(--color-pod-other);
+}
+
+.pod[data-other][data-pod='starting'] {
+  background: repeating-linear-gradient(135deg, var(--color-pod-other) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
+}
+
+.pod[data-other][data-pod='waiting'] {
+  background: none;
+}
+
 /* 노드 아래의 한 줄: 왼쪽에 Pending 과 그 칸, 오른쪽 끝에 걸린 까닭. 늘 한 줄이고, 자리가 모자라면 칸이 먼저 가려진다(수는 글자가 말한다) */
 .cluster-stuck {
   display: flex;
@@ -318,31 +247,32 @@
   line-height: 1;
 }
 
-.cluster-stuck .cluster-box {
+.cluster-pending {
+  display: flex;
   flex: 0 1 auto;
-  flex-direction: row;
   gap: var(--space-stack);
   min-width: 0;
-  padding: 0;
-  border: 0;
 }
 
-.cluster-stuck .cluster-box-label {
+.cluster-pending-label {
   flex: none;
+  color: var(--color-warn-ink);
+  font-weight: var(--weight-bold);
 }
 
-.cluster-stuck .cluster-pods {
+.cluster-pods {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
   align-items: center;
+  gap: var(--pod-gap);
   overflow: hidden;
   min-width: 0;
   height: 1lh;
 }
 
 /* 칸을 글자 줄의 가운데에 */
-.cluster-stuck .pod {
+.cluster-pods .pod {
   margin-block: var(--pod-gap);
 }
 
@@ -353,9 +283,25 @@
   font-weight: var(--weight-bold);
 }
 
-/* 범례의 셋째 칸: 막대 둘의 이름. 상자에서처럼 위아래로 놓인다. 범례의 말은 늘 앞의 두 칸에 둘씩 */
-.cluster[data-sized] .cluster-legend {
+/* 올리면 설명이 뜨는 말 */
+.cluster-word {
+  cursor: help;
+}
+
+/* 범례: 늘 두 줄. 앞의 두 칸에 말(Running · ContainerCreating / Pending · 다른 워크로드), 셋째 칸에 막대 둘의 이름이 상자에서처럼 위아래로.
+ * 글자의 폭에 따라 감기면 가운데의 높이가 글꼴마다 달라진다. 말이 셋이어도 둘째 줄의 자리는 있다 */
+.cluster-legend {
+  display: grid;
+  flex: none;
   grid-template-columns: repeat(2, max-content) minmax(0, max-content);
+  gap: 0 var(--space-gutter);
+  line-height: 1;
+}
+
+.cluster-legend span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
 }
 
 .cluster-legend > .cluster-usage-key {

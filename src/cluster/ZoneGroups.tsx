@@ -1,11 +1,11 @@
 import { formatUsage, formatWhole } from '../display/tipFormat'
-import { RESOURCE_LABELS } from '../display/resourceText'
-import { MAX_NODE_PODS, type Resource, type ResourceUsage, type SizedNode } from './clusterData'
-import { REGION_PREFIX, shareOf, sizedNodeLabelOf, ZONES, zoneOf } from './clusterText'
+import { RESOURCE_LABELS, type Resource } from '../display/resourceText'
+import { MAX_NODE_PODS, type ClusterNode, type ResourceUsage } from './clusterData'
+import { nodeLabelOf, REGION_PREFIX, shareOf, ZONES, zoneOf } from './clusterText'
 import { Pod } from './Pod'
 
 // 가용 영역 셋의 묶음(SPEC-012 "클러스터 칸"): 세로로 나란한 셋, 묶음마다 이름표. 노드는 번호 차례로 돌아가며 놓이고, 노드가 없는 영역도 자리는 남는다
-export function ZoneGroups({ nodes }: { nodes: readonly SizedNode[] }) {
+export function ZoneGroups({ nodes }: { nodes: readonly ClusterNode[] }) {
   return (
     <div className="cluster-zones">
       {ZONES.map((zone) => (
@@ -22,7 +22,7 @@ export function ZoneGroups({ nodes }: { nodes: readonly SizedNode[] }) {
             {nodes
               .filter(({ number }) => zoneOf(number) === zone)
               .map((node) => (
-                <SizedNodeBox key={node.number} node={node} />
+                <NodeBox key={node.number} node={node} />
               ))}
           </div>
         </div>
@@ -35,11 +35,11 @@ export function ZoneGroups({ nodes }: { nodes: readonly SizedNode[] }) {
 const PODS_BESIDE_BAR = 4
 
 // 두 줄 상자: "노드 3" 옆에 CPU 막대, 파드 칸 옆에 메모리 막대. 어느 막대인지는 범례의 "위 막대 CPU · 아래 막대 메모리"가 한 번 말한다
-function SizedNodeBox({ node }: { node: SizedNode }) {
+function NodeBox({ node }: { node: ClusterNode }) {
   const { number, ready, usage, pods } = node
   return (
     <div className="cluster-box" data-box={ready ? 'ready' : 'starting'} data-node={number}>
-      <span className="cluster-box-label">{sizedNodeLabelOf(node)}</span>
+      <span className="cluster-box-label">{nodeLabelOf(node)}</span>
       <UsageBar resource="cpu" usage={usage} />
       <div className="node-pods" data-below={pods.length > PODS_BESIDE_BAR || undefined}>
         {pods.slice(0, MAX_NODE_PODS).map((pod, index) => (

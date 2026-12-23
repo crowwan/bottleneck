@@ -295,7 +295,7 @@ function nodeUpsOf(page: Page): Locator {
 }
 
 test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
-  // 1024 는 그래프가 가장 짧은 폭이다(412px, 옆에 클러스터 칸)
+  // 1024 는 그래프가 가장 짧은 폭이다(312px, 옆에 클러스터 칸)
   for (const width of [1280, 1024]) {
     test(`AC-29 AC-30 폭 ${width} 에서 노드가 뜬 시각의 글자가 서로도 지금 이름표와도 겹치지 않고, 포인터의 자리 없음이 위 칸 안에 들며 클러스터 칸은 그대로다`, async ({ page }) => {
       test.setTimeout(90_000)

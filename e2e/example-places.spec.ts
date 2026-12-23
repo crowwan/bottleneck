@@ -100,7 +100,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 새 예�
     await openExample(page, SHARED_NAME, 5)
     await blockNamed(page, 'api').click()
     const cluster = page.getByRole('region', { name: '그래프' }).getByRole('img', { name: /^EKS 클러스터\. / })
-    const waiting = cluster.locator('.cluster-nodes [data-pod="waiting"]')
+    const waiting = cluster.locator('[data-box] [data-pod="waiting"]')
     const head = clusterHeadOf(page)
     await expect(serviceOf(page)).toHaveText('Service 2/2')
     await expect(head).toContainText('노드 2')

@@ -85,7 +85,7 @@ function summary(): string {
   return cluster().getAttribute('aria-label') ?? ''
 }
 
-// 상자와 칸에는 역할이 없어(그림 하나) data 속성으로 찾는다
+// 상자와 칸에는 역할이 없어(그림 하나) data 속성으로 찾는다. 노드 상자는 영역의 차례(a 의 것 모두, b, c)이고 Pending 이 맨 뒤다
 function boxes(): Array<{ box?: string; pods: Array<string | undefined> }> {
   return [...cluster().querySelectorAll<HTMLElement>('[data-box]')].map((box) => ({
     box: box.dataset.box,
@@ -121,7 +121,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(findCluster()).toBeNull()
 
     pick('API 서버')
-    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 Running 16')
+    expect(summary()).toBe('EKS 클러스터. 노드 4. CPU 93%, 메모리 54%. API 서버 파드 Running 16')
   })
 
   it('AC-18 AC-19 AC-21 도는 동안 자리 없음이 쌓이고 노드가 떠 파드가 놓이는 것이 칸에 그대로 보인다', () => {
@@ -139,7 +139,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(cluster().querySelector('[data-down="true"]')).not.toBeNull()
 
     runUntil(frames, () => boxes()[1].box === 'ready')
-    expect(within(cluster()).getByText('노드 2 · b')).toBeInTheDocument()
+    expect(within(cluster()).getByText('노드 2')).toBeInTheDocument()
     expect(boxes()[1].pods[0]).toBe('starting')
   })
 
@@ -158,6 +158,18 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     pick('API 서버')
     runUntil(frames, () => within(cluster()).queryByText('노드 최대') !== null)
     expect(boxes().map(({ box }) => box)).toEqual(['ready', 'waiting'])
+  })
+
+  it('SPEC-012 AC-22 빈 노드에도 들어가지 않는 요청량이면 파드가 모두 Pending 이고 "노드보다 큰 파드"가 붙는다. 클러스터를 골라도 같다', () => {
+    const frames = renderApp({ compute: (settings) => ({ ...settings, requests: { cpu: 2000, memory: 1024 } }) })
+    pick('API 서버')
+    runFor(frames, 6)
+    for (const choose of [() => pick('API 서버'), pickCluster]) {
+      choose()
+      expect(within(cluster()).getByText('Pending 3')).toBeInTheDocument()
+      expect(within(cluster()).getByText('노드보다 큰 파드')).toBeInTheDocument()
+      expect(summary()).toMatch(/\. 노드보다 큰 파드$/)
+    }
   })
 
   it('AC-19 자리 없는 파드가 아주 많아도(개수 100만) 칸을 다 그리지 않고 정확한 수가 보인다', () => {
@@ -219,7 +231,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     })
     // API 서버의 16 과 작업 처리의 8 이 노드 여섯에
     pick('API 서버')
-    const both = 'EKS 클러스터. 노드 6. API 서버 파드 Running 16. 작업 처리 파드 Running 8'
+    const both = 'EKS 클러스터. 노드 6. CPU 93%, 메모리 54%. API 서버 파드 Running 16. 작업 처리 파드 Running 8'
     const othersOf = () => cluster().querySelectorAll('[data-box] [data-other]').length
     expect(summary()).toBe(both)
     expect(within(cluster()).getByText('파드 16 · 노드 6')).toBeInTheDocument()
@@ -257,7 +269,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '이어 가기' }))
     runFor(frames, 0.6)
-    expect(summary()).toBe('EKS 클러스터. 노드 2. API 서버 파드 Running 6')
+    expect(summary()).toBe('EKS 클러스터. 노드 2. CPU 70%, 메모리 41%. API 서버 파드 Running 6')
   })
 
   it('시험이 끝나 멈춘 동안에도 칸은 멈춘 순간의 모습으로 남는다', () => {
@@ -266,7 +278,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     runFor(frames, 306)
     expect(screen.getByRole('button', { name: '끝 값으로 이어 가기' })).toBeInTheDocument()
     const last = summary()
-    expect(last).not.toBe('EKS 클러스터. 노드 1. API 서버 파드 Running 3')
+    expect(last).not.toBe('EKS 클러스터. 노드 1. CPU 70%, 메모리 41%. API 서버 파드 Running 3')
     act(() => frames.advance(1000))
     expect(summary()).toBe(last)
   })
@@ -275,7 +287,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     renderApp({ wide: false })
     expect(findCluster()).toBeNull()
     fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
-    expect(summary()).toBe('EKS 클러스터. 노드 1. API 서버 파드 Running 3')
+    expect(summary()).toBe('EKS 클러스터. 노드 1. CPU 70%, 메모리 41%. API 서버 파드 Running 3')
     expect(within(cluster()).getByText('EKS 클러스터')).toBeInTheDocument()
     expect(cluster().closest('[data-stacked="true"]')).not.toBeNull()
     expect(within(within(strip()).getByRole('list', { name: '범례' })).getAllByRole('listitem')).toHaveLength(2)
@@ -284,7 +296,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
   it('AC-25 SPEC-010 좁은 화면에 Deployment 가 있으면 자동 확장을 꺼도 칸이 있고, 하나도 없으면 없다', () => {
     renderApp({ id: 'asyncQueue', wide: false })
     fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
-    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 Running 16')
+    expect(summary()).toBe('EKS 클러스터. 노드 4. CPU 93%, 메모리 54%. API 서버 파드 Running 16')
     cleanup()
 
     renderApp({ wide: false, change: (architecture) => ({ ...architecture, elements: architecture.elements.filter(({ kind }) => kind !== 'compute'), connections: [] }) })
@@ -309,7 +321,7 @@ describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
     expect(within(cluster()).getByText('파드 0 · 노드 3')).toBeInTheDocument()
     const full = { box: 'ready', pods: ['running', 'running', 'running', 'running'] }
     expect(boxes()).toEqual([full, full, { box: 'ready', pods: [] }])
-    expect(summary()).toBe('EKS 클러스터. 노드 3. API 서버 파드 Running 8. 워커 파드 0')
+    expect(summary()).toBe('EKS 클러스터. 노드 3. CPU 62%, 메모리 36%. API 서버 파드 Running 8. 워커 파드 0')
   })
 
   it('AC-8 큐에 쌓이면 "늘리는 중"으로 바뀌고 칸에 뜨는 중인 파드가 생긴다', () => {
@@ -430,7 +442,7 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
     const before = summary()
     type('노드 최대', '3')
     runFor(frames, 0.6)
-    expect(summary()).toBe('EKS 클러스터. 노드 3. API 서버 파드 Running 8. 워커 파드 Running 4, Pending 4. 노드 최대')
+    expect(summary()).toBe('EKS 클러스터. 노드 3. CPU 93%, 메모리 54%. API 서버 파드 Running 8. 워커 파드 Running 4, Pending 4. 노드 최대')
 
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
@@ -460,9 +472,9 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
 
     changeProduct('eks')
     runFor(frames, 0.6)
-    expect(summary()).toBe('EKS 클러스터. 노드 6. API 서버 파드 Running 16. 작업 처리 파드 Running 8')
+    expect(summary()).toBe('EKS 클러스터. 노드 6. CPU 93%, 메모리 54%. API 서버 파드 Running 16. 작업 처리 파드 Running 8')
     pick('API 서버')
-    expect(summary()).toBe('EKS 클러스터. 노드 6. API 서버 파드 Running 16. 작업 처리 파드 Running 8')
+    expect(summary()).toBe('EKS 클러스터. 노드 6. CPU 93%, 메모리 54%. API 서버 파드 Running 16. 작업 처리 파드 Running 8')
     expect(slots()).toEqual(['ready:4', 'ready:4', 'ready:4', 'ready:4', 'ready:4', 'ready:4'])
 
     pick('작업 처리')
@@ -471,7 +483,7 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
     expect(findCluster()).toBeNull()
     pick('API 서버')
     // 비운 노드 둘은 빈 노드를 지우기까지(기본값 0초)가 지나 사라졌다
-    expect(summary()).toBe('EKS 클러스터. 노드 4. API 서버 파드 Running 16')
+    expect(summary()).toBe('EKS 클러스터. 노드 4. CPU 93%, 메모리 54%. API 서버 파드 Running 16')
     expect(slots()).toEqual(['ready:4', 'ready:4', 'ready:4', 'ready:4'])
   })
 

@@ -1,4 +1,4 @@
-import { memo, type PointerEvent, type ReactNode } from 'react'
+import { memo, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { formatElapsed } from '../display/format'
 import { axisRatio, behindPath, LANE_VIEW, linePath, markerSide, sectionOf, stepPath, tickAlign } from './geometry'
 import type { GraphData, GraphMarkerData, PickedLines } from './graphData'
@@ -104,8 +104,9 @@ function LimitLines({ picked, data: { axis, max, previous } }: { picked: Extract
 // 세로 선과 이름표. 그래프와 같은 폭의 층을 비율만큼 옮긴다(translateX 의 % 는 제 폭 = 축의 길이)
 function Marker({ data, marker, narrow, kind }: { data: GraphData; marker: GraphMarkerData; narrow: boolean; kind: 'now' | 'pointer' }) {
   const ratio = axisRatio(data.axis, marker.at)
+  const style: CSSProperties & Record<'--marker-at', number> = { transform: `translateX(${percent(ratio)})`, '--marker-at': ratio }
   return (
-    <div className="graph-marker graph-rows" data-marker={kind} data-side={markerSide(ratio, narrow)} style={{ transform: `translateX(${percent(ratio)})` }}>
+    <div className="graph-marker graph-rows" data-marker={kind} data-side={markerSide(ratio, narrow)} style={style}>
       <b className="graph-label">{formatElapsed(marker.at)}</b>
       <div className="graph-label">
         {marker.rate.map((text, index) => (index === 0 ? <b key={index}>{text}</b> : <span key={index}>{text}</span>))}

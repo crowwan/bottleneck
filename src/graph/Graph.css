@@ -116,6 +116,7 @@
   touch-action: pan-y;
   user-select: none;
   position: relative;
+  container-type: inline-size; /* 이름표가 그래프의 폭(cqw)을 안다 */
   height: var(--graph-h);
   font-variant-numeric: tabular-nums;
 }
@@ -257,13 +258,15 @@
   border-left-color: var(--color-edge);
 }
 
-/* 이름표: 선 바로 옆. 흰 바탕을 깔아 뒤의 선과 섞이지 않는다 */
+/* 이름표: 선 바로 옆. 흰 바탕을 깔아 뒤의 선과 섞이지 않는다.
+ * 그래프가 짧아 선에서 끝까지의 자리에 들지 않으면(화면 폭 1024 에서 가장 긴 이름표가 반 가까이에 있을 때) 그만큼 선 위로 물러난다 */
 .graph-label {
   display: flex;
   flex-direction: column;
   align-self: start;
   justify-self: start;
   margin-left: var(--graph-line-w);
+  transform: translateX(min(0%, (1 - var(--marker-at)) * 100cqw - 100% - var(--graph-line-w)));
   padding: 0 var(--space-stack-tight);
   background: var(--color-block);
   color: var(--color-ink-sub);
@@ -288,7 +291,7 @@ b.graph-label[data-down='true'] {
 /* 오른쪽 끝에 가까우면 선의 왼쪽으로 */
 .graph-marker[data-side='left'] .graph-label {
   margin-left: 0;
-  transform: translateX(-100%);
+  transform: translateX(max(-100%, var(--marker-at) * -100cqw));
 }
 
 /* 모양 고르는 칸: 작은 그림 + 고르는 칸 */

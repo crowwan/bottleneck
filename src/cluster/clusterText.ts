@@ -2,18 +2,17 @@
 import { CLUSTER_NAME, NODE_CAP_LABEL } from '../display/clusterHead'
 import { formatCount } from '../display/format'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
-import { RESOURCE_LABELS, resourceText } from '../display/resourceText'
+import { RESOURCE_LABELS, resourceText, type Resource } from '../display/resourceText'
 import { formatUsage, formatWhole } from '../display/tipFormat'
-import type { ClusterNode, ClusterPod, PodState, Resource, ResourceUsage, SizedClusterData, SizedPod } from './clusterData'
+import type { CappedBy, ClusterNode, ClusterPod, PodState, ResourceUsage } from './clusterData'
 
 // 파드의 상태. 범례(설명도)·올리면 뜨는 정보·요약 문장·"Pending N" 이 같이 쓴다
 export const POD_WORDS: Readonly<Record<PodState, K8sWord>> = { running: K8S_WORDS.running, starting: K8S_WORDS.containerCreating, waiting: K8S_WORDS.pending }
 export const OTHERS_LABEL = '다른 워크로드'
-// 걸린 까닭. 칸의 머리와 요약 문장이 같이 쓴다
-export const CAP_LABELS = { pods: '파드 최대', nodes: NODE_CAP_LABEL, oversized: '노드보다 큰 파드' } as const
+// 걸린 까닭. Pending 줄과 요약 문장이 같이 쓴다
+export const CAP_LABELS: Readonly<Record<CappedBy, string>> = { pods: '파드 최대', nodes: NODE_CAP_LABEL, oversized: '노드보다 큰 파드' }
 
 const NBSP = '\u00a0' // 줄이 바뀌지 않는 빈칸
-const EMPTY_LABEL = '빈자리'
 const NODE_STARTING_LABEL = '뜨는 중' // 노드의 상태. 파드의 상태와 달리 한글 그대로다
 export const ZONES = ['a', 'b', 'c'] as const
 export type Zone = (typeof ZONES)[number]
@@ -25,23 +24,14 @@ export function zoneOf(number: number): Zone {
   return ZONES[(number - 1) % ZONES.length]
 }
 
-// 노드 상자의 머리: "노드 3 · c"
-// 줄이 바뀔 수 있는 자리는 하나뿐이다(나머지는 줄이 바뀌지 않는 빈칸): 상자보다 길면 앞의 낱말이 빠지고 "3 · c"·"c" 가 남는다(Cluster.css)
+// 노드 상자의 머리: "노드 3"·"뜨는 중". 영역은 묶음의 이름표가 말한다
 export function nodeLabelOf({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>): string {
-  const zone = zoneOf(number)
-  return ready ? `노드 ${number}${NBSP}·${NBSP}${zone}` : `${NODE_STARTING_LABEL.replaceAll(' ', NBSP)}${NBSP}· ${zone}`
-}
-
-// 가용 영역 묶음 안의 노드 상자의 머리(SPEC-012): "노드 3"·"뜨는 중". 영역은 묶음의 이름표가 말한다
-export function sizedNodeLabelOf({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>): string {
   return ready ? `노드 ${number}` : NODE_STARTING_LABEL.replaceAll(' ', NBSP)
 }
 
-// 파드 칸에 올리면 뜨는 정보: "api · Running", 요청량을 알면 "api · Running · 450m · 1,024Mi", 빈자리는 "빈자리"
-export function podTipOf(pod: ClusterPod | SizedPod | null): string {
-  if (pod === null) return EMPTY_LABEL
-  const requests = 'requests' in pod ? [resourceText('cpu', pod.requests.cpu), resourceText('memory', pod.requests.memory)] : []
-  return [pod.workload, POD_WORDS[pod.state].word, ...requests].join(' · ')
+// 파드 칸에 올리면 뜨는 정보: "api · Running · 450m · 1,024Mi"
+export function podTipOf({ workload, state, requests }: ClusterPod): string {
+  return [workload, POD_WORDS[state].word, resourceText('cpu', requests.cpu), resourceText('memory', requests.memory)].join(' · ')
 }
 
 // 막대에 올리면 뜨는 정보: "CPU 1,800m / 1,930m"
@@ -68,9 +58,9 @@ export type WorkloadCounts = { readonly name: string } & Readonly<Record<PodStat
 type SummaryCounts = {
   readonly readyNodes: number
   readonly startingNodes: number
-  readonly usage?: ResourceUsage // 클러스터 전체의 채움(SPEC-012). 주면 노드 뒤에 읽는다
+  readonly usage: ResourceUsage // 클러스터 전체의 채움(SPEC-012)
   readonly workloads: readonly WorkloadCounts[]
-  readonly cappedBy: SizedClusterData['cappedBy']
+  readonly cappedBy: CappedBy | null
 }
 
 // 요약 문장. Deployment 는 받은 차례로 넷까지 읽고 나머지는 "외 N개"
@@ -79,7 +69,7 @@ export function summaryOf({ readyNodes, startingNodes, usage, workloads, cappedB
   return [
     CLUSTER_NAME,
     `노드 ${formatWhole(readyNodes)}${startingNodes > 0 ? `, ${NODE_STARTING_LABEL} ${formatWhole(startingNodes)}` : ''}`,
-    ...(usage ? [usageTexts(usage).join(', ')] : []),
+    usageTexts(usage).join(', '),
     ...workloads.slice(0, MAX_SUMMARY_WORKLOADS).map((workload) => `${workload.name} 파드 ${podCountsText(workload)}`),
     ...(rest > 0 ? [`외 ${rest}개`] : []),
     ...(cappedBy === null ? [] : [CAP_LABELS[cappedBy]]),

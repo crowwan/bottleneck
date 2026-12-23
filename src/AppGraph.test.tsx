@@ -309,7 +309,7 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     pick('API 서버')
     runFor(frames, 144) // 2:24
     const before = clusterSummary()
-    expect(before).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 Running 4, ContainerCreating 4, Pending 1')
+    expect(before).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. CPU 93%, 메모리 54%. API 서버 파드 Running 4, ContainerCreating 4, Pending 1')
 
     pointAt(120)
     expect(marker('pointer')).toHaveTextContent('2:00초당 600처리 한도 400 · 파드 4Pending 5응답')

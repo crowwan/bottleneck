@@ -1,9 +1,7 @@
 // 결과의 클러스터 → 캔버스 틀의 머리 (SPEC-010 "캔버스의 틀"). React 를 모르는 순수 함수. 클러스터의 이름과 머리의 글자가 여기 있다
-import type { NodeSettings } from '../sim/architecture'
-import type { ClusterResult } from '../sim/cluster'
 import type { SimResult } from '../sim/step'
 import { formatCount } from './format'
-import { createShownClusterReader, isNodeCapped, type ClusterArchitectures } from './shownCluster'
+import { createShownClusterReader, isNodeCapped, type ClusterArchitectures, type ShownCluster } from './shownCluster'
 
 export const CLUSTER_NAME = 'EKS 클러스터'
 export const NODE_CAP_LABEL = '노드 최대'
@@ -14,9 +12,10 @@ export type ClusterHead = {
   readonly capped: boolean // "노드 최대"에 걸렸는가(isNodeCapped)
 }
 
-export function clusterHeadOf(cluster: ClusterResult, settings: NodeSettings): ClusterHead {
-  const up = cluster.nodes.filter((node) => node.up).length
-  return { up, starting: cluster.nodes.length - up, capped: isNodeCapped(cluster, settings) }
+export function clusterHeadOf(shown: ShownCluster): ClusterHead {
+  const { nodes } = shown.cluster
+  const up = nodes.filter((node) => node.up).length
+  return { up, starting: nodes.length - up, capped: isNodeCapped(shown) }
 }
 
 // 보이는 글자: "노드 3" 과 "+1"
@@ -47,7 +46,7 @@ export function createClusterHeadReader(): (pickedId: string | null, architectur
     const shown = readShown(pickedId, architectures, result)
     if (shown === null) return null
 
-    const next = clusterHeadOf(shown.cluster, shown.drawn.cluster.nodes)
+    const next = clusterHeadOf(shown)
     if (last === null || last.up !== next.up || last.starting !== next.starting || last.capped !== next.capped) last = next
     return last
   }
