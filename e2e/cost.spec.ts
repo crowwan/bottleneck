@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, exportFile, importFile, menuOf, nameButtonOf, opened } from './docPage'
+import { blockNamed, clusterHeadOf, exportFile, importFile, menuOf, nameButtonOf, opened, openFromMenu } from './docPage'
 
 // SPEC-013 위 줄의 비용 단추(#277)와 내역(#278): 실제 배치에서 위 줄의 줄 수와 넘침(AC-13), 내역의 자리와 스크롤(AC-19),
-// 실제 포커스와 키보드(AC-14 · 18 · 20). 값이 바뀌는 때와 줄의 글자는 src/AppCost.test.tsx 가 본다
+// 실제 포커스와 키보드(AC-14 · 18 · 20), 한 번에 지나가는 흐름(AC-23, #280). 값이 바뀌는 때와 줄의 글자는 src/AppCost.test.tsx 가 본다
 
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치를 모두 담은 아주 긴 이름의 아키텍처'
 const LONG_ELEMENT = '결제와 주문과 알림을 모두 담은 데이터베이스'
@@ -204,5 +204,61 @@ test.describe('SPEC-013 비용 내역', () => {
     await page.keyboard.press('Enter')
     await expect(menuOf(page)).toBeVisible()
     await expect(breakdownOf(page)).toHaveCount(0)
+  })
+})
+
+// 값은 멈춘 화면에서만 읽는다. 도는 동안에는 노드를 1:15 와 1:30 에 하나씩 불러(16배로 실제 1초쯤 사이) 넘어가는 값을 놓칠 수 있다.
+// 5:00 에 저절로 멈춘 뒤에는 "끝 값으로 이어 가기"를 누를 때까지 그대로다. 그때의 트래픽은 처음과 같은 초당 150 이라 오른 값이 고스란히 노드 둘의 값이다
+test.describe('SPEC-013 비용 보기 — 전체 흐름', () => {
+  test('AC-23 "자동 확장하는 API"를 끝까지 돌리면 늘어난 노드만큼 위 줄의 값과 내역의 클러스터 줄이 오르고, 인스턴스 종류를 바꾸면 바로 바뀐다', async ({ page }) => {
+    test.setTimeout(150_000)
+    const rows = listOf(page).getByRole('listitem')
+    const clusterRow = rows.filter({ hasText: 'EKS 클러스터' })
+    const others = rows.filter({ hasNotText: 'EKS 클러스터' })
+    const total = breakdownOf(page).getByText(/^시간당 /)
+    const clock = page.getByRole('timer', { name: '지난 시간' })
+    const finished = page.getByRole('button', { name: '끝 값으로 이어 가기' })
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, '자동 확장하는 API')
+
+    // 1배라 뛰는 1:00 까지 실제 1분이다. 초당 150 이 흐르는 값이 되면 멈추고 읽는다: ALB 0.0657 + 클러스터 0.10 + 노드 하나 0.1003 + RDS 크게 0.4688
+    await expect(costOf(page)).toHaveText(/비용 시간당 \$0\.73/)
+    await page.getByRole('button', { name: '멈춤' }).click()
+    await costOf(page).click()
+    await expect(clusterRow).toContainText('$0.20')
+    await expect(clusterRow).toContainText('클러스터 $0.10 + m7g.large × 1')
+    await expect(total).toHaveText(/^시간당 \$0\.73 · /)
+    const before = await others.allTextContents()
+    expect(before).toHaveLength(2) // ALB · DB
+    await page.keyboard.press('Escape')
+    await expect(breakdownOf(page)).toHaveCount(0)
+
+    // 끝까지 돌린다(16배로 19초 남짓). 노드 셋: 0.7348 + 0.1003 × 2 = 0.9354. ALB 와 DB 의 줄은 처음과 같다
+    await page.getByRole('radio', { name: '16배' }).check()
+    await page.getByRole('button', { name: '이어 가기' }).click()
+    await expect(finished).toBeVisible({ timeout: 90_000 })
+    await expect(clock).toHaveText('5:00')
+    await expect(costOf(page)).toHaveText(/비용 시간당 \$0\.94/)
+    await costOf(page).click()
+    await expect(clusterRow).toContainText('$0.40')
+    await expect(clusterRow).toContainText('클러스터 $0.10 + m7g.large × 3')
+    await expect(total).toHaveText(/^시간당 \$0\.94 · /)
+    expect(await others.allTextContents()).toEqual(before)
+
+    // 끝난 채 인스턴스 종류를 바꾼다. 시험은 끝난 그대로이고, 비용은 고친 구성으로 한 걸음 간 결과라 바로 바뀐다:
+    // 클러스터가 처음 상태로 맞춰져(SPEC-012 AC-10) 노드 하나, 0.4012 다. 클러스터를 누르면 내역은 닫힌다
+    await clusterHeadOf(page).click()
+    await expect(breakdownOf(page)).toHaveCount(0)
+    const panel = page.getByRole('complementary', { name: '설정' })
+    await panel.getByRole('combobox', { name: '인스턴스 종류' }).selectOption('m7g.2xlarge')
+    await expect(panel.getByText('노드 하나에 시간당 $0.40')).toBeVisible()
+    await expect(costOf(page)).toHaveText(/비용 시간당 \$1\.04/)
+    await costOf(page).click()
+    await expect(clusterRow).toContainText('$0.50')
+    await expect(clusterRow).toContainText('클러스터 $0.10 + m7g.2xlarge × 1')
+    await expect(total).toHaveText(/^시간당 \$1\.04 · /)
+    await expect(finished).toBeVisible()
+    await expect(clock).toHaveText('5:00')
   })
 })
