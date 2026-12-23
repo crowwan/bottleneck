@@ -146,3 +146,30 @@ test.describe('SPEC-011 설정 패널의 알아보기', () => {
     expect((await overflowOf(panelOf(page))).x).toBe(0)
   })
 })
+
+test.describe('SPEC-011 요소 알아보기 — 전체 흐름', () => {
+  test('AC-27 EKS 컴퓨트를 골라 "알아보기"를 펴고 "더 보기"로 Deployment 의 글을 연 뒤, 이어진 항목 HPA 를 따라갔다 닫으면 포커스가 "더 보기"에 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/')
+    await opened(page)
+    const more = panelOf(page).getByRole('button', { name: 'Deployment 더 보기' })
+    const text = dialogOf(page).getByRole('group', { name: '내용' })
+
+    await blockNamed(page, 'API 서버').click()
+    await expect(more).toHaveCount(0)
+    await groupHead(page, '알아보기').click()
+    await more.click()
+    await expect(entryTitle(page)).toHaveText('Deployment')
+    await expect(text.getByText('같은 파드를 몇 개 띄워 둘지 선언하는 오브젝트', { exact: true })).toBeVisible()
+
+    await text.getByRole('button', { name: 'HPA', exact: true }).click()
+    await expect(entryTitle(page)).toHaveText('HPA')
+    await expect(text.getByText('지표를 보고 Deployment 의 replicas 를 바꾸는 컨트롤러', { exact: true })).toBeVisible()
+
+    await dialogOf(page).getByRole('button', { name: '닫기' }).click()
+    await expect(page.locator('dialog')).toHaveCount(0)
+    // 창에서 본 것은 HPA 여도 고른 것과 편 묶음은 그대로다
+    await expect(more).toBeFocused()
+    await expect(groupHead(page, '알아보기')).toHaveAttribute('aria-expanded', 'true')
+  })
+})
