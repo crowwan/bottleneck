@@ -21,7 +21,10 @@
 - 큰 목표(2026-12-22): **AWS 의 쿠버네티스 환경(EKS)을 거의 같게 UI 로 본다** — `docs/ideas/eks-like-view.md`, 방향을 고르는 페이지 `docs/sian/eks-v1.html`(https://claude.ai/artifact/GpUTL8B4KWKu4mzBu8joUd, `picks/eks-v1`: 무엇을 같게 · 클러스터를 그리는 법 · 먼저 할 것 · 화면의 말)(지금과 실제의 차이 표, 갈 길 다섯: 클러스터 하나에 워크로드 여럿 → 요청량·인스턴스 종류·가용 영역 → 파드 상태·이벤트 → 사건 → 매니페스트). v0.2 는 그대로 끝내고 v0.3 으로 간다. 방향은 넷 다 추천안으로 정함(2026-12-22): 가상으로 같게(실제 클러스터를 읽지 않는다) · 클러스터는 캔버스 위의 큰 틀 · 먼저 "클러스터 하나에 워크로드 여럿" · 화면의 말은 쿠버네티스의 말 그대로. v0.3 ① 시안 `docs/sian/workloads-v1.html` 은 셋 다 추천안으로 골라 SPEC-010 이 됨
 - 나중에 할 생각(2026-12-22, 스펙 전): 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다. 비용 보기 `docs/ideas/cost.md`(AWS 공개 요금으로 시간당·한 달 값을 어림, 조사 `docs/ideas/aws-prices.md`, 시안 `docs/sian/cost-v1.html` https://claude.ai/artifact/Y2CCZyVSm5UzoU7efyGDzw  에서 넷 다 추천안: 위 줄에 한 값 + 누르면 내역 · 지금 켜져 있는 것의 시간당·한 달 · 제품마다 대표 하나 · v0.3 — "EKS 처럼 보기"의 요청량·인스턴스 종류 단계와 묶는다)
 - 진행 중인 스펙: SPEC-012 노드의 크기 (`docs/specs/SPEC-012-node-sizing.md`, in-progress, 상위 이슈 #267, 하위 #268~#273). Deployment 의 요청량(`requests.cpu` · `requests.memory`)과 클러스터의 인스턴스 종류로 노드의 자리를 재고("노드당 파드 수"는 없어진다), 클러스터 칸에 노드마다의 막대와 가용 영역 셋의 묶음을 그린다. 저장 형식 판 6. 시안 `docs/sian/sizing-v1.html`(넷 다 추천안), 조사 `docs/ideas/node-sizing.md`. 차례: #268 부품 · #269 계산과 판 6 → #270 설정 패널 · #271 클러스터 칸 · #272 예시와 알아보기의 글 → #273 마무리
+  - #268(PR #283): 부품(모양만, 카탈로그 `src/dev/SizingSections`). `Cluster` 가 `SizedClusterData` 를 받으면 두 줄 상자(이름 + CPU 막대 / 파드 칸 + 메모리 막대)를 영역 셋의 묶음(`ZoneGroups`)으로 그리고, `ClusterData` 면 앞의 모양 그대로. 막대의 이름은 범례에 한 번, Pending 과 걸린 까닭은 스크롤 밖의 한 줄(`.cluster-stuck`). 스크롤 없이 드는 노드는 그래프 옆 6 · 아래 6 · 폭 390 에서 3. 빈자리 칸은 그리지 않는다(열린 질문 1). 패널의 문장은 `src/panel/sizingText`. 앱에는 #270 · #271 에서 붙인다
+  - #269(PR #284): 요청량(`ComputeSettings.requests`) · 인스턴스 종류(`NodeSettings.instanceType`)와 저장 형식 판 6. 표는 `src/sim/instances.ts`, 자리 재기는 `src/sim/room.ts` 하나(`fitOf` 가 놓이는 수와 먼저 차는 것), 결과는 `ClusterResult.instanceType` 과 노드마다 `used`. 명령 `setRequests` · `setInstanceType`. 앞 판을 열 때 노드당 파드 수 4 는 지금의 기본 요청량(450m · 1,024Mi), 그 밖은 내림한 CPU 와 256Mi(열린 질문 3). 앞 판과 같은지는 `src/test/v5Runs.ts` 와 견준다(고치기 전의 계산으로 뽑은 것 — 다시 만들지 않는다), 판 5 글자는 `src/test/savedV5.ts`. 클러스터 패널의 "노드당 파드 수" 칸은 빠졌고 요청량 · 인스턴스 종류의 칸은 #270
 - 진행 중인 스펙: SPEC-013 비용 보기 (`docs/specs/SPEC-013-cost.md`, in-progress, 상위 이슈 #274, 하위 #275~#280). AWS 공개 요금(서울 · 온디맨드)으로 지금 구성의 시간당 · 한 달 값을 어림한다: 위 줄의 비용 단추 → 누르면 내역. 노드의 값은 SPEC-012 의 인스턴스 표에 더한다. 시안 `docs/sian/cost-v1.html`, 조사 `docs/ideas/aws-prices.md`. 차례: #275 부품 · #276 요금 표와 계산(#269 뒤) → #277 비용 단추 → #278 내역 · #279 패널의 값 한 줄(#270 뒤) → #280 마무리
+  - #275(PR #282): 부품(모양만, 카탈로그 `src/dev/CostSections`). `src/cost` 의 글자(`costText` — 값의 표기 · 센 법 · 패널의 한 줄), 비용 단추 `CostButton`, 내역 `CostBreakdown`(그릴 값 `CostRow`). 위 줄의 배치는 `.cost-menu` 가 있을 때만 걸린다. 짧은 글자("$0.50/시간")는 폭 1024 미만. 앱에는 #277~#279 에서 붙인다
 - "새로운 기능"의 글(SPEC-012 AC-31 · SPEC-013 AC-25 · SPEC-010 · 011)은 v0.3 릴리스 PR 에서 넣는다(버전을 올리기 전에 넣으면 배포본의 창에 먼저 보인다)
 - 끝난 스펙: SPEC-011 요소 알아보기 (`docs/specs/SPEC-011-learn.md`, done 2026-12-23, 상위 이슈 #250, 하위 #251~#255, 수동 QA AC-7·29·30·31 이 남음 — `docs/qa-checklist.md`). 요소 · 연결 · 쿠버네티스의 말 19개의 역할과 언제 쓰는지를 설정 패널의 묶음 "알아보기"와 알아보기 창(키 `I`)에서 읽는다. 시안 `docs/sian/learn-v1.html`(넷 다 추천안). **글의 원고는 `docs/learn/entries.md` 이고 코드는 그것을 옮긴다 — 글을 고칠 때는 원고부터**, 공식 문서와 견준 기록은 `docs/learn/check.md`.
   - #251: 글과 가리키기(화면 없음). 글 19개는 `src/learn/entries.ts`(`ENTRY_BY_ID` · `ENTRIES` · 묶음마다 `ENTRY_SECTIONS`, 백틱은 원고 그대로), 원고와 같은지는 `entries.test.ts` 가 `src/test/learnDraft.ts` 로 읽어 견준다. 고른 것 → 항목은 `src/learn/entryOf.ts` 의 표(요소는 제품으로 `ENTRY_OF_PRODUCT` — 제품·방식을 더하면 타입이 빠진 것을 잡는다). `K8S_WORDS` 의 Deployment·Pending 한 줄은 항목의 `one` 을 읽는다
@@ -123,6 +126,7 @@ src/
     blocks.ts     결과 → 요소마다 블록 값(게이지·큰 숫자·보조 숫자·상태·배지 글자). "밀림"·"밀려 있음"·"먼저 무너짐" 의 기준이 여기
     format.ts     숫자 표기(개수·사용률·시간·지난 시간·오류율). 블록 안 폭에 들어가게 짧게
     tips.ts       결과 → 요소 하나의 올리면 뜨는 정보(이름·한 줄 설정·종류별 값 목록·원인). 상태·배지는 블록 값을 붙인다(withBlockState)
+    resourceText.ts  CPU · 메모리의 이름과 단위("1,930m" · "7,518Mi", SPEC-012)
     tipFormat.ts  올리면 뜨는 정보의 숫자 표기(블록보다 덜 줄임: 1만 넘어도 쉼표, 100 아래 소수 한 자리, 사용률은 %만)
   tip/            올리면 뜨는 정보의 자리와 떠 있는 상태
     placeTip.ts   자리 계산(포인터·블록 옆 + 간격, 넘치는 축만 뒤집기, 끝 여백). 순수 함수
@@ -197,8 +201,10 @@ src/
     SelectLineField  고르는 줄 하나(방식·한 번에 늘리기, 받지 않으면 칸 아래 알림. 방식은 레이블 옆에 알아보기 단추), useGroupFolds.ts 펼친 묶음(App 이 가짐. 묶음마다의 처음 펼침과 저장 키는 표 FOLD_GROUPS)
     LearnGroup    패널 맨 아래의 묶음 "알아보기"(SPEC-011): 접히면 한 줄, 펴면 역할·언제 쓰나와 "더 보기". LearnOpener 창을 여는 두 단추("더 보기"·방식 옆 단추)
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받지 않는 값의 문장(범위 rangeText, 명령의 이유 rejectText)
+    sizingText.ts 노드 크기의 문장(SPEC-012): 노드 하나에 놓이는 수와 먼저 차는 것 fitText, 줄 수 있는 양 allocatableText. 순수 함수
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
-  cluster/        클러스터 칸(SPEC-006): 그림(Cluster — 그릴 값 clusterData.ts 만 받는다), 결과 → 그릴 값·어느 컴퓨트인지·걸린 까닭·요약 문장(clusterView.ts — 순수, React·브라우저 전역 금지), 도는 계산에 잇기(LiveCluster)
+  cluster/        클러스터 칸(SPEC-006): 그림(Cluster — 그릴 값 clusterData.ts 만 받는다), 결과 → 그릴 값·어느 컴퓨트인지·걸린 까닭·요약 문장(clusterView.ts — 순수, React·브라우저 전역 금지), 도는 계산에 잇기(LiveCluster). SPEC-012: 노드의 크기가 있는 값 SizedClusterData 를 받으면 ZoneGroups(영역 묶음 · 두 줄 노드 상자 · 막대), Pod(파드 칸 하나)
+  cost/           비용 보기(SPEC-013): costText(값의 표기 · 센 법 · 패널의 한 줄, 순수 함수), CostButton, CostBreakdown. 그릴 값만 받는다
   graph/          부하 테스트의 그래프 부품(SPEC-005). 그릴 값과 처리기만 받는다
     graphData.ts  그릴 값의 타입(GraphData·GraphMarkerData·GraphPoint·GraphSpan·LegendItem·BehindTime)
     behindText.ts 못 따라간 동안의 길이 글자(순수 함수, SPEC-008)
@@ -255,13 +261,13 @@ src/
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
     workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·restore(방금 것 되살리기, 없으면 null)·flush·saveNow, 실패가 시작될 때만 onSaveFailed
     fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
-  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)
+  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)·SizingSections(SPEC-012 견본)·CostSections(SPEC-013 견본)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
     methods.ts       확장 방식(파드·노드)의 기본값 표와 값마다의 출처(SPEC-008)
-    format.ts        저장 형식(판 번호 4 JSON — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes·확장 방식과 그 값, 판 1·2·3 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
+    format.ts        저장 형식(판 번호 6 JSON(판 5 는 클러스터의 노드, 판 6 은 요청량 · 인스턴스 종류. 아래는 판 4 까지의 것) — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes·확장 방식과 그 값, 판 1·2·3 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
     examples.ts      예시 다섯(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
@@ -271,9 +277,11 @@ src/
     calls.ts         호출의 규칙: 호출에 걸리는 시간(타임아웃에서 자름), 재시도 배수와 끝내 실패하는 비율, 실패 비율 합치기
     autoscale.ts     자동 확장: 노드가 있는 컴퓨트(EKS)의 파드·노드를 걸음마다 맞추는 차례(설정 맞추기 → 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기). 파드 수 확인은 원하는 수 → 한 번에 늘리기 → 줄이기 창(checkPods), 0개면 깨우는 주기로. 노드는 부르기까지의 간격마다 부른다. 걸음 수로 센다(배수가 아니면 올림)
     cluster.ts       파드·노드의 상태, 처음 상태, 놓기·노드 늘리기·줄이기, 화면이 읽을 ClusterResult. 부르는 차례는 autoscale.ts
+    instances.ts     인스턴스 표(SPEC-012): 종류마다 vCPU · 메모리 · 줄 수 있는 양 · 파드 수 상한과 값마다의 출처. SPEC-013 이 요금을 더한다
+    room.ts          자리 재기(SPEC-012): 노드의 남은 양에 파드가 몇 개 들어가고 무엇이 먼저 차는가(fitOf), 처음 들어가는 곳에 담기(packPods)
     status.ts        문제 신호와 상태: 괜찮음·아슬아슬·무너짐, 기대는 요소로 원인·따라 무너짐(따라간 원인 id), 먼저 무너진 곳
     testing.ts       계산 테스트가 같이 쓰는 도우미(작은 아키텍처 만들기·돌리기)
-  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts), v0.1.0 이 쓴 저장 형식 판 1 글자(savedV1.ts), SPEC-005 가 쓴 저장 형식 판 2 글자(savedV2.ts), SPEC-006 이 쓴 판 3 글자(savedV3.ts), 판 2 가 쓴 예시의 그때 모습(examplesInV2.ts — 넷째만 DB 가 RDS 보통)
+  test/           Vitest 준비(setup.ts, jsdom 의 React Flow 준비 reactFlow.ts), 대비 계산·토큰 읽기 도우미, 손으로 넘기는 프레임·탭 가림·동작 줄이기·화면 폭(frames.ts), setup.ts 가 tokens.css 를 jsdom 에 넣는다, 테스트용 아키텍처(architectures.ts — 기준 예시의 초당 양 바꾸기, 요소 30개), 손으로 넘기는 타이머·페이지 닫힘(frames.ts 의 manualTimer·manualPageHide), 메모리 저장소·쓰기가 던지는 저장소(storage.ts), v0.1.0 이 쓴 저장 형식 판 1 글자(savedV1.ts), SPEC-005 가 쓴 저장 형식 판 2 글자(savedV2.ts), SPEC-006 이 쓴 판 3 글자(savedV3.ts), 판 2 가 쓴 예시의 그때 모습(examplesInV2.ts — 넷째만 DB 가 RDS 보통), 판 5 가 쓴 글자(savedV5.ts)와 고치기 전의 계산으로 뽑은 걸음마다의 결과(v5Runs.ts — 다시 만들지 않는다, 적는 법은 recordRun.ts)
 e2e/              Playwright 테스트(docPage.ts: SPEC-004 E2E 가 같이 쓰는 도우미)
 docs/             PRD, 스펙, 결정(ADR), 디자인, QA 체크리스트(qa/: 수동 QA 에 쓰는 파일), 아이디어
 dev/              작업 계획 문서
