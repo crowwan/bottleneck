@@ -19,6 +19,12 @@
   color: var(--color-ink);
 }
 
+/* 칸으로 나뉜 넓은 창(SPEC-011). 높이가 정해져 있어 글이 바뀌어도 창의 크기가 그대로다 */
+.titled-dialog[data-panes='true'] {
+  width: min(var(--dialog-w-wide), calc(100% - var(--dialog-edge) * 2));
+  height: min(var(--dialog-h-wide), calc(100% - var(--dialog-edge) * 2));
+}
+
 .titled-dialog::backdrop {
   background: var(--color-scrim);
 }

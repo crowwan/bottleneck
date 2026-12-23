@@ -1,0 +1,162 @@
+/* 알아보기 창의 몸(SPEC-011): 왼쪽 항목 목록, 오른쪽 글. 창(TitledDialog 의 panes)이 높이를 정하고 두 칸이 따로 스크롤한다 */
+.learn {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  font-size: var(--text-sm);
+}
+
+.learn[data-wide='false'] {
+  flex-direction: column;
+}
+
+.learn p,
+.learn h3,
+.learn h4,
+.learn ul {
+  margin: 0;
+  padding: 0;
+}
+
+.learn ul {
+  list-style: none;
+}
+
+/* 항목 목록 */
+.learn-list {
+  flex: none;
+  width: var(--learn-list-w);
+  padding: var(--space-stack);
+  border-right: var(--border-w-thin) solid var(--color-line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.learn-list p {
+  padding: var(--space-stack) var(--space-stack) var(--space-stack-tight);
+  color: var(--color-ink-sub);
+  font-weight: var(--weight-bold);
+}
+
+.learn-list button {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-stack-tight) var(--space-stack);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.learn-list button:hover {
+  background: var(--color-canvas);
+}
+
+/* 고른 항목: 먹 면에 굵은 흰 글자(고른 빠르기와 같은 짝) */
+.learn-list button[aria-current] {
+  background: var(--color-ink);
+  color: var(--color-block);
+  font-weight: var(--weight-bold);
+}
+
+/* 좁은 창: 목록 대신 글 위의 고르는 칸 */
+.learn-select {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-gutter);
+  padding: var(--space-stack) var(--dialog-edge);
+  border-bottom: var(--border-w-thin) solid var(--color-line);
+}
+
+.learn-select > .panel-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 글 칸 */
+.learn-text {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--dialog-edge);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 창이 넘치는 것을 자르므로 링을 안쪽에 그린다 */
+.learn-text:focus-visible {
+  outline-offset: calc(var(--ring-w) * -1);
+}
+
+.learn-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dialog-edge);
+  max-width: var(--learn-text-w);
+  /* 긴 낱말(코드·주소 같은 것)이 좁은 창을 넓히지 않게 */
+  overflow-wrap: anywhere;
+}
+
+/* 포커스를 받으면 링이 글자만큼만 둘리고 곁이름을 덮지 않게 폭과 틈을 둔다 */
+.learn-entry h3 {
+  width: fit-content;
+  margin-bottom: var(--space-stack-tight);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+.learn-entry h4 {
+  margin-bottom: var(--space-stack-tight);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.learn-entry .learn-sub {
+  margin-bottom: var(--space-stack);
+  color: var(--color-ink-sub);
+}
+
+/* "이 앱에서는": 실제와 다른 점이라 바닥 면과 왼쪽의 굵은 선으로 다른 칸과 가른다 */
+.learn-entry [data-field='here'] {
+  padding: var(--space-gutter);
+  border-left: var(--border-w-down) solid var(--color-edge);
+  background: var(--color-canvas);
+}
+
+.learn-entry code {
+  padding: 0 var(--space-stack-tight);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  font-family: var(--font-code);
+}
+
+.learn-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-stack);
+}
+
+.learn-related button {
+  min-height: var(--touch-min);
+  padding: var(--space-stack-tight) var(--space-gutter);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  text-align: left;
+  cursor: pointer;
+}
+
+.learn-related button:hover {
+  border-color: var(--color-edge);
+}
+
+.learn-doc {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  min-height: var(--touch-min);
+  color: var(--color-ink);
+  text-underline-offset: var(--space-stack-tight);
+}

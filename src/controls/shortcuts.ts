@@ -29,8 +29,8 @@ type SimpleAction =
   | 'toggleShortcuts' // "?": 단축키 목록을 열고, 떠 있으면 닫는다
   | 'held' // 새 키를 누르고 있어 되풀이된 것. 하는 일은 없고 브라우저의 것(Space 의 스크롤)만 막는다
 
-// 앱 위에 떠 있는 것. 이름 메뉴, "새로운 기능" 창, 단축키 목록 창
-export type Overlay = 'nameMenu' | 'whatsNew' | 'shortcuts'
+// 앱 위에 떠 있는 것. 이름 메뉴, "새로운 기능" 창, 단축키 목록 창, 알아보기 창(SPEC-011)
+export type Overlay = 'nameMenu' | 'whatsNew' | 'shortcuts' | 'learn'
 
 export type ShortcutContext = {
   readonly mac: boolean // ⌘ 를 쓰는 컴퓨터인가. 아니면 Ctrl
