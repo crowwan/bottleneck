@@ -57,6 +57,8 @@ describe('디자인 카탈로그', () => {
       '비용 단추가 있는 위 줄',
       '비용 내역',
       '패널의 값 한 줄',
+      '뜬 화면 틀',
+      '카드',
     ])
   })
 
@@ -515,5 +517,29 @@ describe('디자인 카탈로그', () => {
     expect(section.getByText('m7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
     expect(section.getAllByText(/에는 놓이지 않는다/)).toHaveLength(2)
     expect(section.getByText(/^줄 수 있는 양 CPU/)).toBeVisible()
+  })
+
+  it('SPEC-014 뜬 화면 틀: 창마다 조각 넷이 있고, 고른 창에는 카드가 조작 조각보다 먼저 온다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '뜬 화면 틀' })
+    for (const name of ['문서', '요약', '놓기', '조작']) expect(within(section).getAllByRole('region', { name })).toHaveLength(4)
+
+    // 첫 창의 영역이 DOM 의 차례(= Tab 의 차례)대로
+    expect(within(section).getAllByRole('region').slice(0, 5).map((region) => region.getAttribute('aria-label'))).toEqual(['문서', '요약', '놓기', '고른 것', '조작'])
+  })
+
+  it('SPEC-014 판: 여는 단추를 누르면 뜨고 다시 누르면 없어지며, 단추가 펼침과 가리키는 판을 알린다', () => {
+    render(<Catalog />)
+    const [controls] = within(screen.getByRole('region', { name: '뜬 화면 틀' })).getAllByRole('region', { name: '조작' })
+    const button = within(controls).getByRole('button', { name: '모양 · 길이' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(within(controls).queryByRole('group', { name: '트래픽' })).not.toBeInTheDocument()
+
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button).toHaveAttribute('aria-controls', within(controls).getByRole('group', { name: '트래픽' }).id)
+
+    fireEvent.click(button)
+    expect(within(controls).queryByRole('group', { name: '트래픽' })).not.toBeInTheDocument()
   })
 })

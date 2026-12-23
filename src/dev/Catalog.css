@@ -353,3 +353,117 @@
 .catalog-cost-low > .cost-breakdown {
   max-height: calc(var(--block-h) * 4);
 }
+
+/* 뜬 화면 틀(SPEC-014) 견본. 창의 크기 그대로 그리고, 카탈로그가 더 좁으면 옆으로 스크롤한다 */
+.catalog-floating-scroll {
+  overflow-x: auto;
+}
+
+.catalog-floating-floor {
+  background: var(--color-canvas);
+}
+
+/* 안쪽 영역: 뒤 이슈가 전체 보기와 놓을 자리의 기준으로 쓸 네모. 토큰만으로 구한다 */
+.catalog-floating-inner {
+  position: absolute;
+  inset: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap)) calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap))
+    calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap)) var(--piece-edge);
+  border: var(--border-w-thin) dashed var(--color-edge);
+}
+
+/* 놓기 줄과 이름 단추를 조각 안에: 제 테두리와 폭 대신 조각의 것을 따른다 */
+.catalog-floating .palette {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  background: none;
+}
+
+.catalog-floating .doc-name-menu {
+  flex: 0 1 auto;
+  max-width: none;
+}
+
+.catalog-floating .catalog-floating-main {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-block);
+}
+
+.catalog-floating-text {
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* 조각 안의 단추: 보이는 높이는 낮게, 누르는 곳은 위아래로 --touch-min(이름 단추와 같은 방식). 조각의 테두리에 붙어 보이지 않는다 */
+.catalog-floating .piece > .control-button {
+  position: relative;
+  min-height: 0;
+  padding-block: var(--space-stack-tight);
+}
+
+.catalog-floating .piece > .control-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+.catalog-floating .piece > b,
+.catalog-floating .piece > span,
+.catalog-floating-text {
+  white-space: nowrap;
+}
+
+.catalog-floating-graph {
+  flex: 1 1 0;
+}
+
+.catalog-floating-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gutter);
+}
+
+.catalog-floating-card {
+  width: calc(var(--card-w) + var(--piece-edge) * 2);
+  height: calc(var(--block-h) * 7.5);
+  background: var(--color-canvas);
+}
+
+.catalog-floating-card[data-low='true'] {
+  height: calc(var(--block-h) * 4);
+}
+
+.catalog-floating-graph-room {
+  display: grid;
+  place-items: center;
+  height: calc(var(--graph-h) / 2);
+  background: var(--color-canvas);
+  color: var(--color-ink-sub);
+}
+
+.catalog-floating-now {
+  margin: 0;
+}
+
+.catalog-floating-now > div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.catalog-floating-now dt {
+  color: var(--color-ink-sub);
+}
+
+.catalog-floating-now dd {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}

@@ -20,6 +20,7 @@
 - 지금 마일스톤: v0.4 "구성도처럼 보기"(`docs/ideas/ui-v04.md`) — 화면 점검(`docs/audit/ui-v1/`)과 시안(`docs/sian/ui-layout-v1.html` · `docs/sian/ui-wow-v1.html`)에서 정한 것을 스펙 넷으로 나눈다: 뜬 화면 틀(SPEC-014) → 길의 굵기와 바꾼 흔적(SPEC-015) · 구성도 틀(SPEC-016) · 클러스터 안으로 들어가기(SPEC-017). 좁은 화면(760 미만)은 넷 모두 바꾸지 않는다. README(#296, PR #297)는 화면이 바뀐 뒤 그림을 다시 찍는다
 - 진행 중인 스펙: SPEC-014 뜬 화면 틀 (`docs/specs/SPEC-014-floating-layout.md`, approved 2026-12-24, 상위 이슈 #302, 하위 #303~#310). 넓은 화면에서 캔버스가 창 전체이고 나머지는 뜬 조각 넷(문서 · 요약 · 놓기 · 조작), 고르면 왼쪽에 카드 하나(지금 → 그래프 → 설정 → 알아보기). 글자 조각 60 · 95, 굵은 글씨 16 이 상한이다
   - 순서: #303 조각 부품과 토큰 → #304 화면 틀 바꾸기 → (#305 안쪽 영역과 가려짐 · #306 요약 · 조작 조각과 트래픽 판 · #308 카드의 구역) → #307 그래프 나누기 → #309 글자의 위계와 세는 테스트 → #310 마무리
+  - #303: 부품과 토큰(모양만, 카탈로그 `src/dev/FloatingSections` — 창 1280 · 1024 · 760 의 견본). `src/layout` 의 조각 `Piece`(`place` 가 자리와 이름) · 카드 `Card`(구역 `now` · `graph` · `settings` · `learn`, `aboveGraph`) · 판 `Sheet`(`graph` 는 틀에, `traffic` 은 조작 조각 안에)와 `Floating.css`(틀 `.floating-area`, 캔버스를 까는 `.floating-floor`). 토큰은 `--piece-*` · `--card-*` · `--sheet-*` 이고 안쪽 영역을 구하는 법은 `docs/design.md` "뜬 화면 틀"(px 로만 적는다). 조각에는 `z-index` 를 주지 않는다(안에서 펼친 메뉴가 카드 아래로 깔린다)
 - 큰 목표(2026-12-22): **AWS 의 쿠버네티스 환경(EKS)을 거의 같게 UI 로 본다** — `docs/ideas/eks-like-view.md`, 방향을 고르는 페이지 `docs/sian/eks-v1.html`(https://claude.ai/artifact/GpUTL8B4KWKu4mzBu8joUd, `picks/eks-v1`: 무엇을 같게 · 클러스터를 그리는 법 · 먼저 할 것 · 화면의 말)(지금과 실제의 차이 표, 갈 길 다섯: 클러스터 하나에 워크로드 여럿 → 요청량·인스턴스 종류·가용 영역 → 파드 상태·이벤트 → 사건 → 매니페스트). v0.2 는 그대로 끝내고 v0.3 으로 간다. 방향은 넷 다 추천안으로 정함(2026-12-22): 가상으로 같게(실제 클러스터를 읽지 않는다) · 클러스터는 캔버스 위의 큰 틀 · 먼저 "클러스터 하나에 워크로드 여럿" · 화면의 말은 쿠버네티스의 말 그대로. v0.3 ① 시안 `docs/sian/workloads-v1.html` 은 셋 다 추천안으로 골라 SPEC-010 이 됨
 - 나중에 할 생각(2026-12-22, 스펙 전): 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다.
 - 끝난 스펙: SPEC-012 노드의 크기 (`docs/specs/SPEC-012-node-sizing.md`, done 2026-12-23, 상위 이슈 #267, 하위 #268~#273, 수동 QA AC-24·32 와 AC-21·22·23·30 의 눈으로 보기가 남음 — `docs/qa-checklist.md`). Deployment 의 요청량(`requests.cpu` · `requests.memory`)과 클러스터의 인스턴스 종류로 노드의 자리를 재고("노드당 파드 수"는 없어짐), 클러스터 칸에 노드마다의 막대와 가용 영역 셋의 묶음을 그린다. 저장 형식 판 6. 시안 `docs/sian/sizing-v1.html`(넷 다 추천안), 조사 `docs/ideas/node-sizing.md`
@@ -126,6 +127,7 @@ src/
   timer.ts        넣어 받는 타이머의 타입(Timer)과 브라우저 값(BROWSER_TIMER). 알림의 4초·저장의 0.5초가 같이 쓴다. 테스트는 src/test/frames.ts 의 manualTimer
   layout/
     wideScreen.ts 화면 폭의 경계 둘(matchMedia, useScreenWidth): 넓은 화면 wide(760 이상), 그래프의 이름표가 선 옆에 넉넉히 드는 roomy(1024 이상). 경계는 CSS 변수를 미디어 쿼리에 쓸 수 없어 여기에만. 테스트는 src/test/frames.ts 의 manualScreenWidth
+    Piece · Card · Sheet  뜬 화면 틀의 조각 · 카드 · 판(SPEC-014, 모양만. 자리와 쌓임은 Floating.css)
   styles/
     tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
     tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
@@ -275,7 +277,7 @@ src/
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
     workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·restore(방금 것 되살리기, 없으면 null)·flush·saveNow, 실패가 시작될 때만 onSaveFailed
     fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
-  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)·SizingSections(SPEC-012 설정 패널의 줄)·CostSections(SPEC-013 견본)
+  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)·SizingSections(SPEC-012 설정 패널의 줄)·CostSections(SPEC-013 견본)·FloatingSections(SPEC-014 견본)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다

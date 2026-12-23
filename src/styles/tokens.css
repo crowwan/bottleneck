@@ -219,6 +219,24 @@
   /* 비용 보기(SPEC-013). 내역의 폭(좁은 화면에서는 화면 폭 − 양쪽 --tip-edge) */
   --cost-w: 320px;
 
+  /* 뜬 화면 틀(SPEC-014). 조각 넷 · 카드 · 판의 크기와 틈. 면 · 테두리 · 그림자 · 모서리는 --color-block · --color-line · --shadow-float · --radius-md.
+   * 안쪽 영역(조각에 가려지지 않는 네모)을 JS 가 이 값으로 구하므로 calc() 나 var() 없이 px 로만 적는다:
+   * 위와 아래 = --piece-edge + --piece-h + --piece-gap, 왼쪽 = --piece-edge, 오른쪽 = --piece-edge + --rail-w + --piece-gap
+   * 차례로: 창 끝과 조각 사이, 조각끼리의 틈, 가로 조각(문서 · 요약 · 조작)의 높이, 문서 · 요약의 가장 넓은 폭, 조작의 폭.
+   * 놓기 조각의 폭은 --rail-w 그대로다 */
+  --piece-edge: 16px;
+  --piece-gap: 12px;
+  --piece-h: 48px;
+  --piece-doc-w: 360px;
+  --piece-summary-w: 560px;
+  --piece-controls-w: 800px;
+  /* 카드의 폭과, 낮은 창에서도 지키는 높이 */
+  --card-w: 288px;
+  --card-min-h: 240px;
+  /* 판: 그래프 판의 높이(그래프 --graph-h + 위아래 여백과 테두리. 폭은 조작 조각과 같다), 트래픽 판의 폭 */
+  --sheet-graph-h: 176px;
+  --sheet-traffic-w: 480px;
+
   /* 흐르는 점: 반지름(평소·문제 난 요소로 가는 점), 빈 고리(넣기·꺼내기)의 선 굵기,
    * 선 끝에서 멈추는 거리(화살촉 길이 약 10.5px + 큰 점 반지름이 화살촉과 겹치지 않게) */
   --dot-r: 2.8px;
