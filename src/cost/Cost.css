@@ -92,6 +92,16 @@
   border-color: var(--color-ink);
 }
 
+/* 펼칠 내역이 없으면 눌리지 않는다. 값은 읽는 글자라 색을 그대로 두고, 펼침 표시만 자리를 남긴 채 감춘다 */
+.cost-button:disabled {
+  border-color: var(--color-line);
+  cursor: default;
+}
+
+.cost-button:disabled > .cost-button-mark {
+  visibility: hidden;
+}
+
 .cost-button-price,
 .cost-row-price,
 .cost-total {

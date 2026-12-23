@@ -38,7 +38,7 @@ export function CostSections() {
   return (
     <>
       <Section title="비용 단추">
-        <p className="catalog-caption">값의 표기: 0 · 10달러 아래 · 10 · 100 · 1,000 · 10,000달러부터. 둘째 줄은 폭 1024 미만의 짧은 글자. 누르면 펼침이 바뀐다. Tab 으로 포커스 링</p>
+        <p className="catalog-caption">값의 표기: 0 · 10달러 아래 · 10 · 100 · 1,000 · 10,000달러부터. 둘째 줄은 폭 1024 미만의 짧은 글자이고 마지막은 펼칠 내역이 없을 때(눌리지 않음). 누르면 펼침이 바뀐다. Tab 으로 포커스 링</p>
         <div className="catalog-floor catalog-controls">
           {PRICES.map((price) => (
             <ButtonSample key={price} hourly={price} />
@@ -48,6 +48,7 @@ export function CostSections() {
           {PRICES.map((price) => (
             <ButtonSample key={price} hourly={price} short />
           ))}
+          <CostButton {...amounts(0.5)} short expanded={false} />
         </div>
       </Section>
 

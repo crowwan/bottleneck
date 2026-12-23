@@ -7,11 +7,11 @@ import { isDeployment } from '../sim/products'
 import type { SimResult } from '../sim/step'
 
 // current: 지금 아키텍처. stepped: 지금 결과를 낸 아키텍처(멈춘 동안 고친 것이 들어 있지 않다)
-// nextCluster: current 로 한 걸음 가면 될 클러스터의 모습(고리의 getNextCluster)
+// nextCluster: current 로 한 걸음 가면 될 클러스터의 모습(고리의 getNextResult 에서)
 export type ClusterArchitectures = { readonly current: Architecture; readonly stepped: Architecture; readonly nextCluster: () => ClusterResult | null }
 
 export function clusterArchitecturesOf(loop: SimLoop): ClusterArchitectures {
-  return { current: loop.getArchitecture(), stepped: loop.getSteppedArchitecture(), nextCluster: loop.getNextCluster }
+  return { current: loop.getArchitecture(), stepped: loop.getSteppedArchitecture(), nextCluster: () => loop.getNextResult().cluster }
 }
 
 // drawn: 그 모습을 낸 아키텍처. 걸린 까닭은 이것의 설정으로 가른다(멈춘 동안 바꾼 설정이 이어 가기 전에 까닭을 붙이거나 떼지 않게)

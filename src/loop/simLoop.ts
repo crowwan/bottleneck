@@ -3,7 +3,6 @@
 // 시계와 프레임 요청(FrameSource), 탭 가림(Visibility)은 밖에서 넣어 테스트가 진짜 시간에 기대지 않는다
 // 부하 테스트의 끝도 여기서 안다(SPEC-005 "모양이 끝나면"): 시험 길이의 걸음에서 스스로 멈추고, 길이·모양이 바뀌면 처음부터 돈다
 import { connectedSourcesOf, type Architecture } from '../sim/architecture'
-import type { ClusterResult } from '../sim/cluster'
 import { createState, readResult, step, STEP_SECONDS, withoutRemoved, type SimResult, type SimState } from '../sim/step'
 
 // 한 프레임에 도는 걸음의 끝. 넘게 밀린 시간은 버린다(화면이 얼지 않게, 스펙 "예외와 경계 상황").
@@ -38,8 +37,8 @@ export type SimLoop = {
   getArchitecture(): Architecture
   // 지금 결과를 낸 아키텍처. 멈춘 동안 고친 것은 다음 걸음까지 들어 있지 않다(결과를 그때의 설정값과 견주는 곳이 쓴다)
   getSteppedArchitecture(): Architecture
-  // 지금 아키텍처로 한 걸음 가면 될 클러스터의 모습. 걷지는 않는다. 멈춘 동안 놓은 Deployment 를 이어 가기 전에 보일 때 쓴다(SPEC-010). 부를 때마다 계산한다
-  getNextCluster(): ClusterResult | null
+  // 지금 아키텍처로 한 걸음 가면 될 결과. 걷지는 않는다. 고친 것을 다음 걸음 전에 보일 때 쓴다(SPEC-010 의 클러스터, SPEC-013 의 비용). 부를 때마다 계산한다
+  getNextResult(): SimResult
   start(): void // 프레임 요청과 탭 가림 듣기를 시작한다
   stop(): void // 모두 놓는다(화면에서 빠질 때)
   // 다음 걸음부터 새 아키텍처로. 상태(대기열·시각)는 이어진다(SPEC-001 AC-36).
@@ -143,7 +142,7 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
     isFinished: () => finished,
     getArchitecture: () => architecture,
     getSteppedArchitecture: () => stepped,
-    getNextCluster: () => readResult(step(architecture, state)).cluster,
+    getNextResult: () => readResult(step(architecture, state)),
     start() {
       if (started) return
       started = true
