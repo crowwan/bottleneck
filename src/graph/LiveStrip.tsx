@@ -29,7 +29,7 @@ export function LiveStrip({ loop, history, architecture, picked, clusterPicked, 
 
   return (
     <GraphStrip open={open} onToggle={onToggle} legend={legend} behindTime={behindTime} stacked={!roomy}>
-      {/* 칸이 옆에 오면 그래프가 짧아진다(화면 폭 1024 에서 412px) */}
+      {/* 칸이 옆에 오면 그래프가 짧아진다(화면 폭 1024 에서 312px) */}
       <LiveGraph loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} narrow={!roomy || children !== null} />
       {children}
     </GraphStrip>
