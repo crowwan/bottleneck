@@ -9,6 +9,7 @@ import { emptyRoomOf, fitOf, roomAfter } from './room'
 import { validateArchitecture } from './validate'
 import { V1_API_DB_TEXT } from '../test/savedV1'
 import { exampleInV2, OLD_EXAMPLES } from '../test/examplesInV2'
+import { V5_EXAMPLES } from '../test/examplesInV5'
 import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
 import { V3_EXAMPLE_TEXTS } from '../test/savedV3'
 import { V4_EXAMPLE_TEXTS } from '../test/savedV4'
@@ -559,7 +560,7 @@ describe('SPEC-012 노드의 크기 — 저장 형식 판 6', () => {
     expect(requestsAt(32)).toEqual([{ cpu: 122, memory: 256 }, { cpu: 122, memory: 256 }])
   })
 
-  it.each(EXAMPLES.map(({ id, name, architecture }) => [name, id, architecture] as const))('AC-26 판 5 가 쓴 "%s"는 지금의 그 예시와 같은 문서로 열린다', (name, id, architecture) => {
+  it.each(V5_EXAMPLES.map(({ id, name, architecture }) => [name, id, architecture] as const))('AC-26 판 5 가 쓴 "%s"는 지금의 그 예시와 같은 문서로 열린다', (name, id, architecture) => {
     expect(JSON.parse(V5_EXAMPLE_TEXTS[id]).version).toBe(5)
     expect(parseArchitecture(V5_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture })
   })

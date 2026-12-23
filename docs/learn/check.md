@@ -30,6 +30,21 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 | Karpenter | Docs 첫 장, Concepts, Settings, Disruption | unschedulable 파드를 지켜보고 제약을 모아 노드를 만든다. NodePool 과 limits. batch idle 1초 · max 10초. consolidationPolicy 기본 WhenEmptyOrUnderutilized, consolidateAfter 기본 0초. PDB 와 `karpenter.sh/do-not-disrupt` | "노드 그룹을 거치지 않는다"는 풀어 쓴 것 |
 | Pending | Scheduler, Pod Lifecycle, 파드 디버깅 | filtering · scoring, 맞는 노드가 없으면 배정되지 않은 채 남는다. phase Pending 은 스케줄을 기다리는 시간과 이미지를 받는 시간을 모두 포함한다. PodScheduled 조건. `kubectl describe` 의 스케줄러 메시지 | **ContainerCreating 이라는 말은 본 문서들에 없다**(kubectl 이 보여 주는 말로 알려져 있다). 글에서는 "이 앱이 그렇게 부른다"로만 적었다 |
 
+## 2차 — 2026-12-23 (SPEC-012 #272, 요청량 · 인스턴스 종류)
+
+고친 문장만 다시 견줬다. 조사 `docs/ideas/node-sizing.md` 와 그 출처의 문서를 같은 날 다시 열어 봤다. "이 앱에서는"의 앱 쪽 동작은 SPEC-012 와 `src/sim/instances.ts` · `src/sim/room.ts` 와 견줬다.
+
+| 항목 · 칸 | 본 곳 | 문서에서 본 것 | 풀어 쓴 것 · 못 본 것 |
+|---|---|---|---|
+| EKS · 주의할 점 | EKS 인스턴스 종류 고르기("How maxPods is determined") | 파드마다 IP 주소를 받는다. 다른 값을 정하지 않으면 AMI 가 maxPods 를 인스턴스 종류의 네트워크 인터페이스 수와 IP 주소 수로 계산한다 | 관리형 노드 그룹의 위 끝(110 · 250), 직접 정한 maxPods, prefix delegation 은 글에 적지 않았다 |
+| EKS · 이 앱에서는 | Reserve Compute Resources | allocatable 은 노드에서 파드가 쓸 수 있는 양이다 | 가용 영역은 그림만이라는 것은 SPEC-012 |
+| Deployment · 이 앱에서는 | 컨테이너의 자원 관리 | 스케줄러는 자원 종류마다 놓인 파드의 requests 합으로 자리를 잰다 | 요청량을 늘려도 처리 한도가 그대로인 것, limits 가 없는 것은 이 앱의 단순화(SPEC-012 "요청량") |
+| Pod · 이 앱에서는 | — | — | 앱의 동작만(요청량은 Deployment 마다 하나) |
+| Node · 주의할 점 | EKS 인스턴스 종류 고르기 | 기본 계산 (ENI 수 × (ENI 당 IP 수 − 1)) + 2. `+ 2` 는 파드 IP 를 쓰지 않는 VPC CNI 와 kube-proxy 의 몫 | "CPU · 메모리가 남아도 더 놓이지 않는다"는 상한의 뜻을 풀어 쓴 것 |
+| Node · 이 앱에서는 | Reserve Compute Resources, amazon-eks-ami 의 `nodeadm/internal/kubelet/config.go`(main) | allocatable = capacity − kubeReserved − systemReserved − eviction 기준. 메모리의 capacity 는 물리 메모리가 아니라 `/proc/meminfo` 의 MemTotal. AMI 의 eviction 기준 `memory.available: 100Mi`, 메모리 예약 `11 × maxPods + 255` Mi | system-reserved 는 읽은 코드에서 양을 정하지 않아 0 으로 봤다(조사 2절). `aws-node` · `kube-proxy` 의 기본 요청량은 문서에서 못 봤다. "조금 넉넉하다"는 뺀 것에서 끌어낸 말 |
+| Karpenter · 이 앱에서는 | — | — | 앱의 동작만(인스턴스 종류는 클러스터에 하나) |
+| Pending · 이 앱에서는 | Scheduler, 컨테이너의 자원 관리 | filtering 의 `PodFitsResources` 가 노드에 파드의 requests 만큼 남았는지 본다. 맞는 노드가 없으면 배정되지 않은 채 남는다 | 빈 노드보다 큰 파드가 노드를 부르지 않는 것은 SPEC-012 "자리를 재는 법" |
+
 ## 본 문서의 주소
 
 글마다의 링크는 원고에 있다. 그 밖에 견준 문서:
@@ -54,6 +69,8 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 - https://docs.aws.amazon.com/wellarchitected/latest/performance-efficiency-pillar/perf_process_culture_load_test.html
 - https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
 - https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+- https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/
+- https://github.com/awslabs/amazon-eks-ami/blob/main/nodeadm/internal/kubelet/config.go
 - https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/
 - https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
 - https://keda.sh/docs/latest/reference/scaledobject-spec/

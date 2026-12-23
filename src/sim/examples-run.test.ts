@@ -3,11 +3,14 @@
 // 넷째 "자동 확장하는 API" 는 SPEC-008 AC-30(모양 "갑자기"를 끝까지, 끝 값으로 이어 노드가 하나 남을 때까지). SPEC-005 AC-42·SPEC-006 AC-39 도 여기서 지킨다
 // 다섯째 "쉬다가 깨어나는 워커" 는 SPEC-008 AC-31(모양 "몰아서"를 끝까지, 끝 값으로 이어 다시 0개가 될 때까지)
 // 여섯째 "노드를 나눠 쓰는 API 와 워커" 는 SPEC-010 AC-40(모양 "갑자기"를 끝까지)
-// 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008·SPEC-010 "예시")와 함께 고친다
+// 일곱째 "메모리가 먼저 차는 워커" 는 SPEC-012 AC-28(모양 "갑자기"를 끝까지, 인스턴스 종류를 바꿔 한 번 더)
+// 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008·SPEC-010·SPEC-012 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Architecture, NodeSettings } from './architecture'
+import type { Architecture, InstanceType, NodeSettings } from './architecture'
 import { exampleById, type ExampleId } from './examples'
+import { INSTANCES } from './instances'
 import { NODE_METHOD_DEFAULTS } from './methods'
+import { emptyRoomOf, fitOf } from './room'
 import { createState, readResult, step, type ElementResult, type QueueResult, type SimResult } from './step'
 import { clusterOf, elementOf, ONE_SECOND, run } from './testing'
 
@@ -431,5 +434,104 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시 여섯�
   it('AC-40 worker 는 파드 여섯이 끝까지 Running 이고 무너지지 않으며, 큐에 쌓이는 것이 없다', () => {
     expect(moments.every(({ worker }) => worker.count === 6 && worker.unplaced === 0 && worker.status !== 'down')).toBe(true)
     expect(moments.every(({ result }) => (result.queues.get('queue')?.stored ?? Infinity) < 1)).toBe(true)
+  })
+})
+
+describe('SPEC-012 노드의 크기 — 예시 일곱째 "메모리가 먼저 차는 워커"', () => {
+  const JUMP = 60 // "갑자기"가 뛰는 시각(5분의 20%)
+  const END = 300
+
+  type Moment = { readonly time: number; readonly worker: ElementResult; readonly intake: ElementResult; readonly stored: number; readonly result: SimResult }
+
+  // 인스턴스 종류만 바꿔 시험의 끝까지
+  function untilEnd(instanceType: InstanceType): Moment[] {
+    const architecture = withNodes(exampleById('memoryWorker').architecture, { instanceType })
+    let state = createState(architecture)
+    return Array.from({ length: END * ONE_SECOND }, (_, index) => {
+      state = step(architecture, state)
+      const result = readResult(state)
+      const stored = result.queues.get('queue')?.stored
+      if (stored === undefined) throw new Error('큐의 결과가 없다')
+      return { time: (index + 1) / ONE_SECOND, worker: elementOf(result, 'worker'), intake: elementOf(result, 'intake'), stored, result }
+    })
+  }
+
+  let asIs: Moment[] // m7g.large
+  let roomy: Moment[] // r7g.large
+
+  beforeAll(() => {
+    asIs = untilEnd('m7g.large')
+    roomy = untilEnd('r7g.large')
+  })
+
+  // 파드와 노드의 수가 바뀐 때마다. 첫 줄은 처음 상태
+  function rowsOf(moments: readonly Moment[]): number[][] {
+    const rowOf = ({ result }: Moment) => podRowOf(result, 'worker')
+    return moments.flatMap((moment, index) => (index === 0 || rowOf(moment).join() !== rowOf(moments[index - 1]).join() ? [[index === 0 ? 0 : moment.time, ...rowOf(moment)]] : []))
+  }
+
+  // 노드에 놓인 파드의 요청량 합 ÷ 줄 수 있는 양
+  function filledOf({ result }: Moment): { cpu: number; memory: number } {
+    const { instanceType, nodes } = clusterOf(result)
+    const { allocatable } = INSTANCES[instanceType]
+    const sum = (key: 'cpu' | 'memory') => nodes.reduce((total, { used }) => total + used[key], 0) / (allocatable[key] * nodes.length)
+    return { cpu: sum('cpu'), memory: sum('memory') }
+  }
+
+  const downTimes = (moments: readonly Moment[]) => moments.filter(({ result }) => result.firstDown !== null)
+
+  it('AC-28 워커의 파드는 m7g.large 하나에 둘, r7g.large 하나에 다섯이고 둘 다 메모리가 먼저 찬다', () => {
+    const worker = exampleById('memoryWorker').architecture.elements.find(({ id }) => id === 'worker')
+    if (worker?.kind !== 'compute') throw new Error('워커가 없다')
+    expect(fitOf(emptyRoomOf('m7g.large'), worker.settings.requests)).toEqual({ count: 2, limitedBy: 'memory' })
+    expect(fitOf(emptyRoomOf('r7g.large'), worker.settings.requests)).toEqual({ count: 5, limitedBy: 'memory' })
+  })
+
+  it('AC-28 m7g.large 에서는 파드 넷이 노드 2, 늘어난 파드 열이 노드 5 에 놓인다', () => {
+    expect(rowsOf(asIs)).toEqual([
+      [0, 4, 0, 0, 2, 0],
+      [75, 4, 0, 4, 2, 2], // 4 → 8. 빈자리가 없어 넷이 모두 노드를 기다린다
+      [90, 4, 0, 6, 2, 3], // 8 → 10(파드 최대)
+      [135, 4, 4, 2, 4, 1],
+      [150, 4, 6, 0, 5, 0],
+      [165, 8, 2, 0, 5, 0],
+      [180, 10, 0, 0, 5, 0],
+    ])
+  })
+
+  it('AC-28 인스턴스 종류를 r7g.large 로 바꾸면 같은 파드 넷이 노드 1, 열이 노드 2 에 놓인다', () => {
+    expect(rowsOf(roomy)).toEqual([
+      [0, 4, 0, 0, 1, 0],
+      [75, 4, 1, 3, 1, 1], // 하나는 노드 1 의 남은 자리에 놓인다
+      [90, 4, 1, 5, 1, 1], // 둘 더 만들어도 뜨는 중인 노드에 다 들어가 더 부르지 않는다
+      [105, 5, 0, 5, 1, 1],
+      [135, 5, 5, 0, 2, 0],
+      [165, 10, 0, 0, 2, 0],
+    ])
+  })
+
+  it('AC-28 파드 열이 다 돌 때 m7g.large 는 CPU 가 26% 만 차고 메모리는 82% 다. r7g.large 는 65% 와 98% 다', () => {
+    const [before, after] = [asIs, roomy].map((moments) => filledOf(moments[moments.length - 1]))
+    expect(before.cpu).toBeCloseTo(0.26, 2)
+    expect(before.memory).toBeCloseTo(0.82, 2)
+    expect(after.cpu).toBeCloseTo(0.65, 2)
+    expect(after.memory).toBeCloseTo(0.98, 2)
+  })
+
+  it('AC-28 먼저 무너지는 곳은 워커다: m7g.large 는 128.55초부터 노드를 기다린 파드가 도는 2:45 까지, r7g.large 는 161.95초부터 2:45 까지다', () => {
+    for (const [moments, from] of [[asIs, 128.55], [roomy, 161.95]] as const) {
+      const down = downTimes(moments)
+      expect(down).toEqual(moments.filter(({ time }) => time >= from && time < 165))
+      expect(down.every(({ result, worker }) => result.firstDown === 'worker' && worker.canGrow)).toBe(true)
+      expect(down.every(({ result }) => elementOf(result, 'queue').downRole?.role === 'follow')).toBe(true)
+    }
+  })
+
+  it('AC-28 큐에 쌓인 것은 시험 안에 다 비워진다(m7g.large 는 4:26 무렵, r7g.large 는 4:15 무렵). 접수(Lambda)는 끝까지 괜찮음이다', () => {
+    for (const [moments, most, emptied] of [[asIs, 49_000, 265.8], [roomy, 41_000, 254.75]] as const) {
+      expect(Math.max(...moments.map(({ stored }) => stored))).toBeCloseTo(most, 0)
+      expect(moments.filter(({ time, stored }) => time >= JUMP && stored < 1)[0].time).toBe(emptied)
+      expect(moments.every(({ intake }) => intake.status === 'ok')).toBe(true)
+    }
   })
 })
