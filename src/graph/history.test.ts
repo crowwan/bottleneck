@@ -379,7 +379,8 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
     history.setArchitecture(doubled)
     pass(5)
 
-    expect(loop.getResult().cluster?.nodes).toHaveLength(3)
+    // 뜨는 중이던 노드 3 은 그대로이고(SPEC-010), 모자란 만큼 노드 4 가 이미 뜬 것으로 생겼다
+    expect(loop.getResult().cluster?.nodes.map(({ number, up }) => [number, up])).toEqual([[1, true], [2, true], [3, false], [4, true]])
     expect(nodeUps()).toEqual(NODE_UPS.slice(0, 1))
   })
 

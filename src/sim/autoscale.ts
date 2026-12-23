@@ -12,13 +12,16 @@
 //   노드가 뜨는 시간이 0 이면 노드 늘리기에서 띄운 노드가 그 걸음에 이미 뜬 것이라, 노드를 늘린 뒤 한 번 더 놓는다
 // - 노드는 부르기까지의 간격마다 부른다. 간격은 자리 없는 파드가 생긴 때가 아니라 처음 상태에서부터 확인 주기처럼 이어 센다
 //   간격이 된 걸음에는 그 걸음의 파드 수 확인에서 만든 파드까지 보고 부른다
-// - 개수·노드당 파드 수가 바뀌거나 자동 확장을 켜고 끄거나 Deployment 가 들어오면 클러스터 전체를 처음 상태로 다시 맞추고 확인 주기·부르기까지·줄이기 창을 새로 센다
+// - 노드당 파드 수가 바뀌면 클러스터 전체를 처음 상태로 다시 맞추고 확인 주기·부르기까지·줄이기 창을 새로 센다
+//   개수가 바뀌거나 자동 확장을 켜고 끄거나 새로 들어온 Deployment 는 그것만 처음 상태로 맞추고 그것의 확인 주기·줄이기 창만 새로 센다. 부르기까지는 클러스터의 것이라 이어 센다
+//   그런 것이 여럿이면 앞 파드를 모두 비운 뒤 요소 목록의 차례대로 들인다. 맞춘 걸음에는 파드 수를 확인하지 않는다
 //   최소·최대(파드·노드)만 바뀌면 지금 것을 그 안으로 맞춘다. 걸음마다 해도 범위 안이면 바뀌는 것이 없어, 바뀌었는지 따로 보지 않는다
 //   방식이나 그 밖의 값이 바뀌면 아무것도 맞추지 않고 다음 확인부터 새 값을 쓴다. 줄이기 창의 기록도 이어진다
 // - 자동 확장을 끈 Deployment 는 파드 수를 확인하지 않을 뿐이다. 노드 확장은 클러스터의 것이라 모두 꺼도 돈다
 //   모두 끄고 설정값이 그대로인 동안에는 부를 노드도 지울 노드도 없어 처음 상태 그대로다
 import type { Architecture, AutoscaleSettings, ComputeElement, ComputeSettings, NodeSettings } from './architecture'
 import {
+  admitPods,
   createPods,
   fitNodes,
   growNodes,
@@ -78,11 +81,13 @@ export function initialAutoscale(architecture: Architecture, clock: Clock, previ
   const deployments = architecture.elements.filter(isDeployment)
   if (deployments.length === 0) return null
   const demands = deployments.map(({ id, settings }) => ({ deployment: id, count: initialPodsOf(settings) }))
-  // 처음 파드 수를 원하는 수로 적어 두어, 시작하자마자 줄지 않고 줄이기 전 기다림을 다 기다린다(HPA 와 같다)
-  const checks = deployments.map(
-    ({ id, settings }) => [id, { settings, lastCheck: clock.steps, desires: [{ step: clock.steps, pods: initialPodsOf(settings) }] }] as const,
-  )
+  const checks = deployments.map(({ id, settings }) => [id, initialChecksOf(settings, clock)] as const)
   return stateOf({ nodes, cluster: initialCluster(demands, nodes, clock.steps), lastCall: clock.steps }, new Map(checks), clock, previous)
+}
+
+// 처음 파드 수를 원하는 수로 적어 두어, 시작하자마자 줄지 않고 줄이기 전 기다림을 다 기다린다(HPA 와 같다)
+function initialChecksOf(settings: ComputeSettings, { steps }: Clock): Checks {
+  return { settings, lastCheck: steps, desires: [{ step: steps, pods: initialPodsOf(settings) }] }
 }
 
 function initialPodsOf(settings: ComputeSettings): number {
@@ -118,13 +123,23 @@ export function nextAutoscale(
   const { nodes } = architecture.cluster
   if (previous === null || previous.nodes.podsPerNode !== nodes.podsPerNode) return initialAutoscale(architecture, clock, previous)
 
-  const ids = new Set(deployments.map(({ id }) => id))
-  let cluster = keepDeployments(previous.cluster, (id) => ids.has(id))
+  // 앞 상태를 이어 가는 Deployment. 나머지(나간 것, 처음 상태로 맞출 것)의 파드는 먼저 모두 비운다
+  const continued = new Map(
+    deployments.flatMap(({ id, settings }) => {
+      const before = previous.deployments.get(id)
+      return before !== undefined && !needsReset(before.settings, settings) ? [[id, before] as const] : []
+    }),
+  )
+  let cluster = keepDeployments(previous.cluster, (id) => continued.has(id))
   const checks = new Map<string, Checks>()
   for (const element of deployments) {
     const { id, settings } = element
-    const before = previous.deployments.get(id)
-    if (before === undefined || needsReset(before.settings, settings)) return initialAutoscale(architecture, clock, previous)
+    const before = continued.get(id)
+    if (before === undefined) {
+      cluster = admitPods(cluster, id, initialPodsOf(settings), nodes, clock.steps)
+      checks.set(id, initialChecksOf(settings, clock))
+      continue
+    }
     const autoscale = enabledAutoscaleOf(settings)
     if (autoscale) cluster = fitPods(cluster, id, autoscale)
     if (autoscale && isCheckDue(podCountOf(cluster, id), autoscale, before.lastCheck, clock)) {
@@ -153,7 +168,7 @@ export function withoutDeployments(state: AutoscaleState | null, ids: ReadonlySe
   return stateOf({ ...state, cluster: keepDeployments(state.cluster, (id) => ids.has(id)) }, checks, clock, state)
 }
 
-// 클러스터 전체를 처음 상태로 다시 맞춰야 하는가. 그 Deployment 만 맞추는 것(SPEC-010 "도는 중에 설정을 바꾸면")은 #227 이다
+// 그 Deployment 를 처음 상태로 다시 맞춰야 하는가(SPEC-010 "도는 중에 설정을 바꾸면")
 function needsReset(before: ComputeSettings, after: ComputeSettings): boolean {
   return before.count !== after.count || (enabledAutoscaleOf(before) === null) !== (enabledAutoscaleOf(after) === null)
 }
