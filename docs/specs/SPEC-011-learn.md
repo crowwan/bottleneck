@@ -1,9 +1,9 @@
 ---
 id: SPEC-011
 title: 요소 알아보기 — 역할과 언제 쓰는지를 앱 안에서 읽기
-status: approved
+status: in-progress
 milestone: v0.3
-issue:
+issue: "#250"
 prototype: https://claude.ai/artifact/Bas9qtYGNFxsBpFNhgVjkn
 updated: 2026-12-23
 ---
@@ -218,3 +218,4 @@ updated: 2026-12-23
 |---|---|
 | 2026-12-23 | 초안. 시안에서 넷 다 추천안으로 고름(패널 + 창 · 넷 다 · 쿠버네티스 말까지 · v0.3) |
 | 2026-12-23 | 승인("스펙 승인했어"). 열린 질문 넷은 적은 대로. 원고 19개와 견준 기록을 씀(`docs/learn/entries.md` · `check.md`), 원고의 모양을 정함 |
+| 2026-12-23 | 이슈 분해: 상위 #250, 하위 #251 글과 가리키기 · #252 알아보기 창 · #253 여는 곳과 키 · #254 설정 패널의 묶음과 방식 옆 단추 · #255 마무리 확인 |
