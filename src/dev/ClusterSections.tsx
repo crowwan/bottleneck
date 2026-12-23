@@ -1,22 +1,36 @@
 import { Cluster } from '../cluster/Cluster'
-import type { ClusterData, ClusterNode, PodSlot } from '../cluster/clusterData'
+import { MAX_WAITING_PODS, type ClusterData, type ClusterNode, type ClusterPod, type PodState } from '../cluster/clusterData'
+import { summaryOf } from '../cluster/clusterText'
 import { Graph } from '../graph/Graph'
 import type { GraphMarkerData, GraphNodeUp } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
 import { GRAPH_LABEL, PICKED, PICKED_LEGEND, PICKED_NOW } from './graphSamples'
 import { Section } from './Section'
 
-// 클러스터 펼쳐 보기(SPEC-006)의 부품 견본: 클러스터 칸, 그래프의 노드가 뜬 시각. 값은 계산에서 오지 않고 여기서 적은 것이다
+// 클러스터 펼쳐 보기(SPEC-006, SPEC-010)의 부품 견본: 클러스터 칸, 그래프의 노드가 뜬 시각. 값은 계산에서 오지 않고 여기서 적은 것이다
 
-type Counts = { running?: number; starting?: number; perNode?: number }
+type Counts = { running?: number; starting?: number; others?: number; othersStarting?: number; perNode?: number }
 
-// 뜬 노드 하나: 도는 중, 뜨는 중, 나머지는 빈자리
-function up(number: number, { running = 0, starting = 0, perNode = 4 }: Counts): ClusterNode {
-  const slots = Array.from({ length: perNode }, (_, index): PodSlot => {
-    if (index < running) return 'running'
-    return index < running + starting ? 'starting' : 'empty'
-  })
-  return { number, ready: true, slots }
+const API = 'API 서버'
+const WORKER = '워커'
+
+function pod(state: PodState, { other = false, down = false } = {}): ClusterPod {
+  return { workload: other ? WORKER : API, state, other, down }
+}
+
+function repeat<T>(count: number, value: T): T[] {
+  return Array.from({ length: count }, () => value)
+}
+
+// 뜬 노드 하나: 고른 것의 도는 중·뜨는 중, 다른 워크로드의 것, 나머지는 빈자리
+function up(number: number, { running = 0, starting = 0, others = 0, othersStarting = 0, perNode = 4 }: Counts): ClusterNode {
+  const pods = [
+    ...repeat(running, pod('running')),
+    ...repeat(starting, pod('starting')),
+    ...repeat(others, pod('running', { other: true })),
+    ...repeat(othersStarting, pod('starting', { other: true })),
+  ]
+  return { number, ready: true, slots: [...pods, ...repeat(perNode - pods.length, null)] }
 }
 
 // 뜨는 중인 노드: 모두 빈자리
@@ -28,14 +42,19 @@ function fullNodes(count: number, perNode = 4): ClusterNode[] {
   return Array.from({ length: count }, (_, index) => up(index + 1, { running: perNode, perNode }))
 }
 
-type Extra = Partial<Pick<ClusterData, 'name' | 'waiting' | 'down' | 'cappedBy'>>
+type Extra = { waiting?: number; othersWaiting?: number; down?: boolean; cappedBy?: ClusterData['cappedBy'] }
 
-function clusterOf(nodes: readonly ClusterNode[], { name = 'API 서버', waiting = 0, down = false, cappedBy = null }: Extra = {}): ClusterData {
+function clusterOf(drawn: readonly ClusterNode[], { waiting = 0, othersWaiting = 0, down = false, cappedBy = null }: Extra = {}): ClusterData {
+  const nodes = drawn.map((node) => ({ ...node, slots: node.slots.map((slot) => (slot?.state === 'running' && !slot.other ? pod('running', { down }) : slot)) }))
   const slots = nodes.flatMap((node) => node.slots)
-  const count = (state: PodSlot) => slots.filter((slot) => slot === state).length
+  const count = (state: PodState, other: boolean) => slots.filter((slot) => slot?.state === state && slot.other === other).length
   const readyNodes = nodes.filter(({ ready }) => ready).length
-  const summary = `${name} 클러스터. 노드 ${readyNodes}, 뜨는 중 ${nodes.length - readyNodes}. 파드 도는 중 ${count('running')}, 뜨는 중 ${count('starting')}, 자리 없음 ${waiting}`
-  return { name, running: count('running'), readyNodes, cappedBy, nodes, waiting, down, summary }
+  const picked = { name: API, running: count('running', false), starting: count('starting', false), waiting }
+  const others = { name: WORKER, running: count('running', true), starting: count('starting', true), waiting: othersWaiting }
+  const hasOthers = others.running + others.starting + others.waiting > 0
+  const waitingPods = [...repeat(waiting, pod('waiting')), ...repeat(othersWaiting, pod('waiting', { other: true }))].slice(0, MAX_WAITING_PODS)
+  const summary = summaryOf({ readyNodes, startingNodes: nodes.length - readyNodes, workloads: hasOthers ? [picked, others] : [picked], cappedBy })
+  return { name: API, running: picked.running, readyNodes, cappedBy, nodes, waiting: waiting + othersWaiting, waitingPods, hasOthers, summary }
 }
 
 const GROWING = clusterOf([up(1, { running: 4 }), up(2, { running: 1, starting: 2 }), booting(3)], { waiting: 3, down: true })
@@ -45,6 +64,14 @@ const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '노드 하나, 빈자리 하나', data: clusterOf([up(1, { running: 3 })]) },
   { caption: '노드 여럿, 뜨는 중인 파드', data: clusterOf([up(1, { running: 4 }), up(2, { running: 1, starting: 2 })]) },
   { caption: '무너진 동안: 뜨는 중인 노드, 자리 없음', data: GROWING },
+  {
+    caption: '다른 워크로드의 파드는 옅게(도는 중·뜨는 중·자리 없음)',
+    data: clusterOf([up(1, { running: 2, others: 2 }), up(2, { running: 1, starting: 1, others: 1, othersStarting: 1 }), up(3, { othersStarting: 2 })], { waiting: 2, othersWaiting: 2 }),
+  },
+  {
+    caption: '고른 것이 무너진 동안: 문제 색은 고른 것의 도는 중에만',
+    data: clusterOf([up(1, { running: 2, others: 2 }), up(2, { others: 3, othersStarting: 1 }), booting(3)], { waiting: 3, othersWaiting: 1, down: true }),
+  },
   { caption: '파드 최대', data: clusterOf([...fullNodes(2), up(3, { running: 2 })], { down: true, cappedBy: 'pods' }) },
   { caption: '노드 최대, 기본값의 범위(노드 10 × 4 + 자리 없음 4): 스크롤 없이', data: DEFAULT_RANGE },
   { caption: '긴 이름과 천 단위: 이름만 말줄임', data: { ...DEFAULT_RANGE, name: '주문을 받아 결제까지 처리하는 API 서버', running: 3200, readyNodes: 100 } },
@@ -70,7 +97,7 @@ export function ClusterSections() {
   return (
     <>
       <Section title="클러스터 칸">
-        <p className="catalog-caption">그래프 띠에서 고른 EKS 컴퓨트의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 도는 중, 빗금 뜨는 중, 테두리만 빈자리, 주황 점선 자리 없음)</p>
+        <p className="catalog-caption">그래프 띠에서 EKS 컴퓨트를 골랐을 때 클러스터의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 도는 중, 빗금 뜨는 중, 테두리만 빈자리, 주황 점선 자리 없음), 옅은 것은 고르지 않은 워크로드의 파드. 칸에 올리면 이름과 상태가 뜬다</p>
         <div className="catalog-clusters">
           {CLUSTERS.map(({ caption, data }) => (
             <figure key={caption}>

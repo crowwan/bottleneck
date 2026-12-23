@@ -249,7 +249,7 @@ function nodeUps(): Array<[label: string | null, left: string]> {
 
 describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시각', () => {
   function clusterSummary(): string | null {
-    return screen.getByRole('img', { name: /^API 서버 클러스터\./ }).getAttribute('aria-label')
+    return screen.getByRole('img', { name: /^EKS 클러스터\./ }).getAttribute('aria-label')
   }
 
   it('AC-28 EKS 를 고르면 "파드 N+M" 이고, 자리 없는 파드가 있는 동안 "자리 없음 N" 이 붙었다가 없어지면 사라진다', () => {
@@ -295,7 +295,7 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     pick('API 서버')
     runFor(frames, 144) // 2:24
     const before = clusterSummary()
-    expect(before).toBe('API 서버 클러스터. 노드 2, 뜨는 중 1. 파드 도는 중 4, 뜨는 중 4, 자리 없음 1')
+    expect(before).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 도는 중 4, 뜨는 중 4, 자리 없음 1')
 
     pointAt(120)
     expect(marker('pointer')).toHaveTextContent('2:00초당 600처리 한도 400 · 파드 4자리 없음 5응답')
@@ -401,11 +401,11 @@ describe('SPEC-008 그래프 띠 — 앞 시험과 견주어 보기', () => {
       return [30, 20, 150].map((at) => {
         pointAt(at)
         return marker('pointer')?.textContent
-      }).concat(screen.getByRole('img', { name: /^API 서버 클러스터\./ }).getAttribute('aria-label') ?? '')
+      }).concat(screen.getByRole('img', { name: /^EKS 클러스터\./ }).getAttribute('aria-label') ?? '')
     }
     const first = seen()
     runFor(frames, 210) // 파드와 노드가 는 뒤
-    const grown = screen.getByRole('img', { name: /^API 서버 클러스터\./ }).getAttribute('aria-label')
+    const grown = screen.getByRole('img', { name: /^EKS 클러스터\./ }).getAttribute('aria-label')
     expect(grown).not.toBe(first.at(-1))
 
     restart()

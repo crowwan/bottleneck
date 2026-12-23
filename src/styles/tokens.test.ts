@@ -19,6 +19,8 @@ const graphStyles = withoutComments(readFileSync(new URL('../graph/Graph.css', i
 const paletteStyles = withoutComments(readFileSync(new URL('../palette/Palette.css', import.meta.url), 'utf8'))
 const shortcutStyles = withoutComments(readFileSync(new URL('../controls/ShortcutList.css', import.meta.url), 'utf8'))
 const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css', import.meta.url), 'utf8'))
+// 클러스터 칸의 파드(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
+const clusterStyles = withoutComments(readFileSync(new URL('../cluster/Cluster.css', import.meta.url), 'utf8'))
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
@@ -199,6 +201,33 @@ describe('디자인 토큰', () => {
       expect(ratio(stroke, '--color-block')).toBeGreaterThanOrEqual(3)
       expect(ratio(stroke, '--color-behind')).toBeGreaterThanOrEqual(3)
       expect(inked(dash)).toBeLessThan(inked('--graph-dash'))
+    })
+  })
+
+  describe('SPEC-010 AC-26 고른 워크로드와 다른 워크로드의 파드', () => {
+    const podStyle = (state: string, other = false) => {
+      const selector = `.pod${other ? '[data-other]' : ''}[data-pod='${state}']`
+      return rules(clusterStyles).find((rule) => rule.selector === selector)?.body
+    }
+
+    it('다른 것도 상태마다 채움·빗금·점선이 그대로이고, 색은 옅은 회색 하나다', () => {
+      const faint = rules(clusterStyles).find(({ selector }) => selector === '.pod[data-other]')?.body
+      expect(faint?.get('border-color')).toBe('var(--color-pod-other)')
+      expect(podStyle('running', true)?.get('background')).toBe('var(--color-pod-other)')
+      // 빗금은 고른 것과 색만 다르다
+      expect(podStyle('starting', true)?.get('background')).toBe(podStyle('starting')?.get('background')?.replace('--color-ink', '--color-pod-other'))
+      // 점선은 자리 없음의 것을 그대로 받고(테두리 모양을 다시 정하지 않는다) 면만 비운다
+      expect(podStyle('waiting')?.get('border')).toContain('dashed')
+      expect(podStyle('waiting', true)?.get('background')).toBe('none')
+      expect(faint?.has('border-style')).toBe(false)
+    })
+
+    it('색을 못 봐도 진하기로 갈린다: 다른 것은 흰 면에서 보이되 고른 것의 먹·빨강·주황보다 옅고 빈자리의 테두리보다도 옅다', () => {
+      const faint = ratio('--color-pod-other', '--color-block')
+      expect(faint).toBeGreaterThanOrEqual(2.5)
+      for (const strong of ['--color-ink', '--color-down', '--color-warn', '--color-edge']) expect(ratio(strong, '--color-pod-other')).toBeGreaterThanOrEqual(1.5)
+      expect(ratio('--color-ink', '--color-pod-other')).toBeGreaterThanOrEqual(3)
+      expect(faint).toBeLessThan(ratio('--color-edge', '--color-block'))
     })
   })
 

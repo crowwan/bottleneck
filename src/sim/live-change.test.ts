@@ -214,16 +214,17 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
     expect(view(middle)).toEqual([4, 4, 1, '1:4 2:4 3~:0'])
   })
 
+  // SPEC-010: 처음 상태로 맞추는 것은 그 Deployment 의 파드뿐이라, 뜨는 중이던 노드 3 은 그대로 뜨고 있다(노드 줄이기가 치운다)
   it('AC-10 개수를 바꾸면 처음 상태로 다시 맞추고 확인 주기를 새로 센다. 시각과 대기열은 이어진다', () => {
     const changed = after({ settings: { count: 6 } })
-    expect(view(changed)).toEqual([6, 0, 0, '1:4 2:2'])
+    expect(view(changed)).toEqual([6, 0, 0, '1:4 2:2 3~:0'])
     expect(readResult(changed).time).toBeCloseTo(80 + STEP_SECONDS, 10)
     const queueOf = (state: SimState) => elementOf(readResult(state), 'c').queue
     expect(queueOf(middle)).toBeGreaterThan(0)
     expect(queueOf(changed)).toBeGreaterThan(queueOf(middle))
     // 앞의 주기라면 90초에 확인하지만, 새로 세어 95초(와 한 걸음)다
-    expect(view(after({ settings: { count: 6 } }, 14.95))).toEqual([6, 0, 0, '1:4 2:2'])
-    expect(view(after({ settings: { count: 6 } }, 15))).toEqual([6, 1, 0, '1:4 2:3'])
+    expect(view(after({ settings: { count: 6 } }, 14.95))).toEqual([6, 0, 0, '1:4 2:2 3~:0'])
+    expect(view(after({ settings: { count: 6 } }, 15))).toEqual([6, 1, 0, '1:4 2:3 3~:0'])
   })
 
   it('AC-10 노드당 파드 수를 바꾸면 처음 상태(설정값의 개수)로 다시 맞춘다', () => {
@@ -270,10 +271,10 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
 
   it('자동 확장을 끄거나 켜면 처음 상태로 다시 맞춘다', () => {
     const off = after({ autoscale: { enabled: false } }, 20)
-    expect(view(off)).toEqual([4, 0, 0, '1:4'])
+    expect(view(off)).toEqual([4, 0, 0, '1:4 3~:0'])
     expect(elementOf(readResult(off), 'c').canGrow).toBe(false)
     const on = step(clustered({ autoscale: { min: 6 } }), off)
-    expect(view(on)).toEqual([6, 0, 0, '1:4 2:2'])
+    expect(view(on)).toEqual([6, 0, 0, '1:4 3~:0 4:2'])
   })
 
   it('자동 확장을 끈 채 노드 최대를 낮추면 켠 것과 같이 번호가 높은 노드부터 없애고 파드가 자리를 잃는다', () => {
