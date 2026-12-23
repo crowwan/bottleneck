@@ -49,7 +49,6 @@ export type SizedNode = {
   readonly ready: boolean
   readonly usage: ResourceUsage
   readonly pods: readonly SizedPod[] // 놓인 파드만, 모두. 칸은 MAX_NODE_PODS 개까지 그린다
-  readonly room?: number // 고른 Deployment 의 파드가 더 들어가는 수. 카탈로그의 "견줘 보기"만 준다(SPEC-012 열린 질문 1): 주면 점선 칸을 그린다
 }
 
 export type SizedClusterData = Omit<ClusterData, 'cappedBy' | 'nodes' | 'waitingPods'> & {
@@ -61,3 +60,5 @@ export type SizedClusterData = Omit<ClusterData, 'cappedBy' | 'nodes' | 'waiting
 
 // 노드 상자 하나에 그리는 파드 칸의 끝. 넘는 것은 "+N"
 export const MAX_NODE_PODS = 32
+// 막대가 있는 칸의 Pending 줄에 그리는 칸의 끝. 노드 아래에 늘 보이는 한 줄이라 적게 두고, 넘는 것은 "+N"
+export const MAX_PENDING_CELLS = 8

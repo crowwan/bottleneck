@@ -323,6 +323,11 @@
 }
 
 /* 노드의 크기(SPEC-012) 견본 */
+/* 화면 폭 1280 에서 놓기 줄과 설정 패널을 뺀 띠(안쪽 960 + 양쪽 여백 = 984) */
+.catalog-strip-1280 {
+  width: min(100%, calc(var(--touch-min) * 22 + var(--space-stack) * 2));
+}
+
 .catalog-sized figure {
   width: var(--cluster-w-sized);
 }

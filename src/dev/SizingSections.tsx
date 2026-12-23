@@ -72,6 +72,7 @@ const MANY = sizedOf(
   Array.from({ length: 12 }, (_, index) => up(index + 1, index % 3 === 2 ? [api, worker, worker] : repeat(4, api))),
   { waiting: 4, cappedBy: 'nodes' },
 )
+const SIX = sizedOf(Array.from({ length: 6 }, (_, index) => up(index + 1, index % 3 === 2 ? [api, worker, worker] : repeat(4, api))), { waiting: 4, cappedBy: 'nodes' })
 const BIG = sizedOf([up(1, [worker, worker])], { waiting: 3, cappedBy: 'oversized' })
 
 const CLUSTERS: ReadonlyArray<{ caption: string; data: SizedClusterData }> = [
@@ -81,16 +82,12 @@ const CLUSTERS: ReadonlyArray<{ caption: string; data: SizedClusterData }> = [
   { caption: '한쪽 영역만 남음: 다시 맞추지 않는다', data: sizedOf([up(1, repeat(4, api)), up(4, repeat(2, api)), up(5, [api])]) },
   { caption: '무너진 동안: 문제 색은 고른 것의 Running 에만, 막대는 먹 그대로', data: sizedOf([up(1, repeat(4, apiDown)), up(2, [apiDown, worker, worker])], { waiting: 3 }) },
   { caption: '빈 노드에도 들어가지 않는 파드: "노드보다 큰 파드"', data: BIG },
+  { caption: 'Pending 이 많음: 칸은 여덟까지, 나머지는 "+N"', data: sizedOf([up(1, repeat(4, api))], { waiting: 1200, cappedBy: 'oversized' }) },
   { caption: '작은 파드가 많음: 상자 안에서 줄을 바꾸고 32개를 넘으면 "+N"', data: sizedOf([up(1, repeat(29, small)), up(2, repeat(58, small), XLARGE), up(3, repeat(9, small))]) },
-  { caption: '노드 12: 가운데만 스크롤', data: MANY },
+  { caption: '노드 12: 노드만 스크롤하고 Pending 과 걸린 까닭은 늘 보인다', data: MANY },
   { caption: '긴 이름과 천 단위: 이름만 말줄임', data: { ...MANY, name: '주문을 받아 결제까지 처리하는 API 서버', running: 3200, readyNodes: 100 } },
   { caption: '클러스터를 고름', data: sizedOf([up(1, [api, api, { ...worker, other: false }]), up(2, [api])], { name: CLUSTER_NAME, waiting: 1, cappedBy: 'nodes' }) },
 ]
-
-// 열린 질문 1 의 두 모양. 남은 자리에 api 가 더 들어가는 수: 노드 1 은 하나(1,130m · 5,120Mi 를 씀), 노드 2 는 없음(메모리 354Mi 남음), 노드 3 은 셋
-const WITHOUT_ROOM = [up(1, [api, api, worker]), up(2, [api, worker, worker]), up(3, [api])]
-const ROOMS = [1, 0, 3]
-const WITH_ROOM = WITHOUT_ROOM.map((node, index) => ({ ...node, room: ROOMS[index] }))
 
 export function SizingSections() {
   return (
@@ -104,17 +101,12 @@ export function SizingSections() {
         </div>
       </Section>
 
-      <Section title="노드의 빈자리">
-        <div className="catalog-clusters catalog-sized">
-          <Sample caption="놓인 파드만(스펙의 모양, 앱의 기본)" data={sizedOf(WITHOUT_ROOM)} />
-          <Sample caption="견줘 보기: 고른 Deployment 의 파드가 더 들어가는 수만큼 점선 칸" data={sizedOf(WITH_ROOM)} />
-        </div>
-      </Section>
-
       <Section title="그래프 띠의 노드의 크기">
-        <p className="catalog-caption">그래프의 오른쪽(화면 폭 1024 이상)</p>
-        <StripSample data={MIXED} />
-        <p className="catalog-caption">화면 폭 1024 의 띠</p>
+        <p className="catalog-caption">화면 폭 1280 의 띠: 노드 여섯과 Pending 이 스크롤 없이</p>
+        <div className="catalog-strip-1280">
+          <StripSample data={SIX} />
+        </div>
+        <p className="catalog-caption">화면 폭 1024 의 띠, 노드 12</p>
         <div className="catalog-strip-1024">
           <StripSample data={MANY} />
         </div>

@@ -34,7 +34,7 @@ export function nodeLabelOf({ number, ready }: Pick<ClusterNode, 'number' | 'rea
 
 // 가용 영역 묶음 안의 노드 상자의 머리(SPEC-012): "노드 3"·"뜨는 중". 영역은 묶음의 이름표가 말한다
 export function sizedNodeLabelOf({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>): string {
-  return ready ? `노드 ${number}` : NODE_STARTING_LABEL
+  return ready ? `노드 ${number}` : NODE_STARTING_LABEL.replaceAll(' ', NBSP)
 }
 
 // 파드 칸에 올리면 뜨는 정보: "api · Running", 요청량을 알면 "api · Running · 450m · 1,024Mi", 빈자리는 "빈자리"

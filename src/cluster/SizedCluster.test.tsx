@@ -50,15 +50,15 @@ const tip = () => screen.queryByRole('tooltip')?.textContent ?? null
 describe('SPEC-012 클러스터 칸 — 노드의 막대', () => {
   it('막대의 길이와 숫자가 그 노드에 놓인 파드의 요청량 합 ÷ 줄 수 있는 양이다. CPU 와 메모리가 따로다', () => {
     render(<Cluster data={{ ...DATA, nodes: [node(1), node(2, { usage: { used: { cpu: 1560, memory: 8000 }, allocatable: ALLOCATABLE } })] }} />)
-    expect(barsOf(1)).toEqual([{ text: 'CPU50%', length: '50%' }, { text: '메모리25%', length: '25%' }])
-    expect(barsOf(2)).toEqual([{ text: 'CPU78%', length: '78%' }, { text: '메모리100%', length: '100%' }])
+    expect(barsOf(1)).toEqual([{ text: '50%', length: '50%' }, { text: '25%', length: '25%' }])
+    expect(barsOf(2)).toEqual([{ text: '78%', length: '78%' }, { text: '100%', length: '100%' }])
   })
 
   it('뜨는 중인 노드는 "뜨는 중"이고 막대가 비어 있고 파드 칸이 없다', () => {
     render(<Cluster data={{ ...DATA, nodes: [node(3, { ready: false, pods: [], usage: { used: { cpu: 0, memory: 0 }, allocatable: ALLOCATABLE } })] }} />)
     expect(boxOf(3)).toHaveAttribute('data-box', 'starting')
     expect(within(boxOf(3)).getByText('뜨는 중')).toBeVisible()
-    expect(barsOf(3)).toEqual([{ text: 'CPU0%', length: '0%' }, { text: '메모리0%', length: '0%' }])
+    expect(barsOf(3)).toEqual([{ text: '0%', length: '0%' }, { text: '0%', length: '0%' }])
     expect(cellsOf(3)).toEqual([])
   })
 
@@ -97,7 +97,7 @@ describe('SPEC-012 클러스터 칸 — 파드 칸', () => {
     render(<Cluster data={{ ...DATA, waiting: 1, waitingPods: [{ ...API, state: 'waiting' }], nodes: [node(1), node(2, { pods: [API, WORKER] })] }} />)
     fireEvent.pointerMove(cellsOf(2)[1])
     expect(tip()).toBe('worker · Running · 250m · 3,072Mi')
-    fireEvent.pointerMove(within(boxOf(1)).getByText('CPU'))
+    fireEvent.pointerMove(within(boxOf(1)).getByText('50%'))
     expect(tip()).toBe('CPU 1,000m / 2,000m')
     fireEvent.pointerMove(within(boxOf(1)).getByText('25%'))
     expect(tip()).toBe('메모리 2,000Mi / 8,000Mi')
@@ -111,18 +111,44 @@ describe('SPEC-012 클러스터 칸 — 파드 칸', () => {
 
   it('막대에 올린 채 그 노드의 값이 바뀌면 글자가 바뀌고, 노드가 사라지면 사라진다', () => {
     const { rerender } = render(<Cluster data={DATA} />)
-    fireEvent.pointerMove(within(boxOf(2)).getByText('CPU'))
+    fireEvent.pointerMove(within(boxOf(2)).getByText('50%'))
     rerender(<Cluster data={{ ...DATA, nodes: [node(2, { usage: { used: { cpu: 450, memory: 1024 }, allocatable: ALLOCATABLE } })] }} />)
     expect(tip()).toBe('CPU 450m / 2,000m')
     rerender(<Cluster data={{ ...DATA, nodes: [node(1)] }} />)
     expect(tip()).toBeNull()
   })
+})
 
-  it('견줘 보기: 더 들어가는 수를 주면 그만큼 점선 칸이 뒤에 붙고, 올리면 "빈자리"다', () => {
-    render(<Cluster data={{ ...DATA, nodes: [node(1, { room: 2 })] }} />)
-    expect(cellsOf(1).map(({ dataset }) => dataset.pod)).toEqual(['running', 'room', 'room'])
-    fireEvent.pointerMove(cellsOf(1)[2])
-    expect(tip()).toBe('빈자리')
+describe('SPEC-012 클러스터 칸 — 노드 밖의 한 줄과 막대의 이름', () => {
+  const scroller = () => cluster().querySelector('.cluster-nodes')
+
+  it('Pending 과 걸린 까닭은 스크롤하는 노드 상자들 밖의 한 줄에 있고, 둘 다 없으면 줄이 없다', () => {
+    const { rerender } = render(<Cluster data={{ ...DATA, waiting: 1, waitingPods: [{ ...API, state: 'waiting' }], cappedBy: 'nodes' }} />)
+    const pending = within(cluster()).getByText('Pending 1')
+    const cap = within(cluster()).getByText('노드 최대')
+    expect(scroller()).toContainElement(boxOf(1))
+    expect(scroller()).not.toContainElement(pending)
+    expect(scroller()).not.toContainElement(cap)
+    expect(cluster().querySelector('.cluster-stuck')).toContainElement(pending)
+    expect(cluster().querySelector('.cluster-stuck')).toContainElement(cap)
+
+    rerender(<Cluster data={DATA} />)
+    expect(cluster().querySelector('.cluster-stuck')).toBeNull()
+  })
+
+  it('Pending 의 칸은 여덟까지이고 나머지는 "+N", 글자는 정확한 수다', () => {
+    const waitingPods = Array.from({ length: 32 }, (): SizedPod => ({ ...API, state: 'waiting' }))
+    render(<Cluster data={{ ...DATA, waiting: 1200, waitingPods }} />)
+    expect(within(cluster()).getByText('Pending 1,200')).toBeVisible()
+    expect(cluster().querySelectorAll('[data-box="waiting"] .pod')).toHaveLength(8)
+    expect(within(cluster()).getByText('+1,192')).toBeVisible()
+  })
+
+  it('어느 막대가 CPU 이고 메모리인지 글자로 한 번 말한다', () => {
+    render(<Cluster data={DATA} />)
+    expect(within(cluster()).getByText('위 막대 CPU')).toBeVisible()
+    expect(within(cluster()).getByText('아래 막대 메모리')).toBeVisible()
+    expect([...boxOf(1).querySelectorAll<HTMLElement>('[data-resource]')].map(({ dataset }) => dataset.resource)).toEqual(['cpu', 'memory'])
   })
 })
 

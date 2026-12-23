@@ -3,11 +3,11 @@ import { formatCount } from '../display/format'
 import { formatWhole } from '../display/tipFormat'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
-import type { ClusterData, ClusterNode, ClusterPod, PodState, Resource, SizedClusterData } from './clusterData'
+import { MAX_PENDING_CELLS, type ClusterData, type ClusterNode, type ClusterPod, type PodState, type Resource, type SizedClusterData } from './clusterData'
 import { CAP_LABELS, nodeLabelOf, OTHERS_LABEL, POD_WORDS, podTipOf, usageTexts, usageTipOf } from './clusterText'
 import { Pod } from './Pod'
 import { PodTip } from './PodTip'
-import { ZoneGroups } from './ZoneGroups'
+import { UsageKey, ZoneGroups } from './ZoneGroups'
 import './Cluster.css'
 
 const LEGEND: readonly PodState[] = ['running', 'starting', 'waiting']
@@ -44,9 +44,23 @@ const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: An
   const { name, running, readyNodes, cappedBy, waiting, waitingPods, hasOthers, summary } = data
   const sized = 'usage' in data
   const cap = cappedBy && <b className="cluster-cap">{CAP_LABELS[cappedBy]}</b>
+  const cells = sized ? waitingPods.slice(0, MAX_PENDING_CELLS) : waitingPods
+  const pending = waiting > 0 && (
+    <PodGroup box="waiting" label={`${POD_WORDS.waiting.word} ${formatWhole(waiting)}`} wide>
+      {cells.map((pod, index) => (
+        <Pod key={index} pod={pod} />
+      ))}
+      {waiting > cells.length && <span className="cluster-more">+{formatWhole(waiting - cells.length)}</span>}
+    </PodGroup>
+  )
   // 터치는 눌러서 띄우고 손가락을 떼도 남는다(다른 곳을 누르면 PodTip 이 닫는다). 마우스는 따라다닌다
   function hover(event: PointerEvent<HTMLElement>): void {
     if (event.pointerType !== 'touch') onSpot(spotOf(event))
+  }
+  const pointer = {
+    onPointerMove: hover,
+    onPointerDown: (event: PointerEvent<HTMLElement>) => onSpot(spotOf(event)),
+    onPointerLeave: (event: PointerEvent<HTMLElement>) => event.pointerType !== 'touch' && onSpot(null),
   }
   return (
     <div className="cluster" data-sized={sized || undefined} role="img" aria-label={summary}>
@@ -57,23 +71,17 @@ const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: An
         </span>
         {sized ? <span>{usageTexts(data.usage).join(' · ')}</span> : cap}
       </div>
-      <div
-        className="cluster-nodes"
-        onPointerMove={hover}
-        onPointerDown={(event) => onSpot(spotOf(event))}
-        onPointerLeave={(event) => event.pointerType !== 'touch' && onSpot(null)}
-        onScroll={() => onSpot(null)}
-      >
+      <div className="cluster-nodes" {...pointer} onScroll={() => onSpot(null)}>
         {sized ? <ZoneGroups nodes={data.nodes} /> : data.nodes.map((node) => <NodeBox key={node.number} node={node} />)}
-        {waiting > 0 && (
-          <PodGroup box="waiting" label={`${POD_WORDS.waiting.word} ${formatWhole(waiting)}`} wide>
-            {waitingPods.map((pod, index) => (
-              <Pod key={index} pod={pod} />
-            ))}
-            {waiting > waitingPods.length && <span className="cluster-more">+{formatWhole(waiting - waitingPods.length)}</span>}
-          </PodGroup>
-        )}
+        {!sized && pending}
       </div>
+      {/* 노드가 많아도 스크롤 밖에 늘 보인다: 자리 없는 파드와 걸린 까닭 한 줄 */}
+      {sized && (pending || cap) && (
+        <div className="cluster-stuck" {...pointer}>
+          {pending}
+          {cap}
+        </div>
+      )}
       <div className="cluster-legend">
         {LEGEND.map((state) => (
           <LegendWord key={state} state={state} />
@@ -84,8 +92,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: An
             {OTHERS_LABEL}
           </span>
         )}
-        {/* 채움이 붙은 머리에는 걸린 까닭의 자리가 없어 범례의 오른쪽에 둔다 */}
-        {sized && cap}
+        {sized && <UsageKey />}
       </div>
     </div>
   )
@@ -150,7 +157,6 @@ function tipAt(data: AnyClusterData, { node: number, part }: Spot): string | und
   if ('usage' in data) {
     const node = data.nodes.find((candidate) => candidate.number === number)
     if (typeof part === 'string') return node && usageTipOf(part, node.usage)
-    if (node && part >= node.pods.length && part < node.pods.length + (node.room ?? 0)) return podTipOf(null)
     return tipOf((number === null ? data.waitingPods : node?.pods)?.[part])
   }
   if (typeof part === 'string') return undefined

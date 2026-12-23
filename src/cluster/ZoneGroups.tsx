@@ -31,38 +31,46 @@ export function ZoneGroups({ nodes }: { nodes: readonly SizedNode[] }) {
   )
 }
 
+// 한 줄에 드는 파드 칸의 수(--node-name-w). 넘으면 칸들이 막대 아래로 내려가 상자의 폭을 다 쓴다
+const PODS_BESIDE_BAR = 4
+
+// 두 줄 상자: "노드 3" 옆에 CPU 막대, 파드 칸 옆에 메모리 막대. 어느 막대인지는 범례의 "위 막대 CPU · 아래 막대 메모리"가 한 번 말한다
 function SizedNodeBox({ node }: { node: SizedNode }) {
-  const { number, ready, usage, pods, room = 0 } = node
+  const { number, ready, usage, pods } = node
   return (
     <div className="cluster-box" data-box={ready ? 'ready' : 'starting'} data-node={number}>
       <span className="cluster-box-label">{sizedNodeLabelOf(node)}</span>
-      <div className="node-usage">
-        <UsageBar resource="cpu" usage={usage} />
-        <UsageBar resource="memory" usage={usage} />
-      </div>
-      <div className="node-pods">
+      <UsageBar resource="cpu" usage={usage} />
+      <div className="node-pods" data-below={pods.length > PODS_BESIDE_BAR || undefined}>
         {pods.slice(0, MAX_NODE_PODS).map((pod, index) => (
           <Pod key={index} pod={pod} />
         ))}
-        {pods.length > MAX_NODE_PODS && <span className="node-more">+{formatWhole(pods.length - MAX_NODE_PODS)}</span>}
-        {Array.from({ length: room }, (_, index) => (
-          <i key={`room-${index}`} className="pod" data-pod="room" />
-        ))}
+        {pods.length > MAX_NODE_PODS && <span className="cluster-more">+{formatWhole(pods.length - MAX_NODE_PODS)}</span>}
       </div>
+      <UsageBar resource="memory" usage={usage} />
     </div>
   )
 }
 
-// 막대 하나: 이름, 길이, 백분율. 길이와 숫자가 같은 값을 말해 색을 못 봐도 읽힌다
+// 막대 하나: 길이와 백분율. 둘이 같은 값을 말해 색을 못 봐도 읽힌다
 function UsageBar({ resource, usage }: { resource: Resource; usage: ResourceUsage }) {
   const share = shareOf(resource, usage)
   return (
-    <div className="node-usage-row" data-resource={resource}>
-      <span className="node-usage-name">{RESOURCE_LABELS[resource]}</span>
+    <div className="node-usage" data-resource={resource}>
       <span className="node-usage-track">
         <span className="node-usage-fill" style={{ width: `${Math.min(share, 1) * 100}%` }} />
       </span>
       <span className="node-usage-value">{formatUsage(share)}</span>
     </div>
+  )
+}
+
+// 막대의 자리와 이름. 상자마다 적지 않고 범례에 한 번만 둔다
+export function UsageKey() {
+  return (
+    <>
+      <span className="cluster-usage-key" data-key="cpu">{`위 막대 ${RESOURCE_LABELS.cpu}`}</span>
+      <span className="cluster-usage-key" data-key="memory">{`아래 막대 ${RESOURCE_LABELS.memory}`}</span>
+    </>
   )
 }

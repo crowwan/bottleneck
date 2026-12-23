@@ -53,7 +53,6 @@ describe('디자인 카탈로그', () => {
       '알아보기 창',
       '캔버스 단추',
       '노드의 크기',
-      '노드의 빈자리',
       '그래프 띠의 노드의 크기',
       '설정 패널의 노드의 크기',
       '비용 단추',
@@ -516,21 +515,11 @@ describe('디자인 카탈로그', () => {
     const strips = within(screen.getByRole('region', { name: '그래프 띠의 노드의 크기' }))
     const nodesIn = (cell: HTMLElement) => cell.querySelectorAll('[data-node]').length
 
-    expect(cells).toHaveLength(10)
-    expect(cells.map(nodesIn)).toEqual([1, 4, 3, 3, 2, 1, 3, 12, 12, 2])
+    expect(cells).toHaveLength(11)
+    expect(cells.map(nodesIn)).toEqual([1, 4, 3, 3, 2, 1, 1, 3, 12, 12, 2])
     for (const cell of cells) expect(cell.querySelectorAll('[data-zone]')).toHaveLength(3)
-    expect(cells.filter((cell) => cell.textContent?.includes('노드보다 큰 파드'))).toHaveLength(1)
+    expect(cells.filter((cell) => cell.textContent?.includes('노드보다 큰 파드'))).toHaveLength(2)
     expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(5)
-  })
-
-  it('SPEC-012 빈자리 칸은 "견줘 보기" 견본에만 있다', () => {
-    render(<Catalog />)
-    const [placed, compared] = within(screen.getByRole('region', { name: '노드의 빈자리' })).getAllByRole('figure')
-
-    expect(placed.querySelectorAll('[data-pod="room"]')).toHaveLength(0)
-    expect(compared).toHaveTextContent('견줘 보기')
-    expect(compared.querySelectorAll('[data-pod="room"]')).toHaveLength(4)
-    expect(document.querySelectorAll('[data-pod="room"]')).toHaveLength(4)
   })
 
   it('SPEC-012 설정 패널의 요청량 두 칸과 한 줄 셋(놓이는 수 · 놓이지 않는 까닭 · 줄 수 있는 양)을 보인다', () => {
