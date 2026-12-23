@@ -153,7 +153,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     for (const [word, hint] of [
       ['Running', '처리 한도에 드는 파드'],
       ['ContainerCreating', '노드에 놓였고 파드가 뜨는 시간이 지나는 중'],
-      ['Pending', '만들어졌지만 놓일 노드가 없다'],
+      ['Pending', '만들어졌지만 놓일 노드가 없는 파드'],
     ]) {
       await clusterOf(page).getByText(word, { exact: true }).hover()
       await expect(tip).toHaveText(hint)
