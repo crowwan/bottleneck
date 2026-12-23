@@ -5,7 +5,6 @@ import {
   ReactFlowProvider,
   useNodesStore,
   useReactFlow,
-  useReactFlowStoreApi,
   useViewportStore,
   type AriaLabelConfig,
   type EdgeMouseHandler,
@@ -163,7 +162,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             <InitialView refit={!editable} frame={frame} />
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             <Panel position="bottom-left">
-              <FitViewButton frame={frame} />
+              <FitViewButton frame={frame} section={section} />
             </Panel>
             {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
             {editActions && <SelectBox onChange={setBoxed} onSelect={editActions.addElements} />}
@@ -206,16 +205,15 @@ function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
   return null
 }
 
-// 전체 보기: 모든 요소와 클러스터의 틀이 들어오게(SPEC-010 AC-20). React Flow 의 fitView 는 요소만 알아 직접 놓는다. 요소가 없으면 그대로 둔다
-function useFitView(frame: Rect | null): () => void {
+// 전체 보기: 모든 요소와 클러스터의 틀이 들어오게(SPEC-010 AC-20). React Flow 의 fitView 는 요소만 알아 직접 놓는다. 요소가 없으면 그대로 둔다.
+// 보이는 곳의 크기는 받은 캔버스(section)에서 바로 잰다: React Flow 가 가진 크기는 다음 프레임에야 바뀌어, 그래프 띠를 펼친 직후에 맞추면 펼치기 전의 높이로 놓인다
+function useFitView(frame: Rect | null): (section: HTMLElement | null) => void {
   const { getNodes, getNodesBounds, setViewport } = useReactFlow()
-  const { viewportStore } = useReactFlowStoreApi()
-  return useCallback(() => {
+  return useCallback((section) => {
     const ids = getNodes().map((node) => node.id)
-    if (ids.length === 0) return
-    const { width, height } = viewportStore.getState()
-    void setViewport(fitViewport(boundsWithFrame(getNodesBounds(ids), frame), { width, height }))
-  }, [frame, getNodes, getNodesBounds, setViewport, viewportStore])
+    if (ids.length === 0 || section === null) return
+    void setViewport(fitViewport(boundsWithFrame(getNodesBounds(ids), frame), viewSize(section)))
+  }, [frame, getNodes, getNodesBounds, setViewport])
 }
 
 function isSameViewport(a: Viewport, b: Viewport): boolean {
@@ -259,10 +257,10 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
         section.current?.focus()
       },
       focusElement: focusRequest.request,
-      fitView,
+      fitView: () => fitView(section.current),
       reveal(spots) {
         const element = section.current
-        const next = element && revealViewport(spots, getViewport(), { width: element.clientWidth, height: element.clientHeight })
+        const next = element && revealViewport(spots, getViewport(), viewSize(element))
         if (next) void setViewport(next)
       },
     }
@@ -271,15 +269,20 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
   return null
 }
 
+// 캔버스가 지금 화면에서 차지한 크기
+function viewSize(element: HTMLElement): Size {
+  return { width: element.clientWidth, height: element.clientHeight }
+}
+
 function blockSize(element: HTMLElement): Size {
   const style = getComputedStyle(element)
   return { width: lengthOf(style, '--block-w'), height: lengthOf(style, '--block-h') }
 }
 
-function FitViewButton({ frame }: { frame: Rect | null }) {
+function FitViewButton({ frame, section }: { frame: Rect | null; section: RefObject<HTMLElement | null> }) {
   const fitView = useFitView(frame)
   return (
-    <button type="button" className="canvas-button" onClick={fitView}>
+    <button type="button" className="canvas-button" onClick={() => fitView(section.current)}>
       전체 보기
     </button>
   )
