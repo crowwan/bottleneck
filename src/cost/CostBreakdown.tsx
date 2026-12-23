@@ -5,7 +5,7 @@ import './Cost.css'
 export type CostRow = {
   readonly id: string
   readonly name: string // "DB", EKS 는 "EKS 클러스터"
-  readonly product: string | null // "RDS 크게". 이름이 곧 제품이면(EKS 클러스터) null
+  readonly product: string | null // "RDS 크게". 이름이 곧 제품이면(EKS 클러스터, 이름을 바꾸지 않은 ALB) null
   readonly hourly: number // 시간당 값(달러)
   readonly how: string // 어떻게 센 것인지(costText 의 …How)
 }

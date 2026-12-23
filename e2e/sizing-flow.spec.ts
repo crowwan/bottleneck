@@ -3,8 +3,9 @@ import { clusterOf, nodeBoxesOf, pickApi } from './clusterPage'
 import { blockNamed, blocksOf, clusterHeadOf, nameButtonOf, opened, openFromMenu } from './docPage'
 
 // 노드의 크기를 한 번에 지나가는 흐름(SPEC-012 #273): 요청량을 키운다 → 패널의 한 줄이 바뀐다 → 돌리면 노드가 늘어난다 → 인스턴스 종류를 바꿔 다시 돌린다 → 막대와 노드 수가 바뀐다 → 새로 고쳐도 남는다.
-// 조각은 cluster-panel(패널)·cluster-size(칸의 자리)·example-places(새 예시). "자동 확장하는 API"는 1:15 까지 파드 셋, 3:00 부터 4:00 까지 파드 아홉으로 가만히 있다.
-// 가만히 있는 때의 모습만 본다: 1배로 늦춘 처음과 다 늘어난 뒤
+// 조각은 cluster-panel(패널)·cluster-size(칸의 자리)·example-places(새 예시).
+// "자동 확장하는 API"의 파드·노드·막대는 1:15 까지 처음 그대로이고(1배로 늦추고 본다), 3:00 에 다 늘어난 뒤로는 시험이 끝나 멈추는 5:00 까지 그대로다:
+// 4:00 에 트래픽이 내려도 줄이기 전 기다림이 300초라 시험 안에서는 줄지 않는다(SPEC-008). 그래서 다 늘어난 이름을 본 뒤에 막대를 따로 읽어도 그 사이에 바뀌지 않는다
 
 const EXAMPLE = '자동 확장하는 API'
 const GROWN = { timeout: 90_000 } // 16배로 3:00 까지 12초 남짓

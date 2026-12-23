@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { exportFile, importFile, nameButtonOf, opened } from './docPage'
+import { blockNamed, exportFile, importFile, menuOf, nameButtonOf, opened } from './docPage'
 
-// SPEC-013 위 줄의 비용 단추(#277): 실제 배치에서 위 줄의 줄 수와 넘침(AC-13). 값이 바뀌는 때는 src/AppCost.test.tsx 가 본다
+// SPEC-013 위 줄의 비용 단추(#277)와 내역(#278): 실제 배치에서 위 줄의 줄 수와 넘침(AC-13), 내역의 자리와 스크롤(AC-19),
+// 실제 포커스와 키보드(AC-14 · 18 · 20). 값이 바뀌는 때와 줄의 글자는 src/AppCost.test.tsx 가 본다
 
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치를 모두 담은 아주 긴 이름의 아키텍처'
 const LONG_ELEMENT = '결제와 주문과 알림을 모두 담은 데이터베이스'
@@ -89,4 +91,118 @@ test.describe('SPEC-013 위 줄의 비용 단추', () => {
       expect(await layoutOf(page), '넓은 글꼴').toEqual({ ...fits, rows: await rowsWithoutCost(page) })
     })
   }
+})
+
+const breakdownOf = (page: Page): Locator => page.getByRole('group', { name: '비용 내역' })
+const listOf = (page: Page): Locator => breakdownOf(page).getByRole('list', { name: '요소마다의 비용' })
+const scrollTopOf = (page: Page): Promise<number> => listOf(page).evaluate((list) => list.scrollTop)
+
+// 요소 30개의 파일. 내역의 줄은 18개다(사용자와 외부 API 는 없고 EKS 넷은 한 줄)
+async function openThirty(page: Page): Promise<void> {
+  await importFile(page, { name: 'thirty-elements.json', text: readFileSync('docs/qa/thirty-elements.json', 'utf8') })
+  await expect(nameButtonOf(page)).toHaveAccessibleName('요소 30개')
+}
+
+// 내역이 화면 안에 있는가, 스크롤하는 것은 줄 목록뿐인가, 합과 아래 글이 내역 안에 다 보이는가
+async function fitOf(page: Page) {
+  return breakdownOf(page).evaluate((breakdown) => {
+    const outer = breakdown.getBoundingClientRect()
+    const list = breakdown.querySelector('ul')
+    if (list === null) throw new Error('줄 목록이 없다')
+    const texts = [...breakdown.children].filter((child) => child !== list).map((child) => child.getBoundingClientRect())
+    return {
+      insideScreen: outer.left >= 0 && outer.top >= 0 && outer.right <= innerWidth && outer.bottom <= innerHeight,
+      listScrolls: list.scrollHeight > list.clientHeight && list.clientHeight > 0,
+      onlyListScrolls: breakdown.scrollHeight <= breakdown.clientHeight,
+      textsShown: texts.length === 3 && texts.every(({ top, bottom }) => top >= list.getBoundingClientRect().bottom && bottom <= outer.bottom),
+      sideways: list.scrollWidth > list.clientWidth || breakdown.scrollWidth > breakdown.clientWidth,
+      pageWidth: document.documentElement.scrollWidth,
+    }
+  })
+}
+
+test.describe('SPEC-013 비용 내역', () => {
+  test('AC-14 밖을 누르면 닫히고, 내역은 캔버스와 설정 패널 위에 떠서 안을 눌러도 뒤의 것이 눌리지 않는다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await blockNamed(page, 'DB').click()
+    await costOf(page).click()
+    await expect(listOf(page)).toBeFocused()
+    await listOf(page).getByRole('listitem').last().click()
+    await expect(breakdownOf(page)).toBeVisible()
+    await expect(blockNamed(page, 'DB')).toHaveAccessibleName(/고름/)
+
+    // 포커스는 누른 곳의 것이다(이름 메뉴와 같다)
+    await blockNamed(page, 'ALB').click()
+    await expect(breakdownOf(page)).toHaveCount(0)
+    await expect(blockNamed(page, 'ALB')).toBeFocused()
+  })
+
+  for (const { width, height } of [
+    { width: 1280, height: 720 },
+    { width: 760, height: 800 },
+    { width: 390, height: 844 },
+    { width: 360, height: 640 },
+  ]) {
+    test(`AC-19 폭 ${width} 에서 요소 30개의 내역이 화면을 넘지 않고 줄 목록만 스크롤된다. 글꼴이 넓어도 그렇다`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      await opened(page)
+      await openThirty(page)
+      await costOf(page).click()
+      await expect(listOf(page).getByRole('listitem')).toHaveCount(18)
+      const fits = { insideScreen: true, listScrolls: true, onlyListScrolls: true, textsShown: true, sideways: false, pageWidth: width }
+      expect(await fitOf(page), '보통').toEqual(fits)
+      await page.addStyleTag({ content: '.app-top { letter-spacing: 0.06em; }' })
+      expect(await fitOf(page), '넓은 글꼴').toEqual(fits)
+    })
+  }
+
+  test('AC-20 키보드만으로 단추에 가서 열고, 줄 목록을 끝까지 스크롤하고, Esc 로 닫아 단추로 돌아온다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await openThirty(page)
+    await expect(nameButtonOf(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(costOf(page)).toBeFocused()
+    await expect(costOf(page)).toHaveAccessibleName(/^비용 시간당 \$[\d.,]+, 한 달 \$[\d,]+\. 내역 보기$/)
+
+    for (const key of ['Enter', 'Space']) {
+      await page.keyboard.press(key)
+      await expect(listOf(page)).toBeFocused()
+      await page.keyboard.press('End')
+      await expect.poll(() => listOf(page).evaluate((list) => Math.ceil(list.scrollTop + list.clientHeight) >= list.scrollHeight)).toBe(true)
+      await page.keyboard.press('Escape')
+      await expect(breakdownOf(page)).toHaveCount(0)
+      await expect(costOf(page)).toBeFocused()
+    }
+  })
+
+  test('AC-18 열린 동안 값이 초마다 바뀌어도 줄 목록의 스크롤 자리와 포커스가 그대로다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await openThirty(page)
+    // 시험의 10~60% 동안 양이 계속 오르는 모양. 16배라 그 구간이 4초쯤 뒤에 온다
+    await page.getByRole('radio', { name: '16배' }).check()
+    await page.getByRole('combobox', { name: '사용자 모양' }).selectOption({ label: '서서히' })
+    await costOf(page).click()
+    await listOf(page).evaluate((list) => list.scrollTo(0, 120))
+    const total = breakdownOf(page).getByText(/^시간당 /)
+    const before = (await total.textContent()) ?? ''
+    await expect(total).not.toHaveText(before, { timeout: 20_000 })
+    expect(await scrollTopOf(page)).toBe(120)
+    await expect(listOf(page)).toBeFocused()
+  })
+
+  test('이름 메뉴와 내역은 키보드로 열어도 한 번에 하나만 열린다', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    await costOf(page).click()
+    await page.keyboard.press('Shift+Tab')
+    await expect(costOf(page)).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await expect(menuOf(page)).toBeVisible()
+    await expect(breakdownOf(page)).toHaveCount(0)
+  })
 })

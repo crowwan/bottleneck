@@ -111,11 +111,13 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
   test('AC-31 키보드만으로 놓기(Enter) → 고르기 → 옮기기(화살표) → ＋ 로 잇기 → 설정 바꾸기 → 지우기 → 되돌리기를 한 번에 지나간다', async ({
     page,
   }) => {
-    // 탭 순서의 처음은 위 줄의 버전 단추(SPEC-007 #166)와 이름 단추(SPEC-004 #89), 그다음이 놓기 줄이다
+    // 탭 순서의 처음은 위 줄의 버전 단추(SPEC-007 #166)와 이름 단추(SPEC-004 #89), 비용 단추(SPEC-013 #278), 그다음이 놓기 줄이다
     await page.keyboard.press('Tab')
     await expect(versionButtonOf(page)).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(nameButtonOf(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('banner').getByRole('button', { name: /^비용 시간당 / })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(paletteOf(page).getByRole('button', { name: '발생원' })).toBeFocused()
 
