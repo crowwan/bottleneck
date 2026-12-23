@@ -30,6 +30,13 @@ describe('SPEC-013 비용 단추', () => {
     expect(screen.getByRole('button')).toHaveAttribute('aria-controls', 'cost')
   })
 
+  it('펼칠 내역이 없으면(onToggle 없음) 값은 그대로 읽히고 눌리지 않는다', () => {
+    render(<CostButton hourly={0.5} monthly={366} short={false} expanded={false} />)
+    const button = screen.getByRole('button', { name: '비용 시간당 $0.50, 한 달 $366. 내역 보기' })
+    expect(button).toHaveTextContent('비용 시간당 $0.50')
+    expect(button).toBeDisabled()
+  })
+
   it('값이 바뀔 때 읽지 않게 알림 영역 안에 있지 않다', () => {
     const { container } = render(<CostButton hourly={0.5} monthly={366} short={false} expanded={false} onToggle={noop} />)
     expect(container.querySelector('[aria-live], [role="status"], [role="alert"], output')).toBeNull()

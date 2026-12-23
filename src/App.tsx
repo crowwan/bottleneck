@@ -17,6 +17,8 @@ import {
   toggleElement,
   type Selection,
 } from './canvas/selection'
+import { createCostStore } from './cost/costStore'
+import { LiveCost } from './cost/LiveCost'
 import { finishedNotice } from './controls/loadTest'
 import { ShortcutsDialog, type ShortcutsDialogHandle } from './controls/ShortcutsDialog'
 import { TimeControls } from './controls/TimeControls'
@@ -75,11 +77,11 @@ type AppProps = {
   frames?: FrameSource
   visibility?: Visibility
   screenWidth?: ScreenWidth
-  // 알림 한 줄의 저장소(SPEC-004). 테스트가 손으로 넘기는 타이머로 만든 것을 넣는다. 없으면 브라우저 타이머로 만든다
+  // 알림 한 줄의 저장소(SPEC-004). 테스트가 저장소를 직접 다룰 때 넣는다. 없으면 timer 로 만든다
   notices?: NoticeStore
-  // 브라우저 저장소(없으면 localStorage, null 은 저장소가 없는 것), 저장을 미루는 타이머, 페이지 닫힘. 테스트가 넣는다
+  // 브라우저 저장소(없으면 localStorage, null 은 저장소가 없는 것), 타이머(저장을 미루는 0.5초와 알림의 4초), 페이지 닫힘. 테스트가 넣는다
   storage?: KeyValueStorage | null
-  saveTimer?: Timer
+  timer?: Timer
   pageHide?: PageHide
   // 앱의 버전. 테스트가 옛것·새것을 본 브라우저를 가르려고 넣는다. 없으면 package.json 의 것
   version?: string
@@ -99,15 +101,15 @@ export function App({
   screenWidth,
   notices: givenNotices,
   storage,
-  saveTimer = BROWSER_TIMER,
+  timer = BROWSER_TIMER,
   pageHide = browserPageHide,
   version = APP_VERSION,
   mac = usesCommandKey(navigator.platform),
 }: AppProps) {
   // 알림은 다른 것을 열어 LiveView 를 다시 세워도 이어지도록 그 바깥에서 갖는다
-  const [notices] = useState(() => givenNotices ?? createNoticeStore())
+  const [notices] = useState(() => givenNotices ?? createNoticeStore(timer))
   const [usedStorage] = useState(() => (storage === undefined ? browserStorage() : storage))
-  const { workspace, unreadable } = useWorkspace({ initialDocument, storage: usedStorage, timer: saveTimer, notices, visibility, pageHide })
+  const { workspace, unreadable } = useWorkspace({ initialDocument, storage: usedStorage, timer, notices, visibility, pageHide })
   // 연 문서(계산 고리·편집 상태·슬라이더 끝의 처음 값)와 연 횟수. 고치는 동안의 문서는 작업 공간에 있다
   const [opened, setOpened] = useState(() => ({ document: workspace.get().workspace.current, count: 0 }))
   const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)
@@ -253,7 +255,7 @@ export function App({
   )
 }
 
-// 위 줄: 왼쪽에 앱 이름과 버전 단추·이름 단추(start), 오른쪽에 요약(children).
+// 위 줄: 왼쪽에 앱 이름과 버전 단추·이름 단추(start), 오른쪽에 요약과 비용 단추(children).
 // 넓은 화면은 한 줄로 두고 모자라면 이름 단추가 먼저 줄어든다(요약을 밀어내지 않는다, AC-15). 좁으면 요약이 아래로 감긴다
 function AppTop({ wide, start, children }: { wide: boolean; start: ReactNode; children?: ReactNode }) {
   return (
@@ -276,7 +278,7 @@ type LiveViewProps = {
   frames?: FrameSource
   visibility?: Visibility
   wide: boolean
-  roomy: boolean // 그래프가 이름표를 선 옆에 두고도 남을 만큼 긴 화면인가(wideScreen.ts). 아니면 클러스터 칸이 그래프 아래에 온다
+  roomy: boolean // 그래프가 이름표를 선 옆에 두고도 남을 만큼 긴 화면인가(wideScreen.ts). 아니면 클러스터 칸이 그래프 아래에 오고 비용 단추의 글자가 짧다
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
   // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
@@ -312,10 +314,13 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   useImperativeHandle(loopRef, () => loop, [loop])
   // 그래프의 기록. 화면(useSyncExternalStore)보다 먼저 고리를 구독해, 화면이 걸음을 알 때는 점이 이미 들어 있다
   const [history] = useState(() => createGraphHistory(loop))
+  // 위 줄의 비용. 고리에 새 아키텍처를 넘긴 뒤에 알려야 그 아키텍처로 센다
+  const [costs] = useState(() => createCostStore(loop))
   const [editorStore] = useState(() =>
     createEditorStore(createEditor(initial), (next) => {
       loop.setArchitecture(next)
       history.setArchitecture(next)
+      costs.setArchitecture(next)
     }),
   )
   const editor = useSyncExternalStore(editorStore.subscribe, editorStore.get)
@@ -517,6 +522,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     <div className="app" onFocus={editActions.settle}>
       <AppTop wide={wide} start={topStart}>
         <Summary loop={loop} />
+        <LiveCost costs={costs} short={!roomy} />
       </AppTop>
       <div className="app-body">
         {wide && (

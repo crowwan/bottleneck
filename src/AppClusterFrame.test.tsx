@@ -23,7 +23,7 @@ function renderApp({ id = 'autoscaleApi', wide = true, change = (architecture) =
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )

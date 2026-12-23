@@ -37,6 +37,11 @@ export type NodeUp = {
 // 이보다 짧게 돌고 처음부터 다시 시작한 것은 앞 시험으로 남기지 않는다(초, SPEC-008). 잘못 누른 것이 견줄 시험을 밀어내지 않게
 const MIN_PREVIOUS_SECONDS = 10
 
+// 1초의 박자: 앞 알림의 시각(previous)에서 정수 초를 넘었는가. 위 줄의 비용(src/cost/costStore.ts)도 이 박자로 바뀐다
+export function isNewSecond(previous: number, time: number): boolean {
+  return Math.floor(time) > Math.floor(previous)
+}
+
 export type GraphHistory = {
   // 기록이 바뀔 때만 알린다: 점이 들어올 때, 비울 때, 지운 요소의 점을 버릴 때. 프레임마다 알리지 않는다
   subscribe(listener: () => void): () => void
@@ -116,9 +121,8 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     last = result.time
     let changed = adopt(loop.getArchitecture())
     if (result.time < previous) changed = clear(previous) || changed // 처음부터
-    const second = Math.floor(result.time)
-    if (second > Math.floor(previous)) {
-      record(second, result)
+    if (isNewSecond(previous, result.time)) {
+      record(Math.floor(result.time), result)
       changed = true
     }
     if (changed) publish()

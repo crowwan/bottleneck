@@ -17,7 +17,7 @@ import { loadWorkspace } from './workspace/storage'
 function renderApp(): () => Architecture {
   const frames = manualFrames()
   const storage = memoryStorage()
-  const saveTimer = manualTimer()
+  const timer = manualTimer()
   render(
     <App
       initialDocument={documentFromExample(exampleById('asyncQueue'))}
@@ -25,13 +25,13 @@ function renderApp(): () => Architecture {
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(true)}
       storage={storage}
-      saveTimer={saveTimer}
+      timer={timer}
       pageHide={manualPageHide()}
     />,
   )
   act(() => frames.advance(0))
   return () => {
-    act(() => saveTimer.advance(SAVE_DELAY_MS))
+    act(() => timer.advance(SAVE_DELAY_MS))
     return loadWorkspace(storage).workspace.current.architecture
   }
 }

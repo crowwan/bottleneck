@@ -22,7 +22,7 @@ function renderApp({ wide = true, mac = true, broken = false }: Options = {}): M
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
       mac={mac}
     />,

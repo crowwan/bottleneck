@@ -21,7 +21,7 @@ function renderApp(): ManualTimer {
       screenWidth={manualScreenWidth(true)}
       notices={createNoticeStore(noticeTimer)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
       mac
     />,

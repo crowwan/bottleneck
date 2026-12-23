@@ -34,7 +34,7 @@ function renderApp({ architecture, wide = true }: { architecture?: Architecture;
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
-      saveTimer={manualTimer()}
+      timer={manualTimer()}
       pageHide={manualPageHide()}
     />,
   )
