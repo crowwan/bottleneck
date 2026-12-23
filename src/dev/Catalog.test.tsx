@@ -113,7 +113,7 @@ describe('디자인 카탈로그', () => {
     const cells = within(screen.getByRole('region', { name: '클러스터 칸' })).getAllByRole('img', { name: /클러스터/ })
     const strips = within(screen.getByRole('region', { name: '그래프 띠의 클러스터 칸' }))
 
-    expect(cells).toHaveLength(12)
+    expect(cells).toHaveLength(13)
     expect(cells.some((cell) => cell.textContent?.includes('파드 최대'))).toBe(true)
     expect(cells.some((cell) => cell.textContent?.includes('노드 최대'))).toBe(true)
     expect(cells.some((cell) => cell.textContent?.includes('+1,168'))).toBe(true)
@@ -123,14 +123,14 @@ describe('디자인 카탈로그', () => {
     expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(3)
   })
 
-  it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음의 줄을 펼친 EKS 견본에 보인다', () => {
+  it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음의 줄을 클러스터 견본에 보인다', () => {
     render(<Catalog />)
     const nodeUps = within(screen.getByRole('region', { name: '그래프의 노드가 뜬 시각' }))
     const groups = within(screen.getByRole('region', { name: '설정 패널' })).getAllByRole('group', { name: '노드 확장' })
 
     expect(nodeUps.getAllByRole('img')).toHaveLength(3)
     expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 100'])
-    expect(groups).toHaveLength(2)
+    expect(groups).toHaveLength(1)
     for (const name of ['노드당 파드 수', '노드 최소', '노드 최대', '부르기까지', '노드가 뜨는 시간', '빈 노드를 지우기까지']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
   })
 
@@ -298,6 +298,10 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true])
     expect(within(section).getAllByRole('button', { name: '파드 확장' }).map((head) => head.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     expect(within(section).getAllByRole('slider', { name: '개수' })).toHaveLength(3)
+    // SPEC-010 EKS 견본 둘의 "클러스터 설정"과 클러스터를 고른 패널
+    expect(within(section).getAllByRole('button', { name: '클러스터 설정' })).toHaveLength(2)
+    expect(within(section).getByRole('heading', { name: 'EKS 클러스터' })).toBeInTheDocument()
+    expect(within(section).getByText('Deployment 2개 · 파드 12')).toBeInTheDocument()
     expect(within(section).getByRole('slider', { name: '적중률' })).toBeInTheDocument()
     expect(within(section).getAllByRole('slider', { name: '비율' })).toHaveLength(2)
     expect(within(section).getByRole('textbox', { name: '재시도' })).toHaveAttribute('aria-invalid', 'true')

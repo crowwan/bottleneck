@@ -295,9 +295,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 지우기와 복제(SPEC-009): 조작 단추와 같은 모양(지우기에 빨강을 쓰지 않는다. 되돌리기로 되살린다) */
+/* 지우기와 복제(SPEC-009) · 클러스터 설정(SPEC-010): 조작 단추와 같은 모양(지우기에 빨강을 쓰지 않는다. 되돌리기로 되살린다) */
 .panel-delete,
-.panel-duplicate {
+.panel-button {
   align-self: flex-start;
   min-width: var(--touch-min);
   min-height: var(--control-h);
@@ -317,6 +317,6 @@
 }
 
 .panel-delete:hover,
-.panel-duplicate:hover {
+.panel-button:hover {
   border-color: var(--color-edge);
 }

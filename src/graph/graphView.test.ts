@@ -389,6 +389,19 @@ describe('SPEC-005 그래프가 그릴 값 — 다시 만드는 때', () => {
     expect(read(architecture).nodeUps).toEqual([])
   })
 
+  it('SPEC-010 AC-31 클러스터를 고르면 고른 것이 없을 때의 그래프에 노드가 뜬 시각만 더해지고, 새 점이 없으면 같은 객체다', () => {
+    const { architecture } = exampleById('autoscaleApi')
+    const { read, pass } = reading(architecture)
+    pass(140)
+    const nothing = read(architecture)
+    const cluster = read(architecture, null, true)
+
+    expect(cluster).toEqual({ ...nothing, nodeUps: [{ at: 135, label: '노드 2', side: 'left' }] })
+    expect(cluster.picked).toBeNull()
+    pass(0.4)
+    expect(read(architecture, null, true)).toBe(cluster)
+  })
+
   it('AC-24 도는 중에 모양·꼭대기를 바꾸면 지난 선은 그대로이고 올 모양만 바뀐다', () => {
     const { read, pass } = reading(userAndServer(1000))
     pass(10)

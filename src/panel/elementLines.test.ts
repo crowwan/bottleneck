@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AutoscaleSettings, SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS } from '../sim/products'
-import { commandOf, linesOf as linesIn, nodeSummary, podSummary, productOptions, type FieldLine, type GroupLine, type PanelLine } from './elementLines'
+import { linesOf, nodeGroup, nodeSummary, podSummary, productOptions, type FieldLine, type GroupLine, type PanelLine } from './elementLines'
 import { screenText } from './units'
 
 function baseline(id: string): SimElement {
@@ -13,7 +13,7 @@ function baseline(id: string): SimElement {
 }
 
 // 줄을 사람이 보는 모양으로: "레이블 값 단위", 켬/끔은 "레이블 켬", 고르는 줄은 "레이블 고른 글자", 설명은 글자 그대로, 묶음은 "[제목]" 다음에 그 안의 줄
-function shown(lines: readonly PanelLine[]): string[] {
+function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
   return lines.flatMap((line) => {
     if (line.type === 'group') return [`[${line.title}]`, ...shown(line.lines)]
     if (line.type === 'note') return line.text
@@ -45,8 +45,6 @@ const AUTOSCALE_ON = {
   settings: { count: 16, concurrency: 8, workTime: 0.06, autoscale: AUTOSCALE },
 } as const satisfies SimElement
 
-const linesOf = (element: SimElement) => linesIn(element, NODES)
-
 function groupsOf(element: SimElement): GroupLine[] {
   return linesOf(element).flatMap((line) => (line.type === 'group' ? [line] : []))
 }
@@ -65,7 +63,7 @@ function lineOf(element: SimElement, title: string, label: string): FieldLine {
 
 describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
   it('AC-15 컴퓨트(EKS)는 개수·하나당 동시 처리 수·자기 일 시간(ms)·자동 확장 켬/끔. 꺼져 있으면 그 아래 줄이 없다', () => {
-    expect(shown(linesOf(baseline('api')))).toEqual(['개수 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', '[파드 확장]', '자동 확장 끔', ...NODE_LINES])
+    expect(shown(linesOf(baseline('api')))).toEqual(['개수 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', '[파드 확장]', '자동 확장 끔'])
   })
 
   it('AC-19 자동 확장을 켜면 방식과 그 방식(사용률 기준)의 줄이 더 있다', () => {
@@ -83,7 +81,6 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
       '한 번에 늘리기 두 배까지',
       '줄이기 전 기다림 300 초',
       '파드가 뜨는 시간 30 초',
-      ...NODE_LINES,
     ])
   })
 
@@ -129,26 +126,21 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
 })
 
 describe('SPEC-006 설정 패널의 노드 묶음 — 줄 목록', () => {
-  it('AC-31 EKS 컴퓨트의 줄 목록 끝에 "노드 확장" 묶음이 있다(자동 확장을 꺼도 켜도)', () => {
-    for (const element of [baseline('api'), AUTOSCALE_ON]) {
-      expect(linesOf(element).at(-1)).toMatchObject({ type: 'group', title: '노드 확장' })
-      expect(shown([groupOf(element, '노드 확장')])).toEqual(NODE_LINES)
-    }
+  it('AC-31·SPEC-010 AC-34 AC-35 "노드 확장"은 클러스터의 묶음이고, EKS 컴퓨트의 줄에는 없다(자동 확장을 꺼도 켜도)', () => {
+    expect(shown([nodeGroup(NODES)])).toEqual(NODE_LINES)
+    for (const element of [baseline('api'), AUTOSCALE_ON]) expect(groupsOf(element).map(({ title }) => title)).toEqual(['파드 확장'])
   })
 
   it('AC-31 Lambda 와 컴퓨트가 아닌 요소에는 묶음이 없다', () => {
     for (const id of ['worker', 'user', 'alb', 'queue', 'cache', 'db', 'ai']) expect(groupsOf(baseline(id))).toEqual([])
   })
 
-  it('AC-31·SPEC-010 노드 줄의 값을 바꾸면 그 값만 바꾼 클러스터의 노드 설정을 통째로 돌려주고, 클러스터의 값을 바꾸는 명령이 된다', () => {
-    const changes = groupOf(AUTOSCALE_ON, '노드 확장').lines.flatMap((line) => (line.type === 'number' ? [line.change(7)] : []))
+  it('AC-31·SPEC-010 노드 줄의 값을 바꾸면 그 값만 바꾼 클러스터의 노드 설정을 통째로 돌려준다', () => {
+    const changes = nodeGroup(NODES).lines.flatMap((line) => (line.type === 'number' ? [line.change(7)] : []))
 
     expect(changes).toEqual(
-      [{ podsPerNode: 7 }, { min: 7 }, { max: 7 }, { callInterval: 7 }, { startupTime: 7 }, { emptyWait: 7 }].map((change) => ({ nodes: { ...NODES, ...change } })),
+      [{ podsPerNode: 7 }, { min: 7 }, { max: 7 }, { callInterval: 7 }, { startupTime: 7 }, { emptyWait: 7 }].map((change) => ({ ...NODES, ...change })),
     )
-    expect(commandOf('api', { nodes: NODES })).toEqual({ type: 'setNodes', nodes: NODES })
-    const change = { kind: 'compute', settings: AUTOSCALE_ON.settings } as const
-    expect(commandOf('api', change)).toEqual({ type: 'setSettings', id: 'api', change })
   })
 })
 
@@ -189,24 +181,24 @@ describe('SPEC-008 설정 패널의 확장 묶음 — 줄 목록', () => {
   it('AC-14 노드 확장의 요약: 방식의 이름과 노드가 뜨는 시간', () => {
     expect(nodeSummary(NODES)).toBe('Karpenter · 뜨는 데 60초')
     expect(nodeSummary({ ...NODES, method: 'clusterAutoscaler', startupTime: 180 })).toBe('Cluster Autoscaler · 뜨는 데 180초')
-    expect(groupOf(AUTOSCALE_ON, '노드 확장').summary).toBe('Karpenter · 뜨는 데 60초')
+    expect(nodeGroup(NODES).summary).toBe('Karpenter · 뜨는 데 60초')
   })
 
   it('AC-15·16 방식을 고르면 방식 바꾸기 명령, 한 번에 늘리기를 고르면 그 값만 바꾼 설정 명령이다. 목록에 없는 값은 명령이 없다', () => {
     const pods = lineOf(AUTOSCALE_ON, '파드 확장', '방식')
-    const nodes = lineOf(AUTOSCALE_ON, '노드 확장', '방식')
+    const nodes = nodeGroup(NODES).lines[0]
     const step = lineOf(AUTOSCALE_ON, '파드 확장', '한 번에 늘리기')
     if (pods.type !== 'select' || nodes.type !== 'select' || step.type !== 'select') throw new Error('고르는 줄이 아니다')
 
-    expect(pods.command('api', 'queue')).toEqual({ type: 'setScaleMethod', id: 'api', target: 'pods', method: 'queue' })
-    expect(nodes.command('api', 'clusterAutoscaler')).toEqual({ type: 'setScaleMethod', target: 'nodes', method: 'clusterAutoscaler' })
+    expect(pods.command('queue')).toEqual({ type: 'setScaleMethod', id: 'api', target: 'pods', method: 'queue' })
+    expect(nodes.command('clusterAutoscaler')).toEqual({ type: 'setScaleMethod', target: 'nodes', method: 'clusterAutoscaler' })
     expect(step.options.map((option) => option.label)).toEqual(['하나씩', '두 배까지'])
-    expect(step.command('api', 'one')).toEqual({
+    expect(step.command('one')).toEqual({
       type: 'setSettings',
       id: 'api',
       change: { kind: 'compute', settings: { ...AUTOSCALE_ON.settings, autoscale: { ...AUTOSCALE, step: 'one' } } },
     })
-    expect(pods.command('api', 'karpenter')).toBeNull()
+    expect(pods.command('karpenter')).toBeNull()
   })
 })
 

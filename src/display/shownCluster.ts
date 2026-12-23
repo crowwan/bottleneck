@@ -1,0 +1,43 @@
+// 화면이 지금 보일 클러스터의 모습 (SPEC-010). 틀의 머리 · 클러스터 칸 · 클러스터를 고른 패널이 모두 이것을 읽어, 같은 순간에 서로 다른 수나 까닭을 말하지 않는다.
+// React 를 모르는 순수 함수
+import type { SimLoop } from '../loop/simLoop'
+import type { Architecture, NodeSettings } from '../sim/architecture'
+import type { ClusterResult } from '../sim/cluster'
+import { isDeployment } from '../sim/products'
+import type { SimResult } from '../sim/step'
+
+// current: 지금 아키텍처. stepped: 지금 결과를 낸 아키텍처(멈춘 동안 고친 것이 들어 있지 않다)
+// nextCluster: current 로 한 걸음 가면 될 클러스터의 모습(고리의 getNextCluster)
+export type ClusterArchitectures = { readonly current: Architecture; readonly stepped: Architecture; readonly nextCluster: () => ClusterResult | null }
+
+export function clusterArchitecturesOf(loop: SimLoop): ClusterArchitectures {
+  return { current: loop.getArchitecture(), stepped: loop.getSteppedArchitecture(), nextCluster: loop.getNextCluster }
+}
+
+// drawn: 그 모습을 낸 아키텍처. 걸린 까닭은 이것의 설정으로 가른다(멈춘 동안 바꾼 설정이 이어 가기 전에 까닭을 붙이거나 떼지 않게)
+export type ShownCluster = { readonly cluster: ClusterResult; readonly drawn: Architecture }
+
+// pickedId: 고른 요소의 id. Deployment 가 아니거나 없으면 클러스터 전체로 본다. Deployment 가 하나도 없으면 null.
+// 볼 Deployment 가 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것) 다음 한 걸음의 모습이다: 고른 것이 그렇거나, 전체로 볼 때는 모두가 그럴 때
+export function createShownClusterReader(): (pickedId: string | null, architectures: ClusterArchitectures, result: SimResult) => ShownCluster | null {
+  // 다음 걸음의 모습은 부를 때마다 새로 계산하므로 아키텍처와 결과가 그대로면 앞의 것을 쓴다(값이 그대로인데 다시 그리지 않게)
+  let next: { architecture: Architecture; result: SimResult; cluster: ClusterResult | null } | null = null
+  const nextClusterOf = ({ current, nextCluster }: ClusterArchitectures, result: SimResult) => {
+    if (next?.architecture !== current || next.result !== result) next = { architecture: current, result, cluster: nextCluster() }
+    return next.cluster
+  }
+  return (pickedId, architectures, result) => {
+    const { current, stepped } = architectures
+    const deployments = current.elements.filter(isDeployment)
+    if (deployments.length === 0) return null
+    const picked = deployments.filter(({ id }) => id === pickedId)
+    const inResult = (picked.length > 0 ? picked : deployments).some(({ id }) => typeof result.elements.get(id)?.unplaced === 'number')
+    const cluster = inResult ? result.cluster : nextClusterOf(architectures, result)
+    return cluster && { cluster, drawn: inResult ? stepped : current }
+  }
+}
+
+// "노드 최대"에 걸렸는가: 어느 Deployment 의 파드라도 자리가 없는데 노드 수(뜨는 중 포함)가 노드 최대다
+export function isNodeCapped({ nodes, pending }: ClusterResult, { max }: NodeSettings): boolean {
+  return pending.length > 0 && nodes.length >= max
+}

@@ -21,7 +21,7 @@ export function ElementsPanel({ kinds, onDuplicate, onDelete }: ElementsPanelPro
   return (
     <SettingsPanel head={head} onDelete={onDelete}>
       {onDuplicate && (
-        <button type="button" className="panel-duplicate" onClick={onDuplicate}>
+        <button type="button" className="panel-button" onClick={onDuplicate}>
           복제
         </button>
       )}

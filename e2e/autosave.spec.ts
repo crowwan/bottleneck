@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { canvasOf, blocksOf, blockNamed, nameButtonOf, paletteButton, noticeOf, boxOf, elapsedSeconds, exportFile, importFile, opened, openFromMenu, type Box } from './docPage'
+import { canvasOf, blocksOf, blockNamed, clusterHeadOf, nameButtonOf, paletteButton, noticeOf, boxOf, elapsedSeconds, exportFile, importFile, opened, openFromMenu, type Box } from './docPage'
 
 // SPEC-004 저절로 저장과 다시 열기: 실제 localStorage 와 새로 고침으로 본다(AC-1·2·3·4·5·7·38·39).
 // Playwright 는 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다(첫 테스트가 그것을 확인한다).
@@ -279,12 +279,8 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
       ['노드 최대', '20'],
       ['노드가 뜨는 시간', '15'],
     ]
-    // "노드 확장" 묶음은 새로 고치면 접힌다. 펼침은 다른 것을 열어도 이어져, 접혀 있을 때만 누른다
-    const openNodes = async () => {
-      await blockNamed(page, 'API 서버').click()
-      const head = page.getByRole('complementary', { name: '설정' }).getByRole('button', { name: '노드 확장' })
-      if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
-    }
+    // 노드 설정은 클러스터를 고른 패널에 펼쳐져 있다(SPEC-010)
+    const openNodes = () => clusterHeadOf(page).click()
     const expectFields = async () => {
       await openNodes()
       for (const [name, value] of fields) await expect(fieldOf(page, name)).toHaveValue(value)

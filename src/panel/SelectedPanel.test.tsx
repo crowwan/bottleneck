@@ -19,13 +19,20 @@ function renderPanel(selected: string | Selection, architecture: Architecture = 
     const editor = useSyncExternalStore(store.subscribe, store.get)
     const actions = useMemo(() => createPanelActions(store), [])
     const folds = useGroupFolds()
-    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} onDelete={onDelete} />
+    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} clusterCounts="Deployment 1개 · 파드 16" onPickCluster={pickCluster} onDelete={onDelete} />
   }
-  const view = render(<Harness selection={typeof selected === 'string' ? { type: 'elements', ids: [selected] } : selected} />)
-  return {
-    store,
-    select: (id: string) => view.rerender(<Harness selection={{ type: 'elements', ids: [id] }} />),
+  const view = render(<Harness selection={selectionOf(selected)} />)
+  const select = (next: string | Selection) => view.rerender(<Harness selection={selectionOf(next)} />)
+  function pickCluster(): void {
+    select(CLUSTER)
   }
+  return { store, select }
+}
+
+const CLUSTER: Selection = { type: 'cluster' }
+
+function selectionOf(selected: string | Selection): Selection {
+  return typeof selected === 'string' ? { type: 'elements', ids: [selected] } : selected
 }
 
 function connectionPanel(id: string, architecture: Architecture = BASELINE_ARCHITECTURE, onDelete?: () => void) {
@@ -81,7 +88,7 @@ function numberFields(): Array<[string, string]> {
     .map((field) => (field instanceof HTMLInputElement ? [field.labels?.[0]?.textContent ?? '', field.value] : ['', '']))
 }
 
-// 펼친 "노드 확장" 묶음의 숫자 줄(제품 기본값 = Karpenter)
+// 클러스터를 고른 패널의 숫자 줄(제품 기본값 = Karpenter)
 const NODE_FIELDS: Array<[string, string]> = [
   ['노드당 파드 수', '4'],
   ['노드 최소', '1'],
@@ -325,35 +332,38 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: product } })
   }
 
-  it('AC-31 자동 확장을 꺼도 켜도 EKS 의 패널에 "노드 확장" 묶음이 있고, 줄의 이름·값·단위가 묶음 안에서 읽힌다', () => {
-    renderPanel('api')
-    toggleGroup('파드 확장', '노드 확장')
+  it('AC-31·SPEC-010 AC-34 클러스터의 패널에 제목과 수, 펼쳐진 "노드 확장" 묶음이 있고, 줄의 이름·값·단위가 묶음 안에서 읽힌다. 지우기·복제는 없다', () => {
+    renderPanel(CLUSTER, undefined, () => undefined)
 
+    expect(within(panel()).getByRole('heading', { name: 'EKS 클러스터' })).toBeVisible()
+    expect(within(panel()).getByText('Deployment 1개 · 파드 16')).toBeVisible()
+    expect(numberFields()).toEqual(NODE_FIELDS)
+    expect(within(nodeGroup()).getAllByRole('textbox')).toHaveLength(NODE_FIELDS.length)
+    expect(within(nodeGroup()).getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveAccessibleDescription('초')
+    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['노드 확장▾'])
+  })
+
+  it('SPEC-010 AC-35 자동 확장을 꺼도 켜도 EKS 의 패널에는 "노드 확장" 대신 한 줄과 "클러스터 설정"이 있고, Lambda 에는 둘 다 없다', () => {
+    renderPanel('api')
+    toggleGroup('파드 확장')
     for (const name of ['끔', '켬']) {
-      expect(within(nodeGroup()).getAllByRole('textbox'), name).toHaveLength(NODE_FIELDS.length)
-      for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(value)
-      expect(within(nodeGroup()).getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveAccessibleDescription('초')
+      expect(within(panel()).queryByRole('group', { name: '노드 확장' }), name).not.toBeInTheDocument()
+      expect(within(panel()).getByText('노드 — 클러스터에서 정합니다')).toBeVisible()
+      expect(within(panel()).getByRole('button', { name: '클러스터 설정' })).toBeVisible()
       fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
     }
-  })
-
-  it('AC-31 Lambda 의 패널에는 "노드 확장" 묶음이 없다', () => {
-    renderPanel('worker')
-
-    expect(within(panel()).queryByRole('group', { name: '노드 확장' })).not.toBeInTheDocument()
-  })
-
-  it('AC-31·SPEC-010 제품을 EKS 에서 Lambda 로 바꾸면 묶음이 사라지고, 다시 EKS 로 바꾸면 클러스터의 고친 값 그대로 생긴다', () => {
-    renderPanel('api')
-    toggleGroup('노드 확장')
-    type('노드 최대', '20')
-    enter('노드 최대')
 
     changeProduct('lambda')
-    expect(within(panel()).queryByRole('group', { name: '노드 확장' })).not.toBeInTheDocument()
+    expect(within(panel()).queryByText('노드 — 클러스터에서 정합니다')).not.toBeInTheDocument()
+    expect(within(panel()).queryByRole('button', { name: '클러스터 설정' })).not.toBeInTheDocument()
+  })
 
-    changeProduct('eks')
-    for (const [label, value] of NODE_FIELDS) expect(within(nodeGroup()).getByRole('textbox', { name: label })).toHaveValue(label === '노드 최대' ? '20' : value)
+  it('SPEC-010 AC-35 "클러스터 설정"을 누르면 클러스터의 패널이 되고 제목이 포커스를 받는다', () => {
+    renderPanel('api')
+    fireEvent.click(within(panel()).getByRole('button', { name: '클러스터 설정' }))
+
+    expect(within(panel()).getByRole('heading', { name: 'EKS 클러스터' })).toHaveFocus()
+    expect(within(nodeGroup()).getByRole('textbox', { name: '노드 최대' })).toHaveValue('10')
   })
 
   it.each([
@@ -367,14 +377,13 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     ['노드가 뜨는 시간', '-1', '0 이상의 값만 받습니다'],
     ['노드가 뜨는 시간', 'abc', '0 이상의 값만 받습니다'],
   ])('AC-32 %s 에 "%s" 를 넣으면 받지 않고 친 글자를 둔 채 "%s" 가 보인다', (label, text, alert) => {
-    const { store } = renderPanel('api')
-    toggleGroup('노드 확장')
-    const before = settingsOf(store, 'api')
+    const { store } = renderPanel(CLUSTER)
+    const before = store.get().present.cluster
 
     type(label, text)
     enter(label)
 
-    expect(settingsOf(store, 'api')).toEqual(before)
+    expect(store.get().present.cluster).toEqual(before)
     expect(steps(store)).toBe(0)
     expect(textbox(label)).toHaveValue(text)
     expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
@@ -385,16 +394,15 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     ['노드 최소', '11', '10'],
     ['노드 최대', '2', '3'],
   ])('AC-32 %s 에 %s 를 넣어 노드 최소가 노드 최대보다 커지면 받지 않고 알림이 뜬다. 같아지는 %s 는 받는다', (label, text, equal) => {
-    const { store } = renderPanel('api')
-    toggleGroup('노드 확장')
+    const { store } = renderPanel(CLUSTER)
     type('노드 최소', '3')
     enter('노드 최소')
-    const before = settingsOf(store, 'api')
+    const before = store.get().present.cluster
 
     type(label, text)
     enter(label)
 
-    expect(settingsOf(store, 'api')).toEqual(before)
+    expect(store.get().present.cluster).toEqual(before)
     expect(textbox(label)).toHaveValue(text)
     expect(textbox(label)).toHaveAccessibleDescription('노드 최소는 노드 최대보다 클 수 없습니다')
 
@@ -405,8 +413,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
   })
 
   it('AC-33 노드 설정 줄 하나를 바꾸는 것이 되돌리기 한 단계이고, 되돌리면 칸의 값이 돌아온다', () => {
-    const { store } = renderPanel('api')
-    toggleGroup('노드 확장')
+    const { store } = renderPanel(CLUSTER)
     const changed: Array<[string, string]> = [
       ['노드당 파드 수', '8'],
       ['노드 최소', '2'],
@@ -449,13 +456,18 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
       .map((field) => (field instanceof HTMLInputElement ? (field.labels?.[0]?.textContent ?? '') : ''))
   }
 
-  it('AC-13 EKS 의 패널에 "파드 확장"·"노드 확장"이 처음에는 접혀 요약이 보이고, 누르면 펼쳐지고 다시 누르면 접힌다', () => {
-    renderPanel('api', AUTOSCALE_ON)
+  it('AC-13 "파드 확장"은 처음에 접혀 요약이 보이고, 클러스터의 "노드 확장"은 처음에 펼쳐져 있다(SPEC-010). 누르면 펼쳐지고 다시 누르면 접힌다', () => {
+    const { select } = renderPanel('api', AUTOSCALE_ON)
 
-    for (const [title, summary, line] of [
-      ['파드 확장', '사용률 70% · 15초마다', '파드 최소'],
-      ['노드 확장', 'Karpenter · 뜨는 데 60초', '노드 최소'],
-    ]) {
+    for (const [selected, title, summary, line] of [
+      ['api', '파드 확장', '사용률 70% · 15초마다', '파드 최소'],
+      [CLUSTER, '노드 확장', 'Karpenter · 뜨는 데 60초', '노드 최소'],
+    ] as const) {
+      select(selected)
+      if (selected === CLUSTER) {
+        expect(head(title)).toHaveAttribute('aria-expanded', 'true')
+        toggleGroup(title)
+      }
       expect(head(title)).toHaveAttribute('aria-expanded', 'false')
       expect(within(panel()).getByText(summary)).toBeVisible()
       expect(within(panel()).queryByRole('textbox', { name: line })).not.toBeInTheDocument()
@@ -471,15 +483,17 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
   })
 
   it('AC-14 값과 방식을 바꾸고 접으면 요약이 바뀌어 있다', () => {
-    renderPanel('api', AUTOSCALE_ON)
-    toggleGroup('파드 확장', '노드 확장')
+    const { select } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
     choose(methodOf('파드 확장'), 'queue')
     type('확인 주기', '5')
     enter('확인 주기')
-    choose(methodOf('노드 확장'), 'clusterAutoscaler')
-    toggleGroup('파드 확장', '노드 확장')
-
+    toggleGroup('파드 확장')
     expect(head('파드 확장')).toHaveAccessibleDescription('파드 하나에 5건 · 5초마다')
+
+    select(CLUSTER)
+    choose(methodOf('노드 확장'), 'clusterAutoscaler')
+    toggleGroup('노드 확장')
     expect(head('노드 확장')).toHaveAccessibleDescription('Cluster Autoscaler · 뜨는 데 180초')
   })
 
@@ -516,8 +530,7 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
   })
 
   it('AC-16 노드 방식을 바꾸면 부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지가 채워지고 나머지는 그대로다', () => {
-    renderPanel('api')
-    toggleGroup('노드 확장')
+    renderPanel(CLUSTER)
     for (const [label, value] of [
       ['노드 최대', '20'],
       ['노드 최소', '2'],
@@ -530,7 +543,7 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
 
     choose(methodOf('노드 확장'), 'clusterAutoscaler')
 
-    expect(numberFields().slice(3)).toEqual([
+    expect(numberFields()).toEqual([
       ['노드당 파드 수', '8'],
       ['노드 최소', '2'],
       ['노드 최대', '20'],
@@ -541,17 +554,20 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
   })
 
   it('AC-17 방식을 바꾼 것이 되돌리기 한 단계이고, 되돌리면 줄과 고친 값이 돌아온다', () => {
-    const { store } = renderPanel('api', AUTOSCALE_ON)
-    toggleGroup('파드 확장', '노드 확장')
+    const { store, select } = renderPanel('api', AUTOSCALE_ON)
+    toggleGroup('파드 확장')
     type('기준 사용률', '55')
     enter('기준 사용률')
     const before = numberFields()
 
     choose(methodOf('파드 확장'), 'queue')
+    select(CLUSTER)
     choose(methodOf('노드 확장'), 'clusterAutoscaler')
     expect(steps(store)).toBe(3)
     act(() => store.update(undo))
     expect(methodOf('노드 확장')).toHaveValue('karpenter')
+    expect(numberFields()).toEqual(NODE_FIELDS)
+    select('api')
     expect(methodOf('파드 확장')).toHaveValue('queue')
     act(() => store.update(undo))
 
@@ -575,7 +591,7 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect(steps(store)).toBe(1)
   })
 
-  it('AC-18 자동 확장을 끄면 "파드 확장"에 켬·끔 줄만 남고 요약이 "꺼짐"이다. "노드 확장"은 그대로 있다', () => {
+  it('AC-18 자동 확장을 끄면 "파드 확장"에 켬·끔 줄만 남고 요약이 "꺼짐"이다', () => {
     renderPanel('api', AUTOSCALE_ON)
     toggleGroup('파드 확장')
 
@@ -586,10 +602,9 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect(pods.queryAllByRole('combobox')).toEqual([])
     toggleGroup('파드 확장')
     expect(head('파드 확장')).toHaveAccessibleDescription('꺼짐')
-    expect(head('노드 확장')).toHaveAccessibleDescription('Karpenter · 뜨는 데 60초')
   })
 
-  it('AC-18 Lambda 의 패널에는 두 묶음이 없다', () => {
+  it('AC-18 Lambda 의 패널에는 묶음이 없다', () => {
     renderPanel('worker')
 
     expect(within(panel()).queryByRole('group')).not.toBeInTheDocument()
@@ -597,14 +612,13 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
 
   it('AC-19 펼침은 다른 요소를 골랐다 돌아와도, 제품을 바꿔도 이어지고 되돌릴 것을 만들지 않는다', () => {
     const { store, select } = renderPanel('api')
-    toggleGroup('노드 확장')
+    toggleGroup('파드 확장')
 
     select('cache')
     expect(within(panel()).queryByRole('group')).not.toBeInTheDocument()
     select('api')
 
-    expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'true')
-    expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'false')
+    expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'true')
     expect(steps(store)).toBe(0)
   })
 
@@ -616,15 +630,19 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     ['노드 확장', '부르기까지', '0', '1~600 사이의 값만 받습니다'],
     ['노드 확장', '빈 노드를 지우기까지', '-1', '0~3,600 사이의 값만 받습니다'],
   ])('AC-21 "%s"의 %s 에 "%s" 를 넣으면 받지 않고 "%s" 가 보인다', (title, label, text, alert) => {
-    const { store } = renderPanel('api', AUTOSCALE_ON)
-    toggleGroup('파드 확장', '노드 확장')
-    choose(methodOf('파드 확장'), 'queue')
-    const before = settingsOf(store, 'api')
+    const { store, select } = renderPanel('api', AUTOSCALE_ON)
+    if (title === '노드 확장') {
+      select(CLUSTER)
+    } else {
+      toggleGroup(title)
+      choose(methodOf(title), 'queue')
+    }
+    const before = store.get().present
 
     type(label, text)
     enter(label)
 
-    expect(settingsOf(store, 'api')).toEqual(before)
+    expect(store.get().present).toBe(before)
     expect(within(within(panel()).getByRole('group', { name: title })).getByText(alert)).toBeVisible()
     expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
   })
@@ -850,13 +868,10 @@ describe('SPEC-003 설정 패널: 연결 — 값 바꾸기', () => {
   })
 
   it('다른 연결을 고르면 칸이 그 연결의 것으로 바뀐다(앞 연결에서 치던 글자가 남지 않는다)', () => {
-    const store = createEditorStore(createEditor(BASELINE_ARCHITECTURE), () => undefined)
-    const actions = createPanelActions(store)
-    const folds = { isOpen: () => false, toggle: () => undefined }
-    const view = render(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c7' }} actions={actions} folds={folds} />)
+    const { select } = connectionPanel('c7')
     type('타임아웃', '9')
 
-    view.rerender(<SelectedPanel architecture={BASELINE_ARCHITECTURE} selection={{ type: 'connection', id: 'c2' }} actions={actions} folds={folds} />)
+    select({ type: 'connection', id: 'c2' })
 
     expect(textbox('타임아웃')).toHaveValue('3')
   })

@@ -1,3 +1,5 @@
+import { useRef, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { onlyElementId, selectedElementIds, type Selection } from '../canvas/selection'
 import type { Architecture } from '../sim/architecture'
 import { ClusterPanel } from './ClusterPanel'
@@ -13,6 +15,8 @@ type SelectedPanelProps = {
   selection: Selection | null
   actions: PanelActions // 패널이 아키텍처를 고치는 길(명령)
   folds: GroupFolds // 펼친 묶음. 다른 요소를 골라도 이어지게 받는 쪽이 갖는다
+  clusterCounts: ReactNode // 클러스터를 고른 패널의 Deployment 와 파드의 수(도는 계산의 것이라 받는다)
+  onPickCluster(): void // 클러스터를 고른다(Deployment 의 "클러스터 설정")
   onDuplicate?(): void // 고른 요소를 복제한다(여럿을 골랐을 때의 "복제"). 없으면 단추가 없다
   onDelete?(): void // 고른 것을 지운다(맨 아래 "지우기"). 없으면 단추가 없다
 }
@@ -20,17 +24,24 @@ type SelectedPanelProps = {
 // 고른 것의 설정 패널(SPEC-003 "설정 패널"). 요소는 이름·종류·제품과 종류마다의 줄(ElementPanel),
 // 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 맨 아래 "지우기".
 // 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010). 고른 것이 아키텍처에 없으면 안내 한 줄
-export function SelectedPanel({ architecture, selection, actions, folds, onDuplicate, onDelete }: SelectedPanelProps) {
+export function SelectedPanel({ architecture, selection, actions, folds, clusterCounts, onPickCluster, onDuplicate, onDelete }: SelectedPanelProps) {
+  const clusterTitle = useRef<HTMLHeadingElement>(null)
+  // 누른 단추가 앞 패널과 함께 사라지므로, 클러스터의 패널을 바로 그려 그 제목에 포커스를 준다
+  function openCluster(): void {
+    flushSync(onPickCluster)
+    clusterTitle.current?.focus()
+  }
+
   switch (selection?.type) {
     case undefined:
       return <SettingsPanel />
     case 'cluster':
-      return <ClusterPanel />
+      return <ClusterPanel titleRef={clusterTitle} counts={clusterCounts} nodes={architecture.cluster.nodes} actions={actions} folds={folds} />
     case 'elements': {
       const elementId = onlyElementId(selection)
       const element = architecture.elements.find((candidate) => candidate.id === elementId)
       // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
-      if (element) return <ElementPanel key={element.id} element={element} nodes={architecture.cluster.nodes} actions={actions} folds={folds} onDelete={onDelete} />
+      if (element) return <ElementPanel key={element.id} element={element} actions={actions} folds={folds} onPickCluster={openCluster} onDelete={onDelete} />
 
       const ids = selectedElementIds(selection)
       const kinds = architecture.elements.filter(({ id }) => ids.includes(id)).map(({ kind }) => kind)

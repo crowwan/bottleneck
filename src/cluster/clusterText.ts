@@ -1,4 +1,5 @@
 // 클러스터 칸의 글자(SPEC-006 "클러스터 칸", SPEC-010 "말"). 칸의 말은 모두 여기에 모은다. React 를 모르는 순수 함수
+import { formatCount } from '../display/format'
 import { formatWhole } from '../display/tipFormat'
 import type { ClusterData, ClusterNode, ClusterPod, PodState } from './clusterData'
 
@@ -25,6 +26,11 @@ export function nodeLabelOf({ number, ready }: Pick<ClusterNode, 'number' | 'rea
 // 파드 칸에 올리면 뜨는 정보: "api · 도는 중", 빈자리는 "빈자리"
 export function podTipOf(pod: ClusterPod | null): string {
   return pod === null ? EMPTY_LABEL : `${pod.workload} · ${POD_LABELS[pod.state]}`
+}
+
+// 클러스터를 고른 패널의 제목 아래 한 줄. 파드 수는 칸의 머리와 같은 표기다
+export function clusterCountsText(deployments: number, pods: number): string {
+  return `Deployment ${deployments}개 · 파드 ${formatCount(pods)}`
 }
 
 export type WorkloadCounts = { readonly name: string } & Readonly<Record<PodState, number>>

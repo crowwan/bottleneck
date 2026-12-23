@@ -114,9 +114,8 @@ v0.2 까지 EKS 컴퓨트는 블록마다 노드 묶음을 따로 가진다. 실
   - Deployment 가 하나여도 틀은 머리의 글자가 다 들어가는 폭이고 블록이 가운데다. 이름이 블록보다 길면 이름표의 폭을 글자 수로 어림해 넓힌다.
   - 머리는 Tab 으로 블록들보다 먼저 닿는다. Space 로도 골라진다(머리에 포커스가 있으면 Space 는 멈춤이 아니다). 머리에서 끌어도 화면이 밀리지 않는다.
   - 머리의 이름은 "EKS 클러스터, 노드 3, 뜨는 중 1, 노드 최대"이고 고른 채면 요소 블록처럼 "고름"으로 끝난다.
-  - 멈춘 채 놓은 첫 Deployment 처럼 결과에 아직 없으면 머리의 수는 처음 상태의 것이다(클러스터 칸과 같다).
+  - 머리와 클러스터 칸은 늘 같은 모습을 센다(#231): 멈춘 채 놓은 첫 Deployment 처럼 결과에 아직 없으면 다음 한 걸음의 모습이고, 다른 Deployment 가 돌고 있을 때 멈춘 채 놓은 것은 그것을 고른 동안만 그렇다.
   - 클러스터를 고른 동안 막는 키는 앱이 받지 않을 뿐이라 브라우저의 것은 그대로다(⌘D 의 북마크. 연결을 골랐을 때와 같다).
-  - 클러스터를 고른 패널은 #231 까지 제목과 안내 한 줄이다. 클러스터 칸도 그때까지 없다.
 
 ### Service 이름표
 
@@ -151,12 +150,18 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 - Deployment 를 고르면 지금과 같다(들어오는 양 · 처리 한도 · 못 따라간 동안). 이름표의 "자리 없음 N" 은 "Pending N"(그 Deployment 의 것)이 된다. 노드가 뜬 시각의 표시는 클러스터의 노드다.
 - 클러스터를 고르면 고른 것이 없을 때의 그래프(트래픽 · 올 모양 · 응답 시간)에 노드가 뜬 시각의 표시가 더해진다.
 - 앞 시험과 견주기(SPEC-008)는 그대로다.
+- 좁은 화면의 그래프는 지금처럼 트래픽과 올 모양만이다(#231). 클러스터를 고른 것처럼 보이는 것은 클러스터 칸뿐이고, 노드가 뜬 시각의 표시는 없다.
 
 ### 설정 패널
 
 - **클러스터를 고르면**: 제목 "EKS 클러스터", 그 아래 "Deployment N개 · 파드 N"(지금 결과). 묶음 "노드 확장"(SPEC-008 의 칸과 요약 그대로)이 펼쳐진 채로 있다. 지우기·복제 단추는 없다.
 - **Deployment 를 고르면**: 이름 칸, 그 아래 종류 글자가 "Deployment", 제품, **replicas**, 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장"(칸 이름 가운데 파드 최소·최대만 **minReplicas · maxReplicas**). "노드 확장" 묶음 자리에는 한 줄 **"노드 — 클러스터에서 정합니다"** 와 단추 **"클러스터 설정"** 이 있고, 누르면 클러스터가 골라진다.
 - 클러스터의 값을 고치는 것도 되돌리기 한 단계다(SPEC-003 의 묶는 규칙 그대로).
+- 구현하며 정한 것(#231)
+  - "Deployment N개" 는 지금 문서의 것(틀 안에 보이는 블록의 수), "파드 N" 은 모든 Deployment 의 Running 이다. 클러스터를 고른 칸의 머리와 같은 수이고 도는 동안 따라 바뀐다.
+  - "노드 확장"은 처음에 펼쳐져 있지만 접을 수 있다. 접고 펼친 것은 "파드 확장"처럼 다른 것을 고르거나 열어도 이어진다.
+  - "클러스터 설정"을 누르면 누른 단추가 앞 패널과 함께 사라지므로 포커스는 클러스터 패널의 제목으로 간다(다음 Tab 이 "노드 확장"). 틀의 머리로 고르면 포커스는 머리에 남는다.
+  - 되돌리거나 다시 해도 클러스터는 고른 채다(요소의 설정을 되돌릴 때와 같다). Deployment 가 하나도 없게 되면 풀린다.
 - 올리면 뜨는 정보(블록): Deployment 블록의 "자리 없음 N" 은 "Pending N" 이 된다. 나머지는 그대로다.
 
 ### 저장 형식 판 5
@@ -220,22 +225,22 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 
 ### 클러스터 칸과 그래프
 
-- [ ] AC-24 클러스터나 Deployment 하나를 고르면 칸이 있고, 모든 Deployment 의 파드가 놓인 노드에 그려진다 (자동) — Deployment 를 고른 쪽은 #228, 클러스터를 고른 쪽은 #231
-- [ ] AC-25 Deployment 를 고르면 그 파드만 지금의 모양이고 다른 Deployment 의 파드는 옅다. 클러스터를 고르면 모두 지금의 모양이다 (자동) — Deployment 를 고른 쪽과 그릴 값은 #228, 클러스터를 고르는 화면은 #231
+- [x] AC-24 클러스터나 Deployment 하나를 고르면 칸이 있고, 모든 Deployment 의 파드가 놓인 노드에 그려진다 (자동)
+- [x] AC-25 Deployment 를 고르면 그 파드만 지금의 모양이고 다른 Deployment 의 파드는 옅다. 클러스터를 고르면 모두 지금의 모양이다 (자동)
 - [x] AC-26 고른 것과 다른 것, 세 상태가 색 없이도(진하기·채움·빗금·점선) 갈린다 (자동: 모양의 값, 눈으로는 수동 QA)
-- [ ] AC-27 머리의 글자와 걸린 까닭이 고른 것(클러스터 · Deployment)에 따라 정해진다 (자동)
+- [x] AC-27 머리의 글자와 걸린 까닭이 고른 것(클러스터 · Deployment)에 따라 정해진다 (자동)
 - [x] AC-28 파드 칸에 올리면 Deployment 이름과 상태가, 빈자리에는 "빈자리"가 뜬다 (자동)
 - [x] AC-29 노드 상자의 머리에 영역 글자가 번호 차례로 a·b·c 로 돌아가며 붙는다 (자동)
 - [x] AC-30 요약 문장이 클러스터와 Deployment 마다의 수를 요소 목록의 차례로 읽고, 넷을 넘으면 "외 N개"다 (자동)
-- [ ] AC-31 클러스터를 고르면 그래프가 고른 것이 없을 때의 선에 노드가 뜬 시각을 더한 것이다 (자동)
+- [x] AC-31 클러스터를 고르면 그래프가 고른 것이 없을 때의 선에 노드가 뜬 시각을 더한 것이다 (자동)
 
 ### 말과 설정 패널
 
 - [ ] AC-32 EKS 쪽 화면의 말이 "말" 표대로 바뀌고(패널 · 클러스터 칸 · 범례 · 올리면 뜨는 정보 · 그래프 이름표 · 요약 문장), Lambda 와 다른 종류는 그대로다 (자동)
 - [ ] AC-33 쿠버네티스의 말에 올리면 한 줄 설명이 뜬다 (자동)
-- [ ] AC-34 클러스터를 고른 패널에 제목, Deployment 와 파드의 수, "노드 확장" 묶음이 있고 지우기·복제는 없다 (자동)
-- [ ] AC-35 Deployment 의 패널에 "노드 확장" 묶음이 없고 "클러스터 설정" 단추가 클러스터를 고른다 (자동)
-- [ ] AC-36 클러스터의 값을 고치면 되돌리기 한 단계이고, 되돌리면 값과 결과가 돌아온다 (자동)
+- [x] AC-34 클러스터를 고른 패널에 제목, Deployment 와 파드의 수, "노드 확장" 묶음이 있고 지우기·복제는 없다 (자동)
+- [x] AC-35 Deployment 의 패널에 "노드 확장" 묶음이 없고 "클러스터 설정" 단추가 클러스터를 고른다 (자동)
+- [x] AC-36 클러스터의 값을 고치면 되돌리기 한 단계이고, 되돌리면 값과 결과가 돌아온다 (자동)
 
 ### 저장과 예시
 
@@ -266,7 +271,7 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 ## 기술 메모
 
 - **값의 타입**(`src/sim/architecture.ts`): `Architecture.cluster: ClusterSettings`(`{ nodes: NodeSettings }`), `ComputeSettings` 에는 `nodes` 가 없다. 기본값은 `products.ts` 의 `DEFAULT_CLUSTER`. 어느 요소가 Deployment 인지는 같은 파일의 `isDeployment(element)` 하나로 묻는다(제품이 EKS 인 컴퓨트). 범위와 최소 > 최대는 `validate.ts` 가 아키텍처의 문제(target `architecture`, id `null`, field `nodes.max` 처럼)로 알린다.
-- **고치는 명령**(`src/edit/commands.ts`): `{ type: 'setNodes', nodes }` 가 클러스터의 노드 설정을 통째로 바꾼다. 방식 바꾸기 `setScaleMethod` 는 `target: 'pods'` 에만 요소 `id` 가 있고, `target: 'nodes'` 는 클러스터의 것이라 id 가 없다. 패널의 줄은 `linesOf(element, nodes)` 가 만들고, 바꾼 값이 어느 명령인지는 `commandOf` 가 고른다(`src/panel/elementLines.ts`).
+- **고치는 명령**(`src/edit/commands.ts`): `{ type: 'setNodes', nodes }` 가 클러스터의 노드 설정을 통째로 바꾼다. 방식 바꾸기 `setScaleMethod` 는 `target: 'pods'` 에만 요소 `id` 가 있고, `target: 'nodes'` 는 클러스터의 것이라 id 가 없다. 요소 패널의 줄은 `linesOf(element)`, 클러스터 패널의 "노드 확장"은 `nodeGroup(nodes)` 가 만들고(`src/panel/elementLines.ts`), 둘 다 `PanelLines` 가 그린다. 바꾼 값을 어느 명령에 넣을지는 패널이 `commandOf` 로 넘긴다(#231).
 - **상태**(`src/sim/cluster.ts` · `autoscale.ts`): `ClusterState` 는 노드 목록과 파드 목록 하나다. 파드 목록은 **모든 Deployment 의 파드를 만든 차례로** 둔 것이고, 놓인 파드(`PlacedPod`)는 하나씩, 자리 없는 파드(`PendingPods` — `{ deployment, count }`)는 이어서 만든 것끼리 수로 묶는다(개수에 위 끝이 없다). 둘 다 `deployment`(요소 id)를 갖는다. `AutoscaleState` 가 그것과 마지막으로 노드를 부를지 본 걸음, Deployment 마다의 `DeploymentState`(마지막 확인 · 줄이기 창 · `reading`)를 갖는다. `nextAutoscale` 이 걸음의 처음에 클러스터 전체를 한 번 맞춘다(보는 것이 모두 앞 걸음의 값이라 요소를 지나는 차례와 상관없다). Deployment 하나를 처음 상태로 들이는 것은 `admitPods` 이고, 클러스터의 처음 상태(`initialCluster`)도 그것을 차례대로 부른 것이다. 결과에 아직 없는 Deployment 의 칸은 고리의 `getNextCluster()`(한 걸음 미리 계산한 모습)를 읽는다.
 - **결과**: 요소마다 `count`(Running) · `starting`(ContainerCreating) · `unplaced`(Pending, Deployment 가 아니면 `null`) · `canGrow`("늘리는 중"). 노드 목록은 결과의 맨 위 `SimResult.cluster: ClusterResult | null` 이다(Deployment 가 없으면 `null`): `podsPerNode`, `nodes`(번호 · `up` · `upAt` · `pods` — 파드마다 `{ deployment, phase }`), `pending`(`{ deployment, count }` 의 목록, 만든 차례). 같은 값이면 앞의 객체를 그대로 준다(다시 그리지 않게). 그 모습에서 Deployment 하나의 수는 `podsIn(cluster, id)`, 자리 없는 수의 합은 `pendingIn(pending)`. 그래프의 기록은 `readNodeUps(from, to)` 가 클러스터의 것이다.
 - **v0.2 와 같은가**(AC-12): 고치기 전의 계산으로 뽑은 걸음마다의 결과(`src/test/v02Runs.ts`)와 견준다(`src/sim/shared-cluster.test.ts`). 다시 만들지 않는다.
@@ -276,7 +281,7 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 - **틀**: React Flow 의 노드가 아니라 뷰포트에 붙는 그림(`ViewportPortal`)으로 그린다. 그릴 네모는 Deployment 블록의 자리와 크기에서 순수 함수로 구한다(`src/canvas`). 머리만 포인터를 받는다.
 - **Service 이름표**: 글자는 `src/display/service.ts`(`servicesOf`), 자리는 `src/canvas/servicePlace.ts`(`servicePlaces` — 아키텍처에서만 나와 `toFlow` 가 연결에 싣는다), 그림은 `src/canvas/ServiceLabel`. 연결 그림(`ConnectionEdge`)이 `blockStore` 의 `getService` 로 자기 글자만 읽어, 글자가 바뀐 연결만 다시 그린다. 모든 선·점 위에 오게 React Flow 의 `EdgeLabelRenderer` 에 그린다.
 - **Service 이름표**: 연결 그림(`FlowEdge`)의 이름표 자리에. 글자는 순수 함수(`src/display`)가 만든다.
-- **클러스터 칸**(`src/cluster`, #228): `clusterDataOf(cluster, workloads, picked, cappedBy)` 의 `picked` 가 고른 Deployment 의 id 이고, `null` 이면 클러스터를 고른 것이라 모두 진하다. 칸 하나는 `ClusterPod`(이름 · 상태 · `other` 옅은가 · `down` 문제 색인가)이고 빈자리는 `null`. 칸의 글자는 `clusterText.ts` 에 모은다. `createClusterReader` 는 클러스터의 모습 · 걸린 까닭 · 고른 것과 그 무너짐 · Deployment 들의 이름이 그대로면 앞의 객체를 준다. 올리면 뜨는 정보는 그림과 따로 그려 포인터가 움직여도 칸을 다시 그리지 않는다.
+- **클러스터 칸**(`src/cluster`, #228): `clusterDataOf(cluster, workloads, picked, cappedBy)` 의 `picked` 가 고른 Deployment 의 id 이고, `null` 이면 클러스터를 고른 것이라 모두 진하다. 칸 하나는 `ClusterPod`(이름 · 상태 · `other` 옅은가 · `down` 문제 색인가)이고 빈자리는 `null`. 칸의 글자는 `clusterText.ts` 에 모은다. 화면이 지금 보일 모습(결과의 것인가, 다음 한 걸음의 것인가)과 "노드 최대"의 판정(`isNodeCapped`)은 `src/display/shownCluster.ts` 하나에 있고, 틀의 머리(`createClusterHeadReader`) · 칸(`createClusterReader`) · 패널의 파드 수(`createRunningPodsReader`)가 같이 읽는다(#231). `createClusterReader` 는 클러스터의 모습 · 걸린 까닭 · 고른 것과 그 무너짐 · Deployment 들의 이름이 그대로면 앞의 객체를 준다. 올리면 뜨는 정보는 그림과 따로 그려 포인터가 움직여도 칸을 다시 그리지 않는다.
 - **저장**(`src/sim/format.ts`): 맨 위에 `cluster`. 판 4 → 5 는 `fromVersion4`(합치기)이고 앞 판의 길은 그대로 잇는다. v0.2.0 이 쓴 글자는 `src/test/savedV4.ts` 에 있다 — 다시 쓰지 않는다.
 - **말**: 화면의 말은 글자를 만드는 순수 함수와 `src/display` 에 모여 있다. 쿠버네티스의 말과 그 설명도 한곳에 둔다(뒤의 i18n 을 위해).
 - **나누는 차례(안)**: ① 타입 · 저장 판 5 · 계산(화면은 클러스터를 고른 것처럼 그대로 돌게) → ② 클러스터 칸(여럿의 파드, 고른 것만 진하게, 말) → ③ 틀과 클러스터 고르기 · 패널 → ④ Service 이름표 → ⑤ 예시 → ⑥ 마무리. ①이 가장 크고 나머지의 바탕이다.
@@ -302,3 +307,4 @@ SPEC-006 의 칸이 클러스터의 것이 된다.
 | 2026-12-23 | #227 도는 중에 replicas · 파드 확장 켜고 끄기 · 들어오는 Deployment 는 그것만 처음 상태로 맞춘다. "도는 중에 설정을 바꾸면"에 구현하며 정한 경계(뜨는 중인 노드, 기다리던 Pending 과의 차례, 새로 세는 것과 이어 세는 것, 하나뿐일 때 v0.2 와 다른 점, 멈춘 동안의 칸) |
 | 2026-12-23 | #228 클러스터 칸에 고른 워크로드만 진하게. "클러스터 칸"에 정한 것(고르지 않은 것이 무너진 동안 · 뜨는 정보가 바뀌고 사라지는 때 · 뜨는 중인 노드의 영역 글자 · 감기는 범례 · 파드가 없는 Deployment 의 요약). 화면의 말은 #229 까지 "도는 중 · 뜨는 중 · 자리 없음" 이다 |
 | 2026-12-23 | #228 노드 상자의 폭을 글자와 떼어 냄: 글꼴 폭에 따라 한 줄의 상자 수가 달라져 기본값의 범위에 스크롤이 생기던 것(리눅스 CI)을 고침. 넘치는 머리는 "노드"가 빠지고 번호와 영역 글자가 남는다 |
+| 2026-12-23 | #231 클러스터를 골랐을 때의 패널 · 칸 · 그래프. "설정 패널"에 구현하며 정한 것(Deployment 와 파드를 세는 법, 접기, 포커스, 되돌린 뒤), "캔버스의 틀"에 머리와 칸이 같은 모습을 세는 규칙, "그래프"에 좁은 화면. SPEC-006 의 좁은 화면(AC-25)은 Deployment 가 있으면 클러스터를 고른 것 같은 칸으로 바뀜 |

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, opened, openFromMenu } from './docPage'
+import { blockNamed, clusterHeadOf, opened, openFromMenu } from './docPage'
 
 // 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
@@ -90,11 +90,13 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     const cluster = page.getByRole('img', { name: /^EKS 클러스터\. / })
     await expect(cluster).toHaveAccessibleName(/^EKS 클러스터\. 노드 3\. /)
 
-    await page.getByRole('button', { name: '노드 확장' }).click()
+    // 노드 설정은 클러스터의 것이다(SPEC-010). 고친 뒤 못 따라간 동안을 보러 API 서버로 돌아온다
+    await clusterHeadOf(page).click()
     const startup = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드가 뜨는 시간' })
     await expect(startup).toHaveValue('60')
     await startup.fill('30')
     await startup.press('Enter')
+    await blockNamed(page, 'API 서버').click()
     await page.getByRole('button', { name: '처음부터' }).click()
     await expect(page.getByRole('button', { name: '멈춤' })).toBeVisible()
     await finished(page)
@@ -121,9 +123,9 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     await page.goto('/')
     await opened(page)
     await openFromMenu(page, '자동 확장하는 API')
-    await blockNamed(page, 'API 서버').click()
-    await nodes.getByRole('button', { name: '노드 확장' }).click()
+    await clusterHeadOf(page).click()
     await method.selectOption('Cluster Autoscaler')
+    await blockNamed(page, 'API 서버').click()
     await page.getByRole('button', { name: '처음부터' }).click()
     await page.getByRole('radio', { name: '16배' }).check()
     await finished(page)
@@ -135,7 +137,9 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     expect(Math.abs(slow[0].to - 240)).toBeLessThanOrEqual(2)
     const slowLimit = await line('limit').getAttribute('d')
 
+    await clusterHeadOf(page).click()
     await method.selectOption('Karpenter')
+    await blockNamed(page, 'API 서버').click()
     await page.getByRole('button', { name: '처음부터' }).click()
     await expect(previousLegend).toBeVisible()
     await expect(line('previous')).toHaveAttribute('d', slowLimit ?? '')

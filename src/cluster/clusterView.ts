@@ -1,10 +1,10 @@
 // 결과의 클러스터 → 클러스터 칸이 그릴 값 (SPEC-006 "클러스터 칸"). React 를 모르는 순수 함수.
-// 어느 컴퓨트의 칸을 그리는지, 걸린 까닭, 요약 문장도 여기서 정한다
+// 어느 Deployment 를 골랐는지, 걸린 까닭, 요약 문장도 여기서 정한다
 import type { Architecture, ComputeElement, ComputeSettings, NodeSettings, SimElement } from '../sim/architecture'
 import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
 import { isDeployment } from '../sim/products'
 import type { SimResult } from '../sim/step'
-import { topologyOf } from '../sim/topology'
+import { createShownClusterReader, isNodeCapped, type ClusterArchitectures } from '../display/shownCluster'
 import { MAX_WAITING_PODS, type ClusterData, type ClusterPod, type PodState } from './clusterData'
 import { CLUSTER_NAME, summaryOf } from './clusterText'
 
@@ -13,19 +13,6 @@ export function pickedClusterOf(picked: SimElement | null): ComputeElement | nul
   return picked !== null && isDeployment(picked) ? picked : null
 }
 
-// 고르기가 없는 좁은 화면: 자동 확장을 켠 EKS 가운데 연결 방향 순서로 첫째
-export function firstClusterOf(architecture: Architecture): ComputeElement | null {
-  for (const element of topologyOf(architecture).order) {
-    const found = pickedClusterOf(element)
-    if (found?.settings.autoscale?.enabled) return found
-  }
-  return null
-}
-
-// current: 지금 아키텍처. stepped: 지금 결과를 낸 아키텍처(멈춘 동안 고친 것이 들어 있지 않다)
-// nextCluster: current 로 한 걸음 가면 될 클러스터의 모습(고리의 getNextCluster)
-export type ClusterArchitectures = { readonly current: Architecture; readonly stepped: Architecture; readonly nextCluster: () => ClusterResult | null }
-
 // 칸이 알아야 하는 Deployment 하나
 export type Workload = {
   readonly id: string
@@ -33,33 +20,24 @@ export type Workload = {
   readonly down: boolean // 무너짐인가
 }
 
-// 그릴 값을 만든다. 클러스터의 모습(cluster 객체)·걸린 까닭·고른 Deployment 와 그 무너짐·Deployment 들의 이름이 그대로면 앞의 객체를 그대로 준다.
-// 걸린 까닭은 그 결과를 낸 아키텍처로 가른다: 멈춘 동안 바꾼 설정이 이어 가기 전에 "파드 최대"를 붙이거나 떼지 않게 한다. 이름은 바로 바뀐다(블록과 같다)
-export function createClusterReader(): (element: ComputeElement, architectures: ClusterArchitectures, result: SimResult) => ClusterData | null {
-  let last: { id: string; cluster: ClusterResult; workloads: readonly Workload[]; data: ClusterData } | null = null
-  let next: { architecture: Architecture; result: SimResult; cluster: ClusterResult | null } | null = null
-  // 다음 걸음의 모습은 부를 때마다 새로 계산하므로 아키텍처와 결과가 그대로면 앞의 것을 쓴다(값이 그대로인데 다시 그리지 않게)
-  const nextClusterOf = ({ current, nextCluster }: ClusterArchitectures, result: SimResult) => {
-    if (next?.architecture !== current || next.result !== result) next = { architecture: current, result, cluster: nextCluster() }
-    return next.cluster
-  }
-  return (element, architectures, result) => {
-    const { current, stepped } = architectures
-    const { id } = element
-    const values = result.elements.get(id)
-    const before = stepped.elements.find((candidate) => candidate.id === id)
-    // 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것) 다음 걸음의 모습: 다른 Deployment 의 파드는 그대로이고 이것만 처음 상태로 들어온다(SPEC-010)
-    const inResult = before !== undefined && isDeployment(before) && values !== undefined && values.unplaced !== null
-    const cluster = inResult ? result.cluster : nextClusterOf(architectures, result)
-    if (cluster === null) return null
+// 그릴 값을 만든다. picked 는 고른 Deployment, null 이면 클러스터를 고른 것이다.
+// 클러스터의 모습(cluster 객체)·걸린 까닭·고른 것과 그 무너짐·Deployment 들의 이름이 그대로면 앞의 객체를 그대로 준다. 이름은 멈춘 동안에도 바로 바뀐다(블록과 같다)
+export function createClusterReader(): (picked: ComputeElement | null, architectures: ClusterArchitectures, result: SimResult) => ClusterData | null {
+  const readShown = createShownClusterReader()
+  let last: { pickedId: string | null; cluster: ClusterResult; workloads: readonly Workload[]; data: ClusterData } | null = null
+  return (picked, architectures, result) => {
+    const pickedId = picked?.id ?? null
+    const shown = readShown(pickedId, architectures, result)
+    if (shown === null) return null
 
-    const settings = inResult ? before.settings : element.settings
-    const drawn = inResult ? stepped : current
-    const cappedBy = cappedByOf(cluster, id, settings, drawn.cluster.nodes, values?.utilization ?? null)
-    const workloads = workloadsOf(drawn, current, result)
-    const same = last !== null && last.id === id && last.cluster === cluster && last.data.cappedBy === cappedBy && sameWorkloads(last.workloads, workloads, id)
-    const data = last !== null && same ? last.data : clusterDataOf(cluster, workloads, id, cappedBy)
-    last = { id, cluster, workloads, data }
+    const { cluster, drawn } = shown
+    const { nodes } = drawn.cluster
+    const deployment = drawn.elements.filter(isDeployment).find(({ id }) => id === pickedId)
+    const cappedBy = deployment ? cappedByOf(cluster, deployment.id, deployment.settings, nodes, result.elements.get(deployment.id)?.utilization ?? null) : nodeCapOf(cluster, nodes)
+    const workloads = workloadsOf(drawn, architectures.current, result)
+    const same = last !== null && last.pickedId === pickedId && last.cluster === cluster && last.data.cappedBy === cappedBy && sameWorkloads(last.workloads, workloads, pickedId)
+    const data = last !== null && same ? last.data : clusterDataOf(cluster, workloads, pickedId, cappedBy)
+    last = { pickedId, cluster, workloads, data }
     return data
   }
 }
@@ -70,9 +48,9 @@ function workloadsOf(drawn: Architecture, current: Architecture, result: SimResu
   return drawn.elements.filter(isDeployment).map(({ id, name }) => ({ id, name: names.get(id) ?? name, down: result.elements.get(id)?.status === 'down' }))
 }
 
-// 그릴 값이 같을 것인가. 고르지 않은 것의 무너짐은 칸에 보이지 않아 묻지 않는다
-function sameWorkloads(before: readonly Workload[], after: readonly Workload[], picked: string): boolean {
-  return before.length === after.length && before.every(({ id, name, down }, index) => id === after[index].id && name === after[index].name && (id !== picked || down === after[index].down))
+// 그릴 값이 같을 것인가. Deployment 를 골랐으면 고르지 않은 것의 무너짐은 칸에 보이지 않아 묻지 않는다
+function sameWorkloads(before: readonly Workload[], after: readonly Workload[], picked: string | null): boolean {
+  return before.length === after.length && before.every(({ id, name, down }, index) => id === after[index].id && name === after[index].name && ((picked !== null && id !== picked) || down === after[index].down))
 }
 
 // picked: 고른 Deployment 의 id. 그 파드만 진하고 나머지는 옅다(머리의 파드 수도 그것의 것). null(클러스터를 고름)이면 모두 진하다.
@@ -121,11 +99,25 @@ function firstPending(pending: ClusterResult['pending'], max: number): string[] 
   return deployments
 }
 
-// 더 늘 수 없어 걸린 까닭. 노드 최대는 클러스터의 것(어느 Deployment 의 파드라도 자리가 없으면), 파드 최대는 고른 Deployment 의 것이다
+// 클러스터를 골랐을 때의 걸린 까닭. 파드 최대는 Deployment 의 것이라 없다
+function nodeCapOf(cluster: ClusterResult, nodes: NodeSettings): ClusterData['cappedBy'] {
+  return isNodeCapped(cluster, nodes) ? 'nodes' : null
+}
+
+// Deployment 를 골랐을 때의 걸린 까닭. 노드 최대는 클러스터의 것(어느 Deployment 의 파드라도 자리가 없으면), 파드 최대는 고른 Deployment 의 것이다
 // 둘 다 걸렸으면 노드 최대: 파드 최대를 올려도 놓일 자리가 없다
 export function cappedByOf(cluster: ClusterResult, id: string, { autoscale }: ComputeSettings, nodes: NodeSettings, utilization: number | null): ClusterData['cappedBy'] {
-  if (cluster.pending.length > 0 && cluster.nodes.length >= nodes.max) return 'nodes'
+  if (isNodeCapped(cluster, nodes)) return 'nodes'
   if (!autoscale?.enabled || utilization === null || utilization <= autoscale.targetUtilization) return null
   const { count, starting, unplaced } = podsIn(cluster, id)
   return count + starting + unplaced >= autoscale.max ? 'pods' : null
+}
+
+// 클러스터를 고른 패널의 파드 수: 모든 Deployment 의 도는 중인 파드(클러스터를 고른 칸의 머리와 같은 수). Deployment 가 없으면 0
+export function createRunningPodsReader(): (architectures: ClusterArchitectures, result: SimResult) => number {
+  const readShown = createShownClusterReader()
+  return (architectures, result) => {
+    const nodes = readShown(null, architectures, result)?.cluster.nodes ?? []
+    return nodes.reduce((total, { pods }) => total + pods.filter(({ phase }) => phase === 'running').length, 0)
+  }
 }
