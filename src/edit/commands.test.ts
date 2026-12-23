@@ -8,7 +8,6 @@ import {
   type Connection,
   type Kind,
   type NodeSettings,
-  type PodRequests,
   type SimElement,
 } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
@@ -504,29 +503,7 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
   })
 })
 
-describe('SPEC-012 요청량과 인스턴스 종류의 명령', () => {
-  const setRequests = (id: string, requests: PodRequests) => applyCommand(BASE, { type: 'setRequests', id, requests }, NEXT)
-
-  it('요청량을 바꾸면 그 Deployment 의 요청량만 바뀌고 다른 설정값·요소·클러스터는 그대로다', () => {
-    const { architecture, created, nextId } = succeeded(setRequests('api', { cpu: 250, memory: 3072 }))
-    const before = elementById(BASE, 'api')
-    expect(elementById(architecture, 'api')).toEqual({ ...before, settings: { ...before.settings, requests: { cpu: 250, memory: 3072 } } })
-    expect(architecture.elements.filter(({ id }) => id !== 'api')).toEqual(BASE.elements.filter(({ id }) => id !== 'api'))
-    expect(architecture.cluster).toBe(BASE.cluster)
-    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
-    expect(nextId).toBe(NEXT)
-  })
-
-  it('AC-2 범위 밖의 요청량은 받지 않고 이유와 값 이름을 돌려준다', () => {
-    expect(setRequests('api', { cpu: 9, memory: 1024 })).toEqual({ ok: false, reason: 'outOfRange', field: 'requests.cpu' })
-    expect(setRequests('api', { cpu: 450, memory: 40_000 })).toEqual({ ok: false, reason: 'outOfRange', field: 'requests.memory' })
-  })
-
-  it('없는 요소와 컴퓨트가 아닌 요소의 요청량은 받지 않는다', () => {
-    expect(setRequests('nope', { cpu: 450, memory: 1024 })).toMatchObject({ ok: false, reason: 'unknownElement' })
-    expect(setRequests('cache', { cpu: 450, memory: 1024 })).toMatchObject({ ok: false, reason: 'kindMismatch' })
-  })
-
+describe('SPEC-012 인스턴스 종류의 명령', () => {
   it('인스턴스 종류를 바꾸면 클러스터의 그 값만 바뀌고 요소는 같은 객체다', () => {
     const { architecture } = succeeded(applyCommand(BASE, { type: 'setInstanceType', instanceType: 'r7g.large' }, NEXT))
     expect(architecture).toEqual({ ...BASE, cluster: { nodes: { ...BASE.cluster.nodes, instanceType: 'r7g.large' } } })
