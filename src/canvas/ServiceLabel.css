@@ -7,7 +7,8 @@
   font-size: var(--text-canvas-note);
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
-  white-space: nowrap;
+  /* 늘 두 줄("Service" / "16/16")이라 글꼴이 넓어도 블록과 틀의 선 사이에 든다. 줄은 빈칸에서만 갈린다 */
+  width: min-content;
   pointer-events: none;
   transform: translate(var(--service-x), var(--service-y));
 }
@@ -30,6 +31,7 @@
 }
 
 .service-label[data-x='before'] {
+  text-align: right;
   --service-x: calc(-100% - var(--service-shift-x));
 }
 

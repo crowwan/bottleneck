@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, boxOf, canvasOf, importFile, opened, type Box } from './docPage'
+import { blockNamed, boxOf, canvasOf, clusterHeadOf, importFile, opened, type Box } from './docPage'
 
 // Service 이름표(SPEC-010 #232)의 실제 배치: 선·화살촉·블록·배지·이름표를 덮지 않는 자리, 확대, 포인터를 가로막지 않는지, 걸음을 따라 바뀌는 수,
 // 선에 올리면 뜨는 정보, 좁은 화면. 이름표는 글자("Service 16/16")로 찾는다. 어느 연결에 붙는지는 src/display/service.test.ts 가 본다
@@ -104,6 +104,44 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
       expect(near).toBeLessThan(60 * scale)
     }
   })
+
+  // Deployment 하나에 저마다 다른 쪽에서 들어온다. 파드가 100개라 글자가 길고, 글자 사이도 벌려 넓은 글꼴을 흉내 낸다
+  const SIDES: ReadonlyArray<readonly [string, ReadonlyArray<readonly [number, number]>]> = [
+    ['왼쪽', [[-200, 0]]],
+    ['왼쪽 위', [[-200, -120]]],
+    ['오른쪽', [[200, 0]]],
+    ['위', [[0, -240]]],
+    ['왼쪽에서 비스듬히 위', [[-120, -240]]],
+    ['아래', [[0, 240]]],
+    ['왼쪽에서 비스듬히 아래', [[-120, 240]]],
+    ['왼쪽 셋', [[-260, -140], [-260, 0], [-260, 140]]],
+    ['오른쪽 셋', [[260, -140], [260, 0], [260, 140]]],
+    ['위 셋', [[-140, -260], [0, -260], [140, -260]]],
+    ['아래 셋', [[-140, 260], [0, 260], [140, 260]]],
+  ]
+  for (const [from, offsets] of SIDES) {
+    test(`${from}에서 들어오는 이름표가 클러스터 틀의 선과 머리에 걸치지 않는다`, async ({ page }) => {
+      const api = deployment('api', 'api', 400, 400, {}, { max: 25 })
+      const elements = [{ ...api, settings: { ...api.settings, count: 100 } }, ...offsets.map(([dx, dy], index) => source(`s${index}`, 400 + dx, 400 + dy, 10))]
+      await importFile(page, fileOf(from, elements, offsets.map((_, index) => call(`c${index}`, `s${index}`, 'api'))))
+      await page.addStyleTag({ content: '.service-label { letter-spacing: 1.5px; }' })
+      await expect(labelsOf(page)).toHaveText(offsets.map(() => 'Service 100/100'))
+
+      await expect(async () => {
+        // 틀은 역할도 이름도 없는 그림이다(PLAYBOOK "요소 찾기"의 예외)
+        const frame = await boxOf(canvasOf(page).getByTestId('cluster-frame'))
+        const block = blockNamed(page, 'api')
+        const others = [await boxOf(clusterHeadOf(page)), await boxOf(block), await boxOf(block.getByText('api', { exact: true }))]
+        for (const label of await Promise.all((await labelsOf(page).all()).map(boxOf))) {
+          expect(label.x).toBeGreaterThan(frame.x)
+          expect(label.y).toBeGreaterThan(frame.y)
+          expect(label.x + label.width).toBeLessThan(frame.x + frame.width)
+          expect(label.y + label.height).toBeLessThan(frame.y + frame.height)
+          for (const other of others) expect(overlaps(label, other)).toBe(false)
+        }
+      }).toPass({ timeout: 5000 })
+    })
+  }
 
   test('AC-21 같은 면으로 여럿이 들어와도 저마다 보이고, 이름표끼리 겹치거나 화살촉을 덮지 않는다', async ({ page }) => {
     const callers = [80, 200, 320].map((y, index) => source(`s${index}`, 200, y, 100))

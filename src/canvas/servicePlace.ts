@@ -1,4 +1,6 @@
 // Service 이름표의 자리 (SPEC-010 "Service 이름표"). 선의 끝(Deployment 쪽)에서 어느 쪽 몇째 줄에 놓는지만 정하고, 띄우는 거리는 CSS 가 토큰으로 준다
+import type { Rect } from '@xyflow/react'
+import { BLOCK_SIZE } from '../edit/footprint'
 import type { Side } from './toFlow'
 
 export type ServicePlace = {
@@ -59,4 +61,33 @@ function across({ side, dx, dy }: InboundLine): number {
 function placeAt(side: Side, first: boolean): Pick<ServicePlace, 'side' | 'x' | 'y'> {
   if (isSideways(side)) return { side, x: side === 'left' ? 'before' : 'after', y: first ? 'above' : 'below' }
   return { side, x: first ? 'before' : 'after', y: side === 'top' ? 'above' : 'below' }
+}
+
+// 이름표가 차지하는 상자(캔버스 좌표). 틀이 이름표까지 감싸는 데 쓴다. 화면을 재지 않아 글꼴과 상관없이 같은 값이다.
+// 띄우는 값은 ServiceLabel.css 와 같은 토큰이고, 같은지는 src/styles/tokens.test.ts 가 본다
+export const EDGE_GAP = 6 // --edge-gap: 블록과 선 끝 사이
+export const EDGE_PORT_SHIFT = 28 // --edge-port-shift: 위·아래 면에서 선 끝이 블록 가운데에서 왼쪽으로 비킨 거리
+export const SERVICE_GAP = 6 // --service-gap
+export const SERVICE_RISE = 20 // --service-rise
+export const SERVICE_ARROW = 12 // --service-arrow
+export const SERVICE_SIZE = { width: 54, height: 27.3 } as const // 두 줄("Service" / "100/100"). 폭은 글자 사이가 벌어져도 드는 넉넉한 값
+
+export function serviceBoxOf(block: { readonly x: number; readonly y: number }, place: ServicePlace): Rect {
+  const { width, height } = SERVICE_SIZE
+  const end = lineEndOf(block, place.side)
+  const sideways = isSideways(place.side)
+  const shiftX = sideways ? (place.crowded ? SERVICE_ARROW : 0) : SERVICE_GAP
+  const shiftY = sideways ? SERVICE_GAP : SERVICE_RISE
+  return {
+    x: place.x === 'before' ? end.x - shiftX - width : end.x + shiftX,
+    y: place.y === 'above' ? end.y - shiftY - (place.row + 1) * height : end.y + shiftY + place.row * height,
+    width,
+    height,
+  }
+}
+
+function lineEndOf({ x, y }: { readonly x: number; readonly y: number }, side: Side): { x: number; y: number } {
+  if (side === 'left') return { x: x - EDGE_GAP, y: y + BLOCK_SIZE.height / 2 }
+  if (side === 'right') return { x: x + BLOCK_SIZE.width + EDGE_GAP, y: y + BLOCK_SIZE.height / 2 }
+  return { x: x + BLOCK_SIZE.width / 2 - EDGE_PORT_SHIFT, y: side === 'top' ? y - EDGE_GAP : y + BLOCK_SIZE.height + EDGE_GAP }
 }
