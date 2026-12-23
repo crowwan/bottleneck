@@ -1,4 +1,5 @@
 import type { MouseEvent, PointerEvent } from 'react'
+import { BOOK_PATH } from '../learn/bookPath'
 import { LEARN_TITLE } from '../learn/learnText'
 import { KINDS, type Kind } from '../sim/architecture'
 import { KindButton } from './KindButton'
@@ -43,7 +44,7 @@ export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUnd
       <div className="palette-tools">
         <ToolButton label="되돌리기" path={UNDO} disabled={!canUndo} onClick={onUndo} />
         <ToolButton label="다시 하기" path={REDO} disabled={!canRedo} onClick={onRedo} />
-        {onShowLearn && <ToolButton label={LEARN_TITLE} path={BOOK} onClick={onShowLearn} focusOnClick />}
+        {onShowLearn && <ToolButton label={LEARN_TITLE} path={BOOK_PATH} onClick={onShowLearn} focusOnClick />}
         {onShowShortcuts && <ToolButton label="단축키" path={HELP} onClick={onShowShortcuts} focusOnClick />}
       </div>
     </div>
@@ -53,8 +54,6 @@ export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUnd
 // 되돌리기·다시 하기 그림(좌표 24×24): 꺾여 돌아가는 화살표. 다시 하기는 좌우를 뒤집은 것
 const UNDO = 'M8 4L3 9l5 5M3 9h11a5.5 5.5 0 0 1 0 11h-4'
 const REDO = 'M16 4l5 5-5 5M21 9H10a5.5 5.5 0 0 0 0 11h4'
-// 펼친 책(같은 좌표): 가운데 접힌 선에서 양쪽으로 벌어진 쪽
-const BOOK = 'M12 7c-2-1.6-5-2-9-2v13c4 0 7 .4 9 2 2-1.6 5-2 9-2V5c-4 0-7 .4-9 2zM12 7v13'
 // 물음표(같은 좌표). 아래 점은 길이가 거의 없는 선이라 둥근 끝이 점으로 보인다
 const HELP = 'M8 8.5a4 4 0 1 1 6 3.5c-1.3.8-2 1.6-2 3M12 19.5v.01'
 

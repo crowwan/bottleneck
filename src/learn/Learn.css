@@ -125,7 +125,7 @@
   background: var(--color-canvas);
 }
 
-.learn-entry code {
+.learn-code {
   padding: 0 var(--space-stack-tight);
   border-radius: var(--radius-sm);
   background: var(--color-canvas);

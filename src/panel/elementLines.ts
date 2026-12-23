@@ -4,6 +4,8 @@
 // "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 패널의 줄(nodeGroup)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import type { EditCommand } from '../edit/commands'
+import type { EntryId } from '../learn/entries'
+import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD } from '../learn/entryOf'
 import {
   NODE_SCALE_METHODS,
   POD_SCALE_METHODS,
@@ -52,6 +54,7 @@ export type SelectLine = {
   readonly label: string
   readonly value: string
   readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
+  readonly learn?: EntryId // 고른 것을 알아보는 항목(확장 방식). 있으면 레이블 옆에 단추가 있다(SPEC-011)
   command(value: string): EditCommand | null
 }
 
@@ -66,6 +69,7 @@ export const SOURCE_NOTE = '초당 요청 수와 모양은 아래 조작 줄에�
 // Deployment 의 패널에서 노드 설정이 어디 있는지 알리는 줄과 단추(SPEC-010)
 export const NODES_NOTE = '노드 — 클러스터에서 정합니다'
 export const CLUSTER_SETTINGS_LABEL = '클러스터 설정'
+export const POD_GROUP_TITLE = '파드 확장'
 export const NODE_GROUP_TITLE = '노드 확장'
 
 type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'hint' | 'unit' | 'value' | 'change'> & {
@@ -176,7 +180,7 @@ function computeLines(element: ComputeElement): PanelLine[] {
 }
 
 function podGroup(id: string, autoscale: AutoscaleSettings, compute: ChangeCompute): GroupLine {
-  return { type: 'group', title: '파드 확장', summary: podSummary(autoscale), lines: podLines(id, autoscale, compute) }
+  return { type: 'group', title: POD_GROUP_TITLE, summary: podSummary(autoscale), lines: podLines(id, autoscale, compute) }
 }
 
 // 자동 확장 켬/끔, 켜면 방식과 그 방식의 줄
@@ -194,6 +198,7 @@ function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompu
       value: autoscale.method,
       values: POD_SCALE_METHODS,
       names: POD_METHOD_NAMES,
+      learn: ENTRY_OF_POD_METHOD[autoscale.method],
       command: (method) => ({ type: 'setScaleMethod', id, target: 'pods', method }),
     }),
     ...POD_METHOD_LINES[autoscale.method].map(number),
@@ -222,6 +227,7 @@ export function nodeGroup(nodes: NodeSettings): GroupLine<NodeSettings> {
         value: nodes.method,
         values: NODE_SCALE_METHODS,
         names: NODE_METHOD_NAMES,
+        learn: ENTRY_OF_NODE_METHOD[nodes.method],
         command: (method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
       }),
       ...NODE_LINES.map(({ key, label, unit }) =>
@@ -248,17 +254,19 @@ type SelectLineSpec<Value extends string> = {
   value: Value
   values: readonly Value[]
   names: { readonly [Key in Value]: string }
+  learn?: EntryId
   command(value: Value): EditCommand
 }
 
 // 고르는 칸이 돌려준 글자를 목록의 값으로 좁혀 명령을 만든다
-function selectLine<Value extends string>({ field, label, value, values, names, command }: SelectLineSpec<Value>): SelectLine {
+function selectLine<Value extends string>({ field, label, value, values, names, learn, command }: SelectLineSpec<Value>): SelectLine {
   return {
     type: 'select',
     field,
     label,
     value,
     options: values.map((candidate) => ({ value: candidate, label: names[candidate] })),
+    learn,
     command(text) {
       const picked = values.find((candidate) => candidate === text)
       return picked === undefined ? null : command(picked)

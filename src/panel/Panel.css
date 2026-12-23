@@ -113,6 +113,59 @@
   text-wrap: balance;
 }
 
+/* 레이블과 그 옆의 단추(방식의 알아보기)는 칸이 다음 줄로 내려가도 붙어 있다 */
+.panel-label-group {
+  display: flex;
+  align-items: center;
+}
+
+/* 방식 옆의 알아보기: 그림만 보이는 단추. 누르는 곳은 --touch-min 이고, 그만큼의 빈 곳을 줄 밖으로 빼 레이블과 칸에 가까이 붙인다 */
+.panel-learn-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin: 0 calc(var(--space-stack) * -1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-sub);
+  cursor: pointer;
+}
+
+.panel-learn-button:hover {
+  color: var(--color-ink);
+}
+
+.panel-learn-button svg {
+  width: var(--icon-ui);
+  height: var(--icon-ui);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--stroke-ui);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 묶음 "알아보기"의 글(SPEC-011): 역할 · 언제 쓰나. 긴 낱말(코드·영어)이 패널을 넓히지 않게 어디서나 끊는다 */
+.panel-learn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gutter);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-learn dt {
+  font-weight: var(--weight-bold);
+}
+
+.panel-learn dd {
+  margin: 0;
+}
+
 /* 올리면 설명이 뜨는 말 */
 .panel-kind[data-hint],
 .panel-label[data-hint] {

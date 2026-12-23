@@ -4,6 +4,7 @@ import { ElementBlock } from '../element/ElementBlock'
 import { Graph } from '../graph/Graph'
 import type { BehindTime, GraphData, GraphMarkerData, GraphPoint, LegendItem } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
+import { MethodLearnButton } from '../panel/LearnOpener'
 import { FieldGroup, NumberField, SelectField, SwitchField } from '../panel/fields'
 import { SettingsPanel } from '../panel/SettingsPanel'
 import { GRAPH_LABEL, NOW, PICKED, PICKED_LEGEND, PICKED_NOW, TRAFFIC_LEGEND, TRAFFIC_ONLY } from './graphSamples'
@@ -69,7 +70,7 @@ export function ScaleSections() {
         <p className="catalog-caption">고른 방식을 받지 않았다(maxReplicas 가 0): 앞 방식인 채로 칸 아래에 알림</p>
         <div className="catalog-panels">
           <SettingsPanel head={<h3 className="panel-title">워커</h3>}>
-            <SelectField label="방식" value="queue" options={POD_METHODS} onChange={noop} alert="사용률 기준의 minReplicas는 1 이상이어야 합니다" />
+            <SelectField label="방식" aside={<MethodLearnButton entryId="keda" onLearn={noop} />} value="queue" options={POD_METHODS} onChange={noop} alert="사용률 기준의 minReplicas는 1 이상이어야 합니다" />
           </SettingsPanel>
         </div>
       </Section>
@@ -133,7 +134,7 @@ function PanelSample({ pods, nodes, podsOpen: initial = false }: { pods: string;
       <NumberField label="자기 일 시간" unit="ms" {...fixed('60')} />
       <FieldGroup title="파드 확장" fold={{ summary: pods, open: podsOpen, onToggle: () => setPodsOpen(!podsOpen) }}>
         <SwitchField label="자동 확장" checked onChange={noop} />
-        <SelectField label="방식" value="utilization" options={POD_METHODS} onChange={noop} />
+        <SelectField label="방식" aside={<MethodLearnButton entryId="hpa" onLearn={noop} />} value="utilization" options={POD_METHODS} onChange={noop} />
         <NumberField label={K8S_WORDS.minReplicas.word} hint={K8S_WORDS.minReplicas.hint} {...fixed('2')} />
         <NumberField label="확인 주기" unit="초" {...fixed('15')} />
       </FieldGroup>

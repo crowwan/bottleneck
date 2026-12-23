@@ -37,6 +37,7 @@ import { createGraphHistory } from './graph/history'
 import { LiveStrip } from './graph/LiveStrip'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { Elapsed } from './loop/Elapsed'
+import type { EntryId } from './learn/entries'
 import { LearnDialog } from './learn/LearnDialog'
 import { useLearn } from './learn/useLearn'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
@@ -118,7 +119,7 @@ export function App({
   const loop = useRef<SimLoop>(null)
   // 그래프 띠의 펼침. 처음에만 화면 폭을 따른다(좁으면 접힘). 저장하지 않는다
   const [graphOpen, setGraphOpen] = useState(wide)
-  const folds = useGroupFolds()
+  const folds = useGroupFolds(usedStorage)
   const [menuOpen, setMenuOpen] = useState(false)
   // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
   const nameButton = useRef<HTMLButtonElement>(null)
@@ -238,6 +239,7 @@ export function App({
         overlay={dialog ?? (menuOpen ? 'nameMenu' : null)}
         onToggleShortcuts={toggleShortcuts}
         onOpenLearn={learn.open}
+        onLearnEntry={learn.openAt}
       />
       {whatsNewDialog}
       {dialog === 'shortcuts' && <ShortcutsDialog ref={shortcutsDialog} mac={mac} wide={wide} onClose={closeShortcuts} />}
@@ -291,13 +293,15 @@ type LiveViewProps = {
   onToggleShortcuts(): void
   // 알아보기 창을 마지막에 본 항목으로 연다(놓기 줄의 단추)
   onOpenLearn(): void
+  // 알아보기 창을 그 항목으로 연다(설정 패널의 "더 보기"와 방식 옆 단추)
+  onLearnEntry(id: EntryId): void
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts, onOpenLearn }: LiveViewProps) {
+function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, mac, onToggleShortcuts, onOpenLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -537,6 +541,7 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             folds={folds}
             clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
             onPickCluster={() => editActions.select({ type: 'cluster' })}
+            onLearn={onLearnEntry}
             onDuplicate={duplicateSelected}
             onDelete={deleteSelected}
           />

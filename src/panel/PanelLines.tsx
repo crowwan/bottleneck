@@ -1,4 +1,5 @@
 import type { EditCommand } from '../edit/commands'
+import type { EntryId } from '../learn/entries'
 import type { KindSettings, NodeSettings } from '../sim/architecture'
 import type { PanelLine } from './elementLines'
 import { FieldGroup, PanelNote, SwitchField } from './fields'
@@ -12,10 +13,11 @@ type PanelLinesProps<Change> = {
   commandOf(change: Change): EditCommand // 줄이 돌려준 값 → 고치는 명령
   actions: PanelActions
   folds: GroupFolds
+  onLearn(id: EntryId): void // 방식 옆 단추: 알아보기 창을 그 항목으로 연다
 }
 
 // 줄 목록을 그린다(요소를 고른 패널과 클러스터를 고른 패널이 같이 쓴다)
-export function PanelLines<Change extends KindSettings | NodeSettings>({ lines, commandOf, actions, folds }: PanelLinesProps<Change>) {
+export function PanelLines<Change extends KindSettings | NodeSettings>({ lines, commandOf, actions, folds, onLearn }: PanelLinesProps<Change>) {
   const renderLine = (line: PanelLine<Change>) => {
     if (line.type === 'group') {
       return (
@@ -32,7 +34,7 @@ export function PanelLines<Change extends KindSettings | NodeSettings>({ lines, 
     if (line.type === 'switch') {
       return <SwitchField key={line.label} label={line.label} checked={line.checked} onChange={(checked) => actions.edit(commandOf(line.change(checked)))} />
     }
-    if (line.type === 'select') return <SelectLineField key={line.label} line={line} actions={actions} />
+    if (line.type === 'select') return <SelectLineField key={line.label} line={line} actions={actions} onLearn={onLearn} />
     return <NumberLineField key={line.field} line={line} command={(value) => commandOf(line.change(value))} actions={actions} />
   }
   return lines.map(renderLine)

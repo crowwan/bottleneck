@@ -30,6 +30,8 @@ import { FieldGroup, NumberField, PanelNote, SelectField, ShareNote, SliderField
 import { ClusterPanel } from '../panel/ClusterPanel'
 import { ClusterLink } from '../panel/ElementPanel'
 import type { PanelActions } from '../panel/panelActions'
+import { LearnGroup } from '../panel/LearnGroup'
+import { MethodLearnButton } from '../panel/LearnOpener'
 import { useGroupFolds } from '../panel/useGroupFolds'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import type { Architecture, Kind, LoadShape } from '../sim/architecture'
@@ -45,6 +47,7 @@ import { baselineAt } from '../test/architectures'
 import '../App.css'
 import { ClusterSections } from './ClusterSections'
 import { FrameSections } from './FrameSections'
+import { LearnPanelSections } from './LearnPanelSections'
 import { LearnSections } from './LearnSections'
 import { LoadSections } from './LoadSections'
 import { QuickSections } from './QuickSections'
@@ -416,6 +419,7 @@ export function Catalog() {
       <ClusterSections />
       <ReleaseSections />
       <ScaleSections />
+      <LearnPanelSections />
       <QuickSections />
       <FrameSections />
       <LearnSections />
@@ -719,6 +723,7 @@ function SliderSample({ label, hint, unit, value, max }: { label: string; hint?:
 function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
   const [autoscale, setAutoscale] = useState(true)
   const [podsOpen, setPodsOpen] = useState(open)
+  const folds = useGroupFolds(null)
   const nameField = useSampleText(name)
   return (
     <PanelFrame>
@@ -734,7 +739,7 @@ function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
           <SwitchField label="자동 확장" checked={autoscale} onChange={setAutoscale} />
           {autoscale && (
             <>
-              <SelectField label="방식" value="utilization" options={POD_METHODS} onChange={() => undefined} />
+              <SelectField label="방식" aside={<MethodLearnButton entryId="hpa" onLearn={() => undefined} />} value="utilization" options={POD_METHODS} onChange={() => undefined} />
               <NumberField label={K8S_WORDS.minReplicas.word} hint={K8S_WORDS.minReplicas.hint} {...fixedText('2')} />
               <NumberField label={K8S_WORDS.maxReplicas.word} hint={K8S_WORDS.maxReplicas.hint} {...fixedText('30')} />
               <NumberField label="기준 사용률" unit="%" {...fixedText('70')} />
@@ -746,6 +751,7 @@ function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
           )}
         </FieldGroup>
         <ClusterLink onPickCluster={() => undefined} />
+        <LearnGroup entryId="deployment" folds={folds} onLearn={() => undefined} />
       </SettingsPanel>
     </PanelFrame>
   )
@@ -755,10 +761,10 @@ function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
 const FIXED_ACTIONS: PanelActions = { edit: () => ({ ok: true }), slide: () => undefined, settle: () => undefined }
 
 function ClusterPanelSample() {
-  const folds = useGroupFolds()
+  const folds = useGroupFolds(null)
   return (
     <PanelFrame>
-      <ClusterPanel counts={clusterCountsText(2, 12)} nodes={DEFAULT_CLUSTER.nodes} actions={FIXED_ACTIONS} folds={folds} />
+      <ClusterPanel counts={clusterCountsText(2, 12)} nodes={DEFAULT_CLUSTER.nodes} actions={FIXED_ACTIONS} folds={folds} onLearn={() => undefined} />
     </PanelFrame>
   )
 }
