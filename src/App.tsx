@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
 import type { Architecture, Kind, LoadShape } from './sim/architecture'
+import { isDeployment } from './sim/products'
 import { validateArchitecture } from './sim/validate'
 import { Canvas } from './canvas/Canvas'
 import type { EditActions } from './canvas/EditContext'
@@ -28,8 +29,9 @@ import { connectableKinds, newElementName, type EditCommand } from './edit/comma
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { moveBy, moveTo } from './edit/moves'
-import { firstClusterOf, pickedClusterOf } from './cluster/clusterView'
+import { pickedClusterOf } from './cluster/clusterView'
 import { LiveCluster } from './cluster/LiveCluster'
+import { LiveClusterCounts } from './cluster/LiveClusterCounts'
 import { pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
 import { LiveStrip } from './graph/LiveStrip'
@@ -313,8 +315,11 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
   if (remaining !== selection) setSelection(remaining)
   // 그래프에 선을 더 그릴 고른 요소. 여럿을 고른 동안은 고른 요소가 없을 때와 같다(SPEC-009 AC-21). 클러스터 칸도 이것을 따른다
   const picked = pickedElementOf(architecture, onlyElementId(selection))
-  // 그래프 띠에 클러스터 칸을 붙일 컴퓨트(SPEC-006): 고른 EKS. 좁은 화면은 고르기가 없어 자동 확장을 켠 첫 EKS
-  const clustered = wide ? pickedClusterOf(picked) : firstClusterOf(architecture)
+  // 그래프 띠의 클러스터 칸(SPEC-010): Deployment 하나나 클러스터를 골랐을 때 있다. 좁은 화면은 고르기가 없어 Deployment 가 있으면 클러스터를 고른 것처럼 보인다
+  const clusterPicked = selection?.type === 'cluster'
+  const pickedDeployment = pickedClusterOf(picked)
+  const deployments = architecture.elements.filter(isDeployment).length
+  const showsCluster = wide ? clusterPicked || pickedDeployment !== null : deployments > 0
   const canvas = useRef<CanvasPlacement>(null)
   // 새로 생긴 요소가 보이는 곳을 벗어났으면 화면이 따라간다(숫자 키·＋·놓기 줄 누르기·복제, SPEC-009 AC-39·AC-40). 끌어다 놓기와 되돌리기에는 쓰지 않는다
   const revealCreated = useCallback(
@@ -509,11 +514,22 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
           <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection}>
             <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
           </Canvas>
-          <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
-            {clustered && <LiveCluster loop={loop} element={clustered} />}
+          <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
+            {showsCluster ? <LiveCluster loop={loop} picked={pickedDeployment} /> : null}
           </LiveStrip>
         </div>
-        {wide && <SelectedPanel architecture={architecture} selection={selection} actions={panelActions} folds={folds} onDuplicate={duplicateSelected} onDelete={deleteSelected} />}
+        {wide && (
+          <SelectedPanel
+            architecture={architecture}
+            selection={selection}
+            actions={panelActions}
+            folds={folds}
+            clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
+            onPickCluster={() => editActions.select({ type: 'cluster' })}
+            onDuplicate={duplicateSelected}
+            onDelete={deleteSelected}
+          />
+        )}
       </div>
       <footer className="app-controls" data-wide={wide}>
         {sourcesOf(architecture).map((source) => (

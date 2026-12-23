@@ -261,21 +261,31 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     })
   }
 
-  test('AC-25 폭 390 에서 띠를 펼치면 그래프 아래에 자동 확장을 켠 EKS 의 칸이 있고 가로로 넘치지 않는다. 그런 것이 없는 예시에는 없다', async ({ page }) => {
+  test('AC-25 SPEC-010 폭 390 에서 띠를 펼치면 자동 확장을 켜지 않은 예시에도 그래프 아래에 클러스터를 고른 것 같은 칸이 있고 가로로 넘치지 않는다. Deployment 가 없으면 없다', async ({ page }) => {
     await visit(page, 390, 844)
     await toggleOf(page).click()
+    for (const name of ['큐로 나눈 비동기 작업', AUTOSCALE]) {
+      if (name === AUTOSCALE) await openFromMenu(page, name)
+      await expect(nameButtonOf(page)).toContainText(name)
+      await expect(clusterOf(page)).toBeInViewport({ ratio: 1 })
+      await expect(clusterOf(page).getByText('EKS 클러스터')).toBeVisible()
+      const graph = await boxOf(graphOf(page))
+      const cluster = await boxOf(clusterOf(page))
+      expect(cluster.y).toBeGreaterThanOrEqual(graph.y + graph.height)
+      expect(cluster.x).toBeGreaterThanOrEqual(0)
+      expect(cluster.x + cluster.width).toBeLessThanOrEqual(390)
+      await expectAllInside(page)
+      expect(await pageWidth(page)).toBe(390)
+    }
+
+    const saved: { name: string; elements: Array<{ id: string }>; connections: unknown[] } = JSON.parse((await exportFile(page)).text)
+    saved.name = '클러스터 없음'
+    saved.elements = saved.elements.filter(({ id }) => id !== 'api')
+    saved.connections = []
+    await importFile(page, { name: 'none.json', text: JSON.stringify(saved) })
+    await expect(nameButtonOf(page)).toContainText(saved.name)
     await expect(graphOf(page)).toBeVisible()
     await expect(clusterOf(page)).toHaveCount(0)
-
-    await openFromMenu(page, AUTOSCALE)
-    await expect(clusterOf(page)).toBeInViewport({ ratio: 1 })
-    const graph = await boxOf(graphOf(page))
-    const cluster = await boxOf(clusterOf(page))
-    expect(cluster.y).toBeGreaterThanOrEqual(graph.y + graph.height)
-    expect(cluster.x).toBeGreaterThanOrEqual(0)
-    expect(cluster.x + cluster.width).toBeLessThanOrEqual(390)
-    await expectAllInside(page)
-    expect(await pageWidth(page)).toBe(390)
   })
 
   test('AC-25 폭 390 에서 띠를 펼치고 접으면 블록이 바뀐 캔버스 높이의 가운데에 다시 놓이고, 손으로 민 뒤에는 그대로다', async ({ page }) => {

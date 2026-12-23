@@ -15,6 +15,7 @@ import { ElementTip } from '../element/ElementTip'
 import { PlusButton } from '../element/PlusButton'
 import { KindIcon } from '../element/KindIcon'
 import { KIND_LABELS } from '../element/kinds'
+import { clusterCountsText } from '../cluster/clusterText'
 import { ArchitectureThumb } from '../doc/ArchitectureThumb'
 import { DocMenu, ExampleRow, FileRow, KeptRow, MenuGroup } from '../doc/DocMenu'
 import type { SaveState } from '../workspace/workspaceStore'
@@ -25,6 +26,10 @@ import { KindPicker } from '../palette/KindPicker'
 import { Palette } from '../palette/Palette'
 import type { FieldText } from '../controls/useDraft'
 import { FieldGroup, NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from '../panel/fields'
+import { ClusterPanel } from '../panel/ClusterPanel'
+import { ClusterLink } from '../panel/ElementPanel'
+import type { PanelActions } from '../panel/panelActions'
+import { useGroupFolds } from '../panel/useGroupFolds'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import type { Architecture, Kind, LoadShape } from '../sim/architecture'
 import { createConnection, DEFAULT_DURATION, KINDS } from '../sim/architecture'
@@ -484,7 +489,7 @@ function EditSections() {
       </Section>
 
       <Section title="설정 패널">
-        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS — 묶음 "파드 확장"·"노드 확장"을 펼침·접힘, Lambda, 캐시, DB) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
+        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, 컴퓨트 EKS — 묶음 "파드 확장"을 펼침·접힘, 그 아래 "클러스터 설정" 단추, Lambda, 캐시, DB) · 클러스터("노드 확장"뿐, 지우기 없음) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
         <div className="catalog-floor catalog-edit">
           <PanelFrame>
             <SettingsPanel />
@@ -501,6 +506,7 @@ function EditSections() {
           </PanelFrame>
           <ComputePanelSample name="API 서버" open />
           <ComputePanelSample name="작업 처리" open={false} />
+          <ClusterPanelSample />
           <PanelFrame>
             <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={fixedText('주문 함수')} />} onDelete={() => undefined}>
               <SelectField label="제품" value="lambda" options={COMPUTE_PRODUCTS} onChange={() => undefined} />
@@ -668,10 +674,6 @@ const SCALE_STEPS = [
   { value: 'one', label: '하나씩' },
   { value: 'double', label: '두 배까지' },
 ] as const
-const NODE_METHODS = [
-  { value: 'karpenter', label: 'Karpenter' },
-  { value: 'clusterAutoscaler', label: 'Cluster Autoscaler' },
-] as const
 const DB_PRODUCTS = [
   { value: 'rds-small', label: 'RDS 작게' },
   { value: 'rds-medium', label: 'RDS 보통' },
@@ -709,11 +711,10 @@ function SliderSample({ label, unit, value, max }: { label: string; unit?: strin
   )
 }
 
-// 컴퓨트(EKS) 견본: 묶음 둘이 접힌 것 / 펼친 것(펼친 패널은 틀보다 길어 패널만 스크롤한다). 눌러 접고 펼치고, 자동 확장을 끄면 켬/끔 줄만 남는다
+// 컴퓨트(EKS) 견본: "파드 확장"이 접힌 것 / 펼친 것, 그 아래 노드 한 줄과 "클러스터 설정"(SPEC-010)(펼친 패널은 틀보다 길어 패널만 스크롤한다). 눌러 접고 펼치고, 자동 확장을 끄면 켬/끔 줄만 남는다
 function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
   const [autoscale, setAutoscale] = useState(true)
   const [podsOpen, setPodsOpen] = useState(open)
-  const [nodesOpen, setNodesOpen] = useState(open)
   const nameField = useSampleText(name)
   return (
     <PanelFrame>
@@ -740,16 +741,20 @@ function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
             </>
           )}
         </FieldGroup>
-        <FieldGroup title="노드 확장" fold={{ summary: 'Karpenter · 뜨는 데 60초', open: nodesOpen, onToggle: () => setNodesOpen(!nodesOpen) }}>
-          <SelectField label="방식" value="karpenter" options={NODE_METHODS} onChange={() => undefined} />
-          <NumberField label="노드당 파드 수" {...fixedText('4')} />
-          <NumberField label="노드 최소" {...fixedText('1')} />
-          <NumberField label="노드 최대" {...fixedText('10')} />
-          <NumberField label="부르기까지" unit="초" {...fixedText('1')} />
-          <NumberField label="노드가 뜨는 시간" unit="초" {...fixedText('60')} />
-          <NumberField label="빈 노드를 지우기까지" unit="초" {...fixedText('0')} />
-        </FieldGroup>
+        <ClusterLink onPickCluster={() => undefined} />
       </SettingsPanel>
+    </PanelFrame>
+  )
+}
+
+// 클러스터를 고른 패널의 견본(SPEC-010). 접고 펼칠 수 있고 값은 바뀌지 않는다
+const FIXED_ACTIONS: PanelActions = { edit: () => ({ ok: true }), slide: () => undefined, settle: () => undefined }
+
+function ClusterPanelSample() {
+  const folds = useGroupFolds()
+  return (
+    <PanelFrame>
+      <ClusterPanel counts={clusterCountsText(2, 12)} nodes={DEFAULT_CLUSTER.nodes} actions={FIXED_ACTIONS} folds={folds} />
     </PanelFrame>
   )
 }

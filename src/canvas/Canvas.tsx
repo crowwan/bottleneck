@@ -34,7 +34,7 @@ import { EditContext, SelectedIdsContext, type EditActions } from './EditContext
 import { createFocusRequest, FocusRequestContext, type FocusRequest } from './focusRequest'
 import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
 import { SelectBox } from './SelectBox'
-import { addElements, elementsSelection, selectedElementIds, withLead, type Selection } from './selection'
+import { addElements, elementsSelection, onlyElementId, selectedElementIds, withLead, type Selection } from './selection'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
@@ -159,7 +159,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             isValidConnection={connecting.handlers?.isValidConnection}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
-            {frame && <LiveClusterFrame loop={loop} rect={frame} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
+            {frame && <LiveClusterFrame loop={loop} rect={frame} pickedId={onlyElementId(selection)} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
             <InitialView refit={!editable} frame={frame} />
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             <Panel position="bottom-left">

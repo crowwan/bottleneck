@@ -290,6 +290,20 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     expect(nodeUps()).toEqual([])
   })
 
+  it('SPEC-010 AC-31 클러스터를 고르면 범례와 이름표는 고른 것이 없을 때와 같고 노드가 뜬 시각이 더해진다. 풀면 사라진다', () => {
+    const frames = renderApp()
+    runFor(frames, 300)
+    const nothing = { lines: linesInRate(), legend: legend(), marker: marker('now')?.textContent }
+    expect(nodeUps()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: /^EKS 클러스터/ }))
+    expect({ lines: linesInRate(), legend: legend(), marker: marker('now')?.textContent }).toEqual(nothing)
+    expect(nodeUps()).toEqual([['노드 2', '45%'], ['', '50%']])
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(nodeUps()).toEqual([])
+  })
+
   it('AC-30 포인터를 올리면 그 시각의 파드·자리 없음이 뜨고, 클러스터 칸은 지금의 모습 그대로다', () => {
     const frames = renderApp()
     pick('API 서버')

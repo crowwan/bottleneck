@@ -21,6 +21,11 @@ export function blockNamed(page: Page, name: string): Locator {
   return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
 }
 
+// 클러스터 틀의 머리(SPEC-010). 누르면 클러스터를 고른다
+export function clusterHeadOf(page: Page): Locator {
+  return canvasOf(page).getByRole('button', { name: /^EKS 클러스터/ })
+}
+
 export function paletteButton(page: Page, name: string): Locator {
   return page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name })
 }

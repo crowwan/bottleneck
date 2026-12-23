@@ -74,21 +74,20 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     }))
 
-  test('AC-20 높이 720 에서 둘 다 접힌 EKS 패널은 스크롤 없이 맨 아래 "지우기"까지 다 보인다', async ({ page }) => {
+  test('AC-20 높이 720 에서 "파드 확장"을 접은 EKS 패널은 스크롤 없이 "클러스터 설정"과 맨 아래 "지우기"까지 다 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await blockNamed(page, 'API 서버').click()
 
-    for (const title of ['파드 확장', '노드 확장']) await expect(panelOf(page).getByRole('button', { name: title, expanded: false })).toBeInViewport({ ratio: 1 })
-    await expect(panelOf(page).getByRole('button', { name: '지우기' })).toBeInViewport({ ratio: 1 })
+    await expect(panelOf(page).getByRole('button', { name: '파드 확장', expanded: false })).toBeInViewport({ ratio: 1 })
+    for (const name of ['클러스터 설정', '지우기']) await expect(panelOf(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 })
     expect(await overflowOf(page)).toEqual({ panel: 0, page: 0 })
   })
 
-  test('AC-20 높이 720 에서 둘 다 펼치면 패널만 스크롤하고, 휠로 끝까지 내리면 마지막 줄과 "지우기"가 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
+  test('AC-20 높이 720 에서 펼치면 패널만 스크롤하고, 휠로 끝까지 내리면 마지막 줄과 "지우기"가 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await blockNamed(page, 'API 서버').click()
     const rowHeight = async () => (await fieldOf(page, '자기 일 시간').boundingBox())?.height
     const before = await rowHeight()
-    await panelOf(page).getByRole('button', { name: '노드 확장' }).click()
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
     // 진짜 체크박스는 그린 길 아래에 투명하게 깔려 있어, 사람이 누르듯 줄(레이블)을 누른다
     await panelOf(page).getByText('자동 확장').click()
@@ -103,7 +102,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
     await page.mouse.wheel(0, 5000)
 
     await expect(remove).toBeInViewport({ ratio: 1 })
-    await expect(fieldOf(page, '빈 노드를 지우기까지')).toBeInViewport({ ratio: 1 })
+    await expect(fieldOf(page, '파드가 뜨는 시간')).toBeInViewport({ ratio: 1 })
     expect(await rowHeight()).toBe(before)
     await remove.click()
     await expect(blockNamed(page, 'API 서버')).toHaveCount(0)
@@ -112,7 +111,6 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
   test('AC-15·16 방식을 고르는 칸의 글자가 잘리지 않는다(패널 폭 232)', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
-    await panelOf(page).getByRole('button', { name: '노드 확장' }).click()
     await panelOf(page).getByText('자동 확장').click()
 
     for (const [title, method] of [
@@ -120,6 +118,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
       ['파드 확장', 'queue'],
       ['노드 확장', 'clusterAutoscaler'],
     ]) {
+      if (title === '노드 확장') await panelOf(page).getByRole('button', { name: '클러스터 설정' }).click()
       const select = panelOf(page).getByRole('group', { name: title }).getByRole('combobox', { name: '방식' })
       await select.selectOption(method)
       // 고른 글자의 폭을 칸의 글꼴로 재어 칸 안쪽 폭과 견준다(select 는 글자가 넘쳐도 scrollWidth 에 드러나지 않는다)

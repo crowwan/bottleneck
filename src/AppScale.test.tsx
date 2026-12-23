@@ -38,6 +38,11 @@ function pick(name: string): void {
   fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: new RegExp(`^${name},`) }))
 }
 
+// 노드 설정은 클러스터를 고른 패널에 있다(SPEC-010). 틀의 머리를 누른다
+function pickCluster(): void {
+  fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: /^EKS 클러스터/ }))
+}
+
 function group(title: string): HTMLElement {
   return within(screen.getByRole('complementary', { name: '설정' })).getByRole('group', { name: title })
 }
@@ -64,7 +69,6 @@ describe('SPEC-008 확장 방식 — 앱', () => {
     const frames = renderApp()
     pick('API 서버')
     toggleGroup('파드 확장')
-    toggleGroup('노드 확장')
     const atStart = clusterSummary()
     // 1:00 에 뛰어 파드가 늘고 노드를 기다리는 1:39. 다음 확인(1:45)까지 몇 초가 남아 방식의 차이가 아직 나오지 않는다
     runFrames(frames, 165)
@@ -73,6 +77,7 @@ describe('SPEC-008 확장 방식 — 앱', () => {
     expect(before.summary).toMatch(/뜨는 중|자리 없음/)
 
     chooseMethod('파드 확장', 'queue')
+    pickCluster()
     chooseMethod('노드 확장', 'clusterAutoscaler')
     expect(clusterSummary()).toBe(before.summary)
     expect(elapsedSeconds()).toBe(before.elapsed)
@@ -85,19 +90,25 @@ describe('SPEC-008 확장 방식 — 앱', () => {
 
   it('AC-19 펼침은 다른 요소를 골랐다 돌아와도, 다른 것을 열어도 이어지고 되돌릴 것을 만들지 않는다', () => {
     renderApp()
+    const head = (title: string) => within(group(title)).getByRole('button', { name: title })
     pick('API 서버')
+    toggleGroup('파드 확장')
+    pickCluster()
+    // 클러스터의 묶음은 처음부터 펼쳐져 있다(SPEC-010 AC-34)
+    expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'true')
     toggleGroup('노드 확장')
     pick('DB')
     pick('API 서버')
-
-    const head = (title: string) => within(group(title)).getByRole('button', { name: title })
-    expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'true')
-    expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'false')
+    expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'true')
+    pickCluster()
+    expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
 
     fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: /자동 확장하는 API/ }))
     fireEvent.click(within(screen.getByRole('group', { name: '이름 메뉴' })).getByRole('button', { name: 'API 서버 + DB' }))
     pick('API 서버')
-    expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'true')
+    expect(head('파드 확장')).toHaveAttribute('aria-expanded', 'true')
+    pickCluster()
+    expect(head('노드 확장')).toHaveAttribute('aria-expanded', 'false')
   })
 })

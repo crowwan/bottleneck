@@ -19,8 +19,8 @@ export type ClusterNode = {
 }
 
 export type ClusterData = {
-  readonly name: string // 고른 Deployment 의 이름
-  readonly running: number // 머리의 "파드 N": 고른 Deployment 의 도는 중인 파드 수
+  readonly name: string // 고른 Deployment 의 이름, 클러스터를 골랐으면 "EKS 클러스터"
+  readonly running: number // 머리의 "파드 N": 고른 Deployment 의 도는 중인 파드 수, 클러스터를 골랐으면 모두를 더한 수
   readonly readyNodes: number // 머리의 "노드 N": 클러스터의 뜬 노드 수
   readonly cappedBy: 'pods' | 'nodes' | null // 더 늘 수 없어 걸린 까닭("파드 최대"·"노드 최대")
   readonly nodes: readonly ClusterNode[] // 클러스터의 모든 노드, 번호 차례. 칸은 모든 Deployment 의 파드다(SPEC-010)

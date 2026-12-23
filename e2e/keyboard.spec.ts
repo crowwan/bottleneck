@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { nameButtonOf, versionButtonOf } from './docPage'
+import { clusterHeadOf, nameButtonOf, versionButtonOf } from './docPage'
 import { ringArea } from './focusRing'
 
 // SPEC-003 AC-31: 놓기 줄·캔버스·설정 패널을 키보드만으로 쓸 수 있는지, 칸·단추마다 이름이 있고 포커스가 보이는지.
@@ -206,7 +206,6 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
   test('AC-31 요소 패널(자동 확장을 켠 컴퓨트)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
-    await panelOf(page).getByRole('button', { name: '노드 확장' }).click()
     await panelOf(page).getByText('자동 확장').click()
     await expect(panelOf(page).getByRole('textbox', { name: '파드가 뜨는 시간' })).toBeVisible()
 
@@ -215,12 +214,27 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
     // 이름·제품·개수(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간,
     // 파드 확장(머리·자동 확장·방식·파드 최소·파드 최대·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림·파드가 뜨는 시간),
-    // 노드 확장(머리·방식·노드당 파드 수·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지), 지우기
-    expect(visited).toBe(25)
+    // 클러스터 설정, 지우기
+    expect(visited).toBe(18)
+  })
+
+  test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {
+    await tabTo(page, blockNamed(page, 'API 서버'))
+    await page.keyboard.press('Enter')
+    await tabTo(page, panelOf(page).getByRole('button', { name: '클러스터 설정' }))
+    await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
+
+    await expect(clusterHeadOf(page)).toHaveAccessibleName(/, 고름$/)
+    await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
+    // 머리·방식·노드당 파드 수·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지
+    expect(await walkWithTab(page, panelOf(page))).toBe(8)
   })
 
   test('SPEC-006 AC-34 키보드만으로 노드 설정을 바꿀 수 있고(받지 않는 값은 알림 뒤 고쳐 넣기) 칸마다 포커스 링이 보인다', async ({ page }) => {
-    await tabTo(page, blockNamed(page, 'API 서버'))
+    await tabTo(page, clusterHeadOf(page))
     await page.keyboard.press('Enter')
     const nodes = panelOf(page).getByRole('group', { name: '노드 확장' })
     const typeOver = async (text: string) => {
@@ -231,7 +245,6 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
     await tabTo(page, nodes.getByRole('button', { name: '노드 확장' }))
     await expectVisibleFocus(page)
-    await page.keyboard.press('Enter')
     await tabTo(page, nodes.getByRole('textbox', { name: '노드당 파드 수' }))
     for (const [name, value] of [
       ['노드당 파드 수', '8'],
@@ -254,8 +267,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
       await expect(field).not.toHaveAttribute('aria-invalid')
       await page.keyboard.press('Tab')
     }
-    // 묶음 다음은 "지우기"
-    await expect(panelOf(page).getByRole('button', { name: '지우기' })).toBeFocused()
+    // 묶음이 패널의 끝이다(클러스터에는 지우기가 없다)
+    await expect(panelOf(page).locator(':focus')).toHaveCount(0)
 
     // ⌘Z 한 번에 줄 하나씩 돌아온다
     await page.keyboard.press('ControlOrMeta+z')
@@ -263,16 +276,18 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })).toHaveValue('20')
   })
 
-  test('SPEC-008 AC-34 키보드만으로 확장 묶음을 펼쳐 방식을 바꾸고 값을 고친 뒤 접으면, 접힌 요약이 바꾼 방식과 값이다', async ({ page }) => {
-    await tabTo(page, blockNamed(page, 'API 서버'))
+  test('SPEC-008 AC-34 키보드만으로 확장 묶음을 접었다 펼쳐 방식을 바꾸고 값을 고친 뒤 접으면, 접힌 요약이 바꾼 방식과 값이다', async ({ page }) => {
+    await tabTo(page, clusterHeadOf(page))
     await page.keyboard.press('Enter')
     const nodes = panelOf(page).getByRole('group', { name: '노드 확장' })
     const head = nodes.getByRole('button', { name: '노드 확장' })
     const method = nodes.getByRole('combobox', { name: '방식' })
     const startup = nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })
 
-    // 펼치기
+    // 클러스터의 묶음은 펼쳐진 채 시작한다(SPEC-010). 접었다 펼치기
     await tabTo(page, head)
+    await expect(head).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Enter')
     await expect(head).toHaveAttribute('aria-expanded', 'false')
     await page.keyboard.press('Enter')
     await expect(head).toHaveAttribute('aria-expanded', 'true')

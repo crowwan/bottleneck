@@ -1,6 +1,6 @@
 import { Cluster } from '../cluster/Cluster'
 import { MAX_WAITING_PODS, type ClusterData, type ClusterNode, type ClusterPod, type PodState } from '../cluster/clusterData'
-import { summaryOf } from '../cluster/clusterText'
+import { CLUSTER_NAME, summaryOf } from '../cluster/clusterText'
 import { Graph } from '../graph/Graph'
 import type { GraphMarkerData, GraphNodeUp } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
@@ -60,6 +60,27 @@ function clusterOf(drawn: readonly ClusterNode[], { waiting = 0, othersWaiting =
 const GROWING = clusterOf([up(1, { running: 4 }), up(2, { running: 1, starting: 2 }), booting(3)], { waiting: 3, down: true })
 const DEFAULT_RANGE = clusterOf(fullNodes(10), { waiting: 4, down: true, cappedBy: 'nodes' })
 
+// 클러스터를 골랐을 때(SPEC-010): API 서버만 무너졌다
+const WHOLE: ClusterData = {
+  name: CLUSTER_NAME,
+  running: 7,
+  readyNodes: 2,
+  cappedBy: 'nodes',
+  nodes: [
+    { number: 1, ready: true, slots: [...repeat(3, pod('running', { down: true })), { ...pod('running'), workload: WORKER }] },
+    { number: 2, ready: true, slots: [...repeat(3, { ...pod('running'), workload: WORKER }), pod('starting')] },
+  ],
+  waiting: 2,
+  waitingPods: repeat(2, pod('waiting')),
+  hasOthers: false,
+  summary: summaryOf({
+    readyNodes: 2,
+    startingNodes: 0,
+    workloads: [{ name: API, running: 3, starting: 1, waiting: 2 }, { name: WORKER, running: 4, starting: 0, waiting: 0 }],
+    cappedBy: 'nodes',
+  }),
+}
+
 const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '노드 하나, 빈자리 하나', data: clusterOf([up(1, { running: 3 })]) },
   { caption: '노드 여럿, 뜨는 중인 파드', data: clusterOf([up(1, { running: 4 }), up(2, { running: 1, starting: 2 })]) },
@@ -72,6 +93,7 @@ const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
     caption: '고른 것이 무너진 동안: 문제 색은 고른 것의 도는 중에만',
     data: clusterOf([up(1, { running: 2, others: 2 }), up(2, { others: 3, othersStarting: 1 }), booting(3)], { waiting: 3, othersWaiting: 1, down: true }),
   },
+  { caption: '클러스터를 고름: 모두 진하고 머리는 전체의 수, 문제 색은 무너진 Deployment 의 도는 중에만', data: WHOLE },
   { caption: '파드 최대', data: clusterOf([...fullNodes(2), up(3, { running: 2 })], { down: true, cappedBy: 'pods' }) },
   { caption: '노드 최대, 기본값의 범위(노드 10 × 4 + 자리 없음 4): 스크롤 없이', data: DEFAULT_RANGE },
   { caption: '긴 이름과 천 단위: 이름만 말줄임', data: { ...DEFAULT_RANGE, name: '주문을 받아 결제까지 처리하는 API 서버', running: 3200, readyNodes: 100 } },
@@ -97,7 +119,7 @@ export function ClusterSections() {
   return (
     <>
       <Section title="클러스터 칸">
-        <p className="catalog-caption">그래프 띠에서 EKS 컴퓨트를 골랐을 때 클러스터의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 도는 중, 빗금 뜨는 중, 테두리만 빈자리, 주황 점선 자리 없음), 옅은 것은 고르지 않은 워크로드의 파드. 칸에 올리면 이름과 상태가 뜬다</p>
+        <p className="catalog-caption">그래프 띠에서 EKS 컴퓨트나 클러스터를 골랐을 때 클러스터의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 도는 중, 빗금 뜨는 중, 테두리만 빈자리, 주황 점선 자리 없음), 옅은 것은 고르지 않은 워크로드의 파드. 칸에 올리면 이름과 상태가 뜬다</p>
         <div className="catalog-clusters">
           {CLUSTERS.map(({ caption, data }) => (
             <figure key={caption}>

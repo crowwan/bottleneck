@@ -1,7 +1,7 @@
 // 요소 하나 → 설정 패널의 줄 (SPEC-003 "설정 패널: 요소" 표, SPEC-008 "파드 확장"·"노드 확장" 묶음). React 를 모르는 순수 함수.
 // 줄은 아키텍처 값(초, 0~1)을 갖고, 화면 단위로 바꾸는 것은 units.ts 가 한다.
 // 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로).
-// "노드 확장" 묶음의 값은 요소가 아니라 클러스터의 것이라(SPEC-010) 노드 설정 통째로를 돌려준다. 어느 명령인지는 commandOf 가 고른다
+// "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 패널의 줄(nodeGroup)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
 import type { EditCommand } from '../edit/commands'
 import {
   NODE_SCALE_METHODS,
@@ -17,19 +17,12 @@ import {
   type ScaleStep,
   type SimElement,
 } from '../sim/architecture'
-import { isDeployment, isProductId, PRODUCTS, type ProductId } from '../sim/products'
+import { isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import type { ValueField } from '../sim/validate'
 import { summaryNumber, type Unit } from './units'
 
-// 요소 패널의 줄이 바꾸는 것: 이 요소의 설정값, 또는 클러스터의 노드 설정
-export type ElementChange = KindSettings | { readonly nodes: NodeSettings }
-
-export function commandOf(id: string, change: ElementChange): EditCommand {
-  return 'nodes' in change ? { type: 'setNodes', nodes: change.nodes } : { type: 'setSettings', id, change }
-}
-
-// 숫자 줄 하나. Change 는 값을 바꾸면 돌려주는 것(요소는 ElementChange, 연결은 연결 값 통째로)
-export type NumberLine<Change = ElementChange> = {
+// 숫자 줄 하나. Change 는 값을 바꾸면 돌려주는 것(요소는 KindSettings, 클러스터는 노드 설정, 연결은 연결 값 통째로)
+export type NumberLine<Change = KindSettings> = {
   readonly type: 'number'
   readonly field: ValueField // 범위를 찾는 값 이름(src/sim/validate.ts)
   readonly label: string
@@ -40,44 +33,47 @@ export type NumberLine<Change = ElementChange> = {
   change(value: number): Change
 }
 
-export type SwitchLine = {
+export type SwitchLine<Change = KindSettings> = {
   readonly type: 'switch'
   readonly label: string
   readonly checked: boolean
-  change(checked: boolean): KindSettings
+  change(checked: boolean): Change
 }
 
 export type NoteLine = { readonly type: 'note'; readonly text: string }
 
-// 고르는 줄 하나(방식·한 번에 늘리기). command 는 고른 값을 이 요소에 넣는 명령, 목록에 없는 값이면 null
+// 고르는 줄 하나(방식·한 번에 늘리기). command 는 고른 값을 넣는 명령, 목록에 없는 값이면 null
 export type SelectLine = {
   readonly type: 'select'
   readonly field: ValueField // 받지 않았을 때 알릴 범위의 값 이름
   readonly label: string
   readonly value: string
   readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
-  command(id: string, value: string): EditCommand | null
+  command(value: string): EditCommand | null
 }
 
 // 접는 묶음(SPEC-008): 접히면 제목과 한 줄 요약. 묶음 안에 묶음은 두지 않는다
-export type GroupLine = { readonly type: 'group'; readonly title: string; readonly summary: string; readonly lines: readonly FieldLine[] }
+export type GroupLine<Change = KindSettings> = { readonly type: 'group'; readonly title: string; readonly summary: string; readonly lines: readonly FieldLine<Change>[] }
 
-export type FieldLine = NumberLine | SwitchLine | SelectLine | NoteLine
+export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<Change> | SelectLine | NoteLine
 
-export type PanelLine = FieldLine | GroupLine
+export type PanelLine<Change = KindSettings> = FieldLine<Change> | GroupLine<Change>
 
 export const SOURCE_NOTE = '초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다'
+// Deployment 의 패널에서 노드 설정이 어디 있는지 알리는 줄과 단추(SPEC-010)
+export const NODES_NOTE = '노드 — 클러스터에서 정합니다'
+export const CLUSTER_SETTINGS_LABEL = '클러스터 설정'
+export const NODE_GROUP_TITLE = '노드 확장'
 
 type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'unit' | 'value' | 'change'> & {
   slider?: NumberLine['slider']
 }
 
-export function numberLine<Change = ElementChange>({ slider = null, ...spec }: NumberLineSpec<Change>): NumberLine<Change> {
+export function numberLine<Change = KindSettings>({ slider = null, ...spec }: NumberLineSpec<Change>): NumberLine<Change> {
   return { type: 'number', slider, ...spec }
 }
 
-// nodes 는 클러스터의 노드 설정. Deployment(EKS)의 줄에만 든다
-export function linesOf(element: SimElement, nodes: NodeSettings): PanelLine[] {
+export function linesOf(element: SimElement): PanelLine[] {
   switch (element.kind) {
     case 'source':
       return [{ type: 'note', text: SOURCE_NOTE }]
@@ -88,7 +84,7 @@ export function linesOf(element: SimElement, nodes: NodeSettings): PanelLine[] {
       ]
     }
     case 'compute':
-      return computeLines(element.settings, isDeployment(element) ? nodes : null)
+      return computeLines(element.id, element.settings)
     case 'queue': {
       const { settings } = element
       return [
@@ -159,24 +155,23 @@ const STEP_NAMES: { readonly [Step in ScaleStep]: string } = { one: '하나씩',
 
 type ChangeCompute = (change: Partial<ComputeSettings>) => KindSettings
 
-// 컴퓨트: 개수(슬라이더), 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장"·"노드 확장". Lambda 는 자동 확장도 노드도 없어(nodes 가 null) 셋만
-function computeLines(settings: ComputeSettings, nodes: NodeSettings | null): PanelLine[] {
+// 컴퓨트: 개수(슬라이더), 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장". Lambda 는 자동 확장이 없어 셋만
+function computeLines(id: string, settings: ComputeSettings): PanelLine[] {
   const compute: ChangeCompute = (change) => ({ kind: 'compute', settings: { ...settings, ...change } })
   return [
     numberLine({ field: 'count', label: '개수', unit: null, slider: 'count', value: settings.count, change: (count) => compute({ count }) }),
     numberLine({ field: 'concurrency', label: '하나당 동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => compute({ concurrency }) }),
     numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => compute({ workTime }) }),
-    ...(settings.autoscale === null ? [] : [podGroup(settings.autoscale, compute)]),
-    ...(nodes === null ? [] : [nodeGroup(nodes)]),
+    ...(settings.autoscale === null ? [] : [podGroup(id, settings.autoscale, compute)]),
   ]
 }
 
-function podGroup(autoscale: AutoscaleSettings, compute: ChangeCompute): GroupLine {
-  return { type: 'group', title: '파드 확장', summary: podSummary(autoscale), lines: podLines(autoscale, compute) }
+function podGroup(id: string, autoscale: AutoscaleSettings, compute: ChangeCompute): GroupLine {
+  return { type: 'group', title: '파드 확장', summary: podSummary(autoscale), lines: podLines(id, autoscale, compute) }
 }
 
 // 자동 확장 켬/끔, 켜면 방식과 그 방식의 줄
-function podLines(autoscale: AutoscaleSettings, compute: ChangeCompute): FieldLine[] {
+function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompute): FieldLine[] {
   const withAutoscale = (change: Partial<AutoscaleSettings>) => compute({ autoscale: { ...autoscale, ...change } })
   const toggle: SwitchLine = { type: 'switch', label: '자동 확장', checked: autoscale.enabled, change: (enabled) => withAutoscale({ enabled }) }
   if (!autoscale.enabled) return [toggle]
@@ -190,7 +185,7 @@ function podLines(autoscale: AutoscaleSettings, compute: ChangeCompute): FieldLi
       value: autoscale.method,
       values: POD_SCALE_METHODS,
       names: POD_METHOD_NAMES,
-      command: (id, method) => ({ type: 'setScaleMethod', id, target: 'pods', method }),
+      command: (method) => ({ type: 'setScaleMethod', id, target: 'pods', method }),
     }),
     ...POD_METHOD_LINES[autoscale.method].map(number),
     selectLine({
@@ -199,17 +194,17 @@ function podLines(autoscale: AutoscaleSettings, compute: ChangeCompute): FieldLi
       value: autoscale.step,
       values: SCALE_STEPS,
       names: STEP_NAMES,
-      command: (id, step) => ({ type: 'setSettings', id, change: withAutoscale({ step }) }),
+      command: (step) => ({ type: 'setSettings', id, change: withAutoscale({ step }) }),
     }),
     ...POD_LAST_LINES.map(number),
   ]
 }
 
-// 클러스터의 노드 설정이라 어느 Deployment 에서 고쳐도 모두에 보인다. 자동 확장을 꺼도 있다(파드가 노드에 어떻게 놓였는지는 꺼져 있어도 보인다)
-function nodeGroup(nodes: NodeSettings): GroupLine {
+// 클러스터를 고른 패널의 묶음(SPEC-010). 줄은 값 하나만 바꾼 노드 설정 통째로를 돌려준다
+export function nodeGroup(nodes: NodeSettings): GroupLine<NodeSettings> {
   return {
     type: 'group',
-    title: '노드 확장',
+    title: NODE_GROUP_TITLE,
     summary: nodeSummary(nodes),
     lines: [
       selectLine({
@@ -218,10 +213,10 @@ function nodeGroup(nodes: NodeSettings): GroupLine {
         value: nodes.method,
         values: NODE_SCALE_METHODS,
         names: NODE_METHOD_NAMES,
-        command: (_, method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
+        command: (method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
       }),
       ...NODE_LINES.map(({ key, label, unit }) =>
-        numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ nodes: { ...nodes, [key]: value } }) }),
+        numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ ...nodes, [key]: value }) }),
       ),
     ],
   }
@@ -244,7 +239,7 @@ type SelectLineSpec<Value extends string> = {
   value: Value
   values: readonly Value[]
   names: { readonly [Key in Value]: string }
-  command(id: string, value: Value): EditCommand
+  command(value: Value): EditCommand
 }
 
 // 고르는 칸이 돌려준 글자를 목록의 값으로 좁혀 명령을 만든다
@@ -255,9 +250,9 @@ function selectLine<Value extends string>({ field, label, value, values, names, 
     label,
     value,
     options: values.map((candidate) => ({ value: candidate, label: names[candidate] })),
-    command(id, text) {
+    command(text) {
       const picked = values.find((candidate) => candidate === text)
-      return picked === undefined ? null : command(id, picked)
+      return picked === undefined ? null : command(picked)
     },
   }
 }
