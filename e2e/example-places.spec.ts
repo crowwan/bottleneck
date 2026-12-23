@@ -1,0 +1,111 @@
+import { expect, test, type Page } from '@playwright/test'
+import { blockNamed, blocksOf, boxOf, canvasOf, clusterHeadOf, nameButtonOf, opened, openFromMenu, type Box } from './docPage'
+
+// SPEC-010 "예시"(#233) 가운데 실제 배치가 있어야 확인되는 것: 예시마다 처음 화면에서 클러스터의 틀이 다른 종류의 블록과 겹치지 않는지,
+// Service 이름표가 틀의 선·블록에 걸치지 않는지, 새 예시를 열어 보기만 해도 파드가 기다리다 놓이는지. 시각과 값은 src/sim/examples-run.test.ts
+
+const FIRST_NAME = '큐로 나눈 비동기 작업' // 처음에 열려 있는 것
+const SHARED_NAME = '노드를 나눠 쓰는 API 와 워커'
+
+// 예시마다 Deployment 와 다른 종류의 이름
+const EXAMPLES = [
+  { name: FIRST_NAME, deployments: ['API 서버'], others: ['사용자', 'ALB', '캐시', 'DB', '큐', '작업 처리', '외부 AI API'] },
+  { name: 'API 서버 + DB', deployments: ['API 서버'], others: ['사용자', 'ALB', 'DB'] },
+  { name: '캐시를 둔 API', deployments: ['API 서버'], others: ['사용자', 'ALB', '캐시', 'DB'] },
+  { name: '자동 확장하는 API', deployments: ['API 서버'], others: ['사용자', 'ALB', 'DB'] },
+  { name: '쉬다가 깨어나는 워커', deployments: ['API 서버', '워커'], others: ['사용자', '큐', 'DB'] },
+  { name: SHARED_NAME, deployments: ['api', 'worker'], others: ['사용자', 'ALB', '큐'] },
+] as const
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+function contains(outer: Box, inner: Box): boolean {
+  return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
+}
+
+// 틀은 역할도 이름도 없는 그림이다(PLAYBOOK "요소 찾기"의 예외)
+function frameOf(page: Page) {
+  return canvasOf(page).getByTestId('cluster-frame')
+}
+
+function serviceOf(page: Page) {
+  return canvasOf(page).getByText(/^Service \d+\/\d+$/)
+}
+
+// 블록과 그 아래 이름표
+async function partsOf(page: Page, name: string): Promise<Box[]> {
+  const block = blockNamed(page, name)
+  return [await boxOf(block), await boxOf(block.getByText(name, { exact: true }))]
+}
+
+async function openExample(page: Page, name: string, count: number): Promise<void> {
+  await page.goto('/')
+  await opened(page)
+  if (name !== FIRST_NAME) await openFromMenu(page, name)
+  await expect(nameButtonOf(page)).toHaveAccessibleName(name)
+  await expect(blocksOf(page)).toHaveCount(count)
+}
+
+test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시의 자리', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  for (const { name, deployments, others } of EXAMPLES) {
+    test(`"${name}"의 처음 화면에서 틀이 Deployment 만 감싸고 다른 종류의 블록·이름표와 겹치지 않는다`, async ({ page }) => {
+      await openExample(page, name, deployments.length + others.length)
+
+      // 처음 자리로 맞춰질 때까지 다시 잰다
+      await expect(async () => {
+        const canvas = await boxOf(canvasOf(page))
+        const frame = await boxOf(frameOf(page))
+        expect(contains(canvas, frame), '틀이 캔버스 안').toBe(true)
+        for (const deployment of deployments) for (const part of await partsOf(page, deployment)) expect(contains(frame, part), deployment).toBe(true)
+        for (const other of others) {
+          for (const part of await partsOf(page, other)) {
+            expect(overlaps(frame, part), other).toBe(false)
+            expect(contains(canvas, part), `${other} 가 캔버스 안`).toBe(true)
+          }
+        }
+      }).toPass({ timeout: 5000 })
+    })
+  }
+
+  for (const { name, deployments, others } of EXAMPLES.filter((example) => example.deployments.length > 1)) {
+    test(`"${name}"의 Service 이름표가 틀 안에 들어 선에 걸치지 않고, 어느 블록과도 겹치지 않는다`, async ({ page }) => {
+      await openExample(page, name, deployments.length + others.length)
+      await expect(serviceOf(page)).toHaveCount(1)
+
+      await expect(async () => {
+        const label = await boxOf(serviceOf(page))
+        expect(contains(await boxOf(frameOf(page)), label)).toBe(true)
+        for (const block of [...deployments, ...others]) for (const part of await partsOf(page, block)) expect(overlaps(label, part), block).toBe(false)
+      }).toPass({ timeout: 5000 })
+    })
+  }
+})
+
+test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 새 예시', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  test('AC-40 "노드를 나눠 쓰는 API 와 워커"를 열어 보기만 해도 api 의 파드가 자리 없이 기다리다, 노드가 뜬 뒤 놓여 돈다', async ({ page }) => {
+    await openExample(page, SHARED_NAME, 5)
+    await blockNamed(page, 'api').click()
+    const cluster = page.getByRole('region', { name: '그래프' }).getByRole('img', { name: /^EKS 클러스터\. / })
+    const waiting = cluster.locator('.cluster-nodes [data-pod="waiting"]')
+    const head = clusterHeadOf(page)
+    await expect(serviceOf(page)).toHaveText('Service 2/2')
+    await expect(head).toContainText('노드 2')
+    await page.getByRole('radio', { name: '16배' }).check()
+
+    // 놓일 자리가 없어 넷이 기다리고, 노드 하나가 뜨는 중이다
+    await expect(waiting).toHaveCount(4, { timeout: 30_000 })
+    await expect(head).toContainText('+1')
+    await expect(serviceOf(page)).toHaveText('Service 2/6')
+
+    await expect(serviceOf(page)).toHaveText('Service 6/6', { timeout: 30_000 })
+    await expect(waiting).toHaveCount(0)
+    await expect(head).toContainText('노드 3')
+    await expect(head).not.toContainText('+')
+  })
+})

@@ -1,4 +1,4 @@
-// 예시 다섯과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
+// 예시 여섯과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
 import { createConnection, DEFAULT_DURATION, type Architecture, type ClusterSettings, type SimElement } from './architecture'
@@ -6,7 +6,7 @@ import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS } from './products'
 
-export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker'
+export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes'
 
 export type Example = {
   readonly id: ExampleId
@@ -16,6 +16,7 @@ export type Example = {
 }
 
 const COLUMN = 200 // 기준 예시의 가로 간격
+const ROW = 180 // 기준 예시의 세로 간격
 
 // 기준 예시에서 요소 하나를 가져와 윗줄 왼쪽에서 column 번째 칸에 놓는다
 function fromBaseline(id: string, column: number): SimElement {
@@ -103,6 +104,7 @@ const AUTOSCALE_API: Architecture = {
 // 워커 파드 하나가 초당 100(동시 처리 8 ÷ (자기 일 60ms + DB 20ms))이라 여덟이면 800 이 DB 로 간다. RDS 보통(800)이면 100% 라 크게(1,600)다
 // 두 EKS 가 한 클러스터를 나눠 쓴다(SPEC-010 "예시"). 노드 최대는 합치는 규칙대로 더한 20
 // 노드 최소가 3 인 까닭: API 서버의 파드 여덟이 노드 둘을 채운다. 1 이면 깨어난 워커가 놓일 자리가 없어 노드가 뜨는 1분을 더 기다린다(2:00 이 아니라 3:00 부터 비운다)
+// 자리: 윗줄(오른쪽으로) 사용자 → API 서버, 아랫줄(왼쪽으로) 워커 → DB, 그 사이의 큐는 틀의 오른쪽 밖. 한 줄이면 두 EKS 사이의 큐가 클러스터의 틀 안에 들어온다
 const IDLE_WORKER_CLUSTER: ClusterSettings = { nodes: { ...DEFAULT_CLUSTER.nodes, min: 3, max: 20 } }
 const IDLE_WORKER: Architecture = {
   duration: DEFAULT_DURATION,
@@ -117,14 +119,14 @@ const IDLE_WORKER: Architecture = {
       kind: 'source',
       settings: { requestsPerSecond: 300, shape: 'burst' },
     },
-    createElement('eks', { id: 'api', name: 'API 서버', x: COLUMN, y: 0 }),
-    createElement('sqs', { id: 'queue', name: '큐', x: COLUMN * 2, y: 0 }),
+    createElement('eks', { id: 'api', name: 'API 서버', x: 320, y: 0 }),
+    createElement('sqs', { id: 'queue', name: '큐', x: 520, y: ROW / 2 }),
     // 큐 기준의 기본값에서 파드 최대만 8. 0개로 시작한다
     {
       id: 'worker',
       name: '워커',
-      x: COLUMN * 3,
-      y: 0,
+      x: 180,
+      y: ROW,
       product: 'eks',
       kind: 'compute',
       settings: {
@@ -133,13 +135,61 @@ const IDLE_WORKER: Architecture = {
         autoscale: { ...PRODUCTS.eks.settings.autoscale, ...POD_METHOD_DEFAULTS.queue.values, enabled: true, method: 'queue', max: 8 },
       },
     },
-    createElement('rdsLarge', { id: 'db', name: 'DB', x: COLUMN * 4, y: 0 }),
+    createElement('rdsLarge', { id: 'db', name: 'DB', x: 0, y: ROW }),
   ],
   connections: [
     createConnection('c1', 'user', 'api'),
     createConnection('c2', 'api', 'queue'),
     createConnection('c3', 'queue', 'worker'),
     createConnection('c4', 'worker', 'db'),
+  ],
+}
+
+// 사용자(모양 "갑자기") → ALB → api(EKS, 자동 확장 켬) → 큐(SQS) → worker(EKS, 파드 여섯 그대로). SPEC-010 "예시"
+// 파드 하나가 초당 133(동시 처리 8 ÷ 자기 일 60ms). api 의 바닥 125 는 파드 둘로 47%, 꼭대기 500 은 여섯이면 63% 다. worker 의 여섯(800)은 끝까지 무너지지 않는다
+// api 둘과 worker 여섯이 노드 둘을 꽉 채워, 1:15 에 만든 api 의 파드 넷이 모두 Pending 이다. 2:15 에 노드가 떠 놓이고, 2:45 부터 돌아 따라잡는다
+// 원하는 수가 첫 확인에 만들 수 있는 여섯(2 + 4)과 같아 한 번에 다 만든다. 그래서 부르는 노드도 하나이고 장면이 한 번만 지나간다
+// 클러스터는 기본값이다: 노드 최대 10 의 마흔 자리에 api 의 파드 최대 30 과 worker 여섯이 다 들어간다
+// 자리: api 를 worker 보다 오른쪽 위에 두어, api 로 들어오는 선 끝의 Service 이름표가 틀의 선에 걸치지 않고 안에 든다. 큐는 틀의 오른쪽 밖, 두 줄의 가운데다
+const SHARED_NODES: Architecture = {
+  duration: DEFAULT_DURATION,
+  cluster: DEFAULT_CLUSTER,
+  elements: [
+    {
+      id: 'user',
+      name: '사용자',
+      x: 0,
+      y: 0,
+      product: 'user',
+      kind: 'source',
+      settings: { requestsPerSecond: 500, shape: 'spike' },
+    },
+    createElement('alb', { id: 'alb', name: 'ALB', x: COLUMN, y: 0 }),
+    {
+      id: 'api',
+      name: 'api',
+      x: 520,
+      y: 0,
+      product: 'eks',
+      kind: 'compute',
+      settings: { ...PRODUCTS.eks.settings, count: 2, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true } },
+    },
+    createElement('sqs', { id: 'queue', name: '큐', x: 720, y: ROW / 2 }),
+    {
+      id: 'worker',
+      name: 'worker',
+      x: 380,
+      y: ROW,
+      product: 'eks',
+      kind: 'compute',
+      settings: { ...PRODUCTS.eks.settings, count: 6 },
+    },
+  ],
+  connections: [
+    createConnection('c1', 'user', 'alb'),
+    createConnection('c2', 'alb', 'api'),
+    createConnection('c3', 'api', 'queue'),
+    createConnection('c4', 'queue', 'worker'),
   ],
 }
 
@@ -163,6 +213,12 @@ export const EXAMPLES: readonly Example[] = [
     name: '쉬다가 깨어나는 워커',
     description: '쌓이면 깨어나고 비우면 쉰다',
     architecture: IDLE_WORKER,
+  },
+  {
+    id: 'sharedNodes',
+    name: '노드를 나눠 쓰는 API 와 워커',
+    description: '자리가 없어 노드를 기다린다',
+    architecture: SHARED_NODES,
   },
 ]
 
