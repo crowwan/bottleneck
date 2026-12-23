@@ -278,6 +278,12 @@ button.panel-kind {
   cursor: pointer;
 }
 
+/* 패널에서는 칸의 폭이 정해져 있어 화살표 앞의 틈을 --space-stack 으로 줄여 글자에 준다. 그래도 넘치는 것(긴 인스턴스 종류)은 끝을 말줄임한다: 앞의 이름은 늘 보인다 */
+.panel-row > .panel-select select {
+  padding-right: calc(var(--space-gutter) + var(--space-stack) * 2);
+  text-overflow: ellipsis;
+}
+
 .panel-select::after {
   content: '';
   position: absolute;

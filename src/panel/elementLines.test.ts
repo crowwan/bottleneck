@@ -25,9 +25,12 @@ function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
 
 const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
 const NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
+const REQUEST_LINES = ['requests.cpu 450 m', 'requests.memory 1024 Mi', 'm7g.large 하나에 4개 — CPU 가 먼저 찬다']
 const NODE_LINES = [
   '[노드 확장]',
   '방식 Karpenter',
+  '인스턴스 종류 m7g.large · 2 vCPU · 8 GiB',
+  '줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지',
   '노드 최소 1',
   '노드 최대 10',
   '부르기까지 1 초',
@@ -44,8 +47,13 @@ const AUTOSCALE_ON = {
   settings: { count: 16, concurrency: 8, workTime: 0.06, requests: PRODUCTS.eks.settings.requests, autoscale: AUTOSCALE },
 } as const satisfies SimElement
 
+// 클러스터가 기본 인스턴스(m7g.large)일 때의 줄
+function linesFor(element: SimElement): PanelLine[] {
+  return linesOf(element, 'm7g.large')
+}
+
 function groupsOf(element: SimElement): GroupLine[] {
-  return linesOf(element).flatMap((line) => (line.type === 'group' ? [line] : []))
+  return linesFor(element).flatMap((line) => (line.type === 'group' ? [line] : []))
 }
 
 function groupOf(element: SimElement, title: string): GroupLine {
@@ -62,14 +70,15 @@ function lineOf(element: SimElement, title: string, label: string): FieldLine {
 
 describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
   it('AC-15 컴퓨트(EKS)는 replicas·하나당 동시 처리 수·자기 일 시간(ms)·자동 확장 켬/끔. 꺼져 있으면 그 아래 줄이 없다', () => {
-    expect(shown(linesOf(baseline('api')))).toEqual(['replicas 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', '[파드 확장]', '자동 확장 끔'])
+    expect(shown(linesFor(baseline('api')))).toEqual(['replicas 16', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', ...REQUEST_LINES, '[파드 확장]', '자동 확장 끔'])
   })
 
   it('AC-19 자동 확장을 켜면 방식과 그 방식(사용률 기준)의 줄이 더 있다', () => {
-    expect(shown(linesOf(AUTOSCALE_ON))).toEqual([
+    expect(shown(linesFor(AUTOSCALE_ON))).toEqual([
       'replicas 16',
       '하나당 동시 처리 수 8',
       '자기 일 시간 60 ms',
+      ...REQUEST_LINES,
       '[파드 확장]',
       '자동 확장 켬',
       '방식 사용률 기준 (HPA)',
@@ -84,30 +93,30 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
   })
 
   it('AC-19 자동 확장이 없는 제품(Lambda)은 자동 확장 줄이 없다', () => {
-    expect(shown(linesOf(baseline('worker')))).toEqual(['개수 30', '하나당 동시 처리 수 1', '자기 일 시간 0 ms'])
+    expect(shown(linesFor(baseline('worker')))).toEqual(['개수 30', '하나당 동시 처리 수 1', '자기 일 시간 0 ms'])
   })
 
   it('AC-15 로드 밸런서·큐·캐시·DB·외부 API 의 줄과 단위', () => {
-    expect(shown(linesOf(baseline('alb')))).toEqual(['초당 한도 5000'])
-    expect(shown(linesOf(baseline('queue')))).toEqual(['기다려도 되는 시간 60 초'])
-    expect(shown(linesOf(baseline('cache')))).toEqual(['초당 한도 20000', '자기 일 시간 2 ms', '적중률 70 %'])
-    expect(shown(linesOf(baseline('db')))).toEqual(['동시 처리 수 8', '자기 일 시간 20 ms'])
-    expect(shown(linesOf(baseline('ai')))).toEqual(['분당 한도 1800', '자기 일 시간 2000 ms'])
+    expect(shown(linesFor(baseline('alb')))).toEqual(['초당 한도 5000'])
+    expect(shown(linesFor(baseline('queue')))).toEqual(['기다려도 되는 시간 60 초'])
+    expect(shown(linesFor(baseline('cache')))).toEqual(['초당 한도 20000', '자기 일 시간 2 ms', '적중률 70 %'])
+    expect(shown(linesFor(baseline('db')))).toEqual(['동시 처리 수 8', '자기 일 시간 20 ms'])
+    expect(shown(linesFor(baseline('ai')))).toEqual(['분당 한도 1800', '자기 일 시간 2000 ms'])
   })
 
   it('AC-22 발생원은 값 없이 조작 줄을 가리키는 한 줄이다', () => {
-    expect(shown(linesOf(baseline('user')))).toEqual(['초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다'])
+    expect(shown(linesFor(baseline('user')))).toEqual(['초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다'])
   })
 
   it('AC-18 슬라이더를 두는 줄은 컴퓨트의 replicas 와 캐시의 적중률뿐이다', () => {
     const sliders = [baseline('api'), baseline('cache'), AUTOSCALE_ON, baseline('db')].flatMap((element) =>
-      linesOf(element).flatMap((line) => (line.type === 'number' && line.slider !== null ? [`${line.label}:${line.slider}`] : [])),
+      linesFor(element).flatMap((line) => (line.type === 'number' && line.slider !== null ? [`${line.label}:${line.slider}`] : [])),
     )
     expect(sliders).toEqual(['replicas:count', '적중률:percent', 'replicas:count'])
   })
 
   it('AC-16 줄의 값을 바꾸면 종류와 설정값을 통째로 돌려준다(나머지 값은 그대로)', () => {
-    const [count, , workTime] = linesOf(baseline('api'))
+    const [count, , workTime] = linesFor(baseline('api'))
     if (count.type !== 'number' || workTime.type !== 'number') throw new Error('숫자 줄이 아니다')
 
     expect(count.change(4)).toEqual({ kind: 'compute', settings: { ...baseline('api').settings, count: 4 } })
@@ -212,6 +221,6 @@ describe('SPEC-003 설정 패널: 요소 — 제품', () => {
   })
 
   it('새로 만든 요소(제품 기본값)도 같은 줄을 갖는다', () => {
-    expect(shown(linesOf(createElement('rdsLarge', { id: 'e1', name: 'RDS 크게', x: 0, y: 0 })))).toEqual(['동시 처리 수 32', '자기 일 시간 20 ms'])
+    expect(shown(linesFor(createElement('rdsLarge', { id: 'e1', name: 'RDS 크게', x: 0, y: 0 })))).toEqual(['동시 처리 수 32', '자기 일 시간 20 ms'])
   })
 })

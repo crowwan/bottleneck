@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, canvasOf, clusterHeadOf, nameButtonOf, opened, openFromMenu, type Box } from './docPage'
 
 // SPEC-010 "예시"(#233)·SPEC-012 "예시"(#272) 가운데 실제 배치가 있어야 확인되는 것: 예시마다 처음 화면에서 클러스터의 틀이 다른 종류의 블록과 겹치지 않는지,
-// Service 이름표가 틀의 선·블록에 걸치지 않는지, 새 예시를 열어 보기만 해도 파드가 기다리다 놓이는지. 시각과 값은 src/sim/examples-run.test.ts
+// Service 이름표가 틀의 선·블록에 걸치지 않는지, 새 예시를 열어 보기만 해도 파드가 기다리다 놓이는지, 인스턴스 종류를 바꾸면 노드가 주는지(#270). 시각과 값은 src/sim/examples-run.test.ts
 
 const FIRST_NAME = '큐로 나눈 비동기 작업' // 처음에 열려 있는 것
 const SHARED_NAME = '노드를 나눠 쓰는 API 와 워커'
@@ -128,5 +128,26 @@ test.describe('SPEC-012 노드의 크기 — 새 예시', () => {
     await expect(serviceOf(page)).toHaveCount(0)
     await page.getByRole('radio', { name: '16배' }).check()
     await expect(head).toContainText('노드 5', { timeout: 30_000 })
+  })
+
+  test('AC-13 AC-15 새 예시에서 패널의 한 줄이 "하나에 2개 — 메모리가 먼저 찬다"이고, 클러스터 패널에서 r7g.large 로 바꾸면 "5개"가 되며 노드가 둘에서 하나로 준다', async ({ page }) => {
+    // 1배에서는 1:15 까지 파드가 넷 그대로다(파드가 늘어서 노드 수가 바뀌는 일이 끼지 않는다)
+    await openExample(page, MEMORY_NAME, 4)
+    const head = clusterHeadOf(page)
+    const panel = page.getByRole('complementary', { name: '설정' })
+    await expect(head).toHaveAccessibleName('EKS 클러스터, 노드 2')
+
+    await blockNamed(page, '워커').click()
+    await expect(panel.getByRole('textbox', { name: 'requests.cpu' })).toHaveValue('250')
+    await expect(panel.getByRole('textbox', { name: 'requests.memory' })).toHaveValue('3072')
+    await expect(panel.getByText('m7g.large 하나에 2개 — 메모리가 먼저 찬다')).toBeVisible()
+
+    await panel.getByRole('button', { name: '클러스터 설정' }).click()
+    await panel.getByRole('combobox', { name: '인스턴스 종류' }).selectOption('r7g.large')
+    await expect(panel.getByText('줄 수 있는 양 CPU 1,930m · 메모리 15,710Mi · 파드 29개까지')).toBeVisible()
+    await expect(head).toHaveAccessibleName('EKS 클러스터, 노드 1, 고름')
+
+    await blockNamed(page, '워커').click()
+    await expect(panel.getByText('r7g.large 하나에 5개 — 메모리가 먼저 찬다')).toBeVisible()
   })
 })

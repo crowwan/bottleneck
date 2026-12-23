@@ -5,7 +5,7 @@ import { K8S_WORDS, kindWordOf } from './k8sWords'
 
 describe('SPEC-010 쿠버네티스의 말', () => {
   it('AC-32 "말" 표의 말이 쿠버네티스가 쓰는 글자 그대로다', () => {
-    expect(Object.values(K8S_WORDS).map(({ word }) => word)).toEqual(['Deployment', 'replicas', 'minReplicas', 'maxReplicas', 'Running', 'ContainerCreating', 'Pending'])
+    expect(Object.values(K8S_WORDS).map(({ word }) => word)).toEqual(['Deployment', 'replicas', 'minReplicas', 'maxReplicas', 'requests.cpu', 'requests.memory', 'Running', 'ContainerCreating', 'Pending'])
   })
 
   it('AC-33 말마다 서로 다른 한 줄 설명이 있다', () => {
