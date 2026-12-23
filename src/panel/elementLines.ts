@@ -132,7 +132,7 @@ function labelOf({ word, hint }: K8sWord): Pick<NumberLine, 'label' | 'hint'> {
 }
 
 type AutoscaleValue = 'min' | 'max' | 'targetUtilization' | 'perPod' | 'interval' | 'wakeInterval' | 'scaleDownWait' | 'startupTime'
-type NodeValue = 'podsPerNode' | 'min' | 'max' | 'callInterval' | 'startupTime' | 'emptyWait'
+type NodeValue = 'min' | 'max' | 'callInterval' | 'startupTime' | 'emptyWait'
 
 const AUTOSCALE_LINES: { readonly [Key in AutoscaleValue]: Pick<NumberLine, 'label' | 'hint' | 'unit'> } = {
   min: { ...labelOf(K8S_WORDS.minReplicas), unit: null },
@@ -153,7 +153,6 @@ const POD_METHOD_LINES: { readonly [Method in PodScaleMethod]: readonly Autoscal
 const POD_LAST_LINES: readonly AutoscaleValue[] = ['scaleDownWait', 'startupTime']
 
 const NODE_LINES: ReadonlyArray<{ key: NodeValue; label: string; unit: Unit }> = [
-  { key: 'podsPerNode', label: '노드당 파드 수', unit: null },
   { key: 'min', label: '노드 최소', unit: null },
   { key: 'max', label: '노드 최대', unit: null },
   { key: 'callInterval', label: '부르기까지', unit: '초' },

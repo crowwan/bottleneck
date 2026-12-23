@@ -8,6 +8,7 @@ import {
   type Connection,
   type Kind,
   type NodeSettings,
+  type PodRequests,
   type SimElement,
 } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
@@ -471,7 +472,7 @@ describe('SPEC-003 제품 바꾸기', () => {
 })
 
 describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
-  const DEFAULT_NODES = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const DEFAULT_NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
 
   const setNodes = (change: Partial<NodeSettings>, architecture = BASE): CommandResult =>
     applyCommand(architecture, { type: 'setNodes', nodes: { ...architecture.cluster.nodes, ...change } }, NEXT)
@@ -485,22 +486,51 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
   })
 
   it('EKS 를 놓거나 제품을 바꾸거나 Deployment 를 모두 지워도 클러스터의 고친 값은 그대로다', () => {
-    const edited = succeeded(setNodes({ podsPerNode: 8, max: 20 })).architecture
+    const edited = succeeded(setNodes({ instanceType: 'r7g.large', max: 20 })).architecture
     for (const command of [
       { type: 'addElement', kind: 'compute', x: 1000, y: 0 },
       { type: 'changeProduct', id: 'api', product: 'lambda' },
       { type: 'removeElements', ids: ['api'] },
       { type: 'duplicate', ids: ['api'] },
     ] as const) {
-      expect(applyAll(edited, [command]).architecture.cluster, command.type).toEqual({ nodes: { ...DEFAULT_NODES, podsPerNode: 8, max: 20 } })
+      expect(applyAll(edited, [command]).architecture.cluster, command.type).toEqual({ nodes: { ...DEFAULT_NODES, instanceType: 'r7g.large', max: 20 } })
     }
   })
 
   it('AC-11 범위 밖의 노드 설정과 최대보다 큰 최소는 받지 않고 이유와 값 이름을 돌려준다', () => {
-    expect(setNodes({ podsPerNode: 33 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.podsPerNode' })
     expect(setNodes({ max: 2.5 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.max' })
     expect(setNodes({ startupTime: -1 })).toEqual({ ok: false, reason: 'outOfRange', field: 'nodes.startupTime' })
     expect(setNodes({ min: 11 })).toEqual({ ok: false, reason: 'nodeMinAboveMax', field: 'nodes.min' })
+  })
+})
+
+describe('SPEC-012 요청량과 인스턴스 종류의 명령', () => {
+  const setRequests = (id: string, requests: PodRequests) => applyCommand(BASE, { type: 'setRequests', id, requests }, NEXT)
+
+  it('요청량을 바꾸면 그 Deployment 의 요청량만 바뀌고 다른 설정값·요소·클러스터는 그대로다', () => {
+    const { architecture, created, nextId } = succeeded(setRequests('api', { cpu: 250, memory: 3072 }))
+    const before = elementById(BASE, 'api')
+    expect(elementById(architecture, 'api')).toEqual({ ...before, settings: { ...before.settings, requests: { cpu: 250, memory: 3072 } } })
+    expect(architecture.elements.filter(({ id }) => id !== 'api')).toEqual(BASE.elements.filter(({ id }) => id !== 'api'))
+    expect(architecture.cluster).toBe(BASE.cluster)
+    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
+    expect(nextId).toBe(NEXT)
+  })
+
+  it('AC-2 범위 밖의 요청량은 받지 않고 이유와 값 이름을 돌려준다', () => {
+    expect(setRequests('api', { cpu: 9, memory: 1024 })).toEqual({ ok: false, reason: 'outOfRange', field: 'requests.cpu' })
+    expect(setRequests('api', { cpu: 450, memory: 40_000 })).toEqual({ ok: false, reason: 'outOfRange', field: 'requests.memory' })
+  })
+
+  it('없는 요소와 컴퓨트가 아닌 요소의 요청량은 받지 않는다', () => {
+    expect(setRequests('nope', { cpu: 450, memory: 1024 })).toMatchObject({ ok: false, reason: 'unknownElement' })
+    expect(setRequests('cache', { cpu: 450, memory: 1024 })).toMatchObject({ ok: false, reason: 'kindMismatch' })
+  })
+
+  it('인스턴스 종류를 바꾸면 클러스터의 그 값만 바뀌고 요소는 같은 객체다', () => {
+    const { architecture } = succeeded(applyCommand(BASE, { type: 'setInstanceType', instanceType: 'r7g.large' }, NEXT))
+    expect(architecture).toEqual({ ...BASE, cluster: { nodes: { ...BASE.cluster.nodes, instanceType: 'r7g.large' } } })
+    expect(architecture.elements).toBe(BASE.elements)
   })
 })
 
@@ -519,7 +549,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     scaleDownWait: 77,
     startupTime: 12,
   }
-  const EDITED_NODES: NodeSettings = { method: 'karpenter', podsPerNode: 8, min: 2, max: 20, callInterval: 5, startupTime: 33, emptyWait: 44 }
+  const EDITED_NODES: NodeSettings = { method: 'karpenter', instanceType: 'r7g.large', min: 2, max: 20, callInterval: 5, startupTime: 33, emptyWait: 44 }
 
   function apiWith(autoscale: Partial<AutoscaleSettings> = {}, nodes: Partial<NodeSettings> = {}): Architecture {
     const api = elementById(BASE, 'api')
@@ -582,9 +612,9 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
   it.each([
     ['clusterAutoscaler', 'karpenter', { callInterval: 10, startupTime: 180, emptyWait: 600 }],
     ['karpenter', 'clusterAutoscaler', { callInterval: 1, startupTime: 60, emptyWait: 0 }],
-  ] as const)('AC-16 노드 방식을 %s 로 바꾸면 세 값만 기본값이 되고, 노드당 파드 수·노드 최소·최대와 자동 확장은 그대로다', (method, from, values) => {
+  ] as const)('AC-16 노드 방식을 %s 로 바꾸면 세 값만 기본값이 되고, 인스턴스 종류·노드 최소·최대와 자동 확장은 그대로다', (method, from, values) => {
     const { architecture } = changed(apiWith({}, { method: from }), { target: 'nodes', method })
-    expect(architecture.cluster).toEqual({ nodes: { method, podsPerNode: 8, min: 2, max: 20, ...values } })
+    expect(architecture.cluster).toEqual({ nodes: { method, instanceType: 'r7g.large', min: 2, max: 20, ...values } })
     expect(elementById(architecture, 'api').settings).toMatchObject({ autoscale: EDITED_AUTOSCALE })
   })
 
@@ -760,6 +790,7 @@ describe('SPEC-009 복제', () => {
       count: 7,
       concurrency: 9,
       workTime: 0.07,
+      requests: { cpu: 700, memory: 2000 },
       autoscale: {
         enabled: true,
         method: 'queue',

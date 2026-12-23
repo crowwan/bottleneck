@@ -30,7 +30,7 @@ export type Problem = {
   readonly code: ProblemCode
   readonly target: 'element' | 'connection' | 'architecture'
   readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이, 클러스터의 노드)이면 null
-  // 값 이름. 아키텍처는 duration 과 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장 안은 autoscale.min 처럼)
+  // 값 이름. 아키텍처는 duration 과 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
   readonly field: string | null
 }
 
@@ -51,7 +51,8 @@ export type Range = { readonly min: number; readonly max: number; readonly integ
 const RATIO: Range = { min: 0, max: 1, integer: false }
 const NON_NEGATIVE: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: false }
 const COUNT: Range = { min: 0, max: Number.POSITIVE_INFINITY, integer: true } // 개수를 세는 값
-const PODS_PER_NODE: Range = { min: 1, max: 32, integer: true }
+const REQUEST_CPU: Range = { min: 10, max: 8000, integer: true } // m
+const REQUEST_MEMORY: Range = { min: 16, max: 32_768, integer: true } // Mi
 const NODE_COUNT: Range = { min: 1, max: 100, integer: true }
 const PER_POD: Range = { min: 1, max: 10_000, integer: true }
 const CALL_SECONDS: Range = { min: 1, max: 600, integer: false } // 깨우는 주기·노드를 부르기까지
@@ -59,13 +60,15 @@ const WAIT_SECONDS: Range = { min: 0, max: 3600, integer: false } // 줄이기 �
 const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
 
-// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수(SPEC-006)와 확장 방식의 값(SPEC-008)은 따로, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
+// 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수(SPEC-006)와 확장 방식의 값(SPEC-008)과 요청량(SPEC-012)은 따로, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
 const RANGE_OF_FIELD = {
   requestsPerSecond: NON_NEGATIVE,
   limit: NON_NEGATIVE,
   count: COUNT,
   concurrency: COUNT,
   workTime: NON_NEGATIVE,
+  'requests.cpu': REQUEST_CPU,
+  'requests.memory': REQUEST_MEMORY,
   maxWait: NON_NEGATIVE,
   hitRate: RATIO,
   limitPerMinute: NON_NEGATIVE,
@@ -77,7 +80,6 @@ const RANGE_OF_FIELD = {
   'autoscale.wakeInterval': CALL_SECONDS,
   'autoscale.scaleDownWait': WAIT_SECONDS,
   'autoscale.startupTime': NON_NEGATIVE,
-  'nodes.podsPerNode': PODS_PER_NODE,
   'nodes.min': NODE_COUNT,
   'nodes.max': NODE_COUNT,
   'nodes.callInterval': CALL_SECONDS,
@@ -165,11 +167,13 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
     case 'loadBalancer':
       return [['limit', element.settings.limit]]
     case 'compute': {
-      const { count, concurrency, workTime, autoscale } = element.settings
+      const { count, concurrency, workTime, requests, autoscale } = element.settings
       return [
         ['count', count],
         ['concurrency', concurrency],
         ['workTime', workTime],
+        ['requests.cpu', requests.cpu],
+        ['requests.memory', requests.memory],
         ...(autoscale === null ? [] : autoscaleValues(autoscale)),
       ]
     }
@@ -215,7 +219,6 @@ function autoscaleValues(autoscale: AutoscaleSettings): readonly CheckedValue[] 
 
 function nodeValues(nodes: NodeSettings): readonly CheckedValue[] {
   return [
-    ['nodes.podsPerNode', nodes.podsPerNode],
     ['nodes.min', nodes.min],
     ['nodes.max', nodes.max],
     ['nodes.callInterval', nodes.callInterval],

@@ -91,7 +91,6 @@ function numberFields(): Array<[string, string]> {
 
 // 클러스터를 고른 패널의 숫자 줄(제품 기본값 = Karpenter)
 const NODE_FIELDS: Array<[string, string]> = [
-  ['노드당 파드 수', '4'],
   ['노드 최소', '1'],
   ['노드 최대', '10'],
   ['부르기까지', '1'],
@@ -368,9 +367,6 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
   })
 
   it.each([
-    ['노드당 파드 수', '0', '1~32 사이의 정수만 받습니다'],
-    ['노드당 파드 수', '33', '1~32 사이의 정수만 받습니다'],
-    ['노드당 파드 수', '2.5', '1~32 사이의 정수만 받습니다'],
     ['노드 최소', '0', '1~100 사이의 정수만 받습니다'],
     ['노드 최소', '1.5', '1~100 사이의 정수만 받습니다'],
     ['노드 최대', '101', '1~100 사이의 정수만 받습니다'],
@@ -416,7 +412,6 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
   it('AC-33 노드 설정 줄 하나를 바꾸는 것이 되돌리기 한 단계이고, 되돌리면 칸의 값이 돌아온다', () => {
     const { store } = renderPanel(CLUSTER)
     const changed: Array<[string, string]> = [
-      ['노드당 파드 수', '8'],
       ['노드 최소', '2'],
       ['노드 최대', '20'],
       ['노드가 뜨는 시간', '15.5'],
@@ -426,15 +421,15 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
       enter(label)
       expect(steps(store)).toBe(index + 1)
     }
-    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, podsPerNode: 8, min: 2, max: 20, startupTime: 15.5 })
+    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, min: 2, max: 20, startupTime: 15.5 })
 
     const before = new Map(NODE_FIELDS)
-    for (const index of [3, 2, 1, 0]) {
+    for (const index of [2, 1, 0]) {
       act(() => store.update(undo))
       expect(textbox(changed[index][0])).toHaveValue(before.get(changed[index][0]))
       expect(steps(store)).toBe(index)
     }
-    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 })
+    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 })
   })
 })
 
@@ -535,7 +530,6 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     for (const [label, value] of [
       ['노드 최대', '20'],
       ['노드 최소', '2'],
-      ['노드당 파드 수', '8'],
       ['노드가 뜨는 시간', '15'],
     ]) {
       type(label, value)
@@ -545,7 +539,6 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     choose(methodOf('노드 확장'), 'clusterAutoscaler')
 
     expect(numberFields()).toEqual([
-      ['노드당 파드 수', '8'],
       ['노드 최소', '2'],
       ['노드 최대', '20'],
       ['부르기까지', '10'],
@@ -705,7 +698,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
     fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: 'lambda' } })
 
     const after = elementOf(store, 'api')
-    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, autoscale: null })
+    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, requests: { cpu: 450, memory: 1024 }, autoscale: null })
     expect(after).toMatchObject({ name: 'API 서버', x: before.x, y: before.y })
     expect(store.get().present.connections).toBe(BASELINE_ARCHITECTURE.connections)
     expect(numberFields()).toEqual([

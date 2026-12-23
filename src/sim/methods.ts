@@ -1,5 +1,5 @@
 // 확장 방식의 기본값 표 (SPEC-008 "파드 확장"·"노드 확장"). 방식을 고르면 그 방식의 values 만 채워진다(src/edit 의 setScaleMethod).
-// 표에 없는 값(파드 최대·파드가 뜨는 시간·노드당 파드 수·노드 최소·최대)은 방식이 정하지 않는다
+// 표에 없는 값(파드 최대·파드가 뜨는 시간·인스턴스 종류·노드 최소·최대)은 방식이 정하지 않는다
 // 시간은 초. 값마다 출처를 적는다. 조사는 docs/ideas/autoscale-defaults.md
 import type { AutoscaleSettings, NodeScaleMethod, NodeSettings, PodScaleMethod } from './architecture'
 import type { Source } from './products'

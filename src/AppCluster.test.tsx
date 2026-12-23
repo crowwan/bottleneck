@@ -128,12 +128,12 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     const frames = renderApp()
     pick('API 서버')
     runFor(frames, 6)
-    expect(boxes()).toEqual([{ box: 'ready', pods: ['running', 'running', 'running', 'empty'] }])
+    expect(boxes()).toEqual([{ box: 'ready', pods: ['running', 'running', 'running'] }])
     expect(cluster().querySelector('[data-down="true"]')).toBeNull()
 
     runUntil(frames, () => boxes().some(({ box }) => box === 'waiting'))
     expect(boxes().map(({ box }) => box)).toEqual(['ready', 'starting', 'waiting'])
-    expect(boxes()[1].pods).toEqual(['empty', 'empty', 'empty', 'empty'])
+    expect(boxes()[1].pods).toEqual([])
     expect(boxes()[2].pods).toEqual(['waiting', 'waiting', 'waiting'])
     expect(within(cluster()).getByText('Pending 3')).toBeInTheDocument()
     expect(cluster().querySelector('[data-down="true"]')).not.toBeNull()
@@ -308,7 +308,7 @@ describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
     expect(worker()).toHaveAccessibleName(/쉬는 중/)
     expect(within(cluster()).getByText('파드 0 · 노드 3')).toBeInTheDocument()
     const full = { box: 'ready', pods: ['running', 'running', 'running', 'running'] }
-    expect(boxes()).toEqual([full, full, { box: 'ready', pods: ['empty', 'empty', 'empty', 'empty'] }])
+    expect(boxes()).toEqual([full, full, { box: 'ready', pods: [] }])
     expect(summary()).toBe('EKS 클러스터. 노드 3. API 서버 파드 Running 8. 워커 파드 0')
   })
 
@@ -450,7 +450,7 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
     fireEvent.change(screen.getByRole('combobox', { name: '제품' }), { target: { value: product } })
   }
 
-  const slots = () => boxes().map(({ box, pods }) => `${box}:${pods.filter((pod) => pod !== 'empty').length}`)
+  const slots = () => boxes().map(({ box, pods }) => `${box}:${pods.length}`)
 
   it('AC-13 제품을 EKS 로 바꾸면 도는 중에 클러스터에 들어오고, Lambda 로 바꾸면 그 파드가 바로 사라진다. API 서버의 파드는 그대로다', () => {
     const frames = renderApp({ id: 'asyncQueue' })

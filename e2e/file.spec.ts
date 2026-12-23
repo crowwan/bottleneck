@@ -45,13 +45,13 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
     }
   })
 
-  test('AC-31 파일로 내보내면 〈이름〉.json 이 내려받아지고, 내용은 판 5·이름·같은 요소다. 메뉴는 닫히고 문서는 그대로', async ({ page }) => {
+  test('AC-31 파일로 내보내면 〈이름〉.json 이 내려받아지고, 내용은 판 6·이름·같은 요소다. 메뉴는 닫히고 문서는 그대로', async ({ page }) => {
     await visit(page)
     const file = await exportFile(page)
 
     expect(file.name).toBe(`${FIRST_NAME}.json`)
     const saved = parsed(file.text)
-    expect(saved.version).toBe(5)
+    expect(saved.version).toBe(6)
     expect(saved.name).toBe(FIRST_NAME)
     expect(saved.elements).toHaveLength(FIRST_ELEMENTS)
     await expect(menuOf(page)).toHaveCount(0)
@@ -98,24 +98,25 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
     await expect(noticeOf(page)).toHaveText('주문 서버 열림')
   })
 
-  test('SPEC-005 AC-39·SPEC-006 AC-36·SPEC-008 AC-29·SPEC-010 AC-38 v0.1.0 이 쓴 판 1 파일이 알림에 문제 없이 열리고, 다시 내보내면 판 5·일정·5분·방식의 기본값이고 EKS 넷의 노드 최대가 클러스터 하나에 더해져 있다', async ({ page }) => {
+  test('SPEC-005 AC-39·SPEC-006 AC-36·SPEC-008 AC-29·SPEC-010 AC-38 v0.1.0 이 쓴 판 1 파일이 알림에 문제 없이 열리고, 다시 내보내면 판 6·일정·5분·방식의 기본값이고 EKS 넷의 노드 최대가 클러스터 하나에 더해져 있다', async ({ page }) => {
     await visit(page)
     await importFile(page, { name: 'thirty-elements.json', text: readFileSync('docs/qa/thirty-elements.json', 'utf8') })
     await expect(noticeOf(page)).toHaveText('요소 30개 열림')
     await expect.poll(() => blocksOf(page).count()).toBe(30)
 
     const again = JSON.parse((await exportFile(page)).text)
-    expect(again).toMatchObject({ version: 5, duration: 300 })
+    expect(again).toMatchObject({ version: 6, duration: 300 })
     expect(again.elements[0].settings).toEqual({ requestsPerSecond: 2000, shape: 'flat' })
     expect(again.cluster.nodes).toEqual({
       method: 'karpenter',
-      podsPerNode: 4,
+      instanceType: 'm7g.large',
       min: 1,
       max: 40,
       callInterval: 1,
       startupTime: 60,
       emptyWait: 0,
     })
+    expect(again.elements[2].settings.requests).toEqual({ cpu: 450, memory: 1024 }) // SPEC-012 AC-25
     expect(again.elements[2].settings.autoscale).toMatchObject({ method: 'utilization', perPod: 5, wakeInterval: 30, step: 'double', scaleDownWait: 300 })
   })
 
@@ -136,13 +137,13 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
     expect(JSON.parse((await exportFile(page)).text)).toEqual(file)
   })
 
-  test('AC-34 JSON 이 아닌 파일·판 6 파일·순환이 있는 파일은 열리지 않고 캔버스가 그대로이며, 닫기가 있는 알림에 표의 문장이 있다', async ({ page }) => {
+  test('AC-34 JSON 이 아닌 파일·판 7 파일·순환이 있는 파일은 열리지 않고 캔버스가 그대로이며, 닫기가 있는 알림에 표의 문장이 있다', async ({ page }) => {
     await visit(page)
     const exported = parsed((await exportFile(page)).text)
     const loop = { ...exported.connections[0], id: 'loop', from: 'worker', to: 'api' }
     const cases = [
       { file: { name: 'memo.json', text: '메모 아님' }, sentence: NOT_OURS },
-      { file: { name: 'newer.json', text: JSON.stringify({ ...exported, version: 6 }) }, sentence: NEWER },
+      { file: { name: 'newer.json', text: JSON.stringify({ ...exported, version: 7 }) }, sentence: NEWER },
       {
         file: { name: 'cycle.json', text: JSON.stringify({ ...exported, connections: [...exported.connections, loop] }) },
         sentence: '파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(연결이 순환을 이룹니다)',

@@ -26,12 +26,18 @@ describe('SPEC-003 설정값 하나의 검사', () => {
     }
   })
 
-  it('SPEC-006 AC-11 노드 설정의 범위: 노드당 파드 수 1~32, 노드 최소·최대 1~100 의 정수, 뜨는 시간 0 이상', () => {
-    expect(checkValue('nodes.podsPerNode', 33)).toEqual({ ok: false, range: { min: 1, max: 32, integer: true } })
+  it('SPEC-006 AC-11 노드 설정의 범위: 노드 최소·최대 1~100 의 정수, 뜨는 시간 0 이상', () => {
     for (const field of ['nodes.min', 'nodes.max'] as const) {
       expect(checkValue(field, 0)).toEqual({ ok: false, range: { min: 1, max: 100, integer: true } })
     }
     expect(checkValue('nodes.startupTime', -1)).toEqual({ ok: false, range: { min: 0, max: Number.POSITIVE_INFINITY, integer: false } })
+  })
+
+  it('SPEC-012 AC-2 요청량의 범위: CPU 10~8,000m, 메모리 16~32,768Mi 의 정수', () => {
+    for (const [field, min, max] of [['requests.cpu', 10, 8000], ['requests.memory', 16, 32_768]] as const) {
+      expect([min, max].map((value) => checkValue(field, value).ok)).toEqual([true, true])
+      for (const value of [min - 1, max + 1, 100.5]) expect(checkValue(field, value)).toEqual({ ok: false, range: { min, max, integer: true } })
+    }
   })
 
   it('SPEC-008 AC-21 확장 방식의 새 값의 범위: 맡을 건수 1~10,000 의 정수, 깨우는 주기·부르기까지 1~600초, 줄이기 전 기다림·빈 노드를 지우기까지 0~3,600초', () => {

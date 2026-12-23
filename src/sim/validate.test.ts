@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, DURATIONS, KINDS, POD_SCALE_METHODS, SHAPES, type Architecture, type AutoscaleSettings, type Connection, type Kind, type NodeSettings, type SimElement } from './architecture'
+import { createConnection, DURATIONS, KINDS, POD_SCALE_METHODS, SHAPES, type Architecture, type AutoscaleSettings, type Connection, type Kind, type NodeSettings, type PodRequests, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { createElement, DEFAULT_CLUSTER, type ProductId } from './products'
 import { validateArchitecture, type Problem } from './validate'
@@ -284,9 +284,6 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
 
   describe('SPEC-006 노드 설정', () => {
     it.each([
-      ['podsPerNode', 0],
-      ['podsPerNode', 33],
-      ['podsPerNode', 2.5],
       ['min', 0],
       ['min', 1.5],
       ['max', 101],
@@ -314,14 +311,38 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     })
 
     it.each([
-      { podsPerNode: 1, min: 1, max: 1, startupTime: 0 },
-      { podsPerNode: 32, min: 100, max: 100, startupTime: 0.5 },
+      { min: 1, max: 1, startupTime: 0 },
+      { min: 100, max: 100, startupTime: 0.5 },
     ])('AC-11 경계값 %o 은 통과한다', (nodes) => {
       expect(validateArchitecture(withNodes(nodes))).toEqual([])
     })
 
-    it('파드 최대가 노드 최대 × 노드당 파드 수보다 커도 문제가 아니다(걸리는 것을 보는 것이 목적이다)', () => {
-      expect(validateArchitecture(withNodes({ podsPerNode: 1, max: 2 }))).toEqual([])
+    it('파드 최대가 노드 최대까지 놓이는 수보다 커도 문제가 아니다(걸리는 것을 보는 것이 목적이다)', () => {
+      expect(validateArchitecture(withNodes({ max: 2 }))).toEqual([])
+    })
+  })
+
+  describe('SPEC-012 요청량', () => {
+    const withRequests = (change: Partial<PodRequests>): Architecture => ({
+      ...BASELINE_ARCHITECTURE,
+      elements: BASELINE_ARCHITECTURE.elements.map((element) =>
+        element.id === 'api' && element.kind === 'compute' ? { ...element, settings: { ...element.settings, requests: { ...element.settings.requests, ...change } } } : element,
+      ),
+    })
+
+    it.each([
+      ['cpu', 9],
+      ['cpu', 8001],
+      ['cpu', 100.5],
+      ['memory', 15],
+      ['memory', 32_769],
+      ['memory', Number.NaN],
+    ] as const)('AC-2 요청량의 %s 가 %s 이면 requests 아래 값 이름으로 알려 준다', (field, value) => {
+      expect(validateArchitecture(withRequests({ [field]: value }))).toEqual([problem('outOfRange', 'element', 'api', `requests.${field}`)])
+    })
+
+    it('AC-2 경계값은 통과하고, 줄 수 있는 양보다 커도 문제가 아니다(놓이지 않는 것을 보는 것이 목적이다)', () => {
+      for (const requests of [{ cpu: 10, memory: 16 }, { cpu: 8000, memory: 32_768 }]) expect(validateArchitecture(withRequests(requests))).toEqual([])
     })
   })
 

@@ -8,13 +8,14 @@ import { MAX_WAITING_PODS, type ClusterData, type ClusterPod } from './clusterDa
 import { cappedByOf, clusterDataOf, createClusterReader, createRunningPodsReader, pickedClusterOf, type Workload } from './clusterView'
 
 const EKS = PRODUCTS.eks.settings
+const UNUSED = { cpu: 0, memory: 0 } // 칸은 아직 쓴 양을 그리지 않는다
 // 도는 중 4(노드 1) + 도는 중 1·뜨는 중 2(노드 2) + 뜨는 중인 노드 3, 자리 없음 1
 const GROWING: ClusterResult = {
-  podsPerNode: 4,
+  instanceType: 'm7g.large',
   nodes: [
-    { number: 1, up: true, upAt: 0, pods: podsOf('api', 'running', 'running', 'running', 'running') },
-    { number: 2, up: true, upAt: 60, pods: podsOf('api', 'running', 'starting', 'starting') },
-    { number: 3, up: false, upAt: 120, pods: [] },
+    { number: 1, up: true, upAt: 0, used: UNUSED, pods: podsOf('api', 'running', 'running', 'running', 'running') },
+    { number: 2, up: true, upAt: 60, used: UNUSED, pods: podsOf('api', 'running', 'starting', 'starting') },
+    { number: 3, up: false, upAt: 120, used: UNUSED, pods: [] },
   ],
   pending: [{ deployment: 'api', count: 1 }],
 }
@@ -79,13 +80,13 @@ const edited = (current: Architecture, stepped: Architecture, state: SimState) =
 })
 
 describe('SPEC-006 클러스터 칸의 그릴 값', () => {
-  it('AC-18 AC-19 노드마다 놓인 파드가 앞, 빈자리가 뒤이고, 자리 없는 수는 따로다', () => {
+  it('AC-18 AC-19·SPEC-012 노드마다 놓인 파드만 있고(빈자리 칸은 없다), 자리 없는 수는 따로다', () => {
     const data = clusterDataOf(GROWING, [API], 'api', null)
 
     expect(statesOf(data)).toEqual([
       ['running', 'running', 'running', 'running'],
-      ['running', 'starting', 'starting', 'empty'],
-      ['empty', 'empty', 'empty', 'empty'],
+      ['running', 'starting', 'starting'],
+      [],
     ])
     expect(data.nodes.map(({ number, ready }) => [number, ready])).toEqual([[1, true], [2, true], [3, false]])
     expect(data).toMatchObject({ name: 'API 서버', running: 5, readyNodes: 2, waiting: 1, hasOthers: false })
@@ -126,10 +127,10 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
   describe('SPEC-010 한 클러스터에 Deployment 가 둘일 때', () => {
     // 노드 1 은 api 둘과 worker 둘, 노드 2 는 worker 하나(뜨는 중). 자리 없는 것은 api 3, worker 2
     const SHARED: ClusterResult = {
-      podsPerNode: 4,
+      instanceType: 'm7g.large',
       nodes: [
-        { number: 1, up: true, upAt: 0, pods: [...podsOf('api', 'running', 'running'), ...podsOf('worker', 'running', 'running')] },
-        { number: 2, up: true, upAt: 60, pods: podsOf('worker', 'starting') },
+        { number: 1, up: true, upAt: 0, used: UNUSED, pods: [...podsOf('api', 'running', 'running'), ...podsOf('worker', 'running', 'running')] },
+        { number: 2, up: true, upAt: 60, used: UNUSED, pods: podsOf('worker', 'starting') },
       ],
       pending: [{ deployment: 'api', count: 3 }, { deployment: 'worker', count: 2 }],
     }
@@ -142,7 +143,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       const api = clusterDataOf(SHARED, [API, WORKER], 'api', null)
       expect(statesOf(api)).toEqual([
         ['running', 'running', 'running', 'running'],
-        ['starting', 'empty', 'empty', 'empty'],
+        ['starting'],
       ])
       expect(api).toMatchObject({ name: 'API 서버', running: 2, readyNodes: 2, waiting: 5, hasOthers: true })
       const worker = clusterDataOf(SHARED, [API, WORKER], 'worker', null)
@@ -154,7 +155,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       const api = clusterDataOf(SHARED, [API, WORKER], 'api', null)
       expect(nodeMarks(api)).toEqual([
         ['API 서버:running', 'API 서버:running', '워커:running-', '워커:running-'],
-        ['워커:starting-', '빈자리', '빈자리', '빈자리'],
+        ['워커:starting-'],
       ])
       expect(marksOf(api.waitingPods)).toEqual(['API 서버:waiting', 'API 서버:waiting', 'API 서버:waiting', '워커:waiting-', '워커:waiting-'])
 
@@ -334,7 +335,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
         drawn.add(data)
         marks.add(`${result.elements.get('api')?.status === 'down'} ${data?.cappedBy} ${clusters.size}`)
         const slots = data?.nodes.flatMap((node) => node.slots) ?? []
-        expect(slots).toHaveLength(cluster.nodes.length * 4)
+        expect(slots).toHaveLength(cluster.nodes.reduce((total, { pods }) => total + pods.length, 0))
         expect(slots.filter((slot) => slot?.state === 'running')).toHaveLength(result.elements.get('api')?.count ?? -1)
         expect(slots.filter((slot) => slot?.state === 'starting')).toHaveLength(result.elements.get('api')?.starting ?? -1)
         expect(data?.waiting).toBe(result.elements.get('api')?.unplaced)

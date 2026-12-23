@@ -139,7 +139,6 @@ function PanelSample({ pods, nodes, podsOpen: initial = false }: { pods: string;
         <NumberField label="확인 주기" unit="초" {...fixed('15')} />
       </FieldGroup>
       <FieldGroup title="노드 확장" fold={{ summary: nodes, open: nodesOpen, onToggle: () => setNodesOpen(!nodesOpen) }}>
-        <NumberField label="노드당 파드 수" {...fixed('4')} />
         <NumberField label="노드가 뜨는 시간" unit="초" {...fixed('60')} />
       </FieldGroup>
     </SettingsPanel>

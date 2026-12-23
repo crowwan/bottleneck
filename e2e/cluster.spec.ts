@@ -17,8 +17,9 @@ const EXAMPLE_SIZES = [
   ['노드를 나눠 쓰는 API 와 워커', 5, 'api'],
 ] as const
 
-type ComputeChange = { count?: number; podsPerNode?: number; nodeMax?: number }
-type SavedFile = { name: string; cluster: { nodes: { podsPerNode: number; max: number } }; elements: Array<{ id: string; settings: { count: number } }> }
+type Requests = { cpu: number; memory: number }
+type ComputeChange = { count?: number; requests?: Requests; nodeMax?: number }
+type SavedFile = { name: string; cluster: { nodes: { max: number } }; elements: Array<{ id: string; settings: { count: number; requests: Requests } }> }
 
 function stripOf(page: Page): Locator {
   return page.getByRole('region', { name: '그래프' })
@@ -67,7 +68,7 @@ async function visit(page: Page, width: number, height: number): Promise<void> {
 }
 
 // 자동 확장을 끈 예시 "API 서버 + DB"의 API 서버와 클러스터를 바꾼 파일로 연다. 처음 상태가 곧 그 모습이고 도는 동안 그대로다
-async function openCluster(page: Page, { count, podsPerNode, nodeMax }: ComputeChange): Promise<void> {
+async function openCluster(page: Page, { count, requests, nodeMax }: ComputeChange): Promise<void> {
   await openFromMenu(page, 'API 서버 + DB')
   await expect.poll(() => blocksOf(page).count()).toBe(4)
   const file = await exportFile(page)
@@ -75,8 +76,8 @@ async function openCluster(page: Page, { count, podsPerNode, nodeMax }: ComputeC
   const api = saved.elements.find(({ id }) => id === 'api')
   if (api === undefined) throw new Error('API 서버가 없다')
   api.settings.count = count ?? api.settings.count
+  api.settings.requests = requests ?? api.settings.requests
   const { nodes } = saved.cluster
-  nodes.podsPerNode = podsPerNode ?? nodes.podsPerNode
   nodes.max = nodeMax ?? nodes.max
   // 요소의 수가 앞 문서와 같아, 이름이 바뀐 것으로 열렸는지 안다
   saved.name = '클러스터 시험'
@@ -125,7 +126,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(await boxOf(graphOf(page))).toEqual(graphBefore)
   })
 
-  test('AC-23 1280×720 에서 기본값의 범위(노드 10, 노드당 파드 4, Pending 4)가 스크롤 없이 다 보인다', async ({ page }) => {
+  test('AC-23 1280×720 에서 기본값의 범위(노드 10, 노드마다 파드 4, Pending 4)가 스크롤 없이 다 보인다', async ({ page }) => {
     await visit(page, 1280, 720)
     await openCluster(page, { count: 44 })
     const strip = await boxOf(stripOf(page))
@@ -197,7 +198,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
 
   test('AC-19 AC-23 더 많으면 칸 안에서만 세로로 스크롤하고 띠의 높이는 그대로다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {
     await visit(page, 1280, 720)
-    await openCluster(page, { count: 1_000_000, podsPerNode: 8, nodeMax: 30 })
+    await openCluster(page, { count: 1_000_000, requests: { cpu: 240, memory: 256 }, nodeMax: 30 }) // 노드마다 여덟
     const strip = await boxOf(stripOf(page))
     await pickApi(page)
 

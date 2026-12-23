@@ -9,7 +9,7 @@ type Counts = { api: number; worker: number; nodeMax: number; traffic?: number }
 type SavedElement = { id: string; name: string; settings: { count?: number; requestsPerSecond?: number; shape?: string; autoscale?: { enabled: boolean } } }
 type SavedFile = { name: string; cluster: { nodes: { min: number; max: number } }; elements: SavedElement[] }
 
-// "쉬다가 깨어나는 워커"의 API 서버와 워커를 파드 수가 정해진 Deployment 둘로 바꾼 파일로 연다(노드당 파드 4)
+// "쉬다가 깨어나는 워커"의 API 서버와 워커를 파드 수가 정해진 Deployment 둘로 바꾼 파일로 연다(노드 하나에 파드 넷)
 async function openShared(page: Page, { api, worker, nodeMax, traffic }: Counts): Promise<void> {
   await page.goto('/')
   await opened(page)
@@ -108,15 +108,13 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     expect(await fills('other')).toBe(faint)
   })
 
-  test('AC-28 파드 칸에 올리면 포인터 곁에 "이름 · 상태"가, 빈자리에는 "빈자리"가 화면 안에 뜨고, 벗어나면 사라진다', async ({ page }) => {
+  test('AC-28 파드 칸에 올리면 포인터 곁에 "이름 · 상태"가 화면 안에 뜨고, 벗어나면 사라진다', async ({ page }) => {
     await openShared(page, { api: 6, worker: 5, nodeMax: 3 })
     await pick(page, 'API 서버')
     const tip = page.getByRole('tooltip')
-    const empty = clusterOf(page).locator('[data-box] [data-pod="empty"]')
     const cases = [
       [podsOf(page, 'running', 'picked').first(), 'API 서버 · Running'],
       [podsOf(page, 'running', 'other').first(), '워커 · Running'],
-      [empty, '빈자리'],
     ] as const
     for (const [cell, text] of cases) {
       await cell.hover()
@@ -130,7 +128,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
       expect(box.y + box.height <= at.y || box.y >= at.y + at.height).toBe(true)
     }
     await blockNamed(page, 'API 서버').hover()
-    await expect(page.getByText('빈자리')).toHaveCount(0)
+    await expect(page.getByText('워커 · Running')).toHaveCount(0)
   })
 
   test('AC-29 노드 상자의 머리에 영역 글자가 a·b·c 로 돌아가고, 다른 워크로드가 있으면 범례의 넷째 자리에 놓여 칸 안에 다 보인다', async ({ page }) => {

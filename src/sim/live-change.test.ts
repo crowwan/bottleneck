@@ -180,7 +180,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸기', () => {
-  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
   const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, step: 'one', scaleDownWait: 0, startupTime: 30 }
 
   type Change = {
@@ -227,8 +227,8 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
     expect(view(after({ settings: { count: 6 } }, 15))).toEqual([6, 1, 0, '1:4 2:3 3~:0'])
   })
 
-  it('AC-10 노드당 파드 수를 바꾸면 처음 상태(설정값의 개수)로 다시 맞춘다', () => {
-    expect(view(after({ nodes: { podsPerNode: 3 } }))).toEqual([4, 0, 0, '1:3 2:1'])
+  it('SPEC-012 인스턴스 종류를 바꾸면 처음 상태(설정값의 개수)로 다시 맞춘다', () => {
+    expect(view(after({ nodes: { instanceType: 'c7g.large' } }))).toEqual([4, 0, 0, '1:3 2:1'])
   })
 
   it('AC-10 파드 최대를 낮추면 가장 나중에 만든 파드부터 없앤다', () => {
@@ -311,7 +311,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
 })
 
 describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () => {
-  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, podsPerNode: 4, min: 1, max: 10, startupTime: 60 }
+  const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
   const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 15, scaleDownWait: 0, startupTime: 30 }
 
   // 넷이 초당 600 을 받는다: 사용률 기준이면 원하는 수 9, 대기열 기준이면 (쌓인 것 + 처리 중인 것) ÷ 맡을 건수

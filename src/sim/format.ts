@@ -2,6 +2,7 @@
 // 읽을 때는 타입 단언 없이 모양을 하나씩 확인하고, 실패는 던지지 않고 값으로 돌려준다
 import {
   DEFAULT_DURATION,
+  INSTANCE_TYPES,
   isLoadShape,
   KINDS,
   NODE_SCALE_METHODS,
@@ -9,31 +10,35 @@ import {
   SCALE_STEPS,
   type Architecture,
   type AutoscaleSettings,
+  type InstanceType,
   type Connection,
   type Kind,
   type KindSettings,
   type LoadShape,
   type NodeSettings,
+  type PodRequests,
   type SettingsByKind,
   type SimElement,
 } from './architecture'
+import { INSTANCES } from './instances'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
-import { DEFAULT_CLUSTER, isProductId, PRODUCTS } from './products'
+import { DEFAULT_CLUSTER, DEFAULT_REQUESTS, isProductId, PRODUCTS } from './products'
 import { rangeOf, unknownShape, type Problem } from './validate'
 
 // 판 2(SPEC-005): 맨 위 duration(시험 길이), 발생원 설정값의 shape(모양)
 // 판 3(SPEC-006): 컴퓨트 설정값의 nodes(노드 설정, Lambda 는 null)
 // 판 4(SPEC-008): 자동 확장과 노드의 방식(method)과 방식마다의 값
 // 판 5(SPEC-010): 맨 위 cluster(클러스터 하나의 노드 설정). 컴퓨트의 nodes 는 없어짐
-// 앞 판은 읽을 때 1 → 2 → 3 → 4 → 5 를 차례로 옮긴다(MIGRATIONS)
-export const FORMAT_VERSION = 5
+// 판 6(SPEC-012): 컴퓨트 설정값의 requests(요청량), 클러스터 노드 설정의 instanceType(인스턴스 종류). 노드 설정의 podsPerNode 는 없어짐
+// 앞 판은 읽을 때 1 → 2 → 3 → 4 → 5 → 6 을 차례로 옮긴다(MIGRATIONS)
+export const FORMAT_VERSION = 6
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~4)도 아니다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~5)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -107,6 +112,7 @@ const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string
   fromVersion2,
   fromVersion3,
   fromVersion4,
+  fromVersion5,
 ]
 
 // 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
@@ -121,6 +127,10 @@ function withFlatShape(element: unknown): unknown {
   return { ...element, settings: { ...element.settings, shape: 'flat' } }
 }
 
+// 판 5 까지의 노드당 파드 수의 기본값과 범위. 앞 판의 것이라 지금의 표(products.ts·validate.ts)에는 없다
+const OLD_PODS_PER_NODE = { value: 4, min: 1, max: 32 } as const
+const OLD_NODES = { ...DEFAULT_CLUSTER.nodes, podsPerNode: OLD_PODS_PER_NODE.value }
+
 // 판 2(SPEC-005) → 판 3: 컴퓨트에 그 제품의 노드 기본값(Lambda 는 null). 판 2 에는 없던 필드라 들어 있어도 보지 않는다
 function fromVersion2(data: Record<string, unknown>): Record<string, unknown> {
   const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withDefaultNodes) : data.elements
@@ -130,7 +140,7 @@ function fromVersion2(data: Record<string, unknown>): Record<string, unknown> {
 function withDefaultNodes(element: unknown): unknown {
   if (!isRecord(element) || element.kind !== 'compute' || !isRecord(element.settings)) return element
   if (typeof element.product !== 'string' || !isProductId(element.product)) return element
-  const nodes = element.product === 'eks' ? roomFor(podsOf(element.settings), DEFAULT_CLUSTER.nodes) : null
+  const nodes = element.product === 'eks' ? roomFor(podsOf(element.settings)) : null
   return { ...element, settings: { ...element.settings, nodes } }
 }
 
@@ -142,9 +152,9 @@ function podsOf(settings: Record<string, unknown>): number {
 
 // 파드가 다 들어가지 않으면 노드 최대를 들어갈 만큼으로 올린다(범위의 끝까지).
 // 앞 판에서 만든 것이 열자마자 "자리 없음"으로 무너지지 않게 하려는 것이다
-function roomFor(pods: number, nodes: NodeSettings): NodeSettings {
-  const needed = Math.ceil(pods / nodes.podsPerNode)
-  return { ...nodes, max: Math.min(Math.max(nodes.max, needed), rangeOf('nodes.max').max) }
+function roomFor(pods: number): typeof OLD_NODES {
+  const needed = Math.ceil(pods / OLD_NODES.podsPerNode)
+  return { ...OLD_NODES, max: Math.min(Math.max(OLD_NODES.max, needed), rangeOf('nodes.max').max) }
 }
 
 // 판 3(SPEC-006) → 판 4: 파드는 사용률 기준, 노드는 Karpenter 와 그 방식의 기본값. 그때 넣은 값은 그대로 둔다
@@ -188,7 +198,7 @@ function withKarpenter(nodes: Record<string, unknown>): Record<string, unknown> 
 function fromVersion4(data: Record<string, unknown>): Record<string, unknown> {
   const elements: readonly unknown[] = Array.isArray(data.elements) ? data.elements : []
   const settings = elements.flatMap((element) => (isRecord(element) && element.product === 'eks' && isRecord(element.settings) ? [element.settings] : []))
-  return { ...data, cluster: { nodes: settings.length === 0 ? DEFAULT_CLUSTER.nodes : mergedNodes(settings.map(({ nodes }) => nodes)) } }
+  return { ...data, cluster: { nodes: settings.length === 0 ? OLD_NODES : mergedNodes(settings.map(({ nodes }) => nodes)) } }
 }
 
 function mergedNodes(all: readonly unknown[]): unknown {
@@ -197,6 +207,33 @@ function mergedNodes(all: readonly unknown[]): unknown {
   if (maxes.length < all.length) return all.find((nodes) => !isRecord(nodes) || !isFiniteNumber(nodes.max))
   const total = maxes.reduce((sum, max) => sum + max, 0)
   return { ...records[0], max: Math.min(total, rangeOf('nodes.max').max) }
+}
+
+// 판 5(SPEC-010) → 판 6: "노드당 파드 수"를 노드 하나에 그만큼 놓이는 인스턴스 종류와 요청량으로 바꾼다. 요청량은 모든 컴퓨트에 같은 값이다
+// 노드당 파드 수가 빠졌거나 그때의 범위 밖이면 채우지 않고 비워 두어, 읽는 쪽이 모양이 다르다고 알린다
+// 판 5 에는 없던 필드라 instanceType·requests 가 들어 있어도 보지 않는다
+function fromVersion5(data: Record<string, unknown>): Record<string, unknown> {
+  const nodes = isRecord(data.cluster) ? data.cluster.nodes : undefined
+  if (!isRecord(nodes)) return data
+  const size = sizeForPodsPerNode(nodes.podsPerNode)
+  const withRequests = (element: unknown): unknown => {
+    if (!isRecord(element) || element.kind !== 'compute' || !isRecord(element.settings)) return element
+    return { ...element, settings: { ...element.settings, requests: size?.requests } }
+  }
+  const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withRequests) : data.elements
+  return { ...data, cluster: { nodes: { ...nodes, instanceType: size?.instanceType } }, elements }
+}
+
+const OLD_MEMORY = 256 // Mi. 32개가 놓여도 메모리가 먼저 차지 않는 값
+
+// 노드 하나에 파드가 꼭 그만큼 놓이는 크기. 앞 판의 기본값이면 지금의 기본값이라 손대지 않은 예시는 지금의 예시와 같은 문서가 된다(isOpenUntouched)
+// 그 밖에는 CPU 를 그 수로 나눈 값(내림)이다. 30 부터는 m7g.large 의 파드 수 상한(29)을 넘어 한 단계 큰 것으로 한다
+function sizeForPodsPerNode(podsPerNode: unknown): { readonly instanceType: InstanceType; readonly requests: PodRequests } | null {
+  if (!isFiniteNumber(podsPerNode) || !Number.isInteger(podsPerNode)) return null
+  if (podsPerNode < OLD_PODS_PER_NODE.min || podsPerNode > OLD_PODS_PER_NODE.max) return null
+  if (podsPerNode === OLD_PODS_PER_NODE.value) return { instanceType: 'm7g.large', requests: DEFAULT_REQUESTS }
+  const instanceType = podsPerNode <= INSTANCES['m7g.large'].maxPods ? 'm7g.large' : 'm7g.xlarge'
+  return { instanceType, requests: { cpu: Math.floor(INSTANCES[instanceType].allocatable.cpu / podsPerNode), memory: OLD_MEMORY } }
 }
 
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
@@ -260,6 +297,7 @@ const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKi
     count: f.number('count'),
     concurrency: f.number('concurrency'),
     workTime: f.number('workTime'),
+    requests: readRequests(f.object('requests')),
     autoscale: f.raw('autoscale') === null ? null : readAutoscale(f.object('autoscale')),
   }),
   queue: (f) => ({ maxWait: f.number('maxWait') }),
@@ -271,6 +309,10 @@ const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKi
 // 넷 밖의 모양은 readElement 가 문제로 알린다. 여기의 flat 은 밖으로 나가지 않는 자리값이다
 function readShape(value: unknown): LoadShape {
   return typeof value === 'string' && isLoadShape(value) ? value : 'flat'
+}
+
+function readRequests(f: Fields): PodRequests {
+  return { cpu: f.number('cpu'), memory: f.number('memory') }
 }
 
 function readAutoscale(f: Fields): AutoscaleSettings {
@@ -292,7 +334,7 @@ function readAutoscale(f: Fields): AutoscaleSettings {
 function readNodes(f: Fields): NodeSettings {
   return {
     method: f.oneOf('method', NODE_SCALE_METHODS),
-    podsPerNode: f.number('podsPerNode'),
+    instanceType: f.oneOf('instanceType', INSTANCE_TYPES),
     min: f.number('min'),
     max: f.number('max'),
     callInterval: f.number('callInterval'),

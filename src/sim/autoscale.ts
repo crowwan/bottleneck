@@ -12,8 +12,8 @@
 //   노드가 뜨는 시간이 0 이면 노드 늘리기에서 띄운 노드가 그 걸음에 이미 뜬 것이라, 노드를 늘린 뒤 한 번 더 놓는다
 // - 노드는 부르기까지의 간격마다 부른다. 간격은 자리 없는 파드가 생긴 때가 아니라 처음 상태에서부터 확인 주기처럼 이어 센다
 //   간격이 된 걸음에는 그 걸음의 파드 수 확인에서 만든 파드까지 보고 부른다
-// - 노드당 파드 수가 바뀌면 클러스터 전체를 처음 상태로 다시 맞추고 확인 주기·부르기까지·줄이기 창을 새로 센다
-//   개수가 바뀌거나 자동 확장을 켜고 끄거나 새로 들어온 Deployment 는 그것만 처음 상태로 맞추고 그것의 확인 주기·줄이기 창만 새로 센다. 부르기까지는 클러스터의 것이라 이어 센다
+// - 인스턴스 종류가 바뀌면 클러스터 전체를 처음 상태로 다시 맞추고 확인 주기·부르기까지·줄이기 창을 새로 센다
+//   개수나 요청량이 바뀌거나 자동 확장을 켜고 끄거나 새로 들어온 Deployment 는 그것만 처음 상태로 맞추고 그것의 확인 주기·줄이기 창만 새로 센다. 부르기까지는 클러스터의 것이라 이어 센다
 //   그런 것이 여럿이면 앞 파드를 모두 비운 뒤 요소 목록의 차례대로 들인다. 맞춘 걸음에는 파드 수를 확인하지 않는다
 //   최소·최대(파드·노드)만 바뀌면 지금 것을 그 안으로 맞춘다. 걸음마다 해도 범위 안이면 바뀌는 것이 없어, 바뀌었는지 따로 보지 않는다
 //   방식이나 그 밖의 값이 바뀌면 아무것도 맞추지 않고 다음 확인부터 새 값을 쓴다. 줄이기 창의 기록도 이어진다
@@ -38,12 +38,13 @@ import {
   type ClusterResult,
   type ClusterState,
   type PodReading,
+  type RequestsOf,
 } from './cluster'
 import { isDeployment } from './products'
 
 // 클러스터 하나의 계산 중 상태
 export type AutoscaleState = {
-  readonly nodes: NodeSettings // 이 상태를 만든 노드 설정. 노드당 파드 수가 바뀌었는지 여기서 안다
+  readonly nodes: NodeSettings // 이 상태를 만든 노드 설정. 인스턴스 종류가 바뀌었는지 여기서 안다
   readonly cluster: ClusterState
   readonly lastCall: number // 마지막으로 노드를 부를지 본(또는 처음 상태로 맞춘) 걸음
   readonly deployments: ReadonlyMap<string, DeploymentState> // 요소 id 마다, 요소 목록의 차례
@@ -82,7 +83,7 @@ export function initialAutoscale(architecture: Architecture, clock: Clock, previ
   if (deployments.length === 0) return null
   const demands = deployments.map(({ id, settings }) => ({ deployment: id, count: initialPodsOf(settings) }))
   const checks = deployments.map(({ id, settings }) => [id, initialChecksOf(settings, clock)] as const)
-  return stateOf({ nodes, cluster: initialCluster(demands, nodes, clock.steps), lastCall: clock.steps }, new Map(checks), clock, previous)
+  return stateOf({ nodes, cluster: initialCluster(demands, nodes, requestsFrom(new Map(checks)), clock.steps), lastCall: clock.steps }, new Map(checks), clock, previous)
 }
 
 // 처음 파드 수를 원하는 수로 적어 두어, 시작하자마자 줄지 않고 줄이기 전 기다림을 다 기다린다(HPA 와 같다)
@@ -95,17 +96,26 @@ function initialPodsOf(settings: ComputeSettings): number {
   return autoscale ? clamp(settings.count, autoscale.min, autoscale.max) : settings.count
 }
 
+// 요소 id 로 요청량을 찾는다. 클러스터의 파드는 모두 들어 있는 Deployment 의 것이다
+function requestsFrom(deployments: ReadonlyMap<string, { readonly settings: ComputeSettings }>): RequestsOf {
+  return (id) => {
+    const found = deployments.get(id)
+    if (found === undefined) throw new Error(`클러스터에 없는 Deployment 의 파드다: ${id}`)
+    return found.settings.requests
+  }
+}
+
 function stateOf(
   shared: Pick<AutoscaleState, 'nodes' | 'cluster' | 'lastCall'>,
   checks: ReadonlyMap<string, Checks>,
   clock: Clock,
   previous: AutoscaleState | null,
 ): AutoscaleState {
-  const result = readCluster(shared.cluster, shared.nodes, clock, previous?.result ?? null)
+  const result = readCluster(shared.cluster, shared.nodes, requestsFrom(checks), clock, previous?.result ?? null)
   const deployments = new Map(
     [...checks].map(([id, check]) => {
       const podMax = enabledAutoscaleOf(check.settings)?.max ?? null
-      return [id, { ...check, reading: readPods(result, id, podMax, shared.nodes.max) }] as const
+      return [id, { ...check, reading: readPods(result, id, check.settings.requests, podMax, shared.nodes.max) }] as const
     }),
   )
   return { ...shared, deployments, result }
@@ -121,7 +131,7 @@ export function nextAutoscale(
   const deployments = architecture.elements.filter(isDeployment)
   if (deployments.length === 0) return null
   const { nodes } = architecture.cluster
-  if (previous === null || previous.nodes.podsPerNode !== nodes.podsPerNode) return initialAutoscale(architecture, clock, previous)
+  if (previous === null || previous.nodes.instanceType !== nodes.instanceType) return initialAutoscale(architecture, clock, previous)
 
   // 앞 상태를 이어 가는 Deployment. 나머지(나간 것, 처음 상태로 맞출 것)의 파드는 먼저 모두 비운다
   const continued = new Map(
@@ -131,12 +141,13 @@ export function nextAutoscale(
     }),
   )
   let cluster = keepDeployments(previous.cluster, (id) => continued.has(id))
+  const requestsOf = requestsFrom(new Map(deployments.map((element) => [element.id, element])))
   const checks = new Map<string, Checks>()
   for (const element of deployments) {
     const { id, settings } = element
     const before = continued.get(id)
     if (before === undefined) {
-      cluster = admitPods(cluster, id, initialPodsOf(settings), nodes, clock.steps)
+      cluster = admitPods(cluster, { deployment: id, count: initialPodsOf(settings) }, nodes, requestsOf, clock.steps)
       checks.set(id, initialChecksOf(settings, clock))
       continue
     }
@@ -152,10 +163,10 @@ export function nextAutoscale(
   }
 
   const startupTimeOf = (id: string) => checks.get(id)?.settings.autoscale?.startupTime ?? 0
-  const place = (state: ClusterState) => placePods(state, nodes.podsPerNode, startupTimeOf, clock)
+  const place = (state: ClusterState) => placePods(state, nodes, requestsOf, startupTimeOf, clock)
   const placed = place(fitNodes(cluster, nodes, clock))
   const callDue = isDue(previous.lastCall, nodes.callInterval, clock)
-  const grown = callDue ? growNodes(placed, nodes, clock) : placed
+  const grown = callDue ? growNodes(placed, nodes, requestsOf, clock) : placed
   const shrunk = shrinkNodes(place(grown), nodes, clock)
   return stateOf({ nodes, cluster: shrunk, lastCall: callDue ? clock.steps : previous.lastCall }, checks, clock, previous)
 }
@@ -170,7 +181,12 @@ export function withoutDeployments(state: AutoscaleState | null, ids: ReadonlySe
 
 // 그 Deployment 를 처음 상태로 다시 맞춰야 하는가(SPEC-010 "도는 중에 설정을 바꾸면")
 function needsReset(before: ComputeSettings, after: ComputeSettings): boolean {
-  return before.count !== after.count || (enabledAutoscaleOf(before) === null) !== (enabledAutoscaleOf(after) === null)
+  return (
+    before.count !== after.count ||
+    before.requests.cpu !== after.requests.cpu ||
+    before.requests.memory !== after.requests.memory ||
+    (enabledAutoscaleOf(before) === null) !== (enabledAutoscaleOf(after) === null)
+  )
 }
 
 // 파드가 0개이면 확인 주기 대신 0개에서 깨우는 주기로 센다. 0개는 큐에 쌓인 것 기준에서만 된다(사용률 기준은 파드 최소가 1 이상)

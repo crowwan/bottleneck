@@ -9,7 +9,7 @@ import { PodTip } from './PodTip'
 import './Cluster.css'
 
 const LEGEND: readonly PodState[] = ['running', 'starting', 'waiting']
-// 노드당 파드 수가 이보다 많으면 상자 안의 칸을 한 줄에 넷이 아니라 여덟씩 놓는다(32개가 여덟 줄로 길어지지 않게)
+// 노드에 그리는 칸이 이보다 많으면 상자 안의 칸을 한 줄에 넷이 아니라 여덟씩 놓는다(32개가 여덟 줄로 길어지지 않게)
 const NARROW_BOX_MAX = 8
 
 // 포인터 아래의 칸. 파드가 아니라 자리를 기억해, 포인터가 그대로인 채 그 자리의 파드가 바뀌면 글자도 바뀐다

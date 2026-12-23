@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { createElement, DEFAULT_CLUSTER, isDeployment, isProductId, PRODUCTS, type ProductId } from './products'
+import { emptyRoomOf, fitOf } from './room'
 
 const PLACE = { id: 'e1', name: '요소', x: 10, y: 20 }
 
@@ -14,6 +15,7 @@ const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
       count: 8,
       concurrency: 8,
       workTime: 0.06,
+      requests: { cpu: 450, memory: 1024 },
       autoscale: {
         enabled: false,
         method: 'utilization',
@@ -29,7 +31,7 @@ const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
       },
     },
   },
-  lambda: { kind: 'compute', settings: { count: 1000, concurrency: 1, workTime: 0.2, autoscale: null } },
+  lambda: { kind: 'compute', settings: { count: 1000, concurrency: 1, workTime: 0.2, requests: { cpu: 450, memory: 1024 }, autoscale: null } },
   sqs: { kind: 'queue', settings: { maxWait: 60 } },
   elasticache: { kind: 'cache', settings: { limit: 20000, workTime: 0.002, hitRate: 0.7 } },
   rdsSmall: { kind: 'db', settings: { concurrency: 8, workTime: 0.02 } },
@@ -45,9 +47,14 @@ describe('SPEC-001 흐름 계산 — 제품', () => {
   })
 
   it('SPEC-010 클러스터의 기본값은 SPEC-006·008 의 노드 설정 표 그대로이고, 클러스터에 속하는 것은 EKS 컴퓨트뿐이다', () => {
-    expect(DEFAULT_CLUSTER).toEqual({ nodes: { method: 'karpenter', podsPerNode: 4, min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 } })
+    expect(DEFAULT_CLUSTER).toEqual({ nodes: { method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 } })
     const products = Object.keys(PRODUCTS).filter(isProductId)
     expect(products.filter((product) => isDeployment(createElement(product, PLACE)))).toEqual(['eks'])
+  })
+
+  it('SPEC-012 AC-2 Deployment 의 요청량 기본값은 450m · 1,024Mi 이고 기본 인스턴스 하나에 넷이 놓인다', () => {
+    expect(PRODUCTS.eks.settings.requests).toEqual({ cpu: 450, memory: 1024 })
+    expect(fitOf(emptyRoomOf(DEFAULT_CLUSTER.nodes.instanceType), PRODUCTS.eks.settings.requests).count).toBe(4)
   })
 
   it('제품 표에는 스펙 표의 제품만 있다', () => {

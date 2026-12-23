@@ -57,7 +57,7 @@ function sameWorkloads(before: readonly Workload[], after: readonly Workload[], 
 // picked: 고른 Deployment 의 id. 그 파드만 진하고 나머지는 옅다(머리의 파드 수도 그것의 것). null(클러스터를 고름)이면 모두 진하다.
 // 노드 수·자리 없는 묶음·요약 문장은 늘 클러스터의 것이다(SPEC-010)
 export function clusterDataOf(cluster: ClusterResult, workloads: readonly Workload[], picked: string | null, cappedBy: ClusterData['cappedBy']): ClusterData {
-  const { podsPerNode, nodes, pending } = cluster
+  const { nodes, pending } = cluster
   const readyNodes = nodes.filter(({ up }) => up).length
   const counts = workloads.map(({ id, name }) => {
     const { count, starting, unplaced } = podsIn(cluster, id)
@@ -74,7 +74,7 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
     nodes: nodes.map(({ number, up, pods }) => ({
       number,
       ready: up,
-      slots: Array.from({ length: podsPerNode }, (_, seat) => (seat < pods.length ? podOf(pods[seat].deployment, pods[seat].phase) : null)),
+      slots: pods.map((pod) => podOf(pod.deployment, pod.phase)),
     })),
     waiting: pendingIn(pending),
     waitingPods: firstPending(pending, MAX_WAITING_PODS).flatMap((deployment) => podOf(deployment, 'waiting') ?? []),

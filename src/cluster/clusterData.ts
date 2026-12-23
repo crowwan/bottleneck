@@ -15,7 +15,7 @@ export type ClusterPod = {
 export type ClusterNode = {
   readonly number: number // 뜬 차례의 번호("노드 2")
   readonly ready: boolean // 뜬 것인가. 뜨는 중이면 번호 대신 "뜨는 중"
-  readonly slots: readonly (ClusterPod | null)[] // 노드당 파드 수만큼, 놓인 파드가 앞. 빈자리는 null
+  readonly slots: readonly (ClusterPod | null)[] // 놓인 파드, 놓인 차례. null 은 빈자리인데 앱에서는 넣지 않는다(SPEC-012 #269)
 }
 
 export type ClusterData = {

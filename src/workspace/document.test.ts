@@ -59,7 +59,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   })
 
   it('AC-34 판 번호가 더 큰 파일은 newerVersion 실패 값이다', () => {
-    const text = JSON.stringify({ version: 6, name: 'x', ...BASELINE_ARCHITECTURE })
+    const text = JSON.stringify({ version: 7, name: 'x', ...BASELINE_ARCHITECTURE })
     expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'newerVersion' } })
   })
 
@@ -72,7 +72,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   })
 
   it.each([
-    ['노드당 파드 수가 범위 밖', '"podsPerNode": 4', '"podsPerNode": 33', { code: 'outOfRange', target: 'architecture', id: null, field: 'nodes.podsPerNode' }],
+    ['SPEC-012 요청량이 범위 밖', '"cpu": 450', '"cpu": 9', { code: 'outOfRange', target: 'element', id: 'api', field: 'requests.cpu' }],
     ['노드 최소가 최대보다 큼', '"max": 10,\n      "method": "karpenter",\n      "min": 1', '"max": 2,\n      "method": "karpenter",\n      "min": 3', { code: 'nodeMinAboveMax', target: 'architecture', id: null, field: 'nodes.min' }],
     ['사용률 기준의 파드 최소가 0', '"min": 2', '"min": 0', { code: 'podMinZero', target: 'element', id: 'api', field: 'autoscale.min' }],
   ])('SPEC-006 AC-11·SPEC-008 AC-9 %s인 파일은 열리지 않고 검사 문제를 준다', (_, from, to, problem) => {
