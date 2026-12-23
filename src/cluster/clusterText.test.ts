@@ -15,10 +15,16 @@ function summary(workloads: readonly WorkloadCounts[], cappedBy: 'pods' | 'nodes
 
 describe('SPEC-010 클러스터 칸의 글자', () => {
   it('AC-29 노드 상자의 머리에 영역 글자가 번호 차례로 a·b·c 로 돌아가며 붙는다. 뜨는 중인 노드도 같다', () => {
-    expect([1, 2, 3, 4, 5, 6, 100].map((number) => nodeLabelOf({ number, ready: true }))).toEqual([
+    const labelOf = (number: number, ready: boolean) => nodeLabelOf({ number, ready }).replace(/\s/g, ' ')
+    expect([1, 2, 3, 4, 5, 6, 100].map((number) => labelOf(number, true))).toEqual([
       '노드 1 · a', '노드 2 · b', '노드 3 · c', '노드 4 · a', '노드 5 · b', '노드 6 · c', '노드 100 · a',
     ])
-    expect(nodeLabelOf({ number: 5, ready: false })).toBe('뜨는 중 · b')
+    expect(labelOf(5, false)).toBe('뜨는 중 · b')
+  })
+
+  it('노드 상자의 머리에서 줄이 바뀔 수 있는 자리는 하나다: 넘치면 앞의 낱말만 빠지고 번호와 영역 글자가 남는다', () => {
+    expect(nodeLabelOf({ number: 12, ready: true }).split(' ')).toEqual(['노드', '12\u00a0·\u00a0c'])
+    expect(nodeLabelOf({ number: 5, ready: false }).split(' ')).toEqual(['뜨는\u00a0중\u00a0·', 'b'])
   })
 
   it('AC-28 파드의 정보는 "이름 · 상태", 빈자리는 "빈자리"다. 옅은 파드도 같다', () => {

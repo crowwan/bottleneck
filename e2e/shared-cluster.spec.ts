@@ -137,7 +137,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     await openShared(page, { api: 10, worker: 6, nodeMax: 4 })
     await pick(page, 'API 서버')
     const cluster = clusterOf(page)
-    await expect(cluster.getByText(/^노드 \d+ · [abc]$/)).toHaveText(['노드 1 · a', '노드 2 · b', '노드 3 · c', '노드 4 · a'])
+    await expect(cluster.getByText(/^노드\s\d+\s·\s[abc]$/)).toHaveText(['노드 1 · a', '노드 2 · b', '노드 3 · c', '노드 4 · a'])
     const area = await boxOf(cluster)
     for (const label of ['도는 중', '뜨는 중', '자리 없음', '다른 워크로드']) {
       const box = await boxOf(cluster.getByText(label, { exact: true }))
