@@ -74,5 +74,5 @@
 - [ ] SPEC-010 실제 폰과 Safari·Firefox 에서 클러스터 칸의 범례가 두 줄 두 칸(첫 줄 Running·ContainerCreating, 둘째 줄 Pending·다른 워크로드)이고 글자가 잘리거나 겹치지 않는다(#229 는 chromium 에서 글자 사이를 벌려서만 봄)
 - [ ] SPEC-010 리눅스와 윈도우의 글꼴에서 "노드를 나눠 쓰는 API 와 워커"의 api 를 고르면 클러스터 칸의 머리·노드 상자의 머리("노드 3 · c")·범례가 넘치지 않고, 처음 화면의 칸에 스크롤이 없다(#228·#229 는 맥의 chromium 과 CI 의 리눅스로만 봄)
 - [ ] SPEC-010 실제 폰에서 "그래프"를 눌러 편 직후 "전체 보기"를 누르면 블록과 틀이 낮아진 캔버스 안에 모두 들어온다. 접은 직후도 같다(#231·#233 은 Playwright 의 폭 390 으로만 봄)
-- [ ] SPEC-010 AC-33 화면 읽기 프로그램(VoiceOver)으로 EKS 를 고른 패널에서 Tab 으로 "Deployment" 와 replicas 칸에 가면 이름 다음에 설명("같은 파드를 여럿 띄우는 워크로드", "Deployment 의 파드 수")이 읽힌다. "파드 확장"을 펼친 뒤 minReplicas·maxReplicas 칸도 같다(#229 는 접근성 트리로만 봄)
+- [ ] SPEC-010 AC-33 화면 읽기 프로그램(VoiceOver)으로 EKS 를 고른 패널에서 Tab 으로 "Deployment" 와 replicas 칸에 가면 이름 다음에 설명("같은 파드를 몇 개 띄워 둘지 선언하는 오브젝트", "Deployment 의 파드 수")이 읽힌다. "파드 확장"을 펼친 뒤 minReplicas·maxReplicas 칸도 같다(#229 는 접근성 트리로만 봄)
 - [ ] SPEC-010 AC-33 실제 폰과 태블릿에서 클러스터 칸의 범례("Running"·"ContainerCreating"·"Pending")를 손가락으로 누르면 설명 한 줄이 화면 안에 뜨고, 다른 곳을 누르면 사라진다(#229 는 jsdom 의 터치 이벤트로만 봄)

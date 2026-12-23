@@ -911,7 +911,7 @@ describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
   })
 
   it.each([
-    ['Deployment', '같은 파드를 여럿 띄우는 워크로드'],
+    ['Deployment', '같은 파드를 몇 개 띄워 둘지 선언하는 오브젝트'],
     ['replicas', 'Deployment 의 파드 수'],
     ['minReplicas', '파드 확장이 지키는 가장 적은 파드 수'],
     ['maxReplicas', '파드 확장이 지키는 가장 많은 파드 수'],
@@ -941,7 +941,7 @@ describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
     expect(tip()).toBeNull()
 
     act(() => within(panel()).getByText('Deployment').focus())
-    expect(within(panel()).getByText('Deployment')).toHaveAccessibleDescription('같은 파드를 여럿 띄우는 워크로드')
+    expect(within(panel()).getByText('Deployment')).toHaveAccessibleDescription('같은 파드를 몇 개 띄워 둘지 선언하는 오브젝트')
     act(() => textbox('자기 일 시간').focus())
     expect(tip()).toBeNull()
   })

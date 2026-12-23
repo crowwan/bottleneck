@@ -170,7 +170,7 @@ describe('SPEC-010 클러스터 칸 — 범례의 설명', () => {
   it.each([
     ['Running', '처리 한도에 드는 파드'],
     ['ContainerCreating', '노드에 놓였고 파드가 뜨는 시간이 지나는 중'],
-    ['Pending', '만들어졌지만 놓일 노드가 없다'],
+    ['Pending', '만들어졌지만 놓일 노드가 없는 파드'],
   ])('AC-33 범례의 %s 에 올리면 "%s" 가 뜨고 벗어나면 사라진다', (word, hint) => {
     render(<Cluster data={DATA} />)
     const label = within(cluster()).getByText(word)
@@ -184,7 +184,7 @@ describe('SPEC-010 클러스터 칸 — 범례의 설명', () => {
   it('AC-33 터치로 누르면 뜨고, 다른 곳을 누르면 사라진다. "다른 워크로드"에는 뜨지 않는다', () => {
     render(<Cluster data={{ ...DATA, hasOthers: true }} />)
     fireEvent.pointerDown(within(cluster()).getByText('Pending'), { pointerType: 'touch' })
-    expect(screen.getByRole('tooltip')).toHaveTextContent('만들어졌지만 놓일 노드가 없다')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('만들어졌지만 놓일 노드가 없는 파드')
 
     fireEvent.pointerDown(within(cluster()).getByText('다른 워크로드'), { pointerType: 'touch' })
     expect(screen.queryByRole('tooltip')).toBeNull()

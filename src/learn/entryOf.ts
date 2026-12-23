@@ -1,0 +1,41 @@
+// 고른 것 → 알아보기 항목의 id (SPEC-011 "설정 패널의 알아보기"의 표). React 를 모르는 순수한 값
+// 제품·연결 방식·확장 방식이 늘면 여기에 빠진 것이 타입 오류가 된다
+import type { ConnectionMode, NodeScaleMethod, PodScaleMethod } from '../sim/architecture'
+import type { ProductId } from '../sim/products'
+import type { EntryId } from './entries'
+
+/** 요소의 항목. 제품이 종류를 정하므로(products.ts) 제품만 보면 된다: 컴퓨트는 EKS 와 Lambda 가 갈리고, RDS 셋은 같다 */
+export const ENTRY_OF_PRODUCT: Readonly<Record<ProductId, EntryId>> = {
+  user: 'user',
+  alb: 'loadBalancer',
+  eks: 'deployment',
+  lambda: 'lambda',
+  sqs: 'queue',
+  elasticache: 'cache',
+  rdsSmall: 'db',
+  rdsMedium: 'db',
+  rdsLarge: 'db',
+  externalAi: 'externalApi',
+}
+
+/** 연결의 항목. 넣기와 꺼내기는 같은 글이다 */
+export const ENTRY_OF_MODE: Readonly<Record<ConnectionMode, EntryId>> = {
+  call: 'call',
+  enqueue: 'enqueue',
+  dequeue: 'enqueue',
+}
+
+/** 클러스터의 항목 */
+export const ENTRY_OF_CLUSTER: EntryId = 'eks'
+
+/** 파드 확장 방식의 항목 */
+export const ENTRY_OF_POD_METHOD: Readonly<Record<PodScaleMethod, EntryId>> = {
+  utilization: 'hpa',
+  queue: 'keda',
+}
+
+/** 노드 확장 방식의 항목 */
+export const ENTRY_OF_NODE_METHOD: Readonly<Record<NodeScaleMethod, EntryId>> = {
+  karpenter: 'karpenter',
+  clusterAutoscaler: 'clusterAutoscaler',
+}

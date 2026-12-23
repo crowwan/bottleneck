@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ENTRY_BY_ID } from '../learn/entries'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { K8S_WORDS, kindWordOf } from './k8sWords'
 
@@ -18,5 +19,12 @@ describe('SPEC-010 쿠버네티스의 말', () => {
     expect(words.get('api')).toBe(K8S_WORDS.deployment)
     expect(words.get('worker')).toEqual({ word: '컴퓨트' }) // Lambda
     expect(words.get('cache')).toEqual({ word: '캐시' })
+  })
+})
+
+describe('SPEC-011 요소 알아보기 — 말의 한 줄', () => {
+  it('AC-26 Deployment 와 Pending 의 한 줄이 그 항목의 한 줄과 같다', () => {
+    expect(K8S_WORDS.deployment.hint).toBe(ENTRY_BY_ID.deployment.one)
+    expect(K8S_WORDS.pending.hint).toBe(ENTRY_BY_ID.pending.one)
   })
 })
