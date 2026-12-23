@@ -1,5 +1,5 @@
 import { useDraft } from '../controls/useDraft'
-import { KIND_LABELS } from '../element/kinds'
+import { kindWordOf } from '../display/k8sWords'
 import type { SimElement } from '../sim/architecture'
 import { isDeployment, isProductId } from '../sim/products'
 import { CLUSTER_SETTINGS_LABEL, linesOf, NODES_NOTE, productOptions } from './elementLines'
@@ -21,6 +21,7 @@ type ElementPanelProps = {
 // 부르는 쪽이 요소 id 를 key 로 준다: 다른 요소를 고르면 치던 글자·슬라이더의 끝이 새 요소의 것으로 처음부터 정해진다
 export function ElementPanel({ element, actions, folds, onPickCluster, onDelete }: ElementPanelProps) {
   const { id } = element
+  const kind = kindWordOf(element)
   // 이름은 비울 수 없다(명령이 받지 않으면 알림 없이 앞 이름으로). 같은 이름은 막지 않는다
   const name = useDraft(element.name, (text) => accepted(actions.edit({ type: 'rename', id, name: text }), () => null))
 
@@ -29,7 +30,7 @@ export function ElementPanel({ element, actions, folds, onPickCluster, onDelete 
   }
 
   return (
-    <SettingsPanel head={<ElementHead kindLabel={KIND_LABELS[element.kind]} name={name} />} onDelete={onDelete}>
+    <SettingsPanel head={<ElementHead kindLabel={kind.word} kindHint={kind.hint} name={name} />} onDelete={onDelete}>
       <SelectField label="제품" value={element.product} options={productOptions(element.kind)} onChange={changeProduct} />
       {/* 제품을 바꾸면 줄을 새로 연 것으로 본다(개수 슬라이더의 끝이 새 제품의 값에서 다시 4배) */}
       <PanelLines key={element.product} lines={linesOf(element)} commandOf={(change) => ({ type: 'setSettings', id, change })} actions={actions} folds={folds} />

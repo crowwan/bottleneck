@@ -177,7 +177,7 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보', () => {
     await expect(blockNamed(page, 'ALB')).toBeFocused()
 
     await page.keyboard.press('Tab')
-    await expect(tipOf(page)).toContainText('컴퓨트 · EKS')
+    await expect(tipOf(page)).toContainText('Deployment · EKS')
     await page.keyboard.press('Shift+Tab')
     await expect(tipOf(page)).toContainText('로드 밸런서 · ALB')
   })
@@ -239,7 +239,7 @@ const GROWING = {
 }
 
 test.describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보', () => {
-  test('AC-16 배지가 블록과 같은 "늘리는 중"이고, 파드 줄이 가장 길 때도 줄마다 이름과 값이 한 줄에 놓인다', async ({ page }) => {
+  test('AC-16 배지가 블록과 같은 "늘리는 중"이고, 파드 줄이 가장 길어 값이 두 줄이 되어도 말과 수가 갈라지지 않고 다른 줄은 한 줄이다', async ({ page }) => {
     await importFile(page, { name: 'growing.json', text: JSON.stringify(GROWING) })
     await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/^API 서버, 늘리는 중,/)
     const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
@@ -247,11 +247,25 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보',
 
     const tip = tipOf(page)
     await expect(tip.getByText('늘리는 중', { exact: true })).toBeVisible()
-    await expect(tip.getByRole('definition').filter({ hasText: '자리 없음' })).toHaveText('14 · 뜨는 중 2 · 자리 없음 14')
+    await expect(tip.getByRole('definition').filter({ hasText: 'Pending' })).toHaveText('14 · ContainerCreating 2 · Pending 14')
     await expect(tip.getByRole('definition').last()).toHaveText('4 · 뜨는 중 4')
-    // 값이 긴 줄이 다른 줄의 이름을 좁혀 두 줄로 만들지 않는다: 이름과 값의 높이가 모두 한 줄이다
-    const heights = await tip.locator('dt, dd').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().height)))
+    // 값이 긴 줄이 다른 줄의 이름을 좁혀 두 줄로 만들지 않는다: 파드의 값 말고는 이름과 값의 높이가 모두 한 줄이다
+    const pods = tip.getByRole('definition').filter({ hasText: 'Pending' })
+    const heights = await tip.locator('dt, dd').evaluateAll((cells) => cells.filter((cell) => !cell.parentElement?.textContent?.includes('Pending')).map((cell) => Math.round(cell.getBoundingClientRect().height)))
     expect(new Set(heights).size).toBe(1)
+    // 파드의 값은 두 줄까지이고, 말 하나와 그 수는 같은 줄에 있다(SPEC-010 AC-32)
+    expect((await boxOf(pods)).height).toBeLessThanOrEqual(heights[0] * 2 + 1)
+    const lines = await pods.evaluate((cell) => {
+      const text = cell.firstChild
+      if (!(text instanceof Text)) throw new Error('값에 글자가 없다')
+      return ['ContainerCreating\u00a02', 'Pending\u00a014'].map((part) => {
+        const range = document.createRange()
+        range.setStart(text, text.data.indexOf(part))
+        range.setEnd(text, text.data.indexOf(part) + part.length)
+        return range.getClientRects().length
+      })
+    })
+    expect(lines).toEqual([1, 1])
   })
 })
 
@@ -290,7 +304,7 @@ test.describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보(좁은 화면,
 
     await page.mouse.move(corner.x, corner.y)
 
-    await expect(tipOf(page)).toContainText('API 서버컴퓨트')
+    await expect(tipOf(page)).toContainText('API 서버Deployment')
     const tip = await boxOf(tipOf(page))
     expectNear(tip.x + tip.width, corner.x - GAP)
     expectNear(tip.y + tip.height, corner.y - GAP)

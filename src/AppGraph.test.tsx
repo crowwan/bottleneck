@@ -252,13 +252,13 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     return screen.getByRole('img', { name: /^EKS 클러스터\./ }).getAttribute('aria-label')
   }
 
-  it('AC-28 EKS 를 고르면 "파드 N+M" 이고, 자리 없는 파드가 있는 동안 "자리 없음 N" 이 붙었다가 없어지면 사라진다', () => {
+  it('AC-28 EKS 를 고르면 "파드 N+M" 이고, 자리 없는 파드가 있는 동안 "Pending N" 이 붙었다가 없어지면 사라진다', () => {
     const frames = renderApp()
     pick('API 서버')
     runFor(frames, 80.4)
-    expect(marker('now')).toHaveTextContent('초당 600처리 한도 300 · 파드 3+1자리 없음 3응답')
+    expect(marker('now')).toHaveTextContent('초당 600처리 한도 300 · 파드 3+1Pending 3응답')
     runFor(frames, 39.6) // 2:00
-    expect(marker('now')).toHaveTextContent('초당 600처리 한도 400 · 파드 4자리 없음 5응답')
+    expect(marker('now')).toHaveTextContent('초당 600처리 한도 400 · 파드 4Pending 5응답')
     runFor(frames, 167.4) // 4:47
     expect(marker('now')).toHaveTextContent('초당 150처리 한도 900 · 파드 9응답')
   })
@@ -309,10 +309,10 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
     pick('API 서버')
     runFor(frames, 144) // 2:24
     const before = clusterSummary()
-    expect(before).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 도는 중 4, 뜨는 중 4, 자리 없음 1')
+    expect(before).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 Running 4, ContainerCreating 4, Pending 1')
 
     pointAt(120)
-    expect(marker('pointer')).toHaveTextContent('2:00초당 600처리 한도 400 · 파드 4자리 없음 5응답')
+    expect(marker('pointer')).toHaveTextContent('2:00초당 600처리 한도 400 · 파드 4Pending 5응답')
     expect(clusterSummary()).toBe(before)
     pointAt(30)
     expect(marker('pointer')).toHaveTextContent('0:30초당 150처리 한도 300 · 파드 3응답')

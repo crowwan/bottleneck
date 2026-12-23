@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { K8S_WORDS } from '../display/k8sWords'
 import { ElementBlock } from '../element/ElementBlock'
 import { Graph } from '../graph/Graph'
 import type { BehindTime, GraphData, GraphMarkerData, GraphPoint, LegendItem } from '../graph/graphData'
@@ -65,10 +66,10 @@ export function ScaleSections() {
           <PanelSample pods="사용률 70% · 15초마다" nodes="Cluster Autoscaler · 뜨는 데 180초" podsOpen />
           <PanelSample pods="파드 하나에 10,000건 · 3,600초마다" nodes="Cluster Autoscaler · 뜨는 데 3,600초" />
         </div>
-        <p className="catalog-caption">고른 방식을 받지 않았다(파드 최대가 0): 앞 방식인 채로 칸 아래에 알림</p>
+        <p className="catalog-caption">고른 방식을 받지 않았다(maxReplicas 가 0): 앞 방식인 채로 칸 아래에 알림</p>
         <div className="catalog-panels">
           <SettingsPanel head={<h3 className="panel-title">워커</h3>}>
-            <SelectField label="방식" value="queue" options={POD_METHODS} onChange={noop} alert="사용률 기준의 파드 최소는 1 이상이어야 합니다" />
+            <SelectField label="방식" value="queue" options={POD_METHODS} onChange={noop} alert="사용률 기준의 minReplicas는 1 이상이어야 합니다" />
           </SettingsPanel>
         </div>
       </Section>
@@ -133,7 +134,7 @@ function PanelSample({ pods, nodes, podsOpen: initial = false }: { pods: string;
       <FieldGroup title="파드 확장" fold={{ summary: pods, open: podsOpen, onToggle: () => setPodsOpen(!podsOpen) }}>
         <SwitchField label="자동 확장" checked onChange={noop} />
         <SelectField label="방식" value="utilization" options={POD_METHODS} onChange={noop} />
-        <NumberField label="파드 최소" {...fixed('2')} />
+        <NumberField label={K8S_WORDS.minReplicas.word} hint={K8S_WORDS.minReplicas.hint} {...fixed('2')} />
         <NumberField label="확인 주기" unit="초" {...fixed('15')} />
       </FieldGroup>
       <FieldGroup title="노드 확장" fold={{ summary: nodes, open: nodesOpen, onToggle: () => setNodesOpen(!nodesOpen) }}>

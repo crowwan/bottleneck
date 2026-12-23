@@ -2,6 +2,7 @@
 // 선(GraphData)의 "지금"은 마지막 점의 시각이고, 지금 선(GraphMarkerData)만 걸음마다의 시각을 따라간다.
 // 그래서 선은 새 점이 들어오거나 올 모양이 바뀔 때만 새로 만든다(createGraphReader)
 import { formatDuration, formatErrorRate } from '../display/format'
+import { K8S_WORDS } from '../display/k8sWords'
 import { formatAmount, formatWhole } from '../display/tipFormat'
 import { connectedSourcesOf, connectionMode, type Architecture, type SimElement, type SourceSettings } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
@@ -294,7 +295,7 @@ function pickedText({ kind }: SimElement, values: PickedValues | undefined): str
   const limit = values.capacity === null ? [] : [`처리 한도 ${formatAmount(values.capacity)}`]
   const count = values.count === null ? [] : [`${values.unplaced === null ? '개수' : '파드'} ${formatWhole(values.count)}${values.starting ? `+${formatWhole(values.starting)}` : ''}`]
   const detail = [...limit, ...count].join(' · ')
-  const unplaced = values.unplaced ? [`자리 없음 ${formatWhole(values.unplaced)}`] : []
+  const unplaced = values.unplaced ? [`${K8S_WORDS.pending.word} ${formatWhole(values.unplaced)}`] : []
   return [incoming, ...(detail === '' ? [] : [detail]), ...unplaced]
 }
 

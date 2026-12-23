@@ -113,6 +113,20 @@
   text-wrap: balance;
 }
 
+/* 올리면 설명이 뜨는 말 */
+.panel-kind[data-hint],
+.panel-label[data-hint] {
+  cursor: help;
+}
+
+/* 설명이 있는 종류(단추)도 글자로만 보인다. 포커스 링은 글자를 두른다 */
+button.panel-kind {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .panel-field {
   display: flex;
   flex-direction: column;

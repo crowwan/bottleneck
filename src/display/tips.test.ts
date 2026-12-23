@@ -63,7 +63,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     it('AC-22 컴퓨트: 들어오는 양, 처리 한도, 사용률, 쌓임, 응답 시간(블록에서 뺀 "응답 시간" 이름이 여기 있다)', () => {
       expect(tipAfter(baseline, 10, 'api')).toEqual({
         name: 'API 서버',
-        description: '컴퓨트 · EKS · 파드 16',
+        description: 'Deployment · EKS · 파드 16',
         rows: [
           ['들어오는 양', '초당 500'],
           ['처리 한도', '초당 1,882'],
@@ -296,19 +296,19 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보의 파
   }
 
   function clusterRows(rows: readonly TipRow[]): TipRow[] {
-    return rows.filter(([term]) => ['지금 개수', '파드', '노드'].includes(term))
+    return rows.filter(([term]) => ['지금 개수', '파드', '노드'].includes(term)).map(([term, value]) => [term, value.replaceAll('\u00a0', ' ')])
   }
 
   it('AC-16 모두 돌고 떠 있으면 파드 줄과 노드 줄은 수만이고, 한 줄 설정은 파드의 범위 그대로다', () => {
     const tip = tipAfter(growingApi(true), 0.5, 'api')
 
     expect(clusterRows(tip.rows)).toEqual([['파드', '6'], ['노드', '2']])
-    expect(tip.description).toBe('컴퓨트 · EKS · 파드 2~30 자동 확장')
+    expect(tip.description).toBe('Deployment · EKS · 파드 2~30 자동 확장')
   })
 
-  it('AC-16 뜨는 중·자리 없음은 있는 것만 붙는다', () => {
-    expect(clusterRows(rowsOf(growingApi(true), 2, 'api'))).toEqual([['파드', '6 · 뜨는 중 2'], ['노드', '2']])
-    expect(clusterRows(rowsOf(growingApi(true), 3, 'api'))).toEqual([['파드', '6 · 뜨는 중 2 · 자리 없음 1'], ['노드', '2 · 뜨는 중 1']])
+  it('AC-16 ContainerCreating·Pending 은 있는 것만 붙는다', () => {
+    expect(clusterRows(rowsOf(growingApi(true), 2, 'api'))).toEqual([['파드', '6 · ContainerCreating 2'], ['노드', '2']])
+    expect(clusterRows(rowsOf(growingApi(true), 3, 'api'))).toEqual([['파드', '6 · ContainerCreating 2 · Pending 1'], ['노드', '2 · 뜨는 중 1']])
   })
 
   it('AC-16 자동 확장을 꺼도 파드 줄과 노드 줄이 보인다', () => {
@@ -340,7 +340,7 @@ describe('SPEC-008 확장 방식 설정 — 쉬는 중인 컴퓨트의 올리면
 
     expect(text.rows).toContainEqual(['파드', '0'])
     expect(text.rows).toContainEqual(['노드', '3']) // 클러스터의 노드: API 서버의 둘과 빈 것 하나(SPEC-010)
-    expect(text.description).toBe('컴퓨트 · EKS · 파드 0~8 자동 확장')
+    expect(text.description).toBe('Deployment · EKS · 파드 0~8 자동 확장')
     expect(withBlockState(text, block)).toMatchObject({ state: 'ok', badge: '쉬는 중' })
   })
 })

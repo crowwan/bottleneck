@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type { FieldText } from '../controls/useDraft'
+import { useWordTip } from '../tip/useWordTip'
+import { WordTip } from '../tip/WordTip'
 import { FieldInput } from './fields'
 import './Panel.css'
 
@@ -33,13 +35,24 @@ export function SettingsPanel(props: EmptyPanelProps | FilledPanelProps) {
   )
 }
 
-// 요소의 머리: 이름 칸(Enter·떠날 때 반영) 아래에 종류. readOnly 면 칸이 보이기만 하고 고칠 수 없다
-export function ElementHead({ kindLabel, name, readOnly }: { kindLabel: string; name: FieldText; readOnly?: boolean }) {
+// 요소의 머리: 이름 칸(Enter·떠날 때 반영) 아래에 종류. 종류에 설명이 있으면(Deployment) 올리거나 포커스가 가면 뜬다. readOnly 면 칸이 보이기만 하고 고칠 수 없다
+export function ElementHead({ kindLabel, kindHint, name, readOnly }: { kindLabel: string; kindHint?: string; name: FieldText; readOnly?: boolean }) {
   return (
     <div className="panel-head">
       <FieldInput {...name} className="panel-name" ariaLabel="이름" readOnly={readOnly} />
-      <span className="panel-kind">{kindLabel}</span>
+      {kindHint === undefined ? <span className="panel-kind">{kindLabel}</span> : <HintedKind word={kindLabel} hint={kindHint} />}
     </div>
+  )
+}
+
+// 설명이 있는 종류의 말. 키보드로도 읽게 단추다(올림·누르기·포커스에 설명이 뜨고 그 밖에 하는 일은 없다)
+function HintedKind({ word, hint }: { word: string; hint: string }) {
+  const { id, anchor, pointer, focus, describedBy } = useWordTip<HTMLButtonElement>()
+  return (
+    <button ref={anchor} type="button" className="panel-kind" data-hint aria-describedby={describedBy} {...pointer} {...focus}>
+      {word}
+      {describedBy && <WordTip id={id} hint={hint} anchor={anchor} />}
+    </button>
   )
 }
 

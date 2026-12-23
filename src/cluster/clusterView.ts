@@ -4,9 +4,10 @@ import type { Architecture, ComputeElement, ComputeSettings, NodeSettings, SimEl
 import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
 import { isDeployment } from '../sim/products'
 import type { SimResult } from '../sim/step'
+import { CLUSTER_NAME } from '../display/clusterHead'
 import { createShownClusterReader, isNodeCapped, type ClusterArchitectures } from '../display/shownCluster'
 import { MAX_WAITING_PODS, type ClusterData, type ClusterPod, type PodState } from './clusterData'
-import { CLUSTER_NAME, summaryOf } from './clusterText'
+import { summaryOf } from './clusterText'
 
 // 고른 요소가 Deployment(EKS)면 그것. 자동 확장을 꺼도 칸이 있다
 export function pickedClusterOf(picked: SimElement | null): ComputeElement | null {
@@ -113,7 +114,7 @@ export function cappedByOf(cluster: ClusterResult, id: string, { autoscale }: Co
   return count + starting + unplaced >= autoscale.max ? 'pods' : null
 }
 
-// 클러스터를 고른 패널의 파드 수: 모든 Deployment 의 도는 중인 파드(클러스터를 고른 칸의 머리와 같은 수). Deployment 가 없으면 0
+// 클러스터를 고른 패널의 파드 수: 모든 Deployment 의 Running 인 파드(클러스터를 고른 칸의 머리와 같은 수). Deployment 가 없으면 0
 export function createRunningPodsReader(): (architectures: ClusterArchitectures, result: SimResult) => number {
   const readShown = createShownClusterReader()
   return (architectures, result) => {

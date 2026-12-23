@@ -2,12 +2,13 @@
 // 이름, "종류 · 제품 · 주요 설정" 한 줄, 값 목록([이름, 값]). 상태와 배지 글자는 블록 값(blocks.ts)의 것을 그대로 쓴다.
 // 블록의 보조 숫자에서 뺀 시간의 이름("응답 시간", "대기 시간")은 여기 줄 이름으로 있다
 import type { ElementBlockProps } from '../element/ElementBlock'
-import { KIND_LABELS, type ElementState } from '../element/kinds'
+import type { ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { PRODUCTS } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatDuration, formatErrorRate, formatPercent, formatWait } from './format'
+import { K8S_WORDS, kindWordOf } from './k8sWords'
 import { formatAmount, formatUsage, formatWhole } from './tipFormat'
 
 export type TipRow = readonly [string, string]
@@ -28,6 +29,7 @@ export function withBlockState(text: TipText, block: ElementBlockProps): Tip {
 
 // 처리 한도·사용률이 없는 요소(SPEC-001 "예외와 경계 상황")의 값
 const NONE = '없음'
+const NBSP = '\u00a0'
 
 // 요소 하나의 내용. 아키텍처에 없는 요소는 null(뜨지 않는다)
 export function tipOf(architecture: Architecture, result: SimResult, elementId: string): TipText | null {
@@ -36,7 +38,7 @@ export function tipOf(architecture: Architecture, result: SimResult, elementId: 
   const values = result.elements.get(elementId) ?? IDLE
   return {
     name: element.name,
-    description: [KIND_LABELS[element.kind], PRODUCTS[element.product].name, mainSetting(element)]
+    description: [kindWordOf(element).word, PRODUCTS[element.product].name, mainSetting(element)]
       .filter((part) => part !== null)
       .join(' · '),
     rows: [...rowsOf(element, values, result), ...causeRows(values, architecture)],
@@ -133,19 +135,20 @@ function usageOf(values: ElementResult): string {
   return values.utilization === null ? NONE : formatUsage(values.utilization)
 }
 
-// Deployment 의 파드와 클러스터의 노드(SPEC-006 "올리면 뜨는 정보", SPEC-010). 앞의 수는 도는 중인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
+// Deployment 의 파드와 클러스터의 노드(SPEC-006 "올리면 뜨는 정보", SPEC-010). 앞의 수는 Running 인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
 // 클러스터에 없는 컴퓨트(Lambda, 계산 전)는 줄이 없다
 function podRows({ count, starting, unplaced }: ElementResult, cluster: ClusterResult | null): TipRow[] {
   if (unplaced === null || cluster === null) return []
   const upNodes = cluster.nodes.filter(({ up }) => up).length
   return [
-    ['파드', countsOf(count ?? 0, ['뜨는 중', starting ?? 0], ['자리 없음', unplaced])],
+    ['파드', countsOf(count ?? 0, [K8S_WORDS.containerCreating.word, starting ?? 0], [K8S_WORDS.pending.word, unplaced])],
     ['노드', countsOf(upNodes, ['뜨는 중', cluster.nodes.length - upNodes])],
   ]
 }
 
+// 말과 수는 줄이 바뀌어도 떨어지지 않는다(줄이 바뀌지 않는 빈칸): 세 상태가 모두 있으면 값이 두 줄이 된다
 function countsOf(ready: number, ...others: ReadonlyArray<readonly [string, number]>): string {
-  return [formatWhole(ready), ...others.filter(([, count]) => count > 0).map(([label, count]) => `${label} ${formatWhole(count)}`)].join(' · ')
+  return [formatWhole(ready), ...others.filter(([, count]) => count > 0).map(([label, count]) => `${label}${NBSP}${formatWhole(count)}`)].join(' · ')
 }
 
 // 값이 보일 만큼(소수 한 자리에서 0 이 아님) 있을 때만 그 줄

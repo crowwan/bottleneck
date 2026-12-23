@@ -1,7 +1,7 @@
 // 클러스터 칸이 그릴 값의 타입(SPEC-006 "클러스터 칸", SPEC-010). 칸은 이 값만 받고 계산(src/sim)을 모른다.
 // 숫자와 상태만 넘긴다: 화면의 글자는 clusterText.ts 가 만들고, 요약 문장만 받는 쪽(clusterView.ts)이 채운다
 
-// 파드의 세 상태: 도는 중 / 뜨는 중 / 자리 없음(노드 밖)
+// 파드의 세 상태: Running / ContainerCreating / Pending(노드 밖)
 export type PodState = 'running' | 'starting' | 'waiting'
 
 // 파드 칸 하나. 같은 Deployment 의 같은 상태면 같은 객체다
@@ -27,8 +27,8 @@ export type ClusterData = {
   readonly waiting: number // 클러스터의 자리 없는 파드 수(모든 Deployment)
   readonly waitingPods: readonly ClusterPod[] // 그 가운데 칸으로 그릴 것, 만든 차례. MAX_WAITING_PODS 개까지
   readonly hasOthers: boolean // 고른 것 말고 다른 Deployment 가 있는가. 범례에 "다른 워크로드"
-  readonly summary: string // 칸의 이름표("EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 도는 중 4, 자리 없음 1")
+  readonly summary: string // 칸의 이름표("EKS 클러스터. 노드 2, 뜨는 중 1. API 서버 파드 Running 4, Pending 1")
 }
 
-// "자리 없음" 묶음에 그리는 칸의 끝(여덟씩 네 줄). 개수에는 위 끝이 없어(100만도 된다) 다 그리면 화면이 멈춘다. 넘는 것은 칸 아래에 "+N" 으로
+// "Pending" 묶음에 그리는 칸의 끝(여덟씩 네 줄). 개수에는 위 끝이 없어(100만도 된다) 다 그리면 화면이 멈춘다. 넘는 것은 칸 아래에 "+N" 으로
 export const MAX_WAITING_PODS = 32

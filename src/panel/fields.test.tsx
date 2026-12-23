@@ -153,7 +153,7 @@ describe('SPEC-008 접는 묶음', () => {
   const summary = '사용률 70% · 15초마다'
   const group = (open: boolean, onToggle: () => void = noop) => (
     <FieldGroup title="파드 확장" fold={{ summary, open, onToggle }}>
-      <NumberField label="파드 최소" text="2" onTextChange={noop} onCommit={noop} />
+      <NumberField label="minReplicas" text="2" onTextChange={noop} onCommit={noop} />
     </FieldGroup>
   )
 
@@ -174,7 +174,7 @@ describe('SPEC-008 접는 묶음', () => {
 
     expect(screen.queryByText(summary)).not.toBeInTheDocument()
     expect(head).not.toHaveAccessibleDescription()
-    expect(body).toContainElement(screen.getByRole('textbox', { name: '파드 최소' }))
+    expect(body).toContainElement(screen.getByRole('textbox', { name: 'minReplicas' }))
   })
 
   it('AC-13 누르면 알리기만 하고, 펼침은 받은 값을 따른다', () => {
@@ -202,7 +202,7 @@ describe('SPEC-008 접는 묶음', () => {
       </>,
     )
 
-    expect(within(screen.getByRole('group', { name: '파드 확장' })).getAllByRole('textbox')).toEqual([screen.getByRole('textbox', { name: '파드 최소' })])
+    expect(within(screen.getByRole('group', { name: '파드 확장' })).getAllByRole('textbox')).toEqual([screen.getByRole('textbox', { name: 'minReplicas' })])
   })
 })
 
@@ -216,9 +216,9 @@ describe('SPEC-008 고르는 칸의 알림', () => {
     const select = screen.getByRole('combobox', { name: '방식' })
     expect(select).not.toHaveAccessibleDescription()
 
-    rerender(field('사용률 기준의 파드 최소는 1 이상이어야 합니다'))
-    expect(screen.getByText('사용률 기준의 파드 최소는 1 이상이어야 합니다')).toBeVisible()
-    expect(select).toHaveAccessibleDescription('사용률 기준의 파드 최소는 1 이상이어야 합니다')
+    rerender(field('사용률 기준의 minReplicas는 1 이상이어야 합니다'))
+    expect(screen.getByText('사용률 기준의 minReplicas는 1 이상이어야 합니다')).toBeVisible()
+    expect(select).toHaveAccessibleDescription('사용률 기준의 minReplicas는 1 이상이어야 합니다')
     fireEvent.blur(select)
     expect(onLeave).toHaveBeenCalledTimes(1)
   })

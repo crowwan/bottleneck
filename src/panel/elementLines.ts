@@ -2,12 +2,14 @@
 // 줄은 아키텍처 값(초, 0~1)을 갖고, 화면 단위로 바꾸는 것은 units.ts 가 한다.
 // 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로).
 // "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 패널의 줄(nodeGroup)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
+import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import type { EditCommand } from '../edit/commands'
 import {
   NODE_SCALE_METHODS,
   POD_SCALE_METHODS,
   SCALE_STEPS,
   type AutoscaleSettings,
+  type ComputeElement,
   type ComputeSettings,
   type Kind,
   type KindSettings,
@@ -17,7 +19,7 @@ import {
   type ScaleStep,
   type SimElement,
 } from '../sim/architecture'
-import { isProductId, PRODUCTS, type ProductId } from '../sim/products'
+import { isDeployment, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import type { ValueField } from '../sim/validate'
 import { summaryNumber, type Unit } from './units'
 
@@ -26,6 +28,7 @@ export type NumberLine<Change = KindSettings> = {
   readonly type: 'number'
   readonly field: ValueField // 범위를 찾는 값 이름(src/sim/validate.ts)
   readonly label: string
+  readonly hint?: string // 레이블이 쿠버네티스의 말이면 그 설명(SPEC-010 AC-33)
   readonly unit: Unit
   // 숫자 칸 위에 슬라이더를 더 두는가: 개수(0 ~ 처음 값의 4배), 비율(0~100%). 없으면 null
   readonly slider: 'count' | 'percent' | null
@@ -65,7 +68,7 @@ export const NODES_NOTE = '노드 — 클러스터에서 정합니다'
 export const CLUSTER_SETTINGS_LABEL = '클러스터 설정'
 export const NODE_GROUP_TITLE = '노드 확장'
 
-type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'unit' | 'value' | 'change'> & {
+type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'hint' | 'unit' | 'value' | 'change'> & {
   slider?: NumberLine['slider']
 }
 
@@ -84,7 +87,7 @@ export function linesOf(element: SimElement): PanelLine[] {
       ]
     }
     case 'compute':
-      return computeLines(element.id, element.settings)
+      return computeLines(element)
     case 'queue': {
       const { settings } = element
       return [
@@ -119,12 +122,17 @@ export function linesOf(element: SimElement): PanelLine[] {
   }
 }
 
+// 쿠버네티스의 말 → 줄의 레이블과 설명
+function labelOf({ word, hint }: K8sWord): Pick<NumberLine, 'label' | 'hint'> {
+  return { label: word, hint }
+}
+
 type AutoscaleValue = 'min' | 'max' | 'targetUtilization' | 'perPod' | 'interval' | 'wakeInterval' | 'scaleDownWait' | 'startupTime'
 type NodeValue = 'podsPerNode' | 'min' | 'max' | 'callInterval' | 'startupTime' | 'emptyWait'
 
-const AUTOSCALE_LINES: { readonly [Key in AutoscaleValue]: { readonly label: string; readonly unit: Unit } } = {
-  min: { label: '파드 최소', unit: null },
-  max: { label: '파드 최대', unit: null },
+const AUTOSCALE_LINES: { readonly [Key in AutoscaleValue]: Pick<NumberLine, 'label' | 'hint' | 'unit'> } = {
+  min: { ...labelOf(K8S_WORDS.minReplicas), unit: null },
+  max: { ...labelOf(K8S_WORDS.maxReplicas), unit: null },
   targetUtilization: { label: '기준 사용률', unit: '%' },
   perPod: { label: '파드 하나가 맡을 건수', unit: '건' },
   interval: { label: '확인 주기', unit: '초' },
@@ -155,11 +163,12 @@ const STEP_NAMES: { readonly [Step in ScaleStep]: string } = { one: '하나씩',
 
 type ChangeCompute = (change: Partial<ComputeSettings>) => KindSettings
 
-// 컴퓨트: 개수(슬라이더), 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장". Lambda 는 자동 확장이 없어 셋만
-function computeLines(id: string, settings: ComputeSettings): PanelLine[] {
+// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 하나당 동시 처리 수, 자기 일 시간, 묶음 "파드 확장". Lambda 는 자동 확장이 없어 셋만
+function computeLines(element: ComputeElement): PanelLine[] {
+  const { id, settings } = element
   const compute: ChangeCompute = (change) => ({ kind: 'compute', settings: { ...settings, ...change } })
   return [
-    numberLine({ field: 'count', label: '개수', unit: null, slider: 'count', value: settings.count, change: (count) => compute({ count }) }),
+    numberLine({ field: 'count', ...(isDeployment(element) ? labelOf(K8S_WORDS.replicas) : { label: '개수' }), unit: null, slider: 'count', value: settings.count, change: (count) => compute({ count }) }),
     numberLine({ field: 'concurrency', label: '하나당 동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => compute({ concurrency }) }),
     numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => compute({ workTime }) }),
     ...(settings.autoscale === null ? [] : [podGroup(id, settings.autoscale, compute)]),

@@ -28,23 +28,23 @@ describe('SPEC-010 클러스터 칸의 글자', () => {
   })
 
   it('AC-28 파드의 정보는 "이름 · 상태", 빈자리는 "빈자리"다. 옅은 파드도 같다', () => {
-    expect(podTipOf(POD)).toBe('api · 도는 중')
-    expect(podTipOf({ ...POD, workload: 'worker', state: 'starting', other: true })).toBe('worker · 뜨는 중')
-    expect(podTipOf({ ...POD, state: 'waiting' })).toBe('api · 자리 없음')
+    expect(podTipOf(POD)).toBe('api · Running')
+    expect(podTipOf({ ...POD, workload: 'worker', state: 'starting', other: true })).toBe('worker · ContainerCreating')
+    expect(podTipOf({ ...POD, state: 'waiting' })).toBe('api · Pending')
     expect(podTipOf(null)).toBe('빈자리')
   })
 
   it('AC-30 요약 문장은 클러스터의 노드, Deployment 마다의 수를 받은 차례로 읽는다. 0 인 상태는 빼고, 파드가 없으면 0 이다', () => {
     expect(summary([workload('api', { running: 5, waiting: 3 }), workload('worker', { running: 1200 }), workload('쉬는 것')])).toBe(
-      'EKS 클러스터. 노드 3, 뜨는 중 1. api 파드 도는 중 5, 자리 없음 3. worker 파드 도는 중 1,200. 쉬는 것 파드 0',
+      'EKS 클러스터. 노드 3, 뜨는 중 1. api 파드 Running 5, Pending 3. worker 파드 Running 1,200. 쉬는 것 파드 0',
     )
   })
 
   it('AC-30 넷까지 읽고 더 있으면 "외 N개", 걸린 까닭은 맨 뒤다', () => {
     const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => workload(name, { running: 1 }))
-    expect(summary(many.slice(0, 4))).toMatch(/\. d 파드 도는 중 1$/)
+    expect(summary(many.slice(0, 4))).toMatch(/\. d 파드 Running 1$/)
     expect(summary(many, 'nodes')).toBe(
-      'EKS 클러스터. 노드 3, 뜨는 중 1. a 파드 도는 중 1. b 파드 도는 중 1. c 파드 도는 중 1. d 파드 도는 중 1. 외 2개. 노드 최대',
+      'EKS 클러스터. 노드 3, 뜨는 중 1. a 파드 Running 1. b 파드 Running 1. c 파드 Running 1. d 파드 Running 1. 외 2개. 노드 최대',
     )
   })
 })

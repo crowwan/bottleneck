@@ -256,7 +256,7 @@ test.describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
 
   test('AC-25 설정 패널의 슬라이더도 밖에서 놓아도 끌기 한 번이 한 단계로 닫힌다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
-    const count = panelOf(page).getByRole('slider', { name: '개수' })
+    const count = panelOf(page).getByRole('slider', { name: 'replicas' })
     await dragSliderAndReleaseOutside(page, count, 0.25, 0.7)
     const dragged = Number(await count.inputValue())
     expect(dragged).not.toBe(16)

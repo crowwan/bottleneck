@@ -1,5 +1,6 @@
 // 검사의 문제(src/sim/validate.ts)와 받지 않은 명령의 이유(src/edit)를 사람이 읽는 문장으로.
 // src/sim·src/edit 는 코드만 내고 글자는 화면이 붙인다
+import { K8S_WORDS } from '../display/k8sWords'
 import type { RejectReason } from '../edit/commands'
 import { KIND_LABELS } from '../element/kinds'
 import type { Kind } from '../sim/architecture'
@@ -15,7 +16,7 @@ const SENTENCES: Record<ProblemCode, string> = {
   cycle: '순환을 이룬다',
   outOfRange: '범위를 벗어났다',
   minAboveMax: '자동 확장의 최소가 최대보다 크다',
-  podMinZero: '사용률 기준의 파드 최소가 0이다',
+  podMinZero: `사용률 기준의 ${K8S_WORDS.minReplicas.word}가 0이다`,
   nodeMinAboveMax: '노드 최소가 노드 최대보다 크다',
   unknownShape: '없는 모양이다',
   unknownDuration: '고를 수 없는 시험 길이다',
