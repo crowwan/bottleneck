@@ -166,8 +166,13 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
   const SAVED_BY_V01 = { [CURRENT_KEY]: JSON.stringify({ modified: true, file: V1_API_DB_TEXT }) }
   const BROKEN_SAVE = { [CURRENT_KEY]: '{깨짐' }
 
-  // 지금 버전 0.2 로 연다. 이미 떠 있던 것은 치운다(새로 고침)
-  function open(storage: KeyValueStorage | null, { version = '0.2.0' }: { version?: string } = {}): { noticeTimer: ManualTimer } {
+  // 지금 버전은 맨 위 글 묶음의 것이다. 버전이 올라가도 고치지 않는다
+  const CURRENT = RELEASE_NOTES[0].version
+  const VERSION_BUTTON = `새로운 기능, v${CURRENT}`
+  const NOTICE = `v${CURRENT} 에 새 기능이 있습니다`
+
+  // 지금 버전으로 연다. 이미 떠 있던 것은 치운다(새로 고침)
+  function open(storage: KeyValueStorage | null, { version = `${CURRENT}.0` }: { version?: string } = {}): { noticeTimer: ManualTimer } {
     cleanup()
     const frames = manualFrames()
     const noticeTimer = manualTimer()
@@ -204,8 +209,6 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     return within(screen.getByRole('dialog')).queryAllByText('새로')
   }
 
-  const NOTICE = 'v0.2 에 새 기능이 있습니다'
-
   it('AC-14 본 버전이 옛것이면 알림과 단추 "보기"·닫기가 보이고 저절로 사라지지 않는다', () => {
     const storage = memoryStorage({ [SEEN_VERSION_KEY]: '0.1' })
     const { noticeTimer } = open(storage)
@@ -227,23 +230,33 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
 
     expect(notice()).toBeEmptyDOMElement()
     expect(freshMarks()).toHaveLength(RELEASE_NOTES.length)
-    expect(storage.getItem(SEEN_VERSION_KEY)).toBe('0.2')
+    expect(storage.getItem(SEEN_VERSION_KEY)).toBe(CURRENT)
     fireEvent.click(closeButton())
-    click('새로운 기능, v0.2')
+    click(VERSION_BUTTON)
     expect(freshMarks()).toHaveLength(0)
 
     open(storage)
     expectNoNotice()
   })
 
-  it('AC-11 v0.1 을 본 브라우저와 v0.1 을 쓰던 브라우저에서는 "새로"가 v0.2 에만 붙고 v0.1 에는 없다', () => {
-    for (const items of [{ [SEEN_VERSION_KEY]: '0.1' }, SAVED_BY_V01]) {
-      open(memoryStorage(items))
-      click('보기')
-      const note = (name: RegExp) => within(within(screen.getByRole('dialog')).getByRole('region', { name }))
-      expect(note(/^v0\.2 · /).getByText('새로')).toBeInTheDocument()
-      expect(note(/^v0\.1 · /).queryByText('새로')).not.toBeInTheDocument()
-    }
+  // 창을 열어 "새로"가 붙은 글 묶음의 버전만, 보이는 차례대로
+  function freshVersions(items: Record<string, string>): string[] {
+    open(memoryStorage(items))
+    click('보기')
+    const dialog = within(screen.getByRole('dialog'))
+    return RELEASE_NOTES.map(({ version }) => version).filter(
+      (version) => within(dialog.getByRole('region', { name: (name) => name.startsWith(`v${version} · `) })).queryByText('새로') !== null,
+    )
+  }
+
+  it('AC-11 v0.1 을 본 브라우저와 v0.1 을 쓰던 브라우저에서는 "새로"가 v0.2 부터 붙고 v0.1 에는 없다', () => {
+    const afterFirst = RELEASE_NOTES.map(({ version }) => version).filter((version) => version !== '0.1')
+    for (const items of [{ [SEEN_VERSION_KEY]: '0.1' }, SAVED_BY_V01]) expect(freshVersions(items)).toEqual(afterFirst)
+  })
+
+  it('AC-11 바로 앞 버전을 본 브라우저에서는 저장된 문서가 있든 없든 "새로"가 지금 버전에만 붙는다', () => {
+    const seenPrevious = { [SEEN_VERSION_KEY]: RELEASE_NOTES[1].version }
+    for (const items of [seenPrevious, { ...SAVED_BY_V01, ...seenPrevious }]) expect(freshVersions(items)).toEqual([CURRENT])
   })
 
   it('AC-16 ×를 누르면 다시 열어도 알림이 없고, 그 뒤에 연 창에는 "새로"가 없다', () => {
@@ -253,7 +266,7 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     click('알림 닫기')
 
     expectNoNotice()
-    click('새로운 기능, v0.2')
+    click(VERSION_BUTTON)
     expect(freshMarks()).toHaveLength(0)
     open(storage)
     expectNoNotice()
@@ -263,7 +276,7 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     const storage = memoryStorage({ [SEEN_VERSION_KEY]: '0.0' })
     open(storage)
 
-    click('새로운 기능, v0.2')
+    click(VERSION_BUTTON)
 
     expect(freshMarks()).toHaveLength(RELEASE_NOTES.length)
     open(storage)
@@ -287,8 +300,8 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     const storage = memoryStorage()
     open(storage)
     expectNoNotice()
-    expect(storage.getItem(SEEN_VERSION_KEY)).toBe('0.2')
-    click('새로운 기능, v0.2')
+    expect(storage.getItem(SEEN_VERSION_KEY)).toBe(CURRENT)
+    click(VERSION_BUTTON)
     expect(freshMarks()).toHaveLength(0)
 
     open(storage)
@@ -323,28 +336,28 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     for (const storage of [null, failingStorage(), failingStorage(SAVED_BY_V01), failingStorage({ [SEEN_VERSION_KEY]: '0.0' })]) {
       open(storage)
       expectNoNotice()
-      click('새로운 기능, v0.2')
+      click(VERSION_BUTTON)
       expect(screen.getByRole('dialog', { name: '새로운 기능' })).toBeInTheDocument()
     }
     // 마지막 것(0.0 을 본 브라우저): 적지는 못해도 닫았다 다시 열면 "새로"가 없다
     expect(freshMarks()).toHaveLength(RELEASE_NOTES.length)
     fireEvent.click(closeButton())
-    click('새로운 기능, v0.2')
+    click(VERSION_BUTTON)
     expect(freshMarks()).toHaveLength(0)
   })
 
   it('AC-22 더 새것을 본 브라우저면 알림이 없고 창을 열어도 본 버전을 고치지 않는다', () => {
-    const storage = memoryStorage({ [SEEN_VERSION_KEY]: '0.3' })
+    const storage = memoryStorage({ [SEEN_VERSION_KEY]: '99.0' })
     open(storage)
     expectNoNotice()
-    click('새로운 기능, v0.2')
-    expect(storage.getItem(SEEN_VERSION_KEY)).toBe('0.3')
+    click(VERSION_BUTTON)
+    expect(storage.getItem(SEEN_VERSION_KEY)).toBe('99.0')
   })
 
   it('AC-22 본 버전이 알 수 없는 값이면 알림이 없고 지금 버전으로 고쳐 적는다', () => {
     const storage = memoryStorage({ ...SAVED_BY_V01, [SEEN_VERSION_KEY]: '모름' })
     open(storage)
     expectNoNotice()
-    expect(storage.getItem(SEEN_VERSION_KEY)).toBe('0.2')
+    expect(storage.getItem(SEEN_VERSION_KEY)).toBe(CURRENT)
   })
 })
