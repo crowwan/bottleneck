@@ -171,6 +171,9 @@
    * 파드 칸의 한 변과 사이 틈, 뜨는 중인 칸의 빗금(칠의 굵기 / 되풀이 간격) */
   --cluster-w: 280px;
   --cluster-h-low: 114px;
+  /* 노드 상자의 가장 작은 폭(그래프 오른쪽의 칸 안 267px 에 넷과 틈 셋), 상자 머리의 빈칸을 좁히는 만큼 */
+  --cluster-box-w: 63px;
+  --cluster-label-word: -0.1em;
   --pod-size: 10px;
   --pod-gap: 2px;
   --pod-hatch-w: 1.5px;

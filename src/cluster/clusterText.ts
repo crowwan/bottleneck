@@ -9,14 +9,17 @@ export const OTHERS_LABEL = '다른 워크로드'
 export const CAP_LABELS = { pods: '파드 최대', nodes: '노드 최대' } as const
 export const CLUSTER_NAME = 'EKS 클러스터'
 
+const NBSP = '\u00a0' // 줄이 바뀌지 않는 빈칸
 const EMPTY_LABEL = '빈자리'
 const NODE_STARTING_LABEL = '뜨는 중' // 노드의 상태. 파드의 "뜨는 중"과 따로 바뀔 수 있다
 const ZONES = ['a', 'b', 'c'] as const
 const MAX_SUMMARY_WORKLOADS = 4 // 요약 문장이 수를 읽는 Deployment 의 끝
 
 // 노드 상자의 머리: "노드 3 · c". 가용 영역은 번호 차례로 돌아간다. 그림만이고 계산에는 쓰지 않는다
+// 줄이 바뀔 수 있는 자리는 하나뿐이다(나머지는 줄이 바뀌지 않는 빈칸): 상자보다 길면 앞의 낱말이 빠지고 "3 · c"·"c" 가 남는다(Cluster.css)
 export function nodeLabelOf({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>): string {
-  return `${ready ? `노드 ${number}` : NODE_STARTING_LABEL} · ${ZONES[(number - 1) % ZONES.length]}`
+  const zone = ZONES[(number - 1) % ZONES.length]
+  return ready ? `노드 ${number}${NBSP}·${NBSP}${zone}` : `${NODE_STARTING_LABEL.replaceAll(' ', NBSP)}${NBSP}· ${zone}`
 }
 
 // 파드 칸에 올리면 뜨는 정보: "api · 도는 중", 빈자리는 "빈자리"

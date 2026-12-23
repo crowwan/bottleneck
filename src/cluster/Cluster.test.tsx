@@ -37,7 +37,7 @@ function cluster() {
 function boxes() {
   return [...cluster().querySelectorAll<HTMLElement>('[data-box]')].map((box) => ({
     box: box.dataset.box,
-    label: box.textContent,
+    label: box.textContent?.replace(/\s/g, ' '), // 머리에는 줄이 바뀌지 않는 빈칸이 있다
     pods: [...box.querySelectorAll<HTMLElement>('[data-pod]')].map((pod) => pod.dataset.pod),
   }))
 }
