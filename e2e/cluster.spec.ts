@@ -169,27 +169,31 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(labels.map(({ text }) => text)).toEqual(['1 · a', '2 · b', '3 · c', '4 · a', '5 · b', '6 · c', '7 · a', '8 · b', '9 · c', '10 · a'])
   })
 
-  test('SPEC-010 AC-32 AC-23 말의 글자가 조금 넓게 그려져도 범례가 한 줄이라 기본값의 범위가 스크롤 없이 보이고, 더 넓으면 칸 안에서 감긴다', async ({ page }) => {
-    await visit(page, 1280, 720)
-    await openCluster(page, { count: 44 })
-    await pickApi(page)
-    const words = ['Running', 'ContainerCreating', 'Pending']
-    // 글꼴은 기기마다 다르니 글자 사이를 벌려 본다: 0.5px 는 글자 하나의 폭이 정수로 올림될 때의 평균쯤이다
-    for (const [spacing, lines] of [['0.5px', 1], ['3px', 2]] as const) {
-      await page.addStyleTag({ content: `.cluster { letter-spacing: ${spacing}; }` })
-      const area = await boxOf(clusterOf(page))
-      const boxes = await Promise.all(words.map((word) => boxOf(clusterOf(page).getByText(word, { exact: true }))))
-      expect(new Set(boxes.map(({ y }) => Math.round(y))).size).toBe(lines)
-      for (const box of boxes) {
-        expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width + 0.5)
-        expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 0.5)
-      }
-      if (lines === 1) {
+  // 1024 는 칸이 그래프 옆에 있는 가장 좁은 폭이다
+  for (const width of [1280, 1024]) {
+    test(`SPEC-010 AC-32 AC-23 폭 ${width} 에서 글자의 폭이 어떻든 범례는 두 줄 두 칸이고, 기본값의 범위가 스크롤 없이 보이며 옆으로 넘치지 않는다`, async ({ page }) => {
+      await visit(page, width, 720)
+      await openCluster(page, { count: 44 })
+      await pickApi(page)
+      const heightBefore = (await boxOf(middleOf(page))).height
+      // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다. 줄 수와 가운데의 높이는 글자의 폭과 상관없다
+      for (const spacing of ['0px', '0.5px', '1.5px']) {
+        await page.addStyleTag({ content: `.cluster { letter-spacing: ${spacing}; }` })
+        const area = await boxOf(clusterOf(page))
+        const [running, creating, pending] = await Promise.all(['Running', 'ContainerCreating', 'Pending'].map((word) => boxOf(clusterOf(page).getByText(word, { exact: true }))))
+        expect(creating.y).toBe(running.y)
+        expect(pending.x).toBe(running.x)
+        expect(pending.y).toBeGreaterThanOrEqual(running.y + running.height)
+        for (const box of [running, creating, pending]) {
+          expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width)
+          expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height)
+        }
+        expect((await boxOf(middleOf(page))).height).toBe(heightBefore)
         expect(await hiddenHeight(page)).toBe(0)
         await expectAllInside(page)
       }
-    }
-  })
+    })
+  }
 
   test('AC-19 AC-23 더 많으면 칸 안에서만 세로로 스크롤하고 띠의 높이는 그대로다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {
     await visit(page, 1280, 720)

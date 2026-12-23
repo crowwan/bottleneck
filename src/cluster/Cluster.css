@@ -1,13 +1,14 @@
 /* 클러스터 칸(SPEC-006). 상자와 칸은 먹과 회색, 빨강은 무너진 동안의 도는 중인 파드, 주황은 자리 없음뿐이다.
  * 고르지 않은 Deployment 의 파드는 옅은 회색 하나로만 그린다(SPEC-010). 움직임 효과는 없다 */
 
-/* 그래프의 오른쪽: 폭은 토큰(그래프가 --graph-w-min 보다 짧아지면 그만큼 준다), 높이는 그래프와 같다. 머리·범례는 남고 가운데만 스크롤한다 */
+/* 그래프의 오른쪽: 폭은 토큰, 높이는 그래프와 같다. 머리·범례는 남고 가운데만 스크롤한다.
+ * 높이의 셈(150): 머리 17.5 + 틈 2 + 상자 세 줄(30 × 3 + 틈 4 × 2 = 98) + 틈 2 + 범례 두 줄 28 = 147.5. 아래에 놓이면(114) 상자가 두 줄이라 113.5. 줄 높이가 모두 글꼴과 상관없이 정해져 기본값의 범위(노드 10 + Pending)가 늘 든다 */
 .cluster {
   display: flex;
-  flex: 0 1 var(--cluster-w);
+  flex: none;
   flex-direction: column;
-  gap: var(--space-stack-tight);
-  min-width: 0;
+  gap: var(--pod-gap);
+  width: var(--cluster-w);
   height: var(--graph-h);
   padding-left: var(--space-gutter);
   border-left: var(--border-w-thin) solid var(--color-line);
@@ -20,7 +21,6 @@
 
 /* 그래프의 아래: 폭 전체에 낮게(기본값의 범위가 상자 두 줄에 든다) */
 .graph-body[data-stacked='true'] > .cluster {
-  flex: none;
   width: 100%;
   height: calc(var(--cluster-h-low) + var(--space-stack) + var(--border-w-thin));
   padding-top: var(--space-stack);
@@ -33,6 +33,7 @@
 .cluster-head {
   display: flex;
   flex: none;
+  line-height: 1.25;
   gap: var(--space-stack);
 }
 
@@ -65,7 +66,7 @@
   flex-direction: column;
   gap: var(--pod-gap);
   min-width: var(--cluster-box-w);
-  padding: var(--pod-gap);
+  padding: var(--border-w-thin) var(--pod-gap);
   border: var(--border-w-thin) solid var(--color-edge);
   border-radius: calc(var(--radius-sm) * 2);
   line-height: 1;
@@ -164,12 +165,14 @@
   cursor: help;
 }
 
-/* 범례: 한 줄에 들지 않으면(다른 워크로드가 있을 때, 화면 폭 1024 안팎) 감긴다. 그만큼 가운데가 낮아진다 */
+/* 범례: 늘 두 줄 두 칸(Running · ContainerCreating / Pending · 다른 워크로드). 글자의 폭에 따라 감기면 가운데의 높이가 글꼴마다 달라져
+ * 기본값의 범위에 스크롤이 생긴다. 말이 셋이어도 둘째 줄의 자리는 있다 */
 .cluster-legend {
-  display: flex;
+  display: grid;
   flex: none;
-  flex-wrap: wrap;
-  gap: 0 var(--space-stack);
+  grid-template-columns: repeat(2, max-content);
+  gap: 0 var(--space-gutter);
+  line-height: 1;
 }
 
 .cluster-legend span {

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
 
-// 클러스터 하나에 Deployment 가 둘일 때의 클러스터 칸(SPEC-010 #228): 실제로 칠해진 색, 올리면 뜨는 정보의 자리, 범례가 감기는 것, 좁은 폭.
+// 클러스터 하나에 Deployment 가 둘일 때의 클러스터 칸(SPEC-010 #228): 실제로 칠해진 색, 올리면 뜨는 정보의 자리, 범례의 자리, 좁은 폭.
 // 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성으로 찾는다("요소 찾기"의 예외).
 // 파드 확장을 끄고 파드 수를 정한 문서라 도는 동안 칸의 모습이 바뀌지 않는다
 
@@ -133,7 +133,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     await expect(page.getByText('빈자리')).toHaveCount(0)
   })
 
-  test('AC-29 노드 상자의 머리에 영역 글자가 a·b·c 로 돌아가고, 다른 워크로드가 있으면 범례가 감겨도 칸 안에 다 보인다', async ({ page }) => {
+  test('AC-29 노드 상자의 머리에 영역 글자가 a·b·c 로 돌아가고, 다른 워크로드가 있으면 범례의 넷째 자리에 놓여 칸 안에 다 보인다', async ({ page }) => {
     await openShared(page, { api: 10, worker: 6, nodeMax: 4 })
     await pick(page, 'API 서버')
     const cluster = clusterOf(page)
@@ -167,12 +167,13 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     await expect(tip).toHaveCount(0)
   })
 
-  test('AC-28 폭 1024 미만에서는 칸이 그래프 아래에 있고, 범례는 한 줄이며, 뜨는 정보가 화면 안에 있다', async ({ page }) => {
+  test('AC-28 폭 1024 미만에서는 칸이 그래프 아래에 있고, 범례는 그때도 두 줄 두 칸이며, 뜨는 정보가 화면 안에 있다', async ({ page }) => {
     await page.setViewportSize({ width: 760, height: 844 })
     await openShared(page, { api: 6, worker: 8, nodeMax: 3 })
     await pick(page, '워커')
-    const [first, last] = await Promise.all(['Running', '다른 워크로드'].map((label) => boxOf(clusterOf(page).getByText(label, { exact: true }))))
-    expect(last.y).toBeCloseTo(first.y, 0)
+    const [first, last] = await Promise.all(['ContainerCreating', '다른 워크로드'].map((label) => boxOf(clusterOf(page).getByText(label, { exact: true }))))
+    expect(last.x).toBe(first.x)
+    expect(last.y).toBeGreaterThanOrEqual(first.y + first.height)
     await podsOf(page, 'waiting', 'picked').first().hover()
     const tip = page.getByRole('tooltip')
     await expect(tip).toHaveText('워커 · Pending')
