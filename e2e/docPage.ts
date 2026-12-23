@@ -17,6 +17,13 @@ export function blocksOf(page: Page): Locator {
   return canvasOf(page).getByRole('group')
 }
 
+// 블록 전부를 한 번에 읽을 때(evaluateAll·all) 쓴다. 고른 것이나 문서가 바뀌면 React Flow 가 블록을 다시 재는 동안(약 30ms, 그려지지는 않는다)
+// 모두 숨겨 두어, 바로 읽으면 역할로 찾은 목록이 비거나 덜 찬다. 숨은 것이 없을 때까지 기다린다. 숨은 것은 역할로 찾을 수 없어 클래스로 본다
+export async function shownBlocksOf(page: Page): Promise<Locator> {
+  await expect(canvasOf(page).locator('.react-flow__node').filter({ visible: false })).toHaveCount(0)
+  return blocksOf(page)
+}
+
 export function blockNamed(page: Page, name: string): Locator {
   return canvasOf(page).getByRole('group', { name: new RegExp(`^${name},`) })
 }

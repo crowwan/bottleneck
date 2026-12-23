@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, elapsedSeconds, menuOf, nameButtonOf, opened, versionButtonOf } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, elapsedSeconds, menuOf, nameButtonOf, opened, shownBlocksOf, versionButtonOf } from './docPage'
 
 // SPEC-009 빠르게 고치기 — 보는 키(#184) 가운데 실제 브라우저가 있어야 확인되는 것: 전체 보기의 배치,
 // 포커스를 받은 단추의 Space(keydown 뒤의 click 까지), 칸에 들어가는 글자, 창이 떠 있는 동안
@@ -14,7 +14,7 @@ function graphButton(page: Page): Locator {
 
 async function allInside(page: Page): Promise<boolean> {
   const canvas = await boxOf(canvasOf(page))
-  for (const block of await blocksOf(page).all()) {
+  for (const block of await (await shownBlocksOf(page)).all()) {
     const box = await boxOf(block)
     if (box.x < canvas.x || box.y < canvas.y || box.x + box.width > canvas.x + canvas.width || box.y + box.height > canvas.y + canvas.height) return false
   }
@@ -119,4 +119,31 @@ test.describe('SPEC-009 빠르게 고치기 — 좁은 화면의 보는 키', ()
     await expect.poll(() => allInside(page)).toBe(true)
     await expect(blocksOf(page)).toHaveCount(count)
   })
+
+  // 캔버스의 높이는 띠를 펼친 그 순간에 바뀌지만 React Flow 는 다음 프레임에야 잰다. 그 사이에 맞춰도 지금 높이여야 한다(SPEC-010 #231).
+  // 키 입력과 프레임의 앞뒤에 기대지 않게 페이지 안에서 이어서 누른다: 펼친 것이 그려진 뒤(마이크로태스크), 다음 프레임 전이다
+  for (const how of ['F 키', '전체 보기 단추'] as const) {
+    test(`AC-24 그래프를 펼친 바로 그 프레임에 ${how}를 눌러도 모든 요소가 낮아진 캔버스 안에 들어온다`, async ({ page }) => {
+      const canvas = await boxOf(canvasOf(page))
+      const fit = await button(page, '전체 보기').elementHandle()
+      const toggle = await graphButton(page).elementHandle()
+      const framesBetween = await page.evaluate(
+        async ({ byKey, fit, toggle }) => {
+          const press = (key: string, code: string) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }))
+          let frames = 0
+          requestAnimationFrame(() => (frames += 1))
+          press('g', 'KeyG')
+          for (let turn = 0; turn < 20 && toggle?.getAttribute('aria-expanded') !== 'true'; turn += 1) await Promise.resolve()
+          if (toggle?.getAttribute('aria-expanded') !== 'true') throw new Error('프레임 전에 펼쳐지지 않았다')
+          if (byKey) press('f', 'KeyF')
+          else if (fit instanceof HTMLElement) fit.click()
+          return frames
+        },
+        { byKey: how === 'F 키', fit, toggle },
+      )
+      expect(framesBetween).toBe(0)
+      expect((await boxOf(canvasOf(page))).height).toBeLessThan(canvas.height - 200)
+      await expect.poll(() => allInside(page)).toBe(true)
+    })
+  }
 })

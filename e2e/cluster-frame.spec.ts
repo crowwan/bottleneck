@@ -184,8 +184,8 @@ test.describe('SPEC-010 캔버스의 틀', () => {
   })
 
   test('AC-20 "전체 보기"와 처음 자리가 요소가 아니라 틀(머리까지)을 여백 안에 맞춘다', async ({ page }) => {
-    // 낮은 화면에서 워커를 아래로 옮겨, 틀의 위아래가 맞추는 배율을 정하게 한다
-    await page.setViewportSize({ width: 1280, height: 600 })
+    // 워커를 아래로 옮겨, 틀의 위아래가 맞추는 배율을 정하게 한다. 높이 800 은 옮긴 틀이 읽히는 배율(0.88) 위에서 맞춰지는 화면이다
+    await page.setViewportSize({ width: 1280, height: 800 })
     await openTwo(page)
     const worker = await boxOf(blockNamed(page, '워커'))
     await drag(page, { x: worker.x + worker.width / 2, y: worker.y + worker.height / 2 }, { x: 0, y: 60 })

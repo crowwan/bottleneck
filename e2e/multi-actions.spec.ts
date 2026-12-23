@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, expectInView, exportFile, importFile, opened, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, expectInView, exportFile, importFile, opened, shownBlocksOf, type Box } from './docPage'
 
 // SPEC-009 여럿을 골랐을 때(#187) 가운데 실제 배치·포인터·포커스가 있어야 확인되는 것: 같이 끌기와 서로의 자리 차이,
 // 복제한 블록이 겹치지 않는지와 화면이 따라가는지, 네모로 고른 뒤의 화살표, 이어지는 키의 흐름. 지우기·복제의 규칙과 되돌리기는 src/AppMultiActions.test.tsx
@@ -16,7 +16,7 @@ function undoButton(page: Page) {
 
 // 블록마다의 자리(캔버스 좌표, 화면이 밀린 만큼은 그대로 들어 있다). 한 번에 읽어 그리는 사이에 어긋나지 않게 한다
 async function spotsOf(page: Page): Promise<Spots> {
-  const blocks = await blocksOf(page).evaluateAll(
+  const blocks = await (await shownBlocksOf(page)).evaluateAll(
     (elements, width) =>
       elements.map((element) => {
         const box = element.getBoundingClientRect()
@@ -64,8 +64,6 @@ test.beforeEach(async ({ page }) => {
 test.describe('SPEC-009 여럿을 골랐을 때 — 같이 끌기', () => {
   test('AC-15 고른 블록 하나를 끌면 고른 것이 모두 같은 만큼 움직이고, 끌기마다 되돌리기 한 번에 모두 돌아온다', async ({ page }) => {
     await pick(page, 'API 서버', '큐', 'DB')
-    // 고른 직후에는 React Flow 가 블록을 잠깐 숨겨 몇 개가 빠진 채 읽힐 수 있다
-    await expect.poll(() => blocksOf(page).count()).toBe(8)
     const before = await spotsOf(page)
 
     await grab(page, '큐', { x: 43, y: 61 })
@@ -257,7 +255,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제', () => {
 
     await expect(blockNamed(page, 'API 서버 2')).toBeFocused()
     await expect.poll(() => blocksOf(page).count()).toBe(10)
-    const boxes = await Promise.all((await blocksOf(page).all()).map(boxOf))
+    const boxes = await Promise.all((await (await shownBlocksOf(page)).all()).map(boxOf))
     for (const [index, box] of boxes.entries()) for (const other of boxes.slice(index + 1)) expect(overlap(box, other)).toBe(false)
     await expect(canvasOf(page).getByRole('img', { name: '넣기: API 서버 2에서 큐 2까지' })).toHaveCount(1)
 

@@ -8,6 +8,7 @@ import {
   opened,
   openFromMenu,
   paletteButton,
+  shownBlocksOf,
 } from './docPage'
 
 // SPEC-004 저장과 예시를 한 번에 지나가는 흐름(AC-41, #92): 실제 localStorage·새로 고침·내려받기·파일 고르는 창으로 본다.
@@ -19,7 +20,7 @@ const KEPT_NOTE = ' · 방금 것은 메뉴에 남았습니다'
 
 // 캔버스 블록의 이름(접근 이름의 첫 조각 — 뒤는 도는 값이라 바뀐다)을 차례대로
 async function blockNames(page: Page): Promise<string[]> {
-  return blocksOf(page).evaluateAll((blocks) => blocks.map((block) => (block.getAttribute('aria-label') ?? '').split(',')[0]))
+  return (await shownBlocksOf(page)).evaluateAll((blocks) => blocks.map((block) => (block.getAttribute('aria-label') ?? '').split(',')[0]))
 }
 
 // 저장소에 쓰인 지금 문서의 이름과 요소 수(없으면 null)

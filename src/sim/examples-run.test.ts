@@ -2,7 +2,8 @@
 // 예시를 돌려 처음 트래픽 값을 고정한다. 앞의 셋은 SPEC-004 AC-17~19(재는 방법은 baseline-run.test.ts 와 같다: 60초 돌리기·firstDown),
 // 넷째 "자동 확장하는 API" 는 SPEC-008 AC-30(모양 "갑자기"를 끝까지, 끝 값으로 이어 노드가 하나 남을 때까지). SPEC-005 AC-42·SPEC-006 AC-39 도 여기서 지킨다
 // 다섯째 "쉬다가 깨어나는 워커" 는 SPEC-008 AC-31(모양 "몰아서"를 끝까지, 끝 값으로 이어 다시 0개가 될 때까지)
-// 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008 "예시")와 함께 고친다
+// 여섯째 "노드를 나눠 쓰는 API 와 워커" 는 SPEC-010 AC-40(모양 "갑자기"를 끝까지)
+// 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008·SPEC-010 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Architecture, NodeSettings } from './architecture'
 import { exampleById, type ExampleId } from './examples'
@@ -359,5 +360,76 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째 "쉬다가 깨어�
     expect(moments.every(({ api, db }) => api.status === 'ok' && db.status === 'ok')).toBe(true)
     expect(Math.max(...moments.map(({ api }) => api.utilization ?? 0))).toBeCloseTo(0.28, 2)
     expect(Math.max(...moments.map(({ db }) => db.utilization ?? 0))).toBeCloseTo(0.5, 2)
+  })
+})
+
+describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시 여섯째 "노드를 나눠 쓰는 API 와 워커"', () => {
+  const JUMP = 60 // "갑자기"가 뛰는 시각(5분의 20%)
+  const PENDING = 75 // 뛴 뒤 첫 확인. api 의 파드 넷이 Pending 이 되고 노드를 부른다
+  const NODE_UP = 135 // 노드가 떠 넷이 모두 놓이는 시각
+  const CAUGHT_UP = 165 // 넷이 Running 이 되어 처리 한도가 들어오는 양을 넘는 시각
+  const DRAINED = 167.65 // 밀린 것까지 비운 시각
+  const END = 300
+
+  type Moment = { readonly time: number; readonly api: ElementResult; readonly worker: ElementResult; readonly result: SimResult }
+  let moments: Moment[]
+
+  beforeAll(() => {
+    const { architecture } = exampleById('sharedNodes')
+    let state = createState(architecture)
+    moments = Array.from({ length: END * ONE_SECOND }, (_, index) => {
+      state = step(architecture, state)
+      const result = readResult(state)
+      return { time: (index + 1) / ONE_SECOND, api: elementOf(result, 'api'), worker: elementOf(result, 'worker'), result }
+    })
+  })
+
+  const between = (from: number, to: number) => moments.filter(({ time }) => time >= from && time < to)
+
+  function at(time: number): Moment {
+    const found = moments.find((moment) => moment.time === time)
+    if (found === undefined) throw new Error(`${time}초의 값이 없다`)
+    return found
+  }
+
+  // 노드마다 놓인 파드의 Deployment
+  const placedAt = (time: number) => clusterOf(at(time).result).nodes.map(({ pods }) => pods.map(({ deployment }) => deployment))
+
+  it('AC-40 뛰기 전에는 api 둘과 worker 여섯이 노드 둘을 나눠 꽉 채우고, 무너진 곳이 없다', () => {
+    expect(placedAt(59)).toEqual([
+      ['api', 'api', 'worker', 'worker'],
+      ['worker', 'worker', 'worker', 'worker'],
+    ])
+    expect(between(0, JUMP).every(({ result }) => result.firstDown === null)).toBe(true)
+    expect(at(59).api.utilization ?? 0).toBeCloseTo(0.47, 2)
+  })
+
+  it('AC-40 api 의 파드 넷이 1:15 에 Pending 이 되어 기다리다, 노드가 뜬 2:15 에 모두 그 노드에 놓이고 2:45 에 Running 이 된다', () => {
+    const rowOf = ({ result }: Moment) => podRowOf(result, 'api')
+    const changed = moments.flatMap((moment, index) =>
+      index > 0 && rowOf(moment).join() !== rowOf(moments[index - 1]).join() ? [[moment.time, ...rowOf(moment)]] : [],
+    )
+    expect(rowOf(moments[0])).toEqual([2, 0, 0, 2, 0])
+    expect(changed).toEqual([
+      [PENDING, 2, 0, 4, 2, 1],
+      [NODE_UP, 2, 4, 0, 3, 0],
+      [CAUGHT_UP, 6, 0, 0, 3, 0],
+    ])
+    expect(placedAt(NODE_UP)[2]).toEqual(['api', 'api', 'api', 'api'])
+    // 장면이 시험의 앞쪽 절반 안에 있다
+    expect(NODE_UP).toBeLessThan(END / 2)
+  })
+
+  it('AC-40 api 가 못 따라간 동안은 1:00 부터 2:45 까지 105초이고 그동안 "늘리는 중"이다. 먼저 무너진 곳은 api 다', () => {
+    expect(moments.filter(({ api }) => api.incoming > (api.capacity ?? Infinity))).toEqual(between(JUMP, CAUGHT_UP))
+    expect(between(JUMP, CAUGHT_UP).every(({ api }) => api.status === 'down' && api.canGrow)).toBe(true)
+    expect(between(JUMP, DRAINED).every(({ result }) => result.firstDown === 'api')).toBe(true)
+    expect(between(DRAINED, END).every(({ result }) => result.firstDown === null)).toBe(true)
+    expect(at(239).api.utilization ?? 0).toBeCloseTo(0.625, 3)
+  })
+
+  it('AC-40 worker 는 파드 여섯이 끝까지 Running 이고 무너지지 않으며, 큐에 쌓이는 것이 없다', () => {
+    expect(moments.every(({ worker }) => worker.count === 6 && worker.unplaced === 0 && worker.status !== 'down')).toBe(true)
+    expect(moments.every(({ result }) => (result.queues.get('queue')?.stored ?? Infinity) < 1)).toBe(true)
   })
 })

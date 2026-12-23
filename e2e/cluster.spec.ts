@@ -2,18 +2,19 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
 
 // 그래프 띠의 클러스터 칸의 실제 배치(SPEC-006 #141): 그래프의 오른쪽·아래, 기본값의 범위가 스크롤 없이 드는지, 넘칠 때, 색과 대비,
-// 폭 1024 미만과 390(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 다섯의 블록.
+// 폭 1024 미만과 390(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 여섯의 블록.
 // 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성과 클래스로 찾는다("요소 찾기"의 예외).
 // 예시의 정확한 시각에 기대지 않고 그 모습이 되기를 기다린다
 
 const AUTOSCALE = '자동 확장하는 API'
-// EKS 컴퓨트를 가진 예시 다섯과 요소의 수
+// EKS 컴퓨트를 가진 예시 여섯과 요소의 수, 고를 컴퓨트의 이름
 const EXAMPLE_SIZES = [
-  ['큐로 나눈 비동기 작업', 8],
-  ['API 서버 + DB', 4],
-  ['캐시를 둔 API', 5],
-  [AUTOSCALE, 4],
-  ['쉬다가 깨어나는 워커', 5],
+  ['큐로 나눈 비동기 작업', 8, 'API 서버'],
+  ['API 서버 + DB', 4, 'API 서버'],
+  ['캐시를 둔 API', 5, 'API 서버'],
+  [AUTOSCALE, 4, 'API 서버'],
+  ['쉬다가 깨어나는 워커', 5, 'API 서버'],
+  ['노드를 나눠 쓰는 API 와 워커', 5, 'api'],
 ] as const
 
 type ComputeChange = { count?: number; podsPerNode?: number; nodeMax?: number }
@@ -84,8 +85,8 @@ async function openCluster(page: Page, { count, podsPerNode, nodeMax }: ComputeC
   await expect.poll(() => blocksOf(page).count()).toBe(4)
 }
 
-async function pickApi(page: Page): Promise<void> {
-  await blockNamed(page, 'API 서버').click()
+async function pickApi(page: Page, name = 'API 서버'): Promise<void> {
+  await blockNamed(page, name).click()
   await expect(clusterOf(page)).toBeVisible()
 }
 
@@ -168,27 +169,31 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(labels.map(({ text }) => text)).toEqual(['1 · a', '2 · b', '3 · c', '4 · a', '5 · b', '6 · c', '7 · a', '8 · b', '9 · c', '10 · a'])
   })
 
-  test('SPEC-010 AC-32 AC-23 말의 글자가 조금 넓게 그려져도 범례가 한 줄이라 기본값의 범위가 스크롤 없이 보이고, 더 넓으면 칸 안에서 감긴다', async ({ page }) => {
-    await visit(page, 1280, 720)
-    await openCluster(page, { count: 44 })
-    await pickApi(page)
-    const words = ['Running', 'ContainerCreating', 'Pending']
-    // 글꼴은 기기마다 다르니 글자 사이를 벌려 본다: 0.5px 는 글자 하나의 폭이 정수로 올림될 때의 평균쯤이다
-    for (const [spacing, lines] of [['0.5px', 1], ['3px', 2]] as const) {
-      await page.addStyleTag({ content: `.cluster { letter-spacing: ${spacing}; }` })
-      const area = await boxOf(clusterOf(page))
-      const boxes = await Promise.all(words.map((word) => boxOf(clusterOf(page).getByText(word, { exact: true }))))
-      expect(new Set(boxes.map(({ y }) => Math.round(y))).size).toBe(lines)
-      for (const box of boxes) {
-        expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width + 0.5)
-        expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 0.5)
-      }
-      if (lines === 1) {
+  // 1024 는 칸이 그래프 옆에 있는 가장 좁은 폭이다
+  for (const width of [1280, 1024]) {
+    test(`SPEC-010 AC-32 AC-23 폭 ${width} 에서 글자의 폭이 어떻든 범례는 두 줄 두 칸이고, 기본값의 범위가 스크롤 없이 보이며 옆으로 넘치지 않는다`, async ({ page }) => {
+      await visit(page, width, 720)
+      await openCluster(page, { count: 44 })
+      await pickApi(page)
+      const heightBefore = (await boxOf(middleOf(page))).height
+      // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다. 줄 수와 가운데의 높이는 글자의 폭과 상관없다
+      for (const spacing of ['0px', '0.5px', '1.5px']) {
+        await page.addStyleTag({ content: `.cluster { letter-spacing: ${spacing}; }` })
+        const area = await boxOf(clusterOf(page))
+        const [running, creating, pending] = await Promise.all(['Running', 'ContainerCreating', 'Pending'].map((word) => boxOf(clusterOf(page).getByText(word, { exact: true }))))
+        expect(creating.y).toBe(running.y)
+        expect(pending.x).toBe(running.x)
+        expect(pending.y).toBeGreaterThanOrEqual(running.y + running.height)
+        for (const box of [running, creating, pending]) {
+          expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width)
+          expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height)
+        }
+        expect((await boxOf(middleOf(page))).height).toBe(heightBefore)
         expect(await hiddenHeight(page)).toBe(0)
         await expectAllInside(page)
       }
-    }
-  })
+    })
+  }
 
   test('AC-19 AC-23 더 많으면 칸 안에서만 세로로 스크롤하고 띠의 높이는 그대로다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {
     await visit(page, 1280, 720)
@@ -346,13 +351,13 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(await boxOf(user)).toEqual(moved)
   })
 
-  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 다섯의 블록이 처음 화면에 다 보인다', async ({ page }) => {
+  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 여섯의 블록이 처음 화면에 다 보인다', async ({ page }) => {
     await visit(page, 1280, 720)
-    for (const [name, count] of EXAMPLE_SIZES) {
+    for (const [name, count, compute] of EXAMPLE_SIZES) {
       if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것
       await expect(nameButtonOf(page)).toContainText(name)
       await expect.poll(() => blocksOf(page).count()).toBe(count)
-      await pickApi(page)
+      await pickApi(page, compute)
       const canvas = await boxOf(canvasOf(page))
       await expect.poll(() => blocksOf(page).count()).toBe(count)
       for (const block of await blocksOf(page).all()) {
