@@ -2,6 +2,7 @@
 // 줄은 아키텍처 값(초, 0~1)을 갖고, 화면 단위로 바꾸는 것은 units.ts 가 한다.
 // 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로).
 // "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 패널의 줄(nodeGroup)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
+import { nodePriceText, withHourlyPrice } from '../cost/costText'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import type { EditCommand } from '../edit/commands'
 import type { EntryId } from '../learn/entries'
@@ -24,6 +25,7 @@ import {
   type ScaleStep,
   type SimElement,
 } from '../sim/architecture'
+import { INSTANCES } from '../sim/instances'
 import { isDeployment, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import type { ValueField } from '../sim/validate'
 import { allocatableText, fitText, instanceLabel } from './sizingText'
@@ -249,9 +251,10 @@ export function nodeGroup(nodes: NodeSettings): GroupLine<NodeSettings> {
         label: '인스턴스 종류',
         value: nodes.instanceType,
         values: INSTANCE_TYPES,
-        nameOf: instanceLabel,
+        nameOf: (instanceType) => withHourlyPrice(instanceLabel(instanceType), INSTANCES[instanceType].hourlyPrice),
         command: (instanceType) => ({ type: 'setInstanceType', instanceType }),
       }),
+      { type: 'note', text: nodePriceText(INSTANCES[nodes.instanceType].hourlyPrice) },
       { type: 'note', text: allocatableText(nodes.instanceType) },
       ...NODE_LINES.map(({ key, label, unit }) =>
         numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ ...nodes, [key]: value }) }),

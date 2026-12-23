@@ -99,3 +99,13 @@ function rounded(value: number, digits: number): number {
   const scale = 10 ** digits
   return Math.round(withoutNoise(value * scale)) / scale
 }
+
+// EKS(Deployment)의 패널: 클러스터 하나의 값. 노드의 값은 클러스터의 인스턴스 종류가 정해 여기서는 어디 있는지만 말한다
+export function clusterPriceText(hourly: number): string {
+  return `클러스터 시간당 ${formatUnitPrice(hourly)} + 노드 — 노드의 값은 클러스터에서 정합니다`
+}
+
+// 고른 인스턴스 종류의 값. 닫힌 고르는 칸에서는 끝의 값이 말줄임되어 칸 아래에 따로 보인다
+export function nodePriceText(hourly: number): string {
+  return `노드 하나에 시간당 ${formatHourly(hourly)}`
+}

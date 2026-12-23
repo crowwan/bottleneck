@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { blockNamed, blocksOf, boxOf, canvasOf, clusterHeadOf, opened, openFromMenu } from './docPage'
 
 // SPEC-010 클러스터를 골랐을 때(#231) 가운데 실제 배치가 있어야 확인되는 것: 칸이 붙는 자리, 패널과 칸의 머리가 넓은 글꼴에서도 넘치지 않는지,
-// 폭 760. 노드의 크기가 더해진 두 패널의 스크롤과 넘침(SPEC-012 #270). 글자·고르기·되돌리기는 src/AppCluster.test.tsx, 폭 390 은 e2e/cluster.spec.ts, 키보드는 e2e/keyboard.spec.ts
+// 폭 760. 노드의 크기가 더해진 두 패널의 스크롤과 넘침(SPEC-012 #270), 값의 한 줄까지(SPEC-013 #279). 글자·고르기·되돌리기는 src/AppCluster.test.tsx, 폭 390 은 e2e/cluster.spec.ts, 키보드는 e2e/keyboard.spec.ts
 
 function panelOf(page: Page): Locator {
   return page.getByRole('complementary', { name: '설정' })
@@ -117,11 +117,13 @@ test.describe('SPEC-012 노드의 크기가 있는 두 패널', () => {
 
       await blockNamed(page, 'API 서버').click()
       await expect(panelOf(page).getByText('m7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
+      await expect(panelOf(page).getByText('클러스터 시간당 $0.10 + 노드 — 노드의 값은 클러스터에서 정합니다')).toBeVisible()
       await expectScrollsInside(page, '지우기')
 
       // 가장 긴 인스턴스 종류를 골라도 같다. 여기서 방식 칸도 펼쳐져 있다
       await panelOf(page).getByRole('button', { name: '클러스터 설정' }).click()
       await panelOf(page).getByRole('combobox', { name: '인스턴스 종류' }).selectOption('m7g.2xlarge')
+      await expect(panelOf(page).getByText('노드 하나에 시간당 $0.40')).toBeVisible()
       await expect(panelOf(page).getByText('줄 수 있는 양 CPU 7,910m · 메모리 31,775Mi · 파드 58개까지')).toBeVisible()
       await expectScrollsInside(page, '알아보기')
 

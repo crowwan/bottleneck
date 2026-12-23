@@ -29,7 +29,8 @@ const REQUEST_LINES = ['requests.cpu 450 m', 'requests.memory 1024 Mi', 'm7g.lar
 const NODE_LINES = [
   '[노드 확장]',
   '방식 Karpenter',
-  '인스턴스 종류 m7g.large · 2 vCPU · 8 GiB',
+  '인스턴스 종류 m7g.large · 2 vCPU · 8 GiB · $0.10',
+  '노드 하나에 시간당 $0.10',
   '줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지',
   '노드 최소 1',
   '노드 최대 10',
