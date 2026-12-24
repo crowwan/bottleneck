@@ -55,8 +55,30 @@ export function rowOf(page: Page, name: string): Locator {
   return menuOf(page).getByRole('button', { name, exact: true })
 }
 
+// 알림 한 줄의 영역. 넓은 화면은 조작 조각 위에(SPEC-014), 좁은 화면은 캔버스 안에 있다
 export function noticeOf(page: Page): Locator {
-  return canvasOf(page).getByRole('status')
+  return canvasOf(page).or(page.getByRole('contentinfo')).getByRole('status')
+}
+
+// 요소가 없는 바닥의 한 점. 넓은 화면에서는 문서 · 요약 조각의 아래이고 카드(왼쪽 304 까지)와 블록들을 비킨 곳이다
+export async function emptyFloorPoint(page: Page): Promise<{ x: number; y: number }> {
+  const { width } = await boxOf(canvasOf(page))
+  return width < 760 ? { x: 24, y: (await boxOf(canvasOf(page))).y + 24 } : { x: 400, y: 100 }
+}
+
+// 고른 것의 카드. 고른 것이 없으면 없다
+export function cardOf(page: Page): Locator {
+  return page.getByRole('region', { name: '고른 것' })
+}
+
+// 카드의 몸. 내용이 길면 여기만 스크롤한다
+export function cardBodyOf(page: Page): Locator {
+  return cardOf(page).getByRole('group', { name: '내용' })
+}
+
+// 접힌 채 시작하는 그래프 띠를 펼친다(SPEC-014)
+export async function openGraph(page: Page): Promise<void> {
+  await page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프', expanded: false }).click()
 }
 
 export async function boxOf(locator: Locator): Promise<Box> {

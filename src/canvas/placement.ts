@@ -9,7 +9,7 @@ export type ScreenRect = { readonly left: number; readonly top: number; readonly
 export type CanvasPlacement = {
   // 보이는 곳의 가운데(밀고 확대한 지금 화면 그대로). 캔버스가 아직 없으면 null
   centerSpot(): Spot | null
-  // 화면 좌표의 포인터 자리. 캔버스 밖이면 null(아무것도 놓지 않는다)
+  // 화면 좌표의 포인터 자리. 캔버스 밖이거나 위에 뜬 조각 · 카드 위면 null(아무것도 놓지 않는다)
   dropSpot(clientX: number, clientY: number): Spot | null
   // 놓기 줄에서 끄는 동안: 올리면 뜨는 정보를 닫고 띄우지 않는다
   dragStart(): void

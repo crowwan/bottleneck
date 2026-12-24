@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, opened, type Box } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, canvasOf, emptyFloorPoint, opened } from './docPage'
 
 // SPEC-009 여럿 고르기(#186) 가운데 실제 배치·포인터가 있어야 확인되는 것: Shift + 끌기의 네모, Shift 없는 끌기의 화면 밀기,
 // 빈 곳 누르기, 이름 칸의 ⌘A. 고르고 빼는 규칙과 그동안의 패널·그래프는 src/AppMultiSelect.test.tsx
@@ -12,7 +12,7 @@ function selectBoxOf(page: Page): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 function lineNamed(page: Page, name: string): Locator {
@@ -34,12 +34,12 @@ function centerOf(box: Box): Point {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-// 왼쪽 위 빈 곳에서 두 블록(ALB · 사용자)에 걸치고 API 서버에는 닿지 않는 데까지
-async function boxOverFirstTwo(page: Page): Promise<{ from: Point; to: Point }> {
-  const user = await boxOf(blockNamed(page, '사용자'))
-  const alb = await boxOf(blockNamed(page, 'ALB'))
+// 빈 곳에서 윗줄의 오른쪽 두 블록(캐시 · DB)에 걸치고 API 서버에는 닿지 않는 데까지. 왼쪽 블록들은 고르면 뜨는 카드에 가려진다(SPEC-014)
+async function boxOverLastTwo(page: Page): Promise<{ from: Point; to: Point }> {
+  const cache = await boxOf(blockNamed(page, '캐시'))
+  const db = await boxOf(blockNamed(page, 'DB'))
   // 블록의 가운데까지만 덮는다(조금이라도 걸치면 고른다)
-  return { from: { x: user.x - 10, y: user.y - 40 }, to: centerOf(alb) }
+  return { from: { x: cache.x - 10, y: cache.y - 40 }, to: centerOf(db) }
 }
 
 async function dragOver(page: Page, { from, to }: { from: Point; to: Point }, steps = 8): Promise<void> {
@@ -49,8 +49,8 @@ async function dragOver(page: Page, { from, to }: { from: Point; to: Point }, st
 }
 
 async function clickFloor(page: Page): Promise<void> {
-  const canvas = await boxOf(canvasOf(page))
-  await page.mouse.click(canvas.x + 24, canvas.y + 24)
+  const floor = await emptyFloorPoint(page)
+  await page.mouse.click(floor.x, floor.y)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -60,9 +60,9 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('SPEC-009 여럿 고르기 — 네모', () => {
   test('AC-9 빈 곳에서 Shift 를 누른 채 끌면 네모가 포인터까지 그려지고, 놓으면 걸친 요소만 고른 것에 더해진다. 연결은 고르지 않는다', async ({ page }) => {
-    await blockNamed(page, 'DB').click()
-    const before = await boxOf(blockNamed(page, '사용자'))
-    const drag = await boxOverFirstTwo(page)
+    await blockNamed(page, '큐').click()
+    const before = await boxOf(blockNamed(page, '캐시'))
+    const drag = await boxOverLastTwo(page)
 
     await page.keyboard.down('Shift')
     await dragOver(page, drag)
@@ -72,57 +72,57 @@ test.describe('SPEC-009 여럿 고르기 — 네모', () => {
     expect(Math.abs(box.x + box.width - drag.to.x)).toBeLessThan(2)
     expect(Math.abs(box.y + box.height - drag.to.y)).toBeLessThan(2)
     // 놓기 전에는 블록에만 보이고 고른 것(패널)은 그대로다
-    await expectSelected(page, ['ALB', 'DB', '사용자'])
-    await expect(panelOf(page).getByRole('textbox', { name: '이름' })).toHaveValue('DB')
+    await expectSelected(page, ['DB', '큐', '캐시'])
+    await expect(panelOf(page).getByRole('textbox', { name: '이름' })).toHaveValue('큐')
 
     await page.mouse.up()
     await page.keyboard.up('Shift')
 
     await expect(selectBoxOf(page)).toHaveCount(0)
-    await expectSelected(page, ['ALB', 'DB', '사용자'])
+    await expectSelected(page, ['DB', '큐', '캐시'])
     await expect(panelOf(page).getByRole('heading', { name: '요소 3개' })).toBeVisible()
     // 화면은 밀리지 않았고, 글자가 골라지지도 않았다
-    expect(await boxOf(blockNamed(page, '사용자'))).toEqual(before)
+    expect(await boxOf(blockNamed(page, '캐시'))).toEqual(before)
     expect(await page.evaluate(() => getSelection()?.toString())).toBe('')
   })
 
   test('AC-9 네모에서 벗어난 요소는 빠지고, 이미 고른 요소는 네모가 지나가도 고른 채다', async ({ page }) => {
-    await blockNamed(page, '사용자').click()
-    const drag = await boxOverFirstTwo(page)
+    await blockNamed(page, '캐시').click()
+    const drag = await boxOverLastTwo(page)
     await page.keyboard.down('Shift')
     await dragOver(page, drag)
-    await expectSelected(page, ['ALB', '사용자'])
+    await expectSelected(page, ['DB', '캐시'])
     await page.mouse.move(drag.from.x + 4, drag.from.y + 4, { steps: 4 })
-    await expectSelected(page, ['사용자'])
+    await expectSelected(page, ['캐시'])
 
     await page.mouse.up()
     await page.keyboard.up('Shift')
-    await expectSelected(page, ['사용자'])
+    await expectSelected(page, ['캐시'])
   })
 
   test('네모를 그리다 Esc 를 누르면 네모가 사라지고 고른 것은 그대로다. 놓아도 그대로고, 같은 네모를 다시 그릴 수 있다', async ({ page }) => {
-    await blockNamed(page, 'DB').click()
-    const drag = await boxOverFirstTwo(page)
+    await blockNamed(page, '큐').click()
+    const drag = await boxOverLastTwo(page)
     await page.keyboard.down('Shift')
     await dragOver(page, drag, 1)
-    await expectSelected(page, ['ALB', 'DB', '사용자'])
+    await expectSelected(page, ['DB', '큐', '캐시'])
 
     await page.keyboard.press('Escape')
     await expect(selectBoxOf(page)).toHaveCount(0)
-    await expectSelected(page, ['DB'])
+    await expectSelected(page, ['큐'])
     await page.mouse.move(drag.to.x + 20, drag.to.y + 20)
     await page.mouse.up()
     await expect(selectBoxOf(page)).toHaveCount(0)
-    await expectSelected(page, ['DB'])
+    await expectSelected(page, ['큐'])
 
     await dragOver(page, drag, 1)
     await page.mouse.up()
     await page.keyboard.up('Shift')
-    await expectSelected(page, ['ALB', 'DB', '사용자'])
+    await expectSelected(page, ['DB', '큐', '캐시'])
   })
 
   test('끌기 전에 Shift 를 먼저 떼도, 다음에 Shift 만 누르고 움직일 때 네모가 그려지지 않는다', async ({ page }) => {
-    const { from, to } = await boxOverFirstTwo(page)
+    const { from, to } = await boxOverLastTwo(page)
     await page.mouse.move(from.x, from.y)
     await page.keyboard.down('Shift')
     await page.mouse.down()
@@ -137,25 +137,25 @@ test.describe('SPEC-009 여럿 고르기 — 네모', () => {
   })
 
   test('Shift 를 누른 채 블록 위에서 끌면 네모가 아니다. 살짝 흔들린 누르기도 더하고 빼는 누르기 한 번이다', async ({ page }) => {
-    await blockNamed(page, 'DB').click()
-    const at = centerOf(await boxOf(blockNamed(page, '사용자')))
+    await blockNamed(page, '큐').click()
+    const at = centerOf(await boxOf(blockNamed(page, '캐시')))
     const shake = { from: at, to: { x: at.x + 3, y: at.y } }
 
     await page.keyboard.down('Shift')
     await dragOver(page, shake, 3)
     await expect(selectBoxOf(page)).toHaveCount(0)
     await page.mouse.up()
-    await expectSelected(page, ['DB', '사용자'])
+    await expectSelected(page, ['큐', '캐시'])
     await dragOver(page, shake, 3)
     await page.mouse.up()
-    await expectSelected(page, ['DB'])
+    await expectSelected(page, ['큐'])
     await page.keyboard.up('Shift')
   })
 
   test('AC-10 Shift 없이 빈 곳을 끌면 화면이 밀리고 고른 것이 바뀌지 않는다', async ({ page }) => {
-    await blockNamed(page, 'DB').click()
-    await blockNamed(page, 'ALB').click({ modifiers: ['Shift'] })
-    const before = await boxOf(blockNamed(page, '사용자'))
+    await blockNamed(page, '큐').click()
+    await blockNamed(page, 'DB').click({ modifiers: ['Shift'] })
+    const before = await boxOf(blockNamed(page, '캐시'))
     const from = { x: before.x - 10, y: before.y - 40 }
 
     await dragOver(page, { from, to: { x: from.x + 60, y: from.y + 30 } })
@@ -163,8 +163,8 @@ test.describe('SPEC-009 여럿 고르기 — 네모', () => {
     await page.mouse.up()
 
     // 밀기를 시작한 걸음만큼은 덜 갈 수 있어 넉넉히 본다
-    await expect.poll(async () => (await boxOf(blockNamed(page, '사용자'))).x - before.x).toBeGreaterThan(40)
-    await expectSelected(page, ['ALB', 'DB'])
+    await expect.poll(async () => (await boxOf(blockNamed(page, '캐시'))).x - before.x).toBeGreaterThan(40)
+    await expectSelected(page, ['DB', '큐'])
   })
 })
 

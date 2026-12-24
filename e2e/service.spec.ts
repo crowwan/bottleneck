@@ -180,7 +180,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
     await blockNamed(page, '사용자').click()
     // 선이 받는 폭(선에서 10px)을 벗어난 이름표의 위쪽. 캔버스의 빈 곳을 누른 것과 같다
     await page.mouse.click(label.x + label.width / 2, label.y + 1)
-    await expect(page.getByRole('complementary', { name: '설정' })).toContainText('요소나 연결 선을 고르면')
+    await expect(page.getByRole('region', { name: '고른 것' })).toHaveCount(0)
 
     const { middle } = await lineOf(page, LINE)
     await page.mouse.click(middle.x, middle.y)

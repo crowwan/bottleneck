@@ -73,7 +73,7 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
     await openFromMenu(page, '캐시를 둔 API')
     await expect.poll(() => blocksOf(page).count()).toBe(5)
     await expect(canvasOf(page).getByRole('group', { name: /, 고름$/ })).toHaveCount(0)
-    await expect(page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '이름' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '이름' })).toHaveCount(0)
   })
 
   test('AC-29 멈춘 채·4배에서 다른 것을 열면 멈춤·빠르기가 그대로다', async ({ page }) => {
@@ -185,7 +185,7 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
 
     await expect(nameButtonOf(page)).toHaveAccessibleName('이름 없는 아키텍처')
     await expect(blocksOf(page)).toHaveCount(0)
-    await expect(canvasOf(page).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeVisible()
+    await expect(canvasOf(page).getByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).toBeVisible()
     await expect(page.getByRole('banner').getByText('응답 시간').locator('..')).toContainText('—')
     await expect(sliderOf(page)).toHaveCount(0)
   })

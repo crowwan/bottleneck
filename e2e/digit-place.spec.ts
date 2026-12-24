@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, expectInView, noticeOf, opened, paletteButton, type Box } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, canvasOf, emptyFloorPoint, expectInView, noticeOf, opened, paletteButton } from './docPage'
 
 // SPEC-009 숫자 키로 이어 놓기(#185) 가운데 실제 배치·포커스·칸이 있어야 확인되는 것: 오른쪽에 놓이는 자리와 화면이 따라가는 것,
 // 보이는 곳의 가운데, 숫자 칸에 들어가는 글자, 놓기 줄 숫자의 자리. 앱 안의 규칙은 src/AppDigitPlace.test.tsx
@@ -75,10 +75,10 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
       await expect(tip).toHaveCount(0)
     }
 
-    // 화면이 따라가 ALB 는 위 끝에 걸린다. 다 보이는 앞 블록에 올린다
-    const eks = centerOf(await boxOf(blockNamed(page, 'EKS')))
-    await page.mouse.move(eks.x + 3, eks.y)
-    await expect(tip).toContainText('Deployment · EKS')
+    // 조각에 가려지지 않는 위 줄의 블록에 올린다
+    const cache = centerOf(await boxOf(blockNamed(page, '캐시')))
+    await page.mouse.move(cache.x + 3, cache.y)
+    await expect(tip).toContainText('캐시 · ElastiCache')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Shift+Tab')
     await expect(blockNamed(page, 'SQS')).toBeFocused()
@@ -86,9 +86,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
   })
 
   test('AC-40 화면 밖까지 이어 놓으면 놓을 때마다 새 블록이 이름표까지 보이게 화면이 따라간다. 확대는 그대로고, 되돌리기·다시 하기로는 움직이지 않는다', async ({ page }) => {
-    // 그래프를 펼친 채라 캔버스가 낮다
     await page.setViewportSize({ width: 1280, height: 720 })
-    await expect(page.getByRole('button', { name: '그래프' })).toHaveAttribute('aria-expanded', 'true')
     await blockNamed(page, 'ALB').click()
     const alb = await boxOf(blockNamed(page, 'ALB'))
     for (const [index, name] of ['EKS', 'EKS 2', 'EKS 3', 'EKS 4'].entries()) {
@@ -107,9 +105,10 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
     // 다시 하기로 화면 밖에 되살아나도 따라가지 않는다: 새 블록이 나간 자리까지 화면을 민 뒤 다시 한다
     const canvas = await boxOf(canvasOf(page))
-    await page.mouse.move(canvas.x + 24, canvas.y + 24)
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.move(floor.x, floor.y)
     await page.mouse.down()
-    await page.mouse.move(canvas.x + 424, canvas.y + 24, { steps: 8 })
+    await page.mouse.move(floor.x + 400, floor.y, { steps: 8 })
     await page.mouse.up()
     await expect.poll(async () => (await boxOf(blockNamed(page, 'ALB'))).x).toBeGreaterThan(moved.x + 390)
     const panned = await boxOf(blockNamed(page, 'ALB'))
@@ -122,7 +121,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
   test('AC-40 이어 놓은 요소가 이미 다 보이면 화면이 움직이지 않는다', async ({ page }) => {
     // 멀리서 본다
     const canvas = await boxOf(canvasOf(page))
-    await page.mouse.move(canvas.x + 10, canvas.y + 10)
+    await page.mouse.move(canvas.x + canvas.width / 2, 100)
     await page.mouse.wheel(0, 600)
     await expect.poll(async () => (await boxOf(blockNamed(page, 'ALB'))).width / BLOCK_W).toBeLessThan(0.6)
     await blockNamed(page, 'ALB').click()
@@ -161,9 +160,10 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
   test('AC-4 고른 것이 없으면 캔버스에 보이는 곳의 가운데에 놓이고 고른 상태다', async ({ page }) => {
     // 빈 곳에 놓이게 화면을 옆으로 민다(겹치면 비켜 놓인다)
     const canvas = await boxOf(canvasOf(page))
-    await page.mouse.move(canvas.x + 24, canvas.y + 24)
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.move(floor.x, floor.y)
     await page.mouse.down()
-    await page.mouse.move(canvas.x + 24, canvas.y + 24 + canvas.height - 48, { steps: 8 })
+    await page.mouse.move(floor.x, floor.y + 560, { steps: 8 })
     await page.mouse.up()
 
     await page.keyboard.press('5')

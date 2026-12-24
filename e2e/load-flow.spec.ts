@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, clusterHeadOf, opened, openFromMenu } from './docPage'
+import { blockNamed, clusterHeadOf, opened, openFromMenu, openGraph } from './docPage'
 
 // 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180, SPEC-010 AC-41 #234): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
@@ -40,6 +40,7 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
     test.setTimeout(240_000)
     await page.goto('/')
     await opened(page)
+    await openGraph(page)
     await openFromMenu(page, '자동 확장하는 API')
     await blockNamed(page, 'API 서버').click()
     await page.getByRole('radio', { name: '16배' }).check()
@@ -52,7 +53,7 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
     expect(Math.abs(before[0].to - 165)).toBeLessThanOrEqual(2)
 
     await page.getByRole('button', { name: '파드 확장' }).click()
-    const interval = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '확인 주기' })
+    const interval = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '확인 주기' })
     await expect(interval).toHaveValue('15')
     await interval.fill('5')
     await interval.press('Enter')
@@ -77,6 +78,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     test.setTimeout(240_000)
     await page.goto('/')
     await opened(page)
+    await openGraph(page)
     await openFromMenu(page, '자동 확장하는 API')
     await blockNamed(page, 'API 서버').click()
     await page.getByRole('radio', { name: '16배' }).check()
@@ -92,7 +94,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
 
     // 노드 설정은 클러스터의 것이다(SPEC-010). 고친 뒤 못 따라간 동안을 보러 API 서버로 돌아온다
     await clusterHeadOf(page).click()
-    const startup = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드가 뜨는 시간' })
+    const startup = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '노드가 뜨는 시간' })
     await expect(startup).toHaveValue('60')
     await startup.fill('30')
     await startup.press('Enter')
@@ -117,11 +119,12 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     const behindTime = strip.getByText(/^못 따라간 동안 (없음|\d)/)
     const previousLegend = strip.getByRole('list', { name: '범례' }).getByText('앞 시험', { exact: true })
     const line = (name: string) => strip.getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' }).locator(`path[data-line="${name}"]`)
-    const nodes = page.getByRole('complementary', { name: '설정' }).getByRole('group', { name: '노드 확장' })
+    const nodes = page.getByRole('region', { name: '고른 것' }).getByRole('group', { name: '노드 확장' })
     const method = nodes.getByRole('combobox', { name: '방식' })
 
     await page.goto('/')
     await opened(page)
+    await openGraph(page)
     await openFromMenu(page, '자동 확장하는 API')
     await clusterHeadOf(page).click()
     await method.selectOption('Cluster Autoscaler')
@@ -170,9 +173,10 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
 test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 전체 흐름', () => {
   test('AC-41 "노드를 나눠 쓰는 API 와 워커"를 끝까지 돌린 뒤 틀의 머리로 클러스터를 골라 노드 최소를 3 으로 올리고 처음부터 돌리면, api 의 못 따라간 동안이 105초에서 45초로 짧아진다', async ({ page }) => {
     test.setTimeout(240_000)
-    const minimum = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '노드 최소' })
+    const minimum = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '노드 최소' })
     await page.goto('/')
     await opened(page)
+    await openGraph(page)
     await openFromMenu(page, '노드를 나눠 쓰는 API 와 워커')
     await blockNamed(page, 'api').click()
     await page.getByRole('radio', { name: '16배' }).check()

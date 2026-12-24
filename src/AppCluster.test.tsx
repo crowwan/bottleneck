@@ -7,6 +7,7 @@ import type { Architecture, ComputeSettings, SimElement } from './sim/architectu
 import { exampleById, type ExampleId } from './sim/examples'
 import { createElement } from './sim/products'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { openGraph } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -32,6 +33,7 @@ function renderApp({ id = 'autoscaleApi', wide = true, compute = (settings) => s
   )
   act(() => frames.advance(0))
   fireEvent.click(screen.getByRole('radio', { name: '16배' }))
+  if (wide) openGraph()
   return frames
 }
 
@@ -175,7 +177,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
   it('SPEC-012 AC-14 AC-22 패널에서 요청량을 빈 노드보다 크게 넣으면 패널의 "놓이지 않는다"와 칸의 "노드보다 큰 파드"가 같이 나오고, 되돌리면 같이 사라진다', () => {
     const frames = renderApp()
     pick('API 서버')
-    const panel = within(screen.getByRole('complementary', { name: '설정' }))
+    const panel = within(screen.getByRole('region', { name: '고른 것' }))
     const shown = () => [panel.queryByText(/에는 놓이지 않는다/) !== null, within(cluster()).queryByText('노드보다 큰 파드') !== null]
     const setCpu = (text: string) => {
       const field = panel.getByRole('textbox', { name: 'requests.cpu' })
@@ -357,7 +359,7 @@ describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
 })
 
 describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
-  const panel = () => screen.getByRole('complementary', { name: '설정' })
+  const panel = () => screen.getByRole('region', { name: '고른 것' })
   const nodeMax = () => within(panel()).getByRole('textbox', { name: '노드 최대' })
   const frameHead = () => within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: /^EKS 클러스터/ })
 

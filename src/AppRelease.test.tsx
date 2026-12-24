@@ -8,6 +8,7 @@ import { SEEN_VERSION_KEY } from './release/seen'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { exampleById } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames, type ManualTimer } from './test/frames'
+import { noticeRegion } from './test/frame'
 import { V1_API_DB_TEXT } from './test/savedV1'
 import { failingStorage, memoryStorage, type MemoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
@@ -193,7 +194,7 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
   }
 
   function notice(): HTMLElement {
-    return within(canvas()).getByRole('status')
+    return noticeRegion()
   }
 
   function expectNoNotice(): void {

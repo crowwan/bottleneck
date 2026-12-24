@@ -8,6 +8,7 @@ import type { Architecture } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
 import { createElement } from './sim/products'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { queryCard } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -44,7 +45,7 @@ function headLabel(): string {
 }
 
 function panel(): HTMLElement {
-  return screen.getByRole('complementary', { name: '설정' })
+  return screen.getByRole('region', { name: '고른 것' })
 }
 
 function block(name: string): HTMLElement {
@@ -162,7 +163,7 @@ describe('SPEC-010 캔버스의 틀 — 앱', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
     expect(within(canvas()).queryByText('EKS 클러스터')).toBeNull()
-    expect(within(panel()).queryByRole('heading')).toBeNull()
+    expect(queryCard()).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '다시 하기' }))
     expect(headLabel()).not.toMatch(/고름/)

@@ -6,7 +6,7 @@ describe('SPEC-003 빈 캔버스', () => {
   it('AC-29 요소가 하나도 없을 때의 안내 한 줄을 보인다', () => {
     render(<CanvasEmpty editable />)
 
-    expect(screen.getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeVisible()
+    expect(screen.getByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).toBeVisible()
   })
 
   it('AC-29 보기만 하는 좁은 화면에서는 놓기 줄을 말하지 않는다', () => {

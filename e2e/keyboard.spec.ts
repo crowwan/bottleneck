@@ -32,7 +32,7 @@ function paletteOf(page: Page): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 function plusOf(page: Page): Locator {
@@ -214,10 +214,10 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await tabTo(page, panelOf(page).getByRole('textbox', { name: '이름' }))
     const visited = await walkWithTab(page, panelOf(page))
 
-    // 이름·Deployment(설명)·제품·replicas(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·requests.cpu·requests.memory,
+    // 이름·Deployment(설명)·카드의 몸(스크롤)·제품·replicas(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·requests.cpu·requests.memory,
     // 파드 확장(머리·자동 확장·HPA 알아보기·방식·minReplicas·maxReplicas·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림·파드가 뜨는 시간),
     // 클러스터 설정, 알아보기, 지우기
-    expect(visited).toBe(23)
+    expect(visited).toBe(24)
   })
 
   test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {
@@ -229,6 +229,7 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
     await expect(clusterHeadOf(page)).toHaveAccessibleName(/, 고름$/)
     await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
+    await page.keyboard.press('Tab') // 카드의 몸(스크롤)
     await page.keyboard.press('Tab')
     await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
     // 머리·Karpenter 알아보기·방식·인스턴스 종류·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지, 알아보기
@@ -261,6 +262,7 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await tabTo(page, panelOf(page).getByRole('button', { name: '클러스터 설정' }))
     await page.keyboard.press('Enter')
     await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
+    await page.keyboard.press('Tab') // 카드의 몸(스크롤)
     await page.keyboard.press('Tab')
     await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
     await changeMinimum('7')

@@ -45,14 +45,14 @@ test.describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
     await expect(page.getByRole('radio', { name: '4배' })).toBeChecked()
 
     await page.keyboard.press('g')
-    await expect(graphButton(page)).toHaveAttribute('aria-expanded', 'false')
-    await page.keyboard.press('g')
     await expect(graphButton(page)).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('g')
+    await expect(graphButton(page)).toHaveAttribute('aria-expanded', 'false')
   })
 
   test('AC-24 요소가 화면 밖으로 나가도 F 를 누르면 모든 요소가 캔버스 안에 들어온다', async ({ page }) => {
     const canvas = await boxOf(canvasOf(page))
-    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + 20)
+    await page.mouse.move(canvas.x + canvas.width / 2, 100)
     for (let i = 0; i < 10; i += 1) await page.mouse.wheel(0, -400)
     await expect.poll(() => allInside(page)).toBe(false)
 
@@ -66,7 +66,7 @@ test.describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
     await page.keyboard.press('Space')
     await expect(button(page, '이어 가기')).toBeFocused()
     await page.keyboard.press('g')
-    await expect(graphButton(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(graphButton(page)).toHaveAttribute('aria-expanded', 'true')
     // 두 번 바뀌었다면 여기서 "멈춤"이다
     await expect(button(page, '이어 가기')).toBeFocused()
 
@@ -79,14 +79,14 @@ test.describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
 
   test('AC-26 이름 칸에 포커스가 있으면 보는 키가 글자로 들어간다', async ({ page }) => {
     await blockNamed(page, '외부 AI API').click()
-    const name = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '이름' })
+    const name = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '이름' })
     await name.fill('')
     await name.pressSequentially('r g]f')
 
     await expect(name).toHaveValue('r g]f')
     await expect(button(page, '멈춤')).toBeVisible()
     await expect(page.getByRole('radio', { name: '1배', exact: true })).toBeChecked()
-    await expect(graphButton(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(graphButton(page)).toHaveAttribute('aria-expanded', 'false')
   })
 
   test('AC-32 이름 메뉴 · "새로운 기능" 창이 열려 있는 동안 보는 키가 아무 일도 하지 않는다', async ({ page }) => {
@@ -94,13 +94,13 @@ test.describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
     await nameButtonOf(page).click()
     await expect(menuOf(page)).toBeVisible()
     for (const key of ['g', ']']) await page.keyboard.press(key)
-    await expect(graph).toHaveAttribute('aria-expanded', 'true')
+    await expect(graph).toHaveAttribute('aria-expanded', 'false')
     await page.keyboard.press('Escape')
 
     await versionButtonOf(page).click()
     await expect(page.getByRole('dialog', { name: '새로운 기능' })).toBeVisible()
     for (const key of ['g', ']']) await page.keyboard.press(key)
-    await expect(graph).toHaveAttribute('aria-expanded', 'true')
+    await expect(graph).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByRole('radio', { name: '1배', exact: true, includeHidden: true })).toBeChecked()
   })
 })

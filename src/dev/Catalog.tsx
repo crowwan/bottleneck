@@ -502,11 +502,8 @@ function EditSections() {
       </Section>
 
       <Section title="설정 패널">
-        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, Deployment — replicas·minReplicas·maxReplicas 에 올리거나 칸에 포커스가 가면 설명, 묶음 "파드 확장"을 펼침·접힘, 그 아래 "클러스터 설정" 단추, Lambda, 캐시, DB) · 클러스터("노드 확장"뿐, 지우기 없음) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
+        <p className="catalog-caption">머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, Deployment — replicas·minReplicas·maxReplicas 에 올리거나 칸에 포커스가 가면 설명, 묶음 "파드 확장"을 펼침·접힘, 그 아래 "클러스터 설정" 단추, Lambda, 캐시, DB) · 클러스터("노드 확장"뿐, 지우기 없음) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
         <div className="catalog-floor catalog-edit">
-          <PanelFrame>
-            <SettingsPanel />
-          </PanelFrame>
           <PanelFrame>
             {/* 앱의 #57~#60 화면: 머리만, 이름은 읽기 전용, 지우기 없음 */}
             <SettingsPanel head={<ElementHead kindLabel="Deployment" name={fixedText('API 서버')} readOnly />} />

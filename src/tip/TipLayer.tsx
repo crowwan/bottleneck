@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { ConnectionTip } from '../element/ConnectionTip'
 import { ElementTip } from '../element/ElementTip'
 import { lengthOf } from '../styles/lengthOf'
@@ -13,7 +14,7 @@ type TipLayerProps = {
   id: string // 뜬 것의 id (블록의 aria-describedby 가 가리킨다)
 }
 
-// 올리면 뜨는 정보를 그리는 층 (SPEC-002 "올리면 뜨는 정보"). 캔버스 밖, 화면 좌표(position: fixed)에 그린다.
+// 올리면 뜨는 정보를 그리는 층 (SPEC-002 "올리면 뜨는 정보"). body 에, 화면 좌표(position: fixed)로 그린다: 캔버스 안에 두면 위에 뜬 조각과 카드(SPEC-014)에 가려진다.
 // React Flow 의 확대·축소 안에 넣지 않아 포인터 자리와 섞이지 않는다.
 // - 다시 그리는 때: 떠 있는 요소가 바뀌거나(tips) 그 요소의 값이 바뀔 때(store)만. 다른 요소·캔버스는 다시 그리지 않는다
 // - 포인터가 움직이면 React 를 거치지 않고 이 층의 transform 만 바꾼다
@@ -59,9 +60,10 @@ export function TipLayer({ tips, store, id }: TipLayerProps) {
   })
 
   if (!target || !content) return null
-  return (
+  return createPortal(
     <div ref={layer} className="tip-layer">
       {content.type === 'element' ? <ElementTip id={id} {...content} /> : <ConnectionTip id={id} {...content} />}
-    </div>
+    </div>,
+    document.body,
   )
 }

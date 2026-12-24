@@ -8,7 +8,6 @@ import { ConnectionPanel } from './ConnectionPanel'
 import { ElementPanel } from './ElementPanel'
 import { ElementsPanel } from './ElementsPanel'
 import type { PanelActions } from './panelActions'
-import { SettingsPanel } from './SettingsPanel'
 import type { GroupFolds } from './useGroupFolds'
 
 type SelectedPanelProps = {
@@ -23,9 +22,9 @@ type SelectedPanelProps = {
   onDelete?(): void // 고른 것을 지운다(맨 아래 "지우기"). 없으면 단추가 없다
 }
 
-// 고른 것의 설정 패널(SPEC-003 "설정 패널"). 요소는 이름·종류·제품과 종류마다의 줄(ElementPanel),
+// 고른 것의 카드(SPEC-014 "카드", 안의 것은 SPEC-003 "설정 패널"). 요소는 이름·종류·제품과 종류마다의 줄(ElementPanel),
 // 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 맨 아래 묶음 "알아보기"와 "지우기".
-// 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010). 고른 것이 아키텍처에 없으면 안내 한 줄
+// 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010). 고른 것이 없거나 아키텍처에 없으면 아무것도 그리지 않는다
 export function SelectedPanel({ architecture, selection, actions, folds, clusterCounts, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
   const { nodes } = architecture.cluster
   const clusterTitle = useRef<HTMLHeadingElement>(null)
@@ -37,7 +36,7 @@ export function SelectedPanel({ architecture, selection, actions, folds, cluster
 
   switch (selection?.type) {
     case undefined:
-      return <SettingsPanel />
+      return null
     case 'cluster':
       return <ClusterPanel titleRef={clusterTitle} counts={clusterCounts} nodes={nodes} actions={actions} folds={folds} onLearn={onLearn} />
     case 'elements': {
@@ -48,13 +47,13 @@ export function SelectedPanel({ architecture, selection, actions, folds, cluster
 
       const ids = selectedElementIds(selection)
       const kinds = architecture.elements.filter(({ id }) => ids.includes(id)).map(({ kind }) => kind)
-      return kinds.length > 1 ? <ElementsPanel kinds={kinds} onDuplicate={onDuplicate} onDelete={onDelete} /> : <SettingsPanel />
+      return kinds.length > 1 ? <ElementsPanel kinds={kinds} onDuplicate={onDuplicate} onDelete={onDelete} /> : null
     }
     case 'connection': {
       const connection = architecture.connections.find((candidate) => candidate.id === selection.id)
       const from = architecture.elements.find((element) => element.id === connection?.from)
       const to = architecture.elements.find((element) => element.id === connection?.to)
-      if (!connection || !from || !to) return <SettingsPanel />
+      if (!connection || !from || !to) return null
       // 연결 id 를 key 로: 다른 연결을 고르면 칸의 초안이 그 연결의 것으로 바뀐다
       return (
         <ConnectionPanel

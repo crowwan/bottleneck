@@ -278,7 +278,8 @@ describe('디자인 토큰', () => {
       expect(tokensIn(digit?.body.get('font-size'))).toEqual(['--text-sm'])
       expect(digit?.body.has('color')).toBe(false)
 
-      const states = rules(paletteStyles).filter(({ selector, body }) => /^\.kind-button(:|\[|$)/.test(selector) && body.has('color'))
+      // 꺼진 단추는 대비를 재지 않는다(되돌리기·다시 하기와 같다)
+      const states = rules(paletteStyles).filter(({ selector, body }) => /^\.kind-button(:(?!disabled)|\[|$)/.test(selector) && body.has('color'))
       expect(states.map(({ selector }) => selector)).toEqual(['.kind-button', '.kind-button:hover', '.kind-button:active', ".kind-button[data-dragging='true']"])
       for (const { body } of states) {
         const [text] = tokensIn(body.get('color'))
@@ -414,9 +415,8 @@ describe('디자인 토큰', () => {
     })
   })
 
-  it('SPEC-003 화면 틀: 놓기 줄 폭 64px, 설정 패널 폭 232px', () => {
+  it('SPEC-003 화면 틀: 놓기 줄 폭 64px', () => {
     expect(pixels('--rail-w')).toBe(64)
-    expect(pixels('--panel-w')).toBe(232)
   })
 
   it('SPEC-003 겹침을 재는 블록 크기(src/edit 의 값)는 토큰 --block-w·--block-h 와 같다', () => {

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { opened } from './docPage'
+import { emptyFloorPoint, opened } from './docPage'
 
-// SPEC-003 놓고 잇기 가운데 실제 배치가 있어야 확인되는 것: 화면 틀의 폭(놓기 줄 64 · 캔버스 · 설정 패널 232),
+// SPEC-003 놓고 잇기 가운데 실제 배치가 있어야 확인되는 것: 화면 틀의 폭(창 전체의 캔버스 · 놓기 줄 64 · 카드 288),
 // 고르거나 풀어도 캔버스 폭이 그대로인지, 블록 끌기(20px 격자, 선이 따라옴)·화살표 키, 빈 곳을 눌러 풀기, 좁은 화면,
 // 붙는 자리에서 끌어 잇기(이을 수 없는 블록은 흐려지고 이유가 보임).
 // 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·toHaveCount 류만 쓴다
@@ -10,8 +10,8 @@ const ELEMENT_COUNT = 8
 const BLOCK_W = 116 // 요소 블록의 설계 크기(--block-w). 화면 폭 ÷ 이것 = 지금 배율
 const GRID = 20
 const RAIL_W = 64 // --rail-w
-const PANEL_W = 232 // --panel-w
-const HINT = '요소나 연결 선을 고르면 설정이 여기에 나옵니다'
+const CARD_W = 288 // --card-w
+const EDGE = 16 // --piece-edge
 
 type Box = { x: number; y: number; width: number; height: number }
 type Point = { x: number; y: number }
@@ -39,7 +39,7 @@ function paletteOf(page: Page): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 // 고른 블록·연결 선(이름 끝이 ", 고름")
@@ -71,12 +71,6 @@ async function distanceOf(page: Page, from: string, to: string): Promise<Point> 
 // 연결 선의 그어진 선(경로)의 상자. 선은 그림이라 역할이 없어 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
 async function lineBoxOf(page: Page, name: string): Promise<Box> {
   return boxOf(connectionNamed(page, name).getByTestId('connection'))
-}
-
-// 요소가 없는 바닥의 한 점(캔버스 왼쪽 위 가까이)
-async function emptyFloorPoint(page: Page): Promise<Point> {
-  const canvas = await boxOf(canvasOf(page))
-  return { x: canvas.x + 24, y: canvas.y + 24 }
 }
 
 // 지금 배율(블록의 화면 폭 ÷ 설계 폭)
@@ -111,24 +105,21 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('SPEC-003 놓고 잇기 — 화면 틀(넓은 화면)', () => {
-  test('AC-1 왼쪽에 종류 일곱 개의 놓기 줄(폭 64), 오른쪽에 설정 패널(폭 232)이 보이고, 고른 것이 없으면 패널에 안내 한 줄이 보인다', async ({
+  test('AC-1 오른쪽에 종류 일곱 개의 놓기 줄(폭 64)이 보이고, 고른 것이 있을 때만 왼쪽에 카드(폭 288)가 뜬다(SPEC-014 로 바뀜)', async ({
     page,
   }) => {
     await expect(paletteOf(page).getByRole('button')).toHaveCount(7)
     for (const name of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']) {
       await expect(paletteOf(page).getByRole('button', { name })).toBeVisible()
     }
-    await expect(panelOf(page)).toContainText(HINT)
+    await expect(panelOf(page)).toHaveCount(0)
 
-    const [canvas, panel] = await Promise.all([boxOf(canvasOf(page)), boxOf(panelOf(page))])
-    // 놓기 줄의 바깥 틀(종류 묶음을 감싼 줄)은 종류 묶음의 부모다
-    const rail = await boxOf(paletteOf(page).locator('xpath=..'))
-    expect(rail.width).toBeCloseTo(RAIL_W, 0)
-    expect(panel.width).toBeCloseTo(PANEL_W, 0)
-    expect(rail.x).toBeCloseTo(0, 0)
-    expect(rail.x + rail.width).toBeCloseTo(canvas.x, 0)
-    expect(canvas.x + canvas.width).toBeCloseTo(panel.x, 0)
-    expect(panel.x + panel.width).toBeCloseTo(page.viewportSize()?.width ?? 0, 0)
+    await blockNamed(page, 'DB').click()
+    const card = await boxOf(panelOf(page))
+    const rail = await boxOf(page.getByRole('region', { name: '놓기', exact: true }))
+    expect(rail.width).toBe(RAIL_W)
+    expect(rail.x + rail.width).toBe((page.viewportSize()?.width ?? 0) - EDGE)
+    expect([card.x, card.width]).toEqual([EDGE, CARD_W])
   })
 
   test('AC-2 블록·연결 선을 고르거나 풀어도 캔버스의 폭이 바뀌지 않는다', async ({ page }) => {
@@ -273,7 +264,7 @@ test.describe('SPEC-003 놓고 잇기 — 고르기', () => {
     await page.mouse.click(floor.x, floor.y)
 
     await expect(selectedOf(page)).toHaveCount(0)
-    await expect(panelOf(page)).toContainText(HINT)
+    await expect(panelOf(page)).toHaveCount(0)
   })
 
   test('AC-9 Esc 를 누르면 고른 상태가 풀린다', async ({ page }) => {
@@ -283,7 +274,7 @@ test.describe('SPEC-003 놓고 잇기 — 고르기', () => {
     await page.keyboard.press('Escape')
 
     await expect(selectedOf(page)).toHaveCount(0)
-    await expect(panelOf(page)).toContainText(HINT)
+    await expect(panelOf(page)).toHaveCount(0)
   })
 })
 
@@ -427,7 +418,9 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     page,
   }) => {
     // 외부 AI API 의 오른쪽 아래가 캔버스 오른쪽 아래에서 40px 안쪽에 오게 캔버스를 민다
-    // (캔버스 오른쪽 아래 구석에는 React Flow 의 출처 글자가 있어 그 위로는 포인터를 두지 않는다)
+    // (캔버스 오른쪽 아래 구석에는 React Flow 의 출처 글자가 있어 그 위로는 포인터를 두지 않는다).
+    // 창을 높여 놓기 조각 아래 · 조작 조각 오른쪽의 빈 바닥에 오게 하고, 조작 조각에 가려지지 않는 위 줄의 캐시에서 잇는다
+    await page.setViewportSize({ width: 1280, height: 1000 })
     const canvas = await boxOf(canvasOf(page))
     const ai = await boxOf(blockNamed(page, '외부 AI API'))
     const by = { x: canvas.x + canvas.width - 40 - (ai.x + ai.width), y: canvas.y + canvas.height - 40 - (ai.y + ai.height) }
@@ -437,11 +430,11 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     const moved = await boxOf(blockNamed(page, '외부 AI API'))
     const pointer = { x: moved.x + moved.width - 6, y: moved.y + moved.height - 6 }
 
-    await startConnecting(page, '작업 처리')
+    await startConnecting(page, '캐시')
     await page.mouse.move(pointer.x, pointer.y, { steps: 8 })
 
     const reason = connectReasonOf(page)
-    await expect(reason).toHaveText('이미 이어져 있습니다')
+    await expect(reason).toHaveText('이 종류로는 이을 수 없습니다')
     const box = await boxOf(reason)
     expect(box.x).toBeGreaterThanOrEqual(canvas.x)
     expect(box.y).toBeGreaterThanOrEqual(canvas.y)

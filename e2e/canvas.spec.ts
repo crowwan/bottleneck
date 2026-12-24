@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { opened, shownBlocksOf } from './docPage'
+import { emptyFloorPoint, opened, shownBlocksOf } from './docPage'
 
 // 캔버스는 실제 배치가 있어야 확인되는 것(밀기·확대·전체 보기·선 모양, 좁은 화면에서 잇기·지우기 없음)을 여기서 본다. 넓은 화면의 옮기기·고르기는 e2e/edit.spec.ts.
 // 기다림은 시간에 기대지 않는다: 화면이 바뀔 때까지 단언을 다시 해 보는 toPass·toHaveCount 만 쓴다
@@ -44,12 +44,6 @@ async function allInside(page: Page): Promise<boolean> {
       block.x + block.width <= canvas.x + canvas.width &&
       block.y + block.height <= canvas.y + canvas.height,
   )
-}
-
-// 요소가 없는 바닥의 한 점(캔버스 왼쪽 위 가까이)
-async function emptyFloorPoint(page: Page): Promise<{ x: number; y: number }> {
-  const canvas = await boxOf(canvasOf(page))
-  return { x: canvas.x + 24, y: canvas.y + 24 }
 }
 
 async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }): Promise<void> {

@@ -19,7 +19,7 @@ function headOf(page: Page): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 function contains(outer: Box, inner: Box, slack = 0): boolean {
@@ -104,7 +104,7 @@ test.describe('SPEC-010 캔버스의 틀', () => {
     await expect.poll(async () => (await boxOf(frameOf(page))).height).toBeGreaterThan(before.height + 40)
     await expectWrapped(page, ['API 서버', '워커'])
     const grown = await boxOf(frameOf(page))
-    await page.mouse.move(at.x, at.y, { steps: 8 })
+    await page.mouse.move(at.x, at.y + 20, { steps: 8 }) // 한 칸은 남겨 되돌릴 것이 생긴다
     await page.mouse.up()
 
     await expect.poll(async () => (await boxOf(frameOf(page))).height).toBeLessThan(grown.height - 40)
@@ -184,11 +184,11 @@ test.describe('SPEC-010 캔버스의 틀', () => {
   })
 
   test('AC-20 "전체 보기"와 처음 자리가 요소가 아니라 틀(머리까지)을 여백 안에 맞춘다', async ({ page }) => {
-    // 워커를 아래로 옮겨, 틀의 위아래가 맞추는 배율을 정하게 한다. 높이 800 은 옮긴 틀이 읽히는 배율(0.88) 위에서 맞춰지는 화면이다
-    await page.setViewportSize({ width: 1280, height: 800 })
+    // 워커를 아래로 옮겨, 틀의 위아래가 맞추는 배율을 정하게 한다. 높이 600 은 옮긴 틀이 읽히는 배율(0.88) 위에서 맞춰지는 화면이다
+    await page.setViewportSize({ width: 1280, height: 600 })
     await openTwo(page)
     const worker = await boxOf(blockNamed(page, '워커'))
-    await drag(page, { x: worker.x + worker.width / 2, y: worker.y + worker.height / 2 }, { x: 0, y: 60 })
+    await drag(page, { x: worker.x + worker.width / 2, y: worker.y + worker.height / 2 }, { x: 0, y: 100 })
     // 틀이 캔버스의 끝에서 여백(48)만큼 떨어져 있다. 요소만 맞추면 틀의 위아래가 여백을 먹는다
     const fitted = async () => {
       const canvas = await boxOf(canvasOf(page))

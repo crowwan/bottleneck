@@ -6,6 +6,7 @@ import { App } from './App'
 import type { SimElement } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { openGraph } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -28,6 +29,7 @@ function renderApp(id: ExampleId = 'autoscaleApi', { wide = true, change = (elem
   )
   act(() => frames.advance(0))
   fireEvent.click(screen.getByRole('radio', { name: '16배' }))
+  if (wide) openGraph()
   return frames
 }
 
