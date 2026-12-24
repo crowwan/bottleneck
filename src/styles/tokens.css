@@ -20,6 +20,8 @@
   --color-ink: #1C1E21;
   --color-ink-sub: #5F6670;
   --color-edge: #737A85;
+  /* 길(SPEC-015): 흐르는 연결 선의 면. 그 위를 지나는 점·화살촉(먹)과 무너진 요소로 가는 점(빨강)이 3:1 로 보이게 옅다 */
+  --color-road: #BCC2CB;
   --color-track: #E4E7EA;
 
   /* 아슬아슬(주황): 테두리·게이지, 배지의 면과 글자 */
@@ -99,11 +101,13 @@
   --edge-dash: 5px 5px;
   --edge-gap: 6px;
   --edge-port-shift: 28px;
-  /* 고른 연결 선의 굵기(시안 가 그대로 3) */
-  --edge-w-selected: 3px;
-  /* Service 이름표(SPEC-010): 선에서 띄우는 거리(화살촉 반 5.3 과 큰 점 3.6 을 비킨다),
+  /* 끊긴 길(넣기·꺼내기)의 칠과 틈. 가는 점선보다 길어 굵은 길에서도 토막이 길 방향으로 눕는다 */
+  --road-dash: 12px 6px;
+  /* 길(SPEC-015)의 양쪽으로 누르는 자리가 나가는 거리. 굵기의 식은 src/display/road.ts */
+  --road-reach: 8px;
+  /* Service 이름표(SPEC-010): 선에서 띄우는 거리(가장 굵은 길의 반 8 과 고른 테두리 2 를 비킨다),
    * 위·아래 면에서 선 끝에서 더 물러나는 거리(블록 밖의 배지·이름표를 비킨다) */
-  --service-gap: 6px;
+  --service-gap: 10px;
   --service-rise: 20px;
   /* 같은 끝에 여럿이 닿을 때 옆면에서 더 물러나는 거리(화살촉 길이 약 10.5) */
   --service-arrow: 12px;
@@ -285,6 +289,8 @@
   /* 움직임: 점이 연결 하나를 지나는 시간(빠르기는 같고 양은 점의 수로), 올리면 뜨는 정보가 나타나고 사라짐 */
   --dot-travel: 900ms;
   --motion-fast: 120ms;
+  /* 길의 굵기가 바뀌는 시간(SPEC-015) */
+  --motion-road: 150ms;
   /* 안쪽 그림(SPEC-017): 사용률을 따라가는 찬 높이, 노드가 뜨고 파드가 놓이는 순간 */
   --motion-fill: 150ms;
   --motion-settle: 200ms;
@@ -293,6 +299,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-fast: 0ms;
+    --motion-road: 0ms;
     --motion-fill: 0ms;
     --motion-settle: 0ms;
   }

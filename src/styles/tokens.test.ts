@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
 import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
+import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
 import { PENDING_LIFT, PLATE_H, PLATE_LOW_H, POD } from '../inside/insideSize'
 import { contrast } from '../test/contrast'
@@ -73,6 +74,9 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--color-edge', '--color-canvas'],
   // 흐르는 점(채운 점과 빈 고리의 테두리): 바닥 위. 평소는 먹(무너진 요소로 가는 빨강은 위 테두리 쌍과 같다)
   ['--color-ink', '--color-canvas'],
+  // 길(SPEC-015) 위의 흐르는 점과 화살촉: 평소는 먹, 무너진 요소로 가는 점은 빨강
+  ['--color-ink', '--color-road'],
+  ['--color-down', '--color-road'],
   // 포커스 링: 블록 둘레 바깥(바닥)과 블록
   ['--color-ring', '--color-canvas'],
   ['--color-ring', '--color-block'],
@@ -452,6 +456,10 @@ describe('디자인 토큰', () => {
       expect(SERVICE_SIZE.height).toBeCloseTo(2 * pixels('--text-canvas-note') * Number(tokenValue(sheet, '--leading-tight')))
     })
 
+    it('Service 이름표는 가장 굵은 길과 그것을 고른 테두리를 덮지 않는다(SPEC-015)', () => {
+      expect(pixels('--service-gap')).toBeGreaterThanOrEqual(MAX_ROAD_WIDTH / 2 + pixels('--select-ring-w'))
+    })
+
     it('AC-14 평소와 고른 틀의 선은 바닥과 틀의 안에서 3:1, 머리의 글자는 틀의 안에서 4.5:1 을 넘는다', () => {
       const inside = veiled('--color-frame', '--color-canvas')
       const lines = rules(frameStyles).filter(({ selector }) => selector.startsWith('.cluster-frame') && !selector.includes('head'))
@@ -481,11 +489,16 @@ describe('디자인 토큰', () => {
     expect({ width: pixels('--block-w'), height: pixels('--block-h') }).toEqual(BLOCK_SIZE)
   })
 
-  it('SPEC-003 고른 연결 선(--edge-w-selected)은 평소 선(--edge-w)보다 굵고, 흐려진 블록의 투명도는 0 과 1 사이다', () => {
-    expect(pixels('--edge-w')).toBeLessThan(pixels('--edge-w-selected'))
+  it('SPEC-003 흐려진 블록의 투명도는 0 과 1 사이다', () => {
     const dimmed = Number(tokenValue(sheet, '--opacity-dimmed'))
     expect(dimmed).toBeGreaterThan(0)
     expect(dimmed).toBeLessThan(1)
+  })
+
+  it('SPEC-015 AC-5 누르는 자리는 가장 가는 선에서도 폭 16px 이상이고, AC-6 동작 줄이기에서는 굵기가 바로 바뀐다', () => {
+    expect(pixels('--edge-w') + 2 * pixels('--road-reach')).toBeGreaterThanOrEqual(16)
+    expect(tokenValue(sheet, '--motion-road')).toBe('150ms')
+    expect(sheet.reducedMotion.get('--motion-road')).toBe('0ms')
   })
 
   it('SPEC-003 붙는 자리는 올리면(--connect-point-hot) 평소(--connect-point)보다 크다', () => {

@@ -23,6 +23,8 @@ import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
 import { clusterFrameOf } from './frameRect'
+import { createRoadStore } from './roadStore'
+import { RoadContext } from './RoadContext'
 import { ConnectContext, type ConnectSession } from './ConnectContext'
 import { ConnectingOverlay } from './ConnectingOverlay'
 import { ConnectingFlowLine, ConnectionArrow, ConnectionEdge } from './ConnectionEdge'
@@ -94,7 +96,7 @@ type CanvasProps = {
 // React Flow 는 통제 모드다: 넘기는 nodes·edges 는 아키텍처와 고른 것에서만 나오고, React Flow 의 자리 바뀜과
 // 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
-// 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
+// 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다. 선의 굵기는 연결마다 따로 읽는다(RoadContext)
 export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, cover = 'none', onShowLearn, ref, children }: CanvasProps) {
   const editable = editActions !== null
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
@@ -105,6 +107,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const { elements, connections } = architecture
   const frame = useMemo(() => clusterFrameOf({ elements, connections }), [elements, connections])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
+  const roads = useMemo(() => createRoadStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
   const tips = useMemo(() => createTipController(), [])
   const tipValues = useMemo(() => createTipStore(loop, blocks), [loop, blocks])
@@ -130,6 +133,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
     <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
+        <RoadContext value={roads}>
         <FocusRequestContext value={focusRequest}>
         <CoverContext value={cover}>
         <ReactFlowProvider>
@@ -196,6 +200,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
         </ReactFlowProvider>
         </CoverContext>
         </FocusRequestContext>
+        </RoadContext>
         </DotContext>
       </ElementContexts>
       {architecture.elements.length === 0 && <CanvasEmpty editable={editable} />}
