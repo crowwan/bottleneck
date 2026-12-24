@@ -1,4 +1,4 @@
-import type { EditCommand } from '../edit/commands'
+import type { ConnectionValues, EditCommand } from '../edit/commands'
 import type { EntryId } from '../learn/entries'
 import type { KindSettings, NodeSettings } from '../sim/architecture'
 import type { PanelLine } from './elementLines'
@@ -16,8 +16,8 @@ type PanelLinesProps<Change> = {
   onLearn(id: EntryId): void // 방식 옆 단추: 알아보기 창을 그 항목으로 연다
 }
 
-// 줄 목록을 그린다(요소를 고른 패널과 클러스터를 고른 패널이 같이 쓴다)
-export function PanelLines<Change extends KindSettings | NodeSettings>({ lines, commandOf, actions, folds, onLearn }: PanelLinesProps<Change>) {
+// 줄 목록을 그린다(요소 · 클러스터 · 연결의 카드가 같이 쓴다)
+export function PanelLines<Change extends KindSettings | NodeSettings | ConnectionValues>({ lines, commandOf, actions, folds, onLearn }: PanelLinesProps<Change>) {
   const renderLine = (line: PanelLine<Change>) => {
     if (line.type === 'group') {
       return (

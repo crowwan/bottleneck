@@ -76,6 +76,13 @@ export function cardBodyOf(page: Page): Locator {
   return cardOf(page).getByRole('group', { name: '내용' })
 }
 
+// 카드의 접힌 묶음을 펼친다(SPEC-014). 이미 펼쳐져 있으면(펼침은 다른 것을 골라도 이어진다) 그대로 둔다
+export async function openGroup(page: Page, title: string): Promise<void> {
+  const head = cardOf(page).getByRole('button', { name: title, exact: true })
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+}
+
 // 접힌 채 시작하는 그래프 띠를 펼친다(SPEC-014)
 export async function openGraph(page: Page): Promise<void> {
   await page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프', expanded: false }).click()

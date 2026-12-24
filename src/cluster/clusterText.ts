@@ -4,10 +4,11 @@ import { formatCount } from '../display/format'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { RESOURCE_LABELS, resourceText, type Resource } from '../display/resourceText'
 import { formatUsage, formatWhole } from '../display/tipFormat'
-import type { CappedBy, ClusterNode, ClusterPod, PodState, ResourceUsage } from './clusterData'
+import type { CappedBy, ClusterData, ClusterNode, ClusterPod, PodState, ResourceUsage } from './clusterData'
 
 // 파드의 상태. 범례(설명도)·올리면 뜨는 정보·요약 문장·"Pending N" 이 같이 쓴다
 export const POD_WORDS: Readonly<Record<PodState, K8sWord>> = { running: K8S_WORDS.running, starting: K8S_WORDS.containerCreating, waiting: K8S_WORDS.pending }
+export const CLUSTER_GROUP_TITLE = '클러스터' // 카드의 접는 묶음(SPEC-014)
 export const OTHERS_LABEL = '다른 워크로드'
 // 걸린 까닭. Pending 줄과 요약 문장이 같이 쓴다
 export const CAP_LABELS: Readonly<Record<CappedBy, string>> = { pods: '파드 최대', nodes: NODE_CAP_LABEL, oversized: '노드보다 큰 파드' }
@@ -47,6 +48,16 @@ export function shareOf(resource: Resource, { used, allocatable }: ResourceUsage
 // 클러스터 전체의 채움 둘: "CPU 78%"·"메모리 41%". 머리는 " · ", 요약 문장은 ", " 로 잇는다
 export function usageTexts(usage: ResourceUsage): string[] {
   return (['cpu', 'memory'] as const).map((resource) => `${RESOURCE_LABELS[resource]} ${formatUsage(shareOf(resource, usage))}`)
+}
+
+// 칸의 머리와 카드의 접힌 묶음이 같이 쓰는 글자: "파드 4 · 노드 3"
+export function podNodeText({ running, readyNodes }: Pick<ClusterData, 'running' | 'readyNodes'>): string {
+  return `파드 ${formatCount(running)} · 노드 ${formatCount(readyNodes)}`
+}
+
+// 카드의 접힌 묶음 "클러스터"의 한 줄(SPEC-014): 걸린 까닭이 있으면 뒤에
+export function clusterLineOf(data: Pick<ClusterData, 'running' | 'readyNodes' | 'cappedBy'>): string {
+  return data.cappedBy === null ? podNodeText(data) : `${podNodeText(data)} · ${CAP_LABELS[data.cappedBy]}`
 }
 
 // 클러스터를 고른 패널의 제목 아래 한 줄. 파드 수는 칸의 머리와 같은 표기다
