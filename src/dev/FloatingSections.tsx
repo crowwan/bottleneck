@@ -119,7 +119,7 @@ function Screen({ width, graphOpen: initial = false, trafficOpen = false, down =
         </Piece>
         {graphOpen && (
           <Sheet place="graph" id={sheetId}>
-            <OverviewGraph label={OVERVIEW_LABEL} data={down ? BROKEN : FINE_GRAPH} now={down ? BROKEN_NOW : FINE_NOW} labels="above" />
+            <OverviewGraph label={OVERVIEW_LABEL} data={down ? BROKEN : FINE_GRAPH} now={down ? BROKEN_NOW : FINE_NOW} />
           </Sheet>
         )}
       </div>

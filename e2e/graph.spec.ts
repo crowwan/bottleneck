@@ -69,6 +69,16 @@ async function expectLabelsInside(graph: Locator, marker: 'now' | 'pointer' = 'n
   }
 }
 
+// 이름표가 그래프 안에 있고, 그리는 곳(두 칸)의 위에서 끝난다
+async function expectLabelsAboveLanes(graph: Locator, when: string, marker: 'now' | 'pointer' = 'now'): Promise<void> {
+  await expectLabelsInside(graph, marker)
+  const lane = await boxOf(graph.locator('[data-lane="rate"]'))
+  for (const label of await labelsOf(graph, marker).all()) {
+    const box = await boxOf(label)
+    expect(box.y + box.height, `${when}: ${await label.textContent()}`).toBeLessThanOrEqual(lane.y + 0.5)
+  }
+}
+
 test.describe('SPEC-014 그래프 판과 작은 그래프(SPEC-005 의 규칙)', () => {
   for (const width of [1280, 1024, 760]) {
     test(`AC-20 폭 ${width} 에서 처음에 접혀 있고, 작은 그래프를 누르면 판이 조작 조각 바로 위에 같은 폭으로 뜨고, 다시 누르거나 G 를 누르면 접힌다. 캔버스와 놓기 줄의 크기는 그대로다`, async ({ page }) => {
@@ -281,16 +291,43 @@ test.describe('SPEC-014 그래프 판과 작은 그래프(SPEC-005 의 규칙)',
         if (when !== '끝') await page.getByRole('button', { name: '멈춤' }).click()
 
         for (const graph of [overviewOf(page), elementGraphOf(page)]) {
-          const lane = await boxOf(graph.locator('[data-lane="rate"]'))
-          await expectLabelsInside(graph)
-          for (const label of await labelsOf(graph).all()) {
-            const box = await boxOf(label)
-            expect(box.y + box.height, `${when}: ${await label.textContent()}`).toBeLessThanOrEqual(lane.y + 0.5)
-          }
+          await expectLabelsAboveLanes(graph, when)
         }
         // 카드의 선 이름은 그래프 위의 한 줄이다
         const names = await boxOf(cardOf(page).getByText('들어오는 양', { exact: true }).last())
         expect(names.y + names.height, when).toBeLessThanOrEqual((await boxOf(elementGraphOf(page))).y + 0.5)
+      }
+    })
+  }
+
+  for (const width of [390, 360]) {
+    test(`SPEC-005 폭 ${width} 의 그래프 띠에서 지금 이름표와 포인터의 이름표가 선과 면을 덮지 않는다(처음 · 반을 넘은 뒤 · 끝)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.clock.install({ time: '2026-01-01T00:00:00' })
+      await page.goto('/')
+      await opened(page)
+      await page.clock.pauseAt('2026-01-01T00:10:00')
+      await openFromMenu(page, AUTOSCALE)
+      await openGraph(page)
+      await page.getByRole('radio', { name: '16배' }).check()
+
+      const graph = overviewOf(page)
+      // 16배라 1초를 넘기면 시험의 16초가 간다
+      for (const [when, wait, shown] of [
+        ['처음', 2000, /^0:[1-5]/],
+        ['반을 넘은 뒤', 8000, /^2:[345]/],
+        ['끝', 12_000, '5:00'],
+      ] as const) {
+        await page.clock.runFor(wait)
+        await expect(elapsedOf(page)).toHaveText(shown)
+        await expect(labelsOf(graph)).toHaveCount(3)
+        if (when === '반을 넘은 뒤') await expect(labelsOf(graph).last()).toHaveText(/^응답 .+ · 오류 \d/)
+        await expectLabelsAboveLanes(graph, when)
+      }
+      for (const ratio of [0.002, 0.49, 0.51, 0.998]) {
+        await pointAt(page, graph, ratio)
+        await expect.poll(() => markerRatio(graph, 'pointer')).toBeCloseTo(ratio, 2)
+        await expectLabelsAboveLanes(graph, `포인터 ${ratio}`, 'pointer')
       }
     })
   }

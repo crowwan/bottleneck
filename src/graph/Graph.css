@@ -292,7 +292,7 @@
   white-space: nowrap;
 }
 
-/* 그래프 판의 이름표: 시각의 줄에 한 줄로(시각 · 선의 이름 · 응답 시간). 칸 위라 선을 덮지 않는다. 물리는 규칙은 하나짜리와 같다 */
+/* 시험 전체의 그래프(그래프 판 · 좁은 화면의 띠)의 이름표: 시각의 줄에 한 줄로(시각 · 선의 이름이나 값 · 응답 시간). 칸 위라 선을 덮지 않는다. 물리는 규칙은 하나짜리와 같다 */
 .graph-label-row {
   grid-row: 1;
   display: flex;
@@ -321,7 +321,7 @@ b.graph-label {
   gap: var(--space-stack-tight);
 }
 
-/* 좁은 화면의 띠는 전과 같다: 시각 · 트래픽 · 응답 시간이 굵다 */
+/* 좁은 화면의 띠는 이름 대신 값이라 시각 · 트래픽 · 응답 시간이 굵다 */
 .graph-strip b.graph-label,
 .graph-strip .graph-label-line {
   color: var(--color-ink);
