@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { diagramFramesOf } from '../canvas/diagramRects'
-import { blockBoxOf, clusterFrameOf } from '../canvas/frameRect'
-import { architectureToFlow } from '../canvas/toFlow'
+import { connectionLineOf } from '../frames/connectionLine'
+import { diagramFramesOf } from '../frames/diagramRects'
+import { blockBoxOf, clusterFrameOf } from '../frames/frameRect'
 import type { Architecture } from '../sim/architecture'
 import { EXAMPLES } from '../sim/examples'
 import { createElement } from '../sim/products'
@@ -90,14 +90,14 @@ describe('SPEC-016 예시 일곱의 자리', () => {
   })
 
   it.each(EXAMPLES)('$name: 선이 이름표나 다른 블록, 클러스터 틀의 머리를 지나지 않는다', ({ architecture }) => {
-    const { edges } = architectureToFlow(architecture)
-    for (const { source, target, sourceHandle, targetHandle } of edges) {
+    for (const { from: source, to: target } of architecture.connections) {
       const find = (id: string) => architecture.elements.find((element) => element.id === id)
       const [from, to] = [find(source), find(target)]
       if (!from || !to) throw new Error('끝이 없는 연결')
       const frame = clusterFrameOf(architecture)
       const head = frame && { x: frame.x, y: frame.y, width: 130, height: 28 } // "EKS 클러스터 노드 4"와 들어가기 단추
-      const [start, end] = [portOf(from, sourceHandle ?? ''), portOf(to, targetHandle ?? '')]
+      const { x1, y1, x2, y2 } = connectionLineOf(from, to)
+      const [start, end] = [{ x: x1, y: y1 }, { x: x2, y: y2 }]
       if (head) expect(crosses(start, end, head), `${source} → ${target} 이 클러스터의 머리를`).toBe(false)
       for (const element of architecture.elements) {
         // 이름표: 블록 아래 가운데, 글자 폭만큼. 여기의 이름은 모두 40px 안팎이다
@@ -111,13 +111,6 @@ describe('SPEC-016 예시 일곱의 자리', () => {
 })
 
 type Point = { readonly x: number; readonly y: number }
-
-// 선이 닿는 자리: 옆면은 가운데, 위아래는 가운데에서 왼쪽으로 28(--edge-port-shift)
-function portOf({ x, y }: Point, handle: string): Point {
-  if (handle.endsWith('left')) return { x, y: y + BLOCK_SIZE.height / 2 }
-  if (handle.endsWith('right')) return { x: x + BLOCK_SIZE.width, y: y + BLOCK_SIZE.height / 2 }
-  return { x: x + BLOCK_SIZE.width / 2 - 28, y: handle.endsWith('top') ? y : y + BLOCK_SIZE.height }
-}
 
 function crosses(start: Point, end: Point, box: { x: number; y: number; width: number; height: number }): boolean {
   return Array.from({ length: 401 }, (_, index) => index / 400).some((at) => {

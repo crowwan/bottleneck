@@ -1,6 +1,6 @@
 // SPEC-010 캔버스의 틀(#230): 앱에서 틀의 있고 없음, 머리의 글자, 클러스터 고르기와 그동안의 키.
 // 클러스터를 고른 패널·칸은 src/AppCluster.test.tsx.
-// 네모의 규칙은 src/canvas/frameRect.test.ts, 머리의 값은 src/display/clusterHead.test.ts, 끌기·키보드·전체 보기·좁은 화면의 배치는 e2e/cluster-frame.spec.ts
+// 네모의 규칙은 src/frames/frameRect.test.ts, 머리의 값은 src/display/clusterHead.test.ts, 끌기·키보드·전체 보기·좁은 화면의 배치는 e2e/cluster-frame.spec.ts
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'

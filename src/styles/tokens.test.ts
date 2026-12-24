@@ -2,10 +2,11 @@
 // 화면 없이 파일만 읽는 테스트라 jsdom 대신 Node 에서 돈다 (import.meta.url 이 파일 주소가 된다)
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
+import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../frames/frameRect'
 import { ROAD_LABEL_SIZE } from '../canvas/overflowPlace'
 import { THIN_WIDTH } from '../canvas/RoadTrace'
-import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
+import { EDGE_GAP, EDGE_PORT_SHIFT } from '../frames/connectionLine'
+import { SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../frames/servicePlace'
 import { ZONE_EDGE, ZONE_GAP, ZONE_NODE, ZONE_NODE_GAP } from '../canvas/zoneNodes'
 import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
@@ -466,7 +467,7 @@ describe('디자인 토큰', () => {
   })
 
   describe('SPEC-010 클러스터 틀', () => {
-    it('네모를 구하는 값(src/canvas/frameRect)은 토큰과 같고, 배지의 자리는 배지와 띄움이 든다', () => {
+    it('네모를 구하는 값(src/frames/frameRect)은 토큰과 같고, 배지의 자리는 배지와 띄움이 든다', () => {
       expect([pixels('--frame-pad'), pixels('--frame-head-h'), pixels('--text-canvas-sub')]).toEqual([FRAME_PAD, FRAME_HEAD_H, LABEL_TEXT])
       expect(BADGE_SPACE).toBeGreaterThanOrEqual(pixels('--badge-h') + pixels('--space-stack-tight'))
     })
@@ -476,7 +477,7 @@ describe('디자인 토큰', () => {
       expect(pixels('--space-stack') + pixels('--space-stack-tight')).toBe(ZONE_EDGE)
     })
 
-    it('Service 이름표의 상자를 구하는 값(src/canvas/servicePlace)은 토큰과 같고, 높이는 글자 두 줄이다', () => {
+    it('Service 이름표의 상자를 구하는 값(src/frames/connectionLine · servicePlace)은 토큰과 같고, 높이는 글자 두 줄이다', () => {
       const tokens = ['--edge-gap', '--edge-port-shift', '--service-gap', '--service-rise', '--service-arrow'].map(pixels)
       expect(tokens).toEqual([EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_GAP, SERVICE_RISE, SERVICE_ARROW])
       expect(SERVICE_SIZE.height).toBeCloseTo(2 * pixels('--text-canvas-note') * Number(tokenValue(sheet, '--leading-tight')))

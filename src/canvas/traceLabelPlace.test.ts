@@ -5,8 +5,8 @@ import { BLOCK_SIZE } from '../edit/footprint'
 import { KINDS, type Architecture } from '../sim/architecture'
 import { EXAMPLES, exampleById } from '../sim/examples'
 import { roadLabelAt } from './overflowPlace'
-import { serviceBoxOf } from './servicePlace'
-import { connectionLineOf, servicePlacesOf } from './toFlow'
+import { connectionLineOf } from '../frames/connectionLine'
+import { serviceBoxOf, servicePlacesOf } from '../frames/servicePlace'
 import { TRACE_LABEL_SIZE, traceLabelPlaces } from './traceLabelPlace'
 
 type Box = { x: number; y: number; width: number; height: number }

@@ -1,9 +1,9 @@
 // 구성도 틀의 어긋남과 맞는 자리 찾기 (SPEC-016 "맞는 자리에 놓이기"). 순수 함수.
 // 어긋남은 둘이다: ① 남의 블록이 틀 안에 들어 있다 ② 나란한 틀끼리(서브넷끼리, 클러스터 틀과 Lambda) 겹친다.
 // 전에 저장한 문서는 어긋난 채로 열리므로, 놓고 옮길 때는 앞에 없던 어긋남이 생기는지만 본다(known).
-// 틀은 드는 블록을 따라 커지므로 자리마다 틀을 다시 구해 본다. 네모를 구하는 곳은 src/canvas 의 diagramRects · frameRect 하나다
-import { FRAMES_OF_PLACE, framesAround, type DiagramFrame, type PlacedBox } from '../canvas/diagramRects'
-import { blockBoxOf, clusterFrameOf, FRAME_HEAD_H, FRAME_PAD, unionOf } from '../canvas/frameRect'
+// 틀은 드는 블록을 따라 커지므로 자리마다 틀을 다시 구해 본다. 네모를 구하는 곳은 src/frames 의 diagramRects · frameRect 하나다
+import { FRAMES_OF_PLACE, framesAround, type DiagramFrame, type PlacedBox } from '../frames/diagramRects'
+import { blockBoxOf, clusterFrameOf, FRAME_HEAD_H, FRAME_PAD, unionOf } from '../frames/frameRect'
 import type { Architecture } from '../sim/architecture'
 import { isDeployment, PRODUCTS } from '../sim/products'
 import { BLOCK_SIZE, overlapsAny, type Rect, type Spot } from './footprint'

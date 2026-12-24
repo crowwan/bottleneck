@@ -6,7 +6,7 @@ import { firstUnusedNumber } from '../edit/ids'
 import { landingOf } from '../edit/moves'
 import type { Architecture, Kind } from '../sim/architecture'
 import { PRODUCTS, type NetworkPlace } from '../sim/products'
-import { FRAMES_OF_PLACE, type DiagramFrameKind } from './diagramRects'
+import { FRAMES_OF_PLACE, type DiagramFrameKind } from '../frames/diagramRects'
 
 export type DragPreview = {
   readonly homes: readonly DiagramFrameKind[]

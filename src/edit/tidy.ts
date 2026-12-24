@@ -1,7 +1,7 @@
 // 정리 (SPEC-016 "정리"): 모든 블록을 구성도 모양으로. 열은 왼쪽부터 사용자 | 퍼블릭 | 프라이빗 | 데이터 | 외부 API 이고 SQS 는 VPC 아래 줄이다. 순수 함수.
 // 같은 구성이면 늘 같은 결과이고, 정리한 것을 다시 정리하면 그대로다(왼쪽 위 끝의 자리를 지키고, 열 안의 차례는 지금의 위아래를 따른다)
-import { diagramFramesOf, type DiagramFrameKind } from '../canvas/diagramRects'
-import { BADGE_SPACE, blockBoxOf, clusterFrameOf, unionOf } from '../canvas/frameRect'
+import { diagramFramesOf, type DiagramFrameKind } from '../frames/diagramRects'
+import { BADGE_SPACE, blockBoxOf, clusterFrameOf, unionOf } from '../frames/frameRect'
 import type { Architecture, SimElement } from '../sim/architecture'
 import { isDeployment, PRODUCTS, type NetworkPlace } from '../sim/products'
 import { topologyOf } from '../sim/topology'

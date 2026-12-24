@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { ROAD_LABEL_SIZE, roadLabelAt, overflowSide, type Line } from './overflowPlace'
-import type { ServicePlace } from './servicePlace'
+import type { Line } from '../frames/connectionLine'
+import { ROAD_LABEL_SIZE, roadLabelAt, overflowSide } from './overflowPlace'
+import type { ServicePlace } from '../frames/servicePlace'
 
 const RIGHTWARD: Line = { x1: 0, y1: 0, x2: 72, y2: 0 }
 const DOWNWARD: Line = { x1: 0, y1: 0, x2: 0, y2: 100 }

@@ -4,7 +4,8 @@ import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
 import { createConnection, type SimElement } from '../sim/architecture'
 import { createElement } from '../sim/products'
 import { clusterFrameOf, FRAME_HEAD_H, FRAME_MIN_W, FRAME_PAD, SERVICE_BREATHING } from './frameRect'
-import { EDGE_GAP, SERVICE_ARROW, SERVICE_RISE, SERVICE_SIZE } from './servicePlace'
+import { EDGE_GAP } from './connectionLine'
+import { SERVICE_ARROW, SERVICE_RISE, SERVICE_SIZE } from './servicePlace'
 
 function eks(x: number, y: number, name = 'api'): SimElement {
   return createElement('eks', { id: `${name}-${x}-${y}`, name, x, y })

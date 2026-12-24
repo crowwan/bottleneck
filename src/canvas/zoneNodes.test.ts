@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 클러스터 틀의 영역 띠(SPEC-016): 노드 → 영역마다의 수, 폭에 드는 네모의 수. 앱에서 도는 것은 src/AppClusterFrame.test.tsx
 import { describe, expect, it } from 'vitest'
-import { FRAME_MIN_W } from './frameRect'
+import { FRAME_MIN_W } from '../frames/frameRect'
 import { drawnNodesOf, zoneBandLabel, zoneNodesOf, zoneRoomOf } from './zoneNodes'
 
 const nodes = (...ups: boolean[]) => ups.map((up, index) => ({ number: index + 1, up }))

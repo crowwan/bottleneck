@@ -5,7 +5,7 @@ import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 
 export type Source = '임의' | '어림' | `https://${string}`
 
-// 구성도에서 드는 자리(SPEC-016 "틀과 그 안에 드는 것"). 틀의 네모는 src/canvas/diagramRects.ts
+// 구성도에서 드는 자리(SPEC-016 "틀과 그 안에 드는 것"). 틀의 네모는 src/frames/diagramRects.ts
 export type NetworkPlace =
   | 'internet' // 틀 밖
   | 'regional' // 리전 안 · VPC 밖

@@ -13,7 +13,8 @@ import { inPlusMenu } from './inPlusMenu'
 import { useIsInserting } from './InsertContext'
 import { PlusMenu } from './PlusMenu'
 import { elementsSelection, withLead } from './selection'
-import type { ElementNode as ElementNodeType, Side } from './toFlow'
+import type { Side } from '../frames/connectionLine'
+import type { ElementNode as ElementNodeType } from './toFlow'
 // 붙는 자리의 모양(부품 ConnectPoints 와 같은 클래스). 붙는 자리를 React Flow 의 Handle 로 그리므로 CSS 만 가져온다
 import '../element/ConnectPoints.css'
 

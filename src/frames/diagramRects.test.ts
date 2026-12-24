@@ -1,7 +1,6 @@
 // 구성도 틀의 네모(SPEC-016 "틀과 그 안에 드는 것"). 실제로 블록·이름표·배지가 들어오는지는 e2e/diagram-frames.spec.ts 가 잰다
-import type { Rect } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
-import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
+import { BLOCK_SIZE, LABEL_SPACE, type Rect } from '../edit/footprint'
 import type { SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, PRODUCTS, type ProductId } from '../sim/products'
