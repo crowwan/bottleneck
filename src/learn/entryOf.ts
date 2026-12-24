@@ -28,6 +28,9 @@ export const ENTRY_OF_MODE: Readonly<Record<ConnectionMode, EntryId>> = {
 /** 클러스터의 항목 */
 export const ENTRY_OF_CLUSTER: EntryId = 'eks'
 
+/** 노드의 항목. 클러스터 안에서만 고른다(SPEC-017) */
+export const ENTRY_OF_NODE: EntryId = 'node'
+
 /** 파드 확장 방식의 항목 */
 export const ENTRY_OF_POD_METHOD: Readonly<Record<PodScaleMethod, EntryId>> = {
   utilization: 'hpa',

@@ -13,6 +13,16 @@
   cursor: grabbing;
 }
 
+/* 누르면 골라지는 것 */
+.inside-pod,
+.inside-plate {
+  cursor: pointer;
+}
+
+.inside-stage:active :is(.inside-pod, .inside-plate) {
+  cursor: grabbing;
+}
+
 /* 바깥의 바닥과 가르는 것은 점 격자가 없는 것이다: 안에서는 손으로 놓지 않는다 */
 .inside-world {
   position: absolute;

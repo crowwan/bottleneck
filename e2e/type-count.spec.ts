@@ -57,18 +57,34 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expectWithin(await countText(page), PICKED, '무너진 뒤 API 서버를 고른 때')
   })
 
-  test('SPEC-017 클러스터 안은 늘 카드가 떠 있어 고른 뒤의 상한을 쓴다: 들어간 직후와 무너진 뒤', async ({ page }) => {
+  test('SPEC-017 클러스터 안은 늘 카드가 떠 있어 고른 뒤의 상한을 쓴다: 클러스터 · 노드 · Deployment 를 고른 때, 들어간 직후와 무너진 뒤', async ({ page }) => {
+    // 그림에서 눌러 고르고 센다. 그림 안에는 역할이 없어 data 속성으로 찾는다
+    const countPicks = async (when: string): Promise<void> => {
+      await enterButtonOf(page).click()
+      await expect(insideOf(page)).toBeFocused()
+      // 들어가는 움직임이 끝나야 그림이 창 전체에서 눌린다
+      await expect.poll(() => page.evaluate(() => document.querySelector('.inside-stage')?.getAnimations().length)).toBe(0)
+      const count = async (picked: string): Promise<void> => {
+        await page.mouse.move(1100, 110) // 올리면 뜨는 정보가 세어지지 않게 빈 바닥으로
+        await expect(page.getByRole('tooltip')).toHaveCount(0)
+        expectWithin(await countText(page), PICKED, `${when}, ${picked}`)
+      }
+      await expect(cardOf(page).getByRole('heading')).toHaveText('EKS 클러스터')
+      await count('클러스터를 고른 때')
+      const name = await boxOf(insideOf(page).getByText('노드 1', { exact: true }))
+      await page.mouse.click(name.x + name.width / 2, name.y + name.height / 2)
+      await expect(cardOf(page).getByRole('heading')).toHaveText('노드 1')
+      await count('노드를 고른 때')
+      const pod = await boxOf(insideOf(page).locator('[data-pod]').first())
+      await page.mouse.click(pod.x + pod.width / 2, pod.y + pod.height / 4)
+      await expect(cardOf(page).getByRole('textbox', { name: '이름' })).toHaveValue('API 서버')
+      await count('Deployment 를 고른 때')
+    }
     await openAutoscale(page)
-    await enterButtonOf(page).click()
-    await expect(insideOf(page)).toBeFocused()
-    await page.mouse.move(640, 640)
-    expectWithin(await countText(page), PICKED, '클러스터 안')
+    await countPicks('클러스터 안')
     await page.keyboard.press('e')
     await runUntilDown(page)
-    await enterButtonOf(page).click()
-    await expect(insideOf(page)).toBeFocused()
-    await page.mouse.move(640, 640)
-    expectWithin(await countText(page), PICKED, '무너진 뒤의 클러스터 안')
+    await countPicks('무너진 뒤의 클러스터 안')
   })
 
   test('무너진 뒤 API 서버를 고르면 카드의 첫 설정 칸인 replicas 까지 스크롤 없이 다 보인다', async ({ page }) => {

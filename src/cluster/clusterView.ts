@@ -76,6 +76,7 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
     readyNodes,
     usage,
     cappedBy,
+    instanceType,
     nodes: nodes.map(({ number, up, used, pods }) => ({
       number,
       ready: up,
@@ -85,6 +86,7 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
     waiting: pendingIn(pending),
     waitingPods: firstPending(pending, MAX_WAITING_PODS).flatMap((deployment) => podOf(deployment, 'waiting')),
     deployments: workloads.map(({ id }) => id),
+    workloads: counts,
     hasOthers: counts.length > shown.length,
     summary: summaryOf({ readyNodes, startingNodes: nodes.length - readyNodes, usage, workloads: counts, cappedBy }),
   }

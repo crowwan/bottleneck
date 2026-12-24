@@ -21,6 +21,7 @@ import {
   toggleElement,
   type Selection,
 } from './canvas/selection'
+import { clusterArchitecturesOf, createShownClusterReader } from './display/shownCluster'
 import { createCostStore } from './cost/costStore'
 import { LiveCost } from './cost/LiveCost'
 import { finishedNotice } from './controls/loadTest'
@@ -51,6 +52,7 @@ import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { BarLegend } from './inside/BarLegend'
 import type { InsideHandle } from './inside/InsideStage'
 import { LiveInside } from './inside/LiveInside'
+import { CLUSTER_PICK, pickOf, remainingPick, selectionOfPick, type InsidePick } from './inside/insidePick'
 import { layerDuration } from './layout/layerMotion'
 import { Sheet } from './layout/Sheet'
 import { WideFrame } from './layout/WideFrame'
@@ -60,7 +62,7 @@ import { LearnDialog, type LearnDialogHandle } from './learn/LearnDialog'
 import { useLearn } from './learn/useLearn'
 import { createGatedLoop } from './loop/gatedLoop'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
-import { documentVisibility, useSimLoop } from './loop/useSimLoop'
+import { documentVisibility, useSimLoop, useSimValue } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
@@ -83,6 +85,8 @@ import { useNewVersion } from './release/useNewVersion'
 import { VersionButton } from './release/VersionButton'
 import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { LiveClusterGroup } from './panel/LiveClusterGroup'
+import { LiveClusterLists } from './panel/LiveClusterLists'
+import { LiveNodePanel } from './panel/LiveNodePanel'
 import { LiveBadge, LiveNow } from './panel/LiveNow'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
@@ -348,12 +352,6 @@ type EnteredBy = 'frame' | 'card' | 'key'
 
 const CLUSTER_SELECTION: Selection = { type: 'cluster' }
 
-// 안에서 고른 것: 지금도 Deployment 인 요소 하나, 아니면(없어졌거나 제품이 바뀌었으면) 클러스터
-function insideSelectionOf({ elements }: Architecture, selection: Selection): Selection {
-  const picked = elements.find(({ id }) => id === onlyElementId(selection))
-  return picked && isDeployment(picked) ? selection : CLUSTER_SELECTION
-}
-
 type LiveViewProps = {
   // 이 화면의 계산 고리를 App 에 내준다
   loopRef: Ref<SimLoop>
@@ -442,9 +440,15 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   // 좁은 화면에는 안이 없고, Deployment 가 하나도 없으면 들어갈 곳이 없다. 다시 넓히거나 되살아나도 바깥이다
   const deployments = architecture.elements.filter(isDeployment).length
   if (inside && (!wide || deployments === 0)) setLayer('outside')
-  // 안에서 고른 것은 따로 갖는다: 바깥에서 고른 것은 들어가기 전 그대로 남는다. 안에서는 늘 Deployment 하나나 클러스터를 고른 채다
-  const [insideSelection, setInsideSelection] = useState<Selection>(CLUSTER_SELECTION)
-  const shownSelection = inside ? insideSelectionOf(architecture, insideSelection) : selection
+  // 안에서 고른 것은 따로 갖는다: 바깥에서 고른 것은 들어가기 전 그대로 남는다. 안에서는 늘 Deployment 하나 · 노드 하나 · 클러스터 가운데 하나를 고른 채다
+  const [insidePick, setInsidePick] = useState<InsidePick>(CLUSTER_PICK)
+  // 고른 노드가 사라지면(줄어들거나 처음부터) 클러스터다. 같은 번호의 노드가 다시 떠도 되살리지 않는다
+  const [readShownCluster] = useState(createShownClusterReader)
+  const pickedNode = inside && insidePick.type === 'node' ? insidePick.number : null
+  const nodeGone = useSimValue(loop, (result) => pickedNode !== null && !readShownCluster(null, clusterArchitecturesOf(loop), result)?.cluster.nodes.some(({ number }) => number === pickedNode))
+  if (nodeGone) setInsidePick(CLUSTER_PICK)
+  const shownPick = remainingPick(architecture, insidePick)
+  const shownSelection = inside ? selectionOfPick(shownPick) : selection
   // 카드에 그래프를 그릴 고른 요소. 여럿을 고른 동안은 없다. 카드의 클러스터 묶음도 이것을 따른다
   const pickedId = onlyElementId(shownSelection)
   const picked = pickedElementOf(architecture, pickedId)
@@ -557,17 +561,13 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
       const willLoseFocus = holdsFocusOfSelected() || isOnSelectedBlock()
       editorStore.update(key === 'undo' ? undo : redo)
       const { present } = editorStore.get()
-      // 안에서는 그림이 받는다. Deployment 가 하나도 없어 바깥으로 나오면 캔버스가 받는다(leaveCluster 아래)
-      if (inside) {
-        if (willLoseFocus && shownSelection !== null && insideSelectionOf(present, shownSelection) !== shownSelection) insideView.current?.focus()
-        return
-      }
+      if (inside) return // 안에서는 그림이 받는다(leaveCluster 아래)
       const left = existingSelection(present, selection)
       if (!willLoseFocus || left === selection) return
       if (left === null) canvas.current?.focus()
       else canvas.current?.focusSelection(left)
     },
-    [editorStore, selection, inside, shownSelection],
+    [editorStore, selection, inside],
   )
   // 포인터를 누른 손동작 중인가. 화면이 있는 동안 내내 본다
   const pointer = useRef<PointerHeld | null>(null)
@@ -581,7 +581,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   function enterCluster(by: EnteredBy): void {
     enteredBy.current = by
     flushSync(() => {
-      setInsideSelection(by === 'frame' || selection === null ? CLUSTER_SELECTION : selection)
+      setInsidePick(by === 'frame' ? CLUSTER_PICK : pickOf(architecture, selection))
       setLeaving(false)
       setLayer('inside')
     })
@@ -603,6 +603,17 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     if (wasInside.current && !inside && document.activeElement === document.body) canvas.current?.focus()
     wasInside.current = inside
   }, [inside])
+  // 안에서 고른 것이 바뀌면 앞 카드가 사라진다. 거기 있던 포커스는 그림이 받는다
+  useEffect(() => {
+    if (inside && document.activeElement === document.body) insideView.current?.focus()
+  }, [inside, shownPick])
+  // 카드에서 눌러 고르면 누른 줄이나 단추가 앞 카드와 함께 사라진다. 새 카드를 바로 그려 그 제목(이름을 고치는 카드는 몸)에 포커스를 준다
+  function pickFromCard(pick: InsidePick): void {
+    flushSync(() => setInsidePick(pick))
+    const card = document.querySelector('.card')
+    const next = card?.querySelector<HTMLElement>('.panel-title') ?? card?.querySelector<HTMLElement>('.card-body')
+    next?.focus()
+  }
 
   // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없으면 놓기 줄의 단추처럼 가운데에 놓는다.
   // 연결을 골랐으면 그 가운데에 끼운다(SPEC-015).
@@ -819,27 +830,33 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           </>
         }
         card={
-          <SelectedPanel
-            architecture={architecture}
-            selection={shownSelection}
-            actions={panelActions}
-            folds={folds}
-            badge={pickedId !== null && <LiveBadge blocks={blocks} elementId={pickedId} />}
-            now={
-              <>
-                {pickedId !== null && <LiveNow tips={tips} elementId={pickedId} />}
-                {(clusterPicked || pickedDeployment !== null) && (
-                  <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} onEnter={inside ? undefined : () => enterCluster('card')} enterRef={cardEnter} />
-                )}
-              </>
-            }
-            graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
-            clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
-            onPickCluster={() => (inside ? setInsideSelection(CLUSTER_SELECTION) : editActions.select(CLUSTER_SELECTION))}
-            onLearn={onLearnEntry}
-            onDuplicate={duplicateSelected}
-            onDelete={inside ? undefined : deleteSelected}
-          />
+          pickedNode !== null ? (
+            <LiveNodePanel loop={loop} number={pickedNode} folds={folds} onPickCluster={() => pickFromCard(CLUSTER_PICK)} onLearn={onLearnEntry} />
+          ) : (
+            <SelectedPanel
+              architecture={architecture}
+              selection={shownSelection}
+              actions={panelActions}
+              folds={folds}
+              badge={pickedId !== null && <LiveBadge blocks={blocks} elementId={pickedId} />}
+              now={
+                <>
+                  {pickedId !== null && <LiveNow tips={tips} elementId={pickedId} />}
+                  {/* 안에서는 그림이 클러스터의 모습이다. 카드에는 거기서 고르는 목록만 둔다 */}
+                  {inside && clusterPicked && <LiveClusterLists loop={loop} folds={folds} onPick={pickFromCard} />}
+                  {!inside && (clusterPicked || pickedDeployment !== null) && (
+                    <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} onEnter={() => enterCluster('card')} enterRef={cardEnter} />
+                  )}
+                </>
+              }
+              graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
+              clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
+              onPickCluster={() => (inside ? setInsidePick(CLUSTER_PICK) : editActions.select(CLUSTER_SELECTION))}
+              onLearn={onLearnEntry}
+              onDuplicate={duplicateSelected}
+              onDelete={inside ? undefined : deleteSelected}
+            />
+          )
         }
         controls={
           <ControlsBar
@@ -874,7 +891,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
       >
         <Canvas ref={canvas} architecture={architecture} loop={canvasLoop} editActions={editActions} selection={selection} cover={cover} onEnterCluster={() => enterCluster('frame')} covered={inside} />
         {(inside || leaving) && (
-          <LiveInside ref={insideView} loop={loop} picked={pickedDeployment} cover={cover} leaving={leaving} frameBox={() => canvas.current?.clusterBox() ?? null} onLeft={() => setLeaving(false)} />
+          <LiveInside ref={insideView} loop={loop} picked={pickedDeployment} pickedNode={pickedNode} onPick={setInsidePick} cover={cover} leaving={leaving} frameBox={() => canvas.current?.clusterBox() ?? null} onLeft={() => setLeaving(false)} />
         )}
       </WideFrame>
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />

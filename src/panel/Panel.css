@@ -151,6 +151,45 @@
   white-space: nowrap;
 }
 
+/* 고르는 목록(SPEC-017): 줄 하나가 단추다. 평소에는 글자로 보이고, 올리면 바닥 면이 깔린다. 값이 길면 오른쪽에서 줄이 바뀐다 */
+.panel-picks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-stack);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-pick:hover {
+  background: var(--color-canvas);
+}
+
+.panel-pick-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-pick-value {
+  color: var(--color-ink-sub);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* 줄: 레이블 왼쪽, 칸 오른쪽. 레이블이 길면 낱말 단위로 감긴다 */
 .panel-row {
   display: flex;

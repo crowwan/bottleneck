@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { LEARN_TITLE } from '../learn/learnText'
 import { getItemSafely, writeSafely, type KeyValueStorage } from '../workspace/storage'
-import { CLUSTER_GROUP_TITLE } from '../cluster/clusterText'
+import { CLUSTER_GROUP_TITLE, NODES_GROUP_TITLE } from '../cluster/clusterText'
 import { CALL_GROUP_TITLE } from './connectionLines'
 import { NODE_GROUP_TITLE, POD_GROUP_TITLE, REQUESTS_GROUP_TITLE, WORK_GROUP_TITLE } from './elementLines'
 
@@ -21,6 +21,7 @@ export const LEARN_FOLD_KEY = 'bottleneck.learnFold'
 // 접는 묶음의 정의. 모두 접힌 채 시작한다(SPEC-014 AC-26). "알아보기"만 새로 고쳐도 이어진다(SPEC-011 AC-12)
 const FOLD_GROUPS: readonly FoldGroup[] = [
   { title: CLUSTER_GROUP_TITLE, savedAs: null },
+  { title: NODES_GROUP_TITLE, savedAs: null },
   { title: WORK_GROUP_TITLE, savedAs: null },
   { title: REQUESTS_GROUP_TITLE, savedAs: null },
   { title: POD_GROUP_TITLE, savedAs: null },
