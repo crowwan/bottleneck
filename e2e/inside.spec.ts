@@ -231,6 +231,7 @@ test.describe('SPEC-017 들어가고 나오기 — 바뀜과 포커스', () => {
     await clusterHeadOf(page).focus()
     await page.keyboard.press('Tab')
     await expect(enterButtonOf(page)).toBeFocused()
+    await expect(enterButtonOf(page)).toHaveCSS('outline-style', 'solid') // 포커스 링
     await page.keyboard.press('Enter')
     await expect(insideOf(page)).toBeFocused()
     await page.keyboard.press('e')

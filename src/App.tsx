@@ -547,12 +547,18 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     (key: HistoryKey) => {
       const willLoseFocus = holdsFocusOfSelected() || isOnSelectedBlock()
       editorStore.update(key === 'undo' ? undo : redo)
-      const left = existingSelection(editorStore.get().present, selection)
+      const { present } = editorStore.get()
+      // 안에서는 그림이 받는다. Deployment 가 하나도 없어 바깥으로 나오면 캔버스가 받는다(leaveCluster 아래)
+      if (inside) {
+        if (willLoseFocus && shownSelection !== null && insideSelectionOf(present, shownSelection) !== shownSelection) insideView.current?.focus()
+        return
+      }
+      const left = existingSelection(present, selection)
       if (!willLoseFocus || left === selection) return
       if (left === null) canvas.current?.focus()
       else canvas.current?.focusSelection(left)
     },
-    [editorStore, selection],
+    [editorStore, selection, inside, shownSelection],
   )
   // 포인터를 누른 손동작 중인가. 화면이 있는 동안 내내 본다
   const pointer = useRef<PointerHeld | null>(null)

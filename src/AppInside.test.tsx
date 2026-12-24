@@ -291,6 +291,22 @@ describe('SPEC-017 들어가고 나오기 — 바뀜과 포커스', () => {
   })
 })
 
+describe('SPEC-017 들어가고 나오기 — 안에서의 되돌리기', () => {
+  it('안에서 고른 Deployment 가 되돌리기로 없어지면 카드가 클러스터로 바뀌고, 카드에 있던 포커스는 그림이 받는다', () => {
+    renderApp()
+    fireEvent.click(within(region('놓기')).getByRole('button', { name: /컴퓨트/ }))
+    pressE()
+    const name = within(region('고른 것')).getByRole('textbox', { name: '이름' })
+    expect(name).not.toHaveValue('API 서버')
+    within(region('고른 것')).getByRole('group', { name: '내용' }).focus()
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { code: 'KeyZ', key: 'z', ctrlKey: true })
+    expect(isInside()).toBe(true)
+    expect(within(region('고른 것')).getByRole('heading', { name: 'EKS 클러스터' })).toBeInTheDocument()
+    expect(picture()).toHaveFocus()
+  })
+})
+
 describe('SPEC-017 들어가고 나오기 — 안에서의 조각', () => {
   it('AC-19 놓기 조각의 종류는 눌리지 않고, 되돌리기 · 알아보기 · 단축키는 된다. 나오면 다시 눌린다', () => {
     renderApp()

@@ -211,7 +211,6 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(page.getByRole('button', { name: /^EKS 클러스터/ })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(enterButtonOf(page)).toBeFocused()
-    await expectVisibleFocus(page)
     await page.keyboard.press('Tab')
     await expect(blockNamed(page, '사용자')).toBeFocused()
   })
