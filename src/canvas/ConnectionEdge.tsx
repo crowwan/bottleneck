@@ -7,9 +7,11 @@ import { useTipTrigger } from '../tip/TipContext'
 import { connectionTipId } from '../tip/tipStore'
 import { useService } from './BlockContext'
 import { useInsertable } from './InsertContext'
-import { overflowLabelAt, overflowSide, type Line, type Point } from './overflowPlace'
+import { ARROW_SIZE, bodyEnd, overflowSide, roadLabelAt, type Line, type Point } from './overflowPlace'
 import { useRoad } from './RoadContext'
+import { TraceOutline } from './RoadTrace'
 import { ServiceLabel } from './ServiceLabel'
+import { useRoadTrace } from './TraceContext'
 import type { ServicePlace } from './servicePlace'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode } from './toFlow'
 import './ConnectionEdge.css'
@@ -19,10 +21,6 @@ import './ConnectionEdge.css'
 export const ARROW_ID = 'connection-arrow'
 const INK_ARROW_ID = 'connection-arrow-ink'
 const INSERT_ARROW_ID = 'connection-arrow-insert'
-// 화살촉의 길이와 높이(캔버스의 px). 길의 굵기와 상관없이 같다
-const ARROW_SIZE = 10.5
-// 화살촉의 밑변에서 선의 끝까지. 세모(그림의 칸 8)의 7 이 선의 끝에 닿고 나머지 1 은 끝을 넘는다
-const ARROW_REACH = (ARROW_SIZE * 7) / 8
 
 // 연결 선: 두 요소의 붙는 자리를 곧게 잇고, 그 위로 흐르는 점(#27)을 얹는다
 // 선의 굵기는 흐르는 양이다(SPEC-015). 고른 연결(selected)은 둘레에 먹색 테두리가 생기고 굵기는 그대로다
@@ -31,6 +29,8 @@ const ARROW_REACH = (ARROW_SIZE * 7) / 8
 export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: EdgeProps<ConnectionEdgeType>) {
   const service = useService(id)
   const { handlers } = useTipTrigger(connectionTipId(id))
+  const trace = useRoadTrace(id)
+  const line: Line = { x1: sourceX, y1: sourceY, x2: targetX, y2: targetY }
   return (
     <>
       <g
@@ -43,8 +43,10 @@ export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, s
         <LiveConnectionLine id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} mode={data?.mode} selected={selected} />
         <ConnectionDots id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} />
       </g>
+      {/* 전의 굵기는 이 연결의 길과 점 위, 넘침의 빨간 줄 아래에 있다 */}
+      {trace && <TraceOutline {...line} width={trace.width} />}
       <EdgeLabelRenderer>
-        <LiveOverflow id={id} line={{ x1: sourceX, y1: sourceY, x2: targetX, y2: targetY }} service={data?.service} />
+        <LiveOverflow id={id} line={line} service={data?.service} />
         {service && data?.service && <ServiceLabel label={service.label} place={data.service} x={targetX} y={targetY} />}
       </EdgeLabelRenderer>
     </>
@@ -61,7 +63,7 @@ function LiveOverflow({ id, line, service }: { id: string; line: Line; service: 
       <svg className="overflow-layer" aria-hidden="true" data-connection={id}>
         <OverflowStrip {...line} side={side} roadWidth={width} overflow={overflow} />
       </svg>
-      {overflow.label && <OverflowLabel label={overflow.label} at={overflowLabelAt(line, side)} />}
+      {overflow.label && <OverflowLabel label={overflow.label} at={roadLabelAt(line, side)} />}
     </>
   )
 }
@@ -140,9 +142,8 @@ export function ConnectionLine({ id, x1, y1, x2, y2, mode, road = THIN_ROAD, sel
 
 // 길의 몸통: 시작에서 화살촉의 밑변까지. 테두리가 화살촉을 지나가면 세모가 묻힌다
 function bodyPath(x1: number, y1: number, x2: number, y2: number): string {
-  const length = Math.hypot(x2 - x1, y2 - y1)
-  const part = length > ARROW_REACH ? (length - ARROW_REACH) / length : 0
-  const [path] = getStraightPath({ sourceX: x1, sourceY: y1, targetX: x1 + (x2 - x1) * part, targetY: y1 + (y2 - y1) * part })
+  const end = bodyEnd({ x1, y1, x2, y2 })
+  const [path] = getStraightPath({ sourceX: x1, sourceY: y1, targetX: end.x, targetY: end.y })
   return path
 }
 

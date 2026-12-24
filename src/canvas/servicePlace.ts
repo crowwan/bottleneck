@@ -86,7 +86,8 @@ export function serviceBoxOf(block: { readonly x: number; readonly y: number }, 
   }
 }
 
-function lineEndOf({ x, y }: { readonly x: number; readonly y: number }, side: Side): { x: number; y: number } {
+// 연결 선이 그 면에서 닿는 점
+export function lineEndOf({ x, y }: { readonly x: number; readonly y: number }, side: Side): { x: number; y: number } {
   if (side === 'left') return { x: x - EDGE_GAP, y: y + BLOCK_SIZE.height / 2 }
   if (side === 'right') return { x: x + BLOCK_SIZE.width + EDGE_GAP, y: y + BLOCK_SIZE.height / 2 }
   return { x: x + BLOCK_SIZE.width / 2 - EDGE_PORT_SHIFT, y: side === 'top' ? y - EDGE_GAP : y + BLOCK_SIZE.height + EDGE_GAP }

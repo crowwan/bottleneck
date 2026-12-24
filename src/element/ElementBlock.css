@@ -79,11 +79,13 @@
 
 /* 게이지: 막대 또는 개수만큼의 칸. 빈 자리는 트랙 색 */
 .gauge {
+  position: relative;
   flex: none;
   align-self: stretch;
 }
 
 .gauge-bar {
+  display: block;
   height: var(--gauge-h);
   border-radius: var(--radius-full);
   background: var(--color-track);
@@ -125,6 +127,17 @@
 /* 따라 무너짐은 옅은 빨강으로 채운다(원인과 구별) */
 .element-block[data-state='follow'] :is(.gauge-fill, .gauge-cell[data-on='true']) {
   background: var(--color-down-soft);
+}
+
+/* 바꾸기 전의 자리(SPEC-015 "바꾼 흔적"): 막대의 위아래로 나온 먹색 세로 눈금. 찬 데와 빈 데 어느 위에서도 갈리게 양옆에 블록 색을 두른다 */
+.gauge-before {
+  position: absolute;
+  top: calc(-1 * var(--trace-tick-rise));
+  bottom: calc(-1 * var(--trace-tick-rise));
+  width: var(--trace-tick-w);
+  background: var(--color-ink);
+  box-shadow: 0 0 0 var(--border-w-thin) var(--color-block);
+  transform: translateX(-50%);
 }
 
 /* 숫자 하나: 게이지 아래 가운데. 한 줄에서 감기지 않는다(감기면 블록 아래로 넘친다) */

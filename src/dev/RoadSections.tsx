@@ -1,5 +1,5 @@
 import { ConnectionLine, OverflowLabel, OverflowStrip } from '../canvas/ConnectionEdge'
-import { overflowLabelAt } from '../canvas/overflowPlace'
+import { roadLabelAt } from '../canvas/overflowPlace'
 import { roadOf, type RoadEnds } from '../display/road'
 import { ConnectReason } from '../element/ConnectReason'
 import { DotSample } from '../dots/ConnectionDots'
@@ -44,7 +44,7 @@ function OverflowSample({ flow, share }: { flow: number; share: number }) {
         <DotSample shape="fill" hot points={DOT_POINTS} />
         <OverflowStrip {...OVERFLOW_LINE} side={BELOW} roadWidth={road.width} overflow={road.overflow} />
       </svg>
-      <OverflowLabel label={{ amount: `초당 ${flow.toLocaleString('ko-KR')}`, limit: `한도 ${(flow * (1 - share)).toLocaleString('ko-KR')}` }} at={overflowLabelAt(OVERFLOW_LINE, BELOW)} />
+      <OverflowLabel label={{ amount: `초당 ${flow.toLocaleString('ko-KR')}`, limit: `한도 ${(flow * (1 - share)).toLocaleString('ko-KR')}` }} at={roadLabelAt(OVERFLOW_LINE, BELOW)} />
       <figcaption>{`초당 ${flow.toLocaleString('ko-KR')} · 못 받는 몫 ${share * 100}%`}</figcaption>
     </figure>
   )

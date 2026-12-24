@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
-import { OVERFLOW_LABEL_SIZE } from '../canvas/overflowPlace'
+import { ROAD_LABEL_SIZE } from '../canvas/overflowPlace'
 import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
 import { ZONE_EDGE, ZONE_GAP, ZONE_NODE, ZONE_NODE_GAP } from '../canvas/zoneNodes'
 import { MAX_ROAD_WIDTH } from '../display/road'
@@ -474,7 +474,7 @@ describe('디자인 토큰', () => {
     })
 
     it('넘침 이름표의 상자(src/canvas/overflowPlace)는 글자 두 줄 높이다(SPEC-015)', () => {
-      expect(OVERFLOW_LABEL_SIZE.height).toBeCloseTo(2 * pixels('--text-canvas-note') * Number(tokenValue(sheet, '--leading-tight')))
+      expect(ROAD_LABEL_SIZE.height).toBeCloseTo(2 * pixels('--text-canvas-note') * Number(tokenValue(sheet, '--leading-tight')))
     })
 
     it('Service 이름표는 가장 굵은 길과 그것을 고른 테두리를 덮지 않는다(SPEC-015)', () => {

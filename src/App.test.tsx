@@ -1496,7 +1496,7 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
 
 function connectionNames(): string[] {
   return within(screen.getByRole('region', { name: '캔버스' }))
-    .queryAllByRole('img')
+    .queryAllByRole('img', { name: /^(호출|넣기|꺼내기): / })
     .map((line) => line.getAttribute('aria-label') ?? '')
 }
 

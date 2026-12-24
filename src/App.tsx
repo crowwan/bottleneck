@@ -6,6 +6,7 @@ import { validateArchitecture, type Problem } from './sim/validate'
 import { createBlockStore } from './canvas/blockStore'
 import { Canvas } from './canvas/Canvas'
 import { CanvasButtons } from './canvas/CanvasButtons'
+import { createTraceStore } from './canvas/traceStore'
 import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, DropPlace } from './canvas/placement'
 import { inPlusMenu } from './canvas/inPlusMenu'
@@ -250,6 +251,7 @@ export function App({
           workspace={workspace}
           frames={frames}
           visibility={visibility}
+          timer={timer}
           wide={wide}
           roomy={roomy}
           notices={notices}
@@ -367,6 +369,7 @@ type LiveViewProps = {
   workspace: WorkspaceStore
   frames?: FrameSource
   visibility?: Visibility
+  timer: Timer // 바꾼 흔적의 6초
   wide: boolean
   roomy: boolean // 폭이 1024 이상인가(wideScreen.ts). 아니면 요약에 답만 있고 조작 조각에 슬라이더가 없다
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
@@ -404,7 +407,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·카드 없이 보기만 한다
-function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
+function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, frames, visibility, timer, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -415,13 +418,18 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   const graphSheetId = useId()
   // 위 줄의 비용. 고리에 새 아키텍처를 넘긴 뒤에 알려야 그 아키텍처로 센다
   const [costs] = useState(() => createCostStore(loop))
-  const [editorStore] = useState(() =>
-    createEditorStore(createEditor(initial), (next) => {
+  // 바꾼 흔적(SPEC-015). 고리에 넘기기 전의 결과와 견주므로 먼저 부른다
+  const [traces] = useState(() => createTraceStore(loop, timer))
+  const [editorStore] = useState(() => {
+    const store = createEditorStore(createEditor(initial), (next) => {
+      traces.changing()
       loop.setArchitecture(next)
       history.setArchitecture(next)
       costs.setArchitecture(next)
-    }),
-  )
+    })
+    store.subscribe(() => traces.edited(store.get()))
+    return store
+  })
   const editor = useSyncExternalStore(editorStore.subscribe, editorStore.get)
   const architecture = editor.present
   // 부하 테스트가 끝나서 멈췄는가. 끝난 순간 알림 한 줄(SPEC-005 "모양이 끝나면")
@@ -468,21 +476,34 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     (ids: readonly string[]) => canvas.current?.reveal(editorStore.get().present.elements.filter(({ id }) => ids.includes(id))),
     [editorStore],
   )
+  // 놓거나 끼울 수 없다는 알림. 다음에 놓이면 이미 틀린 말이라 거둔다
+  const refusal = useRef<string | null>(null)
+  function refuse(text: string): void {
+    refusal.current = text
+    notices.show(text)
+  }
+  const withdrawRefusal = useCallback(() => {
+    if (refusal.current !== null && notices.get()?.text === refusal.current) notices.close()
+    refusal.current = null
+  }, [notices])
   const editActions = useMemo((): EditActions => {
     const actions = createEditActions(editorStore, setSelection)
     return {
       ...actions,
       addConnected(from, kind) {
         const created = actions.addConnected(from, kind)
-        if (created !== null) revealCreated([created])
+        if (created === null) return null
+        withdrawRefusal()
+        revealCreated([created])
         return created
       },
       insertMoved(id, connection) {
         actions.insertMoved(id, connection)
+        withdrawRefusal()
         revealCreated([id])
       },
     }
-  }, [editorStore, revealCreated])
+  }, [editorStore, revealCreated, withdrawRefusal])
   // 놓기 줄과 숫자 키로 놓기: 그 자리에 놓거나 연결에 끼우고(SPEC-015), 새 요소를 고른다. 끼운 것은 놓은 곳이 아니라 앞뒤 사이에 와서 화면 밖이면 따라간다.
   // 새 요소 id(받지 않았으면 null)
   const placeElement = useCallback(
@@ -494,10 +515,11 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
       if (!result.ok || result.created.elementId === null) return null
       editorStore.update(() => result.editor)
       setSelection(elementsSelection([result.created.elementId]))
+      withdrawRefusal()
       if ('connection' in place) revealCreated([result.created.elementId])
       return result.created.elementId
     },
-    [editorStore, revealCreated],
+    [editorStore, revealCreated, withdrawRefusal],
   )
   // 놓기 줄을 누르기·고른 것 없이 숫자 키: 보이는 곳의 가운데에. 겹쳐 비켜 놓이면 화면 밖일 수 있다
   const placeAtCenter = useCallback(
@@ -617,7 +639,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     }
     const kinds = editActions.connectableKinds(from.id)
     if (kinds.includes(kind)) focusPlaced(editActions.addConnected(from.id, kind))
-    else notices.show(placeAfterReasonText(from.name, kind, kinds))
+    else refuse(placeAfterReasonText(from.name, kind, kinds))
     return true
   }
   function fitView(): void {
@@ -628,7 +650,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     const ends = endsOf(architecture, connection)
     if (ends === null) return false
     const created = placeElement(kind, { connection })
-    if (created === null) notices.show(insertReasonText(ends, kind))
+    if (created === null) refuse(insertReasonText(ends, kind))
     focusPlaced(created)
     return true
   }
@@ -737,7 +759,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           {cost}
         </AppTop>
         <div className="app-stage">
-          <Canvas ref={canvas} architecture={architecture} loop={loop} selection={selection} onShowLearn={onToggleLearn}>
+          <Canvas ref={canvas} architecture={architecture} loop={loop} traces={traces} selection={selection} onShowLearn={onToggleLearn}>
             {notice}
           </Canvas>
           <GraphStrip open={graphOpen} onToggle={onGraphToggle}>
@@ -872,7 +894,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         }
         notice={notice}
       >
-        <Canvas ref={canvas} architecture={architecture} loop={canvasLoop} editActions={editActions} selection={selection} cover={cover} onEnterCluster={() => enterCluster('frame')} covered={inside} />
+        <Canvas ref={canvas} architecture={architecture} loop={canvasLoop} traces={traces} editActions={editActions} selection={selection} cover={cover} onEnterCluster={() => enterCluster('frame')} covered={inside} />
         {(inside || leaving) && (
           <LiveInside ref={insideView} loop={loop} picked={pickedDeployment} cover={cover} leaving={leaving} frameBox={() => canvas.current?.clusterBox() ?? null} onLeft={() => setLeaving(false)} />
         )}
