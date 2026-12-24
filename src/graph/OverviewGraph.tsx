@@ -1,14 +1,14 @@
 import { memo } from 'react'
 import { linePath, sectionOf } from './geometry'
 import type { GraphMarkerData, OverviewData } from './graphData'
-import { GraphFrame, Lane, Ticks } from './GraphFrame'
+import { GraphFrame, Lane, Ticks, type LabelPlace } from './GraphFrame'
 
 type OverviewGraphProps = {
   label: string
   data: OverviewData
   now: GraphMarkerData | null
   pointer?: GraphMarkerData | null
-  narrow?: boolean
+  labels?: LabelPlace // 그래프 판은 above, 좁은 화면의 띠는 beside(기본)
   onPointer?(ratio: number | null): void
 }
 

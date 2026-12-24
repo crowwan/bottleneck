@@ -81,9 +81,10 @@ function marker(kind: 'now' | 'pointer', graph = elementGraph()): HTMLElement | 
   return graph.querySelector<HTMLElement>(`[data-marker="${kind}"]`)
 }
 
-// 지금 이름표에 있는 선의 이름
+// 보이는 선의 이름: 그래프 판은 지금 이름표에, 카드의 요소 그래프는 그래프 바로 위의 줄에 있다
 function namesIn(graph: HTMLElement): Array<string | null> {
-  return [...(marker('now', graph)?.querySelectorAll('.graph-label-line') ?? [])].map((line) => line.textContent)
+  const places = [graph.previousElementSibling, marker('now', graph)]
+  return places.flatMap((place) => [...(place?.querySelectorAll('.graph-label-line') ?? [])].map((line) => line.textContent))
 }
 
 // jsdom 에는 배치가 없어 그래프의 폭(축 5분 = 300px)을 넣어 준다
@@ -372,7 +373,8 @@ describe('SPEC-006 요소 그래프 — 파드·자리 없음과 노드가 뜬 �
     expect(pointed(120)).toBe('2:00들어오는 양 초당 600처리 한도 400 · 파드 4Pending 5')
     expect(pointed(286)).toBe('4:46들어오는 양 초당 150처리 한도 900 · 파드 9')
     fireEvent.pointerLeave(elementGraph())
-    expect(marker('now')?.textContent).toBe('4:47들어오는 양처리 한도')
+    expect(marker('now')?.textContent).toBe('4:47')
+    expect(namesIn(elementGraph())).toEqual(['들어오는 양', '처리 한도'])
   })
 
   it('AC-28 Lambda 를 고르면 "개수 N" 이고 노드가 뜬 시각이 없다', () => {

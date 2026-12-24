@@ -277,6 +277,12 @@ function holdsFocusOfSelected(): boolean {
   return active !== null && (active.closest('.card') !== null || inPlusMenu({ target: active }))
 }
 
+// 고른 블록에 포커스가 있는가. 블록은 고른 것을 풀어도 남지만 요소가 없어지면 사라진다
+function isOnSelectedBlock(): boolean {
+  const active = document.activeElement
+  return active !== null && active.closest('.react-flow__node.selected') !== null
+}
+
 type ProblemViewProps = {
   docParts: ReactNode
   problems: readonly Problem[]
@@ -497,7 +503,18 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
 
   // 되돌리기·다시 하기(단추·단축키). 열린 묶음(화살표 키로 옮기던 블록 등)은 먼저 닫혀 한 단계로 되돌려진다(editor.ts).
   // 고른 것이 없어지면 위에서 풀린다. 계산은 멈추지 않고 되살아난 요소는 처음 상태다(고리가 id 로 상태를 잇는다)
-  const travel = useCallback((key: HistoryKey) => editorStore.update(key === 'undo' ? undo : redo), [editorStore])
+  // 고른 요소가 없어지면 카드와 블록도 사라지므로, 거기 있던 포커스를 남은 것이나 캔버스로 보낸다
+  const travel = useCallback(
+    (key: HistoryKey) => {
+      const willLoseFocus = holdsFocusOfSelected() || isOnSelectedBlock()
+      editorStore.update(key === 'undo' ? undo : redo)
+      const left = existingSelection(editorStore.get().present, selection)
+      if (!willLoseFocus || left === selection) return
+      if (left === null) canvas.current?.focus()
+      else canvas.current?.focusSelection(left)
+    },
+    [editorStore, selection],
+  )
   // 포인터를 누른 손동작 중인가. 화면이 있는 동안 내내 본다
   const pointer = useRef<PointerHeld | null>(null)
   useEffect(() => {

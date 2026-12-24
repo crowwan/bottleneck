@@ -33,6 +33,29 @@ export function placeTipWithin(anchor: TipAnchor, size: Size, bound: TipAnchor, 
   }
 }
 
+// 위에 펼친 것(트래픽 판 · 비용 내역 · 이름 메뉴) 하나를 비켜서. 그냥 놓아 겹치면 그것의 위 · 왼쪽 · 아래 · 오른쪽 차례로 온전히 드는 곳에,
+// 어디에도 들지 않으면 그냥 놓은 자리에
+export function placeTipClearOf(opened: TipAnchor | null, anchor: TipAnchor, size: Size, bound: TipAnchor, spacing: TipSpacing): { left: number; top: number } {
+  const place = placeTipWithin(anchor, size, bound, spacing)
+  if (opened === null || !overlaps(boxAt(place, size), opened)) return place
+  const sides: readonly TipAnchor[] = [
+    { ...bound, bottom: opened.top },
+    { ...bound, right: opened.left },
+    { ...bound, top: opened.bottom },
+    { ...bound, left: opened.right },
+  ]
+  const room = sides.find(({ left, top, right, bottom }) => right - left >= size.width + spacing.edge * 2 && bottom - top >= size.height + spacing.edge * 2)
+  return room === undefined ? place : placeTipWithin(anchor, size, room, spacing)
+}
+
+function boxAt({ left, top }: { left: number; top: number }, { width, height }: Size): TipAnchor {
+  return { left, top, right: left + width, bottom: top + height }
+}
+
+function overlaps(a: TipAnchor, b: TipAnchor): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
 // 네모의 네 끝
 export function edgesOf({ x, y, width, height }: { x: number; y: number; width: number; height: number }): TipAnchor {
   return { left: x, top: y, right: x + width, bottom: y + height }
