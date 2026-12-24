@@ -18,7 +18,19 @@ const BASELINE_PLACES: Places = {
   ai: { x: 800, y: 180 },
 }
 
-const PLACES: Partial<Record<ExampleId, Places>> = { asyncQueue: BASELINE_PLACES }
+// 가로 한 줄: 200 간격
+const inRow = (...ids: string[]): Places => Object.fromEntries(ids.map((id, index) => [id, { x: 200 * index, y: 0 }]))
+
+const PLACES: Record<ExampleId, Places> = {
+  apiDb: inRow('user', 'alb', 'api', 'db'),
+  cachedApi: inRow('user', 'alb', 'api', 'cache', 'db'),
+  asyncQueue: BASELINE_PLACES,
+  autoscaleApi: inRow('user', 'alb', 'api', 'db'),
+  // 윗줄은 오른쪽으로, 아랫줄은 왼쪽으로
+  idleWorker: { user: { x: 0, y: 0 }, api: { x: 320, y: 0 }, queue: { x: 520, y: 90 }, worker: { x: 180, y: 180 }, db: { x: 0, y: 180 } },
+  sharedNodes: { user: { x: 0, y: 0 }, alb: { x: 200, y: 0 }, api: { x: 520, y: 0 }, queue: { x: 720, y: 90 }, worker: { x: 380, y: 180 } },
+  memoryWorker: inRow('user', 'intake', 'queue', 'worker'),
+}
 
 function placedAt(architecture: Architecture, places: Places): Architecture {
   return { ...architecture, elements: architecture.elements.map((element) => ({ ...element, ...places[element.id] })) }
@@ -28,5 +40,5 @@ export const BASELINE_BEFORE_FRAMES = placedAt(BASELINE_ARCHITECTURE, BASELINE_P
 
 export function exampleBeforeFrames(id: ExampleId): Example {
   const example = exampleById(id)
-  return { ...example, architecture: placedAt(example.architecture, PLACES[id] ?? {}) }
+  return { ...example, architecture: placedAt(example.architecture, PLACES[id]) }
 }
