@@ -12,12 +12,12 @@ describe('SPEC-009 여럿을 고른 설정 패널', () => {
     for (const role of ['textbox', 'combobox', 'slider', 'switch']) expect(panel.queryByRole(role)).not.toBeInTheDocument()
   })
 
-  it('AC-14 단추는 "복제"와 "지우기" 둘이고, 누르면 저마다의 처리기를 부른다', () => {
+  it('AC-14 단추는 머리의 "지우기"와 "복제" 둘이고, 누르면 저마다의 처리기를 부른다', () => {
     const onDuplicate = vi.fn()
     const onDelete = vi.fn()
     render(<ElementsPanel kinds={['compute', 'queue']} onDuplicate={onDuplicate} onDelete={onDelete} />)
 
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['복제', '지우기'])
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['지우기', '복제'])
     fireEvent.click(screen.getByRole('button', { name: '복제' }))
     expect([onDuplicate.mock.calls.length, onDelete.mock.calls.length]).toEqual([1, 0])
     fireEvent.click(screen.getByRole('button', { name: '지우기' }))

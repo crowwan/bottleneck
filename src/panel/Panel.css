@@ -1,9 +1,29 @@
-/* 카드 안의 설정(SPEC-003 "설정 패널"): 머리, 줄(숫자 칸·슬라이더·고르는 칸·켬/끔·설명), 지우기. 누르는 곳은 모두 --control-h(44) 이상.
+/* 카드 안의 것(SPEC-014 "카드", 칸은 SPEC-003 "설정 패널"): 머리(지우기), 지금 값, 줄(숫자 칸·슬라이더·고르는 칸·켬/끔·설명). 누르는 곳은 모두 --control-h(44) 이상.
  * 면 · 폭 · 스크롤은 카드의 것이다(layout/Floating.css) */
 
-/* 머리: 이름(칸) 또는 "앞 → 뒤"(제목), 그 아래 종류·방식 */
+/* 머리: 종류 그림, 이름(칸) 또는 "앞 → 뒤"(제목)와 그 아래 종류·방식, 오른쪽 끝에 지우기 */
+.panel-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-stack);
+}
+
+/* 그림은 이름 칸의 가운데에 맞춘다 */
+.panel-kind-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: var(--control-h);
+}
+
+.panel-kind-icon .kind-icon {
+  width: var(--icon-tool);
+}
+
 .panel-head {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   gap: var(--space-stack-tight);
 }
@@ -13,6 +33,43 @@
   font-size: var(--text-base);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* 종류와 상태 배지. 배지가 떠도 줄의 높이가 그대로다(아래 구역이 밀리지 않게) */
+.panel-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack);
+  min-height: var(--badge-h);
+}
+
+/* 지금 값: 이름은 보조, 값만 굵다. 값이 길면(원인의 이름들) 오른쪽에서 줄이 바뀐다 */
+.panel-now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-tight);
+  margin: 0;
+}
+
+.panel-now > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-stack);
+}
+
+.panel-now dt {
+  flex: none;
+  color: var(--color-ink-sub);
+}
+
+.panel-now dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 
 .panel-kind,
@@ -50,20 +107,20 @@
   cursor: pointer;
 }
 
-/* 카드의 머리 바로 아래에 오면(클러스터) 머리의 구분선과 겹치지 않게 */
-.panel-rows > .panel-fold:first-child > .panel-fold-head {
+/* 몸이나 구역의 맨 앞에 오면(꺼내기의 "알아보기", 클러스터의 "지금") 머리와 구역의 구분선과 겹치지 않게 */
+.card-body > .panel-fold:first-child > .panel-fold-head,
+.card-section > .panel-fold:first-child > .panel-fold-head {
   border-top: 0;
 }
 
 .panel-fold-title {
-  font-weight: var(--weight-bold);
+  color: var(--color-ink);
 }
 
 .panel-fold-chevron {
   display: inline-block;
   margin-left: var(--space-stack-tight);
   color: var(--color-ink-sub);
-  font-weight: var(--weight-regular);
 }
 
 .panel-fold-head:hover .panel-fold-chevron {
@@ -149,7 +206,7 @@
 }
 
 .panel-learn dt {
-  font-weight: var(--weight-bold);
+  color: var(--color-ink-sub);
 }
 
 .panel-learn dd {
@@ -187,6 +244,11 @@ button.panel-kind {
   font: inherit;
   font-weight: var(--weight-bold);
   letter-spacing: inherit;
+}
+
+/* 카드에서 굵은 것은 이름과 "지금"의 숫자뿐이다(SPEC-014 "글자의 위계"). 조작 줄의 칸은 그대로다 */
+.card-body .panel-input {
+  font-weight: var(--weight-regular);
 }
 
 .panel-input:hover {
@@ -344,7 +406,6 @@ button.panel-kind {
 
 .switch-text {
   color: var(--color-ink);
-  font-weight: var(--weight-bold);
 }
 
 /* 설명·지금 몫 */
@@ -354,7 +415,7 @@ button.panel-kind {
 
 .panel-share {
   color: var(--color-ink);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
 }
 
@@ -370,8 +431,13 @@ button.panel-kind {
   background: var(--color-block);
   color: var(--color-ink);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
   cursor: pointer;
+}
+
+/* 머리의 끝에서는 이름 칸이 넓게 옆 틈을 줄인다 */
+.panel-delete {
+  flex: none;
+  padding: 0 var(--space-stack);
 }
 
 .panel-delete:hover,

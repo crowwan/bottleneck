@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { FieldText } from '../controls/useDraft'
+import { KindIcon } from '../element/KindIcon'
 import { Card } from '../layout/Card'
+import type { Kind } from '../sim/architecture'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
 import { FieldInput } from './fields'
@@ -9,36 +11,57 @@ import './Panel.css'
 type SettingsPanelProps = {
   head: ReactNode // ElementHead, ConnectionHead 또는 제목 한 줄
   onDelete?(): void // 없으면 "지우기" 단추가 없다
-  children?: ReactNode // 줄들(fields.tsx)
+  now?: ReactNode // "지금" 구역. 읽을 것이 없으면(연결 · 여럿) 넘기지 않는다
+  children?: ReactNode // "설정" 구역의 줄들(fields.tsx). 고칠 것이 없으면(발생원 · 꺼내기) 넘기지 않는다
+  learn?: ReactNode // 묶음 "알아보기"(LearnGroup)
 }
 
-// 고른 것의 설정을 카드에 담는다(SPEC-014 "카드"): 머리, 줄 목록, 맨 아래 "지우기". 내용이 길면 머리는 두고 몸만 스크롤한다.
-// 줄을 구역(지금 · 그래프 · 설정 · 알아보기)으로 나누는 것은 #308 의 일이라 모두 설정 구역에 있다
-export function SettingsPanel({ head, onDelete, children }: SettingsPanelProps) {
+// 고른 것을 카드의 구역에 담는다(SPEC-014 "카드"): 머리(오른쪽 끝에 "지우기") → 지금 → 설정 → 알아보기. 없는 구역은 건너뛴다.
+// "그래프" 구역은 요소 그래프(#307)가 채운다
+export function SettingsPanel({ head, onDelete, now, children, learn }: SettingsPanelProps) {
   return (
     <Card
-      head={head}
-      settings={
-        <>
-          <div className="panel-rows">{children}</div>
+      head={
+        <div className="panel-top">
+          {head}
           {onDelete && (
             <button type="button" className="panel-delete" onClick={onDelete}>
               지우기
             </button>
           )}
-        </>
+        </div>
       }
+      now={now}
+      settings={children && <div className="panel-rows">{children}</div>}
+      learn={learn}
     />
   )
 }
 
-// 요소의 머리: 이름 칸(Enter·떠날 때 반영) 아래에 종류. 종류에 설명이 있으면(Deployment) 올리거나 포커스가 가면 뜬다. readOnly 면 칸이 보이기만 하고 고칠 수 없다
-export function ElementHead({ kindLabel, kindHint, name, readOnly }: { kindLabel: string; kindHint?: string; name: FieldText; readOnly?: boolean }) {
+type ElementHeadProps = {
+  kind: Kind
+  kindLabel: string
+  kindHint?: string
+  name: FieldText
+  badge?: ReactNode // 상태 배지. 괜찮으면 아무것도 그리지 않는다
+  readOnly?: boolean
+}
+
+// 요소의 머리: 종류 그림, 이름 칸(Enter·떠날 때 반영), 그 아래에 종류와 상태 배지. 종류에 설명이 있으면(Deployment) 올리거나 포커스가 가면 뜬다. readOnly 면 칸이 보이기만 하고 고칠 수 없다
+export function ElementHead({ kind, kindLabel, kindHint, name, badge, readOnly }: ElementHeadProps) {
   return (
-    <div className="panel-head">
-      <FieldInput {...name} className="panel-name" ariaLabel="이름" readOnly={readOnly} />
-      {kindHint === undefined ? <span className="panel-kind">{kindLabel}</span> : <HintedKind word={kindLabel} hint={kindHint} />}
-    </div>
+    <>
+      <span className="panel-kind-icon">
+        <KindIcon kind={kind} />
+      </span>
+      <div className="panel-head">
+        <FieldInput {...name} className="panel-name" ariaLabel="이름" readOnly={readOnly} />
+        <div className="panel-state">
+          {kindHint === undefined ? <span className="panel-kind">{kindLabel}</span> : <HintedKind word={kindLabel} hint={kindHint} />}
+          {badge}
+        </div>
+      </div>
+    </>
   )
 }
 

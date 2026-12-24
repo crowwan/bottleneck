@@ -461,21 +461,3 @@
   background: var(--color-canvas);
   color: var(--color-ink-sub);
 }
-
-.catalog-floating-now {
-  margin: 0;
-}
-
-.catalog-floating-now > div {
-  display: flex;
-  justify-content: space-between;
-}
-
-.catalog-floating-now dt {
-  color: var(--color-ink-sub);
-}
-
-.catalog-floating-now dd {
-  margin: 0;
-  font-weight: var(--weight-bold);
-}

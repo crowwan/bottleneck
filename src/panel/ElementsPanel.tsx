@@ -9,7 +9,7 @@ type ElementsPanelProps = {
   onDelete?(): void
 }
 
-// 요소를 여럿 골랐을 때의 설정 패널(SPEC-009): 고른 수와 종류마다의 수, "복제", 맨 아래 "지우기"(하나를 골랐을 때와 같은 자리).
+// 요소를 여럿 골랐을 때의 카드(SPEC-009): 고른 수와 종류마다의 수, "지우기"(하나를 골랐을 때와 같은 자리), "복제".
 // 설정 줄은 없다
 export function ElementsPanel({ kinds, onDuplicate, onDelete }: ElementsPanelProps) {
   const head = (

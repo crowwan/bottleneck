@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clusterOf, hiddenHeight, middleOf, openCluster, outsideOf, pageWidth, pickApi, podsOf, stripOf } from './clusterPage'
-import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGraph } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, cardBodyOf, cardOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
 
-// 그래프 띠의 클러스터 칸의 실제 배치(SPEC-006 #141): 그래프의 오른쪽·아래, 색과 대비,
-// 폭 1024 미만과 390(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 일곱의 블록.
+// 클러스터 칸의 실제 배치(SPEC-006 #141): 넓은 화면은 카드의 묶음 안(SPEC-014 #308), 색과 대비,
+// 폭 390 은 그래프 아래(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 일곱의 블록.
 // 노드 상자가 몇이나 드는지, 넘칠 때, 넓은 글꼴은 e2e/cluster-size.spec.ts.
 // 예시의 정확한 시각에 기대지 않고 그 모습이 되기를 기다린다
 
@@ -38,45 +38,44 @@ async function visit(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height })
   await page.goto('/')
   await opened(page)
-  if (width >= 760) await openGraph(page)
 }
 
 test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => {
-  test('AC-17 1280×720 에서 EKS 를 고르면 그래프 오른쪽에 칸이 붙고 띠의 높이는 그대로이며, 풀면 그래프가 띠의 폭 전체로 돌아온다', async ({ page }) => {
+  test('AC-17 SPEC-014 AC-27 EKS 를 고르면 카드의 묶음 "클러스터" 안에 카드 폭만큼의 칸이 있고, 그래프 띠의 크기는 그대로다. 풀면 카드째 사라진다', async ({ page }) => {
     await visit(page, 1280, 720)
     await openFromMenu(page, AUTOSCALE)
     await expect.poll(() => blocksOf(page).count()).toBe(4)
-    const stripBefore = await boxOf(stripOf(page))
-    const graphBefore = await boxOf(graphOf(page))
+    const strip = await boxOf(stripOf(page))
 
     await pickApi(page)
-    const graph = await boxOf(graphOf(page))
+    await expect(cardOf(page).getByRole('group', { name: '지금' }).getByRole('img', { name: /^EKS 클러스터\. / })).toBeVisible()
+    const inside = await cardBodyOf(page).evaluate((body) => {
+      const { left } = body.getBoundingClientRect()
+      const style = getComputedStyle(body)
+      return { x: left + Number.parseFloat(style.paddingLeft), width: body.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight), hidden: body.scrollWidth - body.clientWidth }
+    })
     const cluster = await boxOf(clusterOf(page))
-    expect(cluster.x).toBeGreaterThanOrEqual(graph.x + graph.width)
-    expect(cluster.x + cluster.width).toBeCloseTo(graphBefore.x + graphBefore.width, 0)
-    expect(cluster.y).toBeCloseTo(graph.y, 0)
-    expect(cluster.height).toBeCloseTo(graph.height, 0)
-    expect(graph.width).toBeLessThan(graphBefore.width - 250)
-    expect(await boxOf(stripOf(page))).toEqual(stripBefore)
+    expect(cluster.x).toBeCloseTo(inside.x, 0)
+    expect(cluster.width).toBeCloseTo(inside.width, 0)
+    expect(inside.hidden).toBe(0)
+    expect(await outsideOf(page)).toBe(0)
+    expect(await boxOf(stripOf(page))).toEqual(strip)
 
     await page.keyboard.press('Escape')
     await expect(clusterOf(page)).toHaveCount(0)
-    expect(await boxOf(graphOf(page))).toEqual(graphBefore)
   })
 
-  test('AC-19 AC-23 더 많으면 칸 안에서만 세로로 스크롤하고 띠의 높이는 그대로다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {
+  test('AC-19 AC-23 노드가 많으면 칸의 가운데만 세로로 스크롤하고 Pending 과 범례는 카드 안에 남는다. 자리 없는 파드가 100만이어도 열린다', async ({ page }) => {
     await visit(page, 1280, 720)
     await openCluster(page, { count: 1_000_000, requests: { cpu: 240, memory: 256 }, nodeMax: 30 }) // 노드마다 여덟
-    const strip = await boxOf(stripOf(page))
     await pickApi(page)
 
-    expect((await boxOf(stripOf(page))).height).toBe(strip.height)
     expect(await hiddenHeight(page)).toBeGreaterThan(0)
     expect(await middleOf(page).evaluate((middle) => middle.scrollWidth - middle.clientWidth)).toBe(0)
     await expect(podsOf(page, 'waiting')).toHaveCount(8)
-    await expect(clusterOf(page).getByText('+999,752')).toBeInViewport({ ratio: 1 })
-    await expect(clusterOf(page).getByText('Pending 999,760')).toBeInViewport({ ratio: 1 })
+    for (const text of ['+999,752', 'Pending 999,760']) await expect(clusterOf(page).getByText(text)).toBeInViewport({ ratio: 1 })
     await expect(clusterOf(page).getByText('Running')).toBeInViewport()
+    expect(await cardBodyOf(page).evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(0)
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720)
   })
 
@@ -105,7 +104,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     // 범례의 견본은 먹 그대로다
     expect(await clusterOf(page).locator('.cluster-legend [data-pod="running"]').evaluate((pod) => getComputedStyle(pod).backgroundColor)).toBe(await colorOf('--color-ink'))
 
-    // 띠의 흰 바탕과의 대비
+    // 카드의 흰 바탕과의 대비
     const ratios = await clusterOf(page).evaluate((cluster) => {
       const luminance = (color: string) => {
         const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((part) => {
@@ -114,9 +113,9 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
         })
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
       }
-      const strip = cluster.closest('.graph-strip')
-      if (strip === null) throw new Error('띠가 없다')
-      const back = luminance(getComputedStyle(strip).backgroundColor)
+      const card = cluster.closest('.card')
+      if (card === null) throw new Error('카드가 없다')
+      const back = luminance(getComputedStyle(card).backgroundColor)
       const contrast = (color: string) => {
         const [light, dark] = [luminance(color), back].sort((a, b) => b - a)
         return (light + 0.05) / (dark + 0.05)
@@ -132,24 +131,20 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
   })
 
   for (const width of [1000, 760]) {
-    test(`AC-24 폭 ${width} 에서 칸이 그래프 아래에 있고 가로로 넘치지 않으며, 노드 셋과 Pending 이 다 보인다`, async ({ page }) => {
+    test(`AC-24 폭 ${width} 에서도 칸이 카드 폭 안에 있고, 칸을 펼쳐도 캔버스의 크기와 누른 블록의 자리가 그대로다(SPEC-014)`, async ({ page }) => {
       await visit(page, width, 844)
       await openCluster(page, { count: 14, nodeMax: 3 })
-      const graphBefore = await boxOf(graphOf(page))
       const { height } = await boxOf(canvasOf(page))
       const block = await boxOf(blockNamed(page, 'API 서버'))
       await pickApi(page)
 
-      const graph = await boxOf(graphOf(page))
-      const cluster = await boxOf(clusterOf(page))
-      // 띠가 높아져도 캔버스의 크기와 누른 블록의 자리는 그대로다(SPEC-014)
       await afterResize(page)
       expect((await boxOf(canvasOf(page))).height).toBe(height)
       expect((await boxOf(blockNamed(page, 'API 서버'))).y).toBe(block.y)
-      expect(graph.width).toBe(graphBefore.width)
-      expect(cluster.y).toBeGreaterThanOrEqual(graph.y + graph.height)
-      expect(cluster.x).toBeCloseTo(graph.x, 0)
-      expect(cluster.width).toBeCloseTo(graph.width, 0)
+      const card = await boxOf(cardOf(page))
+      const cluster = await boxOf(clusterOf(page))
+      expect(cluster.x).toBeGreaterThan(card.x)
+      expect(cluster.x + cluster.width).toBeLessThan(card.x + card.width)
       expect(await outsideOf(page)).toBe(0)
       expect(await pageWidth(page)).toBe(width)
     })
@@ -220,7 +215,6 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
 
   test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 일곱의 블록이 처음 화면에 다 있다', async ({ page }) => {
     await visit(page, 1280, 720)
-    await toggleOf(page).click() // 띠를 접는다: 펼친 띠는 아래 줄의 블록을 가린다(SPEC-014)
     for (const [name, count, compute] of EXAMPLE_SIZES) {
       if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것
       await expect(nameButtonOf(page)).toContainText(name)

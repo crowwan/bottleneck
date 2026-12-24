@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, u
 import type { Architecture, Kind, LoadShape } from './sim/architecture'
 import { isDeployment } from './sim/products'
 import { validateArchitecture, type Problem } from './sim/validate'
+import { createBlockStore } from './canvas/blockStore'
 import { Canvas } from './canvas/Canvas'
 import { CanvasButtons } from './canvas/CanvasButtons'
 import type { EditActions } from './canvas/EditContext'
@@ -65,8 +66,11 @@ import { APP_VERSION, versionLabel } from './release/version'
 import { useNewVersion } from './release/useNewVersion'
 import { VersionButton } from './release/VersionButton'
 import { WhatsNewDialog } from './release/WhatsNewDialog'
+import { LiveClusterGroup } from './panel/LiveClusterGroup'
+import { LiveBadge, LiveNow } from './panel/LiveNow'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
+import { createTipStore } from './tip/tipStore'
 import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
 import { NO_VALUE } from './summary/summarize'
 import { Summary, SummaryView } from './summary/Summary'
@@ -376,13 +380,16 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 남은 것만 고른 채다. 되살아난 요소는 고르지 않는다
   const remaining = wide ? existingSelection(architecture, selection) : null
   if (remaining !== selection) setSelection(remaining)
-  // 그래프에 선을 더 그릴 고른 요소. 여럿을 고른 동안은 고른 요소가 없을 때와 같다(SPEC-009 AC-21). 클러스터 칸도 이것을 따른다
-  const picked = pickedElementOf(architecture, onlyElementId(selection))
-  // 그래프 띠의 클러스터 칸(SPEC-010): Deployment 하나나 클러스터를 골랐을 때 있다. 좁은 화면은 고르기가 없어 Deployment 가 있으면 클러스터를 고른 것처럼 보인다
+  // 그래프에 선을 더 그릴 고른 요소. 여럿을 고른 동안은 고른 요소가 없을 때와 같다(SPEC-009 AC-21). 카드의 클러스터 묶음도 이것을 따른다
+  const pickedId = onlyElementId(selection)
+  const picked = pickedElementOf(architecture, pickedId)
+  // 클러스터 칸(SPEC-010): 넓은 화면은 Deployment 하나나 클러스터를 고른 카드의 묶음 안(SPEC-014), 좁은 화면은 고르기가 없어 Deployment 가 있으면 그래프 띠 안
   const clusterPicked = selection?.type === 'cluster'
   const pickedDeployment = pickedClusterOf(picked)
   const deployments = architecture.elements.filter(isDeployment).length
-  const showsCluster = wide ? clusterPicked || pickedDeployment !== null : deployments > 0
+  // 카드의 지금 값과 배지. 캔버스의 블록 · 올리면 뜨는 정보와 같은 규칙으로 읽는다
+  const [blocks] = useState(() => createBlockStore(loop))
+  const [tips] = useState(() => createTipStore(loop, blocks))
   const canvas = useRef<CanvasPlacement>(null)
   // 새로 생긴 요소가 보이는 곳을 벗어났으면 화면이 따라간다(숫자 키·＋·놓기 줄 누르기·복제, SPEC-009 AC-39·AC-40). 끌어다 놓기와 되돌리기에는 쓰지 않는다
   const revealCreated = useCallback(
@@ -565,7 +572,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   const notice = <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
   const graph = (
     <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
-      {showsCluster ? <LiveCluster loop={loop} picked={pickedDeployment} /> : null}
+      {!wide && deployments > 0 ? <LiveCluster loop={loop} /> : null}
     </LiveStrip>
   )
   const controls = (
@@ -644,6 +651,13 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
             selection={selection}
             actions={panelActions}
             folds={folds}
+            badge={pickedId !== null && <LiveBadge blocks={blocks} elementId={pickedId} />}
+            now={
+              <>
+                {pickedId !== null && <LiveNow tips={tips} elementId={pickedId} />}
+                {(clusterPicked || pickedDeployment !== null) && <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} />}
+              </>
+            }
             clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
             onPickCluster={() => editActions.select({ type: 'cluster' })}
             onLearn={onLearnEntry}

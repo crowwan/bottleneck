@@ -22,7 +22,7 @@ import {
   type ManualScreenWidth,
   type ManualVisibility,
 } from './test/frames'
-import { noticeRegion, openGraph, queryCard } from './test/frame'
+import { noticeRegion, openGraph, openGroup, queryCard } from './test/frame'
 import { failingStorage, memoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
 import { documentFromExample } from './workspace/document'
@@ -891,7 +891,7 @@ describe('SPEC-003 놓고 잇기 — 고르기', () => {
     const lines = within(screen.getByRole('region', { name: '캔버스' })).getAllByTestId('connection')
     expect(lines.filter((line) => line.dataset.selected === 'true')).toHaveLength(1)
     expect(within(panel()).getByRole('heading', { name: 'ALB에서 API 서버까지' })).toHaveTextContent('ALB → API 서버')
-    expect(within(panel()).getByText('호출')).toBeVisible()
+    expect(within(panel()).getByText('호출', { selector: '.panel-kind' })).toBeVisible()
   })
 
   it('AC-9 Esc 를 누르면 고른 상태가 풀리고 패널이 안내 한 줄로 돌아간다', () => {
@@ -1200,7 +1200,11 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
   })
 })
 
+// 접는 묶음 "처리"(SPEC-014) 안의 칸이면 묶음을 먼저 펼친다
+const WORK_FIELDS = ['동시 처리 수', '자기 일 시간']
+
 function panelField(name: string): HTMLElement {
+  if (WORK_FIELDS.includes(name)) openGroup('처리')
   return within(panel()).getByRole('textbox', { name })
 }
 

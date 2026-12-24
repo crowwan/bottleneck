@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { exampleById } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualScreenWidth } from './test/frames'
-import { openGraph, queryCard } from './test/frame'
+import { openGraph, openGroup, queryCard } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -63,7 +63,7 @@ function legend(): Array<string | null> {
 }
 
 function clusters(): HTMLElement[] {
-  return within(strip()).queryAllByRole('img', { name: /^EKS 클러스터\. / })
+  return screen.queryAllByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 function shownConnectPoints(): HTMLElement[] {
@@ -186,7 +186,7 @@ describe('SPEC-009 여럿 고르기 — 여럿을 고른 동안', () => {
 
     expect(within(panel()).getByRole('heading', { name: '요소 3개' })).toBeInTheDocument()
     expect(within(panel()).getByText('컴퓨트 2 · 큐 1')).toBeInTheDocument()
-    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['복제', '지우기'])
+    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['지우기', '복제'])
     for (const role of ['textbox', 'combobox', 'slider']) expect(within(panel()).queryByRole(role)).not.toBeInTheDocument()
   })
 
@@ -195,6 +195,7 @@ describe('SPEC-009 여럿 고르기 — 여럿을 고른 동안', () => {
     openGraph()
     const none = { legend: legend(), clusters: clusters().length }
     pick('API 서버')
+    openGroup('클러스터')
     expect(clusters()).toHaveLength(1)
     expect(legend()).not.toEqual(none.legend)
 
