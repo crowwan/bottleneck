@@ -6,6 +6,7 @@ import type { ConnectionMode } from '../sim/architecture'
 import { useTipTrigger } from '../tip/TipContext'
 import { connectionTipId } from '../tip/tipStore'
 import { useService } from './BlockContext'
+import { useInsertable } from './InsertContext'
 import { useRoad } from './RoadContext'
 import { ServiceLabel } from './ServiceLabel'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode } from './toFlow'
@@ -15,6 +16,7 @@ import './ConnectionEdge.css'
 // 길(흐르는 선)과 고른 선은 먹색 화살촉: 옅은 길 위에서 회색 화살촉은 묻힌다(SPEC-015)
 export const ARROW_ID = 'connection-arrow'
 const INK_ARROW_ID = 'connection-arrow-ink'
+const INSERT_ARROW_ID = 'connection-arrow-insert'
 // 화살촉의 길이와 높이(캔버스의 px). 길의 굵기와 상관없이 같다
 const ARROW_SIZE = 10.5
 // 화살촉의 밑변에서 선의 끝까지. 세모(그림의 칸 8)의 7 이 선의 끝에 닿고 나머지 1 은 끝을 넘는다
@@ -60,18 +62,21 @@ type ConnectionLineProps = {
   road?: Road
   // 고른 연결(SPEC-003): 길의 몸통(화살촉의 밑변까지)을 감싸는 먹색 테두리와 먹색 화살촉. 굵기와 방식(이어진 길 · 끊긴 길)은 그대로
   selected?: boolean
+  // 끄는 것을 지금 놓으면 끼워질 연결(SPEC-015): 길과 화살촉이 파랗다
+  insertable?: boolean
 }
 
-// 캔버스의 선: 자기 길의 굵기를 저장소에서 읽는다. 굵기가 바뀌면 이 선만 다시 그리고 점은 그대로 흐른다
+// 캔버스의 선: 자기 길의 굵기와 끼워질 연결인지를 저장소에서 읽는다. 굵기가 바뀌면 이 선만 다시 그리고 점은 그대로 흐른다
 function LiveConnectionLine({ id, ...line }: ConnectionLineProps & { id: string }) {
-  return <ConnectionLine id={id} {...line} road={useRoad(id)} />
+  return <ConnectionLine id={id} {...line} road={useRoad(id)} insertable={useInsertable(id)} />
 }
 
 // 선 하나. 굵기는 CSS 변수(--road-w)로 넘기고 모양(이어짐 · 끊김)은 방식(data-mode)을 보고 CSS 가 정한다. 디자인 카탈로그도 이것으로 견본을 그린다
-export function ConnectionLine({ id, x1, y1, x2, y2, mode, road = THIN_ROAD, selected }: ConnectionLineProps) {
+export function ConnectionLine({ id, x1, y1, x2, y2, mode, road = THIN_ROAD, selected, insertable }: ConnectionLineProps) {
   const [path] = getStraightPath({ sourceX: x1, sourceY: y1, targetX: x2, targetY: y2 })
   const body = bodyPath(x1, y1, x2, y2)
   const flowing = road.width !== null
+  const arrow = insertable ? INSERT_ARROW_ID : flowing || selected ? INK_ARROW_ID : ARROW_ID
   const style: CSSProperties & { '--road-w'?: string } = flowing ? { '--road-w': `${road.width}px` } : {}
   return (
     <g className="connection-road" style={style}>
@@ -88,8 +93,9 @@ export function ConnectionLine({ id, x1, y1, x2, y2, mode, road = THIN_ROAD, sel
         data-mode={mode}
         data-flowing={flowing || undefined}
         data-selected={selected || undefined}
+        data-insertable={insertable || undefined}
         data-testid="connection"
-        markerEnd={`url(#${flowing || selected ? INK_ARROW_ID : ARROW_ID})`}
+        markerEnd={`url(#${arrow})`}
       />
     </g>
   )
@@ -121,7 +127,7 @@ export function ConnectionArrow() {
   return (
     <svg className="connection-arrow-defs" aria-hidden="true">
       <defs>
-        {[ARROW_ID, INK_ARROW_ID].map((id) => (
+        {[ARROW_ID, INK_ARROW_ID, INSERT_ARROW_ID].map((id) => (
           <marker key={id} id={id} viewBox="0 0 8 8" refX="7" refY="4" markerWidth={ARROW_SIZE} markerHeight={ARROW_SIZE} markerUnits="userSpaceOnUse" orient="auto">
             <path className={id} d="M0 0L8 4L0 8z" />
           </marker>

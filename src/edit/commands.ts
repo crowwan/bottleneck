@@ -28,6 +28,9 @@ export type ScaleMethodChange =
   | { readonly target: 'pods'; readonly id: string; readonly method: PodScaleMethod }
   | { readonly target: 'nodes'; readonly method: NodeScaleMethod }
 
+// 끼워 넣을 것(SPEC-015): 놓을 종류, 또는 캔버스에 있던 이어진 것이 없는 블록의 id
+export type Insertable = { readonly kind: Kind } | { readonly id: string }
+
 export type EditCommand =
   // 놓기 줄에서 놓기: 그 종류의 첫 제품, 이름에 번호, 20px 격자, 이미 있는 블록과 겹치면 (20, 20)씩 비킴
   | { readonly type: 'addElement'; readonly kind: Kind; readonly x: number; readonly y: number }
@@ -37,6 +40,9 @@ export type EditCommand =
   | { readonly type: 'connect'; readonly from: string; readonly to: string }
   // ＋: 앞 요소의 오른쪽 한 칸(겹치면 아래로 한 줄씩)에 놓고 앞 요소에서 잇는다
   | { readonly type: 'addConnected'; readonly from: string; readonly kind: Kind }
+  // 끼워 넣기(SPEC-015): 연결 A → B 를 지우고 A → 요소 → B 로 잇는다. 앞쪽 연결이 있던 연결의 값을 물려받고 뒤쪽은 기본값이다.
+  // 새 요소는 addElement 처럼 놓고, 있던 블록은 지금 자리에서 끼운다. 겹치면 둘 다 (20, 20)씩 비킨다
+  | { readonly type: 'insertElement'; readonly connection: string; readonly element: { readonly kind: Kind; readonly x: number; readonly y: number } | { readonly id: string } }
   // 같이 지우기: 닿은 연결도
   | { readonly type: 'removeElements'; readonly ids: readonly string[] }
   | { readonly type: 'removeConnection'; readonly id: string }
@@ -58,7 +64,7 @@ export type EditCommand =
   | { readonly type: 'setConnectionValues'; readonly id: string; readonly values: ConnectionValues }
 
 // 받지 않은 이유. 검사의 문제 코드(짝·이미 이어짐·순환·자기 자신·범위·최소>최대·없는 요소·모양·시험 길이)에 명령의 것을 더한다
-export type RejectReason = ProblemCode | 'unknownConnection' | 'kindMismatch' | 'emptyName'
+export type RejectReason = ProblemCode | 'unknownConnection' | 'kindMismatch' | 'emptyName' | 'alreadyConnected'
 
 // 명령으로 새로 생긴 요소·연결의 id (화면이 새 요소를 고를 때 쓴다)
 export type Created = {
@@ -95,6 +101,8 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       return connect(architecture, command.from, command.to, nextId)
     case 'addConnected':
       return addConnected(architecture, command.from, command.kind, nextId)
+    case 'insertElement':
+      return insertElement(architecture, command.connection, command.element, nextId)
     case 'removeElements':
       return removeElements(architecture, command.ids, nextId)
     case 'removeConnection':
@@ -144,6 +152,27 @@ export function connectBlockers(architecture: Architecture, fromId: string): Rea
     if (!result.ok) blockers.set(element.id, result.reason)
   }
   return blockers
+}
+
+// 이 연결에 끼울 수 있는가(SPEC-015). A → 요소와 요소 → B 를 다 이을 수 있어야 한다. 끼워 넣기 명령이 받아들이는지로 물으므로 규칙은 검사 한 곳에 있다
+export function canInsert(architecture: Architecture, connection: string, what: Insertable): boolean {
+  const element = 'kind' in what ? { ...what, x: 0, y: 0 } : what
+  return applyCommand(architecture, { type: 'insertElement', connection, element }, firstUnusedNumber(architecture)).ok
+}
+
+export type ConnectionEnds = { readonly from: SimElement; readonly to: SimElement }
+
+// 연결의 앞뒤 요소. 없는 연결이면 null
+export function endsOf(architecture: Architecture, connection: string): ConnectionEnds | null {
+  const found = architecture.connections.find(({ id }) => id === connection)
+  const from = architecture.elements.find(({ id }) => id === found?.from)
+  const to = architecture.elements.find(({ id }) => id === found?.to)
+  return from && to ? { from, to } : null
+}
+
+// 연결의 가운데에 블록의 가운데가 오는 자리(블록 왼쪽 위)
+export function middleOf({ from, to }: ConnectionEnds): Spot {
+  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
 }
 
 function changed(architecture: Architecture, created: Created, nextId: number): CommandResult {
@@ -237,6 +266,39 @@ function addConnected(architecture: Architecture, fromId: string, kind: Kind, ne
   const placed = placeElement(architecture, kind, spot, nextId)
   const result = connect(placed.architecture, fromId, placed.id, nextId + 1)
   return result.ok ? { ...result, created: { ...result.created, elementId: placed.id } } : result
+}
+
+type InsertCommand = Extract<EditCommand, { readonly type: 'insertElement' }>
+
+// 연결을 지우고, 요소를 놓고(있던 블록이면 겹치지 않게 비키고), 둘을 잇는 것이 한 번에 된다(되돌리기 한 단계)
+function insertElement(architecture: Architecture, connection: string, element: InsertCommand['element'], nextId: number): CommandResult {
+  const replaced = architecture.connections.find(({ id }) => id === connection)
+  if (replaced === undefined) return rejected('unknownConnection')
+  const opened = { ...architecture, connections: architecture.connections.filter((each) => each !== replaced) }
+
+  const placed =
+    'kind' in element
+      ? applyCommand(opened, { type: 'addElement', ...element }, nextId)
+      : settleLoose(architecture, opened, element.id, nextId)
+  if (!placed.ok) return placed
+  const id = 'kind' in element ? placed.created.elementId : element.id
+  if (id === null) return rejected('unknownElement')
+
+  const front = connect(placed.architecture, replaced.from, id, placed.nextId)
+  if (!front.ok) return front
+  const { share, timeout, retries } = replaced
+  const inherited = front.architecture.connections.map((each) => (each.id === front.created.connectionId ? { ...each, share, timeout, retries } : each))
+  const back = connect({ ...front.architecture, connections: inherited }, id, replaced.to, front.nextId)
+  return back.ok ? { ...back, created: placed.created } : back
+}
+
+// 이어진 것이 하나도 없는 블록을 지금 자리에서, 다른 블록과 겹치면 비켜 둔다
+function settleLoose(architecture: Architecture, opened: Architecture, id: string, nextId: number): CommandResult {
+  const block = architecture.elements.find((element) => element.id === id)
+  if (block === undefined) return rejected('unknownElement')
+  if (architecture.connections.some(({ from, to }) => from === id || to === id)) return rejected('alreadyConnected')
+  const others = { ...opened, elements: opened.elements.filter((element) => element !== block) }
+  return changed(replaceElement(opened, { ...block, ...freeSpot(others, { x: block.x, y: block.y }, NUDGE) }), NOTHING_CREATED, nextId)
 }
 
 // 여럿짜리 명령이 받는 목록인가: 하나 이상이고 모두 있는 요소다. 아니면 명령은 아무것도 고치지 않는다

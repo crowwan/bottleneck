@@ -83,6 +83,8 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   // 고른 것과 잇기(SPEC-003): 블록 바깥 링(바닥), 고른 연결 선·잇는 중의 선(바닥), 붙는 자리·＋ 테두리(블록·바닥)
   ['--color-selected', '--color-canvas'],
   ['--color-selected', '--color-block'],
+  // 끼울 수 있는 연결(SPEC-015): 바닥 위의 파란 길
+  ['--color-insert', '--color-canvas'],
   // 켬/끔의 꺼진 테두리와 손잡이(SPEC-003): 설정 패널(흰 면) 위
   ['--color-edge', '--color-block'],
   // 알림 한 줄의 닫기(SPEC-004): 포커스면 흰 칸 안쪽에 링

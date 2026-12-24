@@ -167,6 +167,10 @@
   pointer-events: none;
 }
 
+.drag-ghost[data-inserting='true'] {
+  opacity: var(--opacity-over-road);
+}
+
 .drag-ghost .kind-icon {
   width: var(--icon-kind);
 }

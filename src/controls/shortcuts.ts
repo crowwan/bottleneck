@@ -10,7 +10,7 @@ import type { ShortcutGroup, ShortcutRow } from './ShortcutList'
 import { isTextField, isTypingTarget, takesArrows, takesSpace } from './typingTarget'
 
 export type ShortcutAction =
-  | { readonly type: 'placeKind'; readonly kind: Kind } // 숫자 1~7: 고른 요소 뒤에 이어 놓기, 고른 것이 없으면 가운데에 놓기
+  | { readonly type: 'placeKind'; readonly kind: Kind } // 숫자 1~7: 고른 요소 뒤에 이어 놓기, 고른 연결에 끼워 넣기(SPEC-015), 고른 것이 없으면 가운데에 놓기
   | ({ readonly type: 'nudge' } & Nudge) // 화살표: 고른 것을 한 칸 옮기기
   | { readonly type: SimpleAction }
 
@@ -118,6 +118,7 @@ const DIGITS = `1~${KINDS.length}`
 const EDIT: readonly Shortcut[] = [
   // 끄는 중에 놓으면 끌던 것이 두 단계로 갈리고 고른 것이 바뀌어 손동작 중에는 받지 않는다(되돌리기와 같다)
   { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onCluster: false }) },
+  { label: '끼워 넣기(연결을 고른 채)', keys: () => [[DIGITS]] },
   { label: '가운데에 놓기(고른 것이 없을 때)', keys: () => [[DIGITS]] },
   { label: '네모로 고르기', keys: () => [['Shift', '끌기']] },
   { label: '더하고 빼기', keys: () => [['Shift', '누르기']] },

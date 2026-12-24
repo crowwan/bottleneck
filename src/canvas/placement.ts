@@ -2,19 +2,23 @@
 // 화면 좌표 → 캔버스 좌표는 React Flow 의 screenToFlowPosition 이라 ReactFlowProvider 안에서만 구할 수 있다.
 // 자리는 블록의 가운데가 그 점(포인터·보이는 곳의 가운데)에 오는 블록 왼쪽 위다. 20px 격자에는 놓기 명령이 맞춘다
 
+import type { Kind } from '../sim/architecture'
 import type { Selection } from './selection'
 
 export type Spot = { readonly x: number; readonly y: number }
 export type Size = { readonly width: number; readonly height: number }
+// 놓을 자리와 끼워질 연결의 id(SPEC-015). 끼워지지 않으면 null
+export type DropPlace = { readonly spot: Spot; readonly connection: string | null }
 export type ScreenRect = { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
 
 export type CanvasPlacement = {
   // 보이는 곳의 가운데(밀고 확대한 지금 화면 그대로). 넓은 화면은 조각에 가려지지 않는 안쪽 영역의 가운데다(SPEC-014). 캔버스가 아직 없으면 null
   centerSpot(): Spot | null
   // 화면 좌표의 포인터 자리. 캔버스 밖이거나 위에 뜬 조각 · 카드 위면 null(아무것도 놓지 않는다)
-  dropSpot(clientX: number, clientY: number): Spot | null
+  dropPlace(kind: Kind, clientX: number, clientY: number): DropPlace | null
   // 놓기 줄에서 끄는 동안: 올리면 뜨는 정보를 닫고 띄우지 않는다
   dragStart(): void
+  dragOver(kind: Kind, clientX: number, clientY: number): boolean // 놓으면 끼워질 연결을 파랗게 하고 안내를 띄운다. 끼워지는가
   dragEnd(): void
   // 고른 것을 지운 뒤 포커스를 캔버스로(사라진 단추·블록에 남지 않게, SPEC-003 "지우기")
   focus(): void

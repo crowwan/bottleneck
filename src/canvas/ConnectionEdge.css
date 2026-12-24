@@ -20,6 +20,11 @@
   stroke-dasharray: var(--road-dash);
 }
 
+/* 끄는 것을 놓으면 끼워질 연결(SPEC-015): 굵기와 이어짐 · 끊김은 그대로 두고 파랗게 */
+.connection-line[data-insertable='true'] {
+  stroke: var(--color-insert);
+}
+
 /* 누르는 자리(React Flow 가 선마다 까는 보이지 않는 선): 길의 양쪽으로 --road-reach 씩 */
 .connection-road .react-flow__edge-interaction {
   stroke-width: calc(var(--road-w, var(--edge-w)) + 2 * var(--road-reach));
@@ -48,6 +53,10 @@
 
 .connection-arrow-ink {
   fill: var(--color-ink);
+}
+
+.connection-arrow-insert {
+  fill: var(--color-insert);
 }
 
 /* 올리면 정보가 뜨는 선(SPEC-010). 고를 수 없는 좁은 화면에서는 React Flow 가 선의 포인터를 끄므로 다시 받는다 */

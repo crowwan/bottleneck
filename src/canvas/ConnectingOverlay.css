@@ -1,9 +1,0 @@
-/* 이을 수 없는 이유의 자리: 포인터의 오른쪽 아래, 올리면 뜨는 정보와 같은 간격(--tip-gap)·끝 여백(--tip-edge).
- * 안쪽 영역의 끝을 넘는 축만 뒤집는 자리는 ConnectingOverlay 가 transform 으로 준다. 포인터를 가로막지 않는다 */
-.connecting-reason {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 10;
-  pointer-events: none;
-}
