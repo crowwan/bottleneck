@@ -1,5 +1,6 @@
 import {
   Background,
+  EdgeLabelRenderer,
   Panel,
   ReactFlow,
   ReactFlowProvider,
@@ -22,6 +23,8 @@ import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
+import { DiagramFrames } from './DiagramFrames'
+import { diagramFramesOf } from './diagramRects'
 import { clusterFrameOf } from './frameRect'
 import { createRoadStore } from './roadStore'
 import { RoadContext } from './RoadContext'
@@ -102,10 +105,11 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
   const shown = useMemo(() => (boxed === null ? selection : addElements(selection, boxed)), [selection, boxed])
-  const { nodes, edges } = useFlow(architecture, editable, shown)
-  // 클러스터의 틀(SPEC-010). 옮기는 동안 아키텍처를 따라 커지고 줄어든다
-  const { elements, connections } = architecture
-  const frame = useMemo(() => clusterFrameOf({ elements, connections }), [elements, connections])
+  const { nodes, edges, layout } = useFlow(architecture, editable, shown)
+  // 클러스터의 틀(SPEC-010)과 구성도의 틀(SPEC-016). 옮기는 동안 자리를 따라 커지고 줄어든다. 자리·이름·연결이 그대로면 다시 구하지 않는다
+  const clusterFrame = useMemo(() => clusterFrameOf(layout), [layout])
+  const diagramFrames = useMemo(() => diagramFramesOf(layout.elements, clusterFrame), [layout, clusterFrame])
+  const frame = diagramFrames[0]?.rect ?? null // 가장 바깥의 틀. 전체 보기와 처음 자리가 이것까지 맞춘다
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   const roads = useMemo(() => createRoadStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
@@ -122,7 +126,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   // 블록을 끄는 동안에는 고른 블록이 카드에 가려져도 캔버스를 밀지 않는다(포인터 밑에서 달아난다). 놓은 뒤에 민다
   const [dragging, setDragging] = useState(false)
   const pickedId = onlyElementId(selection)
-  const picked = elements.find(({ id }) => id === pickedId) ?? null
+  const picked = architecture.elements.find(({ id }) => id === pickedId) ?? null
 
   function tipBound(): TipAnchor {
     if (cover === 'none' || section.current === null) return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
@@ -184,7 +188,11 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             isValidConnection={connecting.handlers?.isValidConnection}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
-            {frame && <LiveClusterFrame loop={loop} rect={frame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
+            {/* 뷰포트에 붙는 층(까닭은 LiveClusterFrame.tsx) */}
+            <EdgeLabelRenderer>
+              <DiagramFrames frames={diagramFrames} />
+            </EdgeLabelRenderer>
+            {clusterFrame && <LiveClusterFrame loop={loop} rect={clusterFrame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
             <InitialView refit={!editable} frame={frame} />
             {editable && <UncoverPicked picked={dragging ? null : picked} section={section} />}
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
@@ -240,7 +248,7 @@ function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
   return null
 }
 
-// 전체 보기: 모든 요소와 클러스터의 틀이 들어오게(SPEC-010 AC-20). React Flow 의 fitView 는 요소만 알아 직접 놓는다. 요소가 없으면 그대로 둔다.
+// 전체 보기: 모든 요소와 틀이 들어오게(SPEC-010 AC-20, SPEC-016). React Flow 의 fitView 는 요소만 알아 직접 놓는다. 요소가 없으면 그대로 둔다.
 // 보이는 곳의 크기는 받은 캔버스(section)에서 바로 잰다: React Flow 가 가진 크기는 다음 프레임에야 바뀌어, 그래프 띠를 펼친 직후에 맞추면 펼치기 전의 높이로 놓인다
 function useFitView(frame: Rect | null): (section: HTMLElement | null) => void {
   const { getNodes, getNodesBounds, setViewport } = useReactFlow()

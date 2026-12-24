@@ -27,6 +27,8 @@ describe('SPEC-003 놓고 잇기 — React Flow 의 요소·연결을 새로 만
 
     expect(result.current.nodes).toBe(before.nodes)
     expect(result.current.edges).toBe(before.edges)
+    // 틀의 네모(SPEC-016)는 layout 에서 구하므로 이때 다시 구해지지 않는다
+    expect(result.current.layout).toBe(before.layout)
   })
 
   it('AC-8 요소의 자리가 바뀌면 새로 만들고, 그 요소가 새 자리에 놓인다', () => {

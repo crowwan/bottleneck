@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emptyFloorPoint, expectInView, innerAreaOf, opened } from './docPage'
+import { emptyFloorPoint, expectInView, innerAreaOf, opened, openTwoRows } from './docPage'
 
 // SPEC-003 "놓으면서 잇는 ＋" 가운데 실제 배치·포커스가 있어야 확인되는 것: ＋ 의 자리(오른쪽 아래 모서리)와 붙는 자리가
 // 겹치지 않는지, 누르면 판이 뜨고 잇기가 시작되지 않는지, 확대를 따라가는지, 탭 순서(블록 → ＋), 판의 키보드, 잇는 중 숨김.
@@ -112,6 +112,7 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   test('AC-13 종류를 고르면 오른쪽 한 칸에 새 요소가 연결과 함께 생겨 고른 상태가 된다. 자리가 차 있으면 아래 줄로 내려간다. 화면 밖이면 확대는 그대로 두고 화면이 따라간다', async ({
     page,
   }) => {
+    await openTwoRows(page)
     await blockNamed(page, '캐시').click()
     const zoom = await zoomOf(page)
     const cache = await boxOf(blockNamed(page, '캐시'))
@@ -167,6 +168,7 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   })
 
   test('키보드로 이어 고르다 새 요소가 화면 밖에 놓이면 화면이 따라간다', async ({ page }) => {
+    await openTwoRows(page)
     await blockNamed(page, '작업 처리').focus()
     await page.keyboard.press('Enter')
     const [before, zoom] = [await boxOf(blockNamed(page, '작업 처리')), await zoomOf(page)]

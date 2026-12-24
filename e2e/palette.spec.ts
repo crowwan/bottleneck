@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emptyFloorPoint, expectInView, innerAreaOf, opened, openTraffic, shownBlocksOf, trafficSheetOf } from './docPage'
+import { emptyFloorPoint, expectInView, innerAreaOf, opened, openTraffic, shownBlocksOf, trafficSheetOf, openTwoRows } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -169,6 +169,7 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
   test('AC-4 캔버스에 놓으면 그 자리(20px 격자, 블록 가운데가 포인터)에 첫 제품 EKS 가 하나 생기고 고른 상태가 된다', async ({
     page,
   }) => {
+    await openTwoRows(page)
     const floor = await floorPoint(page)
     await startDrag(page, '컴퓨트', floor)
     await page.mouse.up()
@@ -296,6 +297,7 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
   })
 
   test('종류를 거듭 눌러 비켜 간 요소가 화면 밖이면 확대는 그대로 두고 화면이 따라간다', async ({ page }) => {
+    await openTwoRows(page)
     const [before, zoom] = [await boxOf(blockNamed(page, 'ALB')), await zoomOf(page)]
     for (const name of ['EKS', 'EKS 2']) {
       await paletteButton(page, '컴퓨트').click()

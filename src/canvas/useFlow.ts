@@ -5,12 +5,13 @@ import type { Architecture } from '../sim/architecture'
 import type { Selection } from './selection'
 import { architectureToFlow, sameLayout, type Flow } from './toFlow'
 
-export function useFlow(architecture: Architecture, editable: boolean, selection: Selection | null): Flow {
+// layout: 마지막으로 그린 아키텍처. 자리로 구하는 것(틀의 네모)이 트래픽·설정값의 바뀜에 다시 구해지지 않게 같이 돌려준다
+export function useFlow(architecture: Architecture, editable: boolean, selection: Selection | null): Flow & { layout: Architecture } {
   // 마지막으로 그린 아키텍처. 그리는 모양이 달라질 때만 바꾼다(앞 렌더의 값을 기억하는 React 의 방법)
   const [drawn, setDrawn] = useState(architecture)
   const layoutChanged = !sameLayout(drawn, architecture)
   if (layoutChanged) setDrawn(architecture)
   const layout = layoutChanged ? architecture : drawn
 
-  return useMemo(() => architectureToFlow(layout, { editable, selection }), [layout, editable, selection])
+  return useMemo(() => ({ ...architectureToFlow(layout, { editable, selection }), layout }), [layout, editable, selection])
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAreaOf, nameButtonOf, opened, openFromMenu, openGraph, paletteButton, shownBlocksOf, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAreaOf, nameButtonOf, opened, openFromMenu, openGraph, paletteButton, shownBlocksOf, type Box, openTwoRows } from './docPage'
 
 // SPEC-014 "가려지지 않게"(#305) 가운데 실제 배치가 있어야 확인되는 것: 처음 자리와 전체 보기가 안쪽 영역에 드는지, 카드에 가려지는 블록을
 // 고르면 캔버스가 밀리는지, 놓는 자리, ＋ 의 종류 판과 올리면 뜨는 정보가 조각에 가려지지 않는지. 네모의 계산은 src/canvas/innerArea.test.ts · viewport.test.ts
@@ -157,6 +157,7 @@ test.describe('SPEC-014 가려지지 않게 — 카드에 가려지는 블록', 
 
   test('고르지 않은 블록을 카드 자리에서 끄는 동안에는 캔버스가 가만히 있고, 놓은 뒤에 밀린다', async ({ page }) => {
     await visit(page)
+    await openTwoRows(page)
     const user = await boxOf(blockNamed(page, '사용자'))
     const db = await boxOf(blockNamed(page, 'DB'))
     const from = centerOf(user)
@@ -219,6 +220,7 @@ test.describe('SPEC-014 가려지지 않게 — 놓기', () => {
 test.describe('SPEC-014 가려지지 않게 — ＋ 의 종류 판과 올리면 뜨는 정보', () => {
   test('오른쪽 끝과 아래 끝에서 ＋ 의 종류 판이 안쪽 영역 안으로 뒤집히고 조각보다 위에 보인다', async ({ page }) => {
     await visit(page)
+    await openTwoRows(page)
     const api = await boxOf(blockNamed(page, 'API 서버'))
     // 뒤집지 않은 판이 창에는 들지만 놓기 조각과 조작 조각에는 닿는 자리
     await drag(page, await emptyFloorPoint(page), { x: 1060 - (api.x + api.width), y: 500 - (api.y + api.height) })

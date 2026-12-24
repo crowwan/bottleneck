@@ -10,7 +10,7 @@ import {
   type NodeSettings,
   type SimElement,
 } from '../sim/architecture'
-import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
 import { EXAMPLES } from '../sim/examples'
 import { validateArchitecture } from '../sim/validate'
@@ -27,7 +27,7 @@ import {
 import { overlaps } from './footprint'
 import { firstUnusedNumber } from './ids'
 
-const BASE = BASELINE_ARCHITECTURE
+const BASE = BASELINE_BEFORE_FRAMES // 가로 200 · 세로 180 간격의 두 줄. 옮기기와 비키기의 숫자를 이 간격으로 잰다
 const NEXT = firstUnusedNumber(BASE)
 
 // 성공한 결과만 꺼낸다. 실패면 테스트를 멈춘다
