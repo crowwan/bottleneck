@@ -235,10 +235,15 @@ test.describe('SPEC-014 가려지지 않게 — ＋ 의 종류 판과 올리면 
     await expect.poll(async () => Math.abs((await boxOf(blockNamed(page, 'API 서버'))).x + api.width - 1240)).toBeLessThan(2)
     await blockNamed(page, 'API 서버').focus()
     await page.keyboard.press('Enter')
+    // 고른 직후 React Flow 가 블록을 다시 재는 동안(숨김) 누른 키는 사라진다. 다시 보인 뒤에 누르고, 판이 열릴 때까지 되풀이한다
+    await expect(plusOf(page)).toBeVisible()
+    await shownBlocksOf(page)
     await page.keyboard.press('Tab')
     await expect(plusOf(page)).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(pickerOf(page).getByRole('button').first()).toBeFocused()
+    await expect(async () => {
+      if ((await pickerOf(page).count()) === 0) await page.keyboard.press('Enter')
+      await expect(pickerOf(page).getByRole('button').first()).toBeFocused({ timeout: 500 })
+    }).toPass()
     await expectPickerOnTop(page)
 
     const before = await boxOf(pickerOf(page))

@@ -225,7 +225,7 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     page,
   }) => {
     // 작업 처리의 오른쪽 아래가 안쪽 영역(SPEC-014)의 오른쪽 아래에서 40px 안쪽에 오게 빈 바닥을 끌어 캔버스를 민다.
-    // 조작 조각이 아직 두 줄이라(#306 전) 블록을 누를 수 있게 창을 높인다
+    // 접힌 그래프 띠가 조작 조각 위에 있어(#307 전) 블록을 누를 수 있게 창을 높인다
     await page.setViewportSize({ width: 1280, height: 1000 })
     const canvas = innerAreaOf(page)
     const worker = await boxOf(blockNamed(page, '작업 처리'))

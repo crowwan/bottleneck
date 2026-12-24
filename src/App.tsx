@@ -22,12 +22,15 @@ import { createCostStore } from './cost/costStore'
 import { LiveCost } from './cost/LiveCost'
 import { finishedNotice } from './controls/loadTest'
 import { ShortcutsDialog, type ShortcutsDialogHandle } from './controls/ShortcutsDialog'
+import { ControlsBar } from './controls/ControlsBar'
 import { TimeControls } from './controls/TimeControls'
 import { TrafficControl } from './controls/TrafficControl'
+import { TrafficPart, type TrafficActions } from './controls/TrafficPart'
+import { useSliderEnds } from './controls/useSliderEnds'
 import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
-import { shortcutOf, usesCommandKey, type DialogKind, type Overlay, type ShortcutAction, type TopMenu } from './controls/shortcuts'
+import { shortcutOf, usesCommandKey, type DialogKind, type Overlay, type ShortcutAction, type OpenedPart } from './controls/shortcuts'
 import { stepSpeed } from './controls/speeds'
-import { sliderMax, sourcesOf, type TrafficSource } from './controls/traffic'
+import { sourcesOf, type TrafficSource } from './controls/traffic'
 import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
@@ -40,7 +43,7 @@ import { createGraphHistory } from './graph/history'
 import { LiveStrip } from './graph/LiveStrip'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { WideFrame } from './layout/WideFrame'
-import { Elapsed } from './loop/Elapsed'
+import { Elapsed, ElapsedOfTest } from './loop/Elapsed'
 import type { EntryId } from './learn/entries'
 import { LearnDialog, type LearnDialogHandle } from './learn/LearnDialog'
 import { useLearn } from './learn/useLearn'
@@ -68,8 +71,7 @@ import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
-import { NO_VALUE } from './summary/summarize'
-import { Summary, SummaryView } from './summary/Summary'
+import { Summary, SummaryPiece, SummaryPieceView } from './summary/Summary'
 import './App.css'
 
 type AppProps = {
@@ -126,8 +128,10 @@ export function App({
   // 그래프 띠의 펼침. 처음에는 접혀 있다(SPEC-014 "그래프": 캔버스를 가리지 않게). 저장하지 않는다
   const [graphOpen, setGraphOpen] = useState(false)
   const folds = useGroupFolds(usedStorage)
-  // 위 줄에서 펼친 것(이름 메뉴 · 비용 내역). 한 번에 하나만 열린다
-  const [topMenu, setTopMenu] = useState<TopMenu | null>(null)
+  // 위 줄이나 조각에서 펼친 것(이름 메뉴 · 비용 내역 · 트래픽 판). 한 번에 하나만 열린다
+  const [openedPart, setOpenedPart] = useState<OpenedPart | null>(null)
+  // 좁은 화면에는 트래픽 판이 없다. 열어 둔 채 좁아지면 닫는다(보이지 않는 판이 단축키를 막지 않게)
+  if (!wide && openedPart === 'traffic') setOpenedPart(null)
   // 줄을 고른 뒤 포커스는 이름 단추로(닫힌 메뉴의 줄에 남지 않게). 다시 세운 위 줄의 단추에 주려고 그린 뒤에 준다
   const nameButton = useRef<HTMLButtonElement>(null)
   const [focusName, setFocusName] = useState(0)
@@ -137,7 +141,7 @@ export function App({
   // 줄을 고르면 메뉴를 닫고 포커스는 이름 단추로(다른 것 열기·파일 줄). 열지 못한 알림을 닫아도 이름 단추로(불러오기를 시작한 곳)
   const focusNameButton = useCallback(() => setFocusName((count) => count + 1), [])
   const closeMenu = useCallback(() => {
-    setTopMenu(null)
+    setOpenedPart(null)
     focusNameButton()
   }, [focusNameButton])
   // "파일 불러오기"가 누르는 숨긴 파일 입력. 메뉴가 닫혀도 남게 메뉴 밖에 둔다
@@ -204,7 +208,7 @@ export function App({
         name={`${WHATS_NEW}, ${versionLabel(version)}`}
         onOpen={whatsNew.open}
       />
-      <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={topMenu === 'nameMenu'} onOpenChange={(open) => setTopMenu(open ? 'nameMenu' : null)} buttonRef={nameButton}>
+      <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={openedPart === 'nameMenu'} onOpenChange={(open) => setOpenedPart(open ? 'nameMenu' : null)} buttonRef={nameButton}>
         <KeptRows workspace={workspace} onRestore={restoreKept} />
         <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
         <FileRows workspace={workspace} onChoose={() => fileInput.current?.click()} onDone={closeMenu} />
@@ -217,7 +221,7 @@ export function App({
   return (
     <>
       {problems.length > 0 ? (
-        <ProblemView docParts={docParts} problems={problems} duration={architecture.duration} speed={speed} wide={wide} roomy={roomy} onToggleShortcuts={toggleShortcuts} onToggleLearn={toggleLearn} />
+        <ProblemView docParts={docParts} problems={problems} speed={speed} wide={wide} roomy={roomy} onToggleShortcuts={toggleShortcuts} onToggleLearn={toggleLearn} />
       ) : (
         <LiveView
           key={opened.count}
@@ -239,9 +243,11 @@ export function App({
           onGraphToggle={() => setGraphOpen((open) => !open)}
           folds={folds}
           mac={mac}
-          overlay={dialog ?? topMenu}
-          costOpen={topMenu === 'cost'}
-          onCostOpenChange={(open) => setTopMenu(open ? 'cost' : null)}
+          overlay={dialog ?? openedPart}
+          costOpen={openedPart === 'cost'}
+          onCostOpenChange={(open) => setOpenedPart(open ? 'cost' : null)}
+          trafficOpen={openedPart === 'traffic'}
+          onTrafficOpenChange={(open) => setOpenedPart(open ? 'traffic' : null)}
           onToggleShortcuts={toggleShortcuts}
           onToggleLearn={toggleLearn}
           onLearnEntry={learn.openAt}
@@ -259,7 +265,6 @@ export function App({
 type ProblemViewProps = {
   docParts: ReactNode
   problems: readonly Problem[]
-  duration: number
   speed: number
   wide: boolean
   roomy: boolean
@@ -269,7 +274,7 @@ type ProblemViewProps = {
 
 // 검사를 통과하지 못한 아키텍처의 화면. 넓으면 조각 넷은 그대로이고 캔버스 자리에 문제 목록이 온다(SPEC-014).
 // 돌 계산이 없어 요약에는 값이 없고 놓기와 조작의 단추는 꺼져 있다. 이름 메뉴로 다른 것을 열면 돌아온다. 좁으면 위 줄과 문제 목록뿐이다
-function ProblemView({ docParts, problems, duration, speed, wide, roomy, onToggleShortcuts, onToggleLearn }: ProblemViewProps) {
+function ProblemView({ docParts, problems, speed, wide, roomy, onToggleShortcuts, onToggleLearn }: ProblemViewProps) {
   if (!wide) {
     return (
       <div className="app">
@@ -282,11 +287,15 @@ function ProblemView({ docParts, problems, duration, speed, wide, roomy, onToggl
     <WideFrame
       roomy={roomy}
       doc={docParts}
-      summary={<SummaryView responseTime={NO_VALUE} errorRate={NO_VALUE} firstDown={null} />}
+      summary={<SummaryPieceView values={null} brief={!roomy} />}
       palette={<Palette canUndo={false} canRedo={false} onUndo={ignore} onRedo={ignore} showDigits onShowLearn={onToggleLearn} onShowShortcuts={onToggleShortcuts} />}
       controls={
         <fieldset className="controls-off" disabled>
-          <TimeControls duration={duration} onDurationChange={ignore} running={false} finished={false} onRunningChange={ignore} onReset={ignore} speed={speed} onSpeedChange={ignore} />
+          <ControlsBar running={false} finished={false} onRunningChange={ignore} onReset={ignore} speed={speed} onSpeedChange={ignore}>
+            <button type="button" className="control-button">
+              모양 · 길이
+            </button>
+          </ControlsBar>
         </fieldset>
       }
     >
@@ -329,11 +338,14 @@ type LiveViewProps = {
   onGraphToggle(): void
   // 카드에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
   folds: GroupFolds
-  // 앱 위에 떠 있는 것(이름 메뉴·비용 내역·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
+  // 앱 위에 떠 있는 것(이름 메뉴·비용 내역·트래픽 판·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
   overlay: Overlay | null
   // 비용 내역의 펼침. 이름 메뉴와 하나만 열리게 App 이 갖는다
   costOpen: boolean
   onCostOpenChange(open: boolean): void
+  // 트래픽 판의 펼침(넓은 화면). 비용 내역과 같다
+  trafficOpen: boolean
+  onTrafficOpenChange(open: boolean): void
   mac: boolean // 단축키가 ⌘ 인가 Ctrl 인가
   // 단축키 목록 창을 연다. 떠 있으면 닫는다("?" 키, 놓기 줄의 ? 단추)
   onToggleShortcuts(): void
@@ -347,7 +359,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·카드 없이 보기만 한다
-function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
+function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -423,8 +435,22 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   )
   const palette = usePaletteDrop(canvas, placeAtCenter, placeElement)
   const panelActions = useMemo(() => createPanelActions(editorStore), [editorStore])
-  // 슬라이더의 처음 끝은 처음 값의 4배
-  const initialMax = useMemo(() => new Map(sourcesOf(initial).map((source) => [source.id, sliderMax(source.requestsPerSecond)])), [initial])
+  const sources = sourcesOf(architecture)
+  const sliderEnds = useSliderEnds(sources)
+  // 트래픽: 숫자 칸과 모양은 한 단계, 슬라이더(끌기 한 번·화살표 키를 잇달아)는 놓거나 떠날 때 한 단계. 카드의 슬라이더와 같은 길이다
+  const trafficActions: TrafficActions = {
+    sliderEnd: sliderEnds.endOf,
+    change(source, value) {
+      sliderEnds.extend(source.id, value)
+      panelActions.edit(trafficCommand(source, value))
+    },
+    slide: (source, value) => panelActions.slide(trafficCommand(source, value)),
+    settle: panelActions.settle,
+    changeShape: (source, shape) => panelActions.edit(shapeCommand(source, shape)),
+  }
+  function changeDuration(duration: number): void {
+    panelActions.edit({ type: 'setDuration', duration })
+  }
 
   // 고른 것을 지운다(패널의 "지우기"·Delete·Backspace). 요소면 닿은 연결도 한 단계로(명령). 고른 것을 풀고 포커스는 캔버스로
   // (사라진 단추·블록에 남지 않게). 지운 요소의 모양이 한 번 더 그려져도 깨지지 않는다(blockStore 가 null, 모양은 빈 것)
@@ -556,54 +582,20 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const summary = (
-    <>
-      <Summary loop={loop} />
-      <LiveCost costs={costs} elements={architecture.elements} short={!roomy} open={costOpen} onOpenChange={onCostOpenChange} />
-    </>
-  )
+  const cost = <LiveCost costs={costs} elements={architecture.elements} short={!roomy} open={costOpen} onOpenChange={onCostOpenChange} />
   const notice = <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
   const graph = (
     <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
       {showsCluster ? <LiveCluster loop={loop} picked={pickedDeployment} /> : null}
     </LiveStrip>
   )
-  const controls = (
-    <>
-      {sourcesOf(architecture).map((source) => (
-        <TrafficControl
-          key={source.id}
-          name={source.name}
-          value={source.requestsPerSecond}
-          shape={source.shape}
-          initialMax={initialMax.get(source.id) ?? sliderMax(source.requestsPerSecond)}
-          // 숫자 칸은 한 단계, 슬라이더(끌기 한 번·화살표 키를 잇달아)는 놓거나 떠날 때 한 단계. 카드의 슬라이더와 같은 길이다
-          onChange={(value) => panelActions.edit(trafficCommand(source, value))}
-          onSlide={(value) => panelActions.slide(trafficCommand(source, value))}
-          onSettle={panelActions.settle}
-          onShapeChange={(shape) => panelActions.edit(shapeCommand(source, shape))}
-        />
-      ))}
-      <TimeControls
-        duration={architecture.duration}
-        onDurationChange={(duration) => panelActions.edit({ type: 'setDuration', duration })}
-        running={running}
-        finished={finished}
-        onRunningChange={onRunningChange}
-        onReset={() => loop.reset()}
-        speed={speed}
-        onSpeedChange={onSpeedChange}
-      />
-      <Elapsed loop={loop} />
-    </>
-  )
-
   if (!wide) {
     return (
       <div className="app" onFocus={editActions.settle}>
         <AppTop>
           {docParts}
-          {summary}
+          <Summary loop={loop} />
+          {cost}
         </AppTop>
         <div className="app-stage">
           <Canvas ref={canvas} architecture={architecture} loop={loop} selection={selection} onShowLearn={onToggleLearn}>
@@ -611,7 +603,32 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
           </Canvas>
           {graph}
         </div>
-        <footer className="app-controls">{controls}</footer>
+        <footer className="app-controls">
+          {sources.map((source) => (
+            <TrafficControl
+              key={source.id}
+              name={source.name}
+              value={source.requestsPerSecond}
+              max={trafficActions.sliderEnd(source)}
+              shape={source.shape}
+              onChange={(value) => trafficActions.change(source, value)}
+              onSlide={(value) => trafficActions.slide(source, value)}
+              onSettle={trafficActions.settle}
+              onShapeChange={(shape) => trafficActions.changeShape(source, shape)}
+            />
+          ))}
+          <TimeControls
+            duration={architecture.duration}
+            onDurationChange={changeDuration}
+            running={running}
+            finished={finished}
+            onRunningChange={onRunningChange}
+            onReset={() => loop.reset()}
+            speed={speed}
+            onSpeedChange={onSpeedChange}
+          />
+          <Elapsed loop={loop} />
+        </footer>
       </div>
     )
   }
@@ -622,7 +639,12 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
         // 포커스가 옮겨 가면 블록 밖에서 화살표로 옮기던 묶음을 닫는다(블록에서 옮기던 것은 블록이 닫는다)
         onFocus={editActions.settle}
         doc={docParts}
-        summary={summary}
+        summary={
+          <>
+            <SummaryPiece loop={loop} brief={!roomy} />
+            {cost}
+          </>
+        }
         palette={
           <Palette
             onPick={palette.onPick}
@@ -651,7 +673,27 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
             onDelete={deleteSelected}
           />
         }
-        controls={controls}
+        controls={
+          <ControlsBar
+            running={running}
+            finished={finished}
+            onRunningChange={onRunningChange}
+            onReset={() => loop.reset()}
+            elapsed={<ElapsedOfTest loop={loop} duration={architecture.duration} />}
+            speed={speed}
+            onSpeedChange={onSpeedChange}
+          >
+            <TrafficPart
+              sources={sources}
+              actions={trafficActions}
+              duration={architecture.duration}
+              onDurationChange={changeDuration}
+              withSlider={roomy}
+              open={trafficOpen}
+              onOpenChange={onTrafficOpenChange}
+            />
+          </ControlsBar>
+        }
         graph={graph}
         notice={notice}
       >

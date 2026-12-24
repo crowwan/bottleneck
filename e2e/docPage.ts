@@ -90,6 +90,21 @@ export async function openGraph(page: Page): Promise<void> {
   await page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프', expanded: false }).click()
 }
 
+// 트래픽 판(발생원마다의 트래픽 · 모양과 시험 길이, SPEC-014)
+export function trafficSheetOf(page: Page): Locator {
+  return page.getByRole('group', { name: '트래픽', exact: true })
+}
+
+// 조작 조각의 "모양 · 길이"로 트래픽 판을 연다
+export async function openTraffic(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '모양 · 길이', expanded: false }).click()
+  await expect(trafficSheetOf(page)).toBeVisible()
+}
+
+export async function closeTraffic(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '모양 · 길이', expanded: true }).click()
+}
+
 export async function boxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox()
   if (box === null) throw new Error('화면에 그려지지 않았다')

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, opened, openFromMenu } from './docPage'
+import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, boxOf, elapsedSeconds, opened, openFromMenu, openTraffic } from './docPage'
 
 // SPEC-004 이름 메뉴와 예시 열기: 실제 배치(메뉴의 자리·말줄임·위 줄 한 줄), 키보드, 새로 고침으로 본다
 // (AC-8·10·11·12·13·14·15·16·21·28·29·30). 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다
@@ -186,7 +186,7 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
     await expect(nameButtonOf(page)).toHaveAccessibleName('이름 없는 아키텍처')
     await expect(blocksOf(page)).toHaveCount(0)
     await expect(canvasOf(page).getByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).toBeVisible()
-    await expect(page.getByRole('banner').getByText('응답 시간').locator('..')).toContainText('—')
+    await expect(page.getByRole('banner').getByRole('status').locator('..')).toContainText('—')
     await expect(sliderOf(page)).toHaveCount(0)
   })
 
@@ -237,12 +237,12 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
   })
 
   for (const width of [800, 1280]) {
-    test(`AC-15 폭 ${width} 에서 긴 이름은 단추에서 말줄임이 되고 위 줄의 요약을 밀어내지 않는다(위 줄 높이 그대로)`, async ({ page }) => {
+    test(`AC-15 폭 ${width} 에서 긴 이름은 단추에서 말줄임이 되고 요약 조각을 밀어내지 않는다(문서 조각의 높이 그대로)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/')
       await opened(page)
-      const before = await boxOf(page.getByRole('banner'))
-      const summary = await boxOf(page.getByRole('banner').getByText('응답 시간'))
+      const before = await boxOf(page.getByRole('region', { name: '문서', exact: true }))
+      const summary = await boxOf(page.getByRole('banner').getByRole('status'))
 
       await rename(page, LONG_NAME)
       await page.keyboard.press('Escape') // 이름 칸에서 끝난다
@@ -250,9 +250,9 @@ test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
       await page.keyboard.press('Escape') // 메뉴를 닫는다
       await expect(menuOf(page)).toHaveCount(0)
       await expect(nameButtonOf(page)).toHaveAccessibleName(LONG_NAME)
-      const after = await boxOf(page.getByRole('banner'))
+      const after = await boxOf(page.getByRole('region', { name: '문서', exact: true }))
       expect(after.height).toBe(before.height)
-      const summaryAfter = await boxOf(page.getByRole('banner').getByText('응답 시간'))
+      const summaryAfter = await boxOf(page.getByRole('banner').getByRole('status'))
       expect(summaryAfter.y).toBe(summary.y)
 
       const text = nameButtonOf(page).locator('.doc-name-text')
@@ -278,6 +278,7 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
 
     await rowOf(page, AUTOSCALE_NAME).click()
     await expect(nameButtonOf(page)).toHaveAccessibleName(AUTOSCALE_NAME)
+    await openTraffic(page)
     await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('spike')
   })
 
@@ -329,6 +330,7 @@ test.describe('SPEC-008 확장 방식 설정 — 예시 여섯째', () => {
     await expect(examples.nth(6)).toHaveAccessibleName(MEMORY_NAME)
 
     await rowOf(page, IDLE_NAME).click()
+    await openTraffic(page)
     await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('burst')
     await expect(blockNamed(page, '워커')).toHaveAccessibleName(/^워커, 쉬는 중,/)
   })

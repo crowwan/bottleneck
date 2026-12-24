@@ -397,47 +397,6 @@
   border: var(--border-w-thin) dashed var(--color-edge);
 }
 
-.catalog-floating .catalog-floating-main {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-block);
-}
-
-.catalog-floating-text {
-  min-height: var(--control-h);
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-/* 조각 안의 단추: 보이는 높이는 낮게, 누르는 곳은 위아래로 --touch-min(이름 단추와 같은 방식). 조각의 테두리에 붙어 보이지 않는다 */
-.catalog-floating .piece > .control-button {
-  position: relative;
-  min-height: 0;
-  padding-block: var(--space-stack-tight);
-}
-
-.catalog-floating .piece > .control-button::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: var(--touch-min);
-  transform: translateY(-50%);
-}
-
-.catalog-floating .piece > b,
-.catalog-floating .piece > span,
-.catalog-floating-text {
-  white-space: nowrap;
-}
-
-.catalog-floating-graph {
-  flex: 1 1 0;
-}
-
 .catalog-floating-cards {
   display: flex;
   flex-wrap: wrap;
