@@ -2,7 +2,7 @@
 import type { Architecture, SimElement } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
 import { fitToward, GRID, misfitsOf, nearestFit, REACH, shifted, type Misfits } from './fit'
-import type { Spot } from './footprint'
+import { freeSpot, type Spot } from './footprint'
 import { COLUMNS, TIDY_ASIDE, TIDY_COLUMN, TIDY_GAP, TIDY_ROW, zoneOf } from './tidy'
 
 const RIGHT: Spot = { x: GRID, y: 0 }
@@ -17,7 +17,8 @@ type Way = { readonly start: Spot; readonly step: Spot; readonly reach?: number 
 // block 은 놓을 요소이고, 그 자리(x, y)는 요소가 하나도 없을 때의 자리다. front(앞 요소)를 주면 이웃한 틀의 곁에 놓일 때 그 줄에 맞춘다
 export function homeSpot(architecture: Architecture, block: SimElement, front: SimElement | null = null): Spot {
   if (architecture.elements.length === 0) return { x: block.x, y: block.y }
-  const { start, step, reach } = wayHome(architecture.elements, block, front)
+  const { start: beside, step, reach } = wayHome(architecture.elements, block, front)
+  const start = freeSpot(architecture.elements, beside, step) // 어디에도 맞는 자리가 없어 여기에 두게 되더라도 다른 블록에 겹치지 않게
   const placed = { ...architecture, elements: [...architecture.elements, { ...block, ...start }] }
   const roomy = fitToward(placed, [block.id], step, { known: misfitsOf(architecture, TIDY_GAP), gap: TIDY_GAP }, reach)
   const known: Misfits = misfitsOf(architecture)

@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { Architecture, Kind } from '../sim/architecture'
+import { KINDS, type Architecture, type Kind } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { BLANK_ARCHITECTURE } from '../sim/examples'
+import { BLANK_ARCHITECTURE, EXAMPLES } from '../sim/examples'
 import { createElement, type ProductId } from '../sim/products'
 import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { applyCommand, type EditCommand } from './commands'
 import { createEditor, edit, endBatch, undo, type Editor } from './editor'
 import { misfitsOf, nearestFit, REACH } from './fit'
+import { overlaps } from './footprint'
 import { land, moveTo, nudge } from './moves'
 
 const at = (product: ProductId, x: number, y: number, id: string = product) => createElement(product, { id, name: '가', x, y })
@@ -24,6 +25,12 @@ function run(editor: Editor, command: EditCommand) {
   const result = edit(editor, command)
   if (!result.ok) throw new Error(result.reason)
   return result
+}
+
+// 그 블록과 겹친 블록들의 id
+function crowdedBy(architecture: Architecture, id: string | null): string[] {
+  const placed = placeOf(architecture, id)
+  return architecture.elements.filter((element) => element.id !== id && overlaps(element, placed)).map((element) => element.id)
 }
 
 // 끌어 놓기 한 번
@@ -193,6 +200,44 @@ describe('SPEC-016 맞는 자리 — 놓기 조각과 이어 놓기', () => {
       if (!result.ok) throw new Error(result.reason)
       expect([...misfitsOf(result.architecture)], JSON.stringify(command)).toEqual([])
     }
+  })
+
+  it('큐에서 꺼내는 연결에 끼운 컴퓨트가 뒤 블록에 겹치지 않는다: 사이에도 가까이에도 자리가 없어 제 틀의 곁으로 간다', () => {
+    const result = applyCommand(BASELINE_ARCHITECTURE, { type: 'insertElement', connection: 'c6', element: { kind: 'compute' } }, 100)
+    if (!result.ok) throw new Error(result.reason)
+    expect(crowdedBy(result.architecture, result.created.elementId)).toEqual([])
+    expect([...misfitsOf(result.architecture)]).toEqual([])
+    expect(placeOf(result.architecture, result.created.elementId)).toEqual({ x: 480, y: -160 }) // API 서버의 위
+  })
+
+  it('둘레가 다 막혀 맞는 자리가 없으면 틀이 어긋난 채 놓이지만 다른 블록에 겹치지는 않는다', () => {
+    // SQS 의 자리(VPC 의 아래, 넣는 요소보다 왼쪽)에 틀 밖의 것 둘이 있다. 어디에 놓아도 리전 틀이 둘 가운데 하나를 품는다
+    const blocked: Architecture = { ...BLANK_ARCHITECTURE, elements: [at('externalAi', 0, 900), at('eks', 400, 720), at('user', 200, 900)] }
+    const result = run(createEditor(blocked), home('queue'))
+    expect(crowdedBy(result.editor.present, result.created.elementId)).toEqual([])
+  })
+
+  // 새 블록이 생기는 네 길 모두. 예시마다 할 수 있는 것을 다 해 본다
+  it.each(EXAMPLES.map(({ name, architecture }) => [name, architecture] as const))('"%s"에 끼우거나 이어 놓거나 눌러 놓거나 복제한 새 블록은 어떤 블록과도 겹치지 않고 틀도 어긋나지 않는다', (_, architecture) => {
+    const { elements, connections } = architecture
+    const commands: readonly EditCommand[] = [
+      ...KINDS.map((kind): EditCommand => ({ type: 'addAtHome', kind, x: 0, y: 0 })),
+      ...elements.map(({ id }): EditCommand => ({ type: 'duplicate', ids: [id] })),
+      ...elements.flatMap(({ id }) => KINDS.map((kind): EditCommand => ({ type: 'addConnected', from: id, kind }))),
+      ...connections.flatMap(({ id }) => KINDS.map((kind): EditCommand => ({ type: 'insertElement', connection: id, element: { kind } }))),
+    ]
+    const bad: string[] = []
+    let inserted = 0
+    for (const command of commands) {
+      const result = applyCommand(architecture, command, 100)
+      if (!result.ok) continue // 이을 수 없는 종류
+      const { elementId, duplicatedIds } = result.created
+      const wrong = [...crowdedBy(result.architecture, elementId ?? duplicatedIds[0]), ...misfitsOf(result.architecture)]
+      if (wrong.length > 0) bad.push([JSON.stringify(command), ...wrong].join(' '))
+      if (command.type === 'insertElement') inserted += 1
+    }
+    expect(bad).toEqual([])
+    expect(inserted).toBeGreaterThan(0)
   })
 
   it('gap 을 주면 그만큼 떨어진 자리를 찾는다', () => {
