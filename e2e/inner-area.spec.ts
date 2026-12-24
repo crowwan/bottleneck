@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAreaOf, menuOf, nameButtonOf, opened, openFromMenu, openGraph, openTwoRows, paletteButton, shownBlocksOf, trafficSheetOf, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAreaOf, menuOf, nameButtonOf, opened, openBlank, openFromMenu, openGraph, openTwoRows, paletteButton, shownBlocksOf, trafficSheetOf, type Box } from './docPage'
 
 // SPEC-014 "가려지지 않게"(#305) 가운데 실제 배치가 있어야 확인되는 것: 처음 자리와 전체 보기가 안쪽 영역에 드는지, 카드에 가려지는 블록을
 // 고르면 캔버스가 밀리는지, 놓는 자리, ＋ 의 종류 판과 올리면 뜨는 정보가 조각에 가려지지 않는지. 네모의 계산은 src/canvas/innerArea.test.ts · viewport.test.ts
@@ -150,7 +150,7 @@ test.describe('SPEC-014 가려지지 않게 — 카드에 가려지는 블록', 
   test('AC-12 카드에 가려지지 않는 블록을 고르면 캔버스가 밀리지 않는다', async ({ page }) => {
     await visit(page)
     const before = await boxOf(blockNamed(page, '사용자'))
-    for (const name of ['ALB', 'API 서버', 'DB']) {
+    for (const name of ['API 서버', '캐시', 'DB']) {
       await blockNamed(page, name).click()
       await expect(blockNamed(page, name)).toHaveAccessibleName(/, 고름$/)
       await expect(cardOf(page)).toBeVisible()
@@ -178,14 +178,10 @@ test.describe('SPEC-014 가려지지 않게 — 카드에 가려지는 블록', 
 
 test.describe('SPEC-014 가려지지 않게 — 놓기', () => {
   for (const graph of [false, true]) {
-    test(`AC-13 종류를 누르면 새 요소가 안쪽 영역의 가운데에 놓인다${graph ? '(그래프를 펼쳤으면 그 위의 가운데)' : ''}`, async ({ page }) => {
+    test(`AC-13 빈 캔버스에서 종류를 누르면 새 요소가 안쪽 영역의 가운데에 놓인다${graph ? '(그래프를 펼쳤으면 그 위의 가운데)' : ''}`, async ({ page }) => {
       await visit(page)
+      await openBlank(page) // 요소가 있으면 제 틀의 곁에 놓인다(SPEC-016)
       if (graph) await openGraph(page)
-      // 가운데를 빈 바닥으로 둔다(겹치면 비켜 놓인다)
-      const floor = await emptyFloorPoint(page)
-      const before = await boxOf(blockNamed(page, 'DB'))
-      await drag(page, floor, { x: 0, y: 420 })
-      await expect.poll(async () => (await boxOf(blockNamed(page, 'DB'))).y).toBeCloseTo(before.y + 420, 0)
 
       await paletteButton(page, '캐시').click()
 
@@ -312,9 +308,9 @@ test.describe('SPEC-014 가려지지 않게 — ＋ 의 종류 판과 올리면 
     expectWithin(innerAreaOf(page), await boxOf(tip), 'DB 의 정보')
 
     // 카드가 뜬 뒤에는 카드의 오른쪽에서만
-    await blockNamed(page, 'ALB').click()
-    await expect(tip).toContainText('로드 밸런서 · ALB')
-    await expect(async () => expectWithin(innerAreaOf(page, { card: true }), await boxOf(tip), 'ALB 의 정보')).toPass()
+    await blockNamed(page, 'API 서버').click()
+    await expect(tip).toContainText('API 서버')
+    await expect(async () => expectWithin(innerAreaOf(page, { card: true }), await boxOf(tip), 'API 서버의 정보')).toPass()
   })
   test('트래픽 판 · 비용 내역 · 이름 메뉴를 연 채 블록에 올리면 뜨는 정보가 그것과 겹치지 않는다', async ({ page }) => {
     await visit(page)
@@ -360,14 +356,14 @@ test.describe('SPEC-014 고른 직후의 키', () => {
       watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] })
       return seen
     })
-    for (const name of ['API 서버', 'ALB', '큐', 'DB']) {
+    for (const name of ['API 서버', '캐시', 'DB', '외부 AI API']) {
       await blockNamed(page, name).focus()
       // 기다리지 않고 잇달아: 고르기 → 한 칸 옮기기 → 되돌리기
       const before = await boxOf(blockNamed(page, name))
       await page.keyboard.press('Enter')
-      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('ArrowUp')
       await expect(blockNamed(page, name)).toHaveAccessibleName(/, 고름$/)
-      await expect.poll(async () => (await boxOf(blockNamed(page, name))).y).toBeGreaterThan(before.y + 5)
+      await expect.poll(async () => (await boxOf(blockNamed(page, name))).y).toBeLessThan(before.y - 5)
       await expect(blockNamed(page, name)).toBeFocused()
       await page.keyboard.press('Escape')
     }

@@ -1,6 +1,7 @@
 import { ClusterFrame, ClusterFrameHead } from '../canvas/ClusterFrame'
 import { DiagramFrames } from '../canvas/DiagramFrames'
-import { diagramFramesOf } from '../canvas/diagramRects'
+import { LandingSpot } from '../canvas/LandingSpots'
+import { diagramFramesOf, type DiagramFrameKind } from '../canvas/diagramRects'
 import { clusterFrameOf } from '../canvas/frameRect'
 import { ZoneBand } from '../canvas/ZoneBand'
 import { zoneNodesOf } from '../canvas/zoneNodes'
@@ -38,6 +39,11 @@ const DIAGRAM = [
 const DIAGRAM_CLUSTER = clusterFrameOf({ elements: DIAGRAM, connections: [] })
 const DIAGRAM_FRAMES = diagramFramesOf(DIAGRAM, DIAGRAM_CLUSTER)
 
+const DIAGRAM_SAMPLES: ReadonlyArray<{ caption: string; homes: readonly DiagramFrameKind[]; landing: boolean }> = [
+  { caption: '평소', homes: [], landing: false },
+  { caption: 'DB 를 끄는 동안: 들 틀과 놓이면 옮겨질 자리', homes: ['data'], landing: true },
+]
+
 export function DiagramFrameSection() {
   const outer = DIAGRAM_FRAMES[0]?.rect
   if (outer === undefined || DIAGRAM_CLUSTER === null) return null
@@ -45,20 +51,26 @@ export function DiagramFrameSection() {
     <Section title="구성도 틀">
       <p className="catalog-caption">리전은 긴 점선, VPC 는 실선, 서브넷은 옅은 면. 클러스터 틀(짧은 점선)은 프라이빗 서브넷 안에 있다. 이름표와 영역 띠에 올리거나 포커스를 주면 뜻 한 줄이 뜬다</p>
       <div className="catalog-floor">
-        <div className="catalog-frame" style={{ width: outer.width, height: outer.height }}>
-          <div className="catalog-frame-block" style={{ left: -outer.x, top: -outer.y }}>
-            <DiagramFrames frames={DIAGRAM_FRAMES} />
-            <ClusterFrame rect={DIAGRAM_CLUSTER} selected={false}>
-              <ClusterFrameHead head={CALM} selected={false} onSelect={null} />
-              <ZoneBand zones={zonesOf(CALM)} frameWidth={DIAGRAM_CLUSTER.width} />
-            </ClusterFrame>
-            {DIAGRAM.map(({ id, kind, name, x, y }) => (
-              <div key={id} className="catalog-frame-block" style={{ left: x, top: y }}>
-                <ElementBlock kind={kind} name={name} state="ok" usage={0.5} primary="50%" />
+        {DIAGRAM_SAMPLES.map(({ caption, homes, landing }) => (
+          <figure key={caption}>
+            <div className="catalog-frame" style={{ width: outer.width, height: outer.height }}>
+              <div className="catalog-frame-block" style={{ left: -outer.x, top: -outer.y }}>
+                <DiagramFrames frames={DIAGRAM_FRAMES} homes={homes} />
+                <ClusterFrame rect={DIAGRAM_CLUSTER} selected={false}>
+                  <ClusterFrameHead head={CALM} selected={false} onSelect={null} />
+                  <ZoneBand zones={zonesOf(CALM)} frameWidth={DIAGRAM_CLUSTER.width} />
+                </ClusterFrame>
+                {DIAGRAM.map(({ id, kind, name, x, y }) => (
+                  <div key={id} className="catalog-frame-block" style={{ left: x, top: y }}>
+                    <ElementBlock kind={kind} name={name} state="ok" usage={0.5} primary="50%" />
+                  </div>
+                ))}
+                {landing && <LandingSpot spot={{ x: 360, y: 0 }} />}
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+            <figcaption>{caption}</figcaption>
+          </figure>
+        ))}
       </div>
     </Section>
   )

@@ -3,7 +3,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
+import type { Architecture } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
+import { BASELINE_BEFORE_FRAMES } from './test/examplesBeforeFrames'
 import { openTraffic } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility } from './test/frames'
 import { memoryStorage } from './test/storage'
@@ -12,12 +14,12 @@ import { documentFromExample } from './workspace/document'
 const TO_DB = '호출: API 서버에서 DB까지'
 
 // "API 서버 + DB"를 초당 200 그대로 2초 돌린다. DB 는 50% 를 쓴다
-function renderApp(id: ExampleId = 'apiDb') {
+function renderApp(opened: ExampleId | Architecture = 'apiDb') {
   const frames = manualFrames()
   const timer = manualTimer()
   const { container } = render(
     <App
-      initialDocument={documentFromExample(exampleById(id))}
+      initialDocument={typeof opened === 'string' ? documentFromExample(exampleById(opened)) : { name: '내 것', architecture: opened, modified: false }}
       frames={frames}
       visibility={manualVisibility()}
       screenWidth={manualScreenWidth(true)}
@@ -148,6 +150,38 @@ describe('SPEC-015 바꾼 흔적 — 앱', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^처음부터/ }))
     none('처음부터')
+  })
+
+  it('AC-24 "정리"(SPEC-016)는 옮기기라 흔적을 남기지 않고, 떠 있던 흔적은 그대로 둔다', () => {
+    const { outlines } = renderApp(BASELINE_BEFORE_FRAMES)
+    const undo = screen.getByRole('button', { name: '되돌리기' })
+    const tidy = screen.getAllByRole('button', { name: '정리' })[0]
+    fireEvent.click(tidy)
+    expect(undo).toBeEnabled() // 자리가 바뀌었다
+    expect([outlines(), ...labels(), ...ticks()]).toEqual([0])
+    fireEvent.click(undo)
+    expect([outlines(), ...labels(), ...ticks()]).toEqual([0])
+
+    pickConnection('호출: 사용자에서 ALB까지')
+    press('Delete', 'Delete')
+    const shown = [outlines(), ...labels(), ...ticks()]
+    expect(shown[0]).toBeGreaterThan(1)
+    fireEvent.click(tidy)
+    expect([outlines(), ...labels(), ...ticks()]).toEqual(shown)
+  })
+
+  it('AC-22 클러스터 안에서 바꾼 것도 6초를 세고, 안쪽 화면에는 흔적이 없다', () => {
+    const { outlines, timer } = renderApp()
+    const cluster = canvas().getByRole('button', { name: '클러스터 안으로 들어가기' })
+    insertCache()
+    expect(outlines()).toBe(1)
+    fireEvent.click(cluster)
+    expect(document.querySelectorAll('.inside-stage .connection-trace, .inside-stage .trace-label, .inside-stage .gauge-before')).toHaveLength(0)
+    act(() => timer.advance(5000))
+    press('KeyE', 'e')
+    expect(outlines()).toBe(1)
+    act(() => timer.advance(1000))
+    expect(outlines()).toBe(0)
   })
 
   it('끼울 수 없다는 알림은 다음에 끼우면 사라진다', () => {

@@ -172,26 +172,26 @@ test.describe('SPEC-003 놓고 잇기 — 옮기기', () => {
     const [api, alb] = await Promise.all([boxOf(blockNamed(page, 'API 서버')), boxOf(blockNamed(page, 'ALB'))])
     const lineBefore = await lineBoxOf(page, '호출: ALB에서 API 서버까지')
 
-    // 격자에 맞지 않는 거리(캔버스 좌표로 43, 61 쯤)만큼 끈다
-    await drag(page, centerOf(api), { x: 43 * zoom, y: 61 * zoom })
+    // 격자에 맞지 않는 거리(캔버스 좌표로 43, 61 쯤)만큼 끈다. 틀이 어긋나지 않는 위쪽으로(SPEC-016)
+    await drag(page, centerOf(api), { x: 43 * zoom, y: -61 * zoom })
 
     await expect(async () => {
       const after = await boxOf(blockNamed(page, 'API 서버'))
       const moved = { x: (after.x - api.x) / zoom, y: (after.y - api.y) / zoom }
       // 캔버스 좌표로 20 의 배수만큼 옮겨졌다(기준 예시의 자리도 20 의 배수다)
       expect(moved.x).toBeCloseTo(40, 0)
-      expect(moved.y).toBeCloseTo(60, 0)
+      expect(moved.y).toBeCloseTo(-60, 0)
     }).toPass()
     // 끌지 않은 ALB 는 그대로
     expect(await boxOf(blockNamed(page, 'ALB'))).toEqual(alb)
 
-    // 선이 따라온다: 선의 끝(오른쪽 아래)이 옮겨진 블록의 왼쪽 가장자리에 닿아 있다
+    // 선이 따라온다: 선의 끝(오른쪽 위)이 옮겨진 블록의 왼쪽 가장자리에 닿아 있다
     const after = await boxOf(blockNamed(page, 'API 서버'))
     const line = await lineBoxOf(page, '호출: ALB에서 API 서버까지')
     expect(line).not.toEqual(lineBefore)
     expect(Math.abs(line.x + line.width - after.x)).toBeLessThan(GRID * zoom)
-    expect(line.y + line.height).toBeGreaterThan(after.y)
-    expect(line.y + line.height).toBeLessThan(after.y + after.height)
+    expect(line.y).toBeGreaterThan(after.y)
+    expect(line.y).toBeLessThan(after.y + after.height)
   })
 
   test('AC-8 끄는 동안에는 올리면 뜨는 정보가 뜨지 않고, 끈 블록이 고른 상태가 된다', async ({ page }) => {

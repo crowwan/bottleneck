@@ -228,7 +228,7 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험
     expect(read.name).toBe('API 서버 + DB')
     expect(read.architecture.duration).toBe(300)
     expect(read.architecture.elements[0].settings).toEqual({ requestsPerSecond: 200, shape: 'flat' })
-    expect(read.architecture).toEqual(exampleById('apiDb').architecture)
+    expect(read.architecture).toEqual(exampleBeforeFrames('apiDb').architecture)
   })
 
   it('AC-39 판 1 에 모양·길이가 들어 있어도 보지 않는다(판 1 에는 없던 필드다)', () => {
@@ -236,7 +236,7 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험
     saved.duration = 7
     saved.elements[0].settings.shape = 'spike'
     const read = parseArchitecture(JSON.stringify(saved))
-    expect(read.ok && read.architecture).toEqual(exampleById('apiDb').architecture)
+    expect(read.ok && read.architecture).toEqual(exampleBeforeFrames('apiDb').architecture)
   })
 
   it('판 1 의 모양이 다르면(목록이 아닌 요소, 설정이 없는 발생원) 던지지 않고 wrongShape 이다', () => {

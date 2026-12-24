@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { canUndo, createEditor, endBatch, type Editor } from './editor'
-import { moveBy, moveTo } from './moves'
+import { moveTo, nudge } from './moves'
 
 function positionOf(editor: Editor, id: string): { x: number; y: number } {
   const element = editor.present.elements.find((candidate) => candidate.id === id)
@@ -33,9 +33,9 @@ describe('SPEC-003 놓고 잇기 — 옮기기 손동작과 되돌리기 기록'
     let editor = createEditor(BASELINE_ARCHITECTURE)
     const start = positionOf(editor, 'db')
 
-    editor = moveBy(editor, ['db'], 20, 0)
-    editor = moveBy(editor, ['db'], 20, 0)
-    editor = moveBy(editor, ['db'], 0, 20)
+    editor = nudge(editor, ['db'], 20, 0).editor
+    editor = nudge(editor, ['db'], 20, 0).editor
+    editor = nudge(editor, ['db'], 0, 20).editor
     expect(positionOf(editor, 'db')).toEqual({ x: start.x + 40, y: start.y + 20 })
     expect(editor.past).toHaveLength(0)
 
@@ -74,8 +74,8 @@ describe('SPEC-003 놓고 잇기 — 옮기기 손동작과 되돌리기 기록'
     const editor = createEditor(BASELINE_ARCHITECTURE)
 
     expect(moveTo(editor, ['nowhere'], 0, 0)).toBe(editor)
-    expect(moveBy(editor, ['nowhere'], 20, 0)).toBe(editor)
-    expect(moveBy(editor, ['db', 'nowhere'], 20, 0)).toBe(editor)
+    expect(nudge(editor, ['nowhere'], 20, 0).editor).toBe(editor)
+    expect(nudge(editor, ['db', 'nowhere'], 20, 0).editor).toBe(editor)
     expect(moveTo(editor, [], 0, 0)).toBe(editor)
   })
 })

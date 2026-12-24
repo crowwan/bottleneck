@@ -134,10 +134,10 @@ test.describe('SPEC-013 비용 내역', () => {
     await expect(breakdownOf(page)).toBeVisible()
     await expect(blockNamed(page, 'DB')).toHaveAccessibleName(/고름/)
 
-    // 포커스는 누른 곳의 것이다(이름 메뉴와 같다)
-    await blockNamed(page, 'ALB').click()
+    // 포커스는 누른 곳의 것이다(이름 메뉴와 같다). 카드에 가려지지 않는 블록을 누른다
+    await blockNamed(page, 'API 서버').click()
     await expect(breakdownOf(page)).toHaveCount(0)
-    await expect(blockNamed(page, 'ALB')).toBeFocused()
+    await expect(blockNamed(page, 'API 서버')).toBeFocused()
   })
 
   for (const { width, height } of [

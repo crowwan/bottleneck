@@ -2,7 +2,7 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { baselineAt } from '../test/architectures'
-import { moveBy } from '../edit/moves'
+import { nudge } from '../edit/moves'
 import { createEditor } from '../edit/editor'
 import type { Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
@@ -37,7 +37,7 @@ describe('SPEC-003 놓고 잇기 — React Flow 의 요소·연결을 새로 만
   it('AC-8 요소의 자리가 바뀌면 새로 만들고, 그 요소가 새 자리에 놓인다', () => {
     const { result, rerender } = renderFlow(START)
     const before = result.current
-    const moved = moveBy(createEditor(BASELINE_ARCHITECTURE), ['db'], 20, 0).present
+    const moved = nudge(createEditor(BASELINE_ARCHITECTURE), ['db'], 20, 0).editor.present
 
     rerender({ ...START, architecture: moved })
 

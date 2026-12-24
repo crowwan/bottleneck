@@ -197,8 +197,10 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     return noticeRegion()
   }
 
-  function expectNoNotice(): void {
-    expect(notice()).toBeEmptyDOMElement()
+  // misfit: 틀이 어긋난 옛 문서면 정리를 권하는 알림(SPEC-016)만 있다
+  function expectNoNotice({ misfit = false } = {}): void {
+    if (misfit) expect(notice()).toHaveTextContent(/^틀이 겹칩니다$/)
+    else expect(notice()).toBeEmptyDOMElement()
     expect(screen.queryByRole('button', { name: '보기' })).not.toBeInTheDocument()
   }
 
@@ -334,9 +336,10 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
   })
 
   it('AC-21 저장소가 없거나 쓸 수 없으면 옛것을 본 브라우저여도 알림이 없고, 버전 단추로 창이 열린다', () => {
-    for (const storage of [null, failingStorage(), failingStorage(SAVED_BY_V01), failingStorage({ [SEEN_VERSION_KEY]: '0.0' })]) {
+    const oldDocument = failingStorage(SAVED_BY_V01)
+    for (const storage of [null, failingStorage(), oldDocument, failingStorage({ [SEEN_VERSION_KEY]: '0.0' })]) {
       open(storage)
-      expectNoNotice()
+      expectNoNotice({ misfit: storage === oldDocument })
       click(VERSION_BUTTON)
       expect(screen.getByRole('dialog', { name: '새로운 기능' })).toBeInTheDocument()
     }
@@ -358,7 +361,7 @@ describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
   it('AC-22 본 버전이 알 수 없는 값이면 알림이 없고 지금 버전으로 고쳐 적는다', () => {
     const storage = memoryStorage({ ...SAVED_BY_V01, [SEEN_VERSION_KEY]: '모름' })
     open(storage)
-    expectNoNotice()
+    expectNoNotice({ misfit: true })
     expect(storage.getItem(SEEN_VERSION_KEY)).toBe(CURRENT)
   })
 })

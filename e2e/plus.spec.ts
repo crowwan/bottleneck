@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emptyFloorPoint, expectInView, innerAreaOf, opened, openTwoRows } from './docPage'
+import { emptyFloorPoint, expectInView, innerAreaOf, openBlank, opened, paletteButton } from './docPage'
 
 // SPEC-003 "놓으면서 잇는 ＋" 가운데 실제 배치·포커스가 있어야 확인되는 것: ＋ 의 자리(오른쪽 아래 모서리)와 붙는 자리가
 // 겹치지 않는지, 누르면 판이 뜨고 잇기가 시작되지 않는지, 확대를 따라가는지, 탭 순서(블록 → ＋), 판의 키보드, 잇는 중 숨김.
@@ -112,28 +112,27 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   test('AC-13 종류를 고르면 오른쪽 한 칸에 새 요소가 연결과 함께 생겨 고른 상태가 된다. 자리가 차 있으면 아래 줄로 내려간다. 화면 밖이면 확대는 그대로 두고 화면이 따라간다', async ({
     page,
   }) => {
-    await openTwoRows(page)
-    await blockNamed(page, '캐시').click()
-    const zoom = await zoomOf(page)
-    const cache = await boxOf(blockNamed(page, '캐시'))
-    await plusOf(page).click()
+    // 컴퓨트끼리는 모두 클러스터 안이라 틀에 맞추느라 옮겨지지 않는다(SPEC-016)
+    await openBlank(page)
+    await paletteButton(page, '컴퓨트').click()
+    const first = await boxOf(blockNamed(page, 'EKS'))
+    for (const [index, name] of ['EKS 2', 'EKS 3', 'EKS 4'].entries()) {
+      await blockNamed(page, 'EKS').click()
+      await plusOf(page).click()
+      await pickerOf(page).getByRole('button', { name: '컴퓨트' }).click()
 
-    await pickerOf(page).getByRole('button', { name: 'DB' }).click()
-
-    // 새 DB 는 첫 제품 이름(RDS 작게). 오른쪽 한 칸(DB)·그 아래 줄(외부 AI API)이 차 있어 두 줄 아래(캐시 + (200, 360))
-    await expect(blockNamed(page, 'RDS 작게')).toHaveAccessibleName(/, 고름$/)
-    await expect(connectionNamed(page, '호출: 캐시에서 RDS 작게까지')).toHaveCount(1)
-    await expect(pickerOf(page)).toHaveCount(0)
-    await expectInView(page, ['RDS 작게'])
-    const moved = await boxOf(blockNamed(page, '캐시'))
-    const placed = await boxOf(blockNamed(page, 'RDS 작게'))
-    expect(placed.x).toBeCloseTo(moved.x + COLUMN * zoom, 0)
-    expect(placed.y).toBeCloseTo(moved.y + ROW * 2 * zoom, 0)
+      await expect(blockNamed(page, name)).toHaveAccessibleName(/, 고름$/)
+      await expect(connectionNamed(page, `호출: EKS에서 ${name}까지`)).toHaveCount(1)
+      await expect(pickerOf(page)).toHaveCount(0)
+      await expectInView(page, [name])
+      const [from, placed] = [await boxOf(blockNamed(page, 'EKS')), await boxOf(blockNamed(page, name))]
+      expect(placed.x).toBeCloseTo(from.x + COLUMN, 0)
+      expect(placed.y).toBeCloseTo(from.y + ROW * index, 0)
+    }
     // 화면이 따라간 만큼 앞 요소가 위로 갔고, 확대는 그대로다
-    expect(moved.y).toBeLessThan(cache.y)
-    expect(await zoomOf(page)).toBeCloseTo(zoom, 5)
-    // 이은 다음 걸음부터 새 연결로 양이 흐른다(점)
-    await expect.poll(() => connectionNamed(page, '호출: 캐시에서 RDS 작게까지').locator('.connection-dots circle').count()).toBeGreaterThan(0)
+    const moved = await boxOf(blockNamed(page, 'EKS'))
+    expect(moved.y).toBeLessThan(first.y)
+    expect(moved.width).toBeCloseTo(first.width, 3)
   })
 
   test('AC-14 DB·외부 API 를 고르면 ＋ 가 없다', async ({ page }) => {
@@ -162,30 +161,34 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
     await expect(connectionNamed(page, '호출: 사용자에서 EKS까지')).toHaveCount(1)
     await expect(blockNamed(page, 'EKS')).toBeFocused()
+    // 이은 다음 걸음부터 새 연결로 양이 흐른다(점)
+    await expect.poll(() => connectionNamed(page, '호출: 사용자에서 EKS까지').locator('.connection-dots circle').count()).toBeGreaterThan(0)
     // 새 블록에서 다시 탭으로 ＋ 에 간다(이어 누르면 한 줄)
     await page.keyboard.press('Tab')
     await expect(plusOf(page)).toBeFocused()
   })
 
   test('키보드로 이어 고르다 새 요소가 화면 밖에 놓이면 화면이 따라간다', async ({ page }) => {
-    await openTwoRows(page)
-    await blockNamed(page, '작업 처리').focus()
-    await page.keyboard.press('Enter')
-    const [before, zoom] = [await boxOf(blockNamed(page, '작업 처리')), await zoomOf(page)]
+    await openBlank(page)
+    await paletteButton(page, '컴퓨트').click()
+    const before = await boxOf(blockNamed(page, 'EKS'))
+    await blockNamed(page, 'EKS').focus()
 
-    // 판의 첫 종류는 로드 밸런서
-    for (const name of ['ALB 2', 'ALB 3', 'ALB 4']) {
+    // 판의 첫 종류는 로드 밸런서, 둘째가 컴퓨트
+    for (const name of ['EKS 2', 'EKS 3', 'EKS 4', 'EKS 5']) {
       await page.keyboard.press('Tab')
       await expect(plusOf(page)).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(pickerOf(page).getByRole('button', { name: '로드 밸런서' })).toBeFocused()
+      await page.keyboard.press('ArrowRight')
       await page.keyboard.press('Enter')
       await expect(blockNamed(page, name)).toBeFocused()
       await expectInView(page, [name])
     }
 
-    expect((await boxOf(blockNamed(page, '작업 처리'))).x).toBeLessThan(before.x)
-    expect(await zoomOf(page)).toBeCloseTo(zoom, 5)
+    const after = await boxOf(blockNamed(page, 'EKS'))
+    expect(after.x).toBeLessThan(before.x)
+    expect(after.width).toBeCloseTo(before.width, 3)
   })
 
   test('판의 Esc 는 판만 닫고 고른 것은 그대로이며 포커스가 ＋ 로 돌아온다. 빈 곳을 누르면 판이 닫힌다', async ({ page }) => {

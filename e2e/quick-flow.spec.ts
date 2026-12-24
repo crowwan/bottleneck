@@ -12,10 +12,10 @@ async function lineCount(page: Page): Promise<number> {
   return canvasOf(page).getByRole('img', { name: /^호출:/ }).count()
 }
 
-// 원래 블록에서 복제한 블록까지의 가로 거리(캔버스 좌표). 화면이 밀려도 그대로다
+// 원래 블록에서 복제한 블록까지의 세로 거리(캔버스 좌표). 화면이 밀려도 그대로다
 async function copyDistance(page: Page): Promise<number> {
   const [original, copy] = [await boxOf(blockNamed(page, 'EKS')), await boxOf(blockNamed(page, 'EKS 2'))]
-  return Math.round(((copy.x - original.x) * BLOCK_W) / original.width)
+  return Math.round(((copy.y - original.y) * BLOCK_W) / original.width)
 }
 
 test.describe('SPEC-009 빠르게 고치기 — 키보드만으로', () => {
@@ -44,8 +44,8 @@ test.describe('SPEC-009 빠르게 고치기 — 키보드만으로', () => {
     await expect.poll(() => lineCount(page)).toBe(6)
 
     const placed = await copyDistance(page)
-    await page.keyboard.press('ArrowRight')
-    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
     await expect.poll(() => copyDistance(page)).toBe(placed + GRID * 2)
 
     await page.keyboard.press('Delete')

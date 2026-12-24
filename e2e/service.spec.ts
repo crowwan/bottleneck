@@ -176,8 +176,8 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
   })
 
   test('이름표는 포인터를 받지 않는다: 그 위를 눌러도 골라지는 것이 없고, 선을 누르면 연결이 골라진다', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click() // 카드에 가려지지 않아 고를 때 화면이 밀리지 않는다
     const label = await boxOf(labelsOf(page))
-    await blockNamed(page, '사용자').click()
     // 선이 받는 폭(선에서 10px)을 벗어난 이름표의 위쪽. 캔버스의 빈 곳을 누른 것과 같다
     await page.mouse.click(label.x + label.width / 2, label.y + 1)
     await expect(page.getByRole('region', { name: '고른 것' })).toHaveCount(0)
