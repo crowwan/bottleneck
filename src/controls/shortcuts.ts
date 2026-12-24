@@ -27,6 +27,8 @@ type SimpleAction =
   | 'speedDown'
   | 'fitView'
   | 'toggleGraph'
+  | 'toggleLayer' // 클러스터 안으로 들어가고 나온다(SPEC-017)
+  | 'leaveCluster' // Esc: 안에서만
   | 'toggleLearn' // 알아보기 창을 열고, 떠 있으면 닫는다(SPEC-011)
   | 'toggleShortcuts' // "?": 단축키 목록을 열고, 떠 있으면 닫는다
   | 'held' // 새 키를 누르고 있어 되풀이된 것. 하는 일은 없고 브라우저의 것(Space 의 스크롤)만 막는다
@@ -34,6 +36,9 @@ type SimpleAction =
 // 위 줄이나 조각의 단추로 펼치는 것(이름 메뉴, 비용 내역, 트래픽 판)과 앱 위에 뜨는 창("새로운 기능", 단축키 목록, 알아보기)
 export type OpenedPart = 'nameMenu' | 'cost' | 'traffic'
 export type DialogKind = 'whatsNew' | 'shortcuts' | 'learn'
+
+// 지금 있는 곳(SPEC-017): 바깥의 구성도인가 클러스터 안인가
+export type Layer = 'outside' | 'inside'
 
 // 앱 위에 떠 있는 것
 export type Overlay = OpenedPart | DialogKind
@@ -44,6 +49,7 @@ export type ShortcutContext = {
   readonly overlay: Overlay | null
   readonly pointerHeld: boolean // 포인터를 누른 손동작 중인가
   readonly clusterPicked: boolean // 클러스터를 골랐는가(SPEC-010)
+  readonly layer: Layer
 }
 
 export type KeyPress = Pick<KeyboardEvent, 'code' | 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'repeat' | 'target'>
@@ -55,21 +61,27 @@ type Rule = {
   repeats: boolean // 누르고 있으면 되풀이하는가
   whileHeld: boolean // 포인터를 누른 손동작 중에도 받는가
   onCluster: boolean // 클러스터를 고른 동안에도 받는가. 요소를 놓고 옮기고 지우는 키는 받지 않는다(SPEC-010)
+  layers: readonly Layer[] // 어디에서 받는가. 안에서는 놓지 않으므로 고치는 키는 바깥의 것이다(SPEC-017)
 }
 
 type Shortcut = {
   readonly label: string
   readonly keys: (mac: boolean) => ShortcutRow['keys']
   readonly rule?: Rule
+  readonly insideRule?: Rule // 클러스터 안에서는 이것이 대신 받는다(SPEC-017)
+  readonly wideOnly?: boolean // 보기 묶음 가운데 넓은 화면에만 있는 것
 }
+
+const OUTSIDE: readonly Layer[] = ['outside']
+const BOTH: readonly Layer[] = ['outside', 'inside']
 
 // 앞 스펙의 키(Esc · Delete · 되돌리기). 이름 메뉴나 비용 내역, 트래픽 판이 열려 있어도 받는다: 그 안에서 누른 Esc · Delete 는 거기서 멈춰 여기까지 오지 않고,
 // 되돌리기는 그대로 된다(SPEC-004)
-const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld' | 'onCluster'> = { during: ['nameMenu', 'cost', 'traffic'], repeats: true, whileHeld: true, onCluster: true }
+const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld' | 'onCluster' | 'layers'> = { during: ['nameMenu', 'cost', 'traffic'], repeats: true, whileHeld: true, onCluster: true, layers: OUTSIDE }
 
 // SPEC-009 의 키: 글자 칸·숫자 칸에서는 칸의 것, 무엇이든 떠 있으면 받지 않고, 누르고 있어도 한 번이다
 function newKey(match: Rule['match'], change: Partial<Rule> = {}): Rule {
-  return { match, ownedBy: isTextField, during: [], repeats: false, whileHeld: true, onCluster: true, ...change }
+  return { match, ownedBy: isTextField, during: [], repeats: false, whileHeld: true, onCluster: true, layers: BOTH, ...change }
 }
 
 // 자판의 자리(code)로 가린다: 한글 입력 상태의 "ㄱ"도 R 자리다. 다른 키를 같이 누르면 그 키가 아니다(⌘R 은 브라우저의 새로 고침)
@@ -117,12 +129,12 @@ const DIGITS = `1~${KINDS.length}`
 
 const EDIT: readonly Shortcut[] = [
   // 끄는 중에 놓으면 끌던 것이 두 단계로 갈리고 고른 것이 바뀌어 손동작 중에는 받지 않는다(되돌리기와 같다)
-  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onCluster: false }) },
+  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onCluster: false, layers: OUTSIDE }) },
   { label: '가운데에 놓기(고른 것이 없을 때)', keys: () => [[DIGITS]] },
   { label: '네모로 고르기', keys: () => [['Shift', '끌기']] },
   { label: '더하고 빼기', keys: () => [['Shift', '누르기']] },
-  { label: '모두 고르기', keys: (mac) => [[commandKey(mac), 'A']], rule: newKey(command('KeyA', 'selectAll')) },
-  { label: '복제', keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate'), { onCluster: false }) },
+  { label: '모두 고르기', keys: (mac) => [[commandKey(mac), 'A']], rule: newKey(command('KeyA', 'selectAll'), { layers: OUTSIDE }) },
+  { label: '복제', keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate'), { onCluster: false, layers: OUTSIDE }) },
   {
     label: '지우기',
     keys: () => [['Delete'], ['Backspace']],
@@ -132,14 +144,20 @@ const EDIT: readonly Shortcut[] = [
     label: '옮기기',
     keys: () => [['←', '↑', '↓', '→']],
     // 끄는 중에 옮기면 끌던 것과 한 묶음이 되어 손동작 중에는 받지 않는다
-    rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false, onCluster: false },
+    rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false, onCluster: false, layers: OUTSIDE },
   },
   // 설정 패널 칸의 Esc 는 칸에서 멈춰 여기까지 오지 않는다(친 글자만 버린다)
-  { label: '고른 것 풀기', keys: () => [['Esc']], rule: { ...EARLIER, match: keyNamed(['Escape'], 'unselect'), ownedBy: () => false } },
+  // 클러스터 안에서는 나온다(SPEC-017). 무엇이든 떠 있으면 그것이 먼저라 받지 않는다
+  {
+    label: '고른 것 풀기 · 클러스터에서 나오기',
+    keys: () => [['Esc']],
+    rule: { ...EARLIER, match: keyNamed(['Escape'], 'unselect'), ownedBy: () => false },
+    insideRule: newKey(keyNamed(['Escape'], 'leaveCluster'), { ownedBy: () => false }),
+  },
   {
     label: '되돌리기 · 다시 하기',
     keys: (mac) => [[commandKey(mac), 'Z'], mac ? ['⇧', '⌘', 'Z'] : ['Ctrl', 'Shift', 'Z']],
-    rule: { ...EARLIER, match: history, ownedBy: isTextField, whileHeld: false },
+    rule: { ...EARLIER, match: history, ownedBy: isTextField, whileHeld: false, layers: BOTH },
   },
 ]
 
@@ -149,16 +167,22 @@ const VIEW: readonly Shortcut[] = [
   { label: '빠르기 올리기 · 내리기', keys: () => [[']'], ['[']], rule: newKey(plain({ BracketRight: 'speedUp', BracketLeft: 'speedDown' })) },
   { label: '전체 보기', keys: () => [['F']], rule: newKey(plain({ KeyF: 'fitView' })) },
   { label: '그래프 접기 · 펼치기', keys: () => [['G']], rule: newKey(plain({ KeyG: 'toggleGraph' })) },
+  // 고르는 칸에서는 글자로 항목("EKS")을 찾는 키라 칸의 것이다
+  { label: '클러스터 안으로 들어가기 · 나오기', keys: () => [['E']], rule: newKey(plain({ KeyE: 'toggleLayer' }), { ownedBy: isTypingTarget }), wideOnly: true },
   // 창이 떠 있을 때도 받아 같은 키로 닫는다. 좁은 창의 항목을 고르는 칸에서는 글자로 항목을 찾는 키라 고르는 칸의 것이다
   { label: LEARN_TITLE, keys: () => [['I']], rule: newKey(plain({ KeyI: 'toggleLearn' }), { ownedBy: isTypingTarget, during: ['learn'] }) },
   // 단축키 목록이 떠 있을 때도 받아 같은 키로 닫는다
   { label: '단축키 보기', keys: () => [['?']], rule: newKey(plain({ Slash: 'toggleShortcuts' }, true), { during: ['shortcuts'] }) },
 ]
 
+const viewOf = (wide: boolean): readonly Shortcut[] => VIEW.filter(({ wideOnly = false }) => wide || !wideOnly)
+const shortcutsOf = (wide: boolean): readonly Shortcut[] => [...(wide ? EDIT : []), ...viewOf(wide)]
+
 // 지금 이 키가 하는 일. 단축키가 아니거나 지금 받지 않는 것이면 null
-export function shortcutOf(press: KeyPress, { mac, wide, overlay, pointerHeld, clusterPicked }: ShortcutContext): ShortcutAction | null {
-  for (const { rule } of wide ? [...EDIT, ...VIEW] : VIEW) {
-    const action = rule?.match(press, mac)
+export function shortcutOf(press: KeyPress, { mac, wide, overlay, pointerHeld, clusterPicked, layer }: ShortcutContext): ShortcutAction | null {
+  for (const { rule: outsideRule, insideRule } of shortcutsOf(wide)) {
+    const rule = (layer === 'inside' && insideRule) || outsideRule
+    const action = rule?.layers.includes(layer) ? rule.match(press, mac) : null
     if (!rule || !action) continue
     if (rule.ownedBy(press.target) || (overlay !== null && !rule.during.includes(overlay)) || (pointerHeld && !rule.whileHeld) || (clusterPicked && !rule.onCluster)) return null
     return press.repeat && !rule.repeats ? { type: 'held' } : action
@@ -172,7 +196,7 @@ export function shortcutGroups({ mac, wide }: Pick<ShortcutContext, 'mac' | 'wid
     title,
     rows: shortcuts.map(({ label, keys }) => ({ label, keys: keys(mac) })),
   })
-  return [...(wide ? [groupOf('고치기', EDIT)] : []), groupOf('보기', VIEW)]
+  return [...(wide ? [groupOf('고치기', EDIT)] : []), groupOf('보기', viewOf(wide))]
 }
 
 // ⌘ 를 쓰는 컴퓨터인가(navigator.platform). 자판을 이은 아이패드·아이폰도 ⌘ 다

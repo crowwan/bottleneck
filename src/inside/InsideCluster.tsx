@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useMemo, useState, type CSSProperties, type Ref } from 'react'
 import type { ClusterNode, ResourceUsage } from '../cluster/clusterData'
 import { CAP_LABELS, NO_NODES_LABEL, NODE_WAIT_LABEL, nodeLabelOf, REGION_PREFIX, shareOf } from '../cluster/clusterText'
 import { formatWhole } from '../display/tipFormat'
@@ -15,16 +15,17 @@ const WAITING_LABELS: Readonly<Record<WaitingFor, string>> = { nodes: CAP_LABELS
 
 // 클러스터의 안(SPEC-017): 영역의 띠 위에 노드의 판, 판 위에 파드의 상자, 자리 없는 파드는 앞에 떠 있다. 누르는 것은 없다.
 // 사용률은 걸음마다 바뀌므로 맨 바깥의 CSS 변수로만 넘긴다(면마다 transition 을 걸면 프레임을 놓친다, docs/design.md). 그림(Picture)은 클러스터의 모습이 바뀔 때만 다시 그린다
-export function InsideCluster({ data: { cluster, utilizations, waitingFor } }: { data: InsideData }) {
+// 그림의 네모(bounds)는 노드와 떠 있는 파드가 늘면 커지지만 원점은 그대로다. left · top 이 그 네모를 원점에서 잰 자리에 두어, 겹쳐 놓는 화면(InsideStage)에서 이미 있던 것이 움직이지 않는다
+export function InsideCluster({ data: { cluster, utilizations, waitingFor }, ref }: { data: InsideData; ref?: Ref<SVGSVGElement> }) {
   const places = useMemo(() => placeInside(cluster), [cluster])
   const settled = useSettled(cluster.nodes)
   const { deployments, summary } = cluster
   useLayoutEffect(() => deployments.forEach((_, index) => registerFill(fillVar(index))), [deployments])
   const { x, y, width, height } = places.bounds
   const fills: Record<FillVar, number> = Object.fromEntries(deployments.map((id, index) => [fillVar(index), Math.min(utilizations.get(id) ?? 0, 1)]))
-  const style: CSSProperties = { ...fills, transitionProperty: Object.keys(fills).join(', ') }
+  const style: CSSProperties = { ...fills, transitionProperty: Object.keys(fills).join(', '), left: x, top: y }
   return (
-    <svg className="inside" role="img" aria-label={summary} viewBox={`${x} ${y} ${width} ${height}`} width={width} height={height} style={style}>
+    <svg ref={ref} className="inside" role="img" tabIndex={-1} aria-label={summary} viewBox={`${x} ${y} ${width} ${height}`} width={width} height={height} style={style}>
       <Picture places={places} deployments={deployments} settled={settled} reason={waitingFor && WAITING_LABELS[waitingFor]} />
     </svg>
   )

@@ -180,10 +180,15 @@ export type GroupFold = {
   onToggle(): void
 }
 
-type FieldGroupProps = { title: string; children: ReactNode; fold: GroupFold }
+type FieldGroupProps = {
+  title: string
+  children: ReactNode
+  fold: GroupFold
+  action?: ReactNode // 제목 줄의 오른쪽 끝에 놓이는 단추. 접힌 동안에도 있다
+}
 
 // 접는 묶음: 제목이 묶음의 이름이자 접는 단추다. 접힌 동안 줄을 그리지 않는다
-export function FieldGroup({ title, children, fold: { summary, open, onToggle } }: FieldGroupProps) {
+export function FieldGroup({ title, children, fold: { summary, open, onToggle }, action }: FieldGroupProps) {
   const id = useId()
   const ids = { title: `${id}-title`, summary: `${id}-summary`, body: `${id}-body` }
   return (
@@ -209,6 +214,7 @@ export function FieldGroup({ title, children, fold: { summary, open, onToggle } 
           </span>
         )}
       </button>
+      {action && <div className="panel-fold-action">{action}</div>}
       {open && (
         <div id={ids.body} className="panel-rows">
           {children}

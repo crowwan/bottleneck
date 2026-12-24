@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 
 // 보이는 글자를 세는 도우미(SPEC-014 AC-31 · 32 · 33). 세는 법은 화면 점검 때의 것(docs/audit/ui-v1/collect.mjs)이라 그때의 숫자와 견줄 수 있다:
 // - 글자 조각: 화면에 보이는 글자 마디(text node) 하나가 하나. "초당"과 "500"처럼 나뉘어 있으면 둘이다. 글자 칸과 고르는 칸의 값도 하나씩
-// - 세지 않는 것: 창 밖, 스크롤하는 상자에 잘린 것, 숨긴 것(visibility, 읽히기만 하는 글자)
+// - 세지 않는 것: 창 밖, 스크롤하는 상자에 잘린 것, 숨긴 것(visibility, 읽히기만 하는 글자), 안쪽 화면에 덮인 것(inert)
 // - 굵은 글씨: 그 가운데 굵기가 600 이상인 것
 
 // 화면의 구역. 창 전체의 틀이 바뀌어 점검 때의 구역(위 줄 · 그래프 띠 · 설정 패널)을 지금 조각으로 잇는다. 어디에도 없는 것은 "그 밖"(알림 · 전체 보기)
@@ -36,6 +36,7 @@ export async function countText(page: Page): Promise<Count> {
       return false
     }
     const isShown = (el: Element, rect: DOMRect): boolean => {
+      if (el.closest('[inert]') !== null) return false // 클러스터 안에 있는 동안 덮인 바깥 캔버스(SPEC-017)
       if (rect.width < 1 || rect.height < 1 || rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return false
       const style = getComputedStyle(el)
       if (style.visibility === 'hidden' || style.clipPath === 'inset(50%)' || style.clip === 'rect(0px, 0px, 0px, 0px)') return false

@@ -44,6 +44,23 @@
   transform: translateY(-50%);
 }
 
+/* 경로(SPEC-017): 자리가 모자라면 이름이 말줄임되고 지금 있는 곳은 그대로다 */
+.doc-path {
+  display: flex;
+  flex: 0 100 auto;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  min-width: 0;
+}
+
+.doc-path-mark {
+  color: var(--color-ink-sub);
+}
+
+.doc-path-place {
+  flex: none;
+}
+
 .doc-name-text {
   min-width: 0;
   overflow: hidden;

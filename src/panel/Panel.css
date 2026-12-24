@@ -88,8 +88,20 @@
 /* 접는 묶음(SPEC-008): 머리 단추가 줄 하나의 높이(구분선까지)다. 접히면 제목 아래 요약 한 줄, 펼치면 제목만.
    머리 안에 제목 아래 빈 곳이 이미 있어 첫 줄과의 사이에 틈을 더하지 않는다 */
 .panel-fold {
+  position: relative;
   display: flex;
   flex-direction: column;
+}
+
+.panel-fold-action {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* 단추가 있으면 요약이 그 앞에서 말줄임된다 */
+.panel-fold:has(> .panel-fold-action) > .panel-fold-head {
+  padding-right: var(--touch-min);
 }
 
 .panel-fold-head {

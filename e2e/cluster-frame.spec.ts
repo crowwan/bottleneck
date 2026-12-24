@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, openFromMenu, opened, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, enterButtonOf, openFromMenu, opened, type Box } from './docPage'
 
 // SPEC-010 캔버스의 틀(#230) 가운데 실제 배치·포인터·키보드가 있어야 확인되는 것: 틀이 블록과 이름표를 감싸는지, 끌기를 따라오는지,
 // 안쪽에서 밀기와 네모 고르기, Tab 의 차례, 전체 보기와 좁은 화면. 머리의 글자와 막힌 키는 src/AppClusterFrame.test.tsx
@@ -114,9 +114,13 @@ test.describe('SPEC-010 캔버스의 틀', () => {
   })
 
   test('AC-17 Tab 으로 블록들보다 먼저 머리에 닿고, Enter·Space 로 고르고 Esc·빈 곳 누르기로 풀린다', async ({ page }) => {
+    // 머리 다음은 들어가기 단추(SPEC-017), 그다음이 블록들이다
     await headOf(page).focus()
     await page.keyboard.press('Tab')
+    await expect(enterButtonOf(page)).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(blockNamed(page, '사용자')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Shift+Tab')
     await expect(headOf(page)).toBeFocused()
 

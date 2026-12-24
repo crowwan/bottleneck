@@ -6,6 +6,11 @@
   min-height: 0;
 }
 
+/* 클러스터 안에 있는 동안(SPEC-017) 바깥은 안쪽 화면 밑에 그대로 있다. 안의 z-index(올리면 뜨는 정보)가 안쪽 화면 위로 나오지 않게 가둔다 */
+.canvas[inert] {
+  z-index: 0;
+}
+
 /* 캔버스는 고른 것을 지운 뒤 포커스를 받아 두는 자리(tabindex -1)일 뿐 조작하는 곳이 아니라 링을 그리지 않는다(#62).
    블록·단추의 포커스 링은 그대로다 */
 .canvas:focus,
@@ -83,6 +88,10 @@
 
 /* 캔버스 위 단추(전체 보기, 좁은 화면의 알아보기): 흰 면, 평소 테두리, 손가락 하나 크기 */
 .canvas-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-stack-tight);
   min-width: var(--touch-min);
   min-height: var(--control-h);
   padding: 0 var(--space-gutter);

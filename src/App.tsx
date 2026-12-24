@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
+import { flushSync } from 'react-dom'
 import type { Architecture, Kind, LoadShape } from './sim/architecture'
 import { isDeployment } from './sim/products'
 import { validateArchitecture, type Problem } from './sim/validate'
@@ -30,7 +31,7 @@ import { TrafficControl } from './controls/TrafficControl'
 import { TrafficPart, type TrafficActions } from './controls/TrafficPart'
 import { useSliderEnds } from './controls/useSliderEnds'
 import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
-import { shortcutOf, usesCommandKey, type DialogKind, type Overlay, type ShortcutAction, type OpenedPart } from './controls/shortcuts'
+import { shortcutOf, usesCommandKey, type DialogKind, type Layer, type Overlay, type ShortcutAction, type OpenedPart } from './controls/shortcuts'
 import { stepSpeed } from './controls/speeds'
 import { sourcesOf, type TrafficSource } from './controls/traffic'
 import { connectableKinds, newElementName, type EditCommand } from './edit/commands'
@@ -47,12 +48,17 @@ import { LiveElementGraph } from './graph/LiveElementGraph'
 import { LiveMiniGraph } from './graph/LiveMiniGraph'
 import { LiveOverview } from './graph/LiveOverview'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
+import { BarLegend } from './inside/BarLegend'
+import type { InsideHandle } from './inside/InsideStage'
+import { LiveInside } from './inside/LiveInside'
+import { layerDuration } from './layout/layerMotion'
 import { Sheet } from './layout/Sheet'
 import { WideFrame } from './layout/WideFrame'
 import { Elapsed, ElapsedOfTest } from './loop/Elapsed'
 import type { EntryId } from './learn/entries'
 import { LearnDialog, type LearnDialogHandle } from './learn/LearnDialog'
 import { useLearn } from './learn/useLearn'
+import { createGatedLoop } from './loop/gatedLoop'
 import type { FrameSource, SimLoop, Visibility } from './loop/simLoop'
 import { documentVisibility, useSimLoop } from './loop/useSimLoop'
 import { DragLayer } from './palette/DragLayer'
@@ -60,6 +66,8 @@ import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
 import { NoticeLayer } from './notice/NoticeLayer'
 import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
+import { CLUSTER_NAME } from './display/clusterHead'
+import { DocPath } from './doc/DocPath'
 import { ExampleRows } from './doc/ExampleRows'
 import { FileInput, FileRows } from './doc/FileRows'
 import { KeptRows } from './doc/KeptRows'
@@ -237,6 +245,8 @@ export function App({
           loopRef={loop}
           initial={architecture}
           docParts={docParts}
+          name={name}
+          nameButton={nameButton}
           workspace={workspace}
           frames={frames}
           visibility={visibility}
@@ -327,12 +337,26 @@ function AppTop({ children }: { children: ReactNode }) {
   return <header className="app-top">{children}</header>
 }
 
+// 클러스터 안으로 들어간 길. 나올 때 포커스가 돌아갈 곳을 정한다
+type EnteredBy = 'frame' | 'card' | 'key'
+
+const CLUSTER_SELECTION: Selection = { type: 'cluster' }
+
+// 안에서 고른 것: 지금도 Deployment 인 요소 하나, 아니면(없어졌거나 제품이 바뀌었으면) 클러스터
+function insideSelectionOf({ elements }: Architecture, selection: Selection): Selection {
+  const picked = elements.find(({ id }) => id === onlyElementId(selection))
+  return picked && isDeployment(picked) ? selection : CLUSTER_SELECTION
+}
+
 type LiveViewProps = {
   // 이 화면의 계산 고리를 App 에 내준다
   loopRef: Ref<SimLoop>
   initial: Architecture
   // 앱 이름과 버전 단추, 이름 단추·이름 메뉴(App 이 만든다)
   docParts: ReactNode
+  // 클러스터 안에서는 docParts 대신 앱 이름과 경로(DocPath)만 둔다: 버전까지 두면 문서 조각(360)에서 문서 이름이 잘린다(SPEC-017). nameButton 은 이름 단추의 자리를 대신해 포커스를 받는다
+  name: string
+  nameButton: Ref<HTMLButtonElement>
   // 고친 아키텍처를 받는 작업 공간(저절로 저장)
   workspace: WorkspaceStore
   frames?: FrameSource
@@ -374,7 +398,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·카드 없이 보기만 한다
-function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
+function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -402,21 +426,37 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   // 편집 상태의 지금 아키텍처를 작업 공간에 넘긴다(같은 객체면 아무 일도 없다 — 고친 것 표시·저장은 작업 공간이 정한다)
   useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
   const [selection, setSelection] = useState<Selection | null>(null)
+  // 층(SPEC-017): 바깥(구성도)인가 클러스터 안인가. 다른 문서를 열면 이 화면을 다시 세우므로 늘 바깥에서 시작하고, 저장하지 않는다
+  const [layer, setLayer] = useState<Layer>('outside')
+  const inside = layer === 'inside'
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 남은 것만 고른 채다. 되살아난 요소는 고르지 않는다
   const remaining = wide ? existingSelection(architecture, selection) : null
   if (remaining !== selection) setSelection(remaining)
+  // 좁은 화면에는 안이 없고, Deployment 가 하나도 없으면 들어갈 곳이 없다. 다시 넓히거나 되살아나도 바깥이다
+  const deployments = architecture.elements.filter(isDeployment).length
+  if (inside && (!wide || deployments === 0)) setLayer('outside')
+  // 안에서 고른 것은 따로 갖는다: 바깥에서 고른 것은 들어가기 전 그대로 남는다. 안에서는 늘 Deployment 하나나 클러스터를 고른 채다
+  const [insideSelection, setInsideSelection] = useState<Selection>(CLUSTER_SELECTION)
+  const shownSelection = inside ? insideSelectionOf(architecture, insideSelection) : selection
   // 카드에 그래프를 그릴 고른 요소. 여럿을 고른 동안은 없다. 카드의 클러스터 묶음도 이것을 따른다
-  const pickedId = onlyElementId(selection)
+  const pickedId = onlyElementId(shownSelection)
   const picked = pickedElementOf(architecture, pickedId)
   // 클러스터 칸(SPEC-010): 넓은 화면은 Deployment 하나나 클러스터를 고른 카드의 묶음 안(SPEC-014), 좁은 화면은 고르기가 없어 Deployment 가 있으면 그래프 띠 안
-  const clusterPicked = selection?.type === 'cluster'
+  const clusterPicked = shownSelection?.type === 'cluster'
   const pickedDeployment = pickedClusterOf(picked)
-  const deployments = architecture.elements.filter(isDeployment).length
   // 카드의 지금 값과 배지. 캔버스의 블록 · 올리면 뜨는 정보와 같은 규칙으로 읽는다
   const [blocks] = useState(() => createBlockStore(loop))
   const [tips] = useState(() => createTipStore(loop, blocks))
   const canvas = useRef<CanvasPlacement>(null)
+  // 바깥 캔버스가 읽는 고리. 안에 있는 동안에는 걸음을 알리지 않아 덮인 캔버스가 다시 그려지지 않는다
+  const [canvasLoop] = useState(() => createGatedLoop(loop))
+  useLayoutEffect(() => canvasLoop.setOpen(!inside), [canvasLoop, inside])
+  const insideView = useRef<InsideHandle>(null)
+  // 나오는 움직임 동안 안쪽 그림이 남아 있는가. 층은 이미 바깥이다
+  const [leaving, setLeaving] = useState(false)
+  const enteredBy = useRef<EnteredBy>('key')
+  const cardEnter = useRef<HTMLButtonElement>(null)
   // 새로 생긴 요소가 보이는 곳을 벗어났으면 화면이 따라간다(숫자 키·＋·놓기 줄 누르기·복제, SPEC-009 AC-39·AC-40). 끌어다 놓기와 되돌리기에는 쓰지 않는다
   const revealCreated = useCallback(
     (ids: readonly string[]) => canvas.current?.reveal(editorStore.get().present.elements.filter(({ id }) => ids.includes(id))),
@@ -505,6 +545,33 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
     return () => watch.stop()
   }, [])
 
+  // 클러스터 안으로(SPEC-017). 틀의 머리로 들어가면 클러스터를, 그 밖에는 고른 Deployment 나 클러스터를 고른 채다
+  function enterCluster(by: EnteredBy): void {
+    enteredBy.current = by
+    flushSync(() => {
+      setInsideSelection(by === 'frame' || selection === null ? CLUSTER_SELECTION : selection)
+      setLeaving(false)
+      setLayer('inside')
+    })
+    insideView.current?.focus()
+  }
+  // 바깥으로. 층은 바로 바뀌고 그림만 줄어드는 동안 남는다. 포커스는 들어갈 때 누른 단추로, 키로 들어갔으면 고른 것으로
+  function leaveCluster(): void {
+    flushSync(() => {
+      setLeaving(layerDuration() > 0)
+      setLayer('outside')
+    })
+    if (enteredBy.current === 'frame') canvas.current?.focusEnter()
+    else if (enteredBy.current === 'card' && cardEnter.current) cardEnter.current.focus()
+    else if (selection) canvas.current?.focusPicked(selection)
+  }
+  // Deployment 가 없어져 저절로 나왔으면 포커스가 사라진 그림에 있었을 수 있다. 캔버스가 받아 둔다
+  const wasInside = useRef(inside)
+  useEffect(() => {
+    if (wasInside.current && !inside && document.activeElement === document.body) canvas.current?.focus()
+    wasInside.current = inside
+  }, [inside])
+
   // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없으면 놓기 줄의 단추처럼 가운데에 놓는다.
   // 이을 수 없는 종류면 이유를 알린다. 연결·클러스터나 여럿을 골랐으면 받지 않는다(false). 새 요소는 고른 상태가 되고 포커스도 받는다
   function placeByDigit(kind: Kind): boolean {
@@ -518,6 +585,10 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
     if (kinds.includes(kind)) focusPlaced(editActions.addConnected(from.id, kind))
     else notices.show(placeAfterReasonText(from.name, kind, kinds))
     return true
+  }
+  function fitView(): void {
+    if (inside) insideView.current?.fitView()
+    else canvas.current?.fitView()
   }
   function focusPlaced(id: string | null): void {
     if (id !== null) canvas.current?.focusElement(id)
@@ -556,10 +627,18 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
         onSpeedChange(stepSpeed(speed, action.type === 'speedUp' ? 1 : -1))
         return true
       case 'fitView':
-        canvas.current?.fitView()
+        fitView()
         return true
       case 'toggleGraph':
         onGraphToggle()
+        return true
+      case 'toggleLayer':
+        if (inside) leaveCluster()
+        else if ((clusterPicked || pickedDeployment !== null) && !inPlusMenu({ target: document.activeElement })) enterCluster('key')
+        else return false
+        return true
+      case 'leaveCluster':
+        leaveCluster()
         return true
       case 'toggleLearn':
         onToggleLearn()
@@ -595,7 +674,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
 
   // 앱의 단축키. 어떤 키를 언제 받는지(칸의 키인가, 메뉴·창이 떠 있는가, 좁은 화면인가)는 표가 정한다(src/controls/shortcuts)
   const onShortcutKey = useEffectEvent((event: KeyboardEvent) => {
-    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false, clusterPicked: selection?.type === 'cluster' })
+    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false, clusterPicked, layer })
     if (action !== null && runShortcut(action)) event.preventDefault()
   })
   useEffect(() => {
@@ -604,6 +683,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  const cover = graphOpen ? 'piecesAndGraph' : 'pieces'
   const cost = <LiveCost costs={costs} elements={architecture.elements} open={costOpen} onOpenChange={onCostOpenChange} />
   const notice = <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
   if (!wide) {
@@ -658,7 +738,17 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
         roomy={roomy}
         // 포커스가 옮겨 가면 블록 밖에서 화살표로 옮기던 묶음을 닫는다(블록에서 옮기던 것은 블록이 닫는다)
         onFocus={editActions.settle}
-        doc={docParts}
+        inside={inside}
+        doc={
+          inside ? (
+            <>
+              <h1>bottleneck</h1>
+              <DocPath ref={nameButton} name={name} place={CLUSTER_NAME} onLeave={leaveCluster} />
+            </>
+          ) : (
+            docParts
+          )
+        }
         summary={
           <>
             <SummaryPiece loop={loop} brief={!roomy} />
@@ -667,8 +757,9 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
         }
         palette={
           <Palette
-            onPick={palette.onPick}
-            onDragStart={palette.onDragStart}
+            // 안에서는 놓지 않는다: 종류만 꺼지고 되돌리기 · 알아보기 · 단축키는 된다(SPEC-017)
+            onPick={inside ? undefined : palette.onPick}
+            onDragStart={inside ? undefined : palette.onDragStart}
             dragging={palette.dragging}
             canUndo={canUndo(editor)}
             canRedo={canRedo(editor)}
@@ -679,26 +770,33 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
             onShowShortcuts={onToggleShortcuts}
           />
         }
-        tools={<CanvasButtons onFitView={() => canvas.current?.fitView()} />}
+        tools={
+          <>
+            {inside && <BarLegend />}
+            <CanvasButtons onFitView={fitView} onLeave={inside ? leaveCluster : undefined} />
+          </>
+        }
         card={
           <SelectedPanel
             architecture={architecture}
-            selection={selection}
+            selection={shownSelection}
             actions={panelActions}
             folds={folds}
             badge={pickedId !== null && <LiveBadge blocks={blocks} elementId={pickedId} />}
             now={
               <>
                 {pickedId !== null && <LiveNow tips={tips} elementId={pickedId} />}
-                {(clusterPicked || pickedDeployment !== null) && <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} />}
+                {(clusterPicked || pickedDeployment !== null) && (
+                  <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} onEnter={inside ? undefined : () => enterCluster('card')} enterRef={cardEnter} />
+                )}
               </>
             }
             graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
             clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
-            onPickCluster={() => editActions.select({ type: 'cluster' })}
+            onPickCluster={() => (inside ? setInsideSelection(CLUSTER_SELECTION) : editActions.select(CLUSTER_SELECTION))}
             onLearn={onLearnEntry}
             onDuplicate={duplicateSelected}
-            onDelete={deleteSelected}
+            onDelete={inside ? undefined : deleteSelected}
           />
         }
         controls={
@@ -732,7 +830,10 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
         }
         notice={notice}
       >
-        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={editActions} selection={selection} cover={graphOpen ? 'piecesAndGraph' : 'pieces'} />
+        <Canvas ref={canvas} architecture={architecture} loop={canvasLoop} editActions={editActions} selection={selection} cover={cover} onEnterCluster={() => enterCluster('frame')} covered={inside} />
+        {(inside || leaving) && (
+          <LiveInside ref={insideView} loop={loop} picked={pickedDeployment} cover={cover} leaving={leaving} frameBox={() => canvas.current?.clusterBox() ?? null} onLeft={() => setLeaving(false)} />
+        )}
       </WideFrame>
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
     </>

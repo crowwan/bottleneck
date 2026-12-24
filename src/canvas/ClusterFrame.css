@@ -22,10 +22,12 @@
 }
 
 /* 머리: 왼쪽 위 한 줄 */
+.cluster-frame-top {
+  display: flex;
+}
+
 .cluster-frame-head {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-stack);
@@ -47,7 +49,28 @@
   font-weight: var(--weight-bold);
 }
 
-/* 머리만 포인터를 받는다 */
+/* 들어가기(SPEC-017): 머리의 글자 바로 뒤. 보이는 그림은 머리 한 줄에 들고 누르는 곳은 아래에서 넓힌다 */
+.cluster-frame-enter {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--frame-head-h);
+  height: var(--frame-head-h);
+  margin-left: calc(var(--space-stack) * -1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--frame-radius);
+  background: none;
+  color: var(--color-ink-sub);
+}
+
+.cluster-frame-enter .enter-icon {
+  width: var(--frame-enter-icon);
+  height: var(--frame-enter-icon);
+}
+
+/* 머리와 들어가기만 포인터를 받는다 */
+.cluster-frame-enter,
 button.cluster-frame-head {
   pointer-events: auto;
   cursor: pointer;
@@ -60,11 +83,23 @@ button.cluster-frame-head::before {
   inset: calc((var(--frame-head-h) - var(--touch-min)) / 2) 0;
 }
 
+.cluster-frame-enter::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--frame-head-h) - var(--touch-min)) / 2);
+  left: 0; /* 왼쪽은 머리의 것 */
+}
+
+.cluster-frame-enter:hover {
+  color: var(--color-ink);
+}
+
 button.cluster-frame-head:hover {
   color: var(--color-ink);
   text-decoration: underline;
 }
 
+.cluster-frame-enter:focus-visible,
 button.cluster-frame-head:focus-visible {
   outline: var(--ring-w) solid var(--color-ring);
   outline-offset: var(--ring-offset);

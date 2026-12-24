@@ -82,6 +82,10 @@ type CanvasProps = {
   selection?: Selection | null
   // 캔버스를 가리는 것(SPEC-014 "가려지지 않게"). 넓은 화면은 조각과 펼친 그래프, 좁은 화면은 없다
   cover?: Cover
+  // 클러스터 안으로 들어간다(SPEC-017). 없으면(좁은 화면) 틀의 머리에 단추가 없다
+  onEnterCluster?(): void
+  // 안쪽 화면에 덮였는가(SPEC-017). 자리 · 배율 · 고른 것을 잃지 않게 그대로 두되 누르거나 읽히지 않는다
+  covered?: boolean
   // "전체 보기" 옆의 알아보기 단추(SPEC-011). 놓기 줄이 없는 좁은 화면에서만 받는다. 없으면 단추가 없다
   onShowLearn?(): void
   // 앱이 캔버스에 묻고 시키는 길: 놓을 자리, 포커스, 보이는 자리(placement.ts)
@@ -97,7 +101,7 @@ type CanvasProps = {
 // 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다. 선의 굵기는 연결마다 따로 읽는다(RoadContext)
-export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, cover = 'none', onShowLearn, ref, children }: CanvasProps) {
+export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, cover = 'none', onEnterCluster, covered = false, onShowLearn, ref, children }: CanvasProps) {
   const editable = editActions !== null
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
@@ -130,7 +134,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   }
 
   return (
-    <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
+    <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1} inert={covered} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
         <RoadContext value={roads}>
@@ -184,10 +188,10 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             isValidConnection={connecting.handlers?.isValidConnection}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
-            {frame && <LiveClusterFrame loop={loop} rect={frame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
+            {frame && <LiveClusterFrame loop={loop} rect={frame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} onEnter={onEnterCluster} />}
             <InitialView refit={!editable} frame={frame} />
             {editable && <UncoverPicked picked={dragging ? null : picked} section={section} />}
-            <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
+            <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} quietly={tips.quietly} />
             {/* 넓은 화면의 "전체 보기"는 화면 틀이 캔버스 밖에 띄운다(WideFrame). 캔버스 안에 두면 조각에 가려진다 */}
             {!editable && (
               <Panel position="bottom-left">
@@ -282,11 +286,12 @@ type PlacementHandleProps = {
   focusRequest: FocusRequest
   dragStart(): void
   dragEnd(): void
+  quietly(focus: () => void): void // 앱이 넘긴 포커스에는 정보를 띄우지 않는다
 }
 
 // 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기, 새 요소 따라가기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
 // 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
-function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd }: PlacementHandleProps) {
+function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd, quietly }: PlacementHandleProps) {
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow()
   const fitView = useFitView(frame)
   const cover = useContext(CoverContext)
@@ -320,6 +325,13 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
         if (elementId !== null) focusRequest.request(elementId)
         else (head ?? section.current)?.focus()
       },
+      focusPicked(selection) {
+        const elementId = onlyElementId(selection)
+        const picked = elementId === null ? 'button.cluster-frame-head' : `.react-flow__node[data-id="${CSS.escape(elementId)}"] .element-block`
+        quietly(() => section.current?.querySelector<HTMLElement>(picked)?.focus())
+      },
+      clusterBox: () => section.current?.querySelector('.cluster-frame')?.getBoundingClientRect() ?? null,
+      focusEnter: () => section.current?.querySelector<HTMLButtonElement>('.cluster-frame-enter')?.focus(),
       fitView: () => fitView(section.current),
       reveal(spots) {
         const element = section.current
@@ -327,7 +339,7 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
         if (next) void setViewport(next)
       },
     }
-  }, [screenToFlowPosition, fitView, cover, getViewport, setViewport, section, focusRequest, dragStart, dragEnd])
+  }, [screenToFlowPosition, fitView, cover, getViewport, setViewport, section, focusRequest, dragStart, dragEnd, quietly])
 
   return null
 }

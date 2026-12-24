@@ -33,6 +33,16 @@ export function clusterHeadOf(page: Page): Locator {
   return canvasOf(page).getByRole('button', { name: /^EKS 클러스터/ })
 }
 
+// 클러스터 틀의 머리에 있는 들어가기 단추(SPEC-017)
+export function enterButtonOf(page: Page): Locator {
+  return canvasOf(page).getByRole('button', { name: '클러스터 안으로 들어가기' })
+}
+
+// 클러스터 안의 그림. 카드의 묶음 "클러스터"를 펼치면 같은 이름의 칸이 하나 더 있어 클래스로 가른다
+export function insideOf(page: Page): Locator {
+  return page.locator('.inside-stage:not([inert])').getByRole('img', { name: /^EKS 클러스터\. / })
+}
+
 export function paletteButton(page: Page, name: string): Locator {
   return page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name })
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { clusterHeadOf, nameButtonOf, opened, openGroup, versionButtonOf } from './docPage'
+import { clusterHeadOf, enterButtonOf, nameButtonOf, opened, openGroup, versionButtonOf } from './docPage'
 import { ringArea } from './focusRing'
 
 // SPEC-003 AC-31: 놓기 줄·캔버스·설정 패널을 키보드만으로 쓸 수 있는지, 칸·단추마다 이름이 있고 포커스가 보이는지.
@@ -207,8 +207,11 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     }
 
     expect(names.slice(7)).toEqual(['되돌리기', '다시 하기', '알아보기', '단축키'])
-    // 놓기 줄 다음은 클러스터 틀의 머리(SPEC-010), 그다음이 캔버스의 첫 블록
+    // 놓기 줄 다음은 클러스터 틀의 머리(SPEC-010)와 들어가기 단추(SPEC-017), 그다음이 캔버스의 첫 블록
     await expect(page.getByRole('button', { name: /^EKS 클러스터/ })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(enterButtonOf(page)).toBeFocused()
+    await expectVisibleFocus(page)
     await page.keyboard.press('Tab')
     await expect(blockNamed(page, '사용자')).toBeFocused()
   })
@@ -222,11 +225,11 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await tabTo(page, panelOf(page).getByRole('textbox', { name: '이름' }))
     const visited = await walkWithTab(page, panelOf(page))
 
-    // 이름·Deployment(설명)·지우기·카드의 몸(스크롤)·클러스터(머리)·제품·replicas(칸·슬라이더),
+    // 이름·Deployment(설명)·지우기·카드의 몸(스크롤)·클러스터(머리·안으로 들어가기)·제품·replicas(칸·슬라이더),
     // 처리(머리·하나당 동시 처리 수·자기 일 시간)·요청량(머리·requests.cpu·requests.memory),
     // 파드 확장(머리·자동 확장·HPA 알아보기·방식·minReplicas·maxReplicas·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림·파드가 뜨는 시간),
     // 클러스터 설정, 알아보기
-    expect(visited).toBe(27)
+    expect(visited).toBe(28)
   })
 
   test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {
@@ -241,8 +244,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await page.keyboard.press('Tab') // 카드의 몸(스크롤)
     await page.keyboard.press('Tab')
     await expect(panelOf(page).getByRole('button', { name: '클러스터', exact: true })).toBeFocused()
-    // 클러스터·인스턴스 종류·노드 확장·알아보기(접힌 묶음의 머리와 늘 보이는 칸)
-    expect(await walkWithTab(page, panelOf(page))).toBe(4)
+    // 클러스터(머리·안으로 들어가기)·인스턴스 종류·노드 확장·알아보기(접힌 묶음의 머리와 늘 보이는 칸)
+    expect(await walkWithTab(page, panelOf(page))).toBe(5)
   })
 
   test('SPEC-010 AC-42 키보드만으로 틀의 머리에 가서 클러스터를 고르고 노드 설정을 바꾸면, 틀의 노드 수가 따라 바뀐다. "클러스터 설정" 단추로 가도 같다', async ({ page }) => {

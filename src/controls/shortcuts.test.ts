@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KINDS } from '../sim/architecture'
 import { shortcutGroups, shortcutOf, usesCommandKey, type KeyPress, type ShortcutContext } from './shortcuts'
 
-const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false, clusterPicked: false }
+const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false, clusterPicked: false, layer: 'outside' }
 
 function press(code: string, change: Partial<KeyPress> = {}): KeyPress {
   return { code, key: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false, target: document.body, ...change }
@@ -185,11 +185,11 @@ describe('SPEC-009 단축키의 표 — 목록에 보이는 줄', () => {
           '복제',
           '지우기',
           '옮기기',
-          '고른 것 풀기',
+          '고른 것 풀기 · 클러스터에서 나오기',
           '되돌리기 · 다시 하기',
         ],
       ],
-      ['보기', ['멈춤 · 이어 가기', '처음부터', '빠르기 올리기 · 내리기', '전체 보기', '그래프 접기 · 펼치기', '알아보기', '단축키 보기']],
+      ['보기', ['멈춤 · 이어 가기', '처음부터', '빠르기 올리기 · 내리기', '전체 보기', '그래프 접기 · 펼치기', '클러스터 안으로 들어가기 · 나오기', '알아보기', '단축키 보기']],
     ])
     for (const { rows } of groups) expect(new Set(rows.map(({ label }) => label)).size).toBe(rows.length)
   })
@@ -236,5 +236,44 @@ describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 동안의 키', (
     expect(actionOf('KeyA', { metaKey: true }, clusterPicked)).toBe('selectAll')
     expect(actionOf('KeyZ', { key: 'z', metaKey: true }, clusterPicked)).toBe('undo')
     for (const [code, change, action] of VIEW_KEYS) expect(actionOf(code, change, clusterPicked)).toBe(action)
+  })
+})
+
+describe('SPEC-017 들어가고 나오기 — 층마다 받는 키', () => {
+  const inside = { layer: 'inside' } as const
+
+  it('AC-1 E 는 바깥에서도 안에서도 층을 바꾸고, Esc 는 바깥에서 풀고 안에서 나온다. 한글 입력 상태여도 같다', () => {
+    expect(actionOf('KeyE')).toBe('toggleLayer')
+    expect(actionOf('KeyE', { key: 'ㄷ' }, inside)).toBe('toggleLayer')
+    expect(actionOf('Escape', { key: 'Escape' })).toBe('unselect')
+    expect(actionOf('Escape', { key: 'Escape' }, inside)).toBe('leaveCluster')
+  })
+
+  it('안에서는 놓기 · 모두 고르기 · 복제 · 지우기 · 옮기기를 받지 않고, 되돌리기와 보는 키는 받는다', () => {
+    for (const [code, change] of [...NEW_EDIT_KEYS, ['Delete', { key: 'Delete' }], ['Backspace', { key: 'Backspace' }], ['ArrowLeft', { key: 'ArrowLeft' }]] as const) {
+      expect(actionOf(code, change), code).not.toBeNull()
+      expect(actionOf(code, change, inside), code).toBeNull()
+    }
+    expect(actionOf('KeyZ', { key: 'z', metaKey: true }, inside)).toBe('undo')
+    expect(actionOf('KeyZ', { key: 'Z', metaKey: true, shiftKey: true }, inside)).toBe('redo')
+    for (const [code, change, action] of VIEW_KEYS) expect(actionOf(code, change, inside)).toBe(action)
+  })
+
+  it('무엇이든 떠 있으면 층을 바꾸지 않는다. 이름 메뉴 · 비용 내역 · 트래픽 판이 열린 채의 Esc 도 같다', () => {
+    for (const overlay of ['nameMenu', 'cost', 'traffic', 'whatsNew', 'shortcuts', 'learn'] as const) {
+      expect(actionOf('KeyE', {}, { overlay }), overlay).toBeNull()
+      expect(actionOf('KeyE', {}, { ...inside, overlay }), overlay).toBeNull()
+      expect(actionOf('Escape', { key: 'Escape' }, { ...inside, overlay }), overlay).toBeNull()
+    }
+  })
+
+  it('글자 칸과 고르는 칸(글자로 "EKS" 찾기)에서 E 는 칸의 것이다', () => {
+    for (const target of [field('text'), field('number'), document.createElement('select')]) expect(actionOf('KeyE', { target })).toBeNull()
+  })
+
+  it('좁은 화면에서는 받지 않고 목록에도 없다', () => {
+    expect(actionOf('KeyE', {}, { wide: false })).toBeNull()
+    const labels = shortcutGroups({ mac: true, wide: false }).flatMap(({ rows }) => rows.map(({ label }) => label))
+    expect(labels.filter((label) => label.includes('클러스터'))).toEqual([])
   })
 })

@@ -23,6 +23,13 @@ export type CanvasPlacement = {
   // 풀 것으로 포커스를 돌려보낸다: 요소 하나는 그 블록, 클러스터는 틀의 머리, 그 밖(연결 · 여럿)은 캔버스.
   // 카드나 ＋ 는 풀면 사라져 그 안에 있던 포커스가 갈 곳이 없다(SPEC-014). 풀기 바로 앞에 부른다
   focusSelection(selection: Selection): void
+  // 고른 것은 그대로 두고 그것에 포커스를 준다(E 로 들어갔다가 나올 때, SPEC-017). focusSelection 은 풀면서 다시 그려지는 블록을 기다리는데,
+  // 여기서는 다시 그려질 일이 없어 바로 준다
+  focusPicked(selection: Selection): void
+  // 클러스터 틀이 화면에 있는 네모(SPEC-017 의 들어가고 나오는 움직임). 틀이 없으면 null
+  clusterBox(): DOMRect | null
+  // 틀의 머리에 있는 들어가기 단추에 포커스를 준다(그 단추로 들어갔다가 나올 때, SPEC-017)
+  focusEnter(): void
   // 캔버스 단추 "전체 보기"와 같다(F 키, SPEC-009)
   fitView(): void
   // 이 자리의 블록들이 보이는 곳을 벗어났으면 보이게 화면을 민다(새로 놓거나 복제한 것, SPEC-009). 다 보이면 그대로.
