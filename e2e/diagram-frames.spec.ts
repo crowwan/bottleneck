@@ -255,4 +255,15 @@ test.describe('SPEC-016 구성도 틀 — 좁은 화면', () => {
     await expect(blockNamed(page, 'ALB')).toBeVisible()
     expect(contains(await boxOf(frameNamed(page, PUBLIC)), await boxOf(blockNamed(page, 'ALB')))).toBe(true)
   })
+
+  test('AC-7 폭 360 에서도 가장 긴 뜻이 화면 안에 든다', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await expect(page.getByRole('region', { name: '놓기' })).toHaveCount(0)
+    await canvasOf(page).getByRole('button', { name: PUBLIC }).focus()
+    const tip = page.getByRole('tooltip')
+    await expect(tip).toHaveText(ENTRY_BY_ID.subnet.one)
+    const box = await boxOf(tip)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(360)
+  })
 })
