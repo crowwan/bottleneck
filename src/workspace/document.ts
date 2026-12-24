@@ -12,6 +12,8 @@ export type WorkDocument = {
   readonly architecture: Architecture
   // 연 뒤에 한 번이라도 고쳤는가. 되돌리기로 처음 값에 돌아가도 켜진 채다
   readonly modified: boolean
+  // 틀이 겹친다는 알림을 사람이 닫았는가(SPEC-016 "정리"). 닫은 문서에서는 다시 열어도 알리지 않는다
+  readonly tidyDeclined?: true
 }
 
 // 읽지 못한 이유. 저장 형식이 아니면 그 코드, 검사에 걸리면 문제 목록(문장은 화면이 붙인다)

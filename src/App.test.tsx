@@ -6,9 +6,8 @@ import { APP_VERSION, releaseVersionOf } from './release/version'
 import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
-import { BASELINE_BEFORE_FRAMES } from './test/examplesBeforeFrames'
 import { EXAMPLES, exampleById } from './sim/examples'
-import { PRODUCTS, DEFAULT_CLUSTER } from './sim/products'
+import { createElement, PRODUCTS, DEFAULT_CLUSTER } from './sim/products'
 import { compute, connect, HUNDRED, source } from './sim/testing'
 import { createNoticeStore, NOTICE_MS, type NoticeStore } from './notice/noticeStore'
 import type { Timer } from './timer'
@@ -1077,7 +1076,7 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
     expect(within(panel()).getByText('Deployment')).toBeVisible()
   })
 
-  it('AC-6 같은 종류를 두 번 누르면 이름에 번호가 붙고(EKS, EKS 2), 두 번째는 첫 번째와 겹치지 않게 오른쪽 아래로 비켜 놓인다', () => {
+  it('AC-6 같은 종류를 두 번 누르면 이름에 번호가 붙고(EKS, EKS 2), 두 번째는 첫 번째와 겹치지 않는 Deployment 의 곁에 놓인다(SPEC-016 으로 바뀜)', () => {
     renderApp()
 
     fireEvent.click(paletteButton('컴퓨트'))
@@ -1086,8 +1085,7 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
     const first = placed('EKS')
     const second = placed('EKS 2')
     expect(overlaps(first, second)).toBe(false)
-    expect(second.x - first.x).toBeGreaterThan(0)
-    expect(second.x - first.x).toBe(second.y - first.y)
+    expect(second.x).toBe(first.x)
     expect(selectedNames()).toEqual(['EKS 2, 괜찮음, 사용률 없음, 고름'])
   })
 
@@ -1367,19 +1365,20 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     fireEvent.click(plusButton())
     fireEvent.click(within(picker()).getByRole('button', { name: '컴퓨트' }))
 
-    expect(placed('EKS')).toEqual({ x: 400, y: 0 })
+    expect(placed('EKS')).toEqual({ x: 460, y: 0 }) // 한 칸(400)은 퍼블릭 서브넷과 겹쳐 그 곁으로(SPEC-016)
     expect(connection('호출: ALB에서 EKS까지')).toBeInTheDocument()
     expect(selectedNames()).toEqual([expect.stringMatching(/^EKS, .*, 고름$/)])
   })
 
-  it('AC-13 오른쪽 자리가 차 있으면 아래 줄(180px)로 내려간다(API 서버 → 캐시·작업 처리 자리를 지나 (600, 360))', () => {
-    renderApp({ architecture: BASELINE_BEFORE_FRAMES })
+  it('AC-13 오른쪽 자리가 차 있으면 아래 줄(180px)로 내려간다', () => {
+    const taken = createElement('eks', { id: 'taken', name: '정산 서버', x: 200, y: 0 })
+    renderApp({ architecture: { ...ONLY_USER, elements: [createElement('eks', { id: 'api', name: 'API 서버', x: 0, y: 0 }), taken] } })
     fireEvent.click(block('API 서버'))
     fireEvent.click(plusButton())
 
     fireEvent.click(within(picker()).getByRole('button', { name: '컴퓨트' }))
 
-    expect(placed('EKS')).toEqual({ x: 600, y: 360 })
+    expect(placed('EKS')).toEqual({ x: 200, y: 180 })
     expect(connection('호출: API 서버에서 EKS까지')).toBeInTheDocument()
   })
 

@@ -85,7 +85,7 @@ describe('SPEC-003 요소 놓기', () => {
   })
 
   it('AC-4 자리는 20px 격자에 맞춘다', () => {
-    const result = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'compute', x: 1033, y: 449 }, NEXT))
+    const result = succeeded(applyCommand(ONE_AT_ORIGIN, { type: 'addElement', kind: 'compute', x: 1033, y: 449 }, NEXT))
     expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 1040, y: 440 })
   })
 
@@ -108,7 +108,7 @@ describe('SPEC-003 요소 놓기', () => {
 
   it('AC-6 같은 자리에 두 번 놓으면 두 번째는 첫 번째와 겹치지 않는 자리로 비킨다', () => {
     const add = { type: 'addElement', kind: 'compute', x: 1000, y: 600 } as const
-    const result = applyAll(BASE, [add, add])
+    const result = applyAll(ONE_AT_ORIGIN, [add, add])
     const [first, second] = result.architecture.elements.slice(-2)
     expect(first).toMatchObject({ x: 1000, y: 600 })
     expect(overlaps(first, second)).toBe(false)
@@ -252,28 +252,32 @@ describe('SPEC-003 잇기', () => {
 
 describe('SPEC-003 놓으면서 잇는 ＋', () => {
   it('AC-13 새 요소가 앞 요소의 오른쪽 한 칸(200px)에 놓이고, 앞 요소에서 가는 연결이 같이 생긴다', () => {
-    const result = applyAll(BASE, [
+    const result = applyAll(ONE_AT_ORIGIN, [
       { type: 'addElement', kind: 'compute', x: 1000, y: 400 },
-      { type: 'addConnected', from: `e${NEXT}`, kind: 'db' },
+      { type: 'addConnected', from: `e${NEXT}`, kind: 'compute' },
     ])
     const added = elementById(result.architecture, result.created.elementId)
-    expect(added).toMatchObject({ kind: 'db', product: 'rdsSmall', name: 'RDS 작게', x: 1200, y: 400 })
+    expect(added).toMatchObject({ kind: 'compute', product: 'eks', name: 'EKS 2', x: 1200, y: 400 })
     expect(result.created).toEqual({ elementId: `e${NEXT + 1}`, connectionId: `c${NEXT + 2}`, duplicatedIds: [] })
     expect(result.architecture.connections.at(-1)).toMatchObject({ from: `e${NEXT}`, to: added.id, share: 1, timeout: 3, retries: 0 })
   })
 
   it('AC-13 오른쪽 자리에 블록이 있으면 아래로 한 줄(180px)씩 내려 겹치지 않는 자리를 찾는다', () => {
-    // 캐시(600, 0) 의 오른쪽 (800, 0) 에 DB, 그 아래 (800, 180) 에 외부 AI API 가 있다
-    const result = succeeded(applyCommand(BASE, { type: 'addConnected', from: 'cache', kind: 'db' }, NEXT))
-    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 800, y: 360 })
+    // (0, 0) 의 오른쪽 (200, 0) 과 그 아래 (200, 180) 이 차 있다. 틀이 어긋나지 않게 모두 Deployment 다
+    const result = applyAll(ONE_AT_ORIGIN, [
+      { type: 'addElement', kind: 'compute', x: 200, y: 0 },
+      { type: 'addElement', kind: 'compute', x: 200, y: 180 },
+      { type: 'addConnected', from: 'api', kind: 'compute' },
+    ])
+    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 200, y: 360 })
   })
 
   it('AC-13 오른쪽 한 칸이 x·y 가 같지 않아도 이미 있는 블록과 겹치면 아래로 한 줄(180px)씩 내려 겹치지 않는 첫 자리에 놓인다', () => {
     // (1000, 400) 의 컴퓨트 오른쪽 한 칸은 (1200, 400). (1220, 460) 의 블록과 겹치고, 한 줄 아래 (1200, 580) 도 겹친다 → (1200, 760)
-    const result = applyAll(BASE, [
+    const result = applyAll(ONE_AT_ORIGIN, [
       { type: 'addElement', kind: 'compute', x: 1000, y: 400 },
-      { type: 'addElement', kind: 'db', x: 1220, y: 460 },
-      { type: 'addConnected', from: `e${NEXT}`, kind: 'db' },
+      { type: 'addElement', kind: 'compute', x: 1220, y: 460 },
+      { type: 'addConnected', from: `e${NEXT}`, kind: 'compute' },
     ])
     expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 1200, y: 760 })
   })
@@ -878,7 +882,7 @@ describe('SPEC-009 복제', () => {
 })
 
 describe('SPEC-015 끼워 넣기', () => {
-  // 사용자(0) → ALB(200) → API 서버(400) → DB(600). c3 이 API 서버 → DB
+  // 사용자 → ALB → API 서버 → DB. c3 이 API 서버 → DB
   const API_DB = exampleById('apiDb').architecture
   const VALUES = { share: 0.4, timeout: 7, retries: 3 }
   const TUNED: Architecture = {
@@ -959,13 +963,14 @@ describe('SPEC-015 끼워 넣기', () => {
     expect(insertBlock(TUNED, 'nope')).toMatchObject({ ok: false, reason: 'unknownElement' })
   })
 
-  // API 서버와 DB 를 이 자리에 둔 아키텍처(다른 요소는 멀리)
-  const withEnds = (api: { x: number; y: number }, db: { x: number; y: number }): Architecture => ({
+  // 이 자리에 둔 Deployment 둘. 사이에도 Deployment 를 끼워 모두 한 틀 안이라, 틀이 어긋나 옮겨지는 일(SPEC-016)이 끼지 않는다
+  const withEnds = (from: { x: number; y: number }, to: { x: number; y: number }): Architecture => ({
     ...TUNED,
-    elements: TUNED.elements.map((element) => ({ ...element, ...(element.id === 'api' ? api : element.id === 'db' ? db : { x: element.x, y: -2000 }) })),
+    elements: [createElement('eks', { id: 'api', name: '앞', ...from }), createElement('eks', { id: 'next', name: '뒤', ...to })],
+    connections: [createConnection('c3', 'api', 'next')],
   })
   const spotIn = (architecture: Architecture) => {
-    const result = succeeded(insertNew(architecture, 'cache'))
+    const result = succeeded(insertNew(architecture, 'compute'))
     const { x, y } = elementById(result.architecture, result.created.elementId)
     expect(result.architecture.elements.slice(0, -1)).toEqual(architecture.elements) // 다른 블록은 밀리지 않는다
     return { x, y }
@@ -978,20 +983,20 @@ describe('SPEC-015 끼워 넣기', () => {
     ['대각선은 긴 쪽(가로)으로 본다', { x: 0, y: 0 }, { x: 200, y: 180 }, { x: 100, y: 340 }],
     ['대각선은 긴 쪽(세로)으로 본다', { x: 0, y: 0 }, { x: 160, y: 200 }, { x: 320, y: 100 }],
     ['사이가 넓으면 한가운데', { x: 0, y: 0 }, { x: 400, y: 0 }, { x: 200, y: 0 }],
-  ])('AC-18 끼운 요소의 자리: %s', (_, api, db, spot) => {
-    expect(spotIn(withEnds(api, db))).toEqual(spot)
+  ])('AC-18 끼운 요소의 자리: %s', (_, from, to, spot) => {
+    expect(spotIn(withEnds(from, to))).toEqual(spot)
   })
 
   it('AC-18 비킬 자리에 다른 블록이 있으면 그 아래까지 내려간다', () => {
     const ends = withEnds({ x: 0, y: 0 }, { x: 200, y: 0 })
-    const below = createElement('sqs', { id: 'below', name: '큐', x: 100, y: 180 })
+    const below = createElement('eks', { id: 'below', name: '아래', x: 100, y: 180 })
     expect(spotIn({ ...ends, elements: [...ends.elements, below] })).toEqual({ x: 100, y: 340 })
   })
 
   it('AC-18 끌어온 블록도 놓은 곳이 아니라 같은 자리에 온다. 자기 자신은 비키지 않는다', () => {
     for (const [x, y] of [[500, 0], [460, 40], [500, 160]]) {
       const { architecture } = succeeded(insertBlock(withLooseCache(x, y), 'loose'))
-      expect(elementById(architecture, 'loose')).toMatchObject({ x: 500, y: 160 })
+      expect(elementById(architecture, 'loose')).toMatchObject({ x: 700, y: 160 }) // 가운데(620)의 아래는 프라이빗 서브넷과 겹쳐 데이터 서브넷 안으로(SPEC-016)
     }
   })
 

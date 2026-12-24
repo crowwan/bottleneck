@@ -221,6 +221,15 @@
    * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/canvas/diagramRects.ts */
   --color-subnet: rgba(255, 255, 255, 0.75);
   --region-dash: 14px 7px;
+  /* 끄는 동안(SPEC-016): 들 틀의 파랑은 끼워질 연결과 같은 뜻이다 — 놓으면 여기에 든다. 옮겨질 자리의 점선 네모도 같은 색이다 */
+  --color-home: var(--color-insert);
+  /* 정리(SPEC-016): 나란한 틀 사이의 가로 · 세로, 위아래 블록의 간격, 옆으로 이어진 블록의 간격, SQS 가 넣는 요소에서 비키는 거리.
+   * 자리는 src/edit/tidy.ts 가 같은 값으로 구한다 */
+  --tidy-gap-x: 32px;
+  --tidy-gap-y: 12px;
+  --tidy-row: 180px;
+  --tidy-column: 200px;
+  --tidy-aside: 240px;
 
   /* 안쪽 그림(SPEC-017). 영역의 띠, 노드 판과 파드 상자의 면 셋(윗면 / 왼쪽 옆면 / 오른쪽 옆면. 윗면이 가장 밝고 오른쪽이 가장 어둡다).
    * 새 색상 없이 먹과 회색의 밝기만 다르다. other 는 고르지 않은 Deployment 의 파드.

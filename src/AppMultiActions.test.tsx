@@ -100,17 +100,17 @@ describe('SPEC-009 여럿을 골랐을 때 — 같이 옮기기', () => {
 
     press({ key: 'ArrowRight' })
     press({ key: 'ArrowRight' })
-    press({ key: 'ArrowUp' })
-    expect(moved(architecture())).toEqual({ api: [40, -20], queue: [40, -20] })
+    press({ key: 'ArrowLeft' })
+    expect(moved(architecture())).toEqual({ api: [20, 0], queue: [20, 0] })
 
     // 떠났다가 다시 옮기면 다른 단계다
     act(() => block('큐').blur())
     block('API 서버').focus()
-    press({ key: 'ArrowDown' })
+    press({ key: 'ArrowRight' })
     expect(moved(architecture())).toEqual({ api: [40, 0], queue: [40, 0] })
 
     undo()
-    expect(moved(architecture())).toEqual({ api: [40, -20], queue: [40, -20] })
+    expect(moved(architecture())).toEqual({ api: [20, 0], queue: [20, 0] })
     undo()
     expect(moved(architecture())).toEqual({})
     expect(canUndo()).toBe(false)
@@ -138,8 +138,8 @@ describe('SPEC-009 여럿을 골랐을 때 — 블록 밖에서 누른 화살표
     expect(moved(architecture())).toEqual({ api: [40, 0], queue: [40, 0] })
     // 포커스가 옮겨 가면 닫힌다
     act(() => canvas().focus())
-    press({ key: 'ArrowDown' })
-    expect(moved(architecture())).toEqual({ api: [40, 20], queue: [40, 20] })
+    press({ key: 'ArrowLeft' })
+    expect(moved(architecture())).toEqual({ api: [20, 0], queue: [20, 0] })
 
     undo()
     expect(moved(architecture())).toEqual({ api: [40, 0], queue: [40, 0] })

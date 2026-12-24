@@ -1,7 +1,8 @@
 // 블록이 차지하는 자리와 겹침 (SPEC-003 "요소 놓기"). 놓기와 ＋ 가 비킬 때만 쓰고, 옮기기는 겹쳐도 막지 않는다
 // src/edit 는 CSS 를 모르므로 블록 크기를 값으로 갖는다. 토큰(--block-w·--block-h)과 같은지는 src/styles/tokens.test.ts 가 본다
 
-type Spot = { readonly x: number; readonly y: number }
+export type Spot = { readonly x: number; readonly y: number }
+export type Rect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 
 export const BLOCK_SIZE = { width: 116, height: 96 } as const
 export const LABEL_SPACE = 24 // 블록 아래 가운데 이름표가 놓이는 높이(띄움 4px + 글자 한 줄 약 20px)

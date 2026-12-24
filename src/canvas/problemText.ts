@@ -71,6 +71,14 @@ export function insertReasonText({ from, to }: EndNames, kind: Kind): string {
   return `${withAnd(from.name)} ${to.name} 사이에 ${topicOf(kind)} 끼울 수 없습니다`
 }
 
+// 맞는 자리가 가까이 없을 때의 알림(SPEC-016): 끌던 블록 · 화살표
+export const RETURNED_TEXT = '가까이에 맞는 자리가 없어 제자리로 돌아갔습니다'
+export const BLOCKED_TEXT = '그쪽 가까이에는 맞는 자리가 없습니다'
+
+// 전에 저장한 문서의 틀이 어긋나 있을 때의 알림과 단추(SPEC-016 "정리")
+export const MISFIT_TEXT = '틀이 겹칩니다'
+export const TIDY = '정리'
+
 const SOUNDS_CLOSED = /[lmn013678]$/i // 읽으면 받침으로 끝나는 글자와 숫자(엘 · 엠 · 엔 · 영 · 일 · 삼 · 육 · 칠 · 팔)
 
 // 이름 뒤의 "와 / 과". 사람이 적은 이름이라 끝 글자를 본다

@@ -97,6 +97,7 @@ export function manualScreenWidth(wide = true, roomy = true): ManualScreenWidth 
   return {
     wide: () => value,
     roomy: () => value && roomy,
+    cornered: () => value && roomy,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)

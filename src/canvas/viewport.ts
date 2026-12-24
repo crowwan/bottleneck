@@ -13,7 +13,6 @@ export const MAX_ZOOM = 2
 // 둘레 여백은 블록 위 배지와 아래 이름표(요소 크기에 들어가지 않는다)가 잘리지 않을 만큼
 const FIT_PADDING = 48
 const FIT_MAX_ZOOM = 1
-const FIT_VIEW_PADDING = `${FIT_PADDING}px` as const
 
 // 블록의 큰 숫자(--text-canvas-num 12.5px)가 화면에서 11px 아래로 내려가지 않는 배율. 그 아래는 읽기 어렵다(#29)
 export const READABLE_ZOOM = 0.88
@@ -28,9 +27,13 @@ export function boundsWithFrame(bounds: Rect, frame: Rect | null): Rect {
   return { x, y, width: right - x, height: bottom - y }
 }
 
+// 조각이 뜬 넓은 화면의 둘레 여백(SPEC-016): 안쪽 영역이 이미 조각에서 --piece-gap 떨어져 있고, 맞추는 네모가 배지와 이름표까지 감싼다.
+// 틀의 선(--edge-w)이 반쯤 네모 밖으로 나오는 만큼만 남긴다. 48 을 남기면 기준 예시가 0.75배로 줄어 글자가 작아진다
+export const FRAMED_PADDING = 1
+
 // "전체 보기"의 자리
-export function fitViewport(bounds: Rect, area: Rect): Viewport {
-  const { x, y, zoom } = getViewportForBounds(bounds, area.width, area.height, MIN_ZOOM, FIT_MAX_ZOOM, FIT_VIEW_PADDING)
+export function fitViewport(bounds: Rect, area: Rect, padding = FIT_PADDING): Viewport {
+  const { x, y, zoom } = getViewportForBounds(bounds, area.width, area.height, MIN_ZOOM, FIT_MAX_ZOOM, `${padding}px`)
   return { x: x + area.x, y: y + area.y, zoom }
 }
 
