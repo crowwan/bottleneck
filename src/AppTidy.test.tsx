@@ -122,6 +122,20 @@ describe('SPEC-016 정리 — 어긋난 문서를 열 때', () => {
   })
 })
 
+describe('SPEC-016 정리 — 정리한 문서', () => {
+  it('캔버스의 "정리"를 누른 문서에서는 되돌리거나 다시 열어 틀이 어긋나 있어도 알림이 다시 뜨지 않는다', () => {
+    const storage = saved(BASELINE_BEFORE_FRAMES)
+    const architecture = open(storage)
+    fireEvent.click(tidyButtons()[0])
+    fireEvent.click(undoButton())
+    expect(misfitsOf(architecture()).size).toBeGreaterThan(0)
+    expect(notice()).toBeEmptyDOMElement()
+    document.body.replaceChildren()
+    open(storage)
+    expect(notice()).toBeEmptyDOMElement()
+  })
+})
+
 describe('SPEC-016 맞는 자리 — 화살표', () => {
   it('그쪽에 맞는 자리가 없으면 움직이지 않고 알림이 뜬다', () => {
     const architecture = open(saved(BASELINE_ARCHITECTURE))
