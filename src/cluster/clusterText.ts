@@ -4,11 +4,12 @@ import { formatCount } from '../display/format'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { RESOURCE_LABELS, resourceText, type Resource } from '../display/resourceText'
 import { formatUsage, formatWhole } from '../display/tipFormat'
-import type { CappedBy, ClusterData, ClusterNode, ClusterPod, PodState, ResourceUsage } from './clusterData'
+import type { CappedBy, ClusterData, ClusterNode, ClusterPod, PodState, ResourceUsage, WorkloadCounts } from './clusterData'
 
 // 파드의 상태. 범례(설명도)·올리면 뜨는 정보·요약 문장·"Pending N" 이 같이 쓴다
 export const POD_WORDS: Readonly<Record<PodState, K8sWord>> = { running: K8S_WORDS.running, starting: K8S_WORDS.containerCreating, waiting: K8S_WORDS.pending }
 export const CLUSTER_GROUP_TITLE = '클러스터' // 카드의 접는 묶음(SPEC-014)
+export const NODES_GROUP_TITLE = '노드' // 클러스터 안에서 클러스터를 고른 카드의 접는 묶음(SPEC-017)
 export const OTHERS_LABEL = '다른 워크로드'
 // 걸린 까닭. Pending 줄과 요약 문장이 같이 쓴다
 export const CAP_LABELS: Readonly<Record<CappedBy, string>> = { pods: '파드 최대', nodes: NODE_CAP_LABEL, oversized: '노드보다 큰 파드' }
@@ -31,7 +32,37 @@ export function zoneOf(number: number): Zone {
 
 // 노드 상자의 머리: "노드 3"·"뜨는 중". 영역은 묶음의 이름표가 말한다
 export function nodeLabelOf({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>): string {
-  return ready ? `노드 ${number}` : NODE_STARTING_LABEL.replaceAll(' ', NBSP)
+  return ready ? nodeNameOf(number) : NODE_STARTING_LABEL.replaceAll(' ', NBSP)
+}
+
+// 노드의 이름. 카드에서는 뜨는 중이어도 번호로 부른다(뜨는 중인 것이 둘이면 "뜨는 중"만으로 갈리지 않는다)
+export function nodeNameOf(number: number): string {
+  return `노드 ${number}`
+}
+
+// 노드의 카드에서 이름 아래: "ap-northeast-2a", 뜨는 중이면 "ap-northeast-2a · 뜨는 중"
+export function nodePlaceText({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>): string {
+  const zone = `${REGION_PREFIX}2${zoneOf(number)}`
+  return ready ? zone : `${zone} · ${NODE_STARTING_LABEL}`
+}
+
+// 노드 목록의 줄에서 이름 뒤의 값: "CPU 93% · 메모리 54%", "뜨는 중"
+export function nodeValueOf({ ready, usage }: Pick<ClusterNode, 'ready' | 'usage'>): string {
+  return ready ? usageTexts(usage).join(' · ') : NODE_STARTING_LABEL
+}
+
+// 접힌 묶음 "노드"의 한 줄: "3개", "2개 · 뜨는 중 1개"
+export function nodeCountsText(nodes: readonly Pick<ClusterNode, 'ready'>[]): string {
+  const ready = nodes.filter((node) => node.ready).length
+  const starting = nodes.length - ready
+  return [`${formatWhole(ready)}개`, ...(starting > 0 ? [`${NODE_STARTING_LABEL} ${formatWhole(starting)}개`] : [])].join(' · ')
+}
+
+// 노드에 놓인 파드를 Deployment 마다 센 것(뜨는 중인 파드도 놓인 것이다). 차례는 먼저 놓인 것부터
+export function podsPerDeployment(pods: readonly ClusterPod[]): { id: string; name: string; count: number }[] {
+  const counts = new Map<string, { id: string; name: string; count: number }>()
+  for (const { deployment, workload } of pods) counts.set(deployment, { id: deployment, name: workload, count: (counts.get(deployment)?.count ?? 0) + 1 })
+  return [...counts.values()]
 }
 
 // 파드 칸에 올리면 뜨는 정보: "api · Running · 450m · 1,024Mi"
@@ -39,9 +70,14 @@ export function podTipOf({ workload, state, requests }: ClusterPod): string {
   return [workload, POD_WORDS[state].word, resourceText('cpu', requests.cpu), resourceText('memory', requests.memory)].join(' · ')
 }
 
+// 쓴 양과 줄 수 있는 양: "1,800m / 1,930m"
+export function usageAmountOf(resource: Resource, { used, allocatable }: ResourceUsage): string {
+  return `${resourceText(resource, used[resource])} / ${resourceText(resource, allocatable[resource])}`
+}
+
 // 막대에 올리면 뜨는 정보: "CPU 1,800m / 1,930m"
-export function usageTipOf(resource: Resource, { used, allocatable }: ResourceUsage): string {
-  return `${RESOURCE_LABELS[resource]} ${resourceText(resource, used[resource])} / ${resourceText(resource, allocatable[resource])}`
+export function usageTipOf(resource: Resource, usage: ResourceUsage): string {
+  return `${RESOURCE_LABELS[resource]} ${usageAmountOf(resource, usage)}`
 }
 
 // 막대의 값: 요청량 합 ÷ 줄 수 있는 양. 뜬 노드가 없어 줄 수 있는 양이 0 이면 0
@@ -69,7 +105,6 @@ export function clusterCountsText(deployments: number, pods: number): string {
   return `${K8S_WORDS.deployment.word} ${deployments}개 · 파드 ${formatCount(pods)}`
 }
 
-export type WorkloadCounts = { readonly name: string } & Readonly<Record<PodState, number>>
 type SummaryCounts = {
   readonly readyNodes: number
   readonly startingNodes: number
@@ -92,7 +127,7 @@ export function summaryOf({ readyNodes, startingNodes, usage, workloads, cappedB
 }
 
 // "Running 4, Pending 2". 0 인 것은 빼고, 파드가 하나도 없으면 "0"
-function podCountsText(counts: WorkloadCounts): string {
+export function podCountsText(counts: Readonly<Record<PodState, number>>): string {
   const states = (['running', 'starting', 'waiting'] as const).filter((state) => counts[state] > 0)
   return states.length === 0 ? '0' : states.map((state) => `${POD_WORDS[state].word} ${formatWhole(counts[state])}`).join(', ')
 }

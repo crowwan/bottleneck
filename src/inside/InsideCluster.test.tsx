@@ -23,7 +23,7 @@ const starting = (number: number) => node(number, [], { ready: false })
 
 function clusterWith(nodes: readonly ClusterNode[], waiting = 0): ClusterData {
   const usage = { used: REQUESTS, allocatable: REQUESTS }
-  return { name: 'api', running: 0, readyNodes: nodes.length, usage, cappedBy: null, nodes, waiting, waitingPods: pods(Math.min(waiting, 8), 'api', 'waiting'), deployments: ['api', 'worker', 'batch'], hasOthers: false, summary: 'EKS 클러스터. 노드 3' }
+  return { name: 'api', running: 0, readyNodes: nodes.length, usage, cappedBy: null, nodes, waiting, waitingPods: pods(Math.min(waiting, 8), 'api', 'waiting'), deployments: ['api', 'worker', 'batch'], workloads: [], instanceType: 'm7g.large', hasOthers: false, summary: 'EKS 클러스터. 노드 3' }
 }
 
 type Extra = { waiting?: number; utilizations?: ReadonlyMap<string, number>; waitingFor?: WaitingFor | null }
