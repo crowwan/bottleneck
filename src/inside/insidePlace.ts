@@ -3,7 +3,7 @@
 import type { ClusterData, ClusterNode, ClusterPod } from '../cluster/clusterData'
 import { ZONES, zoneOf, type Zone } from '../cluster/clusterText'
 import { facesOf, project, type Box, type FloorPoint, type ScreenPoint } from './iso'
-import { BAND_GAP, BAND_PAD, BOUNDS_PAD, MIN_BAND_PLATES, MORE_NODES_W, PENDING_LIFT, PLATE_GAP, PLATE_H, PLATE_LOW_H, PLATE_PAD, PLATE_W, POD, POD_GAP, POD_ROW_GAP, PODS_PER_ROW, REASON_GAP, REASON_W, ZONE_LABEL_GAP, ZONE_LABEL_RISE, ZONE_LABEL_W } from './insideSize'
+import { BAND_GAP, BAND_PAD, BOUNDS_PAD, MIN_BAND_PLATES, MORE_NODES_W, PENDING_LIFT, PLATE_GAP, PLATE_H, PLATE_LOW_H, PLATE_PAD, PLATE_W, POD, POD_GAP, POD_ROW_GAP, PODS_PER_ROW, REASON_DROP, REASON_GAP, REASON_W, ZONE_LABEL_GAP, ZONE_LABEL_RISE, ZONE_LABEL_W } from './insideSize'
 
 // 그리는 끝. 넘는 것은 "+N". Pending 의 끝(MAX_WAITING_PODS)은 ClusterData 가 이미 지킨다
 const MAX_POD_ROWS = 4
@@ -62,7 +62,7 @@ export function placeInside({ nodes, waiting, waitingPods }: InsideInput): Insid
   const pendingFrom: FloorPoint = { x: bandW - BAND_PAD.x - PLATE_W + PLATE_PAD.x, y: bandY(ZONES.length) + PENDING_LIFT, z: PENDING_LIFT }
   const pendingPods = gridOf(waitingPods, pendingFrom)
   const firstRow = Math.min(pendingPods.length, PODS_PER_ROW)
-  const reasonAt = { x: pendingFrom.x + firstRow * (POD.w + POD_GAP) - POD_GAP + REASON_GAP, y: pendingFrom.y, z: PENDING_LIFT + POD.h / 2 }
+  const reasonAt = { x: pendingFrom.x + firstRow * (POD.w + POD_GAP) - POD_GAP + REASON_GAP, y: pendingFrom.y, z: PENDING_LIFT - REASON_DROP }
   return {
     bands,
     nodes: placed,

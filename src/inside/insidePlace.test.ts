@@ -4,7 +4,7 @@ import type { ClusterNode, ClusterPod } from '../cluster/clusterData'
 import type { PodRequests } from '../sim/architecture'
 import { facesOf, project, type Box, type ScreenPoint } from './iso'
 import { MAX_PLATE_PODS, MAX_PLATES, placeInside, type InsidePlaces } from './insidePlace'
-import { PENDING_LIFT, PLATE_H, PLATE_LOW_H, POD, REASON_W, ZONE_LABEL_GAP, ZONE_LABEL_W } from './insideSize'
+import { PLATE_H, PLATE_LOW_H, POD, REASON_W, ZONE_LABEL_GAP, ZONE_LABEL_W } from './insideSize'
 
 const LARGE: PodRequests = { cpu: 1930, memory: 7518 }
 
@@ -123,11 +123,16 @@ describe('SPEC-017 안쪽 화면의 자리', () => {
     const { pending, reasonAt, bounds } = place([nodeOf(1, [podOf()])], waiting)
     const last = pending.pods[Math.min(waiting, 4) - 1].box
     expect(reasonAt.x).toBeGreaterThan(last.x + last.w)
-    expect(reasonAt.z).toBeGreaterThan(PENDING_LIFT)
     const { x, y } = project(reasonAt)
     expect(x + REASON_W).toBeLessThanOrEqual(bounds.x + bounds.width)
     expect(y).toBeGreaterThan(bounds.y)
-    const faces = pending.pods.flatMap(({ box }) => Object.values(facesOf(box)))
+    expect(Math.abs(y - project({ x: last.x + last.w, y: last.y, z: last.z }).y)).toBeLessThan(POD.h)
+  })
+
+  it.each([1, 9, 40])('AC-12 걸린 까닭은 노드가 %i개여도 떠 있는 상자나 노드의 판(옆면의 막대)을 덮지 않는다', (count) => {
+    const places = place(repeat(count, (index) => nodeOf(index + 1, [podOf()])), 8)
+    const { x, y } = project(places.reasonAt)
+    const faces = drawn(places).flatMap((box) => Object.values(facesOf(box)))
     const spots = repeat(REASON_W / 4, (index) => index * 4).flatMap((left) => [-7, 0, 7].map((dy) => ({ x: x + left, y: y + dy })))
     expect(spots.filter((spot) => faces.some((face) => isInside(spot, face)))).toEqual([])
   })

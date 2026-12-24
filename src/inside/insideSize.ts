@@ -29,5 +29,6 @@ export const ZONE_LABEL_GAP = 12 // 첫 파드의 자리와 이름표 사이
 export const ZONE_LABEL_RISE = 6 // 둘째 줄의 파드에 닿지 않게 올리는 거리
 export const ZONE_LABEL_W = 104 // 이름표("ap-northeast-2a")의 자리. 글꼴이 넓은 기기까지
 export const REASON_GAP = 14 // 떠 있는 상자와 걸린 까닭 사이
-export const REASON_W = 112 // 걸린 까닭("노드보다 큰 파드")의 자리. 글꼴이 넓은 기기까지
+export const REASON_DROP = 22 // 상자의 밑면보다 내리는 거리. 맨 앞 띠가 찼을 때 판의 옆면을 덮지 않는다
+export const REASON_W = 100 // 걸린 까닭("노드보다 큰 파드")의 자리. 글꼴이 넓은 기기까지
 export const BOUNDS_PAD = 8 // 그림의 네모와 가장 바깥 선 사이
