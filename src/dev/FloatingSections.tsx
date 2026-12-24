@@ -94,7 +94,7 @@ function Screen({ width, graphOpen: initial = false, trafficOpen = false, down =
         </Piece>
         <Piece place="summary">
           <SummaryPieceView values={down ? DOWN : FINE} brief={!roomy} />
-          <CostButton hourly={0.73} monthly={536} short={!roomy} expanded={false} onToggle={noop} />
+          <CostButton hourly={0.73} monthly={536} expanded={false} onToggle={noop} />
         </Piece>
         <Piece place="palette">
           <Palette onPick={noop} canUndo canRedo={false} onUndo={noop} onRedo={noop} onShowLearn={noop} onShowShortcuts={noop} showDigits />

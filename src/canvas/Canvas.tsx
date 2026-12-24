@@ -309,6 +309,12 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
         section.current?.focus()
       },
       focusElement: focusRequest.request,
+      focusSelection(selection) {
+        const elementId = onlyElementId(selection)
+        const head = selection.type === 'cluster' ? section.current?.querySelector<HTMLButtonElement>('button.cluster-frame-head') : null
+        if (elementId !== null) focusRequest.request(elementId)
+        else (head ?? section.current)?.focus()
+      },
       fitView: () => fitView(section.current),
       reveal(spots) {
         const element = section.current

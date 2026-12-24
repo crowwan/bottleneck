@@ -41,15 +41,10 @@ export function CostSections() {
   return (
     <>
       <Section title="비용 단추">
-        <p className="catalog-caption">값의 표기: 0 · 10달러 아래 · 10 · 100 · 1,000 · 10,000달러부터. 둘째 줄은 폭 1024 미만의 짧은 글자이다. 누르면 펼침이 바뀐다. Tab 으로 포커스 링</p>
+        <p className="catalog-caption">값의 표기: 0 · 10달러 아래 · 10 · 100 · 1,000 · 10,000달러부터. 누르면 펼침이 바뀐다. Tab 으로 포커스 링</p>
         <div className="catalog-floor catalog-controls">
           {PRICES.map((price) => (
             <ButtonSample key={price} hourly={price} />
-          ))}
-        </div>
-        <div className="catalog-floor catalog-controls">
-          {PRICES.map((price) => (
-            <ButtonSample key={price} hourly={price} short />
           ))}
         </div>
       </Section>
@@ -90,9 +85,9 @@ export function CostSections() {
   )
 }
 
-function ButtonSample({ hourly, short = false }: { hourly: number; short?: boolean }) {
+function ButtonSample({ hourly }: { hourly: number }) {
   const [expanded, setExpanded] = useState(false)
-  return <CostButton {...amounts(hourly)} short={short} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+  return <CostButton {...amounts(hourly)} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
 }
 
 // 한 폭의 위 줄 셋: 보통 / 값과 이름이 긴 때 / 거기에 넓은 글꼴(기기의 글꼴이 달라 글자가 넓은 때)
@@ -128,7 +123,7 @@ function TopBar({ width, hourly, long = false, breakdown }: TopBarProps) {
     <>
       <SummaryView responseTime={long ? '3.0초' : '68ms'} errorRate={long ? '0.1% 미만' : '0%'} firstDown={long ? '외부 AI API' : null} />
       <div className="cost-menu">
-        <CostButton {...amounts(hourly)} short={width < 1024} expanded={breakdown !== undefined} onToggle={() => undefined} />
+        <CostButton {...amounts(hourly)} expanded={breakdown !== undefined} onToggle={() => undefined} />
         {breakdown}
       </div>
     </>

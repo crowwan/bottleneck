@@ -1,0 +1,87 @@
+import { expect, test, type Page } from '@playwright/test'
+import { blockNamed, boxOf, cardBodyOf, cardOf, noticeOf, opened, openFromMenu } from './docPage'
+import { countText, expectWithin, type Limits } from './typeCount'
+
+// SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
+// 시계를 멈춰 두고 손으로 넘겨 늘 같은 시각에서 잰다
+
+const BEFORE_PICK: Limits = { pieces: 60, bold: 16, covered: 12 }
+const PICKED: Limits = { pieces: 95, bold: 16, covered: 32 }
+
+const elapsedOf = (page: Page) => page.getByRole('timer', { name: '지난 시간' })
+
+// 점검 때의 화면: 1280×720, "자동 확장하는 API". 연 뒤의 알림 한 줄은 저절로 사라진 뒤에 잰다
+async function openAutoscale(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.clock.install({ time: '2026-01-01T00:00:00' })
+  await page.goto('/')
+  await opened(page)
+  await page.clock.pauseAt('2026-01-01T00:10:00')
+  await openFromMenu(page, '자동 확장하는 API')
+  await expect(blockNamed(page, 'API 서버')).toBeVisible()
+  await page.mouse.move(640, 640) // 올리면 뜨는 정보가 세어지지 않게 빈 바닥으로
+  await page.clock.runFor(10_000)
+  await expect(noticeOf(page)).toBeEmpty()
+}
+
+async function pickApi(page: Page): Promise<void> {
+  await blockNamed(page, 'API 서버').click()
+  await expect(cardOf(page)).toBeVisible()
+  await page.mouse.move(640, 640)
+  await page.clock.runFor(1000)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+}
+
+// 트래픽이 갑자기 늘어 API 서버가 무너지고 노드가 뜨는 중인 때(가장 글자가 많다)
+async function runUntilDown(page: Page): Promise<void> {
+  await page.getByRole('radio', { name: '16배' }).check()
+  await page.clock.runFor(8000)
+  await expect(elapsedOf(page)).toHaveText(/^2:/)
+  await expect(page.getByRole('region', { name: '요약' }).getByRole('status')).toHaveText('먼저 무너진 곳 API 서버')
+  await expect(blockNamed(page, 'API 서버').getByText('늘리는 중')).toBeVisible()
+}
+
+test.describe('SPEC-014 글자의 위계와 되풀이', () => {
+  test('AC-31 AC-32 AC-33 처음 화면의 글자 조각 60 · 굵은 글씨 16 · 가리는 넓이 12% 를 넘지 않고, API 서버를 고른 뒤 95 · 16 · 32% 를 넘지 않는다', async ({ page }) => {
+    await openAutoscale(page)
+    expectWithin(await countText(page), BEFORE_PICK, '처음 화면')
+    await pickApi(page)
+    expectWithin(await countText(page), PICKED, 'API 서버를 고른 뒤')
+  })
+
+  test('AC-31 AC-32 AC-33 먼저 무너진 곳이 생긴 뒤에도 같은 상한을 지킨다', async ({ page }) => {
+    await openAutoscale(page)
+    await runUntilDown(page)
+    expectWithin(await countText(page), BEFORE_PICK, '무너진 뒤')
+    await pickApi(page)
+    expectWithin(await countText(page), PICKED, '무너진 뒤 API 서버를 고른 때')
+  })
+
+  test('무너진 뒤 API 서버를 고르면 카드의 첫 설정 칸인 replicas 까지 스크롤 없이 다 보인다', async ({ page }) => {
+    await openAutoscale(page)
+    await runUntilDown(page)
+    await pickApi(page)
+    const [body, field] = [await boxOf(cardBodyOf(page)), await boxOf(cardOf(page).getByRole('textbox', { name: 'replicas' }))]
+    expect(await cardBodyOf(page).evaluate((element) => element.scrollTop)).toBe(0)
+    expect(field.y + field.height).toBeLessThanOrEqual(body.y + body.height - 8)
+  })
+
+  test('조작 조각에서 고른 빠르기는 글자 색 말고 옅은 면으로도 갈리고 굵지 않다', async ({ page }) => {
+    await openAutoscale(page)
+    await page.mouse.move(640, 400)
+    const looks = await page.getByRole('region', { name: '조작', exact: true }).getByRole('radio').evaluateAll((radios) =>
+      radios.map((radio) => {
+        const option = radio.parentElement ?? radio
+        const { color, fontWeight } = getComputedStyle(option)
+        return { backgroundColor: getComputedStyle(option, '::before').backgroundColor, color, fontWeight }
+      }),
+    )
+    const [picked, ...others] = looks
+    expect(others).toHaveLength(2)
+    for (const other of others) {
+      expect(other.backgroundColor).not.toBe(picked.backgroundColor)
+      expect(other.color).not.toBe(picked.color)
+      expect(other.fontWeight).toBe(picked.fontWeight)
+    }
+  })
+})

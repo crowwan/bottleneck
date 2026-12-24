@@ -31,6 +31,12 @@
   font-size: var(--text-sm);
 }
 
+/* 굵은 것은 스펙이 정한 것뿐이다(SPEC-014 "글자의 위계와 되풀이"). 좁은 화면과 같이 쓰는 부품은 여기서만 보통 두께로:
+ * 이름 단추 · 전체 보기 · 클러스터 틀의 머리 · 상태 배지(배지는 면과 테두리가 말한다) */
+.floating-area :is(.doc-name-button, .canvas-button, .cluster-frame-head b, .status-badge) {
+  font-weight: var(--weight-regular);
+}
+
 /* 가로 조각 셋: 한 줄 */
 .piece {
   display: flex;
@@ -113,7 +119,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-stack);
-  padding: var(--space-gutter) 0;
+  padding: var(--space-stack) 0;
 }
 
 .card-section + .card-section {

@@ -233,7 +233,7 @@
    * 놓기 조각의 폭은 --rail-w 그대로다 */
   --piece-edge: 16px;
   --piece-gap: 12px;
-  --piece-h: 48px;
+  --piece-h: 46px;
   --piece-doc-w: 360px;
   --piece-summary-w: 560px;
   --piece-controls-w: 776px;
