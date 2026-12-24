@@ -7,7 +7,8 @@ export type PodState = 'running' | 'starting' | 'waiting'
 
 // 파드 칸 하나. 같은 Deployment 의 같은 상태면 같은 객체다
 export type ClusterPod = {
-  readonly workload: string // 어느 Deployment 의 것인가(이름)
+  readonly deployment: string // 어느 Deployment 의 것인가(요소 id). 이름은 같을 수 있어 가르는 것은 늘 이것이다
+  readonly workload: string // 그 Deployment 의 이름
   readonly state: PodState
   readonly other: boolean // 고른 Deployment 의 것이 아닌가. 옅게 그린다
   readonly down: boolean // 문제 색인가: 진하게 그리는 파드 가운데 무너진 Deployment 의 도는 중
@@ -36,6 +37,7 @@ export type ClusterData = {
   readonly nodes: readonly ClusterNode[] // 클러스터의 모든 노드, 번호 차례. 칸은 모든 Deployment 의 파드다(SPEC-010)
   readonly waiting: number // 클러스터의 자리 없는 파드 수(모든 Deployment)
   readonly waitingPods: readonly ClusterPod[] // 그 가운데 칸으로 그릴 것, 만든 차례. MAX_WAITING_PODS 개까지
+  readonly deployments: readonly string[] // 클러스터의 Deployment 들의 id, 요소 목록의 차례. 파드가 없는 것도 있다
   readonly hasOthers: boolean // 고른 것 말고 다른 Deployment 가 있는가. 범례에 "다른 워크로드"
   readonly summary: string // 칸의 이름표("EKS 클러스터. 노드 2, 뜨는 중 1. CPU 78%, 메모리 41%. API 서버 파드 Running 4, Pending 1")
 }

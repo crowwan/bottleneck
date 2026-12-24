@@ -21,11 +21,11 @@ const LARGE: PodRequests = { cpu: 1930, memory: 7518 } // m7g.large
 const XLARGE: PodRequests = { cpu: 3920, memory: 15_391 } // m7g.xlarge
 const NONE: PodRequests = { cpu: 0, memory: 0 }
 
-const api: ClusterPod = { workload: API, state: 'running', other: false, down: false, requests: API_SIZE }
+const api: ClusterPod = { deployment: API, workload: API, state: 'running', other: false, down: false, requests: API_SIZE }
 const apiStarting: ClusterPod = { ...api, state: 'starting' }
 const apiPending: ClusterPod = { ...api, state: 'waiting' }
 const apiDown: ClusterPod = { ...api, down: true }
-const worker: ClusterPod = { workload: WORKER, state: 'running', other: true, down: false, requests: WORKER_SIZE }
+const worker: ClusterPod = { deployment: WORKER, workload: WORKER, state: 'running', other: true, down: false, requests: WORKER_SIZE }
 const workerStarting: ClusterPod = { ...worker, state: 'starting' }
 const workerPending: ClusterPod = { ...worker, state: 'waiting' }
 const small: ClusterPod = { ...api, requests: SMALL_SIZE }
@@ -64,6 +64,7 @@ function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, oth
     nodes,
     waiting: waiting + othersWaiting,
     waitingPods: [...repeat(Math.min(waiting, MAX_WAITING_PODS), apiPending), ...repeat(othersWaiting, workerPending)].slice(0, MAX_WAITING_PODS),
+    deployments: [API, WORKER],
     hasOthers: pods.some(({ other }) => other),
     summary: summaryOf({ readyNodes: ready.length, startingNodes: nodes.length - ready.length, usage, workloads: shown, cappedBy }),
   }

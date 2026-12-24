@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CappedBy, ClusterPod } from './clusterData'
 import { nodeLabelOf, podTipOf, summaryOf, usageTexts, zoneOf, type WorkloadCounts } from './clusterText'
 
-const POD: ClusterPod = { workload: 'api', state: 'running', other: false, down: false, requests: { cpu: 450, memory: 1024 } }
+const POD: ClusterPod = { deployment: 'api', workload: 'api', state: 'running', other: false, down: false, requests: { cpu: 450, memory: 1024 } }
 const USAGE = { used: { cpu: 3120, memory: 6560 }, allocatable: { cpu: 4000, memory: 16_000 } }
 
 function workload(name: string, counts: Partial<WorkloadCounts> = {}): WorkloadCounts {
