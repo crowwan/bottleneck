@@ -1,7 +1,8 @@
 // Service 이름표의 자리 (SPEC-010 "Service 이름표"). 선의 끝(Deployment 쪽)에서 어느 쪽 몇째 줄에 놓는지만 정하고, 띄우는 거리는 CSS 가 토큰으로 준다
-import type { Rect } from '@xyflow/react'
-import { BLOCK_SIZE } from '../edit/footprint'
-import type { Side } from './toFlow'
+import type { Rect } from '../edit/footprint'
+import { connectionMode, type Architecture } from '../sim/architecture'
+import { isDeployment } from '../sim/products'
+import { facingSides, lineEndOf, type Side } from './connectionLine'
 
 export type ServicePlace = {
   readonly side: Side // 선이 닿는 Deployment 의 면
@@ -19,6 +20,23 @@ export type InboundLine = {
   readonly dx: number
   readonly dy: number
   readonly hasService: boolean // 호출인가. 꺼내기는 이름표가 없지만 화살촉은 있다
+}
+
+// Service 이름표가 붙는 연결마다의 자리. 클러스터 틀(frameRect.ts)도 같은 자리를 읽어 이름표까지 감싼다
+export function servicePlacesOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Map<string, ServicePlace> {
+  return servicePlaces(inboundLines(architecture))
+}
+
+// Deployment 로 들어오는 연결들. Service 이름표의 자리를 같은 끝에 닿는 연결끼리 견줘 정한다
+function inboundLines(architecture: Pick<Architecture, 'elements' | 'connections'>): InboundLine[] {
+  const byId = new Map(architecture.elements.map((element) => [element.id, element]))
+  return architecture.connections.flatMap((connection) => {
+    const from = byId.get(connection.from)
+    const to = byId.get(connection.to)
+    if (from === undefined || to === undefined || !isDeployment(to)) return []
+    const hasService = connectionMode(from.kind, to.kind) === 'call'
+    return [{ id: connection.id, to: to.id, side: facingSides(from, to)[1], dx: to.x - from.x, dy: to.y - from.y, hasService }]
+  })
 }
 
 // 이름표가 붙는 연결마다의 자리. 같은 면에 이름표가 하나면 선이 지나가지 않는 쪽에, 여럿이면 앞 요소가 놓인 차례로 양쪽에 나눠 쌓는다
@@ -65,8 +83,6 @@ function placeAt(side: Side, first: boolean): Pick<ServicePlace, 'side' | 'x' | 
 
 // 이름표가 차지하는 상자(캔버스 좌표). 틀이 이름표까지 감싸는 데 쓴다. 화면을 재지 않아 글꼴과 상관없이 같은 값이다.
 // 띄우는 값은 ServiceLabel.css 와 같은 토큰이고, 같은지는 src/styles/tokens.test.ts 가 본다
-export const EDGE_GAP = 6 // --edge-gap: 블록과 선 끝 사이
-export const EDGE_PORT_SHIFT = 28 // --edge-port-shift: 위·아래 면에서 선 끝이 블록 가운데에서 왼쪽으로 비킨 거리
 export const SERVICE_GAP = 10 // --service-gap
 export const SERVICE_RISE = 20 // --service-rise
 export const SERVICE_ARROW = 12 // --service-arrow
@@ -84,11 +100,4 @@ export function serviceBoxOf(block: { readonly x: number; readonly y: number }, 
     width,
     height,
   }
-}
-
-// 연결 선이 그 면에서 닿는 점
-export function lineEndOf({ x, y }: { readonly x: number; readonly y: number }, side: Side): { x: number; y: number } {
-  if (side === 'left') return { x: x - EDGE_GAP, y: y + BLOCK_SIZE.height / 2 }
-  if (side === 'right') return { x: x + BLOCK_SIZE.width + EDGE_GAP, y: y + BLOCK_SIZE.height / 2 }
-  return { x: x + BLOCK_SIZE.width / 2 - EDGE_PORT_SHIFT, y: side === 'top' ? y - EDGE_GAP : y + BLOCK_SIZE.height + EDGE_GAP }
 }

@@ -216,7 +216,7 @@
   --pod-hatch-step: 4px;
 
   /* 클러스터 틀(SPEC-010). 안의 옅은 흰 막(바닥의 점이 비친다), 모서리(안의 블록보다 둥글게), 블록과 선 사이, 머리의 높이.
-   * 틀의 네모는 src/canvas/frameRect.ts 가 같은 값으로 구한다 */
+   * 틀의 네모는 src/frames/frameRect.ts 가 같은 값으로 구한다 */
   --color-frame: rgba(255, 255, 255, 0.55);
   --frame-radius: 14px;
   --frame-pad: 20px;
@@ -225,7 +225,7 @@
   --frame-enter-icon: 16px;
 
   /* 구성도 틀(SPEC-016). 서브넷의 옅은 면(흰 막이 바닥의 점을 거의 지운다), 리전의 긴 점선(칠과 틈).
-   * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/canvas/diagramRects.ts */
+   * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/frames/diagramRects.ts */
   --color-subnet: rgba(255, 255, 255, 0.75);
   --region-dash: 14px 7px;
   /* 클러스터 틀 아래 가장자리의 영역 띠: 노드 하나의 네모. 드는 수는 src/canvas/zoneNodes.ts 가 구한다 */

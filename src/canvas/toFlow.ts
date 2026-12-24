@@ -2,11 +2,10 @@
 // 무엇을 할 수 있는지(옮기기·잇기·고르기)와 고른 상태를 하나하나에 적어 둔다. 보기만 하는 캔버스(SPEC-002, 좁은 화면)는 모두 끈다.
 // 지우기는 React Flow 에서 늘 끈다: 앱이 고른 것을 명령으로 지운다(패널의 "지우기"·Delete 키, #62)
 import type { Edge, Node } from '@xyflow/react'
-import { connectionMode, type Architecture, type ConnectionMode, type SimElement } from '../sim/architecture'
+import { connectionMode, type Architecture, type ConnectionMode } from '../sim/architecture'
 import { MODE_LABELS } from '../element/kinds'
-import { isDeployment } from '../sim/products'
-import type { Line } from './overflowPlace'
-import { lineEndOf, servicePlaces, type InboundLine, type ServicePlace } from './servicePlace'
+import { facingSides } from '../frames/connectionLine'
+import { servicePlacesOf, type ServicePlace } from '../frames/servicePlace'
 import { hasManyElements, selectedElementIds, type Selection } from './selection'
 
 // 요소에는 블록 값을 싣지 않는다. 값은 요소 모양(ElementNode)이 자기 id 로 저장소에서 읽는다(blockStore.ts).
@@ -17,8 +16,6 @@ export type ElementNode = Node<ElementNodeData, 'element'>
 // service: Service 이름표가 붙는 연결(SPEC-010)이면 그 자리
 export type ConnectionEdgeData = { mode: ConnectionMode; service?: ServicePlace }
 export type ConnectionEdge = Edge<ConnectionEdgeData, 'connection'> & { data: ConnectionEdgeData }
-
-export type Side = 'top' | 'right' | 'bottom' | 'left'
 
 // 캔버스를 어떻게 쓰는가. editable: 넓은 화면(SPEC-003)에서 옮기고 고른다. 좁은 화면은 보기만(SPEC-002)
 // sizes: React Flow 가 잰 블록의 크기(요소 id 마다). 새로 만든 요소에 앞에서 잰 것을 실어 준다: 없으면 React Flow 는 다시 잴 때까지
@@ -114,36 +111,4 @@ export function sameLayout(a: Architecture, b: Architecture): boolean {
       return connection.id === other.id && connection.from === other.from && connection.to === other.to
     })
   )
-}
-
-// Service 이름표가 붙는 연결마다의 자리. 클러스터 틀(frameRect.ts)도 같은 자리를 읽어 이름표까지 감싼다
-export function servicePlacesOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Map<string, ServicePlace> {
-  return servicePlaces(inboundLines(architecture))
-}
-
-// Deployment 로 들어오는 연결들. Service 이름표의 자리를 같은 끝에 닿는 연결끼리 견줘 정한다
-function inboundLines(architecture: Pick<Architecture, 'elements' | 'connections'>): InboundLine[] {
-  const byId = new Map(architecture.elements.map((element) => [element.id, element]))
-  return architecture.connections.flatMap((connection) => {
-    const from = byId.get(connection.from)
-    const to = byId.get(connection.to)
-    if (from === undefined || to === undefined || !isDeployment(to)) return []
-    const hasService = connectionMode(from.kind, to.kind) === 'call'
-    return [{ id: connection.id, to: to.id, side: facingSides(from, to)[1], dx: to.x - from.x, dy: to.y - from.y, hasService }]
-  })
-}
-
-// 두 요소를 잇는 선의 두 끝(캔버스 좌표). React Flow 가 그리지 않는 없어진 연결의 자리(SPEC-015 "바꾼 흔적")를 같은 규칙으로 구한다
-export function connectionLineOf(from: SimElement, to: SimElement): Line {
-  const [out, into] = facingSides(from, to)
-  const [start, end] = [lineEndOf(from, out), lineEndOf(to, into)]
-  return { x1: start.x, y1: start.y, x2: end.x, y2: end.y }
-}
-
-// 두 요소가 놓인 방향에서 마주 보는 면: 가로로 더 떨어졌으면 옆면끼리, 세로로 더 떨어졌으면 위·아래끼리
-function facingSides(from: SimElement, to: SimElement): [Side, Side] {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ['right', 'left'] : ['left', 'right']
-  return dy >= 0 ? ['bottom', 'top'] : ['top', 'bottom']
 }

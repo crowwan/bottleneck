@@ -1,10 +1,8 @@
 // 클러스터 틀의 네모 (SPEC-010 "캔버스의 틀"): 모든 Deployment 블록을 이름표와 Service 이름표까지 감싼다. 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다
-import type { Rect } from '@xyflow/react'
-import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
+import { BLOCK_SIZE, LABEL_SPACE, type Rect } from '../edit/footprint'
 import type { Architecture, SimElement } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
-import { serviceBoxOf } from './servicePlace'
-import { servicePlacesOf } from './toFlow'
+import { serviceBoxOf, servicePlacesOf } from './servicePlace'
 
 // 자리를 JS 가 구하므로 값으로 갖는다. 토큰(--frame-pad·--frame-head-h·--badge-h·--text-canvas-sub)과 맞는지는 src/styles/tokens.test.ts 가 본다
 export const FRAME_PAD = 20 // 블록(아래는 이름표)과 틀의 선 사이. 아래는 영역 띠의 한 줄이 든다
@@ -42,10 +40,13 @@ export function blockBoxOf({ x, y, name }: Pick<SimElement, 'x' | 'y' | 'name'>)
 
 // 네모들을 모두 감싸는 가장 작은 네모. 하나는 있어야 한다
 export function unionOf(rects: readonly Rect[]): Rect {
-  const x = Math.min(...rects.map((rect) => rect.x))
-  const y = Math.min(...rects.map((rect) => rect.y))
-  const right = Math.max(...rects.map((rect) => rect.x + rect.width))
-  const bottom = Math.max(...rects.map((rect) => rect.y + rect.height))
+  let [x, y, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const rect of rects) {
+    x = Math.min(x, rect.x)
+    y = Math.min(y, rect.y)
+    right = Math.max(right, rect.x + rect.width)
+    bottom = Math.max(bottom, rect.y + rect.height)
+  }
   return { x, y, width: right - x, height: bottom - y }
 }
 

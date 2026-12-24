@@ -36,9 +36,10 @@ const picture = () => screen.getByRole('img', { name: /^EKS 클러스터/ })
 const all = (selector: string) => [...picture().querySelectorAll<SVGElement>(selector)]
 const marksOf = (selector: string, ...names: string[]) => all(selector).map((shape) => names.filter((name) => shape.dataset[name] !== undefined).join(' '))
 
-// 그 파드의 찬 높이: 파드가 가리키는 맨 바깥의 변수
+// 그 파드의 찬 높이: 파드 → 끊은 값(--level-N) → 맨 바깥의 변수(--fill-N)
 function fillOf(pod: SVGElement): string {
-  return picture().style.getPropertyValue(/var\((.+)\)/.exec(pod.style.getPropertyValue('--fill'))?.[1] ?? '')
+  const follow = (value: string) => picture().style.getPropertyValue(/var\((--[\w-]+)\)/.exec(value)?.[1] ?? '')
+  return follow(follow(pod.style.getPropertyValue('--fill')))
 }
 
 // 그려진 차례 그대로 노드마다의 파드: "Deployment:상태"
@@ -102,6 +103,12 @@ describe('SPEC-017 AC-11 찬 높이 = 사용률', () => {
     const placed = [...pods(1, 'api', 'running', { workload: 'EKS' }), ...pods(1, 'worker', 'running', { workload: 'EKS' })]
     render(<InsideCluster data={dataOf([node(1, placed)], { utilizations: new Map([['api', 0.2], ['worker', 0.9]]) })} />)
     expect(all('.inside-pod').map(fillOf)).toEqual(['0.2', '0.9'])
+  })
+
+  it('파드는 프레임마다 바뀌는 변수가 아니라 0.005 칸으로 끊은 것을 읽는다: 칸이 바뀔 때만 파드의 모양을 다시 구한다', () => {
+    render(<InsideCluster data={dataOf([node(1, [...pods(1), ...pods(1, 'worker')])])} />)
+    expect(all('.inside-pod').map((pod) => pod.style.getPropertyValue('--fill'))).toEqual(['var(--level-0)', 'var(--level-1)'])
+    expect(picture().style.getPropertyValue('--level-1')).toBe('round(var(--fill-1), 0.005)')
   })
 
   it('사용률만 바뀌면 그림을 다시 그리지 않고 변수만 바꾼다', () => {

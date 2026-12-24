@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ENTRY_BY_ID, type EntryId } from '../learn/entries'
 import { DiagramFrames } from './DiagramFrames'
-import type { DiagramFrameKind } from './diagramRects'
+import type { DiagramFrameKind } from '../frames/diagramRects'
 
 const KINDS = ['region', 'vpc', 'public', 'private', 'data'] as const satisfies readonly DiagramFrameKind[]
 const FRAMES = KINDS.map((kind) => ({ kind, rect: { x: 0, y: 0, width: 300, height: 200 } }))

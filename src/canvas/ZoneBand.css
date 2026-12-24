@@ -1,9 +1,10 @@
-/* 클러스터 틀의 영역 띠(SPEC-016): 아래 여백(--frame-pad) 안의 한 줄 */
+/* 클러스터 틀의 영역 띠(SPEC-016): 아래 여백(--frame-pad) 안의 한 줄. 오른쪽 끝에 붙는다: 큐로 내려가고 큐에서 올라오는 선이 틀의 왼쪽 아래를 지난다 */
 .zone-band {
   position: absolute;
+  right: 0;
   bottom: 0;
-  left: 0;
   display: flex;
+  margin: 0 var(--space-stack) 0 0;
   gap: var(--space-stack);
 }
 

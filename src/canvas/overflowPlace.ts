@@ -1,8 +1,6 @@
 // 길에 얹는 것(SPEC-015)의 자리: 넘침의 빨간 줄이 길의 어느 가장자리를 따라가는지, 넘침과 바꾼 흔적의 이름표를 어디에 두는지
-import { SERVICE_GAP, type ServicePlace } from './servicePlace'
-
-export type Point = { readonly x: number; readonly y: number }
-export type Line = { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }
+import type { Line, Point } from '../frames/connectionLine'
+import { SERVICE_GAP, type ServicePlace } from '../frames/servicePlace'
 
 // 화살촉의 길이와 높이(캔버스의 px). 길의 굵기와 상관없이 같다
 export const ARROW_SIZE = 10.5

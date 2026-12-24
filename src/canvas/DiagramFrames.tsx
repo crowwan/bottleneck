@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { ENTRY_OF_FRAME, ENTRY_OF_ZONE } from '../learn/entryOf'
-import { DIAGRAM_FRAME_NAMES, type DiagramFrame, type DiagramFrameKind } from './diagramRects'
+import { DIAGRAM_FRAME_NAMES, type DiagramFrame, type DiagramFrameKind } from '../frames/diagramRects'
 import { FrameWord } from './FrameWord'
 import { ZONES_TEXT } from './zoneNodes'
 import './DiagramFrames.css'

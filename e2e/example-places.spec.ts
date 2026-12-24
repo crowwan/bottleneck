@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, type Box, boxOf, canvasOf, clusterHeadOf, nameButtonOf, opened, openFromMenu, openGroup } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, canvasOf, clusterHeadOf, elapsedSeconds, nameButtonOf, opened, openFromMenu, openGroup } from './docPage'
 
 // SPEC-010 "예시"(#233)·SPEC-012 "예시"(#272) 가운데 실제 배치가 있어야 확인되는 것: 예시마다 처음 화면에서 클러스터의 틀이 다른 종류의 블록과 겹치지 않는지,
 // Service 이름표가 틀의 선·블록에 걸치지 않는지, 새 예시를 열어 보기만 해도 파드가 기다리다 놓이는지, 인스턴스 종류를 바꾸면 노드가 주는지(#270). 시각과 값은 src/sim/examples-run.test.ts
@@ -90,6 +90,44 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시의
         }).toPass({ timeout: 5000 })
       })
     }
+  }
+})
+
+// 클러스터 틀을 지나는 연결 선(길의 굵기까지)이 영역 띠와 겹치는 곳. 선은 비스듬해서 감싼 네모가 아니라 선을 따라가며 본다.
+// 선은 이름 없는 그림이라 클래스로 찾는다
+async function linesOverBand(page: Page): Promise<string[]> {
+  const band = await boxOf(canvasOf(page).getByRole('button', { name: /^가용 영역마다의 노드/ }))
+  return canvasOf(page).locator('.react-flow__edge').evaluateAll((edges, { x, y, width, height }) => {
+    return edges.flatMap((edge) => {
+      const line = edge.querySelector<SVGPathElement>('.connection-line')
+      const matrix = line?.getScreenCTM()
+      if (!line || !matrix) throw new Error('선이 그려지지 않았다')
+      const half = (Number.parseFloat(getComputedStyle(line).strokeWidth) * matrix.a) / 2
+      const length = line.getTotalLength()
+      for (let at = 0; at <= length; at += 1) {
+        const point = line.getPointAtLength(at).matrixTransform(matrix)
+        if (point.x > x - half && point.x < x + width + half && point.y > y - half && point.y < y + height + half) return [edge.getAttribute('aria-label') ?? '']
+      }
+      return []
+    })
+  }, band)
+}
+
+test.describe('SPEC-016 구성도 틀 — 예시의 영역 띠', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+
+  for (const { name, deployments, others } of EXAMPLES) {
+    test(`"${name}"에서 어느 선도 영역 띠를 지나지 않는다: 처음과, 끝까지 돌려 노드가 는 뒤`, async ({ page }) => {
+      await page.clock.install({ time: '2026-01-01T00:00:00' })
+      await openExample(page, name, deployments.length + others.length)
+      await expect(async () => expect(await linesOverBand(page)).toEqual([])).toPass({ timeout: 5000 })
+
+      await page.clock.pauseAt('2026-01-01T00:10:00')
+      await page.getByRole('radio', { name: '16배' }).check()
+      await page.clock.runFor(25_000)
+      await expect.poll(() => elapsedSeconds(page)).toBeGreaterThanOrEqual(300) // 모양이 있는 시험은 5:00 에 멈춘다
+      expect(await linesOverBand(page)).toEqual([])
+    })
   }
 })
 

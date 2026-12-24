@@ -9,8 +9,8 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 // (ADR 001, SPEC-003·SPEC-004 기술 메모). 저장소·타이머는 넣어 받는다. 그래프의 기록과 그릴 값(src/graph/history*·graphView*, SPEC-005)과
 // 클러스터 칸의 그릴 값(src/cluster/clusterView*·clusterText*, SPEC-006), 새로운 기능의 글·버전·본 버전(src/release/notes*·version*·seen*, SPEC-007),
 // 알아보기의 글과 가리키기(src/learn/entries*·entryOf*, SPEC-011),
-// 클러스터 안의 자리와 등각(src/inside 의 .ts, SPEC-017)도 같다
-const SIM_RULE_MESSAGE = 'src/sim·src/edit·src/workspace·src/graph/history·graphView·src/cluster/clusterView·clusterText·src/release/notes·version·seen·src/learn/entries·entryOf·src/inside 의 .ts 는 화면과 떨어진 순수 TypeScript 다 (ADR 001). 화면 쪽에서 결과를 받아 쓴다'
+// 클러스터 안의 자리와 등각(src/inside 의 .ts, SPEC-017), 구성도 틀의 네모와 선이 닿는 자리(src/frames, SPEC-016)도 같다
+const SIM_RULE_MESSAGE = 'src/sim·src/edit·src/workspace·src/graph/history·graphView·src/cluster/clusterView·clusterText·src/release/notes·version·seen·src/learn/entries·entryOf·src/frames·src/inside 의 .ts 는 화면과 떨어진 순수 TypeScript 다 (ADR 001). 화면 쪽에서 결과를 받아 쓴다'
 
 // 브라우저에만 있는 전역(window, document, localStorage …). Math·Date 같은 언어 기본 전역은 뺀다
 const browserOnlyGlobals = Object.keys(globals.browser).filter((name) => !(name in globals.builtin))
@@ -40,7 +40,7 @@ export default defineConfig([
   },
   {
     // TS 파일은 no-undef 가 꺼져 있어 globals 설정으로는 브라우저 전역을 막지 못한다 → 이름으로 막는다
-    files: ['src/sim/**/*.{ts,tsx}', 'src/edit/**/*.{ts,tsx}', 'src/workspace/**/*.{ts,tsx}', 'src/graph/history*.ts', 'src/graph/graphView*.ts', 'src/cluster/clusterView*.ts', 'src/cluster/clusterText*.ts', 'src/release/notes*.ts', 'src/release/version*.ts', 'src/release/seen*.ts', 'src/learn/entries*.ts', 'src/learn/entryOf*.ts', 'src/inside/*.ts'],
+    files: ['src/sim/**/*.{ts,tsx}', 'src/edit/**/*.{ts,tsx}', 'src/workspace/**/*.{ts,tsx}', 'src/graph/history*.ts', 'src/graph/graphView*.ts', 'src/cluster/clusterView*.ts', 'src/cluster/clusterText*.ts', 'src/release/notes*.ts', 'src/release/version*.ts', 'src/release/seen*.ts', 'src/learn/entries*.ts', 'src/learn/entryOf*.ts', 'src/inside/*.ts', 'src/frames/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',

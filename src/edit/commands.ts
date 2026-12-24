@@ -19,7 +19,7 @@ import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from '../sim/methods'
 import { createElement, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import { validateArchitecture, type Problem, type ProblemCode } from '../sim/validate'
 import { GRID, isAllKnown, misfitsOf, nearestFit, shiftElements, shifted, snap, type Misfits } from './fit'
-import { overlaps, type Spot } from './footprint'
+import { freeSpot, overlapsAny, type Spot } from './footprint'
 import { homeSpot } from './home'
 import { connectionId, elementId, firstUnusedNumber } from './ids'
 import { tidied, TIDY_COLUMN, TIDY_ROW } from './tidy'
@@ -199,17 +199,6 @@ function checked(
   return problem === undefined ? changed(architecture, created, nextId) : rejected(problem.code, problem.field)
 }
 
-// start 에서 시작해 어떤 요소와도 겹치지 않는 자리가 나올 때까지 step 씩 간다(겹침의 뜻은 footprint.ts)
-function freeSpot(architecture: Architecture, start: Spot, step: Spot): Spot {
-  let spot = start
-  while (overlapsAny(architecture, spot)) spot = shifted(spot, step)
-  return spot
-}
-
-function overlapsAny(architecture: Architecture, spot: Spot): boolean {
-  return architecture.elements.some((element) => overlaps(element, spot))
-}
-
 // ids 를 가장 가까운 맞는 자리로 옮긴 아키텍처(SPEC-016). 이미 맞으면 그대로, 가까이 없으면 null
 function fittedNear(architecture: Architecture, ids: readonly string[], known: Misfits): Architecture | null {
   const shift = nearestFit(architecture, ids, { known })
@@ -221,14 +210,14 @@ function fittedNear(architecture: Architecture, ids: readonly string[], known: M
 function placeNear(architecture: Architecture, kind: Kind, spot: Spot, nextId: number) {
   const known = misfitsOf(architecture)
   const dropped = placeElement(architecture, kind, spot, nextId)
-  const placed = isAllKnown(misfitsOf(dropped.architecture), known) ? placeElement(architecture, kind, freeSpot(architecture, spot, NUDGE), nextId) : dropped
+  const placed = isAllKnown(misfitsOf(dropped.architecture), known) ? placeElement(architecture, kind, freeSpot(architecture.elements, spot, NUDGE), nextId) : dropped
   const fitted = fittedNear(placed.architecture, [placed.id], known)
   return fitted ? { ...placed, architecture: fitted } : placeAtHome(architecture, kind, spot, nextId)
 }
 
-// 제 틀의 블록들 곁에 놓는다. empty: 요소가 하나도 없을 때의 자리. front: 이어 놓을 앞 요소
+// 제 틀의 블록들 곁에 놓는다. empty(앞 요소를 통째로 받기도 해 x · y 만 쓴다. id 까지 옮겨 가면 자리를 찾을 때 그 요소도 같이 움직인다): 요소가 하나도 없을 때의 자리. front: 이어 놓을 앞 요소
 function placeAtHome(architecture: Architecture, kind: Kind, empty: Spot, nextId: number, front: SimElement | null = null) {
-  return placeElement(architecture, kind, homeSpot(architecture, createElement(firstProductOf(kind), { id: '', name: '', ...empty }), front), nextId)
+  return placeElement(architecture, kind, homeSpot(architecture, createElement(firstProductOf(kind), { id: '', name: '', x: empty.x, y: empty.y }), front), nextId)
 }
 
 // 그 종류를 놓으면 되는 제품
@@ -279,12 +268,19 @@ function connect(architecture: Architecture, from: string, to: string, nextId: n
 function addConnected(architecture: Architecture, fromId: string, kind: Kind, nextId: number): CommandResult {
   const from = architecture.elements.find((element) => element.id === fromId)
   if (from === undefined) return rejected('unknownElement')
-  const spot = freeSpot(architecture, { x: from.x + PLUS_COLUMN, y: from.y }, { x: 0, y: PLUS_ROW })
-  const beside = placeElement(architecture, kind, spot, nextId)
-  const fits = isAllKnown(misfitsOf(beside.architecture), misfitsOf(architecture))
-  const placed = fits ? beside : placeAtHome(architecture, kind, spot, nextId, from)
-  const result = connect(placed.architecture, fromId, placed.id, nextId + 1)
-  return result.ok ? { ...result, created: { ...result.created, elementId: placed.id } } : result
+  const connection = connectionId(nextId + 1)
+  const linked = withConnections(architecture, createConnection(connection, fromId, elementId(nextId)))
+  const spot = freeSpot(linked.elements, { x: from.x + PLUS_COLUMN, y: from.y }, { x: 0, y: PLUS_ROW })
+  const beside = placeElement(linked, kind, spot, nextId)
+  const fits = isAllKnown(misfitsOf(beside.architecture), misfitsOf(linked))
+  const placed = fits ? beside : placeAtHome(linked, kind, spot, nextId, from)
+  return checked(placed.architecture, 'connection', connection, { ...NOTHING_CREATED, elementId: placed.id, connectionId: connection }, nextId + 2)
+}
+
+// 곧 놓을 요소의 연결을 먼저 넣는다. 클러스터 틀은 들어오는 연결의 Service 이름표만큼 넓어지므로, 잇기 전의 틀로 자리를 고르면 이은 뒤에 어긋난다(#331).
+// 끝의 요소가 아직 없는 연결은 틀을 구할 때 없는 것과 같다
+function withConnections(architecture: Architecture, ...added: readonly Connection[]): Architecture {
+  return { ...architecture, connections: [...architecture.connections, ...added] }
 }
 
 // 연결을 지우고, 요소를 그 사이에 두고, 둘을 잇는 것이 한 번에 된다(되돌리기 한 단계)
@@ -292,26 +288,30 @@ function insertElement(architecture: Architecture, connection: string, what: Ins
   const replaced = architecture.connections.find(({ id }) => id === connection)
   const ends = endsOf(architecture, connection)
   if (replaced === undefined || ends === null) return rejected('unknownConnection')
-  const opened = { ...architecture, connections: architecture.connections.filter((each) => each !== replaced) }
+  const { share, timeout, retries } = replaced
+  const id = 'kind' in what ? elementId(nextId) : what.id
+  const [front, back] = [connectionId(nextId + 1), connectionId(nextId + 2)]
+  const opened = withConnections(
+    { ...architecture, connections: architecture.connections.filter((each) => each !== replaced) },
+    { ...createConnection(front, replaced.from, id), share, timeout, retries },
+    createConnection(back, id, replaced.to),
+  )
 
   const placed = 'kind' in what ? placeElement(opened, what.kind, spotBetween(opened, ends), nextId) : moveBetween(opened, ends, what.id)
   if (placed === null) return rejected('unknownElement')
   // 이어진 것이 하나도 없는 블록만 끼운다. 새 요소에는 이어진 것이 없다
-  if (architecture.connections.some(({ from, to }) => from === placed.id || to === placed.id)) return rejected('alreadyConnected')
+  if (architecture.connections.some(({ from, to }) => from === id || to === id)) return rejected('alreadyConnected')
 
   // 끼우는 것은 되지 않는 일이 없어야 하므로, 가까이에 맞는 자리가 없으면 새 요소는 제 틀의 곁에, 있던 블록은 앞뒤 사이에 그대로 둔다
   // 끌어온 블록은 놓은 자리에서 이미 어긋나 있을 수 있으므로, 그 블록이 없을 때의 어긋남과 견준다
-  const others = { ...opened, elements: opened.elements.filter(({ id }) => id !== placed.id) }
+  const others = { ...opened, elements: opened.elements.filter((element) => element.id !== id) }
   const fitted =
-    fittedNear(placed.architecture, [placed.id], misfitsOf(others)) ??
+    fittedNear(placed.architecture, [id], misfitsOf(others)) ??
     ('kind' in what ? placeAtHome(opened, what.kind, ends.from, nextId, ends.from).architecture : placed.architecture)
 
-  const front = connect(fitted, replaced.from, placed.id, nextId + 1)
-  if (!front.ok) return front
-  const { share, timeout, retries } = replaced
-  const inherited = front.architecture.connections.map((each) => (each.id === front.created.connectionId ? { ...each, share, timeout, retries } : each))
-  const back = connect({ ...front.architecture, connections: inherited }, placed.id, replaced.to, front.nextId)
-  return back.ok ? { ...back, created: { ...NOTHING_CREATED, elementId: 'kind' in what ? placed.id : null } } : back
+  const checkedFront = checked(fitted, 'connection', front, NOTHING_CREATED, nextId)
+  if (!checkedFront.ok) return checkedFront
+  return checked(fitted, 'connection', back, { ...NOTHING_CREATED, elementId: 'kind' in what ? id : null }, nextId + 3)
 }
 
 // 끼운 요소의 자리: 앞뒤 블록의 한가운데. 겹치면 연결과 수직인 쪽(가로로 이어졌으면 바로 아래, 세로면 바로 오른쪽)으로 비킨다.
@@ -319,7 +319,7 @@ function insertElement(architecture: Architecture, connection: string, what: Ins
 function spotBetween(architecture: Architecture, { from, to }: ConnectionEnds): Spot {
   const isSideways = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
   const middle = { x: snap((from.x + to.x) / 2), y: snap((from.y + to.y) / 2) }
-  return freeSpot(architecture, middle, isSideways ? { x: 0, y: GRID } : { x: GRID, y: 0 })
+  return freeSpot(architecture.elements, middle, isSideways ? { x: 0, y: GRID } : { x: GRID, y: 0 })
 }
 
 // 캔버스에 있던 블록을 앞뒤 사이로 옮긴다. 자기 자신은 비키지 않는다. 없는 블록이면 null
@@ -367,7 +367,7 @@ function duplicate(architecture: Architecture, ids: readonly string[], nextId: n
   const originals = architecture.elements.filter((element) => ids.includes(element.id))
 
   let shift: Spot = DUPLICATE_STEP
-  while (originals.some((original) => overlapsAny(architecture, shifted(original, shift)))) shift = shifted(shift, DUPLICATE_STEP)
+  while (originals.some((original) => overlapsAny(architecture.elements, shifted(original, shift)))) shift = shifted(shift, DUPLICATE_STEP)
 
   const names = architecture.elements.map((element) => element.name)
   const copyIdOf = new Map<string, string>() // 원래 id → 복제한 것의 id

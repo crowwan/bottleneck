@@ -3,10 +3,10 @@
 import type { Rect } from '@xyflow/react'
 import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
 import type { Architecture } from '../sim/architecture'
-import { BADGE_SPACE } from './frameRect'
-import { overflowSide, ROAD_LABEL_SIZE, roadLabelAt, type Line, type Point } from './overflowPlace'
-import { serviceBoxOf } from './servicePlace'
-import { connectionLineOf, servicePlacesOf } from './toFlow'
+import { BADGE_SPACE } from '../frames/frameRect'
+import { connectionLineOf, type Line, type Point } from '../frames/connectionLine'
+import { overflowSide, ROAD_LABEL_SIZE, roadLabelAt } from './overflowPlace'
+import { serviceBoxOf, servicePlacesOf } from '../frames/servicePlace'
 
 type Size = { readonly width: number; readonly height: number }
 

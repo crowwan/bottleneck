@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, insideOf, noticeOf, opened, openFromMenu } from './docPage'
-import { countText, expectWithin, type Limits } from './typeCount'
+import { countText, expectWithin, FRAMES, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
 // 시계를 멈춰 두고 손으로 넘겨 늘 같은 시각에서 잰다
@@ -55,6 +55,22 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expectWithin(await countText(page), BEFORE_PICK, '무너진 뒤')
     await pickApi(page)
     expectWithin(await countText(page), PICKED, '무너진 뒤 API 서버를 고른 때')
+  })
+
+  // 따로 세는 것이 틀의 글자뿐인지: 다른 글자가 여기에 섞이면 상한을 빠져나간다
+  test('SPEC-016 AC-25 상한과 따로 세는 것은 틀의 이름표 여섯과 영역 이름 셋뿐이고, 고르거나 노드가 늘어도 그대로다', async ({ page }) => {
+    const NAMES = ['2a', '2b', '2c', 'VPC', '가용 영역 2a · 2b · 2c', '데이터 서브넷', '리전 ap-northeast-2', '퍼블릭 서브넷', '프라이빗 서브넷'].sort()
+    const frameTexts = async () => (await countText(page)).pieces.filter(({ region }) => region === FRAMES).map(({ text }) => text).sort()
+    await openAutoscale(page)
+    expect(await frameTexts()).toEqual(NAMES)
+    expectWithin(await countText(page), BEFORE_PICK, '처음 화면')
+    await pickApi(page)
+    expectWithin(await countText(page), PICKED, 'API 서버를 고른 뒤')
+    await runUntilDown(page)
+    expect((await countText(page)).pieces.filter(({ region, bold }) => region === FRAMES && bold)).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(cardOf(page)).toHaveCount(0)
+    expect(await frameTexts()).toEqual(NAMES)
   })
 
   test('SPEC-017 클러스터 안은 늘 카드가 떠 있어 고른 뒤의 상한을 쓴다: 클러스터 · 노드 · Deployment 를 고른 때, 들어간 직후와 무너진 뒤', async ({ page }) => {

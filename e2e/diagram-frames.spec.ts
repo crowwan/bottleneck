@@ -3,7 +3,7 @@ import { ENTRY_BY_ID } from '../src/learn/entries'
 import { blockNamed, boxOf, canvasOf, cardOf, clusterHeadOf, innerAreaOf, opened, openFromMenu, type Box } from './docPage'
 
 // SPEC-016 구성도 틀(#326) 가운데 실제 배치·포인터가 있어야 확인되는 것: 틀이 블록·이름표·배지를 감싸는지, 끌기와 지우기를 따라오는지,
-// 틀 위의 누르기와 네모 고르기, 처음 자리. 네모를 구하는 법은 src/canvas/diagramRects.test.ts
+// 틀 위의 누르기와 네모 고르기, 처음 자리. 네모를 구하는 법은 src/frames/diagramRects.test.ts
 
 const REGION = '리전 ap-northeast-2'
 const [PUBLIC, PRIVATE, DATA] = ['퍼블릭 서브넷', '프라이빗 서브넷', '데이터 서브넷']

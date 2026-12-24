@@ -17,7 +17,7 @@ const REGIONS = [
   ['캔버스', '.floating-floor'],
 ] as const
 
-const FRAMES: (typeof REGIONS)[number][0] = '구성도 틀'
+export const FRAMES: (typeof REGIONS)[number][0] = '구성도 틀'
 const FRAME_NAMES = 9 // 리전 · VPC · 가용 영역 · 서브넷 셋 + 영역 띠의 영역 이름 셋
 
 export type TextPiece = { region: string; text: string; bold: boolean }

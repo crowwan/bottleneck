@@ -559,10 +559,11 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   )
   // 모든 블록을 구성도 모양으로 놓고 다 보이게 맞춘다(SPEC-016 "정리"). 이미 그 모양이면 되돌리기에 쌓이지 않는다
   const tidy = useCallback(() => {
+    if (isMisfit(editorStore.get().present)) workspace.declineTidy() // 한 번 정리한 문서에는 되돌리거나 끄는 사이에 어긋나도 다시 권하지 않는다
     // 새 자리가 그려진 뒤에 맞춘다
     flushSync(() => editorStore.update(applying({ type: 'tidy' })))
     canvas.current?.fitView()
-  }, [editorStore])
+  }, [editorStore, workspace])
   // 전에 저장한 문서는 자리를 고치지 않고 연다. 틀이 어긋나 있으면 정리를 권한다. 다른 알림이 떠 있으면 그것이 사라진 뒤에 뜨고,
   // 사람이 닫으면 그 문서에서는 다시 뜨지 않는다. 고치다가 어긋난 것(제품 바꾸기)은 알리지 않는다.
   // 클러스터 안에는 정리가 없으므로 들어가면 거두고, 나오면 다시 뜬다
