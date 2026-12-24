@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
+import { OVERFLOW_LABEL_SIZE } from '../canvas/overflowPlace'
 import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
 import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
@@ -41,7 +42,8 @@ const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
   // 클러스터 칸(SPEC-006 AC-27)의 머리(먹·보조), 상자의 글자·범례(보조), "자리 없음 N"(진한 주황)
   ['--color-block', ['--color-ink', '--color-ink-sub', '--color-down-ink', '--color-warn-ink']],
   // 바닥: 블록 아래 이름표(보조), 카탈로그 글자
-  ['--color-canvas', ['--color-ink', '--color-ink-sub']],
+  // 넘치는 길의 이름표(진한 빨강, SPEC-015)
+  ['--color-canvas', ['--color-ink', '--color-ink-sub', '--color-down-ink']],
   // 주황 배지: 옅은 주황 면 위 진한 주황 글자
   ['--color-warn-fill', ['--color-warn-ink']],
   // 원인 배지: 빨간 면 위 흰 글자
@@ -74,7 +76,7 @@ const GRAPHIC_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--color-edge', '--color-canvas'],
   // 흐르는 점(채운 점과 빈 고리의 테두리): 바닥 위. 평소는 먹(무너진 요소로 가는 빨강은 위 테두리 쌍과 같다)
   ['--color-ink', '--color-canvas'],
-  // 길(SPEC-015) 위의 흐르는 점과 화살촉: 평소는 먹, 무너진 요소로 가는 점은 빨강
+  // 길(SPEC-015) 위의 흐르는 점과 화살촉: 평소는 먹, 무너진 요소로 가는 점과 넘침의 빨간 줄은 빨강
   ['--color-ink', '--color-road'],
   ['--color-down', '--color-road'],
   // 포커스 링: 블록 둘레 바깥(바닥)과 블록
@@ -430,6 +432,10 @@ describe('디자인 토큰', () => {
       const tokens = ['--edge-gap', '--edge-port-shift', '--service-gap', '--service-rise', '--service-arrow'].map(pixels)
       expect(tokens).toEqual([EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_GAP, SERVICE_RISE, SERVICE_ARROW])
       expect(SERVICE_SIZE.height).toBeCloseTo(2 * pixels('--text-canvas-note') * Number(tokenValue(sheet, '--leading-tight')))
+    })
+
+    it('넘침 이름표의 상자(src/canvas/overflowPlace)는 글자 두 줄 높이다(SPEC-015)', () => {
+      expect(OVERFLOW_LABEL_SIZE.height).toBeCloseTo(2 * pixels('--text-canvas-note') * Number(tokenValue(sheet, '--leading-tight')))
     })
 
     it('Service 이름표는 가장 굵은 길과 그것을 고른 테두리를 덮지 않는다(SPEC-015)', () => {

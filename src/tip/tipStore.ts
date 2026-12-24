@@ -1,12 +1,17 @@
 // 떠 있는 요소의 내용 (SPEC-002 "올리면 뜨는 정보"). 고리가 알릴 때마다 그 요소의 내용을 만들고,
 // 값이 그대로면 앞 객체를 돌려줘 떠 있는 층이 다시 그려지지 않는다. 떠 있는 요소 하나만 묻는다(blockStore 처럼 전부를 만들지 않는다)
 import type { BlockStore } from '../canvas/blockStore'
-import { sameService, type ServiceText } from '../display/service'
+import { endsOf, flowLineOf } from '../display/road'
 import { tipOf, withBlockState, type Tip, type TipRow } from '../display/tips'
+import { MODE_LABELS } from '../element/kinds'
 import type { SimLoop } from '../loop/simLoop'
+import { connectionMode } from '../sim/architecture'
 
-// 뜬 것의 내용: 요소의 값 목록, 또는 Service 가 있는 연결(SPEC-010)의 한 줄
-export type TipContent = ({ readonly type: 'element' } & Tip) | ({ readonly type: 'connection' } & ServiceText)
+// 연결의 내용: 앞·뒤 요소의 이름, 방식의 화면 이름, 흐르는 양의 한 줄(SPEC-015)과 Service 가 있으면 그 한 줄(SPEC-010)
+type ConnectionText = { readonly from: string; readonly to: string; readonly mode: string; readonly lines: readonly string[] }
+
+// 뜬 것의 내용: 요소의 값 목록, 또는 연결의 줄들
+export type TipContent = ({ readonly type: 'element' } & Tip) | ({ readonly type: 'connection' } & ConnectionText)
 
 // 연결의 대상 id. 요소와 연결의 id 는 따로 매겨져 같을 수 있어 앞에 붙여 가른다
 const CONNECTION_PREFIX = 'connection:'
@@ -16,17 +21,33 @@ export function connectionTipId(connectionId: string): string {
 
 export type TipStore = {
   subscribe(listener: () => void): () => void
-  // 아키텍처에 없는 요소(지워졌거나 잘못된 id)와 Service 가 없는 연결은 null
+  // 아키텍처에 없는 요소와 연결(지워졌거나 잘못된 id)은 null
   get(targetId: string): TipContent | null
 }
 
 export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
   let last: TipContent | null = null
 
+  function connectionTextOf(connectionId: string): ConnectionText | null {
+    const { elements, connections } = loop.getArchitecture()
+    const connection = connections.find(({ id }) => id === connectionId)
+    const from = elements.find(({ id }) => id === connection?.from)
+    const to = elements.find(({ id }) => id === connection?.to)
+    if (connection === undefined || from === undefined || to === undefined) return null
+    const result = loop.getResult()
+    const service = blocks.getService(connectionId)
+    return {
+      from: from.name,
+      to: to.name,
+      mode: MODE_LABELS[connectionMode(from.kind, to.kind)],
+      lines: [flowLineOf(result.connections.get(connectionId), endsOf(connection, result)), ...(service ? [service.line] : [])],
+    }
+  }
+
   function contentOf(targetId: string): TipContent | null {
     if (targetId.startsWith(CONNECTION_PREFIX)) {
-      const service = blocks.getService(targetId.slice(CONNECTION_PREFIX.length))
-      return service && { type: 'connection', ...service }
+      const text = connectionTextOf(targetId.slice(CONNECTION_PREFIX.length))
+      return text && { type: 'connection', ...text }
     }
     const text = tipOf(loop.getArchitecture(), loop.getResult(), targetId)
     const block = blocks.get(targetId)
@@ -45,8 +66,12 @@ export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
 }
 
 function sameContent(a: TipContent, b: TipContent): boolean {
-  if (a.type === 'connection') return b.type === 'connection' && sameService(a, b)
+  if (a.type === 'connection') return b.type === 'connection' && sameConnection(a, b)
   return b.type === 'element' && sameTip(a, b)
+}
+
+function sameConnection(a: ConnectionText, b: ConnectionText): boolean {
+  return a.from === b.from && a.to === b.to && a.mode === b.mode && a.lines.join('\n') === b.lines.join('\n')
 }
 
 function sameTip(a: Tip, b: Tip): boolean {

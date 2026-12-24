@@ -1,5 +1,6 @@
-import { ConnectionLine } from '../canvas/ConnectionEdge'
-import { roadOf } from '../display/road'
+import { ConnectionLine, OverflowLabel, OverflowStrip } from '../canvas/ConnectionEdge'
+import { overflowLabelAt } from '../canvas/overflowPlace'
+import { roadOf, type RoadEnds } from '../display/road'
 import { DotSample } from '../dots/ConnectionDots'
 import { Section } from './Section'
 
@@ -18,6 +19,36 @@ const DOT_POINTS = [
   [80, 12],
 ] as const
 
+// 넘침의 견본: 들어오는 양 가운데 못 받는 몫. 가는 길(초당 100)과 굵은 길(초당 2,000)
+const LOST_SHARES = [0.1, 0.5, 1] as const
+const OVERFLOW_FLOWS = [100, 2000] as const
+const OVERFLOW_LINE = { x1: 4, y1: 12, x2: 112, y2: 12 } as const
+const BELOW = { x: 0, y: 1 } as const
+
+function droppingEnds(flow: number, share: number): RoadEnds {
+  return {
+    sender: { incoming: flow, outgoing: flow, downRole: null },
+    receiver: { incoming: flow, capacity: flow * (1 - share), rejected: flow * share, timedOut: 0, downRole: { role: 'cause' } },
+    receiverId: 'receiver',
+  }
+}
+
+function OverflowSample({ flow, share }: { flow: number; share: number }) {
+  const road = roadOf({ mode: 'call', flow }, droppingEnds(flow, share))
+  if (road.width === null || road.overflow === undefined) return null
+  return (
+    <figure className="catalog-overflow">
+      <svg className="catalog-edge" viewBox="0 0 120 24" aria-hidden="true">
+        <ConnectionLine {...OVERFLOW_LINE} mode="call" road={road} />
+        <DotSample shape="fill" hot points={DOT_POINTS} />
+        <OverflowStrip {...OVERFLOW_LINE} side={BELOW} roadWidth={road.width} overflow={road.overflow} />
+      </svg>
+      <OverflowLabel label={road.overflow.label} at={overflowLabelAt(OVERFLOW_LINE, BELOW)} />
+      <figcaption>{`초당 ${flow.toLocaleString('ko-KR')} · 못 받는 몫 ${share * 100}%`}</figcaption>
+    </figure>
+  )
+}
+
 export function RoadSections() {
   return (
     <Section title="길의 굵기">
@@ -28,7 +59,7 @@ export function RoadSections() {
             <figure key={flow}>
               {/* 견본 그림의 좌표(가로 120). 화면 크기는 CSS 가 정한다 */}
               <svg className="catalog-edge" viewBox="0 0 120 24" aria-hidden="true">
-                <ConnectionLine x1={4} y1={12} x2={112} y2={12} mode={mode} road={roadOf({ mode, flow })} selected={selected} />
+                <ConnectionLine x1={4} y1={12} x2={112} y2={12} mode={mode} road={roadOf({ mode, flow }, undefined)} selected={selected} />
                 {flow > 0 && <DotSample shape={shape} hot={hot} points={DOT_POINTS} />}
               </svg>
               <figcaption>{`${caption} · 초당 ${flow.toLocaleString('ko-KR')}`}</figcaption>
@@ -36,6 +67,10 @@ export function RoadSections() {
           ))}
         </div>
       ))}
+      <p className="catalog-caption">넘침: 원인인 요소로 들어가는 호출에서, 못 받는 몫만큼이 빨간 줄이다. 이름표는 넘치는 길에만 붙는다</p>
+      <div className="catalog-floor catalog-edges" role="group" aria-label="넘침">
+        {OVERFLOW_FLOWS.flatMap((flow) => LOST_SHARES.map((share) => <OverflowSample key={`${flow} ${share}`} flow={flow} share={share} />))}
+      </div>
     </Section>
   )
 }

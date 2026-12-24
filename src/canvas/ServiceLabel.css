@@ -2,6 +2,7 @@
  * 자리의 기준은 선의 끝(left·top)이고, 어느 쪽 몇째 줄인지(data-side·x·y, --service-row, servicePlace.ts)에 따라 띄운다 */
 .service-label {
   position: absolute;
+  z-index: 1; /* 같은 층의 넘침 줄(SPEC-015) 위 */
   color: var(--color-ink-sub);
   background: var(--color-canvas);
   font-size: var(--text-canvas-note);

@@ -40,7 +40,7 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service 의 �
     const services = servicesOf(ARCHITECTURE, resultWith({}))
 
     expect([...services.keys()]).toEqual(['from-user', 'from-lambda'])
-    expect(services.get('from-user')).toMatchObject({ from: '사용자', to: 'api', mode: '호출', label: 'Service 8/8' })
+    expect(services.get('from-user')).toMatchObject({ label: 'Service 8/8' })
   })
 
   it('AC-22 N 은 Running, M 은 Running·ContainerCreating·Pending 을 모두 센 수다', () => {
