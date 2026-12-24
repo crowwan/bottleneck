@@ -4,6 +4,7 @@
 export const PLATE_H = 24 // --inside-plate-h
 export const PLATE_LOW_H = 6 // 뜨는 중인 노드의 낮은 판. 뜬 판에 대한 비가 --inside-plate-low
 export const POD = { w: 42, d: 46, h: 34 } as const // 높이는 --inside-pod-h
+export const FILL_STEP = 0.005 // 찬 높이를 끊는 칸. 가장 크게 키워도(2배) 한 칸이 0.34px 라 이어져 보인다
 export const PENDING_LIFT = 96 // --inside-pending-lift. 판과 파드를 더한 높이(58)보다 한참 위
 
 export const HATCH_STEP = 9 // ContainerCreating 의 빗금 사이

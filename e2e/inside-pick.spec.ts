@@ -150,6 +150,30 @@ test.describe('SPEC-017 전체', () => {
     await other.close()
   })
 
+  test('AC-11 · AC-27 파드의 찬 높이는 움직이는 값을 보이지 않을 만큼 잘게 끊은 것이고, 프레임마다 바뀌는 값은 파드에 물려주지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/')
+    await opened(page)
+    await importFile(page, { name: 'large.json', text: serializeArchitecture(largeCluster(), '노드 서른') })
+    await expect(blocksOf(page)).toHaveCount(4)
+    await enter(page)
+    await page.getByRole('radio', { name: '16배' }).check()
+    // 한 순간의 값을 같이 읽는다: 맨 바깥의 움직이는 값, 파드가 읽는 값, 파드에서 본 맨 바깥의 값
+    const read = () =>
+      insideOf(page).evaluate((picture: SVGSVGElement) => {
+        const pod = picture.querySelector('[data-pod="running"]')
+        if (pod === null) throw new Error('도는 파드가 없다')
+        const [outer, inner] = [getComputedStyle(picture), getComputedStyle(pod)]
+        return { moving: Number(outer.getPropertyValue('--fill-0')), drawn: Number(inner.getPropertyValue('--fill')), handedDown: inner.getPropertyValue('--fill-0') }
+      })
+    const start = (await read()).moving
+    await expect.poll(async () => (await read()).moving, { timeout: 30_000 }).toBeGreaterThan(start + 0.05)
+    const { moving, drawn, handedDown } = await read()
+    expect(Math.abs(drawn - moving)).toBeLessThanOrEqual(0.0026)
+    expect(drawn / 0.005).toBeCloseTo(Math.round(drawn / 0.005), 5)
+    expect(handedDown).toBe('0')
+  })
+
   test('AC-27 노드 30 · 파드 300 을 16배로 돌리며 안을 보는 동안 한 프레임의 일이 16.7ms 안이다', async ({ page }) => {
     test.setTimeout(90_000)
     await page.setViewportSize({ width: 1280, height: 720 })
