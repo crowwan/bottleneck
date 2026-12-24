@@ -87,6 +87,7 @@ import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { LiveClusterGroup } from './panel/LiveClusterGroup'
 import { LiveClusterLists } from './panel/LiveClusterLists'
 import { LiveNodePanel } from './panel/LiveNodePanel'
+import { LivePodCap } from './panel/LivePodCap'
 import { LiveBadge, LiveNow } from './panel/LiveNow'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
@@ -842,7 +843,8 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
               now={
                 <>
                   {pickedId !== null && <LiveNow tips={tips} elementId={pickedId} />}
-                  {/* 안에서는 그림이 클러스터의 모습이다. 카드에는 거기서 고르는 목록만 둔다 */}
+                  {/* 안에서는 그림이 클러스터의 모습이다. 카드에는 거기서 고르는 목록과, 그림에 없는 까닭 "파드 최대"만 둔다 */}
+                  {inside && pickedDeployment !== null && <LivePodCap loop={loop} picked={pickedDeployment} />}
                   {inside && clusterPicked && <LiveClusterLists loop={loop} folds={folds} onPick={pickFromCard} />}
                   {!inside && (clusterPicked || pickedDeployment !== null) && (
                     <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} onEnter={() => enterCluster('card')} enterRef={cardEnter} />

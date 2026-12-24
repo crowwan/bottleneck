@@ -215,6 +215,22 @@ describe('SPEC-017 안에서 고르기 — 카드에서', () => {
     expect(all('.inside-ring')).toHaveLength(1)
   })
 
+  it('AC-25 안에서 고른 Deployment 가 파드 최대에 걸리면 카드에 "파드 최대" 한 줄이 있고, 걸리지 않으면 없다', () => {
+    const frames = enter()
+    tap(found(all('.inside-pod')[0]))
+    const cap = () => within(card().getByRole('group', { name: '지금' })).queryByText('파드 최대')
+    expect(cap()).toBeNull()
+    openGroup('파드 확장')
+    const max = card().getByRole('textbox', { name: 'maxReplicas' })
+    fireEvent.change(max, { target: { value: '4' } })
+    fireEvent.keyDown(max, { key: 'Enter' })
+    runFast(frames, 130)
+    expect(podsOf(found(all('.inside-pod')[0]).dataset.deployment ?? '')).toHaveLength(4)
+    expect(cap()).toBeInTheDocument()
+    // 노드에는 자리가 있어 그림에는 까닭이 적히지 않는다
+    expect(within(picture()).queryByText('파드 최대')).toBeNull()
+  })
+
   it('AC-25 안에서는 카드에 평면의 클러스터 칸이 없어 그림이 하나이고, 이름표가 요약 문장이다. 나오면 묶음 "클러스터"가 돌아온다', () => {
     enter()
     tap(found(all('.inside-pod')[0]))
