@@ -5,8 +5,8 @@ import type { GraphAxis, GraphMarkerData, LabelLine } from './graphData'
 import { LineKey } from './LineKey'
 import './Graph.css'
 
-// 이름표의 자리. beside: 세로 선 옆, 칸마다(칸의 선 위에 뜬다). above: 칸 위 시각의 줄에 한 줄로(선을 덮지 않는다, SPEC-014)
-export type LabelPlace = 'beside' | 'above'
+// 이름표의 자리. beside: 세로 선 옆, 칸마다(칸의 선 위에 뜬다 — 카드의 요소 그래프). above: 칸 위 시각의 줄에 한 줄로(선을 덮지 않는다 — 시험 전체의 그래프, SPEC-014)
+type LabelPlace = 'beside' | 'above'
 
 type GraphFrameProps = {
   label: string // 그래프의 이름("시간에 따른 트래픽과 응답 시간")
