@@ -1,8 +1,11 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CostButton } from '../cost/CostButton'
-import { Slider } from '../controls/Slider'
+import { ControlsBar } from '../controls/ControlsBar'
+import type { TrafficSource } from '../controls/traffic'
+import { TrafficPart, type TrafficActions } from '../controls/TrafficPart'
 import { DocNameButton } from '../doc/DocNameButton'
 import { Graph } from '../graph/Graph'
+import { ElapsedOfTestView } from '../loop/Elapsed'
 import { Card } from '../layout/Card'
 import { Piece } from '../layout/Piece'
 import { Sheet } from '../layout/Sheet'
@@ -12,24 +15,31 @@ import { LearnGroup } from '../panel/LearnGroup'
 import { ElementHead } from '../panel/SettingsPanel'
 import type { GroupFolds } from '../panel/useGroupFolds'
 import { VersionButton } from '../release/VersionButton'
+import { SummaryPieceView } from '../summary/Summary'
 import { GRAPH_LABEL, TRAFFIC_NOW, TRAFFIC_ONLY } from './graphSamples'
 import { Section } from './Section'
 
 // 뜬 화면 틀(SPEC-014)의 견본. 조각 · 카드 · 판의 자리와 모양을 본다. 안의 내용은 자리만 보이는 것이고, 앱의 것은 뒤 이슈에서 붙인다
 const noop = () => undefined
 const HEIGHT = 720
+const FINE = { responseTime: '68ms', errorRate: '0%', firstDown: null }
+const DOWN = { responseTime: '3.0초', errorRate: '11%', firstDown: 'DB' }
+const SOURCES: readonly TrafficSource[] = [
+  { id: 'user', name: '사용자', requestsPerSecond: 500, shape: 'spike' },
+  { id: 'batch', name: '정산 배치', requestsPerSecond: 200, shape: 'flat' },
+]
 
 export function FloatingSections() {
   return (
     <>
       <Section title="뜬 화면 틀">
-        <p className="catalog-caption">창 1280×720, 요소를 고른 때. 점선은 안쪽 영역(토큰으로 구한 네모)이다. "그래프"와 "모양 · 길이"를 누르면 판이 뜬다</p>
+        <p className="catalog-caption">창 1280×720, 요소를 고른 때. 점선은 안쪽 영역(토큰으로 구한 네모)이다. "모양 · 길이"를 누르면 트래픽 판이 뜬다</p>
         <Screen width={1280} card={(aboveGraph) => <CardSample aboveGraph={aboveGraph} />} />
         <p className="catalog-caption">그래프 판을 펼친 때: 카드는 판의 위까지만 자라고 몸만 스크롤한다</p>
         <Screen width={1280} graphOpen card={(aboveGraph) => <CardSample aboveGraph={aboveGraph} open />} />
-        <p className="catalog-caption">창 1024×720 · 760×720, 트래픽 판을 펼친 때</p>
+        <p className="catalog-caption">창 1024×720 · 760×720, 발생원이 둘일 때 트래픽 판을 펼친 것. 760 은 먼저 무너진 곳이 있고 시험이 끝나 멈춘 때</p>
         <Screen width={1024} trafficOpen />
-        <Screen width={760} trafficOpen />
+        <Screen width={760} trafficOpen down />
       </Section>
 
       <Section title="카드">
@@ -50,15 +60,23 @@ export function FloatingSections() {
   )
 }
 
-type ScreenProps = { width: number; graphOpen?: boolean; trafficOpen?: boolean; card?(aboveGraph: boolean): ReactNode }
+type ScreenProps = { width: number; graphOpen?: boolean; trafficOpen?: boolean; down?: boolean; card?(aboveGraph: boolean): ReactNode }
 
 // 창 하나. DOM 의 차례가 Tab 의 차례다: 문서 → 요약 → 놓기 → 캔버스 → 카드 → 조작 → 그래프 판
-function Screen({ width, graphOpen = false, trafficOpen = false, card }: ScreenProps) {
-  const [graph, setGraph] = useState(graphOpen)
+function Screen({ width, graphOpen = false, trafficOpen = false, down = false, card }: ScreenProps) {
   const [traffic, setTraffic] = useState(trafficOpen)
-  const [rate, setRate] = useState(500)
-  const id = useId()
-  const ids = { graph: `${id}-graph`, traffic: `${id}-traffic` }
+  const [sources, setSources] = useState<readonly TrafficSource[]>(trafficOpen ? SOURCES : SOURCES.slice(0, 1))
+  const [speed, setSpeed] = useState(1)
+  const [running, setRunning] = useState(!down)
+  const [duration, setDuration] = useState(300)
+  const change = (next: TrafficSource): void => setSources(sources.map((source) => (source.id === next.id ? next : source)))
+  const actions: TrafficActions = {
+    sliderEnd: ({ requestsPerSecond }) => Math.max(2000, requestsPerSecond),
+    change: (source, requestsPerSecond) => change({ ...source, requestsPerSecond }),
+    slide: (source, requestsPerSecond) => change({ ...source, requestsPerSecond }),
+    settle: noop,
+    changeShape: (source, shape) => change({ ...source, shape }),
+  }
   const roomy = width >= 1024
   return (
     <div className="catalog-floating-scroll">
@@ -71,13 +89,7 @@ function Screen({ width, graphOpen = false, trafficOpen = false, card }: ScreenP
           </div>
         </Piece>
         <Piece place="summary">
-          <b>모두 버팀</b>
-          {roomy && (
-            <>
-              <span className="summary-item">응답 시간 68ms</span>
-              <span className="summary-item">오류율 0%</span>
-            </>
-          )}
+          <SummaryPieceView values={down ? DOWN : FINE} brief={!roomy} />
           <CostButton hourly={0.73} monthly={536} short={!roomy} expanded={false} onToggle={noop} />
         </Piece>
         <Piece place="palette">
@@ -86,35 +98,22 @@ function Screen({ width, graphOpen = false, trafficOpen = false, card }: ScreenP
         <div className="floating-floor catalog-floating-floor">
           <div className="catalog-floating-inner" />
         </div>
-        {card?.(graph)}
+        {card?.(graphOpen)}
         <Piece place="controls">
-          <button type="button" className="control-button catalog-floating-main">
-            멈춤
-          </button>
-          <button type="button" className="catalog-floating-text">
-            처음부터
-          </button>
-          <button type="button" className="control-button catalog-floating-graph" aria-expanded={graph} aria-controls={graph ? ids.graph : undefined} onClick={() => setGraph(!graph)}>
-            그래프
-          </button>
-          <span>
-            <b>1:45</b> / 5:00
-          </span>
-          <span className="summary-item">1배 4배 16배</span>
-          {roomy && <Slider className="traffic-slider" label="사용자 트래픽" valueText={`초당 ${rate}`} value={rate} max={2000} onChange={setRate} />}
-          <span className="summary-item">초당 {rate}</span>
-          <button type="button" className="control-button" aria-expanded={traffic} aria-controls={traffic ? ids.traffic : undefined} onClick={() => setTraffic(!traffic)}>
-            모양 · 길이
-          </button>
-          {traffic && (
-            <Sheet place="traffic" id={ids.traffic}>
-              <SelectField label="사용자 모양" value="spike" options={[{ value: 'spike', label: '갑자기' }]} onChange={noop} />
-              <SelectField label="시험 길이" value="300" options={[{ value: '300', label: '5분' }]} onChange={noop} />
-            </Sheet>
-          )}
+          <ControlsBar
+            running={running}
+            finished={down}
+            onRunningChange={setRunning}
+            onReset={noop}
+            elapsed={<ElapsedOfTestView elapsed={down ? '5:00' : '1:45'} duration={duration} />}
+            speed={speed}
+            onSpeedChange={setSpeed}
+          >
+            <TrafficPart sources={sources} actions={actions} duration={duration} onDurationChange={setDuration} withSlider={roomy} open={traffic} onOpenChange={setTraffic} />
+          </ControlsBar>
         </Piece>
-        {graph && (
-          <Sheet place="graph" id={ids.graph}>
+        {graphOpen && (
+          <Sheet place="graph">
             <Graph label={GRAPH_LABEL} data={TRAFFIC_ONLY} now={TRAFFIC_NOW} />
           </Sheet>
         )}

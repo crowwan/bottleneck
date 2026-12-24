@@ -7,34 +7,9 @@
   flex: none;
 }
 
-/* 넓은 화면의 요약 조각(SPEC-014)은 한 줄: 이름 단추가 다 줄어도 모자라면 "먼저 무너진 곳"이라는 글자가, 그래도 모자라면 요소의 이름이
- * 말줄임된다(가로로 넘치지 않게). 요소의 이름은 캔버스의 블록에도 있다 */
-.piece > .summary {
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-.piece > .summary > .summary-item {
-  flex: none;
-}
-
-.piece > .summary > .summary-item:last-child {
-  display: flex;
-  flex: 0 1 auto;
-  gap: var(--space-stack-tight);
-  min-width: 0;
-}
-
-.piece > .summary > .summary-item:last-child > span {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.piece > .summary > .summary-item:last-child > .summary-label {
-  flex: 1 1 0;
+/* 요약 조각(SPEC-014)에서 굵은 것은 먼저 무너진 곳 하나다 */
+.piece .cost-button-price {
+  font-weight: var(--weight-regular);
 }
 
 /* 좁은 화면의 위 줄: 요약이 둘째 줄을 다 써서 비용 단추는 첫 줄의 오른쪽 끝에 온다. 줄 수가 늘지 않게 이름 단추가 더 줄어들 수 있다 */

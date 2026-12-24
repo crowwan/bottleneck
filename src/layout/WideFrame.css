@@ -1,6 +1,5 @@
 /* 넓은 화면의 틀(SPEC-014 "화면 틀"): 창 전체를 세 줄로 나눈다 — 문서 · 요약 조각, 남는 높이, 조작 조각과 그래프 띠.
- * 조작 조각은 안의 것이 한 줄로 정리되기 전까지(#306) 두세 줄이라 높이가 폭과 발생원의 수에 따라 다르다.
- * 줄로 나누면 그 높이를 재지 않아도 카드 · 그래프 띠 · 알림이 그 위에 온다. 바닥(.floating-floor)은 줄과 상관없이 창 전체다 */
+ * 그래프 띠(#307 까지)는 접힘과 클러스터 칸에 따라 높이가 다르다. 줄로 나누면 그 높이를 재지 않아도 카드 · 알림이 그 위에 온다. 바닥(.floating-floor)은 줄과 상관없이 창 전체다 */
 .wide-frame {
   display: grid;
   grid-template-rows: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap)) minmax(0, 1fr) auto;
@@ -13,42 +12,9 @@
   height: 100%;
 }
 
-/* 조각을 놓는 줄은 자리만 잡는다: 조각 사이의 빈 곳에서는 캔버스가 포인터를 받는다 */
-.wide-top,
-.wide-bottom {
-  display: flex;
-  gap: var(--piece-gap);
-  pointer-events: none;
-}
-
-.wide-top > *,
-.wide-bottom > :not(.notice) {
-  pointer-events: auto;
-}
-
-/* 문서는 왼쪽 끝, 요약은 오른쪽 끝. 자리가 모자라면 이름 단추가 먼저 줄고 그다음 요약이 줄어든다(SPEC-013) */
+/* 문서 · 요약 조각의 머리(header)는 묶음일 뿐이고, 자리는 Floating.css 가 틀의 끝에서 잰다 */
 .wide-top {
-  justify-content: space-between;
-  align-items: flex-start;
-  margin: var(--piece-edge) var(--piece-edge) 0;
-}
-
-.wide-top > .piece,
-.wide-bottom > .piece {
-  position: relative;
-  inset: auto;
-}
-
-/* 문서는 내용만큼에서 상한까지, 모자라면 여기서 줄어든다(이름 단추가 말줄임된다) */
-.wide-top > .piece[data-place='doc'] {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* 요약은 줄지 않고 상한에서 멈춘다. 그 상한은 문서 조각에 앱 이름 · 버전 · 이름 단추 몇 글자가 드는 폭(누르는 곳 여섯 개 반)을 남긴다 */
-.wide-top > .piece[data-place='summary'] {
-  flex: none;
-  max-width: min(var(--piece-summary-w), calc(100% - var(--piece-gap) - var(--touch-min) * 6.5));
+  display: contents;
 }
 
 .wide-top h1 {
@@ -61,22 +27,22 @@
 .wide-bottom {
   position: relative;
   grid-row: 3;
+  display: flex;
   flex-direction: column-reverse;
+  gap: var(--piece-gap);
   margin: var(--piece-gap) max(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), calc((100% - var(--piece-controls-w)) / 2)) var(--piece-edge)
     max(var(--piece-edge), calc((100% - var(--piece-controls-w)) / 2));
+  /* 이 줄은 자리만 잡는다: 조각 사이의 빈 곳에서는 캔버스가 포인터를 받는다 */
+  pointer-events: none;
 }
 
-.wide-bottom > .piece[data-place='controls'] {
-  flex-wrap: wrap;
-  gap: var(--space-stack-tight) var(--space-gutter);
-  height: auto;
-  min-height: var(--piece-h);
-  padding-block: var(--space-stack-tight);
+.wide-bottom > :not(.notice) {
+  pointer-events: auto;
 }
 
-/* 지난 시간은 트래픽의 줄 끝에: 창이 좁을 때(760) 세 줄이 되지 않게 */
-.wide-bottom .time-controls {
-  order: 1;
+.wide-bottom > .piece {
+  position: relative;
+  inset: auto;
 }
 
 /* 그래프 띠도 뜬 면이다. 옆으로만 자르는 것은 띠의 것 그대로 */
@@ -132,6 +98,7 @@
 /* 문제 목록 화면의 조작: 돌 계산이 없어 모두 꺼져 있다 */
 .controls-off {
   display: flex;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
   padding: 0;
