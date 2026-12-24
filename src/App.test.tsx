@@ -875,14 +875,14 @@ describe('SPEC-003 놓고 잇기 — 고르기', () => {
     expect(within(panel()).getByRole('textbox', { name: '이름' })).toHaveValue('DB')
   })
 
-  it('AC-9 연결 선을 누르면 그 선만 고른 상태(굵은 먹색 선)가 되고, 패널에 "앞 → 뒤"와 방식이 보인다', () => {
+  it('AC-9 연결 선을 누르면 그 선만 고른 상태(둘레의 먹색 테두리)가 되고, 패널에 "앞 → 뒤"와 방식이 보인다', () => {
     renderApp()
     fireEvent.click(block('DB'))
 
     fireEvent.click(connection('호출: ALB에서 API 서버까지'))
 
     expect(selectedNames()).toEqual(['호출: ALB에서 API 서버까지, 고름'])
-    // 선 모양(굵기·색)을 정하는 고른 표시는 글자로 드러나지 않는 상태라 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
+    // 선의 테두리를 정하는 고른 표시는 글자로 드러나지 않는 상태라 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)
     const lines = within(screen.getByRole('region', { name: '캔버스' })).getAllByTestId('connection')
     expect(lines.filter((line) => line.dataset.selected === 'true')).toHaveLength(1)
     expect(within(panel()).getByRole('heading', { name: 'ALB에서 API 서버까지' })).toHaveTextContent('ALB → API 서버')

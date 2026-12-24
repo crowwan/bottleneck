@@ -240,19 +240,20 @@ test.describe('SPEC-003 놓고 잇기 — 고르기', () => {
     await expect(panelOf(page).getByRole('textbox', { name: '이름' })).toHaveValue('캐시')
   })
 
-  test('AC-9 연결 선을 누르면 그 선 하나만 고른 상태(굵은 먹색 선)가 되고 패널에 "앞 → 뒤"와 방식이 보인다', async ({
+  test('AC-9 연결 선을 누르면 그 선 하나만 고른 상태(둘레의 먹색 테두리, SPEC-015 로 바뀜)가 되고 패널에 "앞 → 뒤"와 방식이 보인다', async ({
     page,
   }) => {
     await blockNamed(page, 'DB').click()
-    const before = await connectionNamed(page, '넣기: API 서버에서 큐까지').getByTestId('connection').evaluate((line) => getComputedStyle(line).strokeWidth)
+    await expect(connectionNamed(page, '넣기: API 서버에서 큐까지').getByTestId('connection')).toHaveCSS('stroke-width', '2.9px')
 
     await page.mouse.click(...xy(centerOf(await lineBoxOf(page, '넣기: API 서버에서 큐까지'))))
 
     await expect(selectedOf(page)).toHaveCount(1)
     const line = connectionNamed(page, '넣기: API 서버에서 큐까지, 고름').getByTestId('connection')
     await expect(line).toHaveAttribute('data-selected', 'true')
-    const width = await line.evaluate((path) => getComputedStyle(path).strokeWidth)
-    expect(Number.parseFloat(width)).toBeGreaterThan(Number.parseFloat(before))
+    // 굵기는 흐르는 양 그대로이고, 고른 표시는 양쪽으로 2px 씩 나온 테두리다(이름 없는 그림이라 클래스로 찾는다)
+    await expect(line).toHaveCSS('stroke-width', '2.9px')
+    await expect(connectionNamed(page, '넣기: API 서버에서 큐까지, 고름').locator('.connection-outline')).toHaveCSS('stroke-width', '6.9px')
     await expect(panelOf(page).getByRole('heading', { name: 'API 서버에서 큐까지' })).toHaveText('API 서버 → 큐')
     await expect(panelOf(page)).toContainText('넣기')
   })

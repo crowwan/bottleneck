@@ -72,9 +72,9 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
     const label = await boxOf(labelsOf(page))
     const line = await lineOf(page, LINE)
 
-    // 선의 위, 화살촉(반 5.3)보다 멀리. 오른쪽 끝이 선의 끝에 맞는다
-    expect(line.end.y - (label.y + label.height)).toBeGreaterThan(5.3 * line.scale)
-    expect(line.end.y - (label.y + label.height)).toBeLessThan(10 * line.scale)
+    // 선의 위, 가장 굵은 길(반 8)과 화살촉(반 5.3)보다 멀리(SPEC-015). 오른쪽 끝이 선의 끝에 맞는다
+    expect(line.end.y - (label.y + label.height)).toBeGreaterThan(8 * line.scale)
+    expect(line.end.y - (label.y + label.height)).toBeLessThan(11 * line.scale)
     expect(Math.abs(label.x + label.width - line.end.x)).toBeLessThanOrEqual(1)
     for (const name of ['ALB', 'API 서버']) expect(overlaps(label, await boxOf(blockNamed(page, name)))).toBe(false)
   })
