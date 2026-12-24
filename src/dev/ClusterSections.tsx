@@ -158,7 +158,7 @@ function Sample({ caption, data }: { caption: string; data: ClusterData }) {
 function StripSample({ data }: { data: ClusterData }) {
   return (
     <GraphStrip open onToggle={() => undefined}>
-      <OverviewGraph label={OVERVIEW_LABEL} data={BROKEN} now={{ ...BROKEN_NOW, rate: [{ text: '초당 1,200' }] }} narrow />
+      <OverviewGraph label={OVERVIEW_LABEL} data={BROKEN} now={{ ...BROKEN_NOW, rate: [{ text: '초당 1,200' }] }} />
       <Cluster data={data} />
     </GraphStrip>
   )

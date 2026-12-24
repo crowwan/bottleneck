@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emptyFloorPoint, opened } from './docPage'
+import { emptyFloorPoint, innerAreaOf, opened } from './docPage'
 
 // SPEC-003 놓고 잇기 가운데 실제 배치가 있어야 확인되는 것: 화면 틀의 폭(창 전체의 캔버스 · 놓기 줄 64 · 카드 288),
 // 고르거나 풀어도 캔버스 폭이 그대로인지, 블록 끌기(20px 격자, 선이 따라옴)·화살표 키, 빈 곳을 눌러 풀기, 좁은 화면,
@@ -415,7 +415,7 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     await expect.poll(() => dimmedNames(page)).toEqual([])
   })
 
-  test('AC-12 캔버스 오른쪽·아래 끝 가까이에서는 이유 문장이 넘치는 축만 포인터 반대쪽으로 뒤집혀 캔버스 안에 다 보인다(#64)', async ({
+  test('AC-12 캔버스 오른쪽·아래 끝 가까이에서는 이유 문장이 넘치는 축만 포인터 반대쪽으로 뒤집혀 조각에 가려지지 않는 안쪽 영역(SPEC-014)에 다 보인다(#64)', async ({
     page,
   }) => {
     // 외부 AI API 의 오른쪽 아래가 캔버스 오른쪽 아래에서 40px 안쪽에 오게 캔버스를 민다
@@ -437,10 +437,11 @@ test.describe('SPEC-003 놓고 잇기 — 잇기', () => {
     const reason = connectReasonOf(page)
     await expect(reason).toHaveText('이 종류로는 이을 수 없습니다')
     const box = await boxOf(reason)
-    expect(box.x).toBeGreaterThanOrEqual(canvas.x)
-    expect(box.y).toBeGreaterThanOrEqual(canvas.y)
-    expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width)
-    expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + canvas.height)
+    const inner = innerAreaOf(page)
+    expect(box.x).toBeGreaterThanOrEqual(inner.x)
+    expect(box.y).toBeGreaterThanOrEqual(inner.y)
+    expect(box.x + box.width).toBeLessThanOrEqual(inner.x + inner.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(inner.y + inner.height)
     // 두 축 모두 넘쳐 포인터의 왼쪽 위에 놓였다
     expect(box.x + box.width).toBeLessThanOrEqual(pointer.x)
     expect(box.y + box.height).toBeLessThanOrEqual(pointer.y)

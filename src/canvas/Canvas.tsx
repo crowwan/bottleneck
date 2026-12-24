@@ -36,7 +36,7 @@ import { cardColumn, CoverContext, innerArea, innerAreaOf, pieceSizesOf, type Co
 import { blockSpotAround, isInside, type CanvasPlacement, type Size } from './placement'
 import { SelectBox } from './SelectBox'
 import { addElements, elementsSelection, onlyElementId, selectedElementIds, withLead, type Selection } from './selection'
-import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
+import type { BlockSizes, ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
 import { LiveClusterFrame } from './LiveClusterFrame'
@@ -56,6 +56,7 @@ const EDGE_TYPES = { connection: ConnectionEdge }
 // 바닥 점 격자의 간격과 점 크기(시안 라 그대로). 간격은 옮기는 격자(20px)와 같다. 색은 CSS 가 토큰으로 준다
 const GRID_GAP = GRID
 const GRID_DOT = 1
+const NO_SIZES: BlockSizes = new Map()
 const SNAP_GRID: [number, number] = [GRID, GRID]
 
 // React Flow 가 보조 기술에 주는 설명(기본은 영어로 "엔터로 골라 화살표로 옮기고 지운다")을 이 캔버스에 맞게 바꾼다
@@ -100,7 +101,9 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
   const shown = useMemo(() => (boxed === null ? selection : addElements(selection, boxed)), [selection, boxed])
-  const { nodes, edges } = useFlow(architecture, editable, shown)
+  // React Flow 가 잰 블록의 크기. 요소를 새로 만들어 넘길 때(고르기 · 옮기기) 같이 실어, 다시 재는 동안 블록이 숨지 않게 한다(toFlow 의 sizes)
+  const [sizes, setSizes] = useState<BlockSizes>(NO_SIZES)
+  const { nodes, edges } = useFlow(architecture, editable, shown, sizes)
   // 클러스터의 틀(SPEC-010). 옮기는 동안 아키텍처를 따라 커지고 줄어든다
   const { elements, connections } = architecture
   const frame = useMemo(() => clusterFrameOf({ elements, connections }), [elements, connections])
@@ -111,7 +114,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const tipId = useId()
   const tipLink = useMemo(() => ({ tips, tipId }), [tips, tipId])
   const dots = useDotDriver(loop, dotSources)
-  const handlers = useMemo(() => (editActions ? flowHandlers(editActions) : null), [editActions])
+  const handlers = useMemo(() => (editActions ? flowHandlers(editActions, (measured) => setSizes((current) => new Map([...current, ...measured]))) : null), [editActions])
   const section = useRef<HTMLElement>(null)
   const connecting = useConnecting(architecture, editActions, tips)
   // 키보드로 만든 새 요소(＋ 판 #60, 숫자 키 #185, 복제 #187)에 포커스를 넘기는 길
@@ -199,10 +202,15 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
         </DotContext>
       </ElementContexts>
       {architecture.elements.length === 0 && <CanvasEmpty editable={editable} />}
-      <TipLayer tips={tips} store={tipValues} id={tipId} getBound={tipBound} />
+      <TipLayer tips={tips} store={tipValues} id={tipId} getBound={tipBound} getOpened={openedPartBox} />
       {children}
     </section>
   )
+}
+
+// 조각에서 펼쳐 캔버스를 덮은 것의 네모. 높이가 내용에 달려 있어 토큰으로 구하지 못하고 그려진 것을 잰다. 한 번에 하나만 열린다(App 의 openedPart)
+function openedPartBox(): TipAnchor | null {
+  return document.querySelector('.sheet[data-place="traffic"], .cost-breakdown, .doc-menu')?.getBoundingClientRect() ?? null
 }
 
 // 처음 보이는 자리(viewport.ts): 요소의 크기를 잰 뒤 놓는다(React Flow 의 fitView 대신). 넓은 화면은 "전체 보기"와 같다(SPEC-014).
@@ -210,7 +218,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
 // refit(보기만 하는 좁은 화면)이면 캔버스의 크기가 바뀔 때(그래프 띠를 펼치고 접음) 다시 놓는다. 놓은 자리에서 사람이 밀거나 확대했으면
 // 건드리지 않는다. 고칠 수 있는 화면은 처음 한 번뿐이다: 블록을 고르기만 해도 띠의 높이가 바뀌어 누른 블록이 포인터 밑에서 달아난다
 function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
-  // 요소마다 잰 크기가 있는가. 바뀜 처리기 없는 통제 모드라 React Flow 의 useNodesInitialized 는 늘 false 다(잰 크기가 넘긴 nodes 에 실리지 않는다)
+  // 요소마다 잰 크기가 있는가. 좁은 화면은 바뀜 처리기 없는 통제 모드라 React Flow 의 useNodesInitialized 가 늘 false 다(잰 크기가 넘긴 nodes 에 실리지 않는다)
   const measured = useNodesStore(
     (state) => state.nodeLookup.size > 0 && [...state.nodeLookup.values()].every((node) => (node.measured.width ?? 0) > 0),
   )
@@ -354,11 +362,13 @@ type FlowHandlers = {
 // React Flow 의 일 → 고치는 처리기. 자리 바뀜은 옮기기(끄는 동안 묶음, 놓으면 dragging 이 false 로 와서 한 단계로 닫는다).
 // 여럿을 끌면 한 번에 블록마다의 바뀜이 오므로 모아서 한 번 옮긴다(SPEC-009). 끄는 블록의 자리만 쓰고 나머지는 명령이 같은 차이로 옮긴다.
 // 누르기는 고른 것. 고르기 바뀜(select)은 받지 않는다: 이미 고른 블록을 누르면 오지 않아 "그 하나만"이 되지 않는다.
-// 크기 잼(dimensions) 같은 나머지 바뀜은 React Flow 안에서 끝난다
-function flowHandlers(actions: EditActions): FlowHandlers {
+// 크기 잼(dimensions)은 적어 두었다가 다음에 넘기는 요소에 싣는다(onMeasured). 나머지 바뀜은 React Flow 안에서 끝난다
+function flowHandlers(actions: EditActions, onMeasured: (sizes: BlockSizes) => void): FlowHandlers {
   let grabbed: string | null = null // 끌기를 시작한 블록
   return {
     onNodesChange(changes) {
+      const measured = [...changes].flatMap((change) => (change.type === 'dimensions' && change.dimensions ? [[change.id, change.dimensions] as const] : []))
+      if (measured.length > 0) onMeasured(new Map(measured))
       const moves = [...changes].filter((change) => change.type === 'position')
       const lead = moves.find(({ id }) => id === grabbed) ?? moves[0]
       if (lead === undefined) return
