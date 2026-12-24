@@ -7,6 +7,7 @@ import { Canvas } from './canvas/Canvas'
 import { CanvasButtons } from './canvas/CanvasButtons'
 import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, Spot } from './canvas/placement'
+import { inPlusMenu } from './canvas/inPlusMenu'
 import { ProblemList } from './canvas/ProblemList'
 import { placeAfterReasonText } from './canvas/problemText'
 import {
@@ -270,6 +271,12 @@ export function App({
   )
 }
 
+// 고른 동안에만 있는 것(카드 · 고른 블록의 ＋)에 포커스가 있는가. 고른 것을 풀면 같이 사라진다
+function holdsFocusOfSelected(): boolean {
+  const active = document.activeElement
+  return active !== null && (active.closest('.card') !== null || inPlusMenu({ target: active }))
+}
+
 type ProblemViewProps = {
   docParts: ReactNode
   problems: readonly Problem[]
@@ -331,7 +338,7 @@ type LiveViewProps = {
   frames?: FrameSource
   visibility?: Visibility
   wide: boolean
-  roomy: boolean // 폭이 1024 이상인가(wideScreen.ts). 아니면 요약과 비용 단추의 글자가 짧고 조작 조각에 슬라이더가 없다
+  roomy: boolean // 폭이 1024 이상인가(wideScreen.ts). 아니면 요약에 답만 있고 조작 조각에 슬라이더가 없다
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
   // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
@@ -526,6 +533,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   function runShortcut(action: ShortcutAction): boolean {
     switch (action.type) {
       case 'unselect':
+        if (selection !== null && holdsFocusOfSelected()) canvas.current?.focusSelection(selection)
         selectByKey(null)
         return false
       case 'deleteSelected':
@@ -596,7 +604,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const cost = <LiveCost costs={costs} elements={architecture.elements} short={!roomy} open={costOpen} onOpenChange={onCostOpenChange} />
+  const cost = <LiveCost costs={costs} elements={architecture.elements} open={costOpen} onOpenChange={onCostOpenChange} />
   const notice = <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
   if (!wide) {
     return (
