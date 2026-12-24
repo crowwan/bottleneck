@@ -1,0 +1,94 @@
+/* 클러스터의 안(SPEC-017). 색 · 높이 · 굵기는 토큰, 자리와 비례는 insideSize.ts */
+.inside {
+  display: block;
+  color: var(--color-ink);
+  font-size: var(--text-canvas-sub);
+}
+
+.inside-band {
+  fill: var(--color-inside-band);
+  stroke: var(--color-line);
+  stroke-width: var(--border-w-thin);
+}
+
+/* 빛은 위의 왼쪽에서 온다: 윗면이 가장 밝고 오른쪽 옆면이 가장 어둡다. 판도 파드도 같다 */
+.inside-plate [data-face='top'] {
+  fill: var(--color-plate-top);
+}
+
+.inside-plate [data-face='left'] {
+  fill: var(--color-plate-left);
+}
+
+.inside-plate [data-face='right'] {
+  fill: var(--color-plate-right);
+}
+
+.inside-plate path,
+.inside-pod path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-width: var(--inside-line-w);
+}
+
+.inside-plate path {
+  stroke: var(--color-ink);
+}
+
+.inside-pod {
+  --pod-top: var(--color-pod-top);
+  --pod-left: var(--color-pod-left);
+  --pod-right: var(--color-pod-right);
+  --pod-line: var(--color-ink);
+}
+
+.inside-pod[data-other] {
+  --pod-top: var(--color-pod-other-top);
+  --pod-left: var(--color-pod-other-left);
+  --pod-right: var(--color-pod-other-right);
+  --pod-line: var(--color-edge);
+}
+
+.inside-pod path {
+  stroke: var(--pod-line);
+}
+
+/* 찬 높이(--fill, 0~1). 옆면은 면을 따라 눕힌 것을 폈다가 높이만 줄이고 다시 눕힌다. 윗면은 준 만큼 내려온다 */
+.inside-pod [data-face='top'] {
+  fill: var(--pod-top);
+  transform: translateY(calc((1 - var(--fill)) * var(--inside-pod-h)));
+}
+
+.inside-pod [data-face='left'] {
+  fill: var(--pod-left);
+  transform: skewY(30deg) scaleY(var(--fill)) skewY(-30deg);
+}
+
+.inside-pod [data-face='right'] {
+  fill: var(--pod-right);
+  transform: skewY(-30deg) scaleY(var(--fill)) skewY(30deg);
+}
+
+.inside text {
+  dominant-baseline: central;
+  fill: var(--color-ink);
+}
+
+.inside .inside-side {
+  font-weight: var(--weight-bold);
+  transform: skewY(30deg);
+}
+
+.inside .inside-note {
+  fill: var(--color-ink-sub);
+}
+
+/* 그림 위에 얹히는 글자는 둘레에 바닥색을 둘러 뒤의 선과 떨어뜨린다 */
+.inside .inside-label {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--color-block);
+  stroke-width: var(--inside-halo-w);
+  stroke-linejoin: round;
+}

@@ -438,3 +438,20 @@
 .catalog-graph-mini > .mini-graph {
   width: var(--traffic-slider-min-w);
 }
+
+/* 클러스터 안(SPEC-017): 앱의 바닥 위에. 넓은 그림은 카탈로그의 폭에 맞춰 줄어든다 */
+.catalog-inside {
+  padding: var(--space-gutter);
+  background: var(--color-canvas);
+}
+
+.catalog-inside .inside {
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.catalog-inside-move {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-gutter);
+}
