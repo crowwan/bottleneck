@@ -13,12 +13,12 @@ const REGIONS = [
   ['카드', '.card'],
   ['그래프 판', '.sheet[data-place="graph"]'],
   ['조작', '.piece[data-place="controls"]'],
-  ['구성도 틀', '.diagram-frame'], // 캔버스 안이라 캔버스보다 먼저 견준다
+  ['구성도 틀', '.diagram-frame, .zone-band'], // 캔버스 안이라 캔버스보다 먼저 견준다
   ['캔버스', '.floating-floor'],
 ] as const
 
 const FRAMES: (typeof REGIONS)[number][0] = '구성도 틀'
-const FRAME_NAMES = 5 // 리전 · VPC · 서브넷 셋
+const FRAME_NAMES = 9 // 리전 · VPC · 가용 영역 · 서브넷 셋 + 영역 띠의 영역 이름 셋
 
 export type TextPiece = { region: string; text: string; bold: boolean }
 
@@ -86,7 +86,7 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 
 // 상한과 견준다. 넘으면 실패 글에 조각마다의 수와 글자가 나와, 다음에 무엇이 늘었는지 알 수 있다
 export function expectWithin(count: Count, limits: Limits, when: string): void {
-  // 구성도 틀의 이름표(SPEC-016) 다섯은 상한과 따로 센다. 정함: 틀의 이름표는 상한과 따로 센다(SPEC-016 "블록의 숫자")
+  // 구성도 틀의 이름표 여섯과 영역 띠의 이름 셋은 상한과 따로 센다(SPEC-016 "블록의 숫자")
   const counted = count.pieces.filter((piece) => piece.region !== FRAMES)
   const frames = count.pieces.length - counted.length
   const measured = { pieces: counted.length, bold: counted.filter((piece) => piece.bold).length, covered: sum(Object.values(count.covered)) }

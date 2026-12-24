@@ -114,14 +114,15 @@ test.describe('SPEC-010 캔버스의 틀', () => {
   })
 
   test('AC-17 Tab 으로 블록들보다 먼저 머리에 닿고, Enter·Space 로 고르고 Esc·빈 곳 누르기로 풀린다', async ({ page }) => {
-    // 머리 다음은 들어가기 단추(SPEC-017), 그다음이 블록들이다
+    // 머리 다음은 들어가기 단추(SPEC-017)와 영역 띠(SPEC-016), 그다음이 블록들이다
     await headOf(page).focus()
     await page.keyboard.press('Tab')
     await expect(enterButtonOf(page)).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(canvasOf(page).getByRole('button', { name: /^가용 영역마다의 노드/ })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(blockNamed(page, '사용자')).toBeFocused()
-    await page.keyboard.press('Shift+Tab')
-    await page.keyboard.press('Shift+Tab')
+    for (let back = 0; back < 3; back += 1) await page.keyboard.press('Shift+Tab')
     await expect(headOf(page)).toBeFocused()
 
     const time = page.getByRole('button', { name: '멈춤' })

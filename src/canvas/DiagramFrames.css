@@ -3,6 +3,8 @@
 .diagram-frame {
   position: absolute;
   z-index: -2;
+  display: flex;
+  align-items: flex-start;
   border-radius: var(--frame-radius);
   pointer-events: none;
 }
@@ -31,14 +33,7 @@
   stroke-dasharray: var(--region-dash);
 }
 
-/* 이름표: 위 여백(--frame-pad) 안의 한 줄 */
-.diagram-frame-name {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 0 var(--space-gutter);
-  color: var(--color-ink-sub);
-  font-size: var(--text-canvas-sub);
-  line-height: var(--frame-pad);
-  white-space: nowrap;
+/* 이름표(FrameWord)는 위 여백(--frame-pad) 안의 한 줄. VPC 의 이름표에는 가용 영역이 이어진다 */
+.diagram-frame-zones {
+  margin-left: 0;
 }

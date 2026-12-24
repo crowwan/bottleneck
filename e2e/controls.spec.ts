@@ -156,7 +156,7 @@ test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
     await page.getByRole('button', { name: '처음부터' }).click()
 
     await expect(elapsed(page)).toHaveText('0:00')
-    await expect(page.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName('큐, 괜찮음, 쌓임 0')
+    await expect(page.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName('큐, 괜찮음, 대기 0%')
     await expect(slider(page)).toHaveValue('1500')
   })
 

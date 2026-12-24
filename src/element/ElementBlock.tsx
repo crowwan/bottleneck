@@ -21,9 +21,8 @@ interface MeasuredBlockProps {
   usage: number | null
   // 개수가 있는 요소(파드 등)는 개수만큼의 칸으로, 없으면 막대로 그린다
   cells?: number
-  // 큰 숫자(왼쪽)와 보조 숫자(오른쪽)
+  // 숫자 하나: 게이지와 같은 값의 글자("83%", 한도가 없으면 "—", 끝없이 기다리는 큐는 "막힘")
   primary: string
-  secondary?: string
   // 배지 글자(밀림, 쌓이는 중, 먼저 무너짐 …). 없으면 상태 이름. 괜찮음은 이 글자가 있을 때만 배지가 붙는다(쉬는 중)
   badge?: string
 }
@@ -40,7 +39,7 @@ type BlockMarks = {
   dimmed?: boolean
 }
 
-// 요소 블록: 종류 그림 + 게이지 + 숫자 둘 + 아래 이름표 + 위 상태 배지.
+// 요소 블록: 종류 그림 + 게이지 + 숫자 하나 + 아래 이름표 + 위 상태 배지.
 // 이름표와 배지는 블록 이름("이름, 상태, 사용률")에 들어 있어 따로 읽히지 않게 숨긴다
 export function ElementBlock(props: ElementBlockProps & BlockMarks) {
   const state = props.kind === 'source' ? 'ok' : props.state
@@ -62,17 +61,8 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
       data-dimmed={props.dimmed || undefined}
     >
       <KindIcon kind={props.kind} />
-      {props.kind === 'source' ? (
-        <span className="element-block-primary">{props.primary}</span>
-      ) : (
-        <>
-          <Gauge usage={props.usage} cells={props.cells} />
-          <span className="element-block-numbers">
-            <span className="element-block-primary">{props.primary}</span>
-            {props.secondary && <span className="element-block-secondary">{props.secondary}</span>}
-          </span>
-        </>
-      )}
+      {props.kind !== 'source' && <Gauge usage={props.usage} cells={props.cells} />}
+      <span className="element-block-primary">{props.primary}</span>
       {(state !== 'ok' || badge !== undefined) && (
         <span className="element-block-badge" aria-hidden="true">
           <StatusBadge state={state} label={label} />
@@ -85,10 +75,11 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
   )
 }
 
-// 블록 이름의 셋째 조각: 발생원은 보내는 양, 큐는 쌓인 것, 그 밖은 사용률(없으면 "사용률 없음").
-// 셋 다 블록의 큰 숫자 그대로라 보이는 글자와 읽히는 글자가 같다
+// 블록 이름의 셋째 조각: 발생원은 보내는 양, 큐는 대기(기다려도 되는 시간의 몇 %), 그 밖은 사용률(없으면 "사용률 없음").
+// 모두 블록의 숫자 그대로라 보이는 글자와 읽히는 글자가 같다
 function readingOf(props: ElementBlockProps): string {
-  if (props.kind === 'source' || props.kind === 'queue') return props.primary
+  if (props.kind === 'source') return props.primary
+  if (props.kind === 'queue') return `대기 ${props.primary}`
   if (props.usage === null) return '사용률 없음'
   return `사용률 ${props.primary}`
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { ENTRY_BY_ID } from '../src/learn/entries'
 import { blockNamed, boxOf, canvasOf, cardOf, clusterHeadOf, innerAreaOf, opened, openFromMenu, type Box } from './docPage'
 
 // SPEC-016 구성도 틀(#326) 가운데 실제 배치·포인터가 있어야 확인되는 것: 틀이 블록·이름표·배지를 감싸는지, 끌기와 지우기를 따라오는지,
@@ -6,6 +7,7 @@ import { blockNamed, boxOf, canvasOf, cardOf, clusterHeadOf, innerAreaOf, opened
 
 const REGION = '리전 ap-northeast-2'
 const [PUBLIC, PRIVATE, DATA] = ['퍼블릭 서브넷', '프라이빗 서브넷', '데이터 서브넷']
+const ZONES = '가용 영역 2a · 2b · 2c'
 const ALL = [REGION, 'VPC', PUBLIC, PRIVATE, DATA]
 
 // 예시 "큐로 나눈 비동기 작업"의 블록마다 드는 틀 (스펙 "틀과 그 안에 드는 것" 표)
@@ -139,13 +141,76 @@ test.describe('SPEC-016 구성도 틀', () => {
     await expect(cardOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeVisible()
   })
 
-  test('AC-9 틀을 눌러도 골라지지 않고(고른 것이 풀린다), Tab 이 멈추지 않는다', async ({ page }) => {
+  test('AC-6 영역 띠가 클러스터 틀의 아래 가장자리에 있고 블록의 이름표와 겹치지 않는다. 노드가 늘면 네모가 같이 늘고 틀의 크기는 그대로다', async ({ page }) => {
+    await openFromMenu(page, '자동 확장하는 API')
+    const frame = canvasOf(page).getByTestId('cluster-frame')
+    const band = canvasOf(page).getByRole('button', { name: /^가용 영역마다의 노드/ })
+    const nodes = band.getByTestId('zone-node') // 글자 없는 장식이라 식별자로(PLAYBOOK "요소 찾기"의 예외)
+    await expect(nodes).toHaveCount(1)
+    await page.getByRole('button', { name: '멈춤' }).click()
+    const label = blockNamed(page, 'API 서버').getByText('API 서버', { exact: true })
+    const [outer, inner] = [await boxOf(frame), await boxOf(band)]
+    expect(contains(outer, inner)).toBe(true)
+    expect(outer.y + outer.height - (inner.y + inner.height)).toBeLessThanOrEqual(1)
+    expect(overlaps(inner, await boxOf(label))).toBe(false)
+
+    await page.getByRole('button', { name: '이어 가기' }).click()
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect(nodes).toHaveCount(3, { timeout: 30_000 })
+    expect(await boxOf(frame)).toEqual(outer)
+    expect(contains(outer, await boxOf(band))).toBe(true)
+  })
+
+  test('AC-7 이름표에 올리거나 Tab 으로 가면 뜻 한 줄이 이름표 곁에 뜬다. 이름표에서 끌면 화면이 밀리고 Shift + 끌기는 고르는 네모다', async ({ page }) => {
+    const label = canvasOf(page).getByRole('button', { name: PRIVATE })
+    await label.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(ENTRY_BY_ID.subnet.one)
+    await page.mouse.move(640, 700)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+
+    await canvasOf(page).focus()
+    for (const [name, id] of [[REGION, 'region'], ['VPC', 'vpc'], [ZONES, 'availabilityZone'], [PUBLIC, 'subnet']] as const) {
+      await page.keyboard.press('Tab')
+      await expect(canvasOf(page).getByRole('button', { name, exact: true })).toBeFocused()
+      await expect(page.getByRole('tooltip')).toHaveText(ENTRY_BY_ID[id].one)
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+
+    // 가용 영역의 글자까지 VPC 의 틀 안에 있다
+    expect(contains(await boxOf(frameNamed(page, 'VPC')), await boxOf(canvasOf(page).getByText(ZONES)))).toBe(true)
+
+    // 이름표에서 끌면 빈 곳처럼 화면이 밀린다
+    const pulled = await boxOf(label)
+    await drag(page, { x: pulled.x + 8, y: pulled.y + pulled.height / 2 }, { x: pulled.x + 48, y: pulled.y + pulled.height / 2 + 30 })
+    await expect.poll(async () => Math.round((await boxOf(label)).x - pulled.x)).toBe(40)
+
+    const [from, api] = [await boxOf(label), await boxOf(blockNamed(page, 'API 서버'))]
+    await page.keyboard.down('Shift')
+    await drag(page, { x: from.x + 8, y: from.y + from.height / 2 }, { x: api.x + api.width / 2, y: api.y + api.height / 2 })
+    await page.keyboard.up('Shift')
+    await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/, 고름$/)
+  })
+
+  test('AC-7 VPC 에 든 것이 하나뿐인 가장 좁은 틀에도 가용 영역의 글자가 든다', async ({ page }) => {
+    await openFromMenu(page, '빈 캔버스')
+    await page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name: '로드 밸런서' }).click()
+    await expect(frameNamed(page, 'VPC')).toBeVisible()
+    expect(contains(await boxOf(frameNamed(page, 'VPC')), await boxOf(canvasOf(page).getByText(ZONES)))).toBe(true)
+  })
+
+  test('AC-9 틀을 눌러도 골라지지 않고(고른 것이 풀린다), Tab 은 이름표에만 멈춘다(AC-7)', async ({ page }) => {
     await blockNamed(page, '사용자').click()
     await expect(cardOf(page)).toBeVisible()
     const corner = await cornerOf(page, PUBLIC)
     await page.mouse.click(corner.x, corner.y)
     await expect(cardOf(page)).toHaveCount(0)
-    for (const name of ALL) expect(await frameNamed(page, name).locator('button, a, input, [tabindex]').count(), name).toBe(0)
+    // 이름표를 눌러도 같다
+    await blockNamed(page, '사용자').click()
+    await expect(cardOf(page)).toBeVisible()
+    await canvasOf(page).getByRole('button', { name: PUBLIC }).click()
+    await expect(cardOf(page)).toHaveCount(0)
+    for (const name of ALL) expect(await frameNamed(page, name).locator('button, a, input, [tabindex]').allTextContents(), name).toEqual(name === 'VPC' ? ['VPC', ZONES] : [name])
   })
 
   test('AC-9 틀 위에서 Shift 를 누른 채 끌면 고르는 네모가 그려지고 걸친 블록이 골라진다. 그냥 끌면 화면이 밀린다', async ({ page }) => {
@@ -185,7 +250,20 @@ test.describe('SPEC-016 구성도 틀', () => {
 test.describe('SPEC-016 구성도 틀 — 좁은 화면', () => {
   test('보기만 하는 좁은 화면에도 같은 틀이 있다', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.getByRole('region', { name: '놓기' })).toHaveCount(0) // 좁은 화면의 틀로 바뀐 뒤에 잰다
     for (const name of ALL) await expect(frameNamed(page, name)).toHaveCount(1)
+    await expect(blockNamed(page, 'ALB')).toBeVisible()
     expect(contains(await boxOf(frameNamed(page, PUBLIC)), await boxOf(blockNamed(page, 'ALB')))).toBe(true)
+  })
+
+  test('AC-7 폭 360 에서도 가장 긴 뜻이 화면 안에 든다', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await expect(page.getByRole('region', { name: '놓기' })).toHaveCount(0)
+    await canvasOf(page).getByRole('button', { name: PUBLIC }).focus()
+    const tip = page.getByRole('tooltip')
+    await expect(tip).toHaveText(ENTRY_BY_ID.subnet.one)
+    const box = await boxOf(tip)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(360)
   })
 })

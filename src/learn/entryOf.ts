@@ -28,6 +28,12 @@ export const ENTRY_OF_MODE: Readonly<Record<ConnectionMode, EntryId>> = {
 /** 클러스터의 항목 */
 export const ENTRY_OF_CLUSTER: EntryId = 'eks'
 
+/** 구성도 틀의 이름표(SPEC-016). 틀이 늘면 그리는 곳(DiagramFrames)이 빠진 것을 타입 오류로 안다 */
+export const ENTRY_OF_FRAME = { region: 'region', vpc: 'vpc', public: 'subnet', private: 'subnet', data: 'subnet' } as const satisfies Readonly<Record<string, EntryId>>
+
+/** 가용 영역의 글자(VPC 의 이름표 옆)와 클러스터 틀의 영역 띠 */
+export const ENTRY_OF_ZONE: EntryId = 'availabilityZone'
+
 /** 파드 확장 방식의 항목 */
 export const ENTRY_OF_POD_METHOD: Readonly<Record<PodScaleMethod, EntryId>> = {
   utilization: 'hpa',

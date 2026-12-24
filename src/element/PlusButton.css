@@ -2,7 +2,7 @@
 .plus-button {
   position: absolute;
   z-index: 1;
-  /* 가운데를 고른 링의 모서리에 둔다. 블록 모서리에 두면 보조 숫자의 끝을 가린다 */
+  /* 가운데를 고른 링의 모서리에 둔다. 블록 모서리에 두면 블록의 끝을 가린다 */
   top: calc(100% + var(--select-ring-offset));
   left: calc(100% + var(--select-ring-offset));
   display: grid;
