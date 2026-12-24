@@ -42,10 +42,13 @@ export function blockBoxOf({ x, y, name }: Pick<SimElement, 'x' | 'y' | 'name'>)
 
 // 네모들을 모두 감싸는 가장 작은 네모. 하나는 있어야 한다
 export function unionOf(rects: readonly Rect[]): Rect {
-  const x = Math.min(...rects.map((rect) => rect.x))
-  const y = Math.min(...rects.map((rect) => rect.y))
-  const right = Math.max(...rects.map((rect) => rect.x + rect.width))
-  const bottom = Math.max(...rects.map((rect) => rect.y + rect.height))
+  let [x, y, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const rect of rects) {
+    x = Math.min(x, rect.x)
+    y = Math.min(y, rect.y)
+    right = Math.max(right, rect.x + rect.width)
+    bottom = Math.max(bottom, rect.y + rect.height)
+  }
   return { x, y, width: right - x, height: bottom - y }
 }
 

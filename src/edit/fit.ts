@@ -6,7 +6,7 @@ import { FRAMES_OF_PLACE, framesAround, type DiagramFrame, type PlacedBox } from
 import { blockBoxOf, clusterFrameOf, FRAME_HEAD_H, FRAME_PAD, unionOf } from '../canvas/frameRect'
 import type { Architecture } from '../sim/architecture'
 import { isDeployment, PRODUCTS } from '../sim/products'
-import { BLOCK_SIZE, overlaps, type Rect, type Spot } from './footprint'
+import { BLOCK_SIZE, overlapsAny, type Rect, type Spot } from './footprint'
 
 export type Layout = Pick<Architecture, 'elements' | 'connections'>
 
@@ -29,7 +29,8 @@ type Box = PlacedBox & { readonly id: string; readonly deployment: boolean }
 export function misfitsOf(layout: Layout, gap: Spot = FLUSH): Misfits {
   const boxes = boxesOf(layout)
   const cluster = clusterFrameOf(layout)
-  return new Set(misfitsAmong(boxes, framesAround(boxes, cluster), cluster, gap))
+  const frames = framesAround(boxes, cluster)
+  return new Set([...strangersIn(boxes, frames, cluster, gap), ...crowdedSubnets(frames, gap)])
 }
 
 // 앞에도 있던 어긋남뿐인가. 겹치던 것이 가깝기만 하게 된 것도 새로 생긴 것이 아니다
@@ -91,10 +92,14 @@ function fitting(layout: Layout, ids: readonly string[], { known, gap = FLUSH }:
     placed.map((box) => ({ ...box, rect: { ...box.rect, x: box.rect.x + shift.x, y: box.rect.y + shift.y } }))
 
   return (shift: Spot, { crowded = false } = {}): boolean => {
-    if (!crowded && moved.some((element) => others.some((other) => overlaps(shifted(element, shift), other)))) return false
+    if (!crowded && moved.some((element) => overlapsAny(others, shifted(element, shift)))) return false
     const groups = [...otherGroups, ...at(movedGroups, shift)]
     const cluster = leastClusterFrame(groups)
-    if (!isAllKnown(misfitsAmong([...otherBoxes, ...at(movedBoxes, shift)], framesAround(groups, cluster), cluster, gap), known)) return false
+    const frames = framesAround(groups, cluster)
+    // 옮긴 블록이 남의 틀에 드는 일이 가장 잦아 먼저 본다
+    if (!isAllKnown(strangersIn(at(movedBoxes, shift), frames, cluster, gap), known)) return false
+    if (!isAllKnown(crowdedSubnets(frames, gap), known)) return false
+    if (!isAllKnown(strangersIn(otherBoxes, frames, cluster, gap), known)) return false
     return isAllKnown(misfitsOf({ ...layout, elements: shiftElements(layout.elements, moving, shift) }, gap), known)
   }
 }
@@ -128,21 +133,25 @@ function boxesOf({ elements }: Layout): Box[] {
   }))
 }
 
-// 하나씩 낸다: 받는 쪽이 새로 생긴 어긋남을 하나라도 보면 그만둔다
-function* misfitsAmong(boxes: readonly Box[], frames: readonly DiagramFrame[], cluster: Rect | null, gap: Spot): Generator<string> {
+// 어긋남 ①: 틀 안에 든 남의 블록. 하나씩 낸다: 받는 쪽이 새로 생긴 어긋남을 하나라도 보면 그만둔다
+function* strangersIn(boxes: readonly Box[], frames: readonly DiagramFrame[], cluster: Rect | null, gap: Spot): Generator<string> {
   for (const { id, network, deployment, rect } of boxes) {
-    for (const frame of frames) if (!FRAMES_OF_PLACE[network].includes(frame.kind)) yield* closeness(`${id}>${frame.kind}`, rect, frame.rect, gap)
-    if (cluster && !deployment) yield* closeness(`${id}>cluster`, rect, cluster, gap)
-  }
-  const subnets = frames.filter(({ kind }) => kind !== 'region' && kind !== 'vpc')
-  for (const [index, subnet] of subnets.entries()) {
-    for (const next of subnets.slice(index + 1)) yield* closeness(`${subnet.kind}|${next.kind}`, subnet.rect, next.rect, gap)
+    for (const frame of frames) if (!FRAMES_OF_PLACE[network].includes(frame.kind)) if (areClose(rect, frame.rect, gap)) yield named(`${id}>${frame.kind}`, rect, frame.rect)
+    if (cluster && !deployment && areClose(rect, cluster, gap)) yield named(`${id}>cluster`, rect, cluster)
   }
 }
 
-function closeness(name: string, a: Rect, b: Rect, gap: Spot): readonly string[] {
-  if (areClose(a, b, FLUSH)) return [name]
-  return areClose(a, b, gap) ? [`${name}~`] : []
+// 어긋남 ②: 겹친 서브넷끼리
+function* crowdedSubnets(frames: readonly DiagramFrame[], gap: Spot): Generator<string> {
+  const subnets = frames.filter(({ kind }) => kind !== 'region' && kind !== 'vpc')
+  for (const [index, subnet] of subnets.entries()) {
+    for (const next of subnets.slice(index + 1)) if (areClose(subnet.rect, next.rect, gap)) yield named(`${subnet.kind}|${next.kind}`, subnet.rect, next.rect)
+  }
+}
+
+// 겹치지는 않고 가깝기만 하면 뒤에 "~"
+function named(name: string, a: Rect, b: Rect): string {
+  return areClose(a, b, FLUSH) ? name : `${name}~`
 }
 
 // Deployment 의 블록만 감싼 클러스터 틀. Service 이름표와 가장 좁은 폭(FRAME_MIN_W)은 넣지 않아 늘 실제 틀 안이다
