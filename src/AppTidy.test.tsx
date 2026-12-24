@@ -95,6 +95,23 @@ describe('SPEC-016 정리 — 어긋난 문서를 열 때', () => {
     expect(notice()).toHaveTextContent('틀이 겹칩니다')
   })
 
+  it('클러스터 안에는 "정리"가 없다: 알림까지 거두고, 화살표와 숫자 키도 바깥의 자리를 바꾸지 않는다. 나오면 알림이 다시 뜬다', () => {
+    const architecture = open(saved(BASELINE_BEFORE_FRAMES))
+    fireEvent.click(block('API 서버'))
+    fireEvent.keyDown(document.body, { key: 'e', code: 'KeyE' })
+    expect(screen.getByRole('button', { name: /흐름으로/ })).toBeInTheDocument()
+    expect(tidyButtons()).toHaveLength(0)
+    expect(notice()).toBeEmptyDOMElement()
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', code: 'ArrowRight' })
+    fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' })
+    expect(placesOf(architecture())).toEqual(placesOf(BASELINE_BEFORE_FRAMES))
+    expect(undoButton()).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: /흐름으로/ }))
+    expect(notice()).toHaveTextContent('틀이 겹칩니다')
+    expect(tidyButtons()).toHaveLength(2)
+  })
+
   it('캔버스의 "정리"를 눌러도 알림이 사라지고, 어긋나지 않은 문서를 열면 뜨지 않는다', () => {
     open(saved(BASELINE_BEFORE_FRAMES))
     fireEvent.click(tidyButtons()[0])

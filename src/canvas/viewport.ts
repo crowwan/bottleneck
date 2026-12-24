@@ -31,7 +31,7 @@ export function boundsWithFrame(bounds: Rect, frame: Rect | null): Rect {
 // 틀의 선(--edge-w)이 반쯤 네모 밖으로 나오는 만큼만 남긴다. 48 을 남기면 기준 예시가 0.75배로 줄어 글자가 작아진다
 export const FRAMED_PADDING = 1
 
-// "전체 보기"의 자리
+// "전체 보기"의 자리. 안쪽 화면(SPEC-017)은 그림의 네모에 이름표까지 들어 있어 padding 을 줄여 부른다
 export function fitViewport(bounds: Rect, area: Rect, padding = FIT_PADDING): Viewport {
   const { x, y, zoom } = getViewportForBounds(bounds, area.width, area.height, MIN_ZOOM, FIT_MAX_ZOOM, `${padding}px`)
   return { x: x + area.x, y: y + area.y, zoom }

@@ -38,6 +38,23 @@
   fill: none;
 }
 
+/* 고른 노드의 둘레 */
+.inside .inside-ring {
+  stroke: var(--color-selected);
+  stroke-width: var(--inside-ring-w);
+}
+
+/* 상자는 찬 만큼이 아니라 윤곽 안 어디를 눌러도 눌린다. 얹힌 글자와 떠 있음을 보이는 선은 뒤의 것에 넘긴다 */
+.inside-pod path {
+  pointer-events: all;
+}
+
+.inside-ring,
+.inside-tether,
+.inside text {
+  pointer-events: none;
+}
+
 /* 막대 둘: 빈 자리 위에 찬 만큼 먹으로 */
 .inside-side rect {
   fill: var(--color-plate-bar);

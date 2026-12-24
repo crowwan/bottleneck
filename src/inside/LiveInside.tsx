@@ -8,7 +8,7 @@ import { createInsideReader } from './insideView'
 
 type LiveInsideProps = Omit<InsideStageProps, 'data'> & {
   loop: SimLoop
-  picked: ComputeElement | null // 고른 Deployment, null 이면 클러스터를 고른 것이다
+  picked: ComputeElement | null // 고른 Deployment, null 이면 클러스터나 노드를 고른 것이다
 }
 
 // 도는 계산에 이은 안쪽 화면. 바깥 캔버스와 달리 막지 않은 고리를 읽는다

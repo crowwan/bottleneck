@@ -8,7 +8,7 @@ import { readResult } from '../sim/step'
 import { ONE_SECOND, run } from '../sim/testing'
 
 // 안쪽 그림의 견본(SPEC-017). 클러스터의 모습을 적거나 예시를 돌려서 만들고, 그릴 값은 앱과 같은 함수가 만든다
-export type InsideSample = { readonly caption: string; readonly data: InsideData }
+export type InsideSample = { readonly caption: string; readonly data: InsideData; readonly pickedNode?: number }
 
 const API = 'api'
 const WORKER = 'worker'
@@ -74,6 +74,7 @@ export const STATE_SAMPLES: readonly InsideSample[] = [
   },
   { caption: '노드 최대에 걸림', data: clusterOf(repeat(3, repeat(4, API)), { pending: [{ deployment: API, count: 12 }], waitingFor: 'nodes', utilizations: [1, 0] }) },
   { caption: '노드보다 큰 파드 하나', data: clusterOf([[API, API]], { pending: [{ deployment: WORKER, count: 1 }], waitingFor: 'oversized', picked: null }) },
+  { caption: '노드 2 를 고름: 판의 둘레에 선, 다른 노드와 떠 있는 파드는 옅다', data: clusterOf([[API, API, WORKER], [API, WORKER, WORKER], [API, API, API, API]], { picked: null, pending: [{ deployment: API, count: 2 }], waitingFor: 'nodes' }), pickedNode: 2 },
   { caption: '노드가 하나도 없음', data: clusterOf([]) },
 ]
 
