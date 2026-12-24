@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, type Box, boxOf, canvasOf, emptyFloorPoint, expectInView, innerAreaOf, noticeOf, opened, paletteButton } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, canvasOf, emptyFloorPoint, expectInView, innerAreaOf, noticeOf, opened, paletteButton, openTwoRows } from './docPage'
 
 // SPEC-009 숫자 키로 이어 놓기(#185) 가운데 실제 배치·포커스·칸이 있어야 확인되는 것: 오른쪽에 놓이는 자리와 화면이 따라가는 것,
 // 보이는 곳의 가운데, 숫자 칸에 들어가는 글자, 놓기 줄 숫자의 자리. 앱 안의 규칙은 src/AppDigitPlace.test.tsx
@@ -87,6 +87,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
   test('AC-40 화면 밖까지 이어 놓으면 놓을 때마다 새 블록이 이름표까지 보이게 화면이 따라간다. 확대는 그대로고, 되돌리기·다시 하기로는 움직이지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
+    await openTwoRows(page)
     await blockNamed(page, 'ALB').click()
     const alb = await boxOf(blockNamed(page, 'ALB'))
     for (const [index, name] of ['EKS', 'EKS 2', 'EKS 3', 'EKS 4'].entries()) {
@@ -136,6 +137,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
   })
 
   test('AC-40 고른 것 없이 거듭 놓아 비켜 간 요소가 화면 밖이면 화면이 따라간다', async ({ page }) => {
+    await openTwoRows(page)
     const alb = await boxOf(blockNamed(page, 'ALB'))
     for (const name of ['EKS', 'EKS 2']) {
       await page.keyboard.press('3')

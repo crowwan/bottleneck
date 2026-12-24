@@ -8,6 +8,7 @@ import { createElement, DEFAULT_CLUSTER, DEFAULT_REQUESTS, isDeployment } from '
 import { emptyRoomOf, fitOf, roomAfter } from './room'
 import { validateArchitecture } from './validate'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { exampleBeforeFrames } from '../test/examplesBeforeFrames'
 import { exampleInV2, OLD_EXAMPLES } from '../test/examplesInV2'
 import { V5_EXAMPLES } from '../test/examplesInV5'
 import { V2_EXAMPLE_TEXTS } from '../test/savedV2'
@@ -472,7 +473,7 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 저장 형식 
   })
 
   // v0.2.0 에 있던 예시. 여섯째 "노드를 나눠 쓰는 API 와 워커"는 판 5 부터 있다(#233)
-  const V4_EXAMPLES = (['apiDb', 'cachedApi', 'asyncQueue', 'autoscaleApi', 'idleWorker'] as const).map((id) => ({ ...exampleById(id), id }))
+  const V4_EXAMPLES = (['apiDb', 'cachedApi', 'asyncQueue', 'autoscaleApi', 'idleWorker'] as const).map((id) => ({ ...exampleBeforeFrames(id), id }))
 
   // 그때의 "쉬다가 깨어나는 워커"는 한 줄이었다. 지금은 큐가 클러스터의 틀 밖에 있게 두 줄이다(#233)
   function elementsInV4({ id, architecture }: Example) {
@@ -560,7 +561,7 @@ describe('SPEC-012 노드의 크기 — 저장 형식 판 6', () => {
     expect(requestsAt(32)).toEqual([{ cpu: 122, memory: 256 }, { cpu: 122, memory: 256 }])
   })
 
-  it.each(V5_EXAMPLES.map(({ id, name, architecture }) => [name, id, architecture] as const))('AC-26 판 5 가 쓴 "%s"는 지금의 그 예시와 같은 문서로 열린다', (name, id, architecture) => {
+  it.each(V5_EXAMPLES.map(({ id, name, architecture }) => [name, id, architecture] as const))('AC-26 판 5 가 쓴 "%s"는 지금의 그 예시와 (구성도 틀 전의 자리로) 같은 문서로 열린다', (name, id, architecture) => {
     expect(JSON.parse(V5_EXAMPLE_TEXTS[id]).version).toBe(5)
     expect(parseArchitecture(V5_EXAMPLE_TEXTS[id])).toEqual({ ok: true, name, architecture })
   })

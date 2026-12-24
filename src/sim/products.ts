@@ -5,9 +5,18 @@ import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 
 export type Source = '임의' | '어림' | `https://${string}`
 
+// 구성도에서 드는 자리(SPEC-016 "틀과 그 안에 드는 것"). 틀의 네모는 src/canvas/diagramRects.ts
+export type NetworkPlace =
+  | 'internet' // 틀 밖
+  | 'regional' // 리전 안 · VPC 밖
+  | 'public' // 퍼블릭 서브넷
+  | 'private' // 프라이빗 서브넷
+  | 'data' // 데이터 서브넷
+
 type ProductOf<K extends Kind> = {
   readonly kind: K
   readonly name: string
+  readonly network: NetworkPlace
   readonly settings: SettingsByKind[K]
   readonly sources: { readonly [Key in keyof SettingsByKind[K]]: Source }
 }
@@ -23,6 +32,7 @@ export const PRODUCTS = {
   user: {
     kind: 'source',
     name: '사용자',
+    network: 'internet',
     settings: { requestsPerSecond: 500, shape: 'flat' },
     sources: { requestsPerSecond: '임의', shape: '임의' },
   },
@@ -30,12 +40,14 @@ export const PRODUCTS = {
   alb: {
     kind: 'loadBalancer',
     name: 'ALB',
+    network: 'public',
     settings: { limit: 5000 },
     sources: { limit: '임의' },
   },
   eks: {
     kind: 'compute',
     name: 'EKS',
+    network: 'private',
     settings: {
       count: 8, // 파드 수
       concurrency: 8, // 파드당 동시 처리
@@ -57,6 +69,7 @@ export const PRODUCTS = {
   lambda: {
     kind: 'compute',
     name: 'Lambda',
+    network: 'private',
     settings: { count: 1000, concurrency: 1, workTime: 0.2, requests: DEFAULT_REQUESTS, autoscale: null },
     sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의' },
   },
@@ -65,30 +78,35 @@ export const PRODUCTS = {
   sqs: {
     kind: 'queue',
     name: 'SQS',
+    network: 'regional',
     settings: { maxWait: 60 },
     sources: { maxWait: '임의' },
   },
   elasticache: {
     kind: 'cache',
     name: 'ElastiCache',
+    network: 'data',
     settings: { limit: 20000, workTime: 0.002, hitRate: 0.7 },
     sources: { limit: '임의', workTime: '임의', hitRate: '임의' },
   },
   rdsSmall: {
     kind: 'db',
     name: 'RDS 작게',
+    network: 'data',
     settings: { concurrency: 8, workTime: 0.02 },
     sources: { concurrency: '임의', workTime: '임의' },
   },
   rdsMedium: {
     kind: 'db',
     name: 'RDS 보통',
+    network: 'data',
     settings: { concurrency: 16, workTime: 0.02 },
     sources: { concurrency: '임의', workTime: '임의' },
   },
   rdsLarge: {
     kind: 'db',
     name: 'RDS 크게',
+    network: 'data',
     settings: { concurrency: 32, workTime: 0.02 },
     sources: { concurrency: '임의', workTime: '임의' },
   },
@@ -96,6 +114,7 @@ export const PRODUCTS = {
   externalAi: {
     kind: 'externalApi',
     name: '외부 AI API',
+    network: 'internet',
     settings: { limitPerMinute: 1800, workTime: 2 },
     sources: { limitPerMinute: '임의', workTime: '임의' },
   },

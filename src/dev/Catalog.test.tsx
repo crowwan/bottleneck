@@ -54,6 +54,7 @@ describe('디자인 카탈로그', () => {
       '단축키 목록',
       '고르는 네모',
       '클러스터 틀',
+      '구성도 틀',
       '알아보기 창',
       '캔버스 단추',
       '설정 패널의 노드의 크기',
@@ -321,6 +322,22 @@ describe('디자인 카탈로그', () => {
       expect(widths).toEqual(['', '2.9px', '5px', '8.7px', '15.4px', '16px'])
     }
     expect(within(roads).getByRole('status')).toHaveTextContent('놓으면 API 서버와 DB 사이에 끼워집니다')
+  })
+
+  it('SPEC-015 넘침 견본: 가는 길과 굵은 길에서 못 받는 몫 10% · 50% · 100% 의 빨간 줄', () => {
+    render(<Catalog />)
+    const samples = within(screen.getByRole('region', { name: '길의 굵기' })).getByRole('group', { name: '넘침' })
+
+    const strips = [...samples.querySelectorAll<SVGPathElement>('.overflow-strip')]
+    expect(strips.map(({ style }) => [style.getPropertyValue('--road-w'), style.getPropertyValue('--overflow-w')])).toEqual([
+      ['5px', '0.5px'],
+      ['5px', '2.5px'],
+      ['5px', '5px'],
+      ['15.4px', '1.5px'],
+      ['15.4px', '7.7px'],
+      ['15.4px', '15.4px'],
+    ])
+    expect(within(samples).getAllByRole('img', { name: /한도/ })).toHaveLength(6)
   })
 
   it('SPEC-002 AC-11 흐르는 점 견본: 호출은 채운 점, 넣기·꺼내기는 빈 고리, 무너진 요소로 가는 점은 빨갛고 크다', () => {

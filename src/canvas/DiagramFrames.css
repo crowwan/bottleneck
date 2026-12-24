@@ -1,0 +1,44 @@
+/* 구성도의 틀(SPEC-016): 리전 ⊃ VPC ⊃ 서브넷. 색은 쓰지 않고 긴 점선 · 실선 · 옅은 면으로 갈린다.
+ * 클러스터 틀(z-index -1)보다도 뒤에 있고, 바깥 틀이 DOM 에서 먼저라 안쪽 틀이 그 위에 그려진다 */
+.diagram-frame {
+  position: absolute;
+  z-index: -2;
+  border-radius: var(--frame-radius);
+  pointer-events: none;
+}
+
+.diagram-frame:is([data-kind='public'], [data-kind='private'], [data-kind='data']) {
+  background: var(--color-subnet);
+}
+
+/* 선의 굵기가 반씩 네모의 안팎에 걸친다 */
+.diagram-frame-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.diagram-frame-line rect {
+  fill: none;
+  stroke: var(--color-edge);
+  stroke-width: var(--edge-w);
+  rx: var(--frame-radius);
+}
+
+.diagram-frame[data-kind='region'] .diagram-frame-line rect {
+  stroke-dasharray: var(--region-dash);
+}
+
+/* 이름표: 위 여백(--frame-pad) 안의 한 줄 */
+.diagram-frame-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 var(--space-gutter);
+  color: var(--color-ink-sub);
+  font-size: var(--text-canvas-sub);
+  line-height: var(--frame-pad);
+  white-space: nowrap;
+}

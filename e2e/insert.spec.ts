@@ -79,6 +79,10 @@ async function placeLooseCache(page: Page): Promise<void> {
   await expectSelected(page, 'ElastiCache')
 }
 
+function contains(box: Box, { x, y }: Point): boolean {
+  return x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height
+}
+
 function intersects(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
@@ -272,6 +276,52 @@ test.describe('SPEC-015 끼워 넣기 — 캔버스의 블록', () => {
     await expect(connectionNamed(page, API_TO_DB)).toHaveCount(1)
     await expect(connectionNamed(page, '.*ElastiCache')).toHaveCount(0)
   })
+})
+
+test('SPEC-015 AC-14 넘치는 길도 끼울 수 있으면 파래지고, 빨간 줄은 그 위에 그대로 있다', async ({ page }) => {
+  const traffic = page.getByLabel('사용자 초당 요청 수')
+  await traffic.fill('800')
+  await traffic.press('Enter')
+  const strip = canvasOf(page).locator('.overflow-strip')
+  await expect(strip).toHaveCount(1)
+
+  await dragKind(page, '캐시', await besideLine(page, API_TO_DB))
+
+  await expect(lineOf(page, API_TO_DB)).toHaveCSS('stroke', 'rgb(29, 78, 216)')
+  await expect(strip).toHaveCount(1)
+  await expect(strip).toHaveCSS('stroke', 'rgb(200, 30, 30)')
+  await page.mouse.up()
+  await expect(connectionNamed(page, '호출: API 서버에서 ElastiCache까지')).toHaveCount(1)
+})
+
+test('SPEC-015 AC-12 구성도의 틀(서브넷)의 면 위를 지나는 연결에도 끼워진다', async ({ page }) => {
+  await openFromMenu(page, '큐로 나눈 비동기 작업')
+  await opened(page)
+  // 틀은 역할이 없는 그림이라 이름표를 감싼 네모로 찾는다
+  const subnet = canvasOf(page).getByText('프라이빗 서브넷', { exact: true }).locator('..')
+  // 선 위의 점 가운데 서브넷 안에 드는 것
+  const points = await lineOf(page, ALB_TO_API).evaluate((line) => {
+    if (!(line instanceof SVGPathElement)) throw new Error('선이 아니다')
+    const matrix = line.getScreenCTM()
+    if (matrix === null) throw new Error('화면에 그려지지 않았다')
+    return [0.5, 0.6, 0.7, 0.8].map((part) => {
+      const at = line.getPointAtLength(line.getTotalLength() * part)
+      const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix)
+      return { x, y }
+    })
+  })
+  const box = await boxOf(subnet)
+  const inside = points.find((point) => contains(box, point))
+  if (inside === undefined) throw new Error('서브넷 안을 지나지 않는다')
+
+  await dragKind(page, '컴퓨트', inside)
+  await expect(hintOf(page)).toHaveText('놓으면 ALB와 API 서버 사이에 끼워집니다')
+  await expect(insertableLines(page)).toHaveCount(1)
+  await page.mouse.up()
+
+  await expect(connectionNamed(page, '호출: ALB에서 EKS까지')).toHaveCount(1)
+  await expect(connectionNamed(page, '호출: EKS에서 API 서버까지')).toHaveCount(1)
+  await expect(connectionNamed(page, ALB_TO_API)).toHaveCount(0)
 })
 
 test('SPEC-015 AC-17 연결을 고르고 숫자 키를 누르면 끼워지고, 끼울 수 없으면 알림만 뜬다', async ({ page }) => {
