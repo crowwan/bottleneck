@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { exampleById, type ExampleId } from './sim/examples'
-import { queryCard } from './test/frame'
+import { graphButton, queryCard } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { memoryStorage } from './test/storage'
 import { documentFromExample, type WorkDocument } from './workspace/document'
@@ -78,11 +78,11 @@ function now(): Array<[string, string]> {
 }
 
 describe('SPEC-014 카드의 구역 — 앱', () => {
-  it('AC-25 요소의 카드는 지금 → 설정 → 알아보기 차례이고, 머리에 이름 칸 · 종류 · 지우기가 있다', () => {
+  it('AC-25 요소의 카드는 지금 → 그래프 → 설정 → 알아보기 차례이고, 머리에 이름 칸 · 종류 · 지우기가 있다', () => {
     renderApp('autoscaleApi')
     for (const name of ['API 서버', 'ALB', 'DB']) {
       pick(name)
-      expect(sections()).toEqual(['지금', '설정', '알아보기'])
+      expect(sections()).toEqual(['지금', '그래프', '설정', '알아보기'])
       expect(within(card()).getByRole('textbox', { name: '이름' })).toHaveValue(name)
       expect(within(body()).queryByRole('textbox', { name: '이름' })).toBeNull()
       expect(within(card()).getByRole('button', { name: '지우기' })).toBeInTheDocument()
@@ -154,7 +154,7 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
     expect(within(section('설정')).getByRole('textbox', { name: '동시 처리 수' })).toBeInTheDocument()
   })
 
-  it('AC-27 EKS 컴퓨트와 클러스터의 "지금" 끝에 접힌 "클러스터"가 "파드 N · 노드 N" 한 줄로 있고, 펼치면 클러스터 칸이다. 그래프 띠에는 없다', () => {
+  it('AC-27 EKS 컴퓨트와 클러스터의 "지금" 끝에 접힌 "클러스터"가 "파드 N · 노드 N" 한 줄로 있고, 펼치면 클러스터 칸이다. 그래프 판에는 없다', () => {
     renderApp('autoscaleApi')
     const groupHead = () => within(section('지금')).getByRole('button', { name: '클러스터' })
     const picture = () => within(card()).queryByRole('img', { name: /^EKS 클러스터\. / })
@@ -165,9 +165,9 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
       expect(picture()).toBeNull()
       fireEvent.click(groupHead())
       expect(picture()).toBeInTheDocument()
-      fireEvent.click(within(screen.getByRole('region', { name: '그래프' })).getByRole('button', { name: '그래프' }))
+      fireEvent.click(graphButton())
       expect(screen.getAllByRole('img', { name: /^EKS 클러스터\. / })).toHaveLength(1)
-      fireEvent.click(within(screen.getByRole('region', { name: '그래프' })).getByRole('button', { name: '그래프' }))
+      fireEvent.click(graphButton())
       fireEvent.click(groupHead())
     }
     pick('DB')

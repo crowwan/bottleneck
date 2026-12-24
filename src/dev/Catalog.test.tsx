@@ -32,8 +32,10 @@ describe('디자인 카탈로그', () => {
       '예시 작은 그림',
       '알림 한 줄',
       '모양·길이 고르는 칸',
+      '그래프 판',
+      '작은 그래프',
+      '요소 그래프',
       '그래프 띠',
-      '그래프',
       '클러스터 칸',
       '그래프 띠의 클러스터 칸',
       '그래프의 노드가 뜬 시각',
@@ -136,20 +138,23 @@ describe('디자인 카탈로그', () => {
     expect(selects.map((select) => within(select).getByRole('option', { selected: true }).textContent)).toEqual(['일정', '서서히', '갑자기', '계단', '몰아서', '5분'])
   })
 
-  it('SPEC-005 그래프 띠를 펼침과 접힘으로, 그래프를 아홉 가지 상태로 보인다', () => {
+  it('SPEC-014 그래프 판을 일곱 가지, 작은 그래프를 네 가지, 요소 그래프를 다섯 가지 상태로, 좁은 화면의 띠를 펼침과 접힘으로 보인다', () => {
     render(<Catalog />)
-    const [strips, graphs] = ['그래프 띠', '그래프'].map((title) => {
-      const section = screen.getByRole('heading', { level: 2, name: title }).closest('section')
-      if (section === null) throw new Error(`카탈로그에 "${title}" 묶음이 없다`)
-      return within(section)
-    })
+    const [sheets, minis, elements, strips] = ['그래프 판', '작은 그래프', '요소 그래프', '그래프 띠'].map((name) => within(screen.getByRole('heading', { level: 2, name }).closest('section') ?? document.body))
 
+    expect(sheets.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(7)
+    expect(minis.getAllByRole('button', { name: '그래프', expanded: false })).toHaveLength(4)
+    expect(elements.getAllByRole('img').map((graph) => graph.getAttribute('aria-label'))).toEqual([
+      '시간에 따른 들어오는 양과 처리 한도',
+      '시간에 따라 쌓인 것',
+      ...Array<string>(3).fill('시간에 따른 들어오는 양과 처리 한도'),
+    ])
+    for (const graphs of [sheets, elements]) expect(graphs.queryByRole('list', { name: '범례' })).not.toBeInTheDocument()
     expect(strips.getAllByRole('button', { name: '그래프' }).map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     expect(strips.getAllByRole('img')).toHaveLength(1)
-    expect(graphs.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(9)
   })
 
-  it('SPEC-006 SPEC-010 SPEC-012 클러스터 칸을 노드 하나 · 섞인 파드 · 노드 12 · 노드보다 큰 파드로, 띠의 옆 · 아래 · 좁은 폭 · 넓은 글꼴로 보인다', () => {
+  it('SPEC-006 SPEC-010 SPEC-012 클러스터 칸을 노드 하나 · 섞인 파드 · 노드 12 · 노드보다 큰 파드로, 띠의 아래 · 좁은 폭 · 넓은 글꼴로 보인다', () => {
     render(<Catalog />)
     const cells = within(screen.getByRole('region', { name: '클러스터 칸' })).getAllByRole('img', { name: /클러스터/ })
     const strips = within(screen.getByRole('region', { name: '그래프 띠의 클러스터 칸' }))
@@ -159,8 +164,8 @@ describe('디자인 카탈로그', () => {
     for (const cap of ['파드 최대', '노드 최대', '노드보다 큰 파드']) expect(cells.some((cell) => cell.textContent?.includes(cap))).toBe(true)
     expect(cells.some((cell) => cell.textContent?.includes('+1,192'))).toBe(true)
     expect(cells.some((cell) => cell.querySelector('[data-box="waiting"] [data-other]'))).toBe(true)
-    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(5)
-    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(5)
+    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(3)
+    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(3)
   })
 
   it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음을 펼치면 그 줄을 클러스터 견본에 보인다', () => {
@@ -445,26 +450,24 @@ describe('디자인 카탈로그', () => {
     expect(blocks.map((block) => block.getAttribute('aria-label'))).toEqual(['워커, 쉬는 중, 사용률 0%', '워커, 쉬는 중, 사용률 0%, 고름'])
   })
 
-  it('SPEC-008 앞 시험의 선을 더 늦은 앞 시험 · 더 빠른 앞 시험 · 큐 · 긴 앞 시험으로 보이고 범례에 "앞 시험"이 있다', () => {
+  it('SPEC-008 앞 시험의 선을 더 늦은 앞 시험 · 더 빠른 앞 시험 · 큐 · 긴 앞 시험으로 보이고 이름표에 "앞 시험"이 있다', () => {
     render(<Catalog />)
     const section = screen.getByRole('region', { name: '앞 시험의 선' })
 
     // 선은 역할·글자가 없는 그림이라 종류 표시로 찾는다(PLAYBOOK "요소 찾기"의 예외)
-    expect(section.querySelectorAll('.graph [data-line="previous"]')).toHaveLength(4)
-    expect(within(section).getAllByRole('listitem').filter((item) => item.textContent === '앞 시험')).toHaveLength(4)
+    expect(section.querySelectorAll('.graph-lane [data-line="previous"]')).toHaveLength(4)
+    expect(within(section).getAllByText('앞 시험')).toHaveLength(4)
   })
 
-  it('SPEC-008 못 따라간 동안의 길이를 앞 시험 있음 · 앞 시험 없음 · "없음"과 두 폭으로 보인다', () => {
+  it('SPEC-008 못 따라간 동안의 길이를 앞 시험 있음 · 앞 시험 없음 · "없음"으로 보인다', () => {
     render(<Catalog />)
     const section = within(screen.getByRole('region', { name: '못 따라간 동안의 길이' }))
 
-    expect(section.getAllByText(/^못 따라간 동안 (\d|없음)/).map((text) => text.textContent)).toEqual([
-      '못 따라간 동안 1:45 · 앞 시험 3:00',
-      '못 따라간 동안 1:45',
+    expect(section.getAllByText(/^못 따라간 동안 (\d|없음)/).map((text) => text.textContent?.replaceAll('\u00a0', ' '))).toEqual([
+      '못 따라간 동안 1분 45초 · 앞 시험 3분',
+      '못 따라간 동안 1분 45초',
       '못 따라간 동안 없음',
-      '못 따라간 동안 없음 · 앞 시험 3:00',
-      '못 따라간 동안 1:45 · 앞 시험 3:00',
-      '못 따라간 동안 1:45 · 앞 시험 3:00',
+      '못 따라간 동안 없음 · 앞 시험 3분',
     ])
   })
 

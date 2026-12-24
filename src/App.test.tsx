@@ -22,7 +22,7 @@ import {
   type ManualScreenWidth,
   type ManualVisibility,
 } from './test/frames'
-import { noticeRegion, openGraph, openGroup, openTraffic, queryCard } from './test/frame'
+import { graphButton, noticeRegion, openGraph, openGroup, openTraffic, queryCard } from './test/frame'
 import { failingStorage, memoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
 import { documentFromExample } from './workspace/document'
@@ -596,22 +596,14 @@ const SPIKE: Architecture = {
   ),
 }
 
-describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
-  function strip() {
-    return within(screen.getByRole('region', { name: '그래프' }))
-  }
-
-  function toggle(): HTMLElement {
-    return strip().getByRole('button', { name: '그래프' })
-  }
-
+describe('SPEC-005 부하 테스트 — 시험 전체의 그래프(넓은 화면은 그래프 판, SPEC-014)', () => {
   function graph(): HTMLElement {
-    return strip().getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+    return within(screen.getByRole('region', { name: '그래프' })).getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
   }
 
   // 선에는 역할도 글자도 없어 어느 선인지(data-line)로 찾는다. 그린 것이 없으면 빈 글자
   function line(name: 'traffic' | 'upcoming' | 'response' | 'response-down'): string {
-    return graph().querySelector(`[data-line="${name}"]`)?.getAttribute('d') ?? ''
+    return graph().querySelector(`.graph-lane [data-line="${name}"]`)?.getAttribute('d') ?? ''
   }
 
   // 지금 선과 이름표의 층(역할 없는 그림)
@@ -621,30 +613,29 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     return marker
   }
 
-  it('AC-15 넓은 화면에서 처음에 접혀 있고(SPEC-014), 펼치면 조작 조각 위에 그래프가 있다', () => {
+  it('AC-15 넓은 화면에서 처음에 접혀 있고(SPEC-014), 펼치면 조작 조각 다음에 그래프 판이 있다', () => {
     renderApp()
-    const region = screen.getByRole('region', { name: '그래프' })
 
-    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(toggle())
+    expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(graphButton())
     expect(graph()).toBeInTheDocument()
-    expect(region.previousElementSibling).toBe(screen.getByRole('region', { name: '조작' }))
+    expect(screen.getByRole('region', { name: '그래프' }).previousElementSibling).toBe(screen.getByRole('region', { name: '조작' }))
   })
 
-  it('AC-16 접으면 머리 줄만 남고, 다른 것을 열어도 접힌 채다. 접힌 동안의 점도 다시 펼치면 보인다', () => {
+  it('AC-16 접으면 판이 없고, 다른 것을 열어도 접힌 채다. 접힌 동안의 점도 다시 펼치면 보인다', () => {
     const frames = renderApp({ architecture: SPIKE })
     openGraph()
-    fireEvent.click(toggle())
-    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    expect(strip().queryByRole('img')).not.toBeInTheDocument()
+    fireEvent.click(graphButton())
+    expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: '그래프' })).not.toBeInTheDocument()
 
     fireEvent.click(within(screen.getByRole('banner')).getAllByRole('button')[1])
     fireEvent.click(screen.getByRole('button', { name: 'API 서버 + DB' }))
-    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
 
     act(() => frames.advance(0))
     runFor(frames, 5.1, 1)
-    fireEvent.click(toggle())
+    fireEvent.click(graphButton())
     expect(line('traffic').match(/[ML]/g)).toHaveLength(5)
   })
 
@@ -660,13 +651,12 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     expect(within(graph()).getByText('5:00')).toBeInTheDocument()
   })
 
-  it('AC-18 고른 요소가 없으면 범례와 선이 트래픽·올 모양뿐이고, 멈춘 동안 꼭대기를 두 배로 올리면 눈금이 바로 늘어 지난 선이 낮아진다', () => {
+  it('AC-18 위 칸의 선이 트래픽·올 모양뿐이고, 멈춘 동안 꼭대기를 두 배로 올리면 눈금이 바로 늘어 지난 선이 낮아진다', () => {
     const frames = renderApp({ architecture: SPIKE })
     openGraph()
     runFor(frames, 3, 1)
     fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
 
-    expect(strip().getAllByRole('listitem').map((item) => item.textContent)).toEqual(['트래픽', '올 모양'])
     expect([...graph().querySelectorAll('[data-lane="rate"] [data-line]')].map((path) => path.getAttribute('data-line'))).toEqual(['upcoming', 'traffic'])
     // 올 모양은 눈금과 같이 두 배가 되어 그려진 자리가 같다
     const upcoming = line('upcoming')
@@ -730,18 +720,19 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
   it('AC-29 좁은 화면에서는 접힌 채 시작하고, 펼치면 트래픽과 올 모양이 보인다', () => {
     const frames = renderApp({ screenWidth: manualScreenWidth(false) })
-    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
 
     runFor(frames, 3, 1)
-    fireEvent.click(toggle())
+    fireEvent.click(graphButton())
     expect(line('traffic')).not.toBe('')
     expect(line('upcoming')).not.toBe('')
   })
 
-  it('문제 목록 화면에는 그래프 띠가 없다', () => {
+  it('문제 목록 화면에는 그래프 판도 작은 그래프도 없다', () => {
     renderApp({ architecture: BROKEN })
 
     expect(screen.queryByRole('region', { name: '그래프' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '그래프' })).not.toBeInTheDocument()
   })
 })
 

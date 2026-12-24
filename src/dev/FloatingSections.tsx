@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { CostButton } from '../cost/CostButton'
 import { ControlsBar } from '../controls/ControlsBar'
 import type { TrafficSource } from '../controls/traffic'
 import { TrafficPart, type TrafficActions } from '../controls/TrafficPart'
 import { DocNameButton } from '../doc/DocNameButton'
-import { Graph } from '../graph/Graph'
+import { ElementGraph } from '../graph/ElementGraph'
+import { MiniGraph } from '../graph/MiniGraph'
+import { OverviewGraph } from '../graph/OverviewGraph'
 import { ElapsedOfTestView } from '../loop/Elapsed'
 import { Card } from '../layout/Card'
 import { Piece } from '../layout/Piece'
@@ -16,7 +18,7 @@ import { ElementHead } from '../panel/SettingsPanel'
 import type { GroupFolds } from '../panel/useGroupFolds'
 import { VersionButton } from '../release/VersionButton'
 import { SummaryPieceView } from '../summary/Summary'
-import { GRAPH_LABEL, TRAFFIC_NOW, TRAFFIC_ONLY } from './graphSamples'
+import { BROKEN, BROKEN_NOW, ELEMENT, ELEMENT_LABEL, ELEMENT_NOW, FINE as FINE_GRAPH, FINE_NOW, OVERVIEW_LABEL } from './graphSamples'
 import { Section } from './Section'
 
 // 뜬 화면 틀(SPEC-014)의 견본. 조각 · 카드 · 판의 자리와 모양을 본다. 안의 내용은 자리만 보이는 것이고, 앱의 것은 뒤 이슈에서 붙인다
@@ -33,10 +35,10 @@ export function FloatingSections() {
   return (
     <>
       <Section title="뜬 화면 틀">
-        <p className="catalog-caption">창 1280×720, 요소를 고른 때. 점선은 안쪽 영역(토큰으로 구한 네모)이다. "모양 · 길이"를 누르면 트래픽 판이 뜬다</p>
-        <Screen width={1280} card={(aboveGraph) => <CardSample aboveGraph={aboveGraph} />} />
+        <p className="catalog-caption">창 1280×720, 요소를 고른 때. 점선은 안쪽 영역(토큰으로 구한 네모)이다. "모양 · 길이"를 누르면 트래픽 판이, 작은 그래프를 누르면 그래프 판이 뜬다</p>
+        <Screen width={1280} card={<CardSample />} />
         <p className="catalog-caption">그래프 판을 펼친 때: 카드는 판의 위까지만 자라고 몸만 스크롤한다</p>
-        <Screen width={1280} graphOpen card={(aboveGraph) => <CardSample aboveGraph={aboveGraph} open />} />
+        <Screen width={1280} graphOpen card={<CardSample open />} />
         <p className="catalog-caption">창 1024×720 · 760×720, 발생원이 둘일 때 트래픽 판을 펼친 것. 760 은 먼저 무너진 곳이 있고 시험이 끝나 멈춘 때</p>
         <Screen width={1024} trafficOpen />
         <Screen width={760} trafficOpen down />
@@ -60,10 +62,12 @@ export function FloatingSections() {
   )
 }
 
-type ScreenProps = { width: number; graphOpen?: boolean; trafficOpen?: boolean; down?: boolean; card?(aboveGraph: boolean): ReactNode }
+type ScreenProps = { width: number; graphOpen?: boolean; trafficOpen?: boolean; down?: boolean; card?: ReactNode }
 
 // 창 하나. DOM 의 차례가 Tab 의 차례다: 문서 → 요약 → 놓기 → 캔버스 → 카드 → 조작 → 그래프 판
-function Screen({ width, graphOpen = false, trafficOpen = false, down = false, card }: ScreenProps) {
+function Screen({ width, graphOpen: initial = false, trafficOpen = false, down = false, card }: ScreenProps) {
+  const [graphOpen, setGraphOpen] = useState(initial)
+  const sheetId = useId()
   const [traffic, setTraffic] = useState(trafficOpen)
   const [sources, setSources] = useState<readonly TrafficSource[]>(trafficOpen ? SOURCES : SOURCES.slice(0, 1))
   const [speed, setSpeed] = useState(1)
@@ -80,7 +84,7 @@ function Screen({ width, graphOpen = false, trafficOpen = false, down = false, c
   const roomy = width >= 1024
   return (
     <div className="catalog-floating-scroll">
-      <div className="floating-area catalog-floating" style={{ width, height: HEIGHT }}>
+      <div className="floating-area catalog-floating" data-graph-open={graphOpen} style={{ width, height: HEIGHT }}>
         <Piece place="doc">
           <b>bottleneck</b>
           <VersionButton text="v0.4" name="새로운 기능, v0.4" onOpen={noop} />
@@ -98,13 +102,14 @@ function Screen({ width, graphOpen = false, trafficOpen = false, down = false, c
         <div className="floating-floor catalog-floating-floor">
           <div className="catalog-floating-inner" />
         </div>
-        {card?.(graphOpen)}
+        {card}
         <Piece place="controls">
           <ControlsBar
             running={running}
             finished={down}
             onRunningChange={setRunning}
             onReset={noop}
+            graph={<MiniGraph data={down ? BROKEN : FINE_GRAPH} open={graphOpen} onToggle={() => setGraphOpen(!graphOpen)} sheetId={sheetId} />}
             elapsed={<ElapsedOfTestView elapsed={down ? '5:00' : '1:45'} duration={duration} />}
             speed={speed}
             onSpeedChange={setSpeed}
@@ -113,8 +118,8 @@ function Screen({ width, graphOpen = false, trafficOpen = false, down = false, c
           </ControlsBar>
         </Piece>
         {graphOpen && (
-          <Sheet place="graph">
-            <Graph label={GRAPH_LABEL} data={TRAFFIC_ONLY} now={TRAFFIC_NOW} />
+          <Sheet place="graph" id={sheetId}>
+            <OverviewGraph label={OVERVIEW_LABEL} data={down ? BROKEN : FINE_GRAPH} now={down ? BROKEN_NOW : FINE_NOW} />
           </Sheet>
         )}
       </div>
@@ -133,14 +138,13 @@ function CardFrame({ low = false, children }: { low?: boolean; children: ReactNo
 const fieldOf = (text: string) => ({ text, onTextChange: noop, onCommit: noop, onLeave: noop, alert: null })
 
 // 컴퓨트를 고른 카드. open 이면 접는 묶음을 펼쳐 넘치게 한다
-function CardSample({ aboveGraph, open = false }: { aboveGraph?: boolean; open?: boolean }) {
+function CardSample({ open = false }: { open?: boolean }) {
   const folds = useSampleFolds(open)
   return (
     <Card
-      aboveGraph={aboveGraph}
       head={<ElementHead kind="compute" kindLabel="컴퓨트" name={fieldOf('API 서버')} readOnly />}
       now={<NowSample rows={[['들어오는 양', '초당 500'], ['사용률', '63%'], ['응답 시간', '68ms']]} />}
-      graph={<div className="catalog-floating-graph-room">요소 그래프의 자리</div>}
+      graph={<ElementGraph label={ELEMENT_LABEL} data={ELEMENT} now={ELEMENT_NOW} behindTime={{ now: 76, previous: 180 }} />}
       settings={
         <>
           <SelectField label="제품" value="eks" options={[{ value: 'eks', label: 'EKS' }]} onChange={noop} />

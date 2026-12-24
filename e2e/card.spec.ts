@@ -15,7 +15,7 @@ async function visit(page: Page): Promise<void> {
 }
 
 test.describe('SPEC-014 카드의 구역', () => {
-  test('AC-28 묶음을 모두 펼치면 머리는 그 자리에 있고 몸만 스크롤하며, 카드는 조작 조각과 펼친 그래프 띠에 겹치지 않는다', async ({ page }) => {
+  test('AC-28 묶음을 모두 펼치면 머리는 그 자리에 있고 몸만 스크롤하며, 카드는 조작 조각과 펼친 그래프 판에 겹치지 않는다', async ({ page }) => {
     await visit(page)
     await blockNamed(page, 'API 서버').click()
     for (const title of GROUPS) await openGroup(page, title)
@@ -25,10 +25,12 @@ test.describe('SPEC-014 카드의 구역', () => {
     const headBoxes = async () => [await boxOf(name), await boxOf(remove)]
     const before = await headBoxes()
 
-    for (const above of ['접힌 그래프 띠', '펼친 그래프 띠']) {
-      if (above === '펼친 그래프 띠') await openGraph(page)
+    for (const above of ['접힌 그래프 판', '펼친 그래프 판']) {
+      if (above === '펼친 그래프 판') await openGraph(page)
       const card = await boxOf(cardOf(page))
-      for (const piece of ['조작', '그래프']) expect(card.y + card.height, above).toBeLessThan((await boxOf(page.getByRole('region', { name: piece, exact: true }))).y)
+      // 다 자란 카드의 아래 끝이 바로 그 위의 틈(--piece-gap)까지다
+      const below = await boxOf(page.getByRole('region', { name: above === '펼친 그래프 판' ? '그래프' : '조작', exact: true }))
+      expect(below.y - (card.y + card.height), above).toBeCloseTo(12, 0)
 
       await cardBodyOf(page).evaluate((body) => body.scrollTo(0, 0))
       await expect(last).not.toBeInViewport()

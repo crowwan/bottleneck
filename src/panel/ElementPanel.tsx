@@ -18,6 +18,7 @@ type ElementPanelProps = {
   element: SimElement
   badge: ReactNode // 상태 배지(LiveBadge). 도는 계산의 것이라 받는다
   now: ReactNode // "지금" 구역(LiveNow, Deployment 면 묶음 "클러스터"도)
+  graph?: ReactNode // "그래프" 구역(LiveElementGraph). 발생원이면 없다
   instanceType: InstanceType // 클러스터의 인스턴스 종류. 요청량 아래의 한 줄이 쓴다
   actions: PanelActions
   folds: GroupFolds
@@ -26,10 +27,10 @@ type ElementPanelProps = {
   onDelete?(): void
 }
 
-// 요소를 골랐을 때의 카드(SPEC-003 "설정 패널: 요소", SPEC-014 "카드"): 종류 그림·이름(고칠 수 있음)·종류·배지·지우기, 지금 값, 제품과 그 값의 한 줄(SPEC-013)과 종류마다의 줄,
+// 요소를 골랐을 때의 카드(SPEC-003 "설정 패널: 요소", SPEC-014 "카드"): 종류 그림·이름(고칠 수 있음)·종류·배지·지우기, 지금 값, 요소 그래프, 제품과 그 값의 한 줄(SPEC-013)과 종류마다의 줄,
 // 묶음 "알아보기"(제품의 항목이라 제품을 바꾸면 글도 바뀐다). 발생원은 고칠 것이 없어 설정 구역이 없다.
 // 부르는 쪽이 요소 id 를 key 로 준다: 다른 요소를 고르면 치던 글자·슬라이더의 끝이 새 요소의 것으로 처음부터 정해진다
-export function ElementPanel({ element, badge, now, instanceType, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
+export function ElementPanel({ element, badge, now, graph, instanceType, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
   const { id } = element
   const kind = kindWordOf(element)
   const price = productPriceText(element.product)
@@ -47,6 +48,7 @@ export function ElementPanel({ element, badge, now, instanceType, actions, folds
       head={<ElementHead kind={element.kind} kindLabel={kind.word} kindHint={kind.hint} name={name} badge={badge} />}
       onDelete={onDelete}
       now={now}
+      graph={graph}
       learn={<LearnGroup entryId={ENTRY_OF_PRODUCT[element.product]} folds={folds} onLearn={onLearn} />}
     >
       {(hasProduct || lines.length > 0) && (
