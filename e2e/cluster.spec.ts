@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clusterOf, hiddenHeight, middleOf, openCluster, outsideOf, pageWidth, pickApi, podsOf, stripOf } from './clusterPage'
-import { blockNamed, blocksOf, boxOf, canvasOf, cardBodyOf, cardOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, cardBodyOf, cardOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGraph } from './docPage'
 
 // 클러스터 칸의 실제 배치(SPEC-006 #141): 넓은 화면은 카드의 묶음 안(SPEC-014 #308), 색과 대비,
 // 폭 390 은 그래프 아래(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 일곱의 블록.
@@ -41,10 +41,11 @@ async function visit(page: Page, width: number, height: number): Promise<void> {
 }
 
 test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => {
-  test('AC-17 SPEC-014 AC-27 EKS 를 고르면 카드의 묶음 "클러스터" 안에 카드 폭만큼의 칸이 있고, 그래프 띠의 크기는 그대로다. 풀면 카드째 사라진다', async ({ page }) => {
+  test('AC-17 SPEC-014 AC-27 EKS 를 고르면 카드의 묶음 "클러스터" 안에 카드 폭만큼의 칸이 있고, 그래프 판의 크기는 그대로다. 풀면 카드째 사라진다', async ({ page }) => {
     await visit(page, 1280, 720)
     await openFromMenu(page, AUTOSCALE)
     await expect.poll(() => blocksOf(page).count()).toBe(4)
+    await openGraph(page)
     const strip = await boxOf(stripOf(page))
 
     await pickApi(page)

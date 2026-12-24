@@ -3,7 +3,6 @@ import './Floating.css'
 
 type CardProps = {
   head: ReactNode // 이름 · 상태 · 지우기. 몸이 스크롤해도 그대로 있다
-  aboveGraph?: boolean // 그래프 판이 펼쳐져 있는가. 그러면 판의 위까지만 자란다
   // 몸의 구역. 차례는 늘 같고 없는 것은 건너뛴다
   now?: ReactNode
   graph?: ReactNode
@@ -11,11 +10,11 @@ type CardProps = {
   learn?: ReactNode // 접는 묶음(LearnGroup)이 제 이름과 구분선을 갖는다
 }
 
-// 고른 것의 카드(SPEC-014 "카드"): 왼쪽, 문서 조각 아래. 높이는 내용만큼이고, 넘치면 머리는 두고 몸만 스크롤한다.
+// 고른 것의 카드(SPEC-014 "카드"): 왼쪽, 문서 조각 아래. 높이는 내용만큼이고 아래의 조각(펼친 그래프 판)의 위까지만 자라며, 넘치면 머리는 두고 몸만 스크롤한다.
 // 몸 안에 포커스 받을 것이 없는 구역(지금 · 그래프)도 키보드로 스크롤해 볼 수 있게 몸이 포커스를 받는다(제목 있는 창과 같다)
-export function Card({ head, aboveGraph = false, now, graph, settings, learn }: CardProps) {
+export function Card({ head, now, graph, settings, learn }: CardProps) {
   return (
-    <section className="card" data-above-graph={aboveGraph} aria-label="고른 것">
+    <section className="card" aria-label="고른 것">
       <div className="card-head">{head}</div>
       <div className="card-body" role="group" aria-label="내용" tabIndex={0}>
         {now && <CardSection name="지금">{now}</CardSection>}

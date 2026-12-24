@@ -7,9 +7,14 @@ export function noticeRegion(): HTMLElement {
   return inCanvas ?? within(screen.getByRole('contentinfo')).getByRole('status')
 }
 
-// 접힌 채 시작하는 그래프 띠를 펼친다
+// 그래프를 여닫는 단추: 넓은 화면은 조작 조각의 작은 그래프, 좁은 화면은 그래프 띠의 접는 단추
+export function graphButton(): HTMLElement {
+  return screen.getByRole('button', { name: '그래프' })
+}
+
+// 접힌 채 시작하는 그래프 판(좁은 화면은 그래프 띠)을 펼친다
 export function openGraph(): void {
-  fireEvent.click(within(screen.getByRole('region', { name: '그래프' })).getByRole('button', { name: '그래프', expanded: false }))
+  fireEvent.click(screen.getByRole('button', { name: '그래프', expanded: false }))
 }
 
 // 카드의 접힌 묶음을 펼친다. 이미 펼쳐져 있으면(펼침은 다른 것을 골라도 이어진다) 그대로 둔다

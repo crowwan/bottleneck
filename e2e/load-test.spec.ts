@@ -16,7 +16,7 @@ function lengthBox(page: Page): Locator {
 }
 
 // 조작 줄에서 만지는 것들(빠르기는 라디오 셋)과 지난 시간
-// 넓은 화면은 조작 조각(SPEC-014. 그 위의 그래프 띠는 들지 않는다), 좁은 화면은 조작 줄
+// 넓은 화면은 조작 조각(SPEC-014), 좁은 화면은 조작 줄
 async function controlsOf(page: Page): Promise<Locator[]> {
   const piece = page.getByRole('region', { name: '조작', exact: true })
   const footer = (await piece.count()) > 0 ? piece : page.getByRole('contentinfo')

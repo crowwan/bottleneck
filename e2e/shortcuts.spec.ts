@@ -9,7 +9,7 @@ function button(page: Page, name: string): Locator {
 }
 
 function graphButton(page: Page): Locator {
-  return page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프' })
+  return page.getByRole('button', { name: '그래프', exact: true })
 }
 
 async function allInside(page: Page): Promise<boolean> {
@@ -90,7 +90,7 @@ test.describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
   })
 
   test('AC-32 이름 메뉴 · "새로운 기능" 창이 열려 있는 동안 보는 키가 아무 일도 하지 않는다', async ({ page }) => {
-    const graph = page.getByRole('region', { name: '그래프', includeHidden: true }).getByRole('button', { name: '그래프', includeHidden: true })
+    const graph = page.getByRole('button', { name: '그래프', exact: true, includeHidden: true })
     await nameButtonOf(page).click()
     await expect(menuOf(page)).toBeVisible()
     for (const key of ['g', ']']) await page.keyboard.press(key)

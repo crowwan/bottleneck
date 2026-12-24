@@ -12,13 +12,13 @@ type SettingsPanelProps = {
   head: ReactNode // ElementHead, ConnectionHead 또는 제목 한 줄
   onDelete?(): void // 없으면 "지우기" 단추가 없다
   now?: ReactNode // "지금" 구역. 읽을 것이 없으면(연결 · 여럿) 넘기지 않는다
+  graph?: ReactNode // "그래프" 구역의 요소 그래프. 그릴 것이 없으면(발생원 · 연결 · 여럿 · 클러스터) 넘기지 않는다
   children?: ReactNode // "설정" 구역의 줄들(fields.tsx). 고칠 것이 없으면(발생원 · 꺼내기) 넘기지 않는다
   learn?: ReactNode // 묶음 "알아보기"(LearnGroup)
 }
 
-// 고른 것을 카드의 구역에 담는다(SPEC-014 "카드"): 머리(오른쪽 끝에 "지우기") → 지금 → 설정 → 알아보기. 없는 구역은 건너뛴다.
-// "그래프" 구역은 요소 그래프(#307)가 채운다
-export function SettingsPanel({ head, onDelete, now, children, learn }: SettingsPanelProps) {
+// 고른 것을 카드의 구역에 담는다(SPEC-014 "카드"): 머리(오른쪽 끝에 "지우기") → 지금 → 그래프 → 설정 → 알아보기. 없는 구역은 건너뛴다
+export function SettingsPanel({ head, onDelete, now, graph, children, learn }: SettingsPanelProps) {
   return (
     <Card
       head={
@@ -32,6 +32,7 @@ export function SettingsPanel({ head, onDelete, now, children, learn }: Settings
         </div>
       }
       now={now}
+      graph={graph}
       settings={children && <div className="panel-rows">{children}</div>}
       learn={learn}
     />

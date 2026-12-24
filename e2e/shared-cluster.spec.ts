@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGraph, openGroup } from './docPage'
+import { blockNamed, blocksOf, boxOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGroup } from './docPage'
 
 // 클러스터 하나에 Deployment 가 둘일 때의 클러스터 칸(SPEC-010 #228): 실제로 칠해진 색, 올리면 뜨는 정보의 자리, 범례의 자리, 좁은 폭.
 // 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성으로 찾는다("요소 찾기"의 예외).
@@ -34,7 +34,6 @@ async function openShared(page: Page, { api, worker, nodeMax, traffic }: Counts)
   await importFile(page, { name: 'shared.json', text: JSON.stringify(saved) })
   await expect(nameButtonOf(page)).toContainText(saved.name)
   await expect.poll(() => blocksOf(page).count()).toBe(5)
-  await openGraph(page)
 }
 
 function clusterOf(page: Page): Locator {

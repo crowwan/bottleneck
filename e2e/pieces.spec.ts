@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, boxOf, cardOf, closeTraffic, emptyFloorPoint, exportFile, importFile, nameButtonOf, opened, openTraffic, paletteButton, trafficSheetOf } from './docPage'
+import { blockNamed, boxOf, cardOf, closeTraffic, emptyFloorPoint, exportFile, importFile, nameButtonOf, opened, openGraph, openTraffic, paletteButton, trafficSheetOf } from './docPage'
 
 // SPEC-014 요약 · 조작 조각과 트래픽 판(#306) 가운데 실제 모양과 포커스가 있어야 확인되는 것.
 // 무엇이 어디에 있고 값이 어떻게 이어지는지는 src/AppPieces.test.tsx
@@ -159,8 +159,9 @@ test.describe('SPEC-014 트래픽 판', () => {
   })
 
   for (const width of [1280, 760]) {
-    test(`폭 ${width} 에서 판이 조작 조각 바로 위에 오른쪽 끝을 맞춰 뜨고, 카드와 그래프 띠보다 위다. 발생원 둘의 칸이 세로로 맞는다`, async ({ page }) => {
+    test(`폭 ${width} 에서 판이 조작 조각 바로 위에 오른쪽 끝을 맞춰 뜨고, 카드와 펼친 그래프 판보다 위다. 발생원 둘의 칸이 세로로 맞는다`, async ({ page }) => {
       await visit(page, width)
+      await openGraph(page)
       await paletteButton(page, '발생원').click()
       await openTraffic(page)
       const [sheet, controls] = [await boxOf(trafficSheetOf(page)), await boxOf(pieceOf(page, '조작'))]
