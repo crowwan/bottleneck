@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { exampleById } from '../sim/examples'
 import { Catalog } from './Catalog'
 
 describe('디자인 카탈로그', () => {
@@ -65,13 +66,30 @@ describe('디자인 카탈로그', () => {
     ])
   })
 
-  it('SPEC-017 클러스터 안의 그림을 작은 것 · Deployment 둘 · 노드 서른과 파드 삼백 · 그리는 끝을 넘는 것으로 보인다', () => {
+  it('SPEC-017 클러스터 안의 그림을 작은 것 · 상태마다 · 예시의 꼴 · 노드 서른과 파드 삼백 · 그리는 끝을 넘는 것으로 보인다', () => {
     render(<Catalog />)
     const pictures = within(screen.getByRole('region', { name: '클러스터 안' })).getAllByRole('img', { name: /^EKS 클러스터/ })
     const counts = pictures.map((picture) => [picture.querySelectorAll('.inside-plate').length, picture.querySelectorAll('.inside-pod').length])
-    // 마지막: 판 서른, 파드 16 + 29 × 4, Pending 8
-    expect(counts).toEqual([[3, 9], [3, 12], [30, 300], [30, 140]])
-    for (const text of ['+4', '+4 노드']) expect(within(pictures[3]).getAllByText(text).length).toBeGreaterThan(0)
+    expect(counts[0]).toEqual([3, 9])
+    expect(counts.at(-2)).toEqual([30, 300])
+    expect(counts.at(-1)).toEqual([30, 140]) // 파드 16 + 29 × 4, Pending 8
+    for (const text of ['+4', '+4 노드']) expect(within(pictures[pictures.length - 1]).getAllByText(text).length).toBeGreaterThan(0)
+    const section = screen.getByRole('region', { name: '클러스터 안' })
+    for (const text of ['노드를 기다림', '노드 최대', '노드보다 큰 파드', '노드가 없습니다', '뜨는 중']) expect(within(section).getAllByText(text).length).toBeGreaterThan(0)
+    for (const name of ['sharedNodes', 'autoscaleApi', 'apiDb', 'idleWorker', 'memoryWorker'] as const) {
+      expect(within(section).getAllByText((caption) => caption.includes(exampleById(name).name)).length).toBeGreaterThan(0)
+    }
+  })
+
+  it('SPEC-017 AC-13 단추를 누르면 뜨는 중이던 노드 둘이 뜨고 떠 있던 여섯이 그 위에 놓인다', () => {
+    render(<Catalog />)
+    const button = screen.getByRole('button', { name: '노드가 뜸 → 파드가 놓임' })
+    const section = screen.getByRole('region', { name: '클러스터 안' })
+    fireEvent.click(button)
+    expect(section.querySelectorAll('[data-rising]')).toHaveLength(2)
+    expect(section.querySelectorAll('[data-landing]')).toHaveLength(6)
+    fireEvent.click(button)
+    expect(section.querySelectorAll('[data-rising], [data-landing]')).toHaveLength(0)
   })
 
   it('SPEC-013 비용 단추가 있는 위 줄을 폭 1280 · 760 · 390 에서 보통 · 긴 값 · 넓은 글꼴로 보이고, 1024 미만은 짧은 글자다', () => {

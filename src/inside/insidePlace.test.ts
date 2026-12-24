@@ -4,12 +4,12 @@ import type { ClusterNode, ClusterPod } from '../cluster/clusterData'
 import type { PodRequests } from '../sim/architecture'
 import { facesOf, project, type Box, type ScreenPoint } from './iso'
 import { MAX_PLATE_PODS, MAX_PLATES, placeInside, type InsidePlaces } from './insidePlace'
-import { POD, PLATE_H, ZONE_LABEL_GAP, ZONE_LABEL_W } from './insideSize'
+import { PENDING_LIFT, PLATE_H, PLATE_LOW_H, POD, REASON_W, ZONE_LABEL_GAP, ZONE_LABEL_W } from './insideSize'
 
 const LARGE: PodRequests = { cpu: 1930, memory: 7518 }
 
 function podOf(requests: PodRequests = { cpu: 450, memory: 1024 }, workload = 'api', state: ClusterPod['state'] = 'running'): ClusterPod {
-  return { workload, state, other: false, down: false, requests }
+  return { deployment: workload, workload, state, other: false, down: false, requests }
 }
 
 function nodeOf(number: number, pods: readonly ClusterPod[] = [], allocatable = LARGE): ClusterNode {
@@ -104,10 +104,32 @@ describe('SPEC-017 안쪽 화면의 자리', () => {
     expect(lengthOf(7)).toBeGreaterThan(lengthOf(6))
   })
 
-  it('노드가 없어도 띠 셋은 있다', () => {
-    const { bands, nodes } = place([])
+  it('노드가 없어도 띠 셋은 있고, "노드가 없습니다"의 자리는 가운데 띠의 가운데다', () => {
+    const { bands, nodes, middle } = place([])
     expect(bands).toHaveLength(3)
     expect(nodes).toEqual([])
+    const { x, y, w, d } = bands[1].floor
+    expect(middle).toEqual({ x: x + w / 2, y: y + d / 2, z: 0 })
+  })
+
+  it('AC-13 뜨는 중인 노드의 판은 같은 자리에 낮게 있고, 뜨면 높이만 바뀐다', () => {
+    const starting = { ...nodeOf(4), ready: false }
+    const plateOf = (last: ClusterNode) => place([nodeOf(1), nodeOf(2), nodeOf(3), last]).nodes.find(({ node }) => node.number === 4)?.plate
+    expect(plateOf(starting)?.h).toBe(PLATE_LOW_H)
+    expect(plateOf(nodeOf(4))).toEqual({ ...plateOf(starting), h: PLATE_H })
+  })
+
+  it.each([1, 4, 8])('AC-12 걸린 까닭은 떠 있는 상자 %i개의 첫 줄 오른쪽 곁이고, 그림의 네모 안이다', (waiting) => {
+    const { pending, reasonAt, bounds } = place([nodeOf(1, [podOf()])], waiting)
+    const last = pending.pods[Math.min(waiting, 4) - 1].box
+    expect(reasonAt.x).toBeGreaterThan(last.x + last.w)
+    expect(reasonAt.z).toBeGreaterThan(PENDING_LIFT)
+    const { x, y } = project(reasonAt)
+    expect(x + REASON_W).toBeLessThanOrEqual(bounds.x + bounds.width)
+    expect(y).toBeGreaterThan(bounds.y)
+    const faces = pending.pods.flatMap(({ box }) => Object.values(facesOf(box)))
+    const spots = repeat(REASON_W / 4, (index) => index * 4).flatMap((left) => [-7, 0, 7].map((dy) => ({ x: x + left, y: y + dy })))
+    expect(spots.filter((spot) => faces.some((face) => isInside(spot, face)))).toEqual([])
   })
 
   it('Pending 은 가장 높은 파드보다 높이 떠 있고, 모든 띠의 앞, 오른쪽 끝에 모인다', () => {
