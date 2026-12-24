@@ -144,7 +144,7 @@
 }
 
 /* 조작 조각의 한 줄(SPEC-014): 멈춤 · 처음부터 · 작은 그래프 · 지난 시간 · 빠르기 · 트래픽. 감기지 않는다.
- * 남는 폭은 작은 그래프가 갖고, 모자라면 작은 그래프 · 슬라이더 · 숫자 칸이 함께 줄어든다 */
+ * 남는 폭은 작은 그래프가 갖는다. 모자라면 작은 그래프 → 슬라이더 → 숫자 칸의 차례로 저마다의 가장 작은 폭까지 줄고, 나머지는 줄지 않는다(겹치지 않고 끝에서 넘친다) */
 .controls-bar {
   display: flex;
   flex: 1 1 0;
@@ -154,7 +154,7 @@
 }
 
 .controls-graph-room {
-  flex: 1 1 var(--mini-graph-w);
+  flex: 1 1000 var(--mini-graph-w);
   min-width: var(--mini-graph-min-w);
 }
 
@@ -224,6 +224,7 @@
 .controls-bar .speed-option,
 .controls-bar .speed-option:has(input:checked) {
   min-width: 0;
+  padding: 0 var(--space-stack-tight);
   border-color: transparent;
   background: none;
   font-weight: var(--weight-regular);
@@ -237,18 +238,21 @@
   color: var(--color-ink);
 }
 
-/* 트래픽: 첫 발생원의 슬라이더와 숫자 칸, "모양 · 길이". 자리 잡힌 칸(position)이 아니다 — 트래픽 판이 조각의 끝에 맞춰 뜬다 */
-.traffic-part {
-  display: flex;
-  align-items: center;
-  gap: var(--space-stack);
-  min-width: 0;
+/* 트래픽: 첫 발생원의 슬라이더와 숫자 칸, "모양 · 길이". 묶음은 상자를 갖지 않고 안의 것이 조각의 줄에 바로 놓인다:
+ * 줄어드는 차례를 한 줄에서 정하고, 묶음만 줄어 안의 것이 넘쳐 겹치는 일이 없다. 트래픽 판은 조각의 끝에 맞춰 뜬다 */
+.traffic-part,
+.traffic-part > .traffic-number {
+  display: contents;
 }
 
 .traffic-part > .traffic-slider {
-  flex: 0 1 var(--traffic-slider-piece-w);
+  flex: 0 100 var(--traffic-slider-piece-w);
   width: auto;
   min-width: var(--traffic-slider-min-w);
+}
+
+.traffic-part > .traffic-number > span {
+  flex: none;
 }
 
 /* 슬라이더가 없는 폭(1024 미만)은 숫자 칸만이다. "초당"은 칸의 이름으로 읽힌다 */
@@ -256,16 +260,10 @@
   display: none;
 }
 
-.traffic-part > .traffic-number {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* 넓은 글꼴에서 한 줄을 넘지 않게 마지막으로 숫자 칸이 줄어든다 */
 .traffic-part > .traffic-number > .traffic-input {
-  flex: 0 1 auto;
-  min-height: calc(var(--control-h) - var(--space-stack));
+  flex: 0 1 var(--traffic-input-w);
   min-width: var(--touch-min);
+  min-height: calc(var(--control-h) - var(--space-stack));
 }
 
 .controls-bar .traffic-input {
