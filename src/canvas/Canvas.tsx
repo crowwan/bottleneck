@@ -30,6 +30,9 @@ import { blockBoxOf, clusterFrameOf, unionOf } from './frameRect'
 import { LandingSpots } from './LandingSpots'
 import { createRoadStore } from './roadStore'
 import { RoadContext } from './RoadContext'
+import { GoneRoads, TraceLabels } from './RoadTrace'
+import { NO_TRACE_STORE, TraceContext } from './TraceContext'
+import type { TraceReader } from './traceStore'
 import { InsertContext } from './InsertContext'
 import { InsertHint } from './InsertHint'
 import { useInserting, type Inserting } from './useInserting'
@@ -86,6 +89,8 @@ const EDIT_ARIA_LABELS: Partial<AriaLabelConfig> = {
 type CanvasProps = {
   architecture: Architecture
   loop: SimLoop
+  // 바꾼 흔적(SPEC-015). 고치는 것을 아는 앱이 만들어 준다
+  traces?: TraceReader
   // 흐르는 점의 프레임·동작 줄이기. 기본은 브라우저(테스트는 손으로 넘긴다)
   dotSources?: DotSources
   // 고치는 처리기(넓은 화면, SPEC-003). 없으면 보기만 하는 캔버스(좁은 화면, SPEC-002): 옮기기·고르기가 꺼진다
@@ -114,7 +119,7 @@ type CanvasProps = {
 // 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다. 선의 굵기는 연결마다 따로 읽는다(RoadContext)
-export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, cover = 'none', onEnterCluster, covered = false, onTidy, onShowLearn, ref, children }: CanvasProps) {
+export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources, editActions = null, selection = null, cover = 'none', onEnterCluster, covered = false, onTidy, onShowLearn, ref, children }: CanvasProps) {
   const editable = editActions !== null
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
@@ -159,6 +164,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
         <RoadContext value={roads}>
+        <TraceContext value={traces}>
         <InsertContext value={inserting.store}>
         <FocusRequestContext value={focusRequest}>
         <CoverContext value={cover}>
@@ -216,8 +222,10 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             <Background gap={GRID_GAP} size={GRID_DOT} />
             {/* 뷰포트에 붙는 층(까닭은 LiveClusterFrame.tsx) */}
             <EdgeLabelRenderer>
+              <GoneRoads />
               <DiagramFrames frames={diagramFrames} homes={preview.homes} />
               <LandingSpots spots={preview.spots} />
+              <TraceLabels architecture={layout} />
             </EdgeLabelRenderer>
             {clusterFrame && <LiveClusterFrame loop={loop} rect={clusterFrame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} onEnter={onEnterCluster} />}
             <InitialView refit={!editable} frame={frame} />
@@ -237,6 +245,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
         </CoverContext>
         </FocusRequestContext>
         </InsertContext>
+        </TraceContext>
         </RoadContext>
         </DotContext>
       </ElementContexts>

@@ -340,6 +340,16 @@ describe('디자인 카탈로그', () => {
     expect(within(samples).getAllByRole('img', { name: /한도/ })).toHaveLength(6)
   })
 
+  it('SPEC-015 바꾼 흔적 견본: 줄어듦 · 늘어남 · 흐르지 않던 길 · 없어진 연결과 막대의 눈금', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '길의 굵기' }))
+    const roads = section.getByRole('group', { name: '바꾼 흔적' })
+
+    expect(roads.querySelectorAll('.connection-trace')).toHaveLength(4)
+    expect(within(roads).getAllByRole('img', { name: / → / }).map((label) => label.getAttribute('aria-label'))).toEqual(['초당 500 → 150', '초당 150 → 500', '초당 0 → 500'])
+    expect(within(section.getByRole('group', { name: '바꾼 흔적 · 막대' })).getAllByRole('img', { name: /^바꾸기 전/ })).toHaveLength(3)
+  })
+
   it('SPEC-002 AC-11 흐르는 점 견본: 호출은 채운 점, 넣기·꺼내기는 빈 고리, 무너진 요소로 가는 점은 빨갛고 크다', () => {
     render(<Catalog />)
     const dots = screen.getByRole('region', { name: '흐르는 점' })

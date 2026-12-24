@@ -1,3 +1,4 @@
+import { formatPercent } from '../display/format'
 import { KindIcon } from './KindIcon'
 import type { Kind } from '../sim/architecture'
 import { STATE_LABELS, type ElementState } from './kinds'
@@ -37,6 +38,8 @@ type BlockMarks = {
   selected?: boolean
   // 잇는 동안 이을 수 없어 흐려진 블록(SPEC-003)
   dimmed?: boolean
+  // 고치기 전의 막대의 값(SPEC-015 "바꾼 흔적"). 막대에 세로 눈금으로 남는다
+  usageBefore?: number
 }
 
 // 요소 블록: 종류 그림 + 게이지 + 숫자 하나 + 아래 이름표 + 위 상태 배지.
@@ -61,7 +64,7 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
       data-dimmed={props.dimmed || undefined}
     >
       <KindIcon kind={props.kind} />
-      {props.kind !== 'source' && <Gauge usage={props.usage} cells={props.cells} />}
+      {props.kind !== 'source' && <Gauge usage={props.usage} cells={props.cells} before={props.usageBefore} />}
       <span className="element-block-primary">{props.primary}</span>
       {(state !== 'ok' || badge !== undefined) && (
         <span className="element-block-badge" aria-hidden="true">
@@ -84,23 +87,35 @@ function readingOf(props: ElementBlockProps): string {
   return `사용률 ${props.primary}`
 }
 
-// 게이지: 사용률만큼 찬다. 100% 를 넘어도 꽉 찬 데서 멈추고, 사용률이 없으면 빈 채다. 값은 옆 숫자로도 읽혀 장식으로 둔다
-function Gauge({ usage, cells }: { usage: number | null; cells?: number }) {
-  const filled = Math.min(Math.max(usage ?? 0, 0), 1)
-
-  if (cells !== undefined) {
-    const on = Math.round(filled * cells)
-    return (
-      <span className="gauge gauge-cells" aria-hidden="true">
-        {Array.from({ length: cells }, (_, index) => (
-          <span key={index} className="gauge-cell" data-testid="gauge-cell" data-on={index < on} />
-        ))}
-      </span>
-    )
-  }
-
+// 게이지: 사용률만큼 찬다. 100% 를 넘어도 꽉 찬 데서 멈추고, 사용률이 없으면 빈 채다. 값은 옆 숫자로도 읽혀 장식으로 둔다.
+// 전의 눈금은 숫자가 붙지 않으므로 이름으로 읽힌다
+function Gauge({ usage, cells, before }: { usage: number | null; cells?: number; before?: number }) {
   return (
-    <span className="gauge gauge-bar" aria-hidden="true">
+    <span className="gauge">
+      {cells === undefined ? <GaugeBar filled={filledOf(usage)} /> : <GaugeCells filled={filledOf(usage)} cells={cells} />}
+      {before !== undefined && <span className="gauge-before" role="img" aria-label={`바꾸기 전 ${formatPercent(before)}`} style={{ left: `${filledOf(before) * 100}%` }} />}
+    </span>
+  )
+}
+
+function filledOf(usage: number | null): number {
+  return Math.min(Math.max(usage ?? 0, 0), 1)
+}
+
+function GaugeCells({ filled, cells }: { filled: number; cells: number }) {
+  const on = Math.round(filled * cells)
+  return (
+    <span className="gauge-cells" aria-hidden="true">
+      {Array.from({ length: cells }, (_, index) => (
+        <span key={index} className="gauge-cell" data-testid="gauge-cell" data-on={index < on} />
+      ))}
+    </span>
+  )
+}
+
+function GaugeBar({ filled }: { filled: number }) {
+  return (
+    <span className="gauge-bar" aria-hidden="true">
       <span className="gauge-fill" data-testid="gauge-fill" style={{ width: `${Math.round(filled * 1000) / 10}%` }} />
     </span>
   )
