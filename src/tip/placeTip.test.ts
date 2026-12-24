@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 올리면 뜨는 정보의 자리: 기준(포인터 또는 블록)·뜬 것의 크기·화면 크기 → 왼쪽 위 좌표
 import { describe, expect, it } from 'vitest'
-import { placeTip, pointAnchor, sideAnchor } from './placeTip'
+import { placeTip, placeTipWithin, pointAnchor, sideAnchor } from './placeTip'
 
 const VIEWPORT = { width: 1280, height: 720 }
 const SIZE = { width: 232, height: 200 }
@@ -56,5 +56,20 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 자리', () => {
     const block = { left: 1100, top: 200, right: 1216, bottom: 296 }
 
     expect(placeTip(sideAnchor(block), SIZE, VIEWPORT, SPACING).left).toBe(1100 - 16 - 232)
+  })
+})
+
+describe('SPEC-014 올리면 뜨는 정보 — 조각 위로는 뜨지 않게', () => {
+  const inner = { left: 316, top: 76, right: 1188, bottom: 644 }
+
+  it('안쪽 영역의 끝(여백 8)에서 뒤집힌다', () => {
+    expect(placeTipWithin(pointAnchor(700, 200), SIZE, inner, SPACING)).toEqual({ left: 716, top: 216 })
+    // 940 + 16 + 232 = 1188 > 1180, 430 + 16 + 200 = 646 > 636
+    expect(placeTipWithin(pointAnchor(940, 430), SIZE, inner, SPACING)).toEqual({ left: 940 - 16 - 232, top: 430 - 16 - 200 })
+  })
+
+  it('뒤집으면 카드나 위 조각에 닿는 쪽으로는 뒤집지 않고 끝 여백에 붙인다', () => {
+    const narrow = { left: 316, top: 76, right: 668, bottom: 300 }
+    expect(placeTipWithin(pointAnchor(480, 200), SIZE, narrow, SPACING)).toEqual({ left: 668 - 8 - 232, top: 300 - 8 - 200 })
   })
 })

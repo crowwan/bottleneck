@@ -15,8 +15,8 @@ import {
   type Viewport,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { useCallback, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
-import type { Architecture } from '../sim/architecture'
+import { useCallback, useContext, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import type { Architecture, SimElement } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
@@ -32,15 +32,17 @@ import { CanvasButtons } from './CanvasButtons'
 import { CanvasEmpty } from './CanvasEmpty'
 import { EditContext, SelectedIdsContext, type EditActions } from './EditContext'
 import { createFocusRequest, FocusRequestContext, type FocusRequest } from './focusRequest'
-import { blockSpotAround, centerOf, isInside, type CanvasPlacement, type Size } from './placement'
+import { cardColumn, CoverContext, innerArea, innerAreaOf, pieceSizesOf, type Cover } from './innerArea'
+import { blockSpotAround, isInside, type CanvasPlacement, type Size } from './placement'
 import { SelectBox } from './SelectBox'
 import { addElements, elementsSelection, onlyElementId, selectedElementIds, withLead, type Selection } from './selection'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode as ElementNodeType } from './toFlow'
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
 import { LiveClusterFrame } from './LiveClusterFrame'
-import { boundsWithFrame, fitViewport, initialViewport, MAX_ZOOM, MIN_ZOOM, revealViewport } from './viewport'
+import { boundsWithFrame, fitViewport, initialViewport, MAX_ZOOM, MIN_ZOOM, revealViewport, uncoverViewport } from './viewport'
 import { TipContext, type TipLink } from '../tip/TipContext'
+import { edgesOf, type TipAnchor } from '../tip/placeTip'
 import { TipLayer } from '../tip/TipLayer'
 import { createTipController } from '../tip/tipController'
 import { createTipStore } from '../tip/tipStore'
@@ -76,6 +78,8 @@ type CanvasProps = {
   // 고치는 처리기(넓은 화면, SPEC-003). 없으면 보기만 하는 캔버스(좁은 화면, SPEC-002): 옮기기·고르기가 꺼진다
   editActions?: EditActions | null
   selection?: Selection | null
+  // 캔버스를 가리는 것(SPEC-014 "가려지지 않게"). 넓은 화면은 조각과 펼친 그래프, 좁은 화면은 없다
+  cover?: Cover
   // "전체 보기" 옆의 알아보기 단추(SPEC-011). 놓기 줄이 없는 좁은 화면에서만 받는다. 없으면 단추가 없다
   onShowLearn?(): void
   // 앱이 캔버스에 묻고 시키는 길: 놓을 자리, 포커스, 보이는 자리(placement.ts)
@@ -91,7 +95,7 @@ type CanvasProps = {
 // 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다
-export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, onShowLearn, ref, children }: CanvasProps) {
+export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, cover = 'none', onShowLearn, ref, children }: CanvasProps) {
   const editable = editActions !== null
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
@@ -112,12 +116,22 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const connecting = useConnecting(architecture, editActions, tips)
   // 키보드로 만든 새 요소(＋ 판 #60, 숫자 키 #185, 복제 #187)에 포커스를 넘기는 길
   const focusRequest = useMemo(() => createFocusRequest(), [])
+  // 블록을 끄는 동안에는 고른 블록이 카드에 가려져도 캔버스를 밀지 않는다(포인터 밑에서 달아난다). 놓은 뒤에 민다
+  const [dragging, setDragging] = useState(false)
+  const pickedId = onlyElementId(selection)
+  const picked = elements.find(({ id }) => id === pickedId) ?? null
+
+  function tipBound(): TipAnchor {
+    if (cover === 'none' || section.current === null) return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+    return edgesOf(innerAreaOf(section.current, cover, { withCard: selection !== null }))
+  }
 
   return (
     <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
         <FocusRequestContext value={focusRequest}>
+        <CoverContext value={cover}>
         <ReactFlowProvider>
           <ConnectionArrow />
           <ReactFlow
@@ -153,17 +167,22 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             // 끄는 동안에는 올리면 뜨는 정보가 뜨지 않는다(SPEC-003)
             onNodeDragStart={(event, node, dragged) => {
               tips.dragStart()
+              setDragging(true)
               handlers?.onNodeDragStart(event, node, dragged)
             }}
-            onNodeDragStop={tips.dragEnd}
+            onNodeDragStop={() => {
+              tips.dragEnd()
+              setDragging(false)
+            }}
             onConnectStart={connecting.handlers?.onConnectStart}
             onConnectEnd={connecting.handlers?.onConnectEnd}
             onConnect={connecting.handlers?.onConnect}
             isValidConnection={connecting.handlers?.isValidConnection}
           >
             <Background gap={GRID_GAP} size={GRID_DOT} />
-            {frame && <LiveClusterFrame loop={loop} rect={frame} pickedId={onlyElementId(selection)} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
+            {frame && <LiveClusterFrame loop={loop} rect={frame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
             <InitialView refit={!editable} frame={frame} />
+            {editable && <UncoverPicked picked={dragging ? null : picked} section={section} />}
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
             {/* 넓은 화면의 "전체 보기"는 화면 틀이 캔버스 밖에 띄운다(WideFrame). 캔버스 안에 두면 조각에 가려진다 */}
             {!editable && (
@@ -175,18 +194,19 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             {editActions && <SelectBox onChange={setBoxed} onSelect={editActions.addElements} />}
           </ReactFlow>
         </ReactFlowProvider>
+        </CoverContext>
         </FocusRequestContext>
         </DotContext>
       </ElementContexts>
       {architecture.elements.length === 0 && <CanvasEmpty editable={editable} />}
-      <TipLayer tips={tips} store={tipValues} id={tipId} />
+      <TipLayer tips={tips} store={tipValues} id={tipId} getBound={tipBound} />
       {children}
     </section>
   )
 }
 
-// 처음 보이는 자리(viewport.ts): 요소의 크기를 잰 뒤 놓는다(React Flow 의 fitView 대신). 넓으면 "전체 보기"와 같고,
-// 좁아서 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 보인다.
+// 처음 보이는 자리(viewport.ts): 요소의 크기를 잰 뒤 놓는다(React Flow 의 fitView 대신). 넓은 화면은 "전체 보기"와 같다(SPEC-014).
+// 좁은 화면은 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 보인다.
 // refit(보기만 하는 좁은 화면)이면 캔버스의 크기가 바뀔 때(그래프 띠를 펼치고 접음) 다시 놓는다. 놓은 자리에서 사람이 밀거나 확대했으면
 // 건드리지 않는다. 고칠 수 있는 화면은 처음 한 번뿐이다: 블록을 고르기만 해도 띠의 높이가 바뀌어 누른 블록이 포인터 밑에서 달아난다
 function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
@@ -197,6 +217,7 @@ function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
   const width = useViewportStore((state) => state.width)
   const height = useViewportStore((state) => state.height)
   const { getNodes, getNodesBounds, getViewport, setViewport, viewportInitialized } = useReactFlow()
+  const cover = useContext(CoverContext)
   const placed = useRef<Viewport | null>(null) // 마지막으로 놓은 자리
 
   // 요소를 잰 그 커밋에서 그리기 전에 놓는다(잠깐 1배·왼쪽 위로 보였다가 옮겨 가지 않게)
@@ -205,9 +226,11 @@ function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
     if (!viewportInitialized || !measured || width === 0 || height === 0) return
     if (placed.current !== null && !(refit && isSameViewport(placed.current, getViewport()))) return
     // id 로 물어야 잰 크기(React Flow 안의 요소)로 범위를 구한다
-    placed.current = initialViewport(boundsWithFrame(getNodesBounds(getNodes().map((node) => node.id)), frame), { width, height })
+    const bounds = boundsWithFrame(getNodesBounds(getNodes().map((node) => node.id)), frame)
+    const area = innerArea({ width, height }, pieceSizesOf(getComputedStyle(document.documentElement)), cover)
+    placed.current = cover === 'none' ? initialViewport(bounds, area) : fitViewport(bounds, area)
     void setViewport(placed.current)
-  }, [refit, frame, viewportInitialized, measured, width, height, getNodes, getNodesBounds, getViewport, setViewport])
+  }, [refit, frame, cover, viewportInitialized, measured, width, height, getNodes, getNodesBounds, getViewport, setViewport])
 
   return null
 }
@@ -216,15 +239,35 @@ function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
 // 보이는 곳의 크기는 받은 캔버스(section)에서 바로 잰다: React Flow 가 가진 크기는 다음 프레임에야 바뀌어, 그래프 띠를 펼친 직후에 맞추면 펼치기 전의 높이로 놓인다
 function useFitView(frame: Rect | null): (section: HTMLElement | null) => void {
   const { getNodes, getNodesBounds, setViewport } = useReactFlow()
+  const cover = useContext(CoverContext)
   return useCallback((section) => {
     const ids = getNodes().map((node) => node.id)
     if (ids.length === 0 || section === null) return
-    void setViewport(fitViewport(boundsWithFrame(getNodesBounds(ids), frame), viewSize(section)))
-  }, [frame, getNodes, getNodesBounds, setViewport])
+    void setViewport(fitViewport(boundsWithFrame(getNodesBounds(ids), frame), innerAreaOf(section, cover)))
+  }, [frame, cover, getNodes, getNodesBounds, setViewport])
 }
 
 function isSameViewport(a: Viewport, b: Viewport): boolean {
   return a.x === b.x && a.y === b.y && a.zoom === b.zoom
+}
+
+// 고른 블록이 카드에 가려지면 카드 밖에 보이게 캔버스를 민다(SPEC-014 AC-11). 하나를 고르거나 끌어 놓은 때 한 번이고, 그 뒤에
+// 사람이 밀거나 화살표로 옮긴 것은 따라가지 않는다. 풀어도 되돌아가지 않는다
+function UncoverPicked({ picked, section }: { picked: SimElement | null; section: RefObject<HTMLElement | null> }) {
+  const { getViewport, setViewport } = useReactFlow()
+  const cover = useContext(CoverContext)
+  const uncover = useEffectEvent(() => {
+    if (picked === null || section.current === null) return
+    const sizes = pieceSizesOf(getComputedStyle(section.current))
+    const next = uncoverViewport(picked, getViewport(), cardColumn(innerAreaOf(section.current, cover), sizes), innerAreaOf(section.current, cover, { withCard: true }))
+    if (next) void setViewport(next)
+  })
+  const id = picked?.id ?? null
+  useEffect(() => {
+    if (id !== null) uncover()
+  }, [id])
+
+  return null
 }
 
 type PlacementHandleProps = {
@@ -241,6 +284,7 @@ type PlacementHandleProps = {
 function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd }: PlacementHandleProps) {
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow()
   const fitView = useFitView(frame)
+  const cover = useContext(CoverContext)
 
   useImperativeHandle(ref, () => {
     function spotAt(element: HTMLElement, x: number, y: number) {
@@ -250,8 +294,9 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
       centerSpot() {
         const element = section.current
         if (!element) return null
-        const center = centerOf(element.getBoundingClientRect())
-        return spotAt(element, center.x, center.y)
+        const { left, top } = element.getBoundingClientRect()
+        const { x, y, width, height } = innerAreaOf(element, cover)
+        return spotAt(element, left + x + width / 2, top + y + height / 2)
       },
       dropSpot(x, y) {
         const element = section.current
@@ -267,11 +312,11 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
       fitView: () => fitView(section.current),
       reveal(spots) {
         const element = section.current
-        const next = element && revealViewport(spots, getViewport(), viewSize(element))
+        const next = element && revealViewport(spots, getViewport(), innerAreaOf(element, cover, { withCard: true }))
         if (next) void setViewport(next)
       },
     }
-  }, [screenToFlowPosition, fitView, getViewport, setViewport, section, focusRequest, dragStart, dragEnd])
+  }, [screenToFlowPosition, fitView, cover, getViewport, setViewport, section, focusRequest, dragStart, dragEnd])
 
   return null
 }
@@ -280,11 +325,6 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
 function isCovered(element: HTMLElement, x: number, y: number): boolean {
   const top = document.elementFromPoint(x, y)
   return top !== null && !element.contains(top)
-}
-
-// 캔버스가 지금 화면에서 차지한 크기
-function viewSize(element: HTMLElement): Size {
-  return { width: element.clientWidth, height: element.clientHeight }
 }
 
 function blockSize(element: HTMLElement): Size {

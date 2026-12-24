@@ -1,7 +1,8 @@
-// 캔버스의 보이는 자리: 확대의 끝, 전체 보기, 처음 보이는 자리 (SPEC-002 "캔버스", AC-3·AC-26), 새 요소 따라가기(SPEC-009)
+// 캔버스의 보이는 자리: 확대의 끝, 전체 보기, 처음 보이는 자리 (SPEC-002 "캔버스", AC-3·AC-26), 새 요소 따라가기(SPEC-009).
+// 보이는 곳(area)은 캔버스에서 위에 뜬 조각에 가려지지 않는 네모다(innerArea.ts, SPEC-014). 조각이 없는 좁은 화면은 캔버스 전체
 import { getViewportForBounds, type Rect, type Viewport } from '@xyflow/react'
 import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
-import type { Size, Spot } from './placement'
+import type { Spot } from './placement'
 
 // 확대의 끝. 0.25 는 폭 390 화면에도 기준 예시(가로 약 900)가 다 들어오고 요소 30개 아키텍처도 한 화면에 담기는 값,
 // 2 는 블록 안 글자(12px 안팎)가 본문 글자보다 커지는 데서 멈추는 값
@@ -28,39 +29,46 @@ export function boundsWithFrame(bounds: Rect, frame: Rect | null): Rect {
 }
 
 // "전체 보기"의 자리
-export function fitViewport(bounds: Rect, view: Size): Viewport {
-  return getViewportForBounds(bounds, view.width, view.height, MIN_ZOOM, FIT_MAX_ZOOM, FIT_VIEW_PADDING)
+export function fitViewport(bounds: Rect, area: Rect): Viewport {
+  const { x, y, zoom } = getViewportForBounds(bounds, area.width, area.height, MIN_ZOOM, FIT_MAX_ZOOM, FIT_VIEW_PADDING)
+  return { x: x + area.x, y: y + area.y, zoom }
 }
 
-// 처음 보이는 자리. 모두 맞춰 넣을 수 있으면 "전체 보기"와 같다.
+// 좁은 화면의 처음 보이는 자리. 모두 맞춰 넣을 수 있으면 "전체 보기"와 같다.
 // 맞춰 넣으려면 읽히는 배율 아래로 줄여야 하는 좁은 화면(폰)에서는 읽히는 배율에서 왼쪽 끝(발생원 쪽)부터 보이고,
 // 나머지는 밀어서 본다. 세로는 들어가면 가운데, 넘치면 위쪽 끝부터
-export function initialViewport(bounds: Rect, view: Size): Viewport {
-  const fit = fitViewport(bounds, view)
+export function initialViewport(bounds: Rect, area: Rect): Viewport {
+  const fit = fitViewport(bounds, area)
   if (fit.zoom >= READABLE_ZOOM) return fit
 
   const zoom = READABLE_ZOOM
   const height = bounds.height * zoom
-  const top = height + FIT_PADDING * 2 <= view.height ? (view.height - height) / 2 : FIT_PADDING
-  return { x: FIT_PADDING - bounds.x * zoom, y: top - bounds.y * zoom, zoom }
+  const top = height + FIT_PADDING * 2 <= area.height ? (area.height - height) / 2 : FIT_PADDING
+  return { x: area.x + FIT_PADDING - bounds.x * zoom, y: area.y + top - bounds.y * zoom, zoom }
 }
 
 // 이 자리(블록 왼쪽 위)의 블록들이 다 보이게 하는 자리(SPEC-009 "복제"). 이름표까지 이미 다 보이면 null(움직이지 않는다).
 // 확대는 그대로 두고 둘레 여백 안으로 들어올 만큼만 민다. 묶음이 보이는 곳보다 크면 묶음을 "전체 보기"의 여백과 배율로 맞춘다
-export function revealViewport(spots: readonly Spot[], current: Viewport, view: Size): Viewport | null {
-  if (spots.length === 0 || view.width === 0 || view.height === 0) return null
+export function revealViewport(spots: readonly Spot[], current: Viewport, area: Rect): Viewport | null {
+  if (spots.length === 0 || area.width === 0 || area.height === 0) return null
   const bounds = blockBounds(spots)
-  const { zoom } = current
-  const left = bounds.x * zoom + current.x
-  const top = bounds.y * zoom + current.y
-  const right = left + bounds.width * zoom
-  const bottom = top + bounds.height * zoom
-  if (left >= 0 && top >= 0 && right <= view.width && bottom + LABEL_SPACE * zoom <= view.height) return null
+  const { left, top, right, bottom } = onScreen(bounds, current)
+  const end = { x: area.x + area.width, y: area.y + area.height }
+  if (left >= area.x && top >= area.y && right <= end.x && bottom + LABEL_SPACE * current.zoom <= end.y) return null
 
-  if (right - left + FIT_PADDING * 2 > view.width || bottom - top + FIT_PADDING * 2 > view.height) {
-    return fitViewport(bounds, view)
+  if (right - left + FIT_PADDING * 2 > area.width || bottom - top + FIT_PADDING * 2 > area.height) {
+    return fitViewport(bounds, area)
   }
-  return { zoom, x: current.x + shiftInside(left, right, view.width), y: current.y + shiftInside(top, bottom, view.height) }
+  return shifted(current, shiftInside(left, right, area.x, area.width), shiftInside(top, bottom, area.y, area.height))
+}
+
+// 고른 블록이 카드의 자리(card)에 조금이라도 걸치면 이름표까지 카드 밖(area)에 다 보이게 하는 자리(SPEC-014 AC-11).
+// 걸치지 않으면 null(움직이지 않는다). 고르기만 했으므로 확대는 늘 그대로 둔다
+export function uncoverViewport(spot: Spot, current: Viewport, card: Rect, area: Rect): Viewport | null {
+  const { left, top, right, bottom } = onScreen({ ...spot, width: BLOCK_SIZE.width, height: BLOCK_SIZE.height + LABEL_SPACE }, current)
+  const covered = left < card.x + card.width && right > card.x && top < card.y + card.height && bottom > card.y
+  if (!covered) return null
+  return shifted(current, shiftInside(left, right, area.x, area.width), shiftInside(top, bottom, area.y, area.height))
 }
 
 function blockBounds(spots: readonly Spot[]): Rect {
@@ -71,8 +79,19 @@ function blockBounds(spots: readonly Spot[]): Rect {
   return { x, y, width: right - x, height: bottom - y }
 }
 
-// start~end 가 0~length 의 여백 안에 들어오게 밀 만큼
-function shiftInside(start: number, end: number, length: number): number {
-  if (start < FIT_PADDING) return FIT_PADDING - start
-  return Math.min(0, length - FIT_PADDING - end)
+// 캔버스 좌표의 네모가 지금 화면에서 차지하는 네 끝
+function onScreen({ x, y, width, height }: Rect, { x: panX, y: panY, zoom }: Viewport) {
+  const [left, top] = [x * zoom + panX, y * zoom + panY]
+  return { left, top, right: left + width * zoom, bottom: top + height * zoom }
+}
+
+function shifted(current: Viewport, x: number, y: number): Viewport {
+  return { zoom: current.zoom, x: current.x + x, y: current.y + y }
+}
+
+// start~end 가 from 에서 length 만큼의 여백 안에 들어오게 밀 만큼. 여백까지 둘 자리가 없으면 가운데에
+function shiftInside(start: number, end: number, from: number, length: number): number {
+  const padding = Math.min(FIT_PADDING, (length - (end - start)) / 2)
+  if (start < from + padding) return from + padding - start
+  return Math.min(0, from + length - padding - end)
 }

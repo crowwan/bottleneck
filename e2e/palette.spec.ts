@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emptyFloorPoint, expectInView, opened, shownBlocksOf } from './docPage'
+import { emptyFloorPoint, expectInView, innerAreaOf, opened, shownBlocksOf } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -241,7 +241,7 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
 
     await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 1)
     await expect(blockNamed(page, 'ElastiCache')).toHaveAccessibleName(/, 고름$/)
-    await expectCenteredAt(page, 'ElastiCache', centerOf(await boxOf(canvasOf(page))))
+    await expectCenteredAt(page, 'ElastiCache', centerOf(innerAreaOf(page)))
     await expectOnGrid(page, 'ElastiCache')
   })
 
@@ -259,7 +259,7 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
     await page.keyboard.press('Enter')
 
     await expect(blockNamed(page, 'RDS 작게')).toHaveAccessibleName(/, 고름$/)
-    await expectCenteredAt(page, 'RDS 작게', centerOf(canvas))
+    await expectCenteredAt(page, 'RDS 작게', centerOf(innerAreaOf(page)))
   })
 
   test('AC-6 기준 예시에서 종류를 누르면 보이는 곳의 가운데가 블록 사이라도 새 블록은 어떤 블록과도(이름표 포함) 겹치지 않는다', async ({
