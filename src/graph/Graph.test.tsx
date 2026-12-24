@@ -67,7 +67,7 @@ describe('SPEC-005 시험 전체의 그래프', () => {
     const { rerender } = render(<OverviewGraph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} pointer={pointer} />)
 
     expect(marker('pointer')).toHaveStyle({ transform: 'translateX(90%)' })
-    expect(marker('pointer')?.children).toHaveLength(2)
+    expect(marker('pointer')?.querySelectorAll('.graph-label')).toHaveLength(2)
     expect(marker('pointer')?.textContent).toBe('4:30초당 1,111')
     rerender(<OverviewGraph label="시간 그래프" data={TRAFFIC_ONLY} now={NOW} pointer={null} />)
     expect(marker('pointer')).toBeNull()
