@@ -60,6 +60,15 @@ export function noticeOf(page: Page): Locator {
   return canvasOf(page).or(page.getByRole('contentinfo')).getByRole('status')
 }
 
+// 넓은 화면의 안쪽 영역(SPEC-014): 창에서 조각이 가리는 것을 토큰의 값만큼 뺀 네모(docs/design.md "안쪽 영역").
+// 위아래 76, 왼쪽 16(카드가 있으면 316), 오른쪽 92, 펼친 그래프 188
+export function innerAreaOf(page: Page, { card = false, graph = false } = {}): Box {
+  const size = page.viewportSize()
+  if (size === null) throw new Error('화면 크기가 없다')
+  const left = card ? 316 : 16
+  return { x: left, y: 76, width: size.width - left - 92, height: size.height - 152 - (graph ? 188 : 0) }
+}
+
 // 요소가 없는 바닥의 한 점. 넓은 화면에서는 문서 · 요약 조각의 아래이고 카드(왼쪽 304 까지)와 블록들을 비킨 곳이다
 export async function emptyFloorPoint(page: Page): Promise<{ x: number; y: number }> {
   const { width } = await boxOf(canvasOf(page))

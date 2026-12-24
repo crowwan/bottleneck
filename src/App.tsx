@@ -711,7 +711,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
         graph={graph}
         notice={notice}
       >
-        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={editActions} selection={selection} />
+        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={editActions} selection={selection} cover={graphOpen ? 'piecesAndGraph' : 'pieces'} />
       </WideFrame>
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
     </>

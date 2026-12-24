@@ -129,8 +129,9 @@ test.describe('SPEC-003 놓고 잇기 — 화면 틀(넓은 화면)', () => {
     await expect(selectedOf(page)).toHaveCount(1)
     expect(await boxOf(canvasOf(page))).toEqual(before)
 
-    await page.mouse.click(...xy(centerOf(await lineBoxOf(page, '호출: 사용자에서 ALB까지'))))
-    await expect(connectionNamed(page, '호출: 사용자에서 ALB까지, 고름')).toHaveCount(1)
+    // 사용자에서 나가는 선의 가운데는 카드 밑이다(SPEC-014)
+    await page.mouse.click(...xy(centerOf(await lineBoxOf(page, '호출: ALB에서 API 서버까지'))))
+    await expect(connectionNamed(page, '호출: ALB에서 API 서버까지, 고름')).toHaveCount(1)
     expect(await boxOf(canvasOf(page))).toEqual(before)
 
     await page.keyboard.press('Escape')

@@ -44,5 +44,8 @@ if (typeof HTMLElement !== 'undefined') {
         return Number.parseFloat(this.style.height) || 1
       },
     },
+    // 안의 크기: 창 전체(넓은 화면의 캔버스). 0 이면 안쪽 영역(SPEC-014)이 없어진다
+    clientWidth: { configurable: true, get: () => window.innerWidth },
+    clientHeight: { configurable: true, get: () => window.innerHeight },
   })
 }

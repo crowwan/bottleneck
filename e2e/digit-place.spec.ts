@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, type Box, boxOf, canvasOf, emptyFloorPoint, expectInView, noticeOf, opened, paletteButton } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, canvasOf, emptyFloorPoint, expectInView, innerAreaOf, noticeOf, opened, paletteButton } from './docPage'
 
 // SPEC-009 숫자 키로 이어 놓기(#185) 가운데 실제 배치·포커스·칸이 있어야 확인되는 것: 오른쪽에 놓이는 자리와 화면이 따라가는 것,
 // 보이는 곳의 가운데, 숫자 칸에 들어가는 글자, 놓기 줄 숫자의 자리. 앱 안의 규칙은 src/AppDigitPlace.test.tsx
@@ -105,7 +105,8 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
     // 다시 하기로 화면 밖에 되살아나도 따라가지 않는다: 새 블록이 나간 자리까지 화면을 민 뒤 다시 한다
     const canvas = await boxOf(canvasOf(page))
-    const floor = await emptyFloorPoint(page)
+    // 화면이 따라가 클러스터의 틀이 넓어졌다. 풀려서 카드가 없는 왼쪽의 빈 바닥을 끈다
+    const floor = { x: 100, y: 100 }
     await page.mouse.move(floor.x, floor.y)
     await page.mouse.down()
     await page.mouse.move(floor.x + 400, floor.y, { steps: 8 })
@@ -159,7 +160,6 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
   test('AC-4 고른 것이 없으면 캔버스에 보이는 곳의 가운데에 놓이고 고른 상태다', async ({ page }) => {
     // 빈 곳에 놓이게 화면을 옆으로 민다(겹치면 비켜 놓인다)
-    const canvas = await boxOf(canvasOf(page))
     const floor = await emptyFloorPoint(page)
     await page.mouse.move(floor.x, floor.y)
     await page.mouse.down()
@@ -170,7 +170,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
     await expectSelected(page, 'ElastiCache')
     const placed = await boxOf(blockNamed(page, 'ElastiCache'))
-    const middle = centerOf(canvas)
+    const middle = centerOf(innerAreaOf(page))
     // 20px 격자에 맞추느라 반 칸까지 어긋난다
     expect(Math.abs(centerOf(placed).x - middle.x)).toBeLessThanOrEqual(11)
     expect(Math.abs(centerOf(placed).y - middle.y)).toBeLessThanOrEqual(11)
