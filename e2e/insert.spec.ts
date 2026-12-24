@@ -133,7 +133,9 @@ test.describe('SPEC-015 끼워 넣기 — 놓기 조각에서', () => {
   })
 
   test('AC-14 "연결 위"는 누르는 자리와 같다: 길의 가장자리에서 8px 까지이고, 블록이 덮은 곳은 아니다', async ({ page }) => {
-    const width = await lineOf(page, API_TO_DB).evaluate((line) => Number.parseFloat(getComputedStyle(line).strokeWidth))
+    // 예시의 초당 200 이 길의 굵기가 될 때까지(처음에는 가는 선이고 150ms 에 걸쳐 굵어진다)
+    const width = 6.2
+    await expect(lineOf(page, API_TO_DB)).toHaveCSS('stroke-width', `${width}px`)
     await dragKind(page, '캐시', await besideLine(page, API_TO_DB, width / 2 + 7))
     await expect(insertableLines(page)).toHaveCount(1)
 
@@ -223,7 +225,7 @@ test.describe('SPEC-015 끼워 넣기 — 캔버스의 블록', () => {
     await dragBlock(page, 'ElastiCache', await besideLine(page, API_TO_DB))
     await expect(hintOf(page)).toHaveText(HINT)
     await expect(lineOf(page, API_TO_DB)).toHaveAttribute('data-insertable', 'true')
-    const dragged = canvasOf(page).locator('.element-node').filter({ has: blockNamed(page, 'ElastiCache') })
+    const dragged = canvasOf(page).locator('.element-node').filter({ has: page.getByRole('group', { name: /^ElastiCache,/ }) })
     await expect(dragged).toHaveCSS('opacity', '0.4')
     expect(intersects(await boxOf(hintOf(page)), await boxOf(blockNamed(page, 'ElastiCache')))).toBe(false)
     await page.mouse.up()
