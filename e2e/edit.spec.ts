@@ -309,7 +309,7 @@ async function connectBlocks(page: Page, from: string, to: string): Promise<void
 // 캔버스의 연결 선 이름들(이름이 있는 그림만. 화살촉 같은 이름 없는 그림은 뺀다)
 async function connectionNames(page: Page): Promise<string[]> {
   const names = await canvasOf(page)
-    .getByRole('img')
+    .getByRole('img', { name: /^(호출|넣기|꺼내기): / })
     .evaluateAll((lines) => lines.map((line) => line.getAttribute('aria-label') ?? ''))
   return names.filter((name) => name !== '')
 }
