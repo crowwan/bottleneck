@@ -164,7 +164,7 @@ function StripSample({ folded = false }: { folded?: boolean }) {
   const [open, setOpen] = useState(!folded)
   return (
     <GraphStrip open={open} onToggle={() => setOpen(!open)}>
-      <OverviewGraph label={OVERVIEW_LABEL} data={BROKEN} now={{ ...BROKEN_NOW, rate: [{ text: '초당 1,200' }] }} narrow />
+      <OverviewGraph label={OVERVIEW_LABEL} data={BROKEN} now={{ ...BROKEN_NOW, rate: [{ text: '초당 1,200' }] }} />
     </GraphStrip>
   )
 }

@@ -26,5 +26,5 @@ export function LiveOverview({ loop, history, read, architecture, inStrip = fals
   const [pointed, setPointed] = useState<number | null>(null)
   const pointer = pointed === null ? null : overviewPointerOf(architecture, history, data.axis, pointed, { named })
 
-  return <OverviewGraph label="시간에 따른 트래픽과 응답 시간" data={data} now={now} pointer={pointer} narrow={inStrip} onPointer={setPointed} />
+  return <OverviewGraph label="시간에 따른 트래픽과 응답 시간" data={data} now={now} pointer={pointer} labels={inStrip ? 'beside' : 'above'} onPointer={setPointed} />
 }

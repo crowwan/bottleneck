@@ -140,4 +140,19 @@ test.describe('SPEC-014 키보드', () => {
     await expect(cardOf(page)).toHaveCount(0)
     await expect(clusterHeadOf(page)).toBeFocused()
   })
+  test('카드나 고른 블록에 포커스가 있을 때 되돌리기로 그 요소가 사라지면 포커스가 캔버스로 간다', async ({ page }) => {
+    await openAutoscale(page)
+    const placed = blockNamed(page, 'ElastiCache')
+    const insides = [cardOf(page).getByRole('combobox', { name: '제품' }), placed]
+    for (const inside of insides) {
+      await canvasOf(page).focus()
+      await page.keyboard.press('5')
+      await expect(placed).toBeFocused()
+      if (inside !== placed) await tabTo(page, inside)
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect(placed).toHaveCount(0)
+      await expect(cardOf(page)).toHaveCount(0)
+      await expect(canvasOf(page)).toBeFocused()
+    }
+  })
 })

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAreaOf, nameButtonOf, opened, openFromMenu, openGraph, paletteButton, shownBlocksOf, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAreaOf, menuOf, nameButtonOf, opened, openFromMenu, openGraph, paletteButton, shownBlocksOf, trafficSheetOf, type Box } from './docPage'
 
 // SPEC-014 "가려지지 않게"(#305) 가운데 실제 배치가 있어야 확인되는 것: 처음 자리와 전체 보기가 안쪽 영역에 드는지, 카드에 가려지는 블록을
 // 고르면 캔버스가 밀리는지, 놓는 자리, ＋ 의 종류 판과 올리면 뜨는 정보가 조각에 가려지지 않는지. 네모의 계산은 src/canvas/innerArea.test.ts · viewport.test.ts
@@ -54,6 +54,9 @@ async function drag(page: Page, from: Point, by: Point): Promise<void> {
   await page.mouse.down()
   await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 8 })
   await page.mouse.up()
+  // 캔버스를 밀고 놓으면 React Flow(d3-drag)가 이어 오는 click 하나를 삼키는 처리기를 타이머 0 까지 둔다. 브라우저는 입력을 타이머보다
+  // 먼저 돌려서, 쉬지 않고 이어 누른 Enter 의 click 까지 삼켜진다. 그 타이머가 지난 뒤에 돌아간다
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
 }
 
 const plusOf = (page: Page): Locator => canvasOf(page).getByRole('button', { name: '이어 놓기' })
@@ -234,6 +237,27 @@ test.describe('SPEC-014 가려지지 않게 — ＋ 의 종류 판과 올리면 
     await expect(blockNamed(page, 'SQS')).toHaveAccessibleName(/, 고름$/)
   })
 
+  for (const [where, x, y] of [
+    ['오른쪽 아래 구석', 1170, 610],
+    ['놓기 조각 옆', 1170, 400],
+    ['조작 조각 위', 700, 610],
+  ] as const) {
+    test(`${where}의 블록에서 펼친 종류 판이 그 블록과 이름표를 덮지 않는다`, async ({ page }) => {
+      await visit(page)
+      const api = await boxOf(blockNamed(page, 'API 서버'))
+      await drag(page, await emptyFloorPoint(page), { x: x - (api.x + api.width), y: y - (api.y + api.height) })
+      await expect.poll(async () => Math.abs((await boxOf(blockNamed(page, 'API 서버'))).x + api.width - x)).toBeLessThan(2)
+      await blockNamed(page, 'API 서버').click({ position: { x: 30, y: 30 } })
+      await plusOf(page).click()
+
+      const [picker, block] = [await boxOf(pickerOf(page)), await boxOf(blockNamed(page, 'API 서버'))]
+      // ＋ 는 블록의 모서리에 걸쳐 있어 판의 끝이 블록의 안쪽 여백까지는 온다. 안의 그림과 숫자는 덮지 않는다
+      expect(overlaps(picker, { x: block.x + 10, y: block.y + 10, width: block.width - 20, height: block.height - 20 })).toBe(false)
+      expectWithin(innerAreaOf(page, { card: true }), picker, '종류 판')
+      await expectPickerOnTop(page)
+    })
+  }
+
   test('＋ 가 조각 밑에 들어가 있어도 키보드로 펼친 판은 조각보다 위에 보이고, 캔버스를 확대하면 판이 ＋ 를 따라간다', async ({ page }) => {
     await visit(page)
     const api = await boxOf(blockNamed(page, 'API 서버'))
@@ -241,15 +265,10 @@ test.describe('SPEC-014 가려지지 않게 — ＋ 의 종류 판과 올리면 
     await expect.poll(async () => Math.abs((await boxOf(blockNamed(page, 'API 서버'))).x + api.width - 1240)).toBeLessThan(2)
     await blockNamed(page, 'API 서버').focus()
     await page.keyboard.press('Enter')
-    // 고른 직후 React Flow 가 블록을 다시 재는 동안(숨김) 누른 키는 사라진다. 다시 보인 뒤에 누르고, 판이 열릴 때까지 되풀이한다
-    await expect(plusOf(page)).toBeVisible()
-    await shownBlocksOf(page)
     await page.keyboard.press('Tab')
     await expect(plusOf(page)).toBeFocused()
-    await expect(async () => {
-      if ((await pickerOf(page).count()) === 0) await page.keyboard.press('Enter')
-      await expect(pickerOf(page).getByRole('button').first()).toBeFocused({ timeout: 500 })
-    }).toPass()
+    await page.keyboard.press('Enter')
+    await expect(pickerOf(page).getByRole('button').first()).toBeFocused()
     await expectPickerOnTop(page)
 
     const before = await boxOf(pickerOf(page))
@@ -294,5 +313,77 @@ test.describe('SPEC-014 가려지지 않게 — ＋ 의 종류 판과 올리면 
     await blockNamed(page, 'ALB').click()
     await expect(tip).toContainText('로드 밸런서 · ALB')
     await expect(async () => expectWithin(innerAreaOf(page, { card: true }), await boxOf(tip), 'ALB 의 정보')).toPass()
+  })
+  test('트래픽 판 · 비용 내역 · 이름 메뉴를 연 채 블록에 올리면 뜨는 정보가 그것과 겹치지 않는다', async ({ page }) => {
+    await visit(page)
+    await openFromMenu(page, '자동 확장하는 API')
+    const tip = page.getByRole('tooltip')
+    const opened = [
+      { button: page.getByRole('button', { name: '모양 · 길이' }), part: trafficSheetOf(page) },
+      { button: page.getByRole('button', { name: /^비용 시간당/ }), part: page.getByRole('group', { name: '비용 내역' }) },
+      { button: nameButtonOf(page), part: menuOf(page) },
+    ]
+    for (const { button, part } of opened) {
+      await button.click()
+      await expect(part).toBeVisible()
+      const partBox = await boxOf(part)
+      let seen = 0
+      for (const name of ['사용자', 'ALB', 'API 서버', 'DB']) {
+        const block = await boxOf(blockNamed(page, name))
+        const { x, y } = centerOf(block)
+        if (overlaps(partBox, { x, y, width: 1, height: 1 })) continue // 판에 가려진 블록에는 올릴 수 없다
+        await page.mouse.move(x, y)
+        await expect(tip).toContainText(name)
+        const box = await boxOf(tip)
+        expect(overlaps(box, partBox), name).toBe(false)
+        expectWithin({ x: 0, y: 0, width: 1280, height: 720 }, box, name)
+        seen += 1
+      }
+      expect(seen).toBeGreaterThan(0)
+      await page.keyboard.press('Escape')
+      await expect(part).toHaveCount(0)
+    }
+  })
+})
+
+test.describe('SPEC-014 고른 직후의 키', () => {
+  test('블록을 고르는 동안 블록이 한 번도 숨지 않아, 고르자마자 누른 키가 사라지지 않는다', async ({ page }) => {
+    await visit(page)
+    // 숨은 적이 있는지 적는다: 블록을 감싼 것의 style 이 바뀔 때마다 본다(React Flow 가 visibility 를 여기에 적는다)
+    const hiddenCount = await page.evaluateHandle(() => {
+      const seen = { count: 0 }
+      const watch = new MutationObserver((records) => {
+        for (const { target } of records) if (target instanceof HTMLElement && target.matches('.react-flow__node') && target.style.visibility === 'hidden') seen.count += 1
+      })
+      watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] })
+      return seen
+    })
+    for (const name of ['API 서버', 'ALB', '큐', 'DB']) {
+      await blockNamed(page, name).focus()
+      // 기다리지 않고 잇달아: 고르기 → 한 칸 옮기기 → 되돌리기
+      const before = await boxOf(blockNamed(page, name))
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowDown')
+      await expect(blockNamed(page, name)).toHaveAccessibleName(/, 고름$/)
+      await expect.poll(async () => (await boxOf(blockNamed(page, name))).y).toBeGreaterThan(before.y + 5)
+      await expect(blockNamed(page, name)).toBeFocused()
+      await page.keyboard.press('Escape')
+    }
+    expect(await hiddenCount.evaluate(({ count }) => count)).toBe(0)
+  })
+
+  test('고르자마자 Tab 을 누르면 ＋ 로 가고 Enter 로 종류 판이 열린다(숨은 ＋ 를 건너뛰지 않는다)', async ({ page }) => {
+    await visit(page)
+    for (let count = 0; count < 10; count += 1) {
+      await blockNamed(page, 'API 서버').focus()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Tab')
+      await expect(plusOf(page)).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(pickerOf(page).getByRole('button').first()).toBeFocused()
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(cardOf(page)).toHaveCount(0)
+    }
   })
 })
