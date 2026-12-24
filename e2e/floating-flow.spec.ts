@@ -64,7 +64,10 @@ test.describe('SPEC-014 뜬 화면 틀 — 전체', () => {
 
     const work = await measureFrames(page)
     test.info().annotations.push({ type: '프레임', description: JSON.stringify(work) })
-    expect(await elapsedSeconds(page), '재는 동안 계산이 돈다').toBeLessThan(300)
+    // 재는 동안 계산이 돌고 있었다(시험이 끝나 멈춘 화면을 재지 않았다)
+    const elapsed = await elapsedSeconds(page)
+    expect(elapsed).toBeGreaterThan(30)
+    expect(elapsed).toBeLessThan(300)
     expect(work.cpu, JSON.stringify(work)).toBeLessThan(FRAME_MS)
   })
 })
