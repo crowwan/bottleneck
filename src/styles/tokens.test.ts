@@ -6,6 +6,7 @@ import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/fram
 import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
 import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
+import { PENDING_LIFT, PLATE_H, POD } from '../inside/insideSize'
 import { contrast } from '../test/contrast'
 import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
 
@@ -383,6 +384,39 @@ describe('디자인 토큰', () => {
         'var(--radius-md)',
         'var(--shadow-float)',
       ])
+    })
+  })
+
+  describe('SPEC-017 안쪽 그림', () => {
+    const facesOf = (name: string) => ['top', 'left', 'right'].map((face) => `--color-${name}-${face}`)
+    const brightness = (name: string) => ratio(name, '--color-ink')
+
+    it('높이를 정하는 값(src/inside/insideSize)은 토큰과 같다', () => {
+      expect([pixels('--inside-plate-h'), pixels('--inside-pod-h'), pixels('--inside-pending-lift')]).toEqual([PLATE_H, POD.h, PENDING_LIFT])
+    })
+
+    it.each(['plate', 'pod', 'pod-other'])('%s 의 면 셋은 윗면 · 왼쪽 · 오른쪽 차례로 어두워지고, 이웃한 면이 밝기로 갈린다', (name) => {
+      const [top, left, right] = facesOf(name)
+      for (const [bright, dark] of [[top, left], [left, right]]) {
+        expect(brightness(bright)).toBeGreaterThan(brightness(dark))
+        expect(ratio(bright, dark)).toBeGreaterThanOrEqual(1.2)
+      }
+    })
+
+    it('진한 파드는 판과 옅은 파드의 윗면에서 3:1 을 넘어, 색을 못 봐도 어느 것이 고른 것인지 갈린다', () => {
+      for (const face of facesOf('pod')) {
+        expect(ratio(face, '--color-plate-top')).toBeGreaterThanOrEqual(3)
+        expect(ratio(face, '--color-pod-other-top')).toBeGreaterThanOrEqual(3)
+      }
+    })
+
+    it('윤곽(먹 · 회색)은 판과 바닥에서 3:1, 옆면의 노드 이름은 4.5:1 을 넘는다', () => {
+      for (const line of ['--color-ink', '--color-edge']) {
+        expect(ratio(line, '--color-plate-top')).toBeGreaterThanOrEqual(3)
+        expect(ratio(line, '--color-inside-band')).toBeGreaterThanOrEqual(3)
+      }
+      expect(ratio('--color-ink', '--color-plate-left')).toBeGreaterThanOrEqual(4.5)
+      expect(ratio('--color-ink', '--color-inside-band')).toBeGreaterThanOrEqual(4.5)
     })
   })
 

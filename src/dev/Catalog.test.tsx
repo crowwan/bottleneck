@@ -62,7 +62,17 @@ describe('디자인 카탈로그', () => {
       '패널의 값 한 줄',
       '뜬 화면 틀',
       '카드',
+      '클러스터 안',
     ])
+  })
+
+  it('SPEC-017 클러스터 안의 그림을 작은 것 · Deployment 둘 · 노드 서른과 파드 삼백 · 그리는 끝을 넘는 것으로 보인다', () => {
+    render(<Catalog />)
+    const pictures = within(screen.getByRole('region', { name: '클러스터 안' })).getAllByRole('img', { name: /^EKS 클러스터/ })
+    const counts = pictures.map((picture) => [picture.querySelectorAll('.inside-plate').length, picture.querySelectorAll('.inside-pod').length])
+    // 마지막: 판 서른, 파드 16 + 29 × 4, Pending 8
+    expect(counts).toEqual([[3, 9], [3, 12], [30, 300], [30, 140]])
+    for (const text of ['+4', '+4 노드']) expect(within(pictures[3]).getAllByText(text).length).toBeGreaterThan(0)
   })
 
   it('SPEC-013 비용 단추가 있는 위 줄을 폭 1280 · 760 · 390 에서 보통 · 긴 값 · 넓은 글꼴로 보이고, 1024 미만은 짧은 글자다', () => {

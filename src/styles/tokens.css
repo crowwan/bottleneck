@@ -211,6 +211,26 @@
   --frame-pad: 20px;
   --frame-head-h: 28px;
 
+  /* 안쪽 그림(SPEC-017). 영역의 띠, 노드 판과 파드 상자의 면 셋(윗면 / 왼쪽 옆면 / 오른쪽 옆면. 윗면이 가장 밝고 오른쪽이 가장 어둡다).
+   * 새 색상 없이 먹과 회색의 밝기만 다르다. other 는 고르지 않은 Deployment 의 파드.
+   * 높이 셋(판, 파드, Pending 이 떠 있는 높이)은 src/inside/insideSize.ts 와 같은 값이다. 나머지 비례는 그 파일에만 있다 */
+  --color-inside-band: #E9ECEF;
+  --color-plate-top: var(--color-block);
+  --color-plate-left: var(--color-track);
+  --color-plate-right: var(--color-line);
+  --color-pod-top: #5A616B;
+  --color-pod-left: #34383E;
+  --color-pod-right: var(--color-ink);
+  --color-pod-other-top: var(--color-track);
+  --color-pod-other-left: #C9CED6;
+  --color-pod-other-right: var(--color-ink-disabled);
+  --inside-plate-h: 24px;
+  --inside-pod-h: 34px;
+  --inside-pending-lift: 96px;
+  /* 판과 상자의 윤곽, 그림 위에 얹힌 글자의 둘레 */
+  --inside-line-w: 1.2px;
+  --inside-halo-w: 4px;
+
   /* 제목 있는 창(SPEC-007). 창의 폭, 화면 끝과 창 사이에 남기는 거리(창 안의 좌우 여백도 같다) */
   --dialog-w: 460px;
   --dialog-edge: 16px;
