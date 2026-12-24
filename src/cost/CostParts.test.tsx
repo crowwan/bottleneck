@@ -6,13 +6,8 @@ import { CostButton } from './CostButton'
 const noop = () => undefined
 
 describe('SPEC-013 비용 단추', () => {
-  it('"비용 시간당 $0.50"이 보이고, 이름에 시간당과 한 달 값이 있다', () => {
-    render(<CostButton hourly={0.5} monthly={366} short={false} expanded={false} onToggle={noop} />)
-    expect(screen.getByRole('button', { name: '비용 시간당 $0.50, 한 달 $366. 내역 보기' })).toHaveTextContent('비용 시간당 $0.50')
-  })
-
-  it('짧은 글자는 "$0.50/시간"이고 이름은 그대로다', () => {
-    render(<CostButton hourly={0.5} monthly={366} short expanded={false} onToggle={noop} />)
+  it('"$0.50/시간"이 보이고, 이름에 비용이라는 말과 시간당 · 한 달 값이 있다', () => {
+    render(<CostButton hourly={0.5} monthly={366} expanded={false} onToggle={noop} />)
     const button = screen.getByRole('button', { name: '비용 시간당 $0.50, 한 달 $366. 내역 보기' })
     expect(button).toHaveTextContent('$0.50/시간')
     expect(button).not.toHaveTextContent('비용')
@@ -20,18 +15,18 @@ describe('SPEC-013 비용 단추', () => {
 
   it('펼침을 알리고 누르면 한 번 부른다', () => {
     const onToggle = vi.fn()
-    const { rerender } = render(<CostButton hourly={0} monthly={0} short={false} expanded={false} onToggle={onToggle} />)
+    const { rerender } = render(<CostButton hourly={0} monthly={0} expanded={false} onToggle={onToggle} />)
     expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(screen.getByRole('button'))
     expect(onToggle).toHaveBeenCalledTimes(1)
 
-    rerender(<CostButton hourly={0} monthly={0} short={false} expanded controls="cost" onToggle={onToggle} />)
+    rerender(<CostButton hourly={0} monthly={0} expanded controls="cost" onToggle={onToggle} />)
     expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button')).toHaveAttribute('aria-controls', 'cost')
   })
 
   it('값이 바뀔 때 읽지 않게 알림 영역 안에 있지 않다', () => {
-    const { container } = render(<CostButton hourly={0.5} monthly={366} short={false} expanded={false} onToggle={noop} />)
+    const { container } = render(<CostButton hourly={0.5} monthly={366} expanded={false} onToggle={noop} />)
     expect(container.querySelector('[aria-live], [role="status"], [role="alert"], output')).toBeNull()
   })
 })

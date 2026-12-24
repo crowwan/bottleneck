@@ -4,7 +4,7 @@ import { blockNamed, boxOf, cardOf, closeTraffic, emptyFloorPoint, exportFile, i
 // SPEC-014 요약 · 조작 조각과 트래픽 판(#306) 가운데 실제 모양과 포커스가 있어야 확인되는 것.
 // 무엇이 어디에 있고 값이 어떻게 이어지는지는 src/AppPieces.test.tsx
 
-const PIECE_H = 48 // --piece-h
+const PIECE_H = 46 // --piece-h
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치를 모두 담은 아주 긴 이름의 아키텍처'
 const LONG_ELEMENT = '결제와 주문과 알림을 모두 담은 데이터베이스'
 
