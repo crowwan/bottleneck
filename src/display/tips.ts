@@ -1,6 +1,6 @@
 // 계산 결과 → 올리면 뜨는 정보의 내용 (SPEC-002 "올리면 뜨는 정보"의 값 목록 표)
 // 이름, "종류 · 제품 · 주요 설정" 한 줄, 값 목록([이름, 값]). 상태와 배지 글자는 블록 값(blocks.ts)의 것을 그대로 쓴다.
-// 블록의 보조 숫자에서 뺀 시간의 이름("응답 시간", "대기 시간")은 여기 줄 이름으로 있다
+// 블록의 숫자는 하나(얼마나 찼나)라 나머지 값은 모두 여기에 이름과 함께 있다(SPEC-016)
 import type { ElementBlockProps } from '../element/ElementBlock'
 import type { ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
@@ -28,12 +28,22 @@ export function withBlockState(text: TipText, block: ElementBlockProps): Tip {
 }
 
 const CAUSE_TERM = '원인'
+const USAGE_TERM = '사용률'
+const REJECTED_TERM = '거절'
+const PILED_TERM = '쌓임'
 const NOW_VALUES = 3
 
-// 카드의 "지금" 구역(SPEC-014): 값 목록에서 위의 셋과, 따라 무너졌으면 원인 한 줄
+// 카드의 "지금" 구역(SPEC-014 · 016): 값 목록에서 위의 셋과, 따라 무너졌으면 원인 한 줄.
+// 블록에 있는 사용률과, 있다가 없어져 아래 칸의 자리를 옮기는 거절은 뺀다. 쌓임과 바로 뒤의 시간(응답 시간 · 대기 시간)은
+// 한 줄이다: 둘 다 블록에서 빠진 값인데 줄을 더하면 높이 720 에서 첫 설정 칸이 스크롤 뒤로 밀린다
 export function nowRowsOf(rows: readonly TipRow[]): readonly TipRow[] {
-  const isCause = ([term]: TipRow) => term === CAUSE_TERM
-  return [...rows.filter((row) => !isCause(row)).slice(0, NOW_VALUES), ...rows.filter(isCause)]
+  const values = rows.filter(([term]) => term !== CAUSE_TERM && term !== USAGE_TERM && term !== REJECTED_TERM)
+  const piledAt = values.findIndex(([term]) => term === PILED_TERM)
+  if (piledAt >= 0) {
+    const [[piledTerm, piled], [timeTerm, time]] = values.slice(piledAt, piledAt + 2)
+    values.splice(piledAt, 2, [`${piledTerm} · ${timeTerm}`, `${piled} · ${time}`])
+  }
+  return [...values.slice(0, NOW_VALUES), ...rows.filter(([term]) => term === CAUSE_TERM)]
 }
 
 // 처리 한도·사용률이 없는 요소(SPEC-001 "예외와 경계 상황")의 값
@@ -66,11 +76,11 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
       ]
     }
     case 'loadBalancer':
-      return [...loadRows(values), ...when(values.rejected, ['거절', perSecond(values.rejected)])]
+      return [...loadRows(values), ...when(values.rejected, [REJECTED_TERM, perSecond(values.rejected)])]
     case 'compute':
       return [
         ...loadRows(values),
-        ['쌓임', `${formatWhole(values.queue)}건`],
+        [PILED_TERM, `${formatWhole(values.queue)}건`],
         ['응답 시간', formatDuration(values.responseTime)],
         ...when(values.timedOut, ['타임아웃', perSecond(values.timedOut)]),
         ...podRows(values, result.cluster),
@@ -80,7 +90,7 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
       return [
         ['들어오는 양', perSecond(queue.incoming)],
         ['꺼내 가는 양', perSecond(queue.outgoing)],
-        ['쌓임', `${formatWhole(queue.stored)}건`],
+        [PILED_TERM, `${formatWhole(queue.stored)}건`],
         ['대기 시간', waitOf(queue)],
         ['기다려도 되는 시간', formatDuration(element.settings.maxWait)],
       ]
@@ -88,13 +98,13 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
     case 'cache':
       return [...loadRows(values), ['적중률', formatPercent(element.settings.hitRate)]]
     case 'db':
-      return [...loadRows(values), ['쌓임', `${formatWhole(values.queue)}건`], ['응답 시간', formatDuration(values.responseTime)]]
+      return [...loadRows(values), [PILED_TERM, `${formatWhole(values.queue)}건`], ['응답 시간', formatDuration(values.responseTime)]]
     case 'externalApi':
       return [
         ['들어오는 양', perMinute(values.incoming)],
         ['한도', values.capacity === null ? NONE : perMinute(values.capacity)],
-        ['사용률', usageOf(values)],
-        ...when(values.rejected, ['거절', perMinute(values.rejected)]),
+        [USAGE_TERM, usageOf(values)],
+        ...when(values.rejected, [REJECTED_TERM, perMinute(values.rejected)]),
       ]
   }
 }
@@ -104,7 +114,7 @@ function loadRows(values: ElementResult): TipRow[] {
   return [
     ['들어오는 양', perSecond(values.incoming)],
     ['처리 한도', values.capacity === null ? NONE : perSecond(values.capacity)],
-    ['사용률', usageOf(values)],
+    [USAGE_TERM, usageOf(values)],
   ]
 }
 

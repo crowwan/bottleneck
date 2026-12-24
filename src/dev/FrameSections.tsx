@@ -46,7 +46,7 @@ export function DiagramFrameSection() {
             </ClusterFrame>
             {DIAGRAM.map(({ id, kind, name, x, y }) => (
               <div key={id} className="catalog-frame-block" style={{ left: x, top: y }}>
-                <ElementBlock kind={kind} name={name} state="ok" usage={0.5} primary="50%" secondary="500" />
+                <ElementBlock kind={kind} name={name} state="ok" usage={0.5} primary="50%" />
               </div>
             ))}
           </div>
@@ -69,7 +69,7 @@ export function FrameSections() {
                 <ClusterFrameHead head={head} selected={selected} onSelect={pressable ? noop : null} onEnter={pressable ? noop : undefined} />
               </ClusterFrame>
               <div className="catalog-frame-block" style={{ left: -FRAME.x, top: -FRAME.y }}>
-                <ElementBlock kind="compute" name="API 서버" state="warn" usage={0.9} primary="90%" secondary="900" />
+                <ElementBlock kind="compute" name="API 서버" state="warn" usage={0.9} primary="90%" />
               </div>
             </div>
             <figcaption>{caption}</figcaption>

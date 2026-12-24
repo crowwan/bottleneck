@@ -40,7 +40,7 @@ const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url),
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
 const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
-  // 블록·올리면 뜨는 정보: 숫자·이름(먹), 보조 숫자·설명(보조), 따라 무너짐 배지 글자(흰 면 위 빨강)
+  // 블록·올리면 뜨는 정보: 숫자·이름(먹), 이름표·설명(보조), 따라 무너짐 배지 글자(흰 면 위 빨강)
   // 클러스터 칸(SPEC-006 AC-27)의 머리(먹·보조), 상자의 글자·범례(보조), "자리 없음 N"(진한 주황)
   ['--color-block', ['--color-ink', '--color-ink-sub', '--color-down-ink', '--color-warn-ink']],
   // 바닥: 블록 아래 이름표(보조), 카탈로그 글자

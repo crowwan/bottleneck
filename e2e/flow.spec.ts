@@ -70,19 +70,19 @@ async function elapsedRises(page: Page, previous: number): Promise<number> {
   return seconds(page)
 }
 
-// 블록 이름에서 읽는 값: "쌓임 N" 의 N, "사용률 N%" 의 N
+// 블록 이름에서 읽는 값: "대기 N%" 의 N, "사용률 N%" 의 N
 async function readingOf(page: Page, name: string, pattern: RegExp): Promise<number> {
   const label = (await blockNamed(page, name).getAttribute('aria-label')) ?? ''
   const match = pattern.exec(label)
   return match ? Number(match[1].replaceAll(',', '')) : Number.NaN
 }
 
-const PILED = /쌓임 ([\d,]+)/
+const WAITED = /대기 ([\d,]+)%/
 const USAGE = /사용률 ([\d,]+)%/
 
-// 블록의 큰 숫자(보이는 글자). 접근성 이름이 아니라 화면에 그려진 글자 줄을 읽는다
+// 블록의 숫자(보이는 글자). 접근성 이름이 아니라 화면에 그려진 글자를 읽는다
 function primaryText(page: Page, name: string): Promise<string> {
-  return blockNamed(page, name).locator('.element-block-numbers').innerText()
+  return blockNamed(page, name).locator('.element-block-primary').innerText()
 }
 
 // 처음 자리 놓기(요소를 잰 뒤 한 번)가 끝날 때까지: 블록이 다 보이고 자리가 더 바뀌지 않는다
@@ -138,7 +138,7 @@ test.describe('SPEC-003 놓고 잇기 — 전체 흐름', () => {
     // 작업 처리를 하나로 줄여 큐에 쌓이게 한다(설정 바꾸기)
     await blockNamed(page, '작업 처리').click()
     await setField(page, '개수', '1')
-    await expect.poll(() => readingOf(page, '큐', PILED)).toBeGreaterThan(20)
+    await expect.poll(() => readingOf(page, '큐', WAITED)).toBeGreaterThan(20)
     await expect(blockNamed(page, '작업 처리')).toHaveAccessibleName(/사용률 100%/)
     elapsed = await elapsedRises(page, elapsed)
 
@@ -146,17 +146,17 @@ test.describe('SPEC-003 놓고 잇기 — 전체 흐름', () => {
     // 이어 간 뒤 잇기 전에는 걸음이 지나도 0 이다
     await page.getByRole('button', { name: '멈춤' }).click()
     await expect(page.getByRole('button', { name: '이어 가기' })).toBeVisible()
-    expect(await readingOf(page, '큐', PILED)).toBeGreaterThan(20)
+    expect(await readingOf(page, '큐', WAITED)).toBeGreaterThan(20)
     await removeBlock(page, '큐')
     await paletteButton(page, '큐').click()
-    await expect(blockNamed(page, 'SQS')).toHaveAccessibleName(/쌓임 0, 고름$/)
+    await expect(blockNamed(page, 'SQS')).toHaveAccessibleName(/대기 0%, 고름$/)
     await page.getByRole('button', { name: '이어 가기' }).click()
     elapsed = await elapsedRises(page, elapsed)
-    await expect(blockNamed(page, 'SQS')).toHaveAccessibleName(/쌓임 0, 고름$/)
+    await expect(blockNamed(page, 'SQS')).toHaveAccessibleName(/대기 0%, 고름$/)
 
     // 큐가 없어진 작업 처리는 들어오는 것이 없어 0% — 보이는 글자도 새 값이다
     await expect(blockNamed(page, '작업 처리')).toHaveAccessibleName(/사용률 0%/)
-    await expect.poll(() => primaryText(page, '작업 처리')).toMatch(/^0%/)
+    await expect.poll(() => primaryText(page, '작업 처리')).toBe('0%')
     await removeBlock(page, '작업 처리')
     await removeBlock(page, '외부 AI API')
     elapsed = await elapsedRises(page, elapsed)
@@ -171,7 +171,7 @@ test.describe('SPEC-003 놓고 잇기 — 전체 흐름', () => {
     await page.mouse.up()
     await expect(connectionNamed(page, '넣기: API 서버에서 SQS까지')).toHaveCount(1)
     await expect.poll(() => dotsOn(page, '넣기: API 서버에서 SQS까지').count()).toBeGreaterThan(0)
-    await expect.poll(() => readingOf(page, 'SQS', PILED)).toBeGreaterThan(0)
+    await expect(blockNamed(page, 'SQS')).toHaveAccessibleName(/대기 막힘/) // 아직 꺼내 가는 것이 없다
     elapsed = await elapsedRises(page, elapsed)
 
     // ＋ 로 꺼내는 컴퓨트(EKS)와 그 뒤의 외부 API 를 이어 놓는다. 이은 다음 걸음부터 게이지가 차고 점이 흐른다

@@ -61,9 +61,9 @@ export function QuickSections() {
       <Section title="고르는 네모">
         <p className="catalog-caption">Shift 를 누른 채 빈 곳에서 끄는 동안. 네모에 걸친 블록(고름)과 걸치지 않은 블록</p>
         <div className="catalog-floor catalog-blocks catalog-select-box">
-          <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" selected />
-          <ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" secondary="초당 300" selected />
-          <ElementBlock kind="cache" name="캐시" state="ok" usage={0.3} primary="30%" secondary="초당 900" />
+          <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" selected />
+          <ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" selected />
+          <ElementBlock kind="cache" name="캐시" state="ok" usage={0.3} primary="30%" />
           <div className="react-flow__selection" aria-hidden="true" />
         </div>
       </Section>

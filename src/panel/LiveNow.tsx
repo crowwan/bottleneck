@@ -5,7 +5,7 @@ import { STATE_LABELS } from '../element/kinds'
 import { StatusBadge } from '../element/StatusBadge'
 import type { TipStore } from '../tip/tipStore'
 
-// 고른 요소의 지금 값(SPEC-014 "카드"의 "지금"). 올리면 뜨는 정보와 같은 저장소에서 읽어 두 곳이 같은 글자다. 값이 그대로면 다시 그리지 않는다
+// 고른 요소의 지금 값(SPEC-014 "카드"의 "지금", 고르는 법은 nowRowsOf). 올리면 뜨는 정보와 같은 저장소에서 읽어 두 곳이 같은 글자다. 값이 그대로면 다시 그리지 않는다
 export function LiveNow({ tips, elementId }: { tips: TipStore; elementId: string }) {
   const tip = useSyncExternalStore(tips.subscribe, () => tips.get(elementId))
   if (tip?.type !== 'element') return null

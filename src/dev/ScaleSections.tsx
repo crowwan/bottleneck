@@ -77,8 +77,8 @@ export function ScaleSections() {
       <Section title="쉬는 중">
         <p className="catalog-caption">파드가 0개이고 들어오는 것도 없는 컴퓨트: 괜찮음 상태에 회색 테두리 배지, 빈 게이지. 평소 / 고름</p>
         <div className="catalog-floor catalog-blocks">
-          <ElementBlock kind="compute" name="워커" state="ok" badge="쉬는 중" usage={0} primary="0%" secondary="60ms" />
-          <ElementBlock kind="compute" name="워커" state="ok" badge="쉬는 중" usage={0} primary="0%" secondary="60ms" selected />
+          <ElementBlock kind="compute" name="워커" state="ok" badge="쉬는 중" usage={0} primary="0%" />
+          <ElementBlock kind="compute" name="워커" state="ok" badge="쉬는 중" usage={0} primary="0%" selected />
         </div>
       </Section>
 
