@@ -26,6 +26,8 @@ const shortcutStyles = withoutComments(readFileSync(new URL('../controls/Shortcu
 const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css', import.meta.url), 'utf8'))
 // 클러스터 틀(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
 const frameStyles = withoutComments(readFileSync(new URL('../canvas/ClusterFrame.css', import.meta.url), 'utf8'))
+// 구성도 틀과 길(SPEC-016). 실제로 쓴 토큰을 읽어 잰다
+const diagramStyles = withoutComments(readFileSync(new URL('../canvas/DiagramFrames.css', import.meta.url), 'utf8'))
 // 클러스터 칸의 파드(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
 const clusterStyles = withoutComments(readFileSync(new URL('../cluster/Cluster.css', import.meta.url), 'utf8'))
 // 비용 보기(SPEC-013). 실제로 쓴 토큰을 읽어 잰다
@@ -484,6 +486,31 @@ describe('디자인 토큰', () => {
     it('AC-17 고른 틀의 선은 고른 블록의 링과 같은 굵기의 실선이라 색을 못 봐도 갈린다', () => {
       const selected = rules(frameStyles).find(({ selector }) => selector === ".cluster-frame[data-selected='true']::before")
       expect(selected?.body.get('border')).toBe('var(--select-ring-w) solid var(--color-selected)')
+    })
+  })
+
+  describe('SPEC-016 구성도 틀', () => {
+    const subnet = () => veiled('--color-subnet', '--color-canvas')
+
+    it('선은 바닥과 서브넷의 면에서 3:1, 이름표는 두 면에서 4.5:1 을 넘는다', () => {
+      const used = (property: string) => [...new Set(rules(diagramStyles).flatMap(({ body }) => tokensIn(body.get(property))))]
+      expect(used('stroke')).toEqual(['--color-edge'])
+      expect(used('color')).toEqual(['--color-ink-sub'])
+      for (const ground of [tokenValue(sheet, '--color-canvas'), subnet()]) {
+        expect(contrast(tokenValue(sheet, '--color-edge'), ground)).toBeGreaterThanOrEqual(3)
+        expect(contrast(tokenValue(sheet, '--color-ink-sub'), ground)).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it('서브넷의 면 위에서 길이 바닥 위에서보다 묻히지 않는다', () => {
+      const road = tokenValue(sheet, '--color-road')
+      expect(contrast(road, subnet())).toBeGreaterThan(contrast(road, tokenValue(sheet, '--color-canvas')))
+    })
+
+    it('색을 쓰지 않는다: 리전의 긴 점선만 끊기고, 서브넷만 면이 있다', () => {
+      const having = (property: string) => rules(diagramStyles).filter(({ body }) => body.has(property)).map(({ selector }) => selector)
+      expect(having('stroke-dasharray')).toEqual([".diagram-frame[data-kind='region'] .diagram-frame-line rect"])
+      expect(having('background')).toEqual([".diagram-frame:is([data-kind='public'], [data-kind='private'], [data-kind='data'])"])
     })
   })
 

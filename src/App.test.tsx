@@ -6,6 +6,7 @@ import { APP_VERSION, releaseVersionOf } from './release/version'
 import { overlaps } from './edit/footprint'
 import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
+import { BASELINE_BEFORE_FRAMES } from './test/examplesBeforeFrames'
 import { EXAMPLES, exampleById } from './sim/examples'
 import { PRODUCTS, DEFAULT_CLUSTER } from './sim/products'
 import { compute, connect, HUNDRED, source } from './sim/testing'
@@ -1372,7 +1373,7 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   })
 
   it('AC-13 오른쪽 자리가 차 있으면 아래 줄(180px)로 내려간다(API 서버 → 캐시·작업 처리 자리를 지나 (600, 360))', () => {
-    renderApp()
+    renderApp({ architecture: BASELINE_BEFORE_FRAMES })
     fireEvent.click(block('API 서버'))
     fireEvent.click(plusButton())
 
@@ -1461,7 +1462,7 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     // Enter 를 막지 않아야(preventDefault 없음) 브라우저가 단추를 누른다
     const notPrevented = fireEvent.keyDown(plusButton(), { key: 'Enter' })
 
-    expect(placed('API 서버')).toEqual({ x: 400, y: 0 })
+    expect(placed('API 서버')).toEqual({ x: 480, y: 0 })
     expect(notPrevented).toBe(true)
   })
 

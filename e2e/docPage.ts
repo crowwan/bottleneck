@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Locator, type Page } from '@playwright/test'
+import { serializeArchitecture } from '../src/sim/format'
+import { BASELINE_BEFORE_FRAMES } from '../src/test/examplesBeforeFrames'
 
 // SPEC-004 저장과 예시의 E2E 가 같이 쓰는 도우미: 캔버스·위 줄의 이름 단추와 메뉴·알림·놓기 줄을 찾고,
 // 메뉴로 열기·내보내기·불러오기를 한다(autosave·doc-menu·kept·file·save-flow, #92 에서 모음)
@@ -176,6 +178,14 @@ async function loadFonts(page: Page): Promise<void> {
 export async function openFromMenu(page: Page, name: string): Promise<void> {
   await nameButtonOf(page).click()
   await rowOf(page, name).click()
+}
+
+// 처음 방문 문서를 구성도 틀 전의 자리(가로 200 · 세로 180 간격의 두 줄, 1배로 열린다)로 연다.
+// 옮기기 · 비키기 · 화면 따라가기처럼 예시의 모양이 아니라 간격과 배율로 재는 테스트가 쓴다
+export async function openTwoRows(page: Page): Promise<void> {
+  await importFile(page, { name: '두 줄.json', text: serializeArchitecture(BASELINE_BEFORE_FRAMES, '두 줄') })
+  await expect(nameButtonOf(page)).toHaveAccessibleName('두 줄')
+  await opened(page)
 }
 
 // 메뉴의 "파일로 내보내기"를 눌러 내려받은 파일의 이름과 글자

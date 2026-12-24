@@ -211,6 +211,11 @@
   --frame-pad: 20px;
   --frame-head-h: 28px;
 
+  /* 구성도 틀(SPEC-016). 서브넷의 옅은 면(흰 막이 바닥의 점을 거의 지운다), 리전의 긴 점선(칠과 틈).
+   * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/canvas/diagramRects.ts */
+  --color-subnet: rgba(255, 255, 255, 0.75);
+  --region-dash: 14px 7px;
+
   /* 안쪽 그림(SPEC-017). 영역의 띠, 노드 판과 파드 상자의 면 셋(윗면 / 왼쪽 옆면 / 오른쪽 옆면. 윗면이 가장 밝고 오른쪽이 가장 어둡다).
    * 새 색상 없이 먹과 회색의 밝기만 다르다. other 는 고르지 않은 Deployment 의 파드.
    * 높이 셋(판, 파드, Pending 이 떠 있는 높이)은 src/inside/insideSize.ts 와 같은 값이다. 나머지 비례는 그 파일에만 있다 */

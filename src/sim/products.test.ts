@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createElement, DEFAULT_CLUSTER, isDeployment, isProductId, PRODUCTS, type ProductId } from './products'
+import { createElement, DEFAULT_CLUSTER, isDeployment, isProductId, PRODUCTS, type NetworkPlace, type Product, type ProductId } from './products'
 import { emptyRoomOf, fitOf } from './room'
 
 const PLACE = { id: 'e1', name: '요소', x: 10, y: 20 }
@@ -68,5 +68,32 @@ describe('SPEC-001 흐름 계산 — 제품', () => {
         expect(source === '임의' || source.startsWith('https://')).toBe(true)
       }
     }
+  })
+})
+
+describe('SPEC-016 구성도 틀 — 제품의 자리', () => {
+  // 스펙 "틀과 그 안에 드는 것" 표 그대로
+  const PLACES: Record<ProductId, NetworkPlace> = {
+    user: 'internet',
+    externalAi: 'internet',
+    sqs: 'regional',
+    alb: 'public',
+    eks: 'private',
+    lambda: 'private',
+    rdsSmall: 'data',
+    rdsMedium: 'data',
+    rdsLarge: 'data',
+    elasticache: 'data',
+  }
+
+  it('AC-1 제품마다 드는 자리가 스펙의 표와 같다', () => {
+    expect(Object.fromEntries(Object.entries(PRODUCTS).map(([id, { network }]) => [id, network]))).toEqual(PLACES)
+  })
+
+  it('AC-1 자리가 빠진 제품은 타입 검사가 잡는다', () => {
+    const { kind, name, settings, sources } = PRODUCTS.alb
+    // @ts-expect-error 자리(network)가 없는 제품. 타입이 잡지 않게 되면 이 줄이 typecheck 에서 실패한다
+    const withoutPlace: Product = { kind, name, settings, sources }
+    expect(withoutPlace).not.toHaveProperty('network')
   })
 })

@@ -136,6 +136,7 @@ test.describe('SPEC-011 설정 패널의 알아보기', () => {
     await groupHead(page, '알아보기').click()
     for (const [name, entry] of [['사용자', '사용자'], ['ALB', '로드 밸런서 · ALB'], ['캐시', '캐시 · ElastiCache'], ['DB', 'DB · RDS'], ['큐', '큐 · SQS'], ['작업 처리', 'Lambda'], ['외부 AI API', '외부 API']]) {
       await page.keyboard.press('Escape') // 앞에 고른 것의 카드가 왼쪽의 블록을 가린다
+      await page.keyboard.press('f') // 사용자를 고르면 캔버스가 카드 밖으로 밀려, 오른쪽 끝의 블록이 놓기 조각 밑으로 간다
       await blockNamed(page, name).click()
       await expect(panelOf(page).getByRole('button', { name: `${entry} 더 보기` })).toBeAttached()
       expect(await outsideOf(cardBodyOf(page)), name).toBe(0)

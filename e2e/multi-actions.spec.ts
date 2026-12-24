@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, expectInView, exportFile, importFile, opened, shownBlocksOf, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, expectInView, exportFile, importFile, opened, shownBlocksOf, type Box, openTwoRows } from './docPage'
 
 // SPEC-009 여럿을 골랐을 때(#187) 가운데 실제 배치·포인터·포커스가 있어야 확인되는 것: 같이 끌기와 서로의 자리 차이,
 // 복제한 블록이 겹치지 않는지와 화면이 따라가는지, 네모로 고른 뒤의 화살표, 이어지는 키의 흐름. 지우기·복제의 규칙과 되돌리기는 src/AppMultiActions.test.tsx
@@ -87,11 +87,12 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 같이 끌기', () => {
   })
 
   test('AC-15 격자에 맞지 않는 요소가 섞여 있으면 끄는 블록이 격자에 맞고 서로의 자리 차이는 그대로다', async ({ page }) => {
+    await openTwoRows(page)
     const file = await exportFile(page)
     const saved: { elements: Array<{ name: string; x: number; y: number }> } = JSON.parse(file.text)
     const elements = saved.elements.map((element) => (element.name === 'API 서버' ? { ...element, x: element.x + 7, y: element.y + 5 } : element))
     await importFile(page, { name: '어긋난 자리.json', text: JSON.stringify({ ...saved, elements }) })
-    await expect(page.getByRole('banner').getByRole('button', { name: '큐로 나눈 비동기 작업' })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('button', { name: '두 줄' })).toBeVisible()
     await opened(page)
     // 목록에서 앞에 있는 API 서버가 아니라 끄는 큐가 기준이다
     await pick(page, 'API 서버', '큐')

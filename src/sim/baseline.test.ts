@@ -52,16 +52,16 @@ describe('SPEC-001 흐름 계산 — 기준 예시', () => {
     }
   })
 
-  it('왼쪽에서 오른쪽으로 한 줄, 큐 쪽은 API 서버 아래 줄에 놓인다', () => {
+  it('왼쪽에서 오른쪽으로 한 줄, 작업 처리와 외부 AI API 는 그 아래 줄, 큐는 VPC 아래라 맨 아래에 놓인다(SPEC-016)', () => {
     const mainRow = ['user', 'alb', 'api', 'cache', 'db'].map(elementById)
-    const queueRow = ['queue', 'worker', 'ai'].map(elementById)
-    for (const row of [mainRow, queueRow]) {
+    const workRow = ['worker', 'ai'].map(elementById)
+    for (const row of [mainRow, workRow]) {
       expect(new Set(row.map((element) => element.y)).size).toBe(1)
       const xs = row.map((element) => element.x)
       expect(xs).toEqual([...xs].sort((a, b) => a - b))
     }
-    expect(elementById('queue').x).toBe(elementById('api').x)
-    expect(elementById('queue').y).toBeGreaterThan(elementById('api').y)
+    expect(elementById('worker').y).toBeGreaterThan(elementById('api').y)
+    expect(elementById('queue').y).toBeGreaterThan(elementById('worker').y)
   })
 
   it('요소 블록과 이름표가 서로 겹치지 않는다', () => {
