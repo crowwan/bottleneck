@@ -149,24 +149,17 @@ describe('SPEC-009 숫자 키로 이어 놓기 — 그 밖', () => {
     expect(blocks()).toHaveLength(count)
   })
 
-  it('AC-5 연결을 골랐거나 여럿을 골랐으면 아무 일도 하지 않는다(알림도 없다)', () => {
+  it('AC-5 여럿을 골랐으면 아무 일도 하지 않는다(알림도 없다)', () => {
     renderApp()
     const count = blocks().length
-    const expectNothing = (): void => {
-      for (const digit of [1, 3, 7]) expect(pressDigit(digit)).toBe(true)
-      expect(blocks()).toHaveLength(count)
-      expect(notice()).toBeEmptyDOMElement()
-      expect(undoButton()).toBeDisabled()
-    }
-
-    fireEvent.click(connections(/^호출: 사용자에서 ALB까지/)[0])
-    expect(connections(/, 고름$/)).toHaveLength(1)
-    expectNothing()
-    expect(connections(/, 고름$/)).toHaveLength(1)
-
     fireEvent.click(block('ALB'))
     fireEvent.click(block('큐'), { shiftKey: true })
-    expectNothing()
+
+    for (const digit of [1, 3, 7]) expect(pressDigit(digit)).toBe(true)
+
+    expect(blocks()).toHaveLength(count)
+    expect(notice()).toBeEmptyDOMElement()
+    expect(undoButton()).toBeDisabled()
     expect(selectedNames()).toHaveLength(2)
   })
 
@@ -208,5 +201,42 @@ describe('SPEC-009 숫자 키로 이어 놓기 — 그 밖', () => {
     fireEvent.pointerUp(canvas())
     pressDigit(3)
     expect(blocks()).toHaveLength(count + 1)
+  })
+})
+
+describe('SPEC-015 끼워 넣기 — 연결을 고른 채 숫자 키', () => {
+  it('AC-17 그 종류가 연결 사이에 끼워지고 고른 상태가 되며 포커스도 받는다. 되돌리기 한 번에 전으로 돌아간다', () => {
+    renderApp()
+    const count = blocks().length
+    fireEvent.click(connections(/^호출: 사용자에서 ALB까지/)[0])
+    expect(connections(/, 고름$/)).toHaveLength(1)
+
+    expect(pressDigit(3)).toBe(false)
+
+    expect(blocks()).toHaveLength(count + 1)
+    expect(connections(/^호출: 사용자에서 EKS까지/)).toHaveLength(1)
+    expect(connections(/^호출: EKS에서 ALB까지/)).toHaveLength(1)
+    expect(connections(/사용자에서 ALB까지/)).toHaveLength(0)
+    expect(selectedNames()).toEqual(['EKS'])
+    expect(block('EKS')).toHaveFocus()
+    expect(notice()).toBeEmptyDOMElement()
+
+    fireEvent.click(undoButton())
+    expect(blocks()).toHaveLength(count)
+    expect(connections(/^호출: 사용자에서 ALB까지/)).toHaveLength(1)
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('AC-17 끼울 수 없는 종류면 알림이 뜨고 아무것도 바뀌지 않는다', () => {
+    renderApp()
+    const count = blocks().length
+    fireEvent.click(connections(/^호출: 사용자에서 ALB까지/)[0])
+
+    expect(pressDigit(4)).toBe(false)
+
+    expect(notice()).toHaveTextContent('사용자와 ALB 사이에 큐는 끼울 수 없습니다')
+    expect(blocks()).toHaveLength(count)
+    expect(connections(/^호출: 사용자에서 ALB까지, 고름$/)).toHaveLength(1)
+    expect(undoButton()).toBeDisabled()
   })
 })

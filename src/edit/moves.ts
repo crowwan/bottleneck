@@ -31,3 +31,9 @@ export function moveBy(editor: Editor, ids: readonly string[], dx: number, dy: n
   const result = editInBatch(editor, { type: 'moveElements', ids, dx, dy })
   return result.ok ? result.editor : editor
 }
+
+// 끌어온 블록을 놓은 연결에 끼운다(SPEC-015). 옮긴 것과 한 묶음이라 되돌리면 끌기 전으로 간다. 받지 않으면 편집 상태 그대로
+export function insertMoved(editor: Editor, id: string, connection: string): Editor {
+  const result = editInBatch(editor, { type: 'insertElement', connection, element: { id } })
+  return result.ok ? result.editor : editor
+}

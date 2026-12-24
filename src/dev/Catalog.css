@@ -156,6 +156,15 @@
   margin: var(--touch-min) var(--space-gutter) var(--space-gutter);
 }
 
+/* 넘침 견본(SPEC-015): 이름표가 선 그림의 좌표에 놓이고, 그 아래로 설명이 온다 */
+.catalog-overflow {
+  position: relative;
+}
+
+.catalog-overflow figcaption {
+  margin-top: var(--touch-min);
+}
+
 /* 위 줄 요약·조작 줄 견본: 앱의 조작 줄처럼 한 줄에 늘어놓고 좁으면 감긴다 */
 .catalog-controls {
   display: flex;

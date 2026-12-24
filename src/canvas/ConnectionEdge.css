@@ -20,6 +20,11 @@
   stroke-dasharray: var(--road-dash);
 }
 
+/* 끄는 것을 놓으면 끼워질 연결(SPEC-015): 굵기와 이어짐 · 끊김은 그대로 두고 파랗게 */
+.connection-line[data-insertable='true'] {
+  stroke: var(--color-insert);
+}
+
 /* 누르는 자리(React Flow 가 선마다 까는 보이지 않는 선): 길의 양쪽으로 --road-reach 씩 */
 .connection-road .react-flow__edge-interaction {
   stroke-width: calc(var(--road-w, var(--edge-w)) + 2 * var(--road-reach));
@@ -50,7 +55,42 @@
   fill: var(--color-ink);
 }
 
-/* 올리면 정보가 뜨는 선(SPEC-010). 고를 수 없는 좁은 화면에서는 React Flow 가 선의 포인터를 끄므로 다시 받는다 */
+.connection-arrow-insert {
+  fill: var(--color-insert);
+}
+
+/* 넘침(SPEC-015): 길의 한쪽 가장자리의 빨간 줄. 모든 길 위의 층에 그려, 굵은 길 여럿이 한 블록으로 들어와 겹쳐도 덮이지 않는다 */
+.overflow-layer {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.overflow-strip {
+  --overflow-shift: calc((var(--road-w) - var(--overflow-w)) / 2);
+  fill: none;
+  stroke: var(--color-down);
+  stroke-width: var(--overflow-w);
+  transform: translate(calc(var(--side-x) * var(--overflow-shift)), calc(var(--side-y) * var(--overflow-shift)));
+  transition: stroke-width var(--motion-road) ease-out, transform var(--motion-road) ease-out;
+}
+
+/* 넘치는 길의 이름표: 길의 가운데 곁, 두 줄("초당 500" / "한도 400"). 요소 사이의 틈(84)에 든다. 크기와 바닥은 Service 이름표와 같다 */
+.overflow-label {
+  position: absolute;
+  z-index: 1;
+  color: var(--color-down-ink);
+  background: var(--color-canvas);
+  font-size: var(--text-canvas-note);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  text-align: center;
+  white-space: pre;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+/* 올리면 흐르는 양이 뜨는 선(SPEC-015). 고를 수 없는 좁은 화면에서는 React Flow 가 선의 포인터를 끄므로 다시 받는다 */
 .connection-hover {
   pointer-events: visibleStroke;
 }

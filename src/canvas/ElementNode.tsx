@@ -9,6 +9,7 @@ import { ConnectContext } from './ConnectContext'
 import { EditContext, SelectedIdsContext, type EditActions } from './EditContext'
 import { FocusRequestContext } from './focusRequest'
 import { inPlusMenu } from './inPlusMenu'
+import { useIsInserting } from './InsertContext'
 import { PlusMenu } from './PlusMenu'
 import { elementsSelection, withLead } from './selection'
 import type { ElementNode as ElementNodeType, Side } from './toFlow'
@@ -30,6 +31,7 @@ const SIDES = ['top', 'right', 'bottom', 'left'] as const
 // - 받는 곳(connect-target): 블록 전체를 덮는 보이지 않는 곳. 잇는 중에만 포인터를 받아 블록 어디에 놓아도 붙는다
 // 잇는 동안 이을 수 없는 블록은 흐려진다(ConnectContext). 블록과 붙는 자리·받는 곳을 감싸는 상자(position: relative)가
 // 붙는 자리의 기준이다(＋ 도 여기에 놓는다).
+// 끌고 있는 이 블록이 놓으면 끼워질 연결 위에 있으면 옅어진다(밑의 파란 길이 비친다, SPEC-015).
 // 고른 블록의 오른쪽 아래에는 ＋(PlusMenu, #60). 잇는 중에는 숨고, 뒤에 이을 종류가 없는 요소(DB·외부 API)에는 없다.
 // ＋ 와 판 위의 포인터·포커스로는 올리면 뜨는 정보를 띄우지 않고, 그 안의 키는 블록의 키로 받지 않는다.
 // 블록 값은 자기 id 의 것만 저장소에서 읽는다. 값이 그대로면 다시 그리지 않는다(blockStore.ts). 사라진 요소면 아무것도 그리지 않는다.
@@ -43,6 +45,7 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
   const selectedIds = useContext(SelectedIdsContext)
   const connecting = useContext(ConnectContext)
   const focusRequest = useContext(FocusRequestContext)
+  const inserting = useIsInserting(id)
   const [hovered, setHovered] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
   // 붙는 자리는 잇는 중이 아닐 때만 보인다(잇는 동안은 잇는 중의 선과 흐려진 블록이 보인다)
@@ -120,6 +123,7 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
       <div
         ref={wrapper}
         className="element-node"
+        data-inserting={inserting || undefined}
         onPointerEnter={onPointerEnter}
         onPointerMove={hover}
         onPointerLeave={onPointerLeave}

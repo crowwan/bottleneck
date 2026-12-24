@@ -30,6 +30,13 @@ describe('SPEC-002 흐름 보기 — 처음 보이는 자리', () => {
     expect(top).toBeCloseTo(bottom, 6)
   })
 
+  it('좁은 화면에서 틀(SPEC-016)까지의 높이가 여백 48 은 못 남겨도 다 들어가면 가운데에 놓는다', () => {
+    const height = 300 // 0.88 배면 264. 띠를 펼친 캔버스 높이 283 에 여백 9.5 씩이 남는다
+    const viewport = initialViewport({ x: 0, y: -100, width: 900, height }, { x: 0, y: 0, width: 390, height: 283 })
+
+    expect(viewport.y - 100 * READABLE_ZOOM).toBeCloseTo((283 - height * READABLE_ZOOM) / 2, 6)
+  })
+
   it('AC-26 좁은 화면에서 세로로도 넘치면 위쪽 끝 요소를 여백만큼 띄워 놓는다', () => {
     const tall = { x: 0, y: 0, width: 1100, height: 1300 }
 

@@ -8,7 +8,8 @@ import type { Kind } from '../sim/architecture'
 export const DRAG_THRESHOLD = 6
 
 // 끄는 중인 종류와 포인터의 화면 자리
-export type Ghost = { readonly kind: Kind; readonly x: number; readonly y: number }
+// inserting: 지금 놓으면 연결에 끼워진다(SPEC-015)
+export type Ghost = { readonly kind: Kind; readonly x: number; readonly y: number; readonly inserting?: boolean }
 
 export type PaletteDrag = {
   subscribe(listener: () => void): () => void
@@ -16,6 +17,8 @@ export type PaletteDrag = {
   // 종류 단추에서 포인터를 누름
   press(kind: Kind, x: number, y: number): void
   move(x: number, y: number): void
+  // 지금 자리에 놓으면 연결에 끼워지는가. 움직이면 풀리므로 움직일 때마다 알린다
+  setInserting(inserting: boolean): void
   // 포인터를 뗌. 끌고 있었으면 놓을 종류와 자리, 누르기였거나 그만둔 뒤면 null
   release(): Ghost | null
   // Esc: 그만둔다. 뒤따르는 뗌·click 은 아무것도 놓지 않는다
@@ -58,6 +61,9 @@ export function createPaletteDrag(): PaletteDrag {
       if (pressed === null) return
       if (ghost === null && Math.hypot(x - pressed.x, y - pressed.y) < DRAG_THRESHOLD) return
       setGhost({ kind: pressed.kind, x, y })
+    },
+    setInserting(inserting) {
+      if (ghost !== null && inserting) setGhost({ ...ghost, inserting })
     },
     release() {
       const dropped = ghost

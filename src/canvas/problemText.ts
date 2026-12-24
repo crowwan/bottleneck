@@ -50,7 +50,34 @@ export function connectReasonText(reason: RejectReason): string | null {
 // 하나도 없으면(DB · 외부 API) 무슨 종류든 안 되므로 종류를 적지 않는다
 export function placeAfterReasonText(elementName: string, kind: Kind, connectable: readonly Kind[]): string {
   if (connectable.length === 0) return `${elementName} 뒤에는 이어 놓을 수 없습니다`
-  // 받침으로 끝나는 종류 이름은 발생원 하나다
-  const topic = `${KIND_LABELS[kind]}${kind === 'source' ? '은' : '는'}`
-  return `${elementName} 뒤에 ${topic} 이어 놓을 수 없습니다`
+  return `${elementName} 뒤에 ${topicOf(kind)} 이어 놓을 수 없습니다`
+}
+
+// 받침으로 끝나는 종류 이름은 발생원 하나다
+function topicOf(kind: Kind): string {
+  return `${KIND_LABELS[kind]}${kind === 'source' ? '은' : '는'}`
+}
+
+// 연결의 앞뒤 요소의 이름
+type EndNames = { readonly from: { readonly name: string }; readonly to: { readonly name: string } }
+
+// 끄는 동안 끼울 수 있는 연결 위에서 뜨는 안내(SPEC-015 "끼워 넣기" 1)
+export function insertHintText({ from, to }: EndNames): string {
+  return `놓으면 ${withAnd(from.name)} ${to.name} 사이에 끼워집니다`
+}
+
+// 고른 연결에 숫자 키로 끼울 수 없을 때의 알림(SPEC-015 AC-17)
+export function insertReasonText({ from, to }: EndNames, kind: Kind): string {
+  return `${withAnd(from.name)} ${to.name} 사이에 ${topicOf(kind)} 끼울 수 없습니다`
+}
+
+const SOUNDS_CLOSED = /[lmn013678]$/i // 읽으면 받침으로 끝나는 글자와 숫자(엘 · 엠 · 엔 · 영 · 일 · 삼 · 육 · 칠 · 팔)
+
+// 이름 뒤의 "와 / 과". 사람이 적은 이름이라 끝 글자를 본다
+function withAnd(name: string): string {
+  const last = name.trimEnd().at(-1) ?? ''
+  const syllable = last.charCodeAt(0) - 0xac00
+  const isHangul = syllable >= 0 && syllable <= 0xd7a3 - 0xac00
+  const closed = isHangul ? syllable % 28 > 0 : SOUNDS_CLOSED.test(last)
+  return `${name}${closed ? '과' : '와'}`
 }

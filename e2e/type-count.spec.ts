@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, boxOf, cardBodyOf, cardOf, noticeOf, opened, openFromMenu } from './docPage'
+import { blockNamed, boxOf, cardBodyOf, cardOf, enterButtonOf, insideOf, noticeOf, opened, openFromMenu } from './docPage'
 import { countText, expectWithin, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
@@ -55,6 +55,20 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expectWithin(await countText(page), BEFORE_PICK, '무너진 뒤')
     await pickApi(page)
     expectWithin(await countText(page), PICKED, '무너진 뒤 API 서버를 고른 때')
+  })
+
+  test('SPEC-017 클러스터 안은 늘 카드가 떠 있어 고른 뒤의 상한을 쓴다: 들어간 직후와 무너진 뒤', async ({ page }) => {
+    await openAutoscale(page)
+    await enterButtonOf(page).click()
+    await expect(insideOf(page)).toBeFocused()
+    await page.mouse.move(640, 640)
+    expectWithin(await countText(page), PICKED, '클러스터 안')
+    await page.keyboard.press('e')
+    await runUntilDown(page)
+    await enterButtonOf(page).click()
+    await expect(insideOf(page)).toBeFocused()
+    await page.mouse.move(640, 640)
+    expectWithin(await countText(page), PICKED, '무너진 뒤의 클러스터 안')
   })
 
   test('무너진 뒤 API 서버를 고르면 카드의 첫 설정 칸인 replicas 까지 스크롤 없이 다 보인다', async ({ page }) => {

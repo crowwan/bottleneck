@@ -347,6 +347,20 @@ describe('SPEC-017 들어가고 나오기 — 안에서의 조각', () => {
     expect(within(region('놓기')).getByRole('button', { name: '되돌리기' })).toBeDisabled()
   })
 
+  it('SPEC-015 연결을 고른 채 들어가면 안에서 숫자 키를 눌러도 끼워 넣지 않고, 나오면 연결이 고른 채라 끼워진다', () => {
+    renderApp()
+    fireEvent.click(within(canvas()).getByRole('img', { name: /ALB.*API 서버/ }))
+    fireEvent.click(frameEnter())
+    const count = () => within(canvas()).getAllByRole('group').length
+    const before = count()
+    const digit = () => fireEvent.keyDown(document.activeElement ?? document.body, { code: 'Digit2', key: '2' })
+    digit()
+    expect(count()).toBe(before)
+    pressE()
+    digit()
+    expect(count()).toBe(before + 1)
+  })
+
   it('안에서 막대 둘의 이름을 화면 구석의 범례가 말한다', () => {
     renderApp()
     expect(screen.queryByText('메모리')).toBeNull()

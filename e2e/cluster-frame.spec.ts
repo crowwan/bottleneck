@@ -187,7 +187,8 @@ test.describe('SPEC-010 캔버스의 틀', () => {
     await expect(page.getByRole('button', { name: '되돌리기' })).toBeDisabled()
   })
 
-  test('AC-20 "전체 보기"와 처음 자리가 요소가 아니라 틀(머리까지)을 여백 안에 맞춘다', async ({ page }) => {
+  test('AC-20 "전체 보기"와 처음 자리가 요소가 아니라 가장 바깥의 틀(클러스터 틀을 감싼 리전, SPEC-016)을 여백 안에 맞춘다', async ({ page }) => {
+    const region = canvasOf(page).getByText('리전 ap-northeast-2').locator('..')
     // 워커를 아래로 옮겨, 틀의 위아래가 맞추는 배율을 정하게 한다. 높이 600 은 옮긴 틀이 읽히는 배율(0.88) 위에서 맞춰지는 화면이다
     await page.setViewportSize({ width: 1280, height: 600 })
     await openTwo(page)
@@ -196,7 +197,7 @@ test.describe('SPEC-010 캔버스의 틀', () => {
     // 틀이 캔버스의 끝에서 여백(48)만큼 떨어져 있다. 요소만 맞추면 틀의 위아래가 여백을 먹는다
     const fitted = async () => {
       const canvas = await boxOf(canvasOf(page))
-      return contains({ x: canvas.x + 46, y: canvas.y + 46, width: canvas.width - 92, height: canvas.height - 92 }, await boxOf(frameOf(page)))
+      return contains({ x: canvas.x + 46, y: canvas.y + 46, width: canvas.width - 92, height: canvas.height - 92 }, await boxOf(region)) && contains(await boxOf(region), await boxOf(frameOf(page)))
     }
     expect(await fitted()).toBe(false)
 

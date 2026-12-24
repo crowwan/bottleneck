@@ -1,7 +1,7 @@
 // 클러스터 틀의 네모 (SPEC-010 "캔버스의 틀"): 모든 Deployment 블록을 이름표와 Service 이름표까지 감싼다. 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다
 import type { Rect } from '@xyflow/react'
 import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
-import type { Architecture } from '../sim/architecture'
+import type { Architecture, SimElement } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
 import { serviceBoxOf } from './servicePlace'
 import { servicePlacesOf } from './toFlow'
@@ -18,15 +18,12 @@ export function clusterFrameOf(architecture: Pick<Architecture, 'elements' | 'co
   const deployments = architecture.elements.filter(isDeployment)
   if (deployments.length === 0) return null
 
-  const sides = deployments.map(({ x, name }) => {
-    const overhang = Math.max(0, labelWidthOf(name) - BLOCK_SIZE.width) / 2 // 이름표는 블록 아래 가운데라 양옆으로 나온다
-    return { left: x - overhang, right: x + BLOCK_SIZE.width + overhang }
-  })
-  const left = Math.min(...sides.map((side) => side.left)) - FRAME_PAD
-  const right = Math.max(...sides.map((side) => side.right)) + FRAME_PAD
+  const blocks = unionOf(deployments.map(blockBoxOf))
+  const left = blocks.x - FRAME_PAD
+  const right = blocks.x + blocks.width + FRAME_PAD
   const widening = Math.max(0, FRAME_MIN_W - (right - left)) / 2
-  const top = Math.min(...deployments.map(({ y }) => y)) - BADGE_SPACE
-  const bottom = Math.max(...deployments.map(({ y }) => y)) + BLOCK_SIZE.height + LABEL_SPACE + FRAME_PAD
+  const top = blocks.y
+  const bottom = blocks.y + blocks.height + FRAME_PAD
 
   // Service 이름표가 틀의 선에 걸치지 않게, 이름표가 그보다 나가는 쪽만 넓힌다
   const services = serviceBoxesOf(architecture)
@@ -35,6 +32,21 @@ export function clusterFrameOf(architecture: Pick<Architecture, 'elements' | 'co
   const frameTop = Math.min(top, ...services.map(({ y }) => y)) - FRAME_HEAD_H // 머리의 글자도 비킨다
   const frameBottom = Math.max(bottom, ...services.map(({ y, height }) => y + height + SERVICE_BREATHING))
   return { x: frameLeft, y: frameTop, width: frameRight - frameLeft, height: frameBottom - frameTop }
+}
+
+// 블록 하나가 틀 안에서 차지하는 상자: 위의 배지 자리와 아래 이름표까지. 이름표는 블록 아래 가운데라 길면 양옆으로 나온다
+export function blockBoxOf({ x, y, name }: Pick<SimElement, 'x' | 'y' | 'name'>): Rect {
+  const overhang = Math.max(0, labelWidthOf(name) - BLOCK_SIZE.width) / 2
+  return { x: x - overhang, y: y - BADGE_SPACE, width: BLOCK_SIZE.width + 2 * overhang, height: BADGE_SPACE + BLOCK_SIZE.height + LABEL_SPACE }
+}
+
+// 네모들을 모두 감싸는 가장 작은 네모. 하나는 있어야 한다
+export function unionOf(rects: readonly Rect[]): Rect {
+  const x = Math.min(...rects.map((rect) => rect.x))
+  const y = Math.min(...rects.map((rect) => rect.y))
+  const right = Math.max(...rects.map((rect) => rect.x + rect.width))
+  const bottom = Math.max(...rects.map((rect) => rect.y + rect.height))
+  return { x, y, width: right - x, height: bottom - y }
 }
 
 function serviceBoxesOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Rect[] {
