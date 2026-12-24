@@ -67,7 +67,7 @@ function placeAt(side: Side, first: boolean): Pick<ServicePlace, 'side' | 'x' | 
 // 띄우는 값은 ServiceLabel.css 와 같은 토큰이고, 같은지는 src/styles/tokens.test.ts 가 본다
 export const EDGE_GAP = 6 // --edge-gap: 블록과 선 끝 사이
 export const EDGE_PORT_SHIFT = 28 // --edge-port-shift: 위·아래 면에서 선 끝이 블록 가운데에서 왼쪽으로 비킨 거리
-export const SERVICE_GAP = 6 // --service-gap
+export const SERVICE_GAP = 10 // --service-gap
 export const SERVICE_RISE = 20 // --service-rise
 export const SERVICE_ARROW = 12 // --service-arrow
 export const SERVICE_SIZE = { width: 54, height: 27.3 } as const // 두 줄("Service" / "100/100"). 폭은 글자 사이가 벌어져도 드는 넉넉한 값
