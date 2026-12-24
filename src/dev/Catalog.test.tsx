@@ -335,7 +335,7 @@ describe('디자인 카탈로그', () => {
       ['15.4px', '7.7px'],
       ['15.4px', '15.4px'],
     ])
-    expect(within(samples).getAllByText(/한도/)).toHaveLength(6)
+    expect(within(samples).getAllByRole('img', { name: /한도/ })).toHaveLength(6)
   })
 
   it('SPEC-002 AC-11 흐르는 점 견본: 호출은 채운 점, 넣기·꺼내기는 빈 고리, 무너진 요소로 가는 점은 빨갛고 크다', () => {

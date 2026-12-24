@@ -1,6 +1,6 @@
 import { BaseEdge, EdgeLabelRenderer, getStraightPath, useViewport, type ConnectionLineComponentProps, type EdgeProps } from '@xyflow/react'
 import type { CSSProperties } from 'react'
-import { THIN_ROAD, type Overflow, type Road } from '../display/road'
+import { THIN_ROAD, type Overflow, type OverflowText, type Road } from '../display/road'
 import { ConnectionDots } from '../dots/ConnectionDots'
 import type { ConnectionMode } from '../sim/architecture'
 import { useTipTrigger } from '../tip/TipContext'
@@ -59,7 +59,7 @@ function LiveOverflow({ id, line, service }: { id: string; line: Line; service: 
       <svg className="overflow-layer" aria-hidden="true" data-connection={id}>
         <OverflowStrip {...line} side={side} roadWidth={width} overflow={overflow} />
       </svg>
-      <OverflowLabel label={overflow.label} at={overflowLabelAt(line, side)} />
+      {overflow.label && <OverflowLabel label={overflow.label} at={overflowLabelAt(line, side)} />}
     </>
   )
 }
@@ -77,11 +77,11 @@ export function OverflowStrip({ x1, y1, x2, y2, side, roadWidth, overflow }: Ove
   return <path className="overflow-strip" d={bodyPath(x1, y1, x2, y2)} style={style} />
 }
 
-// 넘치는 길 곁의 "초당 N · 한도 N". 장식이다(aria-hidden): 한도는 받는 블록의, 들어오는 양은 앞 블록의 올리면 뜨는 정보(포커스로도 뜬다)에 있다
-export function OverflowLabel({ label, at }: { label: string; at: Point }) {
+// 넘치는 길 곁의 이름표. 두 줄("초당 500" / "한도 400")로 보이고 "초당 500 · 한도 400"으로 읽힌다. 글자는 한 덩어리이고 줄은 CSS(pre)가 바꾼다
+export function OverflowLabel({ label: { amount, limit }, at }: { label: OverflowText; at: Point }) {
   return (
-    <span className="overflow-label" aria-hidden="true" style={{ left: at.x, top: at.y }}>
-      {label}
+    <span className="overflow-label" role="img" aria-label={`${amount} · ${limit}`} style={{ left: at.x, top: at.y }}>
+      {`${amount}\n${limit}`}
     </span>
   )
 }

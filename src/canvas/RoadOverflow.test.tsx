@@ -26,7 +26,7 @@ function renderExample(id: ExampleId, requestsPerSecond: number, seconds: number
   return { strips }
 }
 
-const labels = () => screen.queryAllByText(/한도/).map((label) => label.textContent?.replaceAll('\u00a0', ' '))
+const labels = () => screen.queryAllByRole('img', { name: /한도/ }).map((label) => label.getAttribute('aria-label'))
 
 function hover(connection: string): void {
   const line = within(screen.getByRole('img', { name: connection })).getByTestId('connection')
@@ -39,6 +39,9 @@ describe('SPEC-015 넘침 — 캔버스', () => {
 
     expect(strips()).toEqual(['c3'])
     expect(labels()).toEqual(['초당 500 · 한도 400'])
+    // 보이는 것은 두 줄이고 글자 덩어리는 하나다
+    const label = screen.getByRole('img', { name: '초당 500 · 한도 400' })
+    expect([...label.childNodes].map((node) => node.textContent)).toEqual(['초당 500\n한도 400'])
   })
 
   it('AC-9 넘침이 없으면 길에 글자도 빨간 줄도 없다', () => {

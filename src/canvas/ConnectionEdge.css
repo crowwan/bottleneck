@@ -66,7 +66,7 @@
   transition: stroke-width var(--motion-road) ease-out, transform var(--motion-road) ease-out;
 }
 
-/* 넘치는 길의 이름표: 길의 가운데 곁, 두 줄("초당 500 ·" / "한도 400"). 요소 사이의 틈(72)에 든다. 크기와 바닥은 Service 이름표와 같다 */
+/* 넘치는 길의 이름표: 길의 가운데 곁, 두 줄("초당 500" / "한도 400"). 요소 사이의 틈(84)에 든다. 크기와 바닥은 Service 이름표와 같다 */
 .overflow-label {
   position: absolute;
   z-index: 1;
@@ -76,7 +76,7 @@
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
   text-align: center;
-  width: min-content;
+  white-space: pre;
   pointer-events: none;
   transform: translate(-50%, -50%);
 }

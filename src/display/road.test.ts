@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { Architecture } from '../sim/architecture'
+import { createConnection, type Architecture, type ConnectionMode } from '../sim/architecture'
 import { exampleById, type ExampleId } from '../sim/examples'
-import { createState, readResult, step, type SimResult } from '../sim/step'
-import { endsOf, flowLineOf, roadOf, type RoadEnds } from './road'
+import { createElement, DEFAULT_CLUSTER } from '../sim/products'
+import { createState, readResult, step, type ElementResult, type SimResult } from '../sim/step'
+import { flowLineOf, roadOf, roadsOf, type RoadEnds } from './road'
 
 describe('SPEC-015 길의 굵기', () => {
   it.each([
@@ -26,126 +27,169 @@ describe('SPEC-015 길의 굵기', () => {
   })
 })
 
-// 원인인 DB(한도 400)와 그것을 따라 무너진 API 서버: 500 이 들어와 400 만 처리해 DB 로 보낸다. DB 는 스스로 떨어뜨리지 않는다
+// 원인으로 무너진 요소(한도 400). 스스로 떨어뜨리지 않는다
 const DB: RoadEnds['receiver'] = { incoming: 400, capacity: 400, rejected: 0, timedOut: 0, downRole: { role: 'cause' } }
-const API: RoadEnds['sender'] = { incoming: 500, outgoing: 400, downRole: { role: 'follow', causes: ['db'] } }
-const HELD: RoadEnds = { sender: API, receiver: DB, receiverId: 'db' }
 const CALL = { mode: 'call', flow: 400 } as const
-
-// 원인인 API 서버가 스스로 떨어뜨린다: 500 이 들어오는데 100 은 타임아웃. 앞의 ALB 는 다 보낸다
-const DROPPING: RoadEnds = {
-  sender: { incoming: 500, outgoing: 500, downRole: null },
-  receiver: { incoming: 500, capacity: 400, rejected: 0, timedOut: 100, downRole: { role: 'cause' } },
-  receiverId: 'api',
-}
 const FULL_CALL = { mode: 'call', flow: 500 } as const
+// 스스로 떨어뜨리는 원인: 500 이 들어오는데 100 은 타임아웃
+const DROPPING: RoadEnds = { stretch: 1, receiver: { incoming: 500, capacity: 400, rejected: 0, timedOut: 100, downRole: { role: 'cause' } } }
 
-// 줄이 바뀌지 않는 빈칸은 보통 빈칸으로 읽는다
-const labelOf = (...args: Parameters<typeof roadOf>) => roadOf(...args).overflow?.label.replaceAll('\u00a0', ' ')
-
-function runExample(id: ExampleId, requestsPerSecond: number, seconds: number): { architecture: Architecture; result: SimResult } {
-  const { architecture: example } = exampleById(id)
-  const architecture: Architecture = {
-    ...example,
-    elements: example.elements.map((element) => (element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element)),
-  }
-  let state = createState(architecture)
-  while (readResult(state).time < seconds) state = step(architecture, state)
-  return { architecture, result: readResult(state) }
-}
-
-describe('SPEC-015 넘침', () => {
-  it('AC-7 원인을 따라 무너진 앞 요소가 못 보낸 양을 센다: 길은 오려던 양만큼 굵고, 빨간 줄은 그 굵기 × 못 받는 몫이다', () => {
-    // 오려던 양 400 × 500/400 = 500 → 8.7, 못 받는 몫 100/500 → 8.7 × 0.2
-    expect(roadOf(CALL, HELD)).toMatchObject({ width: 8.7, overflow: { width: 1.7 } })
+describe('SPEC-015 넘침 — 길 하나', () => {
+  it('AC-7 앞에서 못 보낸 만큼 늘린 것이 오려던 양이다: 길은 그 양만큼 굵고, 빨간 줄은 그 굵기 × 못 받는 몫이다', () => {
+    // 오려던 양 400 × 1.25 = 500 → 8.7, 못 받는 몫 100/500 → 8.7 × 0.2
+    expect(roadOf(CALL, { stretch: 1.25, receiver: DB })).toEqual({ width: 8.7, overflow: { width: 1.7 } })
   })
 
   it('AC-7 원인이 스스로 떨어뜨리는 양도 같은 값을 준다: 거절 + 타임아웃 ÷ 들어오는 양', () => {
-    expect(roadOf(FULL_CALL, DROPPING)).toEqual(roadOf(CALL, HELD))
+    expect(roadOf(FULL_CALL, DROPPING)).toEqual({ width: 8.7, overflow: { width: 1.7 } })
     expect(roadOf(FULL_CALL, { ...DROPPING, receiver: { ...DROPPING.receiver, rejected: 50, timedOut: 200 } }).overflow?.width).toBe(4.4)
   })
 
-  it('앞 요소가 못 보낸 것과 받는 요소가 떨어뜨린 것이 함께 있으면 더한다', () => {
+  it('앞에서 못 보낸 것과 받는 요소가 떨어뜨린 것이 함께 있으면 더한다', () => {
     // 오려던 양 500 가운데 100 은 못 오고, 온 400 의 1/4 은 떨어진다 → 200/500
-    const both: RoadEnds = { ...HELD, receiver: { ...DB, capacity: 300, timedOut: 100 } }
-    expect(roadOf(CALL, both).overflow?.width).toBe(3.5)
-    expect(flowLineOf(CALL, both)).toBe('초당 500 · 200 은 못 받음')
+    expect(roadOf(CALL, { stretch: 1.25, receiver: { ...DB, capacity: 300, timedOut: 100 } }).overflow?.width).toBe(3.5)
   })
 
-  it('못 받는 몫은 0 과 1 사이다: 줄어든 한도로 대기열이 한꺼번에 넘쳐도 길보다 굵지 않고, 앞 요소가 쌓인 것을 비우는 동안에는 없다', () => {
+  it('줄어든 한도로 대기열이 한꺼번에 넘쳐도 빨간 줄은 길보다 굵지 않다', () => {
     expect(roadOf(FULL_CALL, { ...DROPPING, receiver: { ...DROPPING.receiver, timedOut: 900 } }).overflow?.width).toBe(8.7)
-    expect(roadOf(CALL, { ...HELD, sender: { ...API, incoming: 300 } })).toEqual({ width: 8 })
   })
 
-  it('다 받아 내면 넘침이 없다. 화면에 0 으로 적힐 만큼 적은 것도 없는 것이다', () => {
-    expect(roadOf(CALL, { ...HELD, sender: { ...API, incoming: 400 } }).overflow).toBeUndefined()
-    expect(roadOf(CALL, { ...HELD, sender: { ...API, incoming: 400.04 } })).toEqual({ width: 8 })
-    expect(roadOf(CALL, undefined).overflow).toBeUndefined()
-  })
-
-  it('앞 요소가 하나도 처리하지 못해 흐르지 않는 길은 가는 선이다', () => {
-    expect(roadOf({ mode: 'call', flow: 0 }, { ...HELD, sender: { ...API, outgoing: 0 } })).toEqual({ width: null })
-  })
-
-  it('앞 요소가 다른 원인만 따라 무너졌으면 못 보낸 양을 세지 않는다. 원인이 둘이면 두 길에서 모두 센다', () => {
-    expect(roadOf(CALL, { ...HELD, sender: { ...API, downRole: { role: 'follow', causes: ['cache'] } } }).overflow).toBeUndefined()
-    const two: RoadEnds['sender'] = { ...API, downRole: { role: 'follow', causes: ['cache', 'db'] } }
-    for (const receiverId of ['cache', 'db']) expect(roadOf(CALL, { ...HELD, sender: two, receiverId }).overflow?.width).toBe(1.7)
+  it('다 받아 내면 넘침이 없다. 화면에 0 으로 적힐 만큼 적은 것도, 흐르지 않는 길도 그렇다', () => {
+    expect(roadOf(CALL, { stretch: 1, receiver: DB })).toEqual({ width: 8 })
+    expect(roadOf(CALL, { stretch: 1.0001, receiver: DB })).toEqual({ width: 8 })
+    expect(roadOf(CALL, undefined)).toEqual({ width: 8 })
+    expect(roadOf({ mode: 'call', flow: 0 }, { stretch: 1.25, receiver: DB })).toEqual({ width: null })
   })
 
   it('AC-8 따라 무너진 요소로 가는 길은 그 요소가 스스로 떨어뜨리는 것이 있어도 넘침이 없다', () => {
-    const follow: RoadEnds = { ...DROPPING, receiver: { ...DROPPING.receiver, downRole: { role: 'follow', causes: ['db'] } } }
-    expect(roadOf(FULL_CALL, follow)).toEqual({ width: 8.7 })
-    expect(flowLineOf(FULL_CALL, follow)).toBe('초당 500')
-  })
-
-  it('AC-9 이름표는 "초당 N · 한도 N"이다: 오려던 양과 받는 요소의 한도', () => {
-    expect(labelOf(CALL, HELD)).toBe('초당 500 · 한도 400')
-    expect(labelOf(FULL_CALL, DROPPING)).toBe('초당 500 · 한도 400')
-  })
-
-  it('AC-10 올리면 뜨는 한 줄은 흐르는 양이고, 넘치면 못 받는 양도 있다. 조사는 숫자를 읽는 소리를 따른다', () => {
-    expect(flowLineOf(FULL_CALL, undefined)).toBe('초당 500')
-    expect(flowLineOf(undefined, undefined)).toBe('초당 0')
-    expect(flowLineOf(CALL, HELD)).toBe('초당 500 · 100 은 못 받음')
-    expect(flowLineOf(FULL_CALL, { ...DROPPING, receiver: { ...DROPPING.receiver, timedOut: 102 } })).toBe('초당 500 · 102 는 못 받음')
+    expect(roadOf(FULL_CALL, { stretch: 1.25, receiver: { ...DROPPING.receiver, downRole: { role: 'follow', causes: ['db'] } } })).toEqual({ width: 8.7 })
   })
 
   it('AC-11 넣기 · 꺼내기 연결에는 넘침이 없다', () => {
-    for (const mode of ['enqueue', 'dequeue'] as const) {
-      expect(roadOf({ mode, flow: 400 }, HELD)).toEqual({ width: 8 })
-      expect(flowLineOf({ mode, flow: 400 }, HELD)).toBe('초당 400')
-    }
+    for (const mode of ['enqueue', 'dequeue'] as const) expect(roadOf({ mode, flow: 400 }, { stretch: 1.25, receiver: DB })).toEqual({ width: 8 })
+  })
+})
+
+// 손으로 적은 결과: 요소마다 [들어온 양, 처리한 양, 따라간 원인], 연결마다 [앞, 뒤, 흐른 양, 방식]. db 가 원인이고 한도는 capacity 다
+type Passed = readonly [incoming: number, outgoing: number, causes?: readonly string[]]
+type Line = readonly [from: string, to: string, flow: number, mode?: ConnectionMode]
+
+function scene(passed: Readonly<Record<string, Passed>>, lines: readonly Line[], capacity = 400, timedOut = 0): [Architecture, SimResult] {
+  const ids = [...new Set(lines.flatMap(([from, to]) => [from, to]))]
+  const architecture: Architecture = {
+    duration: 300,
+    cluster: DEFAULT_CLUSTER,
+    elements: ids.map((id) => createElement('alb', { id, name: id, x: 0, y: 0 })),
+    connections: lines.map(([from, to]) => createConnection(`${from}-${to}`, from, to)),
+  }
+  const base = readResult(createState(architecture))
+  const toDb = lines.filter(([, to]) => to === 'db').reduce((total, [, , flow]) => total + flow, 0)
+  const elements = new Map(
+    [...base.elements].map(([id, element]): [string, ElementResult] => {
+      if (id === 'db') return [id, { ...element, incoming: toDb, outgoing: Math.min(toDb, capacity), capacity, timedOut, status: 'down', downRole: { role: 'cause' } }]
+      const [incoming, outgoing, causes] = passed[id] ?? [0, 0]
+      return [id, { ...element, incoming, outgoing, downRole: causes === undefined ? null : { role: 'follow', causes } }]
+    }),
+  )
+  const connections = new Map(lines.map(([from, to, flow, mode = 'call']) => [`${from}-${to}`, { mode, flow }] as const))
+  return [architecture, { ...base, elements, connections }]
+}
+
+const labelsIn = (at: [Architecture, SimResult]) => [...roadsOf(...at)].flatMap(([id, { overflow }]) => (overflow?.label ? [[id, `${overflow.label.amount} · ${overflow.label.limit}`]] : []))
+
+describe('SPEC-015 넘침 — 원인까지 이어진 길을 거슬러', () => {
+  it('AC-7 · AC-9 · AC-10 바로 앞의 따라 무너진 요소가 못 보낸 것을 센다', () => {
+    const at = scene({ user: [500, 500], api: [500, 400, ['db']] }, [['user', 'api', 500], ['api', 'db', 400]])
+    expect(roadsOf(...at).get('api-db')).toEqual({ width: 8.7, overflow: { width: 1.7, label: { amount: '초당 500', limit: '한도 400' } } })
+    expect(flowLineOf(...at, 'api-db')).toBe('초당 500 · 100 은 못 받음')
+    expect(roadsOf(...at).get('user-api')).toEqual({ width: 8.7 })
+    expect(flowLineOf(...at, 'user-api')).toBe('초당 500')
+    expect(flowLineOf(...at, 'nowhere')).toBe('초당 0')
+  })
+
+  it('떨어뜨리지 않는 캐시를 사이에 두어도, 그 앞에서 못 보낸 만큼이 원인으로 가는 길에 보인다', () => {
+    // API 서버는 1,500 가운데 1,200 을 처리하고, 캐시는 그 1/3 을 DB 로 흘린다 → 오려던 양 500
+    const at = scene({ api: [1500, 1200, ['db']], cache: [1200, 1200] }, [['user', 'api', 1500], ['api', 'cache', 1200], ['cache', 'db', 400]])
+    expect(flowLineOf(...at, 'cache-db')).toBe('초당 500 · 100 은 못 받음')
+    expect(roadsOf(...at).get('api-cache')?.overflow).toBeUndefined()
+  })
+
+  it('따라 무너진 요소가 줄지어 있으면 못 보낸 비율을 곱한다', () => {
+    const at = scene({ alb: [1000, 800, ['db']], api: [800, 400, ['db']] }, [['alb', 'api', 800], ['api', 'db', 400]])
+    expect(flowLineOf(...at, 'api-db')).toBe('초당 1,000 · 600 은 못 받음')
+  })
+
+  it('여러 길이 모이는 요소는 오려던 양의 합 ÷ 흐른 양의 합으로 늘린다', () => {
+    // 한쪽은 두 배로 오려 했고(100 → 200) 한쪽은 그대로(300): (200 + 300) ÷ 400
+    const at = scene({ a: [200, 100, ['db']], b: [300, 300], alb: [400, 400] }, [['a', 'alb', 100], ['b', 'alb', 300], ['alb', 'db', 400]])
+    expect(flowLineOf(...at, 'alb-db')).toBe('초당 500 · 100 은 못 받음')
+  })
+
+  it('다른 원인을 따라 무너졌거나 무너지지 않은 요소는 그대로 지나간다. 원인이 둘이면 그 가운데 하나여도 센다', () => {
+    const lines: Line[] = [['api', 'db', 400]]
+    expect(flowLineOf(...scene({ api: [500, 400, ['other']] }, lines), 'api-db')).toBe('초당 400')
+    expect(flowLineOf(...scene({ api: [500, 400] }, lines), 'api-db')).toBe('초당 400')
+    expect(flowLineOf(...scene({ api: [500, 400, ['other', 'db']] }, lines), 'api-db')).toBe('초당 500 · 100 은 못 받음')
+  })
+
+  it('앞 요소가 쌓인 것을 비우는 동안에는 들어온 것보다 많이 보내도 넘침이 없다. 하나도 처리하지 못한 요소에서도 값이 선다', () => {
+    expect(flowLineOf(...scene({ api: [300, 400, ['db']] }, [['api', 'db', 400]]), 'api-db')).toBe('초당 400')
+    expect(flowLineOf(...scene({ api: [300, 0, ['db']] }, [['api', 'db', 0]]), 'api-db')).toBe('초당 0')
+  })
+
+  it('AC-11 큐 너머로는 거슬러 가지 않는다: 큐에 쌓이는 것은 못 받는 것이 아니다', () => {
+    const at = scene({ queue: [900, 400, ['db']], worker: [400, 400] }, [['queue', 'worker', 400, 'dequeue'], ['worker', 'db', 400]])
+    expect(flowLineOf(...at, 'worker-db')).toBe('초당 400')
+  })
+
+  it('AC-9 넘치는 길이 둘 이상 들어오면 이름표는 오려던 양이 가장 큰 길 하나에 합친 양으로 붙고, 빨간 줄과 뜨는 정보는 길마다다', () => {
+    const at = scene({}, [['a', 'db', 1000], ['b', 'db', 2000]], 1000, 2000)
+    expect(labelsIn(at)).toEqual([['b-db', '합쳐 초당 3,000 · 한도 1,000']])
+    expect([...roadsOf(...at).values()].map(({ overflow }) => overflow?.width)).toEqual([7.7, 10.3])
+    expect(flowLineOf(...at, 'a-db')).toBe('초당 1,000 · 667 은 못 받음')
+  })
+
+  it('AC-9 오려던 양이 같으면 이름표는 앞의 길에 붙는다', () => {
+    expect(labelsIn(scene({}, [['a', 'db', 1500], ['b', 'db', 1500]], 1000, 2000))).toEqual([['a-db', '합쳐 초당 3,000 · 한도 1,000']])
+  })
+
+  it('못 받는 양 뒤의 조사는 숫자를 읽는 소리를 따른다', () => {
+    expect(flowLineOf(...scene({}, [['a', 'db', 500]], 398, 102), 'a-db')).toBe('초당 500 · 102 는 못 받음')
+    expect(flowLineOf(...scene({}, [['a', 'db', 500]], 397, 103), 'a-db')).toBe('초당 500 · 103 은 못 받음')
   })
 })
 
 describe('SPEC-015 넘침 — 계산의 결과로', () => {
-  function roadIn(id: ExampleId, requestsPerSecond: number, seconds: number, from: string, to: string) {
-    const { architecture, result } = runExample(id, requestsPerSecond, seconds)
-    const connection = architecture.connections.find((candidate) => candidate.from === from && candidate.to === to)
-    if (connection === undefined) throw new Error(`${from} 에서 ${to} 로 가는 연결이 없다`)
-    return { result, args: [result.connections.get(connection.id), endsOf(connection, result)] as const }
+  function runExample(id: ExampleId, requestsPerSecond: number, seconds: number): [Architecture, SimResult] {
+    const { architecture: example } = exampleById(id)
+    const architecture: Architecture = {
+      ...example,
+      elements: example.elements.map((element) => (element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element)),
+    }
+    let state = createState(architecture)
+    while (readResult(state).time < seconds) state = step(architecture, state)
+    return [architecture, readResult(state)]
   }
 
-  it('AC-7 · AC-8 "API 서버 + DB" 초당 500: DB 는 스스로 떨어뜨리지 않지만 DB 로 가는 길이 넘치고, API 서버로 가는 길은 아니다', () => {
-    const db = roadIn('apiDb', 500, 60, 'api', 'db')
-    expect(db.result.elements.get('db')?.timedOut).toBe(0)
-    expect(roadOf(...db.args)).toMatchObject({ width: 8.7, overflow: { width: 1.7 } })
-    expect(labelOf(...db.args)).toBe('초당 500 · 한도 400')
-    expect(flowLineOf(...db.args)).toBe('초당 500 · 100 은 못 받음')
+  it('AC-7 · AC-8 "API 서버 + DB" 초당 500: DB 는 스스로 떨어뜨리지 않지만 DB 로 가는 길만 넘친다', () => {
+    const at = runExample('apiDb', 500, 60)
+    expect(at[1].elements.get('db')?.timedOut).toBe(0)
+    // API 서버는 스스로 떨어뜨리는 것이 있다(원인을 가리지 않으면 그 길에도 빨간 줄이 생긴다)
+    expect(at[1].elements.get('api')?.timedOut).toBeGreaterThan(0)
+    expect(labelsIn(at)).toEqual([['c3', '초당 500 · 한도 400']])
+    expect(flowLineOf(...at, 'c3')).toBe('초당 500 · 100 은 못 받음')
+  })
 
-    // API 서버는 스스로 떨어뜨리는 것이 있다(원인을 가리지 않으면 여기에도 빨간 줄이 생긴다)
-    const api = roadIn('apiDb', 500, 60, 'alb', 'api')
-    expect(api.result.elements.get('api')?.timedOut).toBeGreaterThan(0)
-    expect(roadOf(...api.args)).toEqual({ width: 8.7 })
+  it.each(['cachedApi', 'asyncQueue'] as const)('%s 초당 1,500: 캐시를 사이에 둔 DB 로 가는 길만 넘친다(1,500 의 30%)', (id) => {
+    expect(labelsIn(runExample(id, 1500, 120)).map(([, label]) => label)).toEqual(['초당 450 · 한도 400'])
   })
 
   it('원인이 스스로 떨어뜨리는 "자동 확장하는 API"에서는 받는 요소의 타임아웃 ÷ 들어오는 양 그대로다', () => {
-    const { result, args } = roadIn('autoscaleApi', 1500, 100, 'alb', 'api')
-    const api = result.elements.get('api')
+    const at = runExample('autoscaleApi', 1500, 100)
+    const api = at[1].elements.get('api')
     if (api === undefined || api.timedOut === 0) throw new Error('API 서버가 떨어뜨리는 때가 아니다')
-    const road = roadOf(...args)
-    expect(road.width).toBe(13.6) // 초당 1,500 그대로
-    expect(road.overflow?.width).toBeCloseTo((13.6 * api.timedOut) / api.incoming, 1)
+    const road = roadsOf(...at).get('c2')
+    expect(road?.width).toBe(13.6) // 초당 1,500 그대로
+    expect(road?.overflow?.width).toBeCloseTo((13.6 * api.timedOut) / api.incoming, 1)
   })
 })

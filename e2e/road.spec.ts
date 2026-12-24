@@ -156,7 +156,7 @@ function stripsOf(page: Page): Locator {
 }
 
 function overflowLabelsOf(page: Page): Locator {
-  return canvasOf(page).getByText(/^초당\s[\d.,]+\s· 한도\s[\d.,]+$/)
+  return canvasOf(page).getByRole('img', { name: / · 한도 [\d.,]+$/ })
 }
 
 async function openApiDb(page: Page, perSecond: number): Promise<void> {
@@ -187,7 +187,7 @@ test.describe('SPEC-015 넘침', () => {
     await expect(stripsOf(page)).toHaveCount(1)
     const strip = () => stripsOf(page).evaluate((path) => Number.parseFloat(getComputedStyle(path).strokeWidth))
     await expect.poll(strip).toBeCloseTo(10.5 / 2, 0)
-    await expect(overflowLabelsOf(page)).toHaveText(['초당 800 · 한도 400'])
+    await expect(overflowLabelsOf(page)).toHaveAccessibleName('초당 800 · 한도 400')
 
     // 빨간 줄은 DB 로 가는 길 안에 있고, API 서버로 가는 길은 굵기만 보인다
     const lineOnScreen = await boxOf(lineOf(page, TO_DB))
@@ -219,6 +219,16 @@ test.describe('SPEC-015 넘침', () => {
     }).toPass({ timeout: 5000 })
   })
 
+  test('캐시를 사이에 둔 DB 도 원인이면 DB 로 가는 길에만 빨간 줄이 생긴다', async ({ page }) => {
+    await openFromMenu(page, '캐시를 둔 API')
+    await setTraffic(page, 2000)
+    await expect(stripsOf(page)).toHaveCount(1)
+    await expect(overflowLabelsOf(page)).toHaveAccessibleName('초당 600 · 한도 400')
+    const { x, y } = await besideLine(page, '호출: 캐시에서 DB까지', 0)
+    await page.mouse.move(x, y)
+    await expect(page.getByRole('tooltip')).toContainText('초당 600 · 200 은 못 받음')
+  })
+
   test('이름표는 블록과 Service 이름표를 덮지 않는다', async ({ page }) => {
     await openApiDb(page, 800)
     await expect(overflowLabelsOf(page)).toHaveCount(1)
@@ -240,7 +250,15 @@ test.describe('SPEC-015 넘침', () => {
   test('굵은 길 둘이 한 블록으로 들어와도 빨간 줄은 모든 길과 점 위에 있다', async ({ page }) => {
     await importFile(page, TWO_INTO_ONE)
     await expect(stripsOf(page)).toHaveCount(2)
-    await expect(overflowLabelsOf(page)).toHaveCount(2)
+    // 이름표는 하나이고 합친 양이다. 길마다의 값은 올리면 뜬다
+    await expect(overflowLabelsOf(page)).toHaveCount(1)
+    await expect(overflowLabelsOf(page)).toHaveAccessibleName('합쳐 초당 3,000 · 한도 1,000')
+    for (const name of ['사용자 a', '사용자 b']) {
+      const { x, y } = await besideLine(page, `호출: ${name}에서`, 0)
+      await page.mouse.move(x, y)
+      await expect(page.getByRole('tooltip')).toContainText(name)
+      await expect(page.getByRole('tooltip')).toContainText('초당 1,500 · 1,000 은 못 받음')
+    }
     // 빨간 줄의 층이 길의 층보다 뒤에 그려진다(문서의 차례)
     const above = await canvasOf(page).evaluate((canvas) => {
       const lines = [...canvas.querySelectorAll('.connection-line')]
@@ -251,7 +269,7 @@ test.describe('SPEC-015 넘침', () => {
 
   test('AC-10 길에 올리면 흐르는 양이 뜨고 넘치면 못 받는 양도 뜬다. 길에서 8px 떨어진 곳도 올리는 자리다', async ({ page }) => {
     await openApiDb(page, 500)
-    await expect(overflowLabelsOf(page)).toHaveText(['초당 500 · 한도 400'])
+    await expect(overflowLabelsOf(page)).toHaveAccessibleName('초당 500 · 한도 400')
     const near = await besideLine(page, TO_DB, -10)
     await page.mouse.move(near.x, near.y)
     await expect(page.getByRole('tooltip')).toContainText('초당 500 · 100 은 못 받음')

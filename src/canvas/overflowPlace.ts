@@ -4,8 +4,8 @@ import { SERVICE_GAP, type ServicePlace } from './servicePlace'
 export type Point = { readonly x: number; readonly y: number }
 export type Line = { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }
 
-// 이름표가 차지하는 상자(캔버스의 px). 두 줄("초당 1,500 ·" / "한도 400")이 드는 넉넉한 값
-export const OVERFLOW_LABEL_SIZE = { width: 58, height: 27.3 } as const
+// 이름표가 차지하는 상자(캔버스의 px). 두 줄("합쳐 초당 3,000" / "한도 1,000")이 드는 넉넉한 값
+export const OVERFLOW_LABEL_SIZE = { width: 80, height: 27.3 } as const
 
 // 길의 가운데에서 빨간 줄이 있는 가장자리 쪽(길이 1). 흐르는 쪽을 보고 오른쪽(가로로 흐르면 아래)이고,
 // 그쪽에 Service 이름표가 있으면 반대쪽이다

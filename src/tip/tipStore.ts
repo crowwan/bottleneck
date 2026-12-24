@@ -1,7 +1,7 @@
 // 떠 있는 요소의 내용 (SPEC-002 "올리면 뜨는 정보"). 고리가 알릴 때마다 그 요소의 내용을 만들고,
 // 값이 그대로면 앞 객체를 돌려줘 떠 있는 층이 다시 그려지지 않는다. 떠 있는 요소 하나만 묻는다(blockStore 처럼 전부를 만들지 않는다)
 import type { BlockStore } from '../canvas/blockStore'
-import { endsOf, flowLineOf } from '../display/road'
+import { flowLineOf } from '../display/road'
 import { tipOf, withBlockState, type Tip, type TipRow } from '../display/tips'
 import { MODE_LABELS } from '../element/kinds'
 import type { SimLoop } from '../loop/simLoop'
@@ -29,18 +29,18 @@ export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
   let last: TipContent | null = null
 
   function connectionTextOf(connectionId: string): ConnectionText | null {
-    const { elements, connections } = loop.getArchitecture()
+    const architecture = loop.getArchitecture()
+    const { elements, connections } = architecture
     const connection = connections.find(({ id }) => id === connectionId)
     const from = elements.find(({ id }) => id === connection?.from)
     const to = elements.find(({ id }) => id === connection?.to)
     if (connection === undefined || from === undefined || to === undefined) return null
-    const result = loop.getResult()
     const service = blocks.getService(connectionId)
     return {
       from: from.name,
       to: to.name,
       mode: MODE_LABELS[connectionMode(from.kind, to.kind)],
-      lines: [flowLineOf(result.connections.get(connectionId), endsOf(connection, result)), ...(service ? [service.line] : [])],
+      lines: [flowLineOf(architecture, loop.getResult(), connectionId), ...(service ? [service.line] : [])],
     }
   }
 

@@ -27,9 +27,8 @@ const BELOW = { x: 0, y: 1 } as const
 
 function droppingEnds(flow: number, share: number): RoadEnds {
   return {
-    sender: { incoming: flow, outgoing: flow, downRole: null },
+    stretch: 1,
     receiver: { incoming: flow, capacity: flow * (1 - share), rejected: flow * share, timedOut: 0, downRole: { role: 'cause' } },
-    receiverId: 'receiver',
   }
 }
 
@@ -43,7 +42,7 @@ function OverflowSample({ flow, share }: { flow: number; share: number }) {
         <DotSample shape="fill" hot points={DOT_POINTS} />
         <OverflowStrip {...OVERFLOW_LINE} side={BELOW} roadWidth={road.width} overflow={road.overflow} />
       </svg>
-      <OverflowLabel label={road.overflow.label} at={overflowLabelAt(OVERFLOW_LINE, BELOW)} />
+      <OverflowLabel label={{ amount: `초당 ${flow.toLocaleString('ko-KR')}`, limit: `한도 ${(flow * (1 - share)).toLocaleString('ko-KR')}` }} at={overflowLabelAt(OVERFLOW_LINE, BELOW)} />
       <figcaption>{`초당 ${flow.toLocaleString('ko-KR')} · 못 받는 몫 ${share * 100}%`}</figcaption>
     </figure>
   )
