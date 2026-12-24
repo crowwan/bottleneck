@@ -3,7 +3,7 @@
 import type { ClusterData, ClusterNode, ClusterPod } from '../cluster/clusterData'
 import { ZONES, zoneOf, type Zone } from '../cluster/clusterText'
 import { facesOf, project, type Box, type FloorPoint, type ScreenPoint } from './iso'
-import { BAND_GAP, BAND_PAD, BOUNDS_PAD, MIN_BAND_PLATES, MORE_NODES_W, PENDING_LIFT, PLATE_GAP, PLATE_H, PLATE_PAD, PLATE_W, POD, POD_GAP, POD_ROW_GAP, PODS_PER_ROW, ZONE_LABEL_GAP, ZONE_LABEL_RISE, ZONE_LABEL_W } from './insideSize'
+import { BAND_GAP, BAND_PAD, BOUNDS_PAD, MIN_BAND_PLATES, MORE_NODES_W, PENDING_LIFT, PLATE_GAP, PLATE_H, PLATE_LOW_H, PLATE_PAD, PLATE_W, POD, POD_GAP, POD_ROW_GAP, PODS_PER_ROW, REASON_DROP, REASON_GAP, REASON_W, ZONE_LABEL_GAP, ZONE_LABEL_RISE, ZONE_LABEL_W } from './insideSize'
 
 // 그리는 끝. 넘는 것은 "+N". Pending 의 끝(MAX_WAITING_PODS)은 ClusterData 가 이미 지킨다
 const MAX_POD_ROWS = 4
@@ -29,6 +29,8 @@ export type InsidePlaces = {
   readonly bands: readonly PlacedBand[]
   readonly nodes: readonly PlacedNode[]
   readonly pending: PlacedPods
+  readonly reasonAt: FloorPoint // 걸린 까닭의 왼쪽 끝. 떠 있는 상자의 첫 줄 오른쪽 곁
+  readonly middle: FloorPoint // 바닥의 가운데. "노드가 없습니다"의 자리
   readonly bounds: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 }
 
@@ -51,14 +53,24 @@ export function placeInside({ nodes, waiting, waitingPods }: InsideInput): Insid
   })
   const placed = zones.flatMap((zone, index) =>
     zone.nodes.map((node, column): PlacedNode => {
-      const plate: Box = { x: BAND_PAD.x + column * (PLATE_W + PLATE_GAP), y: bandY(index) + BAND_PAD.back, z: 0, w: PLATE_W, d: plateD, h: PLATE_H }
+      const plate: Box = { x: BAND_PAD.x + column * (PLATE_W + PLATE_GAP), y: bandY(index) + BAND_PAD.back, z: 0, w: PLATE_W, d: plateD, h: node.ready ? PLATE_H : PLATE_LOW_H }
       const pods = gridOf(node.pods.slice(0, MAX_PLATE_PODS), { x: plate.x + PLATE_PAD.x, y: plate.y + PLATE_PAD.y, z: PLATE_H })
       return { node, plate, pods, more: node.pods.length - pods.length }
     }),
   )
   // 떠 있는 만큼 화면에서 위로 올라가 보이므로, 그만큼 앞으로 물려 맨 앞 띠의 파드를 가리지 않게 한다
-  const pendingPods = gridOf(waitingPods, { x: bandW - BAND_PAD.x - PLATE_W + PLATE_PAD.x, y: bandY(ZONES.length) + PENDING_LIFT, z: PENDING_LIFT })
-  return { bands, nodes: placed, pending: { pods: pendingPods, more: waiting - pendingPods.length }, bounds: boundsOf(bands, placed, pendingPods) }
+  const pendingFrom: FloorPoint = { x: bandW - BAND_PAD.x - PLATE_W + PLATE_PAD.x, y: bandY(ZONES.length) + PENDING_LIFT, z: PENDING_LIFT }
+  const pendingPods = gridOf(waitingPods, pendingFrom)
+  const firstRow = Math.min(pendingPods.length, PODS_PER_ROW)
+  const reasonAt = { x: pendingFrom.x + firstRow * (POD.w + POD_GAP) - POD_GAP + REASON_GAP, y: pendingFrom.y, z: PENDING_LIFT - REASON_DROP }
+  return {
+    bands,
+    nodes: placed,
+    pending: { pods: pendingPods, more: waiting - pendingPods.length },
+    reasonAt,
+    middle: { x: bandW / 2, y: bandY(1) + bandD / 2, z: 0 },
+    bounds: boundsOf(bands, placed, pendingPods, reasonAt),
+  }
 }
 
 // 띠의 왼쪽 끝에서 이름표가 어느 판과 파드에도 가려지지 않는 자리: 첫 파드가 놓이는 곳의 왼쪽 위 모서리 곁.
@@ -96,12 +108,13 @@ function podRowsOf(nodes: readonly ClusterNode[], waitingPods: readonly ClusterP
 }
 
 // 띠 · 상자 · 이름표를 모두 담는 화면의 네모
-function boundsOf(bands: readonly PlacedBand[], nodes: readonly PlacedNode[], pending: readonly PlacedPod[]): InsidePlaces['bounds'] {
-  const boxes: Box[] = [...bands.map(({ floor }) => ({ ...floor, z: 0, h: 0 })), ...nodes.flatMap(({ plate, pods }) => [plate, ...pods.map(({ box }) => box)]), ...pending.map(({ box }) => box)]
+function boundsOf(bands: readonly PlacedBand[], nodes: readonly PlacedNode[], pending: readonly PlacedPod[], reasonAt: FloorPoint): InsidePlaces['bounds'] {
+  const boxes: Box[] = [...bands.map(({ floor }) => ({ ...floor, z: 0, h: 0 })), ...nodes.flatMap(({ plate, pods }) => [plate, ...pods.map(({ box }) => box)]), ...pending.flatMap(({ box }) => [box, { ...box, z: 0, h: 0 }])]
   const points: ScreenPoint[] = boxes.flatMap((box) => Object.values(facesOf(box)).flat())
   const labels = bands.map(({ labelAt }) => project(labelAt).x - ZONE_LABEL_GAP - ZONE_LABEL_W)
   const left = Math.min(...points.map(({ x }) => x), ...labels) - BOUNDS_PAD
-  const right = Math.max(...points.map(({ x }) => x)) + BOUNDS_PAD
+  const reason = pending.length > 0 ? [project(reasonAt).x + REASON_W] : []
+  const right = Math.max(...points.map(({ x }) => x), ...reason) + BOUNDS_PAD
   const top = Math.min(...points.map(({ y }) => y)) - BOUNDS_PAD
   const bottom = Math.max(...points.map(({ y }) => y)) + BOUNDS_PAD
   return { x: left, y: top, width: right - left, height: bottom - top }

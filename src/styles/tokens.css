@@ -221,6 +221,13 @@
   --color-pod-top: #5A616B;
   --color-pod-left: #34383E;
   --color-pod-right: var(--color-ink);
+  /* 뜨는 중인 노드의 낮은 판: 클러스터 틀의 막과 같아 뒤가 비친다. 막대의 빈 자리. 무너진 Deployment 의 도는 파드(윤곽까지) */
+  --color-plate-ghost: var(--color-frame);
+  --color-plate-bar: #C3C8D0;
+  --color-pod-down-top: #E0605B;
+  --color-pod-down-left: var(--color-down);
+  --color-pod-down-right: #921414;
+  --color-pod-down-line: #6E1010;
   --color-pod-other-top: var(--color-track);
   --color-pod-other-left: #C9CED6;
   --color-pod-other-right: var(--color-ink-disabled);
@@ -230,6 +237,10 @@
   /* 판과 상자의 윤곽, 그림 위에 얹힌 글자의 둘레 */
   --inside-line-w: 1.2px;
   --inside-halo-w: 4px;
+  /* 뜨는 중인 판의 높이 ÷ 뜬 판의 높이(insideSize.ts 와 같은 비). 뜨는 중인 판과 떠 있는 상자의 점선, 떠 있는 상자에서 바닥까지의 점선 */
+  --inside-plate-low: 0.25;
+  --inside-dash: 5px 3.5px;
+  --inside-dot: 2px 4px;
 
   /* 제목 있는 창(SPEC-007). 창의 폭, 화면 끝과 창 사이에 남기는 거리(창 안의 좌우 여백도 같다) */
   --dialog-w: 460px;
@@ -280,11 +291,16 @@
   --motion-fast: 120ms;
   /* 길의 굵기가 바뀌는 시간(SPEC-015) */
   --motion-road: 150ms;
+  /* 안쪽 그림(SPEC-017): 사용률을 따라가는 찬 높이, 노드가 뜨고 파드가 놓이는 순간 */
+  --motion-fill: 150ms;
+  --motion-settle: 200ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-fast: 0ms;
     --motion-road: 0ms;
+    --motion-fill: 0ms;
+    --motion-settle: 0ms;
   }
 }
