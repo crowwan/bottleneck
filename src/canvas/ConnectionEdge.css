@@ -20,6 +20,11 @@
   stroke-dasharray: var(--road-dash);
 }
 
+/* 끄는 것을 놓으면 끼워질 연결(SPEC-015): 굵기와 이어짐 · 끊김은 그대로 두고 파랗게 */
+.connection-line[data-insertable='true'] {
+  stroke: var(--color-insert);
+}
+
 /* 누르는 자리(React Flow 가 선마다 까는 보이지 않는 선): 길의 양쪽으로 --road-reach 씩 */
 .connection-road .react-flow__edge-interaction {
   stroke-width: calc(var(--road-w, var(--edge-w)) + 2 * var(--road-reach));
@@ -48,6 +53,10 @@
 
 .connection-arrow-ink {
   fill: var(--color-ink);
+}
+
+.connection-arrow-insert {
+  fill: var(--color-insert);
 }
 
 /* 넘침(SPEC-015): 길의 한쪽 가장자리의 빨간 줄. 모든 길 위의 층에 그려, 굵은 길 여럿이 한 블록으로 들어와 겹쳐도 덮이지 않는다 */

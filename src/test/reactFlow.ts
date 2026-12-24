@@ -27,6 +27,7 @@ class ImmediateResizeObserver implements ResizeObserver {
 if (typeof HTMLElement !== 'undefined') {
   // jsdom 에는 없다. 배치가 없어 어느 점에도 아무것도 없다
   document.elementFromPoint = () => null
+  document.elementsFromPoint = () => []
 
   globalThis.ResizeObserver = ImmediateResizeObserver
 

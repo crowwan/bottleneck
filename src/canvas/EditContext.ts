@@ -9,6 +9,7 @@ export type EditActions = {
   toggleElement(id: string): void // Shift + 누르기·Shift + Enter: 고른 것에 더하고, 이미 골랐으면 뺀다
   addElements(ids: readonly string[]): void // 네모에 걸친 요소를 고른 것에 더한다
   moveTo(ids: readonly string[], x: number, y: number): void // 끄는 동안: 첫 id(끄는 블록)가 포인터가 간 자리로, 나머지도 같은 만큼(20px 격자, 묶음)
+  insertMoved(id: string, connection: string): void // 끌던 블록을 연결 위에 놓음: 그 사이로 옮겨 끼운다(SPEC-015, 옮긴 것과 한 묶음. 화면 밖이면 따라간다)
   moveBy(ids: readonly string[], dx: number, dy: number): void // 화살표 키: 지금 자리에서(묶음). 첫 id 가 격자의 기준이다
   settle(): void // 끌기를 놓음·블록을 떠남: 묶음을 닫아 한 단계로. 고른 것을 바꾸는 처리기(select 등)도 먼저 닫는다
   connect(from: string, to: string): void // 붙는 자리에서 끌어 놓음: from → to 연결(받으면 새 연결을 고른다)

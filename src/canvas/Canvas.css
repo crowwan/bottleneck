@@ -58,6 +58,11 @@
   position: relative;
 }
 
+/* 끌고 있는 블록이 놓으면 끼워질 연결 위에 있음(SPEC-015) */
+.element-node[data-inserting='true'] {
+  opacity: var(--opacity-over-road);
+}
+
 /* 받는 곳: 블록 전체를 덮는 보이지 않는 곳. React Flow 가 잇는 중에만 포인터를 받게 한다(connectionindicator) */
 .react-flow__node-element .connect-target {
   inset: 0;

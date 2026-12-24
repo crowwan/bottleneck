@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Problem } from '../sim/validate'
 import type { RejectReason } from '../edit/commands'
 import { KINDS, type Kind } from '../sim/architecture'
-import { connectReasonText, placeAfterReasonText, problemText } from './problemText'
+import { connectReasonText, insertHintText, insertReasonText, placeAfterReasonText, problemText } from './problemText'
 
 describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
   it.each<[Problem, string]>([
@@ -65,5 +65,20 @@ describe('SPEC-009 숫자 키로 이어 놓기 — 이어 놓을 수 없는 이�
   it('AC-3 뒤에 이을 종류가 하나도 없으면 종류를 적지 않는다', () => {
     const none: readonly Kind[] = []
     expect(placeAfterReasonText('DB', 'compute', none)).toBe('DB 뒤에는 이어 놓을 수 없습니다')
+  })
+})
+
+describe('SPEC-015 끼워 넣기 — 안내와 끼울 수 없는 이유를 글자로', () => {
+  const ends = (from: string) => ({ from: { name: from }, to: { name: 'DB' } })
+
+  it('AC-14 안내는 앞뒤의 이름을 적고, 조사는 앞 이름의 끝 소리를 따른다', () => {
+    expect(insertHintText(ends('API 서버'))).toBe('놓으면 API 서버와 DB 사이에 끼워집니다')
+    const joined = ['작업', '큐', 'EKS', 'CDN', 'EKS 2', 'EKS 3'].map((name) => insertHintText(ends(name)).split(' DB')[0])
+    expect(joined).toEqual(['놓으면 작업과', '놓으면 큐와', '놓으면 EKS와', '놓으면 CDN과', '놓으면 EKS 2와', '놓으면 EKS 3과'])
+  })
+
+  it('AC-17 끼울 수 없으면 그 자리와 종류를 적는다', () => {
+    expect(insertReasonText(ends('API 서버'), 'queue')).toBe('API 서버와 DB 사이에 큐는 끼울 수 없습니다')
+    expect(insertReasonText(ends('캐시'), 'source')).toBe('캐시와 DB 사이에 발생원은 끼울 수 없습니다')
   })
 })

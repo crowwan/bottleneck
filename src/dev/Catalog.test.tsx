@@ -315,12 +315,13 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
     const roads = screen.getByRole('region', { name: '길의 굵기' })
 
-    for (const name of ['호출', '넣기·꺼내기', '무너진 요소로 가는 호출', '호출 · 고름', '넣기·꺼내기 · 고름']) {
+    for (const name of ['호출', '넣기·꺼내기', '무너진 요소로 가는 호출', '호출 · 고름', '넣기·꺼내기 · 고름', '호출 · 끼울 수 있음']) {
       const row = within(roads).getByRole('group', { name })
       // 굵기는 글자가 없는 그림이라 감싸는 무리의 변수로 읽는다(PLAYBOOK "요소 찾기"의 예외)
       const widths = [...row.querySelectorAll<SVGGElement>('.connection-road')].map((road) => road.style.getPropertyValue('--road-w'))
       expect(widths).toEqual(['', '2.9px', '5px', '8.7px', '15.4px', '16px'])
     }
+    expect(within(roads).getByRole('status')).toHaveTextContent('놓으면 API 서버와 DB 사이에 끼워집니다')
   })
 
   it('SPEC-015 넘침 견본: 가는 길과 굵은 길에서 못 받는 몫 10% · 50% · 100% 의 빨간 줄', () => {

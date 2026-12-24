@@ -26,6 +26,20 @@ describe('SPEC-003 놓기 줄에서 끌기', () => {
     expect(drag.getGhost()).toEqual({ kind: 'db', x: 400, y: 300 })
   })
 
+  it('SPEC-015 AC-14 연결에 끼워질 자리에서는 그 표시가 있고, 움직이면 다시 알릴 때까지 풀린다', () => {
+    const drag = createPaletteDrag()
+    drag.setInserting(true)
+    expect(drag.getGhost()).toBeNull()
+    drag.press('cache', 100, 100)
+    drag.move(400, 300)
+
+    drag.setInserting(true)
+    expect(drag.getGhost()).toEqual({ kind: 'cache', x: 400, y: 300, inserting: true })
+    drag.move(420, 300)
+    drag.setInserting(false)
+    expect(drag.getGhost()).toEqual({ kind: 'cache', x: 420, y: 300 })
+  })
+
   it('AC-4 끌다가 놓으면 놓은 종류와 포인터 자리를 돌려주고, 끄는 동안의 요소는 사라진다', () => {
     const drag = createPaletteDrag()
     drag.press('cache', 10, 10)

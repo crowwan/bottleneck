@@ -20,10 +20,10 @@ describe('SPEC-003 잇는 중의 선', () => {
 
 const THIN = { width: null }
 
-function renderLine(props: { mode?: ConnectionMode; road?: { width: number | null }; selected?: boolean; length?: number }) {
+function renderLine(props: { mode?: ConnectionMode; road?: { width: number | null }; selected?: boolean; insertable?: boolean; length?: number }) {
   const { container } = render(
     <svg>
-      <ConnectionLine x1={0} y1={0} x2={props.length ?? 100} y2={0} mode={props.mode ?? 'call'} road={props.road ?? THIN} selected={props.selected} />
+      <ConnectionLine x1={0} y1={0} x2={props.length ?? 100} y2={0} mode={props.mode ?? 'call'} road={props.road ?? THIN} selected={props.selected} insertable={props.insertable} />
     </svg>,
   )
   return {
@@ -50,7 +50,7 @@ describe('SPEC-015 길의 굵기 — 연결 선', () => {
   it('AC-3 화살촉은 굵기와 상관없이 같은 크기이고, 길 위에서는 먹색이다', () => {
     const { container } = render(<ConnectionArrow />)
     const markers = [...container.querySelectorAll('marker')]
-    expect(markers.map((marker) => marker.id)).toEqual(['connection-arrow', 'connection-arrow-ink'])
+    expect(markers.map((marker) => marker.id)).toEqual(['connection-arrow', 'connection-arrow-ink', 'connection-arrow-insert'])
     // userSpaceOnUse: 선 굵기가 아니라 캔버스의 길이로 그린다
     for (const marker of markers) expect(marker).toHaveAttribute('markerUnits', 'userSpaceOnUse')
     expect(new Set(markers.map((marker) => marker.getAttribute('markerWidth'))).size).toBe(1)
@@ -72,6 +72,18 @@ describe('SPEC-015 길의 굵기 — 연결 선', () => {
     expect(picked.line).toHaveAttribute('data-mode', 'enqueue')
     expect(picked.line).toHaveAttribute('data-selected', 'true')
     expect(picked.line).toHaveAttribute('marker-end', 'url(#connection-arrow-ink)')
+  })
+
+  it('AC-14 끼울 수 있는 연결은 길과 화살촉이 파랗고 굵기와 방식은 그대로다', () => {
+    for (const width of [null, 8.7]) {
+      const { line, width: shown } = renderLine({ mode: 'enqueue', road: { width }, insertable: true })
+      expect(line).toHaveAttribute('data-insertable', 'true')
+      expect(line).toHaveAttribute('marker-end', 'url(#connection-arrow-insert)')
+      expect(line).toHaveAttribute('data-mode', 'enqueue')
+      expect(shown).toBe(width === null ? '' : '8.7px')
+      cleanup()
+    }
+    expect(renderLine({}).line).not.toHaveAttribute('data-insertable')
   })
 
   // 화살촉의 세모는 선의 끝에서 9.1875(= 10.5 × 7/8) 앞이 밑변이다. 테두리와 바닥이 거기서 끝나야 세모가 가리거나 뭉개지지 않는다
