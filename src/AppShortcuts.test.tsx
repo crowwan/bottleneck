@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { exampleById } from './sim/examples'
+import { graphButton } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
@@ -59,10 +60,6 @@ function elapsed(): HTMLElement {
 
 function speed(): string | null | undefined {
   return screen.getAllByRole<HTMLInputElement>('radio').find((radio) => radio.checked)?.closest('label')?.textContent
-}
-
-function graphButton(): HTMLElement {
-  return within(screen.getByRole('region', { name: '그래프' })).getByRole('button', { name: '그래프' })
 }
 
 function blocks(): HTMLElement[] {

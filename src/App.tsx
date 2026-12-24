@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
 import type { Architecture, Kind, LoadShape } from './sim/architecture'
 import { isDeployment } from './sim/products'
 import { validateArchitecture, type Problem } from './sim/validate'
@@ -39,10 +39,14 @@ import { moveBy, moveTo } from './edit/moves'
 import { pickedClusterOf } from './cluster/clusterView'
 import { LiveCluster } from './cluster/LiveCluster'
 import { LiveClusterCounts } from './cluster/LiveClusterCounts'
-import { pickedElementOf } from './graph/graphView'
+import { createOverviewReader, pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
-import { LiveStrip } from './graph/LiveStrip'
+import { GraphStrip } from './graph/GraphStrip'
+import { LiveElementGraph } from './graph/LiveElementGraph'
+import { LiveMiniGraph } from './graph/LiveMiniGraph'
+import { LiveOverview } from './graph/LiveOverview'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
+import { Sheet } from './layout/Sheet'
 import { WideFrame } from './layout/WideFrame'
 import { Elapsed, ElapsedOfTest } from './loop/Elapsed'
 import type { EntryId } from './learn/entries'
@@ -98,9 +102,9 @@ type AppProps = {
   mac?: boolean
 }
 
-// 첫 화면. 넓으면(760 이상) 캔버스가 창 전체이고 그 위에 조각 넷(문서 · 요약 · 놓기 · 조작), 고른 것의 카드, 그래프 띠가 뜬다(SPEC-014, WideFrame).
+// 첫 화면. 넓으면(760 이상) 캔버스가 창 전체이고 그 위에 조각 넷(문서 · 요약 · 놓기 · 조작), 고른 것의 카드, 그래프 판이 뜬다(SPEC-014, WideFrame).
 // 좁으면 위 줄 · 캔버스 · 그래프 띠 · 조작 줄이 세로로 쌓인다(보기만). 검사를 통과하면 계산이 바로 돈다.
-// 통과하지 못하면 캔버스 대신 문제 목록이 보인다. 돌 계산이 없으므로 카드와 그래프 띠가 없고, 넓은 화면의 놓기와 조작은 꺼져 있다.
+// 통과하지 못하면 캔버스 대신 문제 목록이 보인다. 돌 계산이 없으므로 카드와 그래프가 없고, 넓은 화면의 놓기와 조작은 꺼져 있다.
 // 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다.
 // 이름 메뉴(SPEC-004)로 다른 것을 열면 연 문서를 바꾸고 LiveView 를 연 횟수(key)로 다시 세운다 — 계산 0·고른 것 풂·
 // 되돌리기 기록 비움·전체 보기 자리·슬라이더 끝이 한 번에 새로 된다. 멈춤·빠르기는 그대로라 여기서 갖는다
@@ -129,7 +133,7 @@ export function App({
   const [speed, setSpeed] = useState(1)
   // 지금 도는 계산 고리(문제 목록 화면이면 null). 다른 것을 열 때 끝나서 멈춘 것인지 묻는다
   const loop = useRef<SimLoop>(null)
-  // 그래프 띠의 펼침. 처음에는 접혀 있다(SPEC-014 "그래프": 캔버스를 가리지 않게). 저장하지 않는다
+  // 그래프 판(좁은 화면은 그래프 띠)의 펼침. 처음에는 접혀 있다(SPEC-014 "그래프": 캔버스를 가리지 않게). 저장하지 않는다
   const [graphOpen, setGraphOpen] = useState(false)
   const folds = useGroupFolds(usedStorage)
   // 위 줄이나 조각에서 펼친 것(이름 메뉴 · 비용 내역 · 트래픽 판). 한 번에 하나만 열린다
@@ -327,7 +331,7 @@ type LiveViewProps = {
   frames?: FrameSource
   visibility?: Visibility
   wide: boolean
-  roomy: boolean // 그래프가 이름표를 선 옆에 두고도 남을 만큼 긴 화면인가(wideScreen.ts). 아니면 클러스터 칸이 그래프 아래에 오고 비용 단추의 글자가 짧다
+  roomy: boolean // 폭이 1024 이상인가(wideScreen.ts). 아니면 요약과 비용 단추의 글자가 짧고 조작 조각에 슬라이더가 없다
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
   // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
@@ -337,7 +341,7 @@ type LiveViewProps = {
   onRunningChange(running: boolean): void
   speed: number
   onSpeedChange(speed: number): void
-  // 그래프 띠의 펼침. 다른 것을 열어도 그대로라 App 이 갖는다
+  // 그래프 판(좁은 화면은 그래프 띠)의 펼침. 다른 것을 열어도 그대로라 App 이 갖는다
   graphOpen: boolean
   onGraphToggle(): void
   // 카드에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
@@ -359,7 +363,7 @@ type LiveViewProps = {
   onLearnEntry(id: EntryId): void
 }
 
-// 검사를 통과한 아키텍처를 계산 고리에 올려 화면의 부품(요약·캔버스·그래프 띠·조작)에 잇는다.
+// 검사를 통과한 아키텍처를 계산 고리에 올려 화면의 부품(요약·캔버스·그래프·조작)에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·카드 없이 보기만 한다
@@ -369,6 +373,9 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   useImperativeHandle(loopRef, () => loop, [loop])
   // 그래프의 기록. 화면(useSyncExternalStore)보다 먼저 고리를 구독해, 화면이 걸음을 알 때는 점이 이미 들어 있다
   const [history] = useState(() => createGraphHistory(loop))
+  // 시험 전체의 그릴 값. 작은 그래프와 그래프 판(좁은 화면은 그래프 띠)이 같이 쓴다
+  const [readOverview] = useState(() => createOverviewReader(history))
+  const graphSheetId = useId()
   // 위 줄의 비용. 고리에 새 아키텍처를 넘긴 뒤에 알려야 그 아키텍처로 센다
   const [costs] = useState(() => createCostStore(loop))
   const [editorStore] = useState(() =>
@@ -392,7 +399,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 남은 것만 고른 채다. 되살아난 요소는 고르지 않는다
   const remaining = wide ? existingSelection(architecture, selection) : null
   if (remaining !== selection) setSelection(remaining)
-  // 그래프에 선을 더 그릴 고른 요소. 여럿을 고른 동안은 고른 요소가 없을 때와 같다(SPEC-009 AC-21). 카드의 클러스터 묶음도 이것을 따른다
+  // 카드에 그래프를 그릴 고른 요소. 여럿을 고른 동안은 없다. 카드의 클러스터 묶음도 이것을 따른다
   const pickedId = onlyElementId(selection)
   const picked = pickedElementOf(architecture, pickedId)
   // 클러스터 칸(SPEC-010): 넓은 화면은 Deployment 하나나 클러스터를 고른 카드의 묶음 안(SPEC-014), 좁은 화면은 고르기가 없어 Deployment 가 있으면 그래프 띠 안
@@ -591,11 +598,6 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
 
   const cost = <LiveCost costs={costs} elements={architecture.elements} short={!roomy} open={costOpen} onOpenChange={onCostOpenChange} />
   const notice = <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
-  const graph = (
-    <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
-      {!wide && deployments > 0 ? <LiveCluster loop={loop} /> : null}
-    </LiveStrip>
-  )
   if (!wide) {
     return (
       <div className="app" onFocus={editActions.settle}>
@@ -608,7 +610,10 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
           <Canvas ref={canvas} architecture={architecture} loop={loop} selection={selection} onShowLearn={onToggleLearn}>
             {notice}
           </Canvas>
-          {graph}
+          <GraphStrip open={graphOpen} onToggle={onGraphToggle}>
+            <LiveOverview loop={loop} history={history} read={readOverview} architecture={architecture} inStrip />
+            {deployments > 0 && <LiveCluster loop={loop} />}
+          </GraphStrip>
         </div>
         <footer className="app-controls">
           {sources.map((source) => (
@@ -680,6 +685,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
                 {(clusterPicked || pickedDeployment !== null) && <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} />}
               </>
             }
+            graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
             clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
             onPickCluster={() => editActions.select({ type: 'cluster' })}
             onLearn={onLearnEntry}
@@ -693,6 +699,7 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
             finished={finished}
             onRunningChange={onRunningChange}
             onReset={() => loop.reset()}
+            graph={<LiveMiniGraph history={history} read={readOverview} architecture={architecture} open={graphOpen} onToggle={onGraphToggle} sheetId={graphSheetId} />}
             elapsed={<ElapsedOfTest loop={loop} duration={architecture.duration} />}
             speed={speed}
             onSpeedChange={onSpeedChange}
@@ -708,7 +715,13 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
             />
           </ControlsBar>
         }
-        graph={graph}
+        graph={
+          graphOpen && (
+            <Sheet place="graph" id={graphSheetId}>
+              <LiveOverview loop={loop} history={history} read={readOverview} architecture={architecture} />
+            </Sheet>
+          )
+        }
         notice={notice}
       >
         <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={editActions} selection={selection} cover={graphOpen ? 'piecesAndGraph' : 'pieces'} />

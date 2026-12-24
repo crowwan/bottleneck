@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { exampleById } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualScreenWidth } from './test/frames'
-import { openGraph, openGroup, queryCard } from './test/frame'
+import { openGroup, queryCard } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -54,12 +54,9 @@ function panel(): HTMLElement {
   return screen.getByRole('region', { name: '고른 것' })
 }
 
-function strip(): HTMLElement {
-  return screen.getByRole('region', { name: '그래프' })
-}
-
-function legend(): Array<string | null> {
-  return within(strip()).getAllByRole('listitem').map((item) => item.textContent)
+// 카드의 "그래프" 구역. 없으면 null
+function elementGraph(): HTMLElement | null {
+  return screen.queryByRole('group', { name: '그래프' })
 }
 
 function clusters(): HTMLElement[] {
@@ -190,18 +187,17 @@ describe('SPEC-009 여럿 고르기 — 여럿을 고른 동안', () => {
     for (const role of ['textbox', 'combobox', 'slider']) expect(within(panel()).queryByRole(role)).not.toBeInTheDocument()
   })
 
-  it('AC-21 그래프와 클러스터 칸이 고른 요소가 없을 때와 같다', () => {
+  it('AC-21 카드에 요소 그래프도 클러스터 칸도 없다(SPEC-014 로 바뀜)', () => {
     renderApp()
-    openGraph()
-    const none = { legend: legend(), clusters: clusters().length }
+    expect([elementGraph(), clusters().length]).toEqual([null, 0])
     pick('API 서버')
     openGroup('클러스터')
     expect(clusters()).toHaveLength(1)
-    expect(legend()).not.toEqual(none.legend)
+    expect(elementGraph()).toBeInTheDocument()
 
     pick('API 서버', '작업 처리')
 
-    expect({ legend: legend(), clusters: clusters().length }).toEqual(none)
+    expect([elementGraph(), clusters().length]).toEqual([null, 0])
   })
 
   it('고른 것 가운데 일부가 되돌리기로 사라지면 남은 것만 고른 채다', () => {

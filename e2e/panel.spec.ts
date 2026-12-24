@@ -53,6 +53,7 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
     await expect.poll(() => utilizationOf(page, 'API 서버')).toBe(27)
     const slider = panelOf(page).getByRole('slider', { name: 'replicas' })
     await expect(slider).toHaveAttribute('max', '64')
+    await slider.scrollIntoViewIfNeeded() // 카드가 길어 아래에 있다
     const box = await slider.boundingBox()
     if (box === null) throw new Error('슬라이더가 그려지지 않았다')
     // 손잡이(지름 16)의 가운데가 다니는 길: 양 끝에서 8 안쪽

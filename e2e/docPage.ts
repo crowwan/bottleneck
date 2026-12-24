@@ -92,9 +92,24 @@ export async function openGroup(page: Page, title: string): Promise<void> {
   await expect(head).toHaveAttribute('aria-expanded', 'true')
 }
 
-// 접힌 채 시작하는 그래프 띠를 펼친다(SPEC-014)
+// 그래프를 여닫는 단추: 넓은 화면은 조작 조각의 작은 그래프(SPEC-014), 좁은 화면은 그래프 띠의 접는 단추
+export function graphButtonOf(page: Page): Locator {
+  return page.getByRole('button', { name: '그래프', exact: true })
+}
+
+// 접힌 채 시작하는 그래프 판(좁은 화면은 그래프 띠)을 펼친다
 export async function openGraph(page: Page): Promise<void> {
-  await page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프', expanded: false }).click()
+  await graphButtonOf(page).and(page.locator('[aria-expanded="false"]')).click()
+}
+
+// 시험 전체의 그래프(그래프 판, 좁은 화면의 띠)
+export function overviewOf(page: Page): Locator {
+  return page.getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+}
+
+// 고른 요소의 그래프(카드의 "그래프" 구역)
+export function elementGraphOf(page: Page): Locator {
+  return cardOf(page).getByRole('group', { name: '그래프' }).getByRole('img')
 }
 
 // 트래픽 판(발생원마다의 트래픽 · 모양과 시험 길이, SPEC-014)

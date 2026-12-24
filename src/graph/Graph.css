@@ -1,4 +1,4 @@
-/* 그래프 띠와 그래프(SPEC-005). 선·글자는 먹과 회색, 빨강은 못 따라간 동안의 면과 무너진 동안의 응답 시간뿐이다 */
+/* 그래프(SPEC-005, SPEC-014): 시험 전체의 그래프(그래프 판), 카드의 요소 그래프, 작은 그래프, 좁은 화면의 그래프 띠. 선·글자는 먹과 회색, 빨강은 못 따라간 동안의 면과 무너진 동안의 응답 시간뿐이다 */
 
 /* 띠: 캔버스 바로 아래, 캔버스와 같은 폭의 흰 면.
  * 옆으로만 자른다: 지금 선의 층은 그래프 폭 그대로 옮겨 가 오른쪽으로 넘친다(보이는 것은 왼쪽 끝의 선과 이름표뿐) */
@@ -14,7 +14,7 @@
   line-height: var(--leading-tight);
 }
 
-/* 머리 줄: 접는 단추, 범례, 못 따라간 동안의 길이. 좁으면 범례가 감긴다 */
+/* 머리 줄: 접는 단추, 범례. 좁으면 범례가 감긴다 */
 .graph-head {
   display: flex;
   flex-wrap: wrap;
@@ -77,37 +77,21 @@
   white-space: nowrap;
 }
 
-/* 못 따라간 동안의 길이(SPEC-008): 머리 줄의 오른쪽 끝. 범례 옆에 들지 않으면 통째로 다음 줄로 간다 */
-.graph-behind-time {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* 범례의 견본: 그래프의 선과 같은 규칙(data-line)으로 그린다 */
+/* 선 이름의 견본(범례 · 이름표 · 못 따라간 동안의 길이): 그래프의 선과 같은 규칙(data-line)으로 그린다 */
 .graph-key {
   flex: none;
   width: var(--graph-key-w);
   height: var(--space-gutter);
 }
 
-/* 몸통: 그래프, 고른 컴퓨트가 있으면 그 옆이나 아래에 클러스터 칸(SPEC-006). 그래프가 남는 폭을 다 쓴다 */
+/* 띠의 몸통: 그래프, 그 아래에 클러스터 칸(SPEC-006) */
 .graph-body {
   display: flex;
-  gap: var(--space-gutter);
-}
-
-.graph-body[data-stacked='true'] {
   flex-direction: column;
   gap: var(--space-stack);
 }
 
 .graph-body > .graph {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.graph-body[data-stacked='true'] > .graph {
   flex: none;
 }
 
@@ -145,6 +129,27 @@
 
 .graph-lane[data-lane='response'] {
   grid-row: 3;
+}
+
+/* 요소 그래프는 칸이 하나다 */
+.graph[data-lanes='1'] {
+  height: var(--graph-card-h);
+}
+
+.graph[data-lanes='1'] .graph-rows {
+  grid-template-rows: var(--graph-text-h) minmax(0, 1fr) var(--graph-text-h);
+}
+
+/* 요소 그래프 아래의 못 따라간 동안의 길이(SPEC-008). 한 줄을 넘으면 앞 시험이 통째로 다음 줄로 간다(behindText 의 빈칸) */
+.graph-behind-time {
+  margin: 0;
+  color: var(--color-ink-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-behind-time > .graph-key {
+  margin-right: var(--space-stack-tight);
+  vertical-align: middle;
 }
 
 /* 눈금: 두 칸을 지나는 세로 선과 그 아래 시각 */
@@ -259,7 +264,7 @@
 }
 
 /* 이름표: 선 바로 옆. 흰 바탕을 깔아 뒤의 선과 섞이지 않는다.
- * 그래프가 짧아 선에서 끝까지의 자리에 들지 않으면(화면 폭 1024 에서 가장 긴 이름표가 반 가까이에 있을 때) 그만큼 선 위로 물러난다 */
+ * 그래프가 짧아 선에서 끝까지의 자리에 들지 않으면(카드의 요소 그래프에서 긴 이름표가 반 가까이에 있을 때) 그만큼 선 위로 물러난다 */
 .graph-label {
   display: flex;
   flex-direction: column;
@@ -273,8 +278,21 @@
   white-space: nowrap;
 }
 
-.graph-label b,
+/* 시각과 응답 시간. 판과 카드에서는 굵지 않다(SPEC-014 "글자의 위계와 되풀이") */
 b.graph-label {
+  color: var(--color-ink);
+  font-weight: var(--weight-regular);
+}
+
+.graph-label-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+}
+
+/* 좁은 화면의 띠는 전과 같다: 시각 · 트래픽 · 응답 시간이 굵다 */
+.graph-strip b.graph-label,
+.graph-strip .graph-label-line {
   color: var(--color-ink);
   font-weight: var(--weight-bold);
 }
@@ -292,6 +310,61 @@ b.graph-label[data-down='true'] {
 .graph-marker[data-side='left'] .graph-label {
   margin-left: 0;
   transform: translateX(max(-100%, var(--marker-at) * -100cqw));
+}
+
+/* 작은 그래프: 그래프 판을 여닫는 단추. 조작 조각의 남는 폭을 다 쓴다. 보이는 높이는 옆의 단추들과 비슷하고, 누르는 곳은 위아래로 --touch-min */
+.mini-graph {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--border-w-thin);
+  width: 100%;
+  padding: var(--space-stack-tight);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.mini-graph::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+.mini-graph:hover {
+  border-color: var(--color-edge);
+}
+
+.mini-graph[aria-expanded='true'] {
+  border-color: var(--color-ink);
+}
+
+.mini-graph > svg {
+  display: block;
+  width: 100%;
+}
+
+.mini-graph-lines {
+  height: var(--mini-graph-h);
+}
+
+/* 빨간 줄의 자리는 무너진 곳이 없어도 있다(생길 때 선이 밀리지 않게) */
+.mini-graph-down {
+  height: var(--mini-graph-down-w);
+}
+
+[data-line='now'] {
+  stroke-width: var(--border-w-thin);
+}
+
+[data-line='down'] {
+  stroke: var(--color-down);
+  stroke-width: var(--mini-graph-down-w);
 }
 
 /* 모양 고르는 칸: 작은 그림 + 고르는 칸 */
