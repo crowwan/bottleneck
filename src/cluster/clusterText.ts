@@ -13,6 +13,10 @@ export const OTHERS_LABEL = '다른 워크로드'
 // 걸린 까닭. Pending 줄과 요약 문장이 같이 쓴다
 export const CAP_LABELS: Readonly<Record<CappedBy, string>> = { pods: '파드 최대', nodes: NODE_CAP_LABEL, oversized: '노드보다 큰 파드' }
 
+// 안쪽 화면에서 떠 있는 상자 곁의 한 줄(SPEC-017). 노드가 뜨면 놓일 것이면 걸린 것이 아니라 기다리는 것이다
+export const NODE_WAIT_LABEL = '노드를 기다림'
+export const NO_NODES_LABEL = '노드가 없습니다'
+
 const NBSP = '\u00a0' // 줄이 바뀌지 않는 빈칸
 const NODE_STARTING_LABEL = '뜨는 중' // 노드의 상태. 파드의 상태와 달리 한글 그대로다
 export const ZONES = ['a', 'b', 'c'] as const
