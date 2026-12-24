@@ -7,8 +7,8 @@ import type { Selection } from './selection'
 
 export type Spot = { readonly x: number; readonly y: number }
 export type Size = { readonly width: number; readonly height: number }
-// 놓을 자리와 끼워질 연결의 id(SPEC-015). 끼워지지 않으면 null
-export type DropPlace = { readonly spot: Spot; readonly connection: string | null }
+// 놓을 자리, 또는 끼워질 연결의 id(SPEC-015. 자리는 명령이 앞뒤 사이로 정한다)
+export type DropPlace = { readonly spot: Spot } | { readonly connection: string }
 export type ScreenRect = { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
 
 export type CanvasPlacement = {

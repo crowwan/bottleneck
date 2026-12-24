@@ -322,7 +322,8 @@ function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting }:
       dropPlace(kind, x, y) {
         const element = section.current
         if (!element || !isInside(element.getBoundingClientRect(), x, y) || isCovered(element, x, y)) return null
-        return { spot: spotAt(element, x, y), connection: inserting.connectionAt({ kind }, x, y) }
+        const connection = inserting.connectionAt({ kind }, x, y)
+        return connection === null ? { spot: spotAt(element, x, y) } : { connection }
       },
       dragStart: tips.dragStart,
       dragOver(kind, x, y) {

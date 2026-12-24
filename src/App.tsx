@@ -33,7 +33,7 @@ import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/
 import { shortcutOf, usesCommandKey, type DialogKind, type Overlay, type ShortcutAction, type OpenedPart } from './controls/shortcuts'
 import { stepSpeed } from './controls/speeds'
 import { sourcesOf, type TrafficSource } from './controls/traffic'
-import { connectableKinds, endsOf, middleOf, newElementName, type EditCommand } from './edit/commands'
+import { connectableKinds, endsOf, newElementName, type EditCommand } from './edit/commands'
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
 import { insertMoved, moveBy, moveTo } from './edit/moves'
@@ -437,25 +437,33 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
         if (created !== null) revealCreated([created])
         return created
       },
+      insertMoved(id, connection) {
+        actions.insertMoved(id, connection)
+        revealCreated([id])
+      },
     }
   }, [editorStore, revealCreated])
-  // 놓기 줄과 숫자 키로 놓기: 그 자리에 놓거나 그 자리의 연결에 끼우고(SPEC-015), 새 요소를 고른다. 새 요소 id(받지 않았으면 null)
+  // 놓기 줄과 숫자 키로 놓기: 그 자리에 놓거나 연결에 끼우고(SPEC-015), 새 요소를 고른다. 끼운 것은 놓은 곳이 아니라 앞뒤 사이에 와서 화면 밖이면 따라간다.
+  // 새 요소 id(받지 않았으면 null)
   const placeElement = useCallback(
-    (kind: Kind, { spot, connection }: DropPlace): string | null => {
-      const element = { kind, x: spot.x, y: spot.y }
-      const result = edit(editorStore.get(), connection === null ? { type: 'addElement', ...element } : { type: 'insertElement', connection, element })
+    (kind: Kind, place: DropPlace): string | null => {
+      const result = edit(
+        editorStore.get(),
+        'spot' in place ? { type: 'addElement', kind, x: place.spot.x, y: place.spot.y } : { type: 'insertElement', connection: place.connection, element: { kind } },
+      )
       if (!result.ok || result.created.elementId === null) return null
       editorStore.update(() => result.editor)
       setSelection(elementsSelection([result.created.elementId]))
+      if ('connection' in place) revealCreated([result.created.elementId])
       return result.created.elementId
     },
-    [editorStore],
+    [editorStore, revealCreated],
   )
   // 놓기 줄을 누르기·고른 것 없이 숫자 키: 보이는 곳의 가운데에. 겹쳐 비켜 놓이면 화면 밖일 수 있다
   const placeAtCenter = useCallback(
     (kind: Kind): string | null => {
       const spot = canvas.current?.centerSpot()
-      const created = spot ? placeElement(kind, { spot, connection: null }) : null
+      const created = spot ? placeElement(kind, { spot }) : null
       if (created !== null) revealCreated([created])
       return created
     },
@@ -542,9 +550,8 @@ function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, w
   function insertByDigit(kind: Kind, connection: string): boolean {
     const ends = endsOf(architecture, connection)
     if (ends === null) return false
-    const created = placeElement(kind, { spot: middleOf(ends), connection })
+    const created = placeElement(kind, { connection })
     if (created === null) notices.show(insertReasonText(ends, kind))
-    else revealCreated([created])
     focusPlaced(created)
     return true
   }

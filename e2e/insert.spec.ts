@@ -200,7 +200,7 @@ test.describe('SPEC-015 끼워 넣기 — 놓기 조각에서', () => {
     expect(await timeoutOf(API_TO_DB)).toBe('7')
   })
 
-  test('AC-18 놓은 자리가 다른 블록과 겹치면 겹치지 않는 자리에 놓이고 다른 블록은 움직이지 않는다', async ({ page }) => {
+  test('AC-18 끼운 요소는 앞뒤 블록의 가운데 바로 아래에 겹치지 않게 놓이고 다른 블록은 움직이지 않는다', async ({ page }) => {
     const names = ['사용자', 'ALB', 'API 서버', 'DB']
     const boxes = () => Promise.all(names.map((name) => boxOf(blockNamed(page, name))))
     const before = await boxes()
@@ -214,6 +214,9 @@ test.describe('SPEC-015 끼워 넣기 — 놓기 조각에서', () => {
     expect(after).toEqual(before)
     const cache = await boxOf(blockNamed(page, 'ElastiCache'))
     for (const box of after) expect(intersects(cache, box)).toBe(false)
+    const [api, db] = after.slice(-2).map(centerOf)
+    expect(centerOf(cache).x).toBeCloseTo((api.x + db.x) / 2, 0)
+    expect(centerOf(cache).y).toBeGreaterThan(db.y)
   })
 })
 
