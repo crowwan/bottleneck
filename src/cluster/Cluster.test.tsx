@@ -9,7 +9,7 @@ const USAGE = { used: { cpu: 1000, memory: 2000 }, allocatable: ALLOCATABLE }
 const EMPTY = { used: { cpu: 0, memory: 0 }, allocatable: ALLOCATABLE }
 
 function pod(state: PodState, change: Partial<ClusterPod> = {}): ClusterPod {
-  return { workload: 'API 서버', state, other: false, down: false, requests: { cpu: 450, memory: 1024 }, ...change }
+  return { deployment: 'api', workload: 'API 서버', state, other: false, down: false, requests: { cpu: 450, memory: 1024 }, ...change }
 }
 
 function node(number: number, pods: readonly ClusterPod[], change: Partial<ClusterNode> = {}): ClusterNode {
@@ -33,6 +33,7 @@ const DATA: ClusterData = {
   ],
   waiting: 3,
   waitingPods: waitingPods(3),
+  deployments: ['api'],
   hasOthers: false,
   summary: SUMMARY,
 }

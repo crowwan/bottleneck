@@ -1,24 +1,31 @@
-import { memo, useMemo, type CSSProperties } from 'react'
-import type { ClusterData } from '../cluster/clusterData'
-import { nodeLabelOf, REGION_PREFIX } from '../cluster/clusterText'
+import { memo, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react'
+import type { ClusterNode, ResourceUsage } from '../cluster/clusterData'
+import { CAP_LABELS, NO_NODES_LABEL, NODE_WAIT_LABEL, nodeLabelOf, REGION_PREFIX, shareOf } from '../cluster/clusterText'
 import { formatWhole } from '../display/tipFormat'
 import { placeInside, type InsidePlaces, type PlacedBand, type PlacedNode, type PlacedPod, type PlacedPods } from './insidePlace'
-import { PLATE_H, POD, ZONE_LABEL_GAP } from './insideSize'
-import { facesOf, outlineOf, pathOf, pointsOf, project, type Box, type FloorPoint } from './iso'
+import { BAR_FROM, BAR_GAP, BAR_H, HATCH_STEP, PLATE_H, POD, SIDE_PAD, ZONE_LABEL_GAP } from './insideSize'
+import type { InsideData, WaitingFor } from './insideView'
+import { facesOf, hatchOf, outlineOf, pathOf, pointsOf, project, type Box, type FloorPoint } from './iso'
+import { settledIn, type Settled } from './settled'
 import './Inside.css'
 
 type FillVar = `--fill-${number}`
 
-// 클러스터의 안(SPEC-017): 영역의 띠 위에 노드의 판, 판 위에 파드의 상자. data 는 클러스터 칸과 같은 값이고, utilizations 는 Deployment 의 이름 → 사용률(1 이 100%)이다.
+const WAITING_LABELS: Readonly<Record<WaitingFor, string>> = { nodes: CAP_LABELS.nodes, oversized: CAP_LABELS.oversized, starting: NODE_WAIT_LABEL }
+
+// 클러스터의 안(SPEC-017): 영역의 띠 위에 노드의 판, 판 위에 파드의 상자, 자리 없는 파드는 앞에 떠 있다. 누르는 것은 없다.
 // 사용률은 걸음마다 바뀌므로 맨 바깥의 CSS 변수로만 넘긴다(면마다 transition 을 걸면 프레임을 놓친다, docs/design.md). 그림(Picture)은 클러스터의 모습이 바뀔 때만 다시 그린다
-export function InsideCluster({ data, utilizations }: { data: ClusterData; utilizations: ReadonlyMap<string, number> }) {
-  const places = useMemo(() => placeInside(data), [data])
-  const workloads = useMemo(() => workloadsOf(places), [places])
+export function InsideCluster({ data: { cluster, utilizations, waitingFor } }: { data: InsideData }) {
+  const places = useMemo(() => placeInside(cluster), [cluster])
+  const settled = useSettled(cluster.nodes)
+  const { deployments, summary } = cluster
+  useLayoutEffect(() => deployments.forEach((_, index) => registerFill(fillVar(index))), [deployments])
   const { x, y, width, height } = places.bounds
-  const style: CSSProperties & Record<FillVar, number> = Object.fromEntries(workloads.map((name, index) => [fillVar(index), Math.min(utilizations.get(name) ?? 0, 1)]))
+  const fills: Record<FillVar, number> = Object.fromEntries(deployments.map((id, index) => [fillVar(index), Math.min(utilizations.get(id) ?? 0, 1)]))
+  const style: CSSProperties = { ...fills, transitionProperty: Object.keys(fills).join(', ') }
   return (
-    <svg className="inside" role="img" aria-label={data.summary} viewBox={`${x} ${y} ${width} ${height}`} width={width} height={height} style={style}>
-      <Picture places={places} workloads={workloads} />
+    <svg className="inside" role="img" aria-label={summary} viewBox={`${x} ${y} ${width} ${height}`} width={width} height={height} style={style}>
+      <Picture places={places} deployments={deployments} settled={settled} reason={waitingFor && WAITING_LABELS[waitingFor]} />
     </svg>
   )
 }
@@ -27,25 +34,59 @@ function fillVar(index: number): FillVar {
   return `--fill-${index}`
 }
 
-// 그려진 파드의 Deployment 들. 차례가 곧 변수의 번호다
-function workloadsOf({ nodes }: InsidePlaces): string[] {
-  return [...new Set(nodes.flatMap(({ pods }) => pods.map(({ pod }) => pod.workload)))]
+// 찬 높이의 변수를 숫자로 등록한다. 그래야 브라우저가 그 사이의 값을 채운다(전환은 Inside.css 의 .inside 하나). 등록하지 못하는 곳에서는 바로 바뀐다
+const registeredFills = new Set<FillVar>()
+function registerFill(name: FillVar): void {
+  if (registeredFills.has(name) || typeof CSS === 'undefined' || !('registerProperty' in CSS)) return
+  registeredFills.add(name)
+  try {
+    CSS.registerProperty({ name, syntax: '<number>', inherits: true, initialValue: '0' })
+  } catch {
+    // 이미 등록되어 있다(개발 서버가 이 파일만 다시 불러온 때)
+  }
 }
 
+// 처음부터 있던 것. 클러스터의 모습이 바뀌면 그리기 전에 맞춘다
+function useSettled(nodes: readonly ClusterNode[]): Settled {
+  const [seen, setSeen] = useState(() => ({ nodes, settled: settledIn(null, nodes) }))
+  if (seen.nodes === nodes) return seen.settled
+  const settled = settledIn(seen.settled, nodes)
+  setSeen({ nodes, settled })
+  return settled
+}
+
+type PictureProps = { places: InsidePlaces; deployments: readonly string[]; settled: Settled; reason: string | null }
+
 // 바닥 → 노드와 파드 → Pending → 글자. 상자의 차례는 placeInside 가 정한 그대로다
-const Picture = memo(function Picture({ places: { bands, nodes, pending }, workloads }: { places: InsidePlaces; workloads: readonly string[] }) {
+const Picture = memo(function Picture({ places: { bands, nodes, pending, reasonAt, middle }, deployments, settled, reason }: PictureProps) {
   return (
     <>
       {bands.map((band) => (
         <polygon key={band.zone} className="inside-band" points={pointsOf(facesOf({ ...band.floor, z: 0, h: 0 }).top)} />
       ))}
-      {nodes.map((node) => (
-        <Plate key={node.node.number} node={node} workloads={workloads} />
+      {nodes.map((placed) => {
+        const { number, ready } = placed.node
+        const { up = false, pods = 0 } = settled.get(number) ?? {}
+        return (
+          <g key={number}>
+            {ready ? <Plate placed={placed} rising={!up} /> : <LowPlate placed={placed} />}
+            <Pods placed={placed} deployments={deployments} settled={pods} />
+          </g>
+        )
+      })}
+      {pending.pods.map(({ box }, index) => (
+        <Tether key={index} box={box} />
       ))}
-      <Pods placed={pending} workloads={workloads} />
+      <Pods placed={pending} deployments={deployments} />
+      {reason !== null && <Label at={reasonAt}>{reason}</Label>}
       {bands.map((band) => (
         <BandLabels key={band.zone} band={band} />
       ))}
+      {nodes.length === 0 && (
+        <Label at={middle} middle>
+          {NO_NODES_LABEL}
+        </Label>
+      )}
     </>
   )
 })
@@ -69,36 +110,88 @@ function Label({ at, middle = false, children }: { at: FloorPoint; middle?: bool
   )
 }
 
-// 노드 하나: 판과 앞 옆면의 이름, 그 위의 파드. 옆면의 글자는 면을 따라 눕는다(원점은 옆면의 왼쪽 가운데)
-function Plate({ node: { node, plate, ...placed }, workloads }: { node: PlacedNode; workloads: readonly string[] }) {
-  const { top, left, right } = facesOf(plate)
-  const side = project({ x: plate.x, y: plate.y + plate.d, z: PLATE_H / 2 })
+// 앞쪽 아래 모서리를 원점에 둔 상자. 두 옆면의 아랫변이 원점을 지나, 높이를 줄여도(Inside.css) 아랫변이 그대로다
+function shapeOf({ w, d, h }: Pick<Box, 'w' | 'd' | 'h'>): Box {
+  return { x: -w, y: -d, z: 0, w, d, h }
+}
+
+// 그 원점이 놓이는 화면의 자리
+function originOf({ x, y, z, w, d }: Box): string {
+  const at = project({ x: x + w, y: y + d, z })
+  return `translate(${at.x} ${at.y})`
+}
+
+// 뜬 노드의 판과 앞 옆면의 이름 · 막대. 뜨면서 옆면이 차오르고 윗면이 그만큼 올라간다: 윤곽도 면을 따라가게 면마다 제 모서리를 갖는다.
+// 옆면의 글자와 막대는 면을 따라 눕는다(원점은 옆면의 왼쪽 가운데)
+function Plate({ placed: { node, plate }, rising }: { placed: PlacedNode; rising: boolean }) {
+  const { top, left, right } = facesOf(shapeOf(plate))
+  const [topLeft, corner, bottom, bottomLeft] = left
+  const [, topRight, bottomRight] = right
+  const side = project({ x: -plate.w, y: 0, z: PLATE_H / 2 })
   return (
-    <>
-      <g className="inside-plate" data-ready={node.ready}>
+    <g className="inside-plate" data-node={node.number} data-ready="true" data-rising={rising || undefined} transform={originOf(plate)}>
+      <g data-side="left">
         <polygon data-face="left" points={pointsOf(left)} />
-        <polygon data-face="right" points={pointsOf(right)} />
-        <polygon data-face="top" points={pointsOf(top)} />
-        <path d={pathOf(outlineOf(plate))} />
+        <path d={pathOf([[topLeft, bottomLeft, bottom]])} />
         <g transform={`translate(${side.x} ${side.y})`}>
-          <text className="inside-side" x={SIDE_PAD}>
-            {nodeLabelOf(node)}
-          </text>
+          <g className="inside-side">
+            <text x={SIDE_PAD}>{nodeLabelOf(node)}</text>
+            <UsageBars usage={node.usage} width={-side.x - BAR_FROM - SIDE_PAD} />
+          </g>
         </g>
       </g>
-      <Pods placed={placed} workloads={workloads} />
-    </>
+      <g data-side="right">
+        <polygon data-face="right" points={pointsOf(right)} />
+        <path d={pathOf([[corner, bottom, bottomRight, topRight]])} />
+      </g>
+      <polygon data-face="top" points={pointsOf(top)} />
+    </g>
   )
 }
 
-const SIDE_PAD = 11
+// 위가 CPU, 아래가 메모리(클러스터 칸의 노드 상자와 같은 차례)
+function UsageBars({ usage, width }: { usage: ResourceUsage; width: number }) {
+  return (['cpu', 'memory'] as const).map((resource, index) => {
+    const y = index === 0 ? -BAR_GAP / 2 - BAR_H : BAR_GAP / 2
+    return (
+      <g key={resource} data-resource={resource}>
+        <rect x={BAR_FROM} y={y} width={width} height={BAR_H} />
+        <rect x={BAR_FROM} y={y} width={width * Math.min(shareOf(resource, usage), 1)} height={BAR_H} />
+      </g>
+    )
+  })
+}
 
-function Pods({ placed: { pods, more }, workloads }: { placed: PlacedPods; workloads: readonly string[] }) {
+// 뜨는 중인 노드: 점선 윤곽의 낮은 판. 옆면이 낮아 글자는 판의 가운데에
+function LowPlate({ placed: { node, plate } }: { placed: PlacedNode }) {
+  return (
+    <g className="inside-plate" data-node={node.number} data-ready="false">
+      <path d={pathOf(outlineOf(plate))} />
+      <Label at={topOf(plate)} middle>
+        {nodeLabelOf(node)}
+      </Label>
+    </g>
+  )
+}
+
+// 떠 있는 상자의 아래: 바닥에 그 자리와, 앞 모서리에서 거기까지의 점선 하나. 이것이 있어야 바닥에 놓인 것이 아니라 떠 있는 것으로 보인다
+function Tether({ box }: { box: Box }) {
+  const corner = { x: box.x + box.w, y: box.y + box.d }
+  return (
+    <g className="inside-tether">
+      <polygon points={pointsOf(facesOf({ ...box, z: 0, h: 0 }).top)} />
+      <path d={pathOf([[project({ ...corner, z: box.z }), project({ ...corner, z: 0 })]])} />
+    </g>
+  )
+}
+
+// settled: 앞에서부터 처음부터 있던 파드의 수. 그 뒤의 것은 내려앉는다. 떠 있는 것은 움직이지 않는다
+function Pods({ placed: { pods, more }, deployments, settled = pods.length }: { placed: PlacedPods; deployments: readonly string[]; settled?: number }) {
   const last = pods.at(-1)?.box
   return (
     <>
       {pods.map((placed, index) => (
-        <PodBox key={index} placed={placed} workload={workloads.indexOf(placed.pod.workload)} />
+        <PodBox key={index} placed={placed} fill={fillVar(deployments.indexOf(placed.pod.deployment))} landing={index >= settled} />
       ))}
       {more > 0 && last !== undefined && (
         <Label at={topOf(last)} middle>{`+${formatWhole(more)}`}</Label>
@@ -112,19 +205,20 @@ function topOf({ x, y, z, w, d, h }: Box): FloorPoint {
   return { x: x + w / 2, y: y + d / 2, z: z + h }
 }
 
-// 파드의 모양은 모두 같아 한 번만 구한다. 원점은 앞쪽 아래 모서리: 두 옆면의 아랫변이 이 점을 지나, 찬 높이를 줄여도(Inside.css) 아랫변이 그대로다
-const SHAPE: Box = { ...POD, x: -POD.w, y: -POD.d, z: 0 }
+// 파드의 모양은 모두 같아 한 번만 구한다
+const SHAPE = shapeOf(POD)
 const FACES = facesOf(SHAPE)
 const FILL = { left: pointsOf(FACES.left), right: pointsOf(FACES.right), top: pointsOf(FACES.top) }
 const OUTLINE = pathOf(outlineOf(SHAPE))
+const HATCH = pathOf(hatchOf(SHAPE, HATCH_STEP))
 
-// 파드 하나: 윤곽은 늘 가득 찬 높이이고, Running 이면 그 안에 사용률만큼 찬다
-function PodBox({ placed: { pod, box }, workload }: { placed: PlacedPod; workload: number }) {
-  const { x, y } = project({ x: box.x + box.w, y: box.y + box.d, z: box.z })
-  const running = pod.state === 'running'
-  const style: CSSProperties & { '--fill'?: string } = running ? { '--fill': `var(${fillVar(workload)})` } : {}
+// 파드 하나: 윤곽은 늘 가득 찬 높이이고, Running 이면 그 안에 사용률만큼 찬다. ContainerCreating 은 옆면에 빗금, Pending 은 점선 윤곽(Inside.css)
+function PodBox({ placed: { pod, box }, fill, landing }: { placed: PlacedPod; fill: FillVar; landing: boolean }) {
+  const { deployment, state, other, down } = pod
+  const running = state === 'running'
+  const style: CSSProperties & { '--fill'?: string } = running ? { '--fill': `var(${fill})` } : {}
   return (
-    <g className="inside-pod" data-pod={pod.state} data-other={pod.other || undefined} transform={`translate(${x} ${y})`} style={style}>
+    <g className="inside-pod" data-pod={state} data-deployment={deployment} data-other={other || undefined} data-down={down || undefined} data-landing={landing || undefined} transform={originOf(box)} style={style}>
       {running && (
         <>
           <polygon data-face="left" points={FILL.left} />
@@ -133,6 +227,7 @@ function PodBox({ placed: { pod, box }, workload }: { placed: PlacedPod; workloa
         </>
       )}
       <path d={OUTLINE} />
+      {state === 'starting' && <path className="inside-hatch" d={HATCH} />}
     </g>
   )
 }
