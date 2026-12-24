@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, nameButtonOf, opened, openFromMenu, openGraph, paletteButton } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, nameButtonOf, opened, openFromMenu, openGraph, openGroup, paletteButton } from './docPage'
 
 // 그래프 띠의 실제 배치(SPEC-005): 띠의 자리와 폭, 접힘과 캔버스 높이, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390,
 // 포인터 선의 자리와 고른 요소의 긴 이름표(#117).
@@ -284,7 +284,6 @@ function nodeUpsOf(page: Page): Locator {
 }
 
 test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
-  // 1024 는 그래프가 가장 짧은 폭이다(312px, 옆에 클러스터 칸)
   for (const width of [1280, 1024]) {
     test(`AC-29 AC-30 폭 ${width} 에서 노드가 뜬 시각의 글자가 서로도 지금 이름표와도 겹치지 않고, 포인터의 자리 없음이 위 칸 안에 들며 클러스터 칸은 그대로다`, async ({ page }) => {
       test.setTimeout(90_000)
@@ -307,7 +306,8 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
       }
       expect((await boxOf(labelsOf(page).first())).x).toBeGreaterThanOrEqual(before - 0.5)
 
-      const cluster = stripOf(page).getByRole('img', { name: /^EKS 클러스터\. / })
+      await openGroup(page, '클러스터')
+      const cluster = page.getByRole('img', { name: /^EKS 클러스터\. / })
       const clusterName = (await cluster.getAttribute('aria-label')) ?? ''
       await pointAt(page, 0.4) // 2:00
       await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4Pending 5')

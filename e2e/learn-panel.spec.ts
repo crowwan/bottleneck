@@ -82,6 +82,7 @@ test.describe('SPEC-011 설정 패널의 알아보기', () => {
     await expectOpens(page, panelOf(page).getByRole('button', { name: 'KEDA 알아보기' }), 'KEDA')
 
     await clusterHeadOf(page).click()
+    await groupHead(page, '노드 확장').click()
     await expectOpens(page, panelOf(page).getByRole('button', { name: 'Karpenter 알아보기' }), 'Karpenter')
     await method.selectOption('clusterAutoscaler')
     await expectOpens(page, panelOf(page).getByRole('button', { name: 'Cluster Autoscaler 알아보기' }), 'Cluster Autoscaler')
@@ -141,6 +142,7 @@ test.describe('SPEC-011 설정 패널의 알아보기', () => {
       expect((await overflowOf(cardBodyOf(page))).x, name).toBe(0)
     }
     await clusterHeadOf(page).click()
+    await groupHead(page, '노드 확장').click()
     await panelOf(page).getByRole('combobox', { name: '방식' }).selectOption('clusterAutoscaler')
     await expect(panelOf(page).getByRole('button', { name: 'EKS 더 보기' })).toBeAttached()
     expect(await outsideOf(cardBodyOf(page))).toBe(0)

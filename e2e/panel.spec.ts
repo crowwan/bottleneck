@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { cardBodyOf, opened } from './docPage'
+import { cardBodyOf, opened, openGroup } from './docPage'
 
 // SPEC-003 "설정 패널: 요소" 가운데 실제 브라우저의 포커스·배치가 있어야 확인되는 것: 칸을 떠나는 것(다른 블록 누르기)으로
 // 반영되는지, 슬라이더를 끄는 동안 블록이 따라 바뀌는지, 확장 묶음을 펼친 컴퓨트가 낮은 화면에서 패널만 스크롤되는지(SPEC-008),
@@ -37,6 +37,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('SPEC-003 설정 패널: 요소', () => {
   test('AC-16 숫자 칸에 치다가 다른 블록을 누르면 칸을 떠난 것으로 반영되고, 패널은 새 요소의 것이 된다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
+    await openGroup(page, '처리')
     await fieldOf(page, '자기 일 시간').fill('120')
 
     await blockNamed(page, '캐시').click()
@@ -76,7 +77,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     }))
 
-  test('AC-20 높이 720 에서 "파드 확장"을 접은 EKS 카드는 머리를 두고 몸만 스크롤해 "지우기"까지 보인다(SPEC-014 로 바뀜)', async ({ page }) => {
+  test('AC-20 높이 720 에서 "파드 확장"을 접은 EKS 카드는 머리를 두고 몸만 스크롤해 "알아보기"까지 보인다(SPEC-014 로 바뀜)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await blockNamed(page, 'API 서버').click()
 
@@ -84,21 +85,21 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect((await overflowOf(page)).page).toBe(0)
     await cardBodyOf(page).hover()
     await page.mouse.wheel(0, 5000)
-    for (const name of ['클러스터 설정', '지우기']) await expect(panelOf(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+    for (const name of ['클러스터 설정', '알아보기', '지우기']) await expect(panelOf(page).getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
     await expect(fieldOf(page, '이름')).toBeInViewport({ ratio: 1 })
   })
 
-  test('AC-20 높이 720 에서 펼치면 패널만 스크롤하고, 휠로 끝까지 내리면 마지막 줄과 "지우기"가 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
+  test('AC-20 높이 720 에서 펼치면 카드의 몸만 스크롤하고, 휠로 끝까지 내려도 머리의 "지우기"가 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await blockNamed(page, 'API 서버').click()
-    const rowHeight = async () => (await fieldOf(page, '자기 일 시간').boundingBox())?.height
+    const rowHeight = async () => (await fieldOf(page, 'replicas').boundingBox())?.height
     const before = await rowHeight()
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
     // 진짜 체크박스는 그린 길 아래에 투명하게 깔려 있어, 사람이 누르듯 줄(레이블)을 누른다
     await panelOf(page).getByText('자동 확장').click()
     await expect(fieldOf(page, '파드가 뜨는 시간')).toBeAttached()
     const remove = panelOf(page).getByRole('button', { name: '지우기' })
-    await expect(remove).not.toBeInViewport()
+    await expect(remove).toBeInViewport({ ratio: 1 })
 
     const overflow = await overflowOf(page)
     expect(overflow.page).toBe(0)
@@ -124,6 +125,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
       ['노드 확장', 'clusterAutoscaler'],
     ]) {
       if (title === '노드 확장') await panelOf(page).getByRole('button', { name: '클러스터 설정' }).click()
+      await openGroup(page, title)
       const select = panelOf(page).getByRole('group', { name: title }).getByRole('combobox', { name: '방식' })
       await select.selectOption(method)
       // 고른 글자의 폭을 칸의 글꼴로 재어 칸 안쪽 폭과 견준다(select 는 글자가 넘쳐도 scrollWidth 에 드러나지 않는다)
@@ -179,6 +181,7 @@ test.describe('SPEC-003 설정 패널: 연결', () => {
 
     await expect(panelOf(page).getByRole('heading', { name: '작업 처리에서 외부 AI API까지' })).toBeVisible()
     await expect(fieldOf(page, '비율')).toHaveValue('100')
+    await openGroup(page, '호출')
     await expect(fieldOf(page, '타임아웃')).toHaveValue('30')
     await expect(fieldOf(page, '재시도')).toHaveValue('0')
     await expect(panelOf(page).getByRole('slider', { name: '비율' })).toBeVisible()
@@ -219,6 +222,7 @@ test.describe('SPEC-003 지우기', () => {
 
   test('AC-23 숫자 칸에 포커스가 있을 때 Backspace 는 칸의 글자만 지우고 요소는 남는다', async ({ page }) => {
     await blockNamed(page, 'DB').click()
+    await openGroup(page, '처리')
     await fieldOf(page, '동시 처리 수').click()
     await page.keyboard.press('ArrowRight') // 숫자(한 자리)의 뒤로. 맥의 End 는 커서를 옮기지 않는다
 
@@ -303,12 +307,14 @@ test.describe('SPEC-013 설정 패널의 값 한 줄', () => {
       await page.addStyleTag({ content: `.card { letter-spacing: ${spacing}; }` })
       for (const [name, text] of PRICES) {
         await blockNamed(page, name).click()
+        // 값의 줄 다음은 첫 숫자 칸이거나(DB 는) 묶음 "처리"의 머리다
+        const following = name === 'DB' ? panelOf(page).getByRole('button', { name: '처리' }) : panelOf(page).getByRole('textbox').nth(1)
         const line = panelOf(page).getByText(text, { exact: true })
         await expect(line).toBeVisible()
         const [product, price, next] = await Promise.all([
           panelOf(page).getByRole('combobox', { name: '제품' }).boundingBox(),
           line.boundingBox(),
-          panelOf(page).getByRole('textbox').nth(1).boundingBox(), // 이름 칸 다음의 첫 숫자 칸
+          following.boundingBox(),
         ])
         if (product === null || price === null || next === null) throw new Error('화면에 그려지지 않았다')
         expect(price.y, name).toBeGreaterThanOrEqual(product.y + product.height)

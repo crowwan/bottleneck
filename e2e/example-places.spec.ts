@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, type Box, boxOf, canvasOf, clusterHeadOf, nameButtonOf, opened, openFromMenu, openGraph } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, canvasOf, clusterHeadOf, nameButtonOf, opened, openFromMenu, openGroup } from './docPage'
 
 // SPEC-010 "예시"(#233)·SPEC-012 "예시"(#272) 가운데 실제 배치가 있어야 확인되는 것: 예시마다 처음 화면에서 클러스터의 틀이 다른 종류의 블록과 겹치지 않는지,
 // Service 이름표가 틀의 선·블록에 걸치지 않는지, 새 예시를 열어 보기만 해도 파드가 기다리다 놓이는지, 인스턴스 종류를 바꾸면 노드가 주는지(#270). 시각과 값은 src/sim/examples-run.test.ts
@@ -98,9 +98,9 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 새 예�
 
   test('AC-40 "노드를 나눠 쓰는 API 와 워커"를 열어 보기만 해도 api 의 파드가 자리 없이 기다리다, 노드가 뜬 뒤 놓여 돈다', async ({ page }) => {
     await openExample(page, SHARED_NAME, 5)
-    await openGraph(page)
     await blockNamed(page, 'api').click()
-    const cluster = page.getByRole('region', { name: '그래프' }).getByRole('img', { name: /^EKS 클러스터\. / })
+    await openGroup(page, '클러스터')
+    const cluster = page.getByRole('region', { name: '고른 것' }).getByRole('img', { name: /^EKS 클러스터\. / })
     const waiting = cluster.locator('[data-box] [data-pod="waiting"]')
     const head = clusterHeadOf(page)
     await expect(serviceOf(page)).toHaveText('Service 2/2')
@@ -139,6 +139,7 @@ test.describe('SPEC-012 노드의 크기 — 새 예시', () => {
     await expect(head).toHaveAccessibleName('EKS 클러스터, 노드 2')
 
     await blockNamed(page, '워커').click()
+    await openGroup(page, '요청량')
     await expect(panel.getByRole('textbox', { name: 'requests.cpu' })).toHaveValue('250')
     await expect(panel.getByRole('textbox', { name: 'requests.memory' })).toHaveValue('3072')
     await expect(panel.getByText('m7g.large 하나에 2개 — 메모리가 먼저 찬다')).toBeVisible()
@@ -154,9 +155,9 @@ test.describe('SPEC-012 노드의 크기 — 새 예시', () => {
 
   test('AC-17 AC-20 새 예시를 돌리면 클러스터 칸의 노드마다 메모리 막대가 CPU 막대보다 먼저 차고, r7g.large 로 바꾸면 칸의 노드 수와 막대가 같이 바뀐다', async ({ page }) => {
     await openExample(page, MEMORY_NAME, 4)
-    await openGraph(page)
     await blockNamed(page, '워커').click()
-    const cluster = page.getByRole('region', { name: '그래프' }).getByRole('img', { name: /^EKS 클러스터\. / })
+    await openGroup(page, '클러스터')
+    const cluster = page.getByRole('region', { name: '고른 것' }).getByRole('img', { name: /^EKS 클러스터\. / })
     // 노드 상자마다 파드 칸의 수와 막대 둘의 백분율. 그림 안이라 data 속성으로 찾는다("요소 찾기"의 예외)
     const nodes = () =>
       cluster.locator('[data-node]').evaluateAll((boxes) =>

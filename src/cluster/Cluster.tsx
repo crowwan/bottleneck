@@ -1,11 +1,10 @@
 import { memo, useCallback, useState, type PointerEvent } from 'react'
-import { formatCount } from '../display/format'
 import type { Resource } from '../display/resourceText'
 import { formatWhole } from '../display/tipFormat'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
 import type { ClusterData, PodState } from './clusterData'
-import { CAP_LABELS, OTHERS_LABEL, POD_WORDS, podTipOf, usageTexts, usageTipOf } from './clusterText'
+import { CAP_LABELS, OTHERS_LABEL, POD_WORDS, podNodeText, podTipOf, usageTexts, usageTipOf } from './clusterText'
 import { Pod } from './Pod'
 import { PodTip } from './PodTip'
 import { UsageKey, ZoneGroups } from './ZoneGroups'
@@ -21,23 +20,23 @@ type Spot = {
   readonly y: number
 }
 
-// 클러스터 칸(SPEC-006, SPEC-010, SPEC-012): 클러스터의 지금 모습을 영역 묶음 · 노드 상자 · 파드 칸으로, 칸이나 막대에 올리면 그 정보. 그래프 띠의 몸통에서 그래프의 오른쪽이나 아래에 놓인다.
+// 클러스터 칸(SPEC-006, SPEC-010, SPEC-012): 클러스터의 지금 모습을 영역 묶음 · 노드 상자 · 파드 칸으로, 칸이나 막대에 올리면 그 정보. 좁은 화면은 그래프 띠에서 그래프의 아래, 넓은 화면은 카드의 묶음 "클러스터" 안이다(inCard, SPEC-014: 이름은 카드의 머리에 있어 적지 않고, 높이는 내용만큼이다).
 // 포인터가 움직일 때는 뜨는 정보만 다시 그린다(그림은 memo — 파드 칸이 수천 개일 수 있다)
-export function Cluster({ data }: { data: ClusterData }) {
+export function Cluster({ data, inCard = false }: { data: ClusterData; inCard?: boolean }) {
   const [spot, setSpot] = useState<Spot | null>(null)
   const close = useCallback(() => setSpot(null), [])
   const text = spot === null ? undefined : tipAt(data, spot)
   return (
     <>
-      <ClusterPicture data={data} onSpot={setSpot} />
+      <ClusterPicture data={data} inCard={inCard} onSpot={setSpot} />
       {spot !== null && text !== undefined && <PodTip text={text} x={spot.x} y={spot.y} onClose={close} />}
     </>
   )
 }
 
 // 그림 하나라 안의 글자·상자는 따로 읽히지 않고, 걸음마다 바뀌어도 읽지 않는다. 넘치면 가운데(노드 상자들)만 스크롤한다
-const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: ClusterData; onSpot: (spot: Spot | null) => void }) {
-  const { name, running, readyNodes, usage, nodes, cappedBy, waiting, hasOthers, summary } = data
+const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { data: ClusterData; inCard: boolean; onSpot: (spot: Spot | null) => void }) {
+  const { name, usage, nodes, cappedBy, waiting, hasOthers, summary } = data
   // 터치는 눌러서 띄우고 손가락을 떼도 남는다(다른 곳을 누르면 PodTip 이 닫는다). 마우스는 따라다닌다
   function hover(event: PointerEvent<HTMLElement>): void {
     if (event.pointerType !== 'touch') onSpot(spotOf(event))
@@ -48,12 +47,10 @@ const ClusterPicture = memo(function ClusterPicture({ data, onSpot }: { data: Cl
     onPointerLeave: (event: PointerEvent<HTMLElement>) => event.pointerType !== 'touch' && onSpot(null),
   }
   return (
-    <div className="cluster" role="img" aria-label={summary}>
+    <div className="cluster" data-in-card={inCard || undefined} role="img" aria-label={summary}>
       <div className="cluster-head">
-        <b className="cluster-name">{name}</b>
-        <span>
-          파드 {formatCount(running)} · 노드 {formatCount(readyNodes)}
-        </span>
+        {!inCard && <b className="cluster-name">{name}</b>}
+        <span>{podNodeText(data)}</span>
         <span>{usageTexts(usage).join(' · ')}</span>
       </div>
       <div className="cluster-nodes" {...pointer} onScroll={() => onSpot(null)}>

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { clusterHeadOf, nameButtonOf, opened, versionButtonOf } from './docPage'
+import { clusterHeadOf, nameButtonOf, opened, openGroup, versionButtonOf } from './docPage'
 import { ringArea } from './focusRing'
 
 // SPEC-003 AC-31: 놓기 줄·캔버스·설정 패널을 키보드만으로 쓸 수 있는지, 칸·단추마다 이름이 있고 포커스가 보이는지.
@@ -79,6 +79,14 @@ async function tabTo(page: Page, target: Locator): Promise<number> {
   throw new Error(`Tab ${MAX_TABS} 번 안에 닿지 않았다`)
 }
 
+// Shift+Tab 으로 되돌아가 target 에 포커스를 준다
+async function shiftTabTo(page: Page, target: Locator): Promise<void> {
+  for (let count = 0; count < MAX_TABS && !(await target.evaluate((element) => element === document.activeElement)); count += 1) {
+    await page.keyboard.press('Shift+Tab')
+  }
+  await expect(target).toBeFocused()
+}
+
 // 지금 포커스를 받은 것: 이름(레이블)이 있고, 둘레(링이 그려지는 바깥 8px 까지)에 포커스 링이 보인다
 async function expectVisibleFocus(page: Page): Promise<string> {
   const target = focused(page)
@@ -153,6 +161,9 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(connectionNamed(page, '호출: EKS에서 RDS 작게까지')).toHaveCount(1)
 
     // 설정 바꾸기: 캔버스 다음이 설정 패널. 동시 처리 수에 16 을 치고 Enter
+    // 동시 처리 수는 접힌 묶음 "처리"에 있다(SPEC-014)
+    await tabTo(page, panelOf(page).getByRole('button', { name: '처리' }))
+    await page.keyboard.press('Enter')
     const concurrency = panelOf(page).getByRole('textbox', { name: '동시 처리 수' })
     await tabTo(page, concurrency)
     await page.keyboard.press('ControlOrMeta+a')
@@ -160,8 +171,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await page.keyboard.press('Enter')
     await expect(concurrency).toHaveValue('16')
 
-    // 지우기: 패널의 "지우기" 에서 Enter → 요소와 연결이 지워지고 포커스는 캔버스로
-    await tabTo(page, panelOf(page).getByRole('button', { name: '지우기' }))
+    // 지우기: 카드의 머리에 있는 "지우기"로 돌아가 Enter → 요소와 연결이 지워지고 포커스는 캔버스로
+    await shiftTabTo(page, panelOf(page).getByRole('button', { name: '지우기' }))
     await page.keyboard.press('Enter')
     await expect(blockNamed(page, 'RDS 작게')).toHaveCount(0)
     await expect(connectionNamed(page, '호출: EKS에서 RDS 작게까지')).toHaveCount(0)
@@ -172,10 +183,7 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(blockNamed(page, 'RDS 작게')).toHaveCount(1)
     await expect(connectionNamed(page, '호출: EKS에서 RDS 작게까지')).toHaveCount(1)
     const undo = page.getByRole('button', { name: '되돌리기' })
-    for (let count = 0; count < MAX_TABS && !(await undo.evaluate((element) => element === document.activeElement)); count += 1) {
-      await page.keyboard.press('Shift+Tab')
-    }
-    await expect(undo).toBeFocused()
+    await shiftTabTo(page, undo)
     await page.keyboard.press('Enter')
     await tabTo(page, blockNamed(page, 'RDS 작게'))
     await page.keyboard.press('Enter')
@@ -207,17 +215,18 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
   test('AC-31 요소 패널(자동 확장을 켠 컴퓨트)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
-    await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
+    for (const title of ['클러스터', '처리', '요청량', '파드 확장']) await openGroup(page, title)
     await panelOf(page).getByText('자동 확장').click()
     await expect(panelOf(page).getByRole('textbox', { name: '파드가 뜨는 시간' })).toBeVisible()
 
     await tabTo(page, panelOf(page).getByRole('textbox', { name: '이름' }))
     const visited = await walkWithTab(page, panelOf(page))
 
-    // 이름·Deployment(설명)·카드의 몸(스크롤)·제품·replicas(칸·슬라이더)·하나당 동시 처리 수·자기 일 시간·requests.cpu·requests.memory,
+    // 이름·Deployment(설명)·지우기·카드의 몸(스크롤)·클러스터(머리)·제품·replicas(칸·슬라이더),
+    // 처리(머리·하나당 동시 처리 수·자기 일 시간)·요청량(머리·requests.cpu·requests.memory),
     // 파드 확장(머리·자동 확장·HPA 알아보기·방식·minReplicas·maxReplicas·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림·파드가 뜨는 시간),
-    // 클러스터 설정, 알아보기, 지우기
-    expect(visited).toBe(24)
+    // 클러스터 설정, 알아보기
+    expect(visited).toBe(27)
   })
 
   test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {
@@ -231,9 +240,9 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
     await page.keyboard.press('Tab') // 카드의 몸(스크롤)
     await page.keyboard.press('Tab')
-    await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
-    // 머리·Karpenter 알아보기·방식·인스턴스 종류·노드 최소·노드 최대·부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지, 알아보기
-    expect(await walkWithTab(page, panelOf(page))).toBe(10)
+    await expect(panelOf(page).getByRole('button', { name: '클러스터', exact: true })).toBeFocused()
+    // 클러스터·인스턴스 종류·노드 확장·알아보기(접힌 묶음의 머리와 늘 보이는 칸)
+    expect(await walkWithTab(page, panelOf(page))).toBe(4)
   })
 
   test('SPEC-010 AC-42 키보드만으로 틀의 머리에 가서 클러스터를 고르고 노드 설정을 바꾸면, 틀의 노드 수가 따라 바뀐다. "클러스터 설정" 단추로 가도 같다', async ({ page }) => {
@@ -254,6 +263,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(clusterHeadOf(page)).toHaveAccessibleName('EKS 클러스터, 노드 4')
     await page.keyboard.press('Enter')
     await expect(clusterHeadOf(page)).toHaveAccessibleName(/, 고름$/)
+    await tabTo(page, panelOf(page).getByRole('button', { name: '노드 확장' }))
+    await page.keyboard.press('Enter')
     await changeMinimum('6')
 
     // Deployment 를 골라 그 패널의 단추로 간다
@@ -264,7 +275,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeFocused()
     await page.keyboard.press('Tab') // 카드의 몸(스크롤)
     await page.keyboard.press('Tab')
-    await expect(panelOf(page).getByRole('button', { name: '노드 확장' })).toBeFocused()
+    await expect(panelOf(page).getByRole('button', { name: '클러스터', exact: true })).toBeFocused()
+    // 펼쳐 둔 묶음은 다른 것을 골랐다 와도 펼쳐져 있다
     await changeMinimum('7')
   })
 
@@ -280,6 +292,7 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
     await tabTo(page, nodes.getByRole('button', { name: '노드 확장' }))
     await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
     await tabTo(page, nodes.getByRole('textbox', { name: '노드 최소' }))
     for (const [name, value] of [
       ['노드 최소', '2'],
@@ -320,8 +333,10 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     const method = nodes.getByRole('combobox', { name: '방식' })
     const startup = nodes.getByRole('textbox', { name: '노드가 뜨는 시간' })
 
-    // 클러스터의 묶음은 펼쳐진 채 시작한다(SPEC-010). 접었다 펼치기
+    // 접힌 채 시작한다(SPEC-014). 펼쳤다 접고 다시 펼치기
     await tabTo(page, head)
+    await expect(head).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Enter')
     await expect(head).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('Enter')
     await expect(head).toHaveAttribute('aria-expanded', 'false')
@@ -348,10 +363,7 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(startup).toHaveValue('120')
 
     // 접기: 머리로 돌아가 Enter
-    for (let count = 0; count < MAX_TABS && !(await head.evaluate((element) => element === document.activeElement)); count += 1) {
-      await page.keyboard.press('Shift+Tab')
-    }
-    await expect(head).toBeFocused()
+    await shiftTabTo(page, head)
     await page.keyboard.press('Enter')
     await expect(head).toHaveAttribute('aria-expanded', 'false')
     await expect(head).toBeFocused()
@@ -361,12 +373,12 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
   test('AC-31 연결 패널(호출)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     await connectionNamed(page, '호출: API 서버에서 캐시까지').click()
-    await expect(panelOf(page).getByRole('textbox', { name: '타임아웃' })).toBeVisible()
+    await openGroup(page, '호출')
 
     await tabTo(page, panelOf(page).getByRole('textbox').first())
     const visited = await walkWithTab(page, panelOf(page))
 
-    // 비율(칸·슬라이더)·타임아웃·재시도·알아보기·지우기
+    // 비율(칸·슬라이더)·호출(머리·타임아웃·재시도)·알아보기. "지우기"는 칸들 앞의 머리에 있다
     expect(visited).toBe(6)
   })
 

@@ -113,7 +113,7 @@ describe('SPEC-014 화면 틀 — 넓은 화면', () => {
     expect(block('API 서버')).toHaveFocus()
   })
 
-  it('그래프는 접힌 채 시작하고, 접는 단추로 펼친다. 고른 컴퓨트의 클러스터 칸도 거기서 본다', () => {
+  it('그래프는 접힌 채 시작하고, 접는 단추로 펼친다. 클러스터 칸은 띠가 아니라 카드에 있다', () => {
     renderApp()
     const strip = within(region('그래프'))
     const toggle = strip.getByRole('button', { name: '그래프' })
@@ -122,7 +122,8 @@ describe('SPEC-014 화면 틀 — 넓은 화면', () => {
     fireEvent.click(toggle)
     fireEvent.click(block('API 서버'))
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(strip.getByRole('img', { name: /^EKS 클러스터\. / })).toBeInTheDocument()
+    expect(strip.queryByRole('img', { name: /^EKS 클러스터\. / })).not.toBeInTheDocument()
+    expect(within(region('고른 것')).getByRole('button', { name: '클러스터' })).toBeInTheDocument()
   })
 })
 

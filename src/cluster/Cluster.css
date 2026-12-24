@@ -314,3 +314,48 @@
 .cluster-legend > .cluster-usage-key[data-key='memory'] {
   grid-row: 2;
 }
+
+/* 카드의 묶음 안(SPEC-014): 폭은 카드의 안쪽 그대로, 높이는 내용만큼이다. 노드가 많으면 가운데만 스크롤해 Pending 줄과 범례가 멀어지지 않는다 */
+.cluster[data-in-card] {
+  gap: var(--space-stack-tight);
+  width: 100%;
+  height: auto;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.cluster[data-in-card] > .cluster-nodes {
+  flex: none;
+  max-height: var(--cluster-card-nodes-h);
+}
+
+/* 높이가 정해져 있지 않으니 자리가 모자라면 가리지 않고 다음 줄로 내린다: 머리의 채움, Pending 의 "+N", 걸린 까닭 */
+.cluster[data-in-card] > .cluster-head,
+.cluster[data-in-card] > .cluster-stuck {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.cluster[data-in-card] > .cluster-stuck,
+.cluster[data-in-card] .cluster-pods {
+  height: auto;
+}
+
+/* 셋을 옆으로 나누면 상자가 86px 이라 이름과 막대가 겹친다. 영역을 위아래로 쌓고 이름표를 왼쪽에 두면 영역마다 상자가 둘씩 든다 */
+.cluster[data-in-card] .cluster-zones {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cluster[data-in-card] .cluster-zone {
+  display: grid;
+  grid-template-columns: var(--zone-label-w) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--pod-gap);
+}
+
+/* 범례는 카드의 폭에서 차례대로 감긴다: 높이가 정해져 있지 않아 줄을 맞출 까닭이 없고, 넓은 글꼴에서도 폭을 넘지 않는다 */
+.cluster[data-in-card] > .cluster-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pod-gap) var(--space-stack);
+}

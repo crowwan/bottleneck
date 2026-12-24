@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, type Box, boxOf, clusterHeadOf, elapsedSeconds, emptyFloorPoint, exportFile, importFile, nameButtonOf, noticeOf, opened, openFromMenu, paletteButton } from './docPage'
+import { blockNamed, blocksOf, boxOf, clusterHeadOf, elapsedSeconds, emptyFloorPoint, exportFile, importFile, nameButtonOf, noticeOf, opened, openFromMenu, openGroup, paletteButton, type Box } from './docPage'
 
 // SPEC-004 저절로 저장과 다시 열기: 실제 localStorage 와 새로 고침으로 본다(AC-1·2·3·4·5·7·38·39).
 // Playwright 는 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다(첫 테스트가 그것을 확인한다).
@@ -120,6 +120,7 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
     await traffic.fill('800')
     await traffic.press('Enter')
     await blockNamed(page, 'API 서버').click()
+    await openGroup(page, '처리')
     await fieldOf(page, '자기 일 시간').fill('120')
     await fieldOf(page, '자기 일 시간').press('Enter')
     await fieldOf(page, '이름').fill('앞단 서버')
@@ -153,6 +154,7 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
     await expect(slider).toHaveAttribute('max', '3200')
     expect(await designGap()).toBe(gapBefore)
     await blockNamed(page, '앞단 서버').click()
+    await openGroup(page, '처리')
     await expect(fieldOf(page, '자기 일 시간')).toHaveValue('120')
   })
 
@@ -278,8 +280,11 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
       ['노드 최대', '20'],
       ['노드가 뜨는 시간', '15'],
     ]
-    // 노드 설정은 클러스터를 고른 패널에 펼쳐져 있다(SPEC-010)
-    const openNodes = () => clusterHeadOf(page).click()
+    // 노드 설정은 클러스터를 고른 카드의 접힌 묶음에 있다(SPEC-014)
+    const openNodes = async () => {
+      await clusterHeadOf(page).click()
+      await openGroup(page, '노드 확장')
+    }
     const expectFields = async () => {
       await openNodes()
       for (const [name, value] of fields) await expect(fieldOf(page, name)).toHaveValue(value)

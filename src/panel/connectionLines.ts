@@ -1,18 +1,18 @@
-// 연결 하나 → 설정 패널의 줄 (SPEC-003 "설정 패널: 연결" 표). React 를 모르는 순수 함수.
-// 방식(호출·넣기·꺼내기)은 끝의 종류로 정해지고, 방식마다 보이는 줄이 다르다.
+// 연결 하나 → 카드의 "설정" 줄 (SPEC-003 "설정 패널: 연결" 표, SPEC-014 "카드"의 늘 보이는 칸과 접는 묶음). React 를 모르는 순수 함수.
+// 방식(호출·넣기·꺼내기)은 끝의 종류로 정해지고, 방식마다 보이는 줄이 다르다. 꺼내기는 고칠 것이 없다(어떻게 도는지는 알아보기가 말한다).
 // 값을 바꾸면 명령 setConnectionValues 에 넘길 "연결 값 통째로"를 돌려준다(나머지 값은 그대로)
 import type { ConnectionValues } from '../edit/commands'
 import { connectionMode, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { outgoingRatios } from '../sim/rules'
-import { numberLine, type NoteLine, type NumberLine } from './elementLines'
+import { numberLine, type GroupLine, type NumberLine } from './elementLines'
+import { summaryNumber } from './units'
 
 // 지금 몫: 로드 밸런서에서 나가는 호출 수와 그 가운데 이 연결의 몫(0~1)
 export type ShareLine = { readonly type: 'share'; readonly count: number; readonly share: number }
 
-export type ConnectionLine = NumberLine<ConnectionValues> | NoteLine | ShareLine
+export type ConnectionLine = NumberLine<ConnectionValues> | GroupLine<ConnectionValues> | ShareLine
 
-export const ENQUEUE_NOTE = '넣기에는 타임아웃·재시도가 없습니다'
-export const DEQUEUE_NOTE = '꺼내는 쪽이 자기 처리 한도만큼 가져갑니다'
+export const CALL_GROUP_TITLE = '호출'
 
 // 연결의 앞·뒤가 아키텍처에 없으면 줄이 없다(부르는 쪽이 고른 것을 찾지 못한 것)
 export function connectionLinesOf(architecture: Architecture, connection: Connection): ConnectionLine[] {
@@ -25,15 +25,22 @@ export function connectionLinesOf(architecture: Architecture, connection: Connec
 
   switch (connectionMode(from.kind, to.kind)) {
     case 'dequeue':
-      return [{ type: 'note', text: DEQUEUE_NOTE }]
+      return []
     case 'enqueue':
-      return [shareLine, { type: 'note', text: ENQUEUE_NOTE }]
+      return [shareLine]
     case 'call':
       return [
         shareLine,
         ...shareNoteOf(architecture, from, connection),
-        numberLine({ field: 'timeout', label: '타임아웃', unit: '초', value: timeout, change: (value) => values({ timeout: value }) }),
-        numberLine({ field: 'retries', label: '재시도', unit: '번', value: retries, change: (value) => values({ retries: value }) }),
+        {
+          type: 'group',
+          title: CALL_GROUP_TITLE,
+          summary: `타임아웃 ${summaryNumber(timeout, '초')} · 재시도 ${summaryNumber(retries, '번')}`,
+          lines: [
+            numberLine({ field: 'timeout', label: '타임아웃', unit: '초', value: timeout, change: (value) => values({ timeout: value }) }),
+            numberLine({ field: 'retries', label: '재시도', unit: '번', value: retries, change: (value) => values({ retries: value }) }),
+          ],
+        },
       ]
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGraph } from './docPage'
+import { blockNamed, blocksOf, boxOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGraph, openGroup } from './docPage'
 
 // 클러스터 하나에 Deployment 가 둘일 때의 클러스터 칸(SPEC-010 #228): 실제로 칠해진 색, 올리면 뜨는 정보의 자리, 범례의 자리, 좁은 폭.
 // 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성으로 찾는다("요소 찾기"의 예외).
@@ -38,12 +38,13 @@ async function openShared(page: Page, { api, worker, nodeMax, traffic }: Counts)
 }
 
 function clusterOf(page: Page): Locator {
-  return page.getByRole('region', { name: '그래프' }).getByRole('img', { name: /^EKS 클러스터\. / })
+  return page.getByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 async function pick(page: Page, name: string): Promise<void> {
   await blockNamed(page, name).click()
-  await expect(clusterOf(page).getByText(name)).toBeVisible()
+  await openGroup(page, '클러스터')
+  await clusterOf(page).scrollIntoViewIfNeeded()
 }
 
 function podsOf(page: Page, state: string, whose: 'picked' | 'other'): Locator {
@@ -132,17 +133,19 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     await expect(page.getByText(/^워커 · Running/)).toHaveCount(0)
   })
 
-  test('AC-29 SPEC-012 AC-19 노드 상자가 이름표가 있는 영역 셋의 묶음에 번호 차례로 돌아가며 놓이고, 다른 워크로드가 있으면 범례의 넷째 자리에 놓여 칸 안에 다 보인다', async ({ page }) => {
+  test('AC-29 SPEC-012 AC-19 노드 상자가 이름표가 있는 영역 셋의 묶음에 번호 차례로 돌아가며 놓이고, 다른 워크로드가 있으면 범례에 더해져 칸 안에 다 보인다', async ({ page }) => {
     await openShared(page, { api: 10, worker: 6, nodeMax: 4 })
     await pick(page, 'API 서버')
     const cluster = clusterOf(page)
-    // 묶음의 가로 자리 안에 그 영역의 노드가 있다
+    // 묶음의 네모 안에 그 영역의 노드가 있다(카드 안에서는 묶음이 위아래로 쌓인다, SPEC-014)
     for (const [zone, names] of [['2a', ['노드 1', '노드 4']], ['2b', ['노드 2']], ['2c', ['노드 3']]] as const) {
       const group = await boxOf(cluster.locator('.cluster-zone').filter({ hasText: `ap-northeast-${zone}` }))
       for (const name of names) {
         const box = await boxOf(cluster.getByText(name, { exact: true }))
         expect(box.x).toBeGreaterThanOrEqual(group.x)
         expect(box.x + box.width).toBeLessThanOrEqual(group.x + group.width)
+        expect(box.y).toBeGreaterThanOrEqual(group.y)
+        expect(box.y + box.height).toBeLessThanOrEqual(group.y + group.height)
       }
     }
     const area = await boxOf(cluster)
@@ -174,13 +177,15 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     await expect(tip).toHaveCount(0)
   })
 
-  test('AC-28 폭 1024 미만에서는 칸이 그래프 아래에 있고, 범례는 그때도 두 줄 두 칸이며, 뜨는 정보가 화면 안에 있다', async ({ page }) => {
+  test('AC-28 폭 760 의 카드에서도 범례가 칸의 폭을 넘지 않고, 뜨는 정보가 화면 안에 있다', async ({ page }) => {
     await page.setViewportSize({ width: 760, height: 844 })
     await openShared(page, { api: 6, worker: 8, nodeMax: 3 })
     await pick(page, '워커')
-    const [first, last] = await Promise.all(['ContainerCreating', '다른 워크로드'].map((label) => boxOf(clusterOf(page).getByText(label, { exact: true }))))
-    expect(last.x).toBe(first.x)
-    expect(last.y).toBeGreaterThanOrEqual(first.y + first.height)
+    const area = await boxOf(clusterOf(page))
+    for (const label of ['ContainerCreating', '다른 워크로드', '아래 막대 메모리']) {
+      const box = await boxOf(clusterOf(page).getByText(label, { exact: true }))
+      expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width)
+    }
     await podsOf(page, 'waiting', 'picked').first().hover()
     const tip = page.getByRole('tooltip')
     await expect(tip).toHaveText('워커 · Pending · 450m · 1,024Mi')

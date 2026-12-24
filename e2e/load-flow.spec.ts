@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, clusterHeadOf, opened, openFromMenu, openGraph } from './docPage'
+import { blockNamed, clusterHeadOf, opened, openFromMenu, openGraph, openGroup } from './docPage'
 
 // 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180, SPEC-010 AC-41 #234): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
@@ -89,11 +89,13 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     expect(before).toHaveLength(1)
     expect(Math.abs(before[0].from - 60)).toBeLessThanOrEqual(2)
     expect(Math.abs(before[0].to - 165)).toBeLessThanOrEqual(2)
+    await openGroup(page, '클러스터')
     const cluster = page.getByRole('img', { name: /^EKS 클러스터\. / })
     await expect(cluster).toHaveAccessibleName(/^EKS 클러스터\. 노드 3\. /)
 
     // 노드 설정은 클러스터의 것이다(SPEC-010). 고친 뒤 못 따라간 동안을 보러 API 서버로 돌아온다
     await clusterHeadOf(page).click()
+    await openGroup(page, '노드 확장')
     const startup = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '노드가 뜨는 시간' })
     await expect(startup).toHaveValue('60')
     await startup.fill('30')
@@ -127,6 +129,7 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     await openGraph(page)
     await openFromMenu(page, '자동 확장하는 API')
     await clusterHeadOf(page).click()
+    await openGroup(page, '노드 확장')
     await method.selectOption('Cluster Autoscaler')
     await blockNamed(page, 'API 서버').click()
     await page.getByRole('button', { name: '처음부터' }).click()
@@ -190,6 +193,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 전체 �
 
     await clusterHeadOf(page).click()
     await expect(clusterHeadOf(page)).toHaveAccessibleName(/, 고름$/)
+    await openGroup(page, '노드 확장')
     await expect(minimum).toHaveValue('1')
     await minimum.fill('3')
     await minimum.press('Enter')

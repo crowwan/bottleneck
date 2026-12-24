@@ -12,6 +12,12 @@ export function openGraph(): void {
   fireEvent.click(within(screen.getByRole('region', { name: '그래프' })).getByRole('button', { name: '그래프', expanded: false }))
 }
 
+// 카드의 접힌 묶음을 펼친다. 이미 펼쳐져 있으면(펼침은 다른 것을 골라도 이어진다) 그대로 둔다
+export function openGroup(title: string): void {
+  const head = within(screen.getByRole('region', { name: '고른 것' })).getByRole('button', { name: title })
+  if (head.getAttribute('aria-expanded') === 'false') fireEvent.click(head)
+}
+
 // 고른 것이 없으면 카드가 없다
 export function queryCard(): HTMLElement | null {
   return screen.queryByRole('region', { name: '고른 것' })

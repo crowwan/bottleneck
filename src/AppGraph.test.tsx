@@ -6,7 +6,7 @@ import { App } from './App'
 import type { SimElement } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
-import { openGraph, openTraffic } from './test/frame'
+import { openGraph, openGroup, openTraffic } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -309,6 +309,7 @@ describe('SPEC-006 그래프 띠 — 파드·자리 없음과 노드가 뜬 시�
   it('AC-30 포인터를 올리면 그 시각의 파드·자리 없음이 뜨고, 클러스터 칸은 지금의 모습 그대로다', () => {
     const frames = renderApp()
     pick('API 서버')
+    openGroup('클러스터')
     runFor(frames, 144) // 2:24
     const before = clusterSummary()
     expect(before).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. CPU 93%, 메모리 54%. API 서버 파드 Running 4, ContainerCreating 4, Pending 1')
@@ -412,6 +413,7 @@ describe('SPEC-008 그래프 띠 — 앞 시험과 견주어 보기', () => {
   it('AC-27 포인터 값과 클러스터 칸은 앞 시험이 있어도 없을 때와 같다', () => {
     const frames = renderApp()
     pick('API 서버')
+    openGroup('클러스터')
     const seen = () => {
       runFor(frames, 30)
       return [30, 20, 150].map((at) => {

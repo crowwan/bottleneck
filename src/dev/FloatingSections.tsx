@@ -52,7 +52,7 @@ export function FloatingSections() {
             <CardSample open />
           </CardFrame>
           <CardFrame>
-            <Card head={<ElementHead kindLabel="발생원" name={fieldOf('사용자')} readOnly />} now={<NowSample rows={[['보내는 양', '초당 500']]} />} />
+            <Card head={<ElementHead kind="source" kindLabel="발생원" name={fieldOf('사용자')} readOnly />} now={<NowSample rows={[['보내는 양', '초당 500']]} />} />
           </CardFrame>
         </div>
       </Section>
@@ -138,7 +138,7 @@ function CardSample({ aboveGraph, open = false }: { aboveGraph?: boolean; open?:
   return (
     <Card
       aboveGraph={aboveGraph}
-      head={<ElementHead kindLabel="컴퓨트" name={fieldOf('API 서버')} readOnly />}
+      head={<ElementHead kind="compute" kindLabel="컴퓨트" name={fieldOf('API 서버')} readOnly />}
       now={<NowSample rows={[['들어오는 양', '초당 500'], ['사용률', '63%'], ['응답 시간', '68ms']]} />}
       graph={<div className="catalog-floating-graph-room">요소 그래프의 자리</div>}
       settings={
@@ -156,7 +156,7 @@ function CardSample({ aboveGraph, open = false }: { aboveGraph?: boolean; open?:
 
 function NowSample({ rows }: { rows: ReadonlyArray<readonly [string, string]> }) {
   return (
-    <dl className="catalog-floating-now">
+    <dl className="panel-now">
       {rows.map(([name, value]) => (
         <div key={name}>
           <dt>{name}</dt>
