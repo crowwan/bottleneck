@@ -1,8 +1,11 @@
 import { memo } from 'react'
+import { ENTRY_OF_FRAME, ENTRY_OF_ZONE } from '../learn/entryOf'
 import { DIAGRAM_FRAME_NAMES, type DiagramFrame } from './diagramRects'
+import { FrameWord } from './FrameWord'
+import { ZONES_TEXT } from './zoneNodes'
 import './DiagramFrames.css'
 
-// 구성도의 틀(SPEC-016): 블록 · 연결 선 · 클러스터 틀 뒤의 네모와 왼쪽 위 이름표. 고를 수 없고 포인터를 받지 않아 캔버스의 빈 곳과 같다.
+// 구성도의 틀(SPEC-016): 블록 · 연결 선 · 클러스터 틀 뒤의 네모와 왼쪽 위 이름표. 고를 수 없고 포인터를 받지 않아 캔버스의 빈 곳과 같다(이름표만 받아 뜻 한 줄을 띄운다).
 // 색 없이 선의 종류로 갈린다: 리전은 긴 점선, VPC 는 실선, 서브넷은 선 없는 옅은 면(DiagramFrames.css)
 export const DiagramFrames = memo(function DiagramFrames({ frames }: { frames: readonly DiagramFrame[] }) {
   return frames.map(({ kind, rect }) => (
@@ -13,7 +16,12 @@ export const DiagramFrames = memo(function DiagramFrames({ frames }: { frames: r
           <rect width="100%" height="100%" />
         </svg>
       )}
-      <span className="diagram-frame-name">{DIAGRAM_FRAME_NAMES[kind]}</span>
+      <FrameWord entry={ENTRY_OF_FRAME[kind]}>{DIAGRAM_FRAME_NAMES[kind]}</FrameWord>
+      {kind === 'vpc' && (
+        <FrameWord entry={ENTRY_OF_ZONE} className="diagram-frame-zones">
+          {ZONES_TEXT}
+        </FrameWord>
+      )}
     </div>
   ))
 })

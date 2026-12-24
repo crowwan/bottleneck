@@ -1,0 +1,33 @@
+/* 클러스터 틀의 영역 띠(SPEC-016): 아래 여백(--frame-pad) 안의 한 줄 */
+.zone-band {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: var(--space-stack);
+}
+
+.zone-band-zone {
+  display: flex;
+  align-items: center;
+  gap: var(--gauge-cell-gap);
+}
+
+/* 이름과 첫 네모 사이는 네모끼리보다 조금 넓다 */
+.zone-band-node:first-of-type {
+  margin-left: var(--gauge-cell-gap);
+}
+
+.zone-band-node {
+  box-sizing: border-box;
+  width: var(--zone-node);
+  height: var(--zone-node);
+  border: var(--border-w-thin) solid var(--color-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-edge);
+}
+
+.zone-band-node[data-state='starting'] {
+  border-style: dashed;
+  background: none;
+}

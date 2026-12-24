@@ -5,6 +5,8 @@ import { clusterArchitecturesOf } from '../display/shownCluster'
 import type { SimLoop } from '../loop/simLoop'
 import { useSimValue } from '../loop/useSimLoop'
 import { ClusterFrame, ClusterFrameHead } from './ClusterFrame'
+import { ZoneBand } from './ZoneBand'
+import { createZoneNodesReader } from './zoneNodes'
 
 type LiveClusterFrameProps = {
   loop: SimLoop
@@ -23,6 +25,7 @@ export function LiveClusterFrame({ loop, rect, pickedId, selected, onSelect, onE
     <EdgeLabelRenderer>
       <ClusterFrame rect={rect} selected={selected}>
         <LiveHead loop={loop} pickedId={pickedId} selected={selected} onSelect={onSelect} onEnter={onEnter} />
+        <LiveZones loop={loop} pickedId={pickedId} frameWidth={rect.width} />
       </ClusterFrame>
     </EdgeLabelRenderer>
   )
@@ -33,4 +36,10 @@ function LiveHead({ loop, pickedId, selected, onSelect, onEnter }: Omit<LiveClus
   const [read] = useState(createClusterHeadReader)
   const head = useSimValue(loop, (result) => read(pickedId, clusterArchitecturesOf(loop), result))
   return head && <ClusterFrameHead head={head} selected={selected} onSelect={onSelect} onEnter={onEnter} />
+}
+
+function LiveZones({ loop, pickedId, frameWidth }: Pick<LiveClusterFrameProps, 'loop' | 'pickedId'> & { frameWidth: number }) {
+  const [read] = useState(createZoneNodesReader)
+  const zones = useSimValue(loop, (result) => read(pickedId, clusterArchitecturesOf(loop), result))
+  return zones && <ZoneBand zones={zones} frameWidth={frameWidth} />
 }
