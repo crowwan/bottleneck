@@ -190,6 +190,12 @@ export async function openFromMenu(page: Page, name: string): Promise<void> {
   await rowOf(page, name).click()
 }
 
+// 빈 캔버스를 연다. 놓은 자리 그대로인지를 재는 테스트가 쓴다(예시 위에 놓으면 틀에 맞는 자리로 옮겨질 수 있다, SPEC-016)
+export async function openBlank(page: Page): Promise<void> {
+  await openFromMenu(page, '빈 캔버스')
+  await expect(blocksOf(page)).toHaveCount(0)
+}
+
 // 처음 방문 문서를 구성도 틀 전의 자리(가로 200 · 세로 180 간격의 두 줄, 1배로 열린다)로 연다.
 // 옮기기 · 비키기 · 화면 따라가기처럼 예시의 모양이 아니라 간격과 배율로 재는 테스트가 쓴다
 export async function openTwoRows(page: Page): Promise<void> {

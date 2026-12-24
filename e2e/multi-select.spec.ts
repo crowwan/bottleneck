@@ -171,11 +171,11 @@ test.describe('SPEC-009 여럿 고르기 — 네모', () => {
 test.describe('SPEC-009 여럿 고르기 — 누르기와 키', () => {
   test('AC-8 Shift 를 누른 채 누르면 더하고 빼고, Shift 없이 누르면 그 하나다', async ({ page }) => {
     await blockNamed(page, 'DB').click()
-    await blockNamed(page, 'ALB').click({ modifiers: ['Shift'] })
-    await blockNamed(page, '사용자').click({ modifiers: ['Shift'] })
-    await expectSelected(page, ['ALB', 'DB', '사용자'])
-    await blockNamed(page, 'ALB').click({ modifiers: ['Shift'] })
-    await expectSelected(page, ['DB', '사용자'])
+    await blockNamed(page, 'API 서버').click({ modifiers: ['Shift'] })
+    await blockNamed(page, '캐시').click({ modifiers: ['Shift'] })
+    await expectSelected(page, ['API 서버', 'DB', '캐시'])
+    await blockNamed(page, 'API 서버').click({ modifiers: ['Shift'] })
+    await expectSelected(page, ['DB', '캐시'])
     await blockNamed(page, 'DB').click()
     await expectSelected(page, ['DB'])
   })

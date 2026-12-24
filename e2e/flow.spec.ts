@@ -98,8 +98,16 @@ async function settled(page: Page): Promise<void> {
   }).toPass()
 }
 
+// 앞에 고른 것의 카드를 없애고 모두 보이게 맞춘다. 새 요소를 따라 화면이 밀려 있으면 누를 블록이 조각이나 카드 밑에 있을 수 있다
+async function uncover(page: Page): Promise<void> {
+  await page.keyboard.press('Escape')
+  await expect(panelOf(page)).toHaveCount(0)
+  await page.keyboard.press('f')
+}
+
 // 블록을 눌러 고르고 Delete 로 지운다
 async function removeBlock(page: Page, name: string): Promise<void> {
+  await uncover(page)
   await blockNamed(page, name).click()
   await expect(blockNamed(page, name)).toHaveAccessibleName(/, 고름$/)
   await page.keyboard.press('Delete')
@@ -108,6 +116,7 @@ async function removeBlock(page: Page, name: string): Promise<void> {
 
 // 고른 블록의 ＋ 로 kind 를 이어 놓는다
 async function plusConnect(page: Page, from: string, kind: string): Promise<void> {
+  await uncover(page)
   await blockNamed(page, from).click()
   await expect(blockNamed(page, from)).toHaveAccessibleName(/, 고름$/)
   await plusOf(page).click()
