@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
 import { OVERFLOW_LABEL_SIZE } from '../canvas/overflowPlace'
 import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
+import { ZONE_EDGE, ZONE_GAP, ZONE_NODE, ZONE_NODE_GAP } from '../canvas/zoneNodes'
 import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
 import { TIDY_ASIDE, TIDY_COLUMN, TIDY_GAP, TIDY_ROW } from '../edit/tidy'
@@ -29,6 +30,7 @@ const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css'
 const frameStyles = withoutComments(readFileSync(new URL('../canvas/ClusterFrame.css', import.meta.url), 'utf8'))
 // 구성도 틀과 길(SPEC-016). 실제로 쓴 토큰을 읽어 잰다
 const diagramStyles = withoutComments(readFileSync(new URL('../canvas/DiagramFrames.css', import.meta.url), 'utf8'))
+const frameWordStyles = withoutComments(readFileSync(new URL('../canvas/FrameWord.css', import.meta.url), 'utf8'))
 // 클러스터 칸의 파드(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
 const clusterStyles = withoutComments(readFileSync(new URL('../cluster/Cluster.css', import.meta.url), 'utf8'))
 // 비용 보기(SPEC-013). 실제로 쓴 토큰을 읽어 잰다
@@ -41,7 +43,7 @@ const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url),
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
 const TEXT_ON_SURFACE: ReadonlyArray<readonly [string, readonly string[]]> = [
-  // 블록·올리면 뜨는 정보: 숫자·이름(먹), 보조 숫자·설명(보조), 따라 무너짐 배지 글자(흰 면 위 빨강)
+  // 블록·올리면 뜨는 정보: 숫자·이름(먹), 이름표·설명(보조), 따라 무너짐 배지 글자(흰 면 위 빨강)
   // 클러스터 칸(SPEC-006 AC-27)의 머리(먹·보조), 상자의 글자·범례(보조), "자리 없음 N"(진한 주황)
   ['--color-block', ['--color-ink', '--color-ink-sub', '--color-down-ink', '--color-warn-ink']],
   // 바닥: 블록 아래 이름표(보조), 카탈로그 글자
@@ -466,6 +468,11 @@ describe('디자인 토큰', () => {
       expect(BADGE_SPACE).toBeGreaterThanOrEqual(pixels('--badge-h') + pixels('--space-stack-tight'))
     })
 
+    it('영역 띠에 드는 네모를 세는 값(src/canvas/zoneNodes)은 토큰과 같다(SPEC-016)', () => {
+      expect(['--zone-node', '--gauge-cell-gap', '--space-stack'].map(pixels)).toEqual([ZONE_NODE, ZONE_NODE_GAP, ZONE_GAP])
+      expect(pixels('--space-stack') + pixels('--space-stack-tight')).toBe(ZONE_EDGE)
+    })
+
     it('Service 이름표의 상자를 구하는 값(src/canvas/servicePlace)은 토큰과 같고, 높이는 글자 두 줄이다', () => {
       const tokens = ['--edge-gap', '--edge-port-shift', '--service-gap', '--service-rise', '--service-arrow'].map(pixels)
       expect(tokens).toEqual([EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_GAP, SERVICE_RISE, SERVICE_ARROW])
@@ -505,9 +512,9 @@ describe('디자인 토큰', () => {
     const subnet = () => veiled('--color-subnet', '--color-canvas')
 
     it('선은 바닥과 서브넷의 면에서 3:1, 이름표는 두 면에서 4.5:1 을 넘는다', () => {
-      const used = (property: string) => [...new Set(rules(diagramStyles).flatMap(({ body }) => tokensIn(body.get(property))))]
-      expect(used('stroke')).toEqual(['--color-edge', '--color-home']) // 뒤의 것은 끄는 동안 들 틀
-      expect(used('color')).toEqual(['--color-ink-sub'])
+      const used = (styles: string, property: string) => [...new Set(rules(styles).flatMap(({ body }) => tokensIn(body.get(property))))]
+      expect(used(diagramStyles, 'stroke')).toEqual(['--color-edge', '--color-home']) // 뒤의 것은 끄는 동안 들 틀
+      expect(used(frameWordStyles, 'color')).toEqual(['--color-ink-sub', '--color-ink']) // 올리면 먹
       for (const ground of [tokenValue(sheet, '--color-canvas'), subnet()]) {
         expect(contrast(tokenValue(sheet, '--color-edge'), ground)).toBeGreaterThanOrEqual(3)
         expect(contrast(tokenValue(sheet, '--color-home'), ground)).toBeGreaterThanOrEqual(3)

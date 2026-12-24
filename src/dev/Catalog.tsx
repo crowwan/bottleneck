@@ -59,7 +59,7 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-block', '블록, 올리면 뜨는 정보의 면'],
   ['--color-line', '평소 테두리, 구분선'],
   ['--color-ink', '그림, 숫자, 이름, 평소 게이지'],
-  ['--color-ink-sub', '이름표, 보조 숫자, 설명'],
+  ['--color-ink-sub', '이름표, 설명'],
   ['--color-edge', '연결 선과 화살촉'],
   ['--color-track', '게이지 빈 자리, 빈 칸'],
   ['--color-warn', '아슬아슬 테두리·게이지'],
@@ -95,7 +95,7 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
 // 글자 토큰: [크기 토큰, 두께 토큰, 쓰는 곳, 견본]
 const TEXTS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['--text-canvas-num', '--weight-bold', '블록 안 큰 숫자', '140% 초당 1,500'],
-  ['--text-canvas-sub', '--weight-regular', '보조 숫자, 이름표, 배지', '쌓임 312 · API 서버'],
+  ['--text-canvas-sub', '--weight-regular', '이름표, 배지', '밀림 · API 서버'],
   ['--text-sm', '--weight-regular', '올리면 뜨는 정보, 조작 줄', '들어오는 양 초당 1,333'],
   ['--text-base', '--weight-bold', '본문, 올리면 뜨는 정보의 이름', 'API 서버'],
 ]
@@ -218,15 +218,12 @@ function boundaryBlocks(): ElementBlockProps[] {
   ]
 }
 
-// 블록 폭(116px)에 들어가야 하는 가장 긴 글자 짝(src/display/format.ts 의 규칙에서 나올 수 있는 가장 긴 것)
+// 블록 폭(116px)에 들어가야 하는 가장 긴 글자(src/display/format.ts 의 규칙에서 나올 수 있는 가장 긴 것)
 const LONGEST: readonly ElementBlockProps[] = [
-  { kind: 'compute', name: '긴 숫자: 컴퓨트', state: 'down', badge: '먼저 무너짐', usage: 9.99, cells: 24, primary: '999%', secondary: '쌓임 9,999' },
-  { kind: 'compute', name: '긴 숫자: 응답', state: 'warn', usage: 1, primary: '100%', secondary: '999ms' },
-  { kind: 'db', name: '긴 숫자: DB', state: 'follow', badge: '따라 무너짐', usage: 120, primary: '1.2만배', secondary: '쌓임 1.2만' },
-  { kind: 'queue', name: '긴 숫자: 큐', state: 'warn', badge: '쌓이는 중', usage: 0.6, primary: '쌓임 9,999', secondary: '9.9분' },
-  { kind: 'queue', name: '긴 숫자: 막힌 큐', state: 'down', badge: '먼저 무너짐', usage: 1, primary: '쌓임 9,999', secondary: '막힘' },
-  { kind: 'loadBalancer', name: '긴 숫자: 로드 밸런서', state: 'down', badge: '무너짐', usage: 9.99, primary: '999%', secondary: '초당 9,999' },
-  { kind: 'externalApi', name: '긴 숫자: 외부 API', state: 'down', badge: '무너짐', usage: 9.99, primary: '999%', secondary: '분당 1.2만' },
+  { kind: 'compute', name: '긴 숫자: 컴퓨트', state: 'down', badge: '먼저 무너짐', usage: 9.99, cells: 24, primary: '999%' },
+  { kind: 'db', name: '긴 숫자: DB', state: 'follow', badge: '따라 무너짐', usage: 120, primary: '1.2만배' },
+  { kind: 'queue', name: '긴 숫자: 큐', state: 'warn', badge: '쌓이는 중', usage: 9.99, primary: '999%' },
+  { kind: 'queue', name: '긴 숫자: 막힌 큐', state: 'down', badge: '먼저 무너짐', usage: 1, primary: '막힘' },
   { kind: 'source', name: '긴 숫자: 발생원', primary: '초당 9,999' },
 ]
 
@@ -291,7 +288,6 @@ export function Catalog() {
                 usage={STATE_USAGE[state]}
                 badge={STATE_BADGE[state]}
                 primary={`${Math.round(STATE_USAGE[state] * 100)}%`}
-                secondary="초당 1,333"
               />
               <figcaption>{STATE_CAPTIONS[state]}</figcaption>
             </figure>
@@ -309,7 +305,6 @@ export function Catalog() {
                 cells={16}
                 badge={STATE_BADGE[state]}
                 primary={`${Math.round(STATE_USAGE[state] * 100)}%`}
-                secondary="쌓임 312"
               />
               <figcaption>{STATE_CAPTIONS[state]}</figcaption>
             </figure>
@@ -528,7 +523,6 @@ function EditSections() {
                 usage={STATE_USAGE[state]}
                 badge={STATE_BADGE[state]}
                 primary={`${Math.round(STATE_USAGE[state] * 100)}%`}
-                secondary="초당 1,333"
                 selected
               />
               <figcaption>{STATE_CAPTIONS[state]} · 고름</figcaption>
@@ -552,14 +546,14 @@ function EditSections() {
         <div className="catalog-floor catalog-edit">
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" />
               <ConnectPoints shown={false} />
             </span>
             <figcaption>붙는 자리 숨김</figcaption>
           </figure>
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" />
               <ConnectPoints shown />
             </span>
             <figcaption>붙는 자리 보임</figcaption>
@@ -590,14 +584,14 @@ function EditSections() {
         <div className="catalog-floor catalog-edit">
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" selected />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" selected />
               <PlusButton expanded={false} controls="catalog-picker" onClick={() => undefined} />
             </span>
             <figcaption>＋ 접힘</figcaption>
           </figure>
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" selected />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" selected />
               <PlusButton expanded controls="catalog-picker" onClick={() => undefined} />
             </span>
             <KindPicker id="catalog-picker" kinds={PICKER_KINDS} onPick={() => undefined} />
@@ -605,7 +599,7 @@ function EditSections() {
           </figure>
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" secondary="초당 300" selected />
+              <ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" selected />
             </span>
             <figcaption>DB: ＋ 없음</figcaption>
           </figure>

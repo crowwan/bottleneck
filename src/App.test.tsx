@@ -112,11 +112,13 @@ function answer(): HTMLElement {
   return within(screen.getByRole('banner')).getByRole('status')
 }
 
-// 블록 글자에서 "쌓임 N" 의 N
+// 올리면 뜨는 정보의 "쌓임"(블록에는 얼마나 찼나 하나만 있다, SPEC-016)
 function piled(name: string): number {
-  const text = screen.getByRole('group', { name: new RegExp(`^${name},`) }).textContent ?? ''
-  const match = /쌓임 ([\d,]+)/.exec(text)
-  return match ? Number(match[1].replaceAll(',', '')) : 0
+  const target = screen.getByRole('group', { name: new RegExp(`^${name},`) })
+  fireEvent.pointerEnter(target)
+  const value = within(screen.getByRole('tooltip')).getByText('쌓임').nextElementSibling?.textContent ?? ''
+  fireEvent.pointerLeave(target)
+  return Number(value.replace(/[건,]/g, ''))
 }
 
 function blockNames(): Array<string | null> {
@@ -181,13 +183,12 @@ describe('SPEC-002 흐름 보기 — 첫 화면', () => {
       'API 서버, 괜찮음, 사용률 27%',
       '캐시, 괜찮음, 사용률 3%',
       'DB, 괜찮음, 사용률 38%',
-      '큐, 괜찮음, 쌓임 0',
+      '큐, 괜찮음, 대기 0%',
       '작업 처리, 괜찮음, 사용률 67%',
       '외부 AI API, 괜찮음, 사용률 33%',
     ])
     const alb = screen.getByRole('group', { name: /^ALB,/ })
     expect(within(alb).getByText('10%')).toBeVisible()
-    expect(within(alb).getByText('초당 500')).toBeVisible()
   })
 
   it('AC-2 연결 일곱 개가 그려지고, 호출은 실선·넣기와 꺼내기는 점선 모양으로 갈린다', () => {
@@ -540,7 +541,7 @@ describe('SPEC-002 흐름 보기 — 아래 조작 줄의 시간', () => {
 
     expect(elapsed()).toHaveTextContent('0:00')
     expect(piled('API 서버')).toBe(0)
-    expect(screen.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName('큐, 괜찮음, 쌓임 0')
+    expect(screen.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName('큐, 괜찮음, 대기 0%')
     expect(slider()).toHaveValue('1500')
     expect(trafficInput()).toHaveValue('1500')
     expect(screen.getByRole('radio', { name: '16배' })).toBeChecked()
@@ -1704,7 +1705,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   it('AC-24 놓기를 ⌘Z 로 되돌리면 요소가 사라지고 고른 상태가 풀린다. ⇧⌘Z 로 다시 하면 제 이름으로 돌아오지만 고르지는 않는다', () => {
     renderApp()
     fireEvent.click(paletteButton('큐'))
-    expect(selectedNames()).toEqual(['SQS, 괜찮음, 쌓임 0, 고름'])
+    expect(selectedNames()).toEqual(['SQS, 괜찮음, 대기 0%, 고름'])
 
     expect(shortcut(UNDO_KEY)).toBe(false)
 

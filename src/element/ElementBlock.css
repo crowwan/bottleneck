@@ -127,30 +127,12 @@
   background: var(--color-down-soft);
 }
 
-/* 숫자: 큰 숫자는 왼쪽, 보조 숫자는 오른쪽. 발생원의 숫자 하나는 가운데.
- * 한 줄에서 감기지 않는다(감기면 블록 아래로 넘친다). 글자 길이는 src/display/format.ts 가 블록 폭에 맞춘다 */
-.element-block-numbers {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-stack-tight);
-  align-self: stretch;
-  margin-top: auto;
-  white-space: nowrap;
-}
-
+/* 숫자 하나: 게이지 아래 가운데. 한 줄에서 감기지 않는다(감기면 블록 아래로 넘친다) */
 .element-block-primary {
+  margin-top: auto;
   font-size: var(--text-canvas-num);
   font-weight: var(--weight-bold);
-}
-
-.element-block > .element-block-primary {
-  margin-top: auto;
-}
-
-.element-block-secondary {
-  color: var(--color-ink-sub);
-  font-size: var(--text-canvas-sub);
+  white-space: nowrap;
 }
 
 /* 배지: 블록 오른쪽 위, 블록 바깥 위에 붙는다. 고른 링(::after)보다 위에 그린다 */

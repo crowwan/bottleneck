@@ -221,6 +221,8 @@
    * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/canvas/diagramRects.ts */
   --color-subnet: rgba(255, 255, 255, 0.75);
   --region-dash: 14px 7px;
+  /* 클러스터 틀 아래 가장자리의 영역 띠: 노드 하나의 네모. 드는 수는 src/canvas/zoneNodes.ts 가 구한다 */
+  --zone-node: 8px;
   /* 끄는 동안(SPEC-016): 들 틀의 파랑은 끼워질 연결과 같은 뜻이다 — 놓으면 여기에 든다. 옮겨질 자리의 점선 네모도 같은 색이다 */
   --color-home: var(--color-insert);
   /* 정리(SPEC-016): 나란한 틀 사이의 가로 · 세로, 위아래 블록의 간격, 옆으로 이어진 블록의 간격, SQS 가 넣는 요소에서 비키는 거리.

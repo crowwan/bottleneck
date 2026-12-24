@@ -4,6 +4,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
+import { ENTRY_BY_ID } from './learn/entries'
 import type { Architecture } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
 import { createElement } from './sim/products'
@@ -75,6 +76,31 @@ function runUntil(frames: ManualFrames, condition: () => boolean): void {
 function withNodeMax(max: number) {
   return (architecture: Architecture): Architecture => ({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, max } } })
 }
+
+describe('SPEC-016 클러스터 틀의 영역 띠 — 앱', () => {
+  const band = () => within(canvas()).getByRole('button', { name: /^가용 영역마다의 노드/ })
+  // 노드의 네모는 글자 없는 장식이라 식별자로 센다(PLAYBOOK "요소 찾기"의 예외)
+  const squares = (state: 'up' | 'starting') => within(band()).queryAllByTestId('zone-node').filter((node) => node.dataset.state === state).length
+
+  it('AC-6 노드마다 네모가 하나이고, 뜨는 중이면 점선 네모이며, 노드가 늘면 같이 는다. 머리의 수와 같다', () => {
+    const frames = renderApp()
+    expect(band()).toHaveTextContent('2a2b2c')
+    expect([squares('up'), squares('starting')]).toEqual([1, 0])
+
+    runUntil(frames, () => squares('starting') > 0)
+    expect(headLabel()).toContain(`노드 ${squares('up')}, 뜨는 중 ${squares('starting')}`)
+    expect(band()).toHaveAccessibleName(/뜨는 중 1/)
+
+    runUntil(frames, () => squares('up') === 3)
+    expect(headLabel()).toContain('노드 3')
+  })
+
+  it('AC-7 띠에 올리면 가용 영역의 뜻 한 줄이 뜬다', () => {
+    renderApp()
+    fireEvent.pointerEnter(band())
+    expect(screen.getByRole('tooltip')).toHaveTextContent(ENTRY_BY_ID.availabilityZone.one)
+  })
+})
 
 describe('SPEC-010 캔버스의 틀 — 앱', () => {
   it('AC-14 Deployment 가 있으면 틀이 있고, 제품을 Lambda 로 바꾸면 사라졌다가 되돌리면 돌아온다', () => {

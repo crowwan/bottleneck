@@ -58,6 +58,7 @@ import { createTipController, type TipController } from '../tip/tipController'
 import { createTipStore } from '../tip/tipStore'
 import { GRID, snap } from '../edit/fit'
 import type { Spot } from '../edit/footprint'
+import { wordTips } from '../tip/useWordTip'
 import { lengthOf } from '../styles/lengthOf'
 import './Canvas.css'
 
@@ -189,6 +190,7 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             maxZoom={MAX_ZOOM}
             ariaLabelConfig={editable ? EDIT_ARIA_LABELS : VIEW_ARIA_LABELS}
             onMoveStart={tips.viewportMoved}
+            onMove={wordTips.viewportMoved} // 틀의 글자(FrameWord)가 옮겨 간다. 시작에 닫으면 터치로 누른 것이 바로 닫힌다
             onNodesChange={handlers?.onNodesChange}
             onNodeClick={handlers?.onNodeClick}
             onEdgeClick={handlers?.onEdgeClick}
