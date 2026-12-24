@@ -17,7 +17,8 @@
 /* 조작 조각: 지난 시간만 굵고 시험 길이는 보조 글자 */
 .elapsed-of-test {
   flex: none;
-  margin: 0;
+  /* 옆의 단추들은 제 여백이 있어 글자 사이가 넓은데 여기는 없다. 작은 그래프의 테두리에 붙어 보이지 않게 그만큼 띄운다 */
+  margin: 0 0 0 var(--space-stack-tight);
   color: var(--color-ink-sub);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;

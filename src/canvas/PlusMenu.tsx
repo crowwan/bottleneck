@@ -100,7 +100,7 @@ type PickerLayerProps = {
 }
 
 // 판의 층. body 에 그려 조각과 카드보다 위에 뜨고, 캔버스를 밀거나 확대하면 ＋ 를 따라간다.
-// 안쪽 영역(＋ 가 보이면 카드도 늘 떠 있다)의 끝을 넘으면 넘치는 축만 뒤집는다(pickerPlace). 그리기 전에 놓는다
+// 안쪽 영역(＋ 가 보이면 카드도 늘 떠 있다)의 끝을 넘으면 넘치는 축만 뒤집고, 제 블록은 덮지 않는다(pickerPlace). 그리기 전에 놓는다
 function PickerLayer({ ref, zone, children }: PickerLayerProps) {
   const cover = useContext(CoverContext)
   const { zoom } = useViewport()
@@ -109,12 +109,13 @@ function PickerLayer({ ref, zone, children }: PickerLayerProps) {
   useLayoutEffect(() => {
     const layer = ref.current
     const plus = zone.current?.querySelector('.plus-button')
+    const block = zone.current?.closest('.element-node')?.querySelector('.element-block')
     const canvas = zone.current?.closest('.canvas')
-    if (!layer || !plus || !canvas) return
+    if (!layer || !plus || !block || !canvas) return
     const style = getComputedStyle(layer)
     const size = { width: layer.offsetWidth * zoom, height: layer.offsetHeight * zoom }
     const spacing = { gap: lengthOf(style, '--space-stack-tight') * zoom, edge: lengthOf(style, '--tip-edge') }
-    const { left, top } = pickerPlace(plus.getBoundingClientRect(), size, edgesOf(innerAreaOf(canvas, cover, { withCard: true })), spacing)
+    const { left, top } = pickerPlace(plus.getBoundingClientRect(), block.getBoundingClientRect(), size, edgesOf(innerAreaOf(canvas, cover, { withCard: true })), spacing)
     layer.style.transform = `translate(${left}px, ${top}px) scale(${zoom})`
   })
 
