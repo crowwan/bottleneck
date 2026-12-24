@@ -10,6 +10,8 @@ import type { FrameSource } from '../loop/simLoop'
 import { useSimLoop } from '../loop/useSimLoop'
 import { NumberField, SliderField } from '../panel/fields'
 import { LiveClusterGroup } from '../panel/LiveClusterGroup'
+import { LiveClusterLists } from '../panel/LiveClusterLists'
+import { LiveNodePanel } from '../panel/LiveNodePanel'
 import { LiveBadge, LiveNow } from '../panel/LiveNow'
 import { createPanelActions } from '../panel/panelActions'
 import { SelectedPanel } from '../panel/SelectedPanel'
@@ -41,7 +43,7 @@ export function CardSections() {
   return (
     <Section title="설정 패널">
       <p className="catalog-caption">
-        고른 것마다의 카드: 요소 여덟(종류 일곱, 컴퓨트는 Deployment 와 Lambda) · 클러스터 · 연결 셋(호출, 넣기, 꺼내기). 머리 → 지금 → 설정 → 알아보기 차례이고, 묶음을 누르면 펼쳐진다. 끝의 둘은 이름 읽기 전용, 받지 않는 값의 알림
+        고른 것마다의 카드: 요소 여덟(종류 일곱, 컴퓨트는 Deployment 와 Lambda) · 클러스터 · 연결 셋(호출, 넣기, 꺼내기). 머리 → 지금 → 설정 → 알아보기 차례이고, 묶음을 누르면 펼쳐진다. 그 뒤의 둘은 클러스터 안(SPEC-017)에서 클러스터를 고른 카드와 노드의 카드, 끝의 둘은 이름 읽기 전용, 받지 않는 값의 알림
       </p>
       <div className="catalog-floor catalog-edit">
         {PICKED.map((selection) => (
@@ -49,6 +51,12 @@ export function CardSections() {
             <PickedCard selection={selection} />
           </CardFrame>
         ))}
+        <CardFrame>
+          <PickedCard selection={{ type: 'cluster' }} inside />
+        </CardFrame>
+        <CardFrame>
+          <NodeCard />
+        </CardFrame>
         <CardFrame>
           <SettingsPanel head={<ElementHead kind="compute" kindLabel="Deployment" name={fixedText('API 서버')} readOnly />} />
         </CardFrame>
@@ -63,7 +71,12 @@ export function CardSections() {
   )
 }
 
-function PickedCard({ selection }: { selection: Selection }) {
+function NodeCard() {
+  const loop = useSimLoop(EXAMPLE, { frames: STILL, running: false })
+  return <LiveNodePanel loop={loop} number={1} folds={useGroupFolds(null)} onPickCluster={noop} onLearn={noop} />
+}
+
+function PickedCard({ selection, inside = false }: { selection: Selection; inside?: boolean }) {
   const loop = useSimLoop(EXAMPLE, { frames: STILL, running: false })
   const [store] = useState(() => createEditorStore(createEditor(EXAMPLE), noop))
   const [blocks] = useState(() => createBlockStore(loop))
@@ -83,7 +96,8 @@ function PickedCard({ selection }: { selection: Selection }) {
       now={
         <>
           {id !== null && <LiveNow tips={tips} elementId={id} />}
-          {(selection.type === 'cluster' || deployment !== null) && <LiveClusterGroup loop={loop} picked={deployment} folds={folds} />}
+          {inside && <LiveClusterLists loop={loop} folds={folds} onPick={noop} />}
+          {!inside && (selection.type === 'cluster' || deployment !== null) && <LiveClusterGroup loop={loop} picked={deployment} folds={folds} />}
         </>
       }
       clusterCounts={clusterCountsText(1, 16)}

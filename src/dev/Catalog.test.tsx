@@ -195,7 +195,7 @@ describe('디자인 카탈로그', () => {
 
     expect(nodeUps.getAllByRole('img')).toHaveLength(3)
     expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 100'])
-    expect(groups).toHaveLength(1)
+    expect(groups).toHaveLength(2) // 바깥과 클러스터 안(SPEC-017)에서 클러스터를 고른 카드
     fireEvent.click(within(groups[0]).getByRole('button', { name: '노드 확장' }))
     for (const name of ['노드 최소', '노드 최대', '부르기까지', '노드가 뜨는 시간', '빈 노드를 지우기까지']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
   })
@@ -397,7 +397,9 @@ describe('디자인 카탈로그', () => {
       '외부 AI API',
       'API 서버',
     ])
-    expect(section.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['설정 패널', 'EKS 클러스터', 'ALB → API 서버', 'API 서버 → 큐', '큐 → 작업 처리', 'ALB → API 서버'])
+    expect(section.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['설정 패널', 'EKS 클러스터', 'ALB → API 서버', 'API 서버 → 큐', '큐 → 작업 처리', 'EKS 클러스터', '노드 1', 'ALB → API 서버'])
+    // 클러스터 안에서 고르는 목록(SPEC-017)
+    expect(section.getAllByRole('list', { name: 'Deployment' })).toHaveLength(1)
     // 이름이 읽기 전용이고 지우기 단추가 없는 카드
     const fixed = within(cards[cards.length - 2])
     expect(fixed.getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')

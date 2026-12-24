@@ -33,12 +33,12 @@ export function InsideSections() {
   )
 }
 
-function Sample({ sample: { caption, data } }: { sample: InsideSample }) {
+function Sample({ sample: { caption, data, pickedNode } }: { sample: InsideSample }) {
   return (
     <>
       <p className="catalog-caption">{caption}</p>
       <div className="catalog-inside">
-        <InsideCluster data={data} />
+        <InsideCluster data={data} pickedNode={pickedNode} />
       </div>
     </>
   )

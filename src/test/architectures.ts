@@ -55,3 +55,27 @@ export function thirtyElements(requestsPerSecond = 2000): Architecture {
   const cluster = { nodes: { ...DEFAULT_CLUSTER.nodes, max: DEFAULT_CLUSTER.nodes.max * branches.length } }
   return { duration: DEFAULT_DURATION, cluster, elements, connections }
 }
+
+// 노드 30 · 파드 300 의 클러스터(안쪽 화면의 프레임을 재는 데 쓴다, SPEC-017 AC-27).
+// 사용자 → ALB → API 파드 210 · 워커 파드 90. 노드 하나에 파드 열이 들고, 트래픽이 서서히 올라 찬 높이가 걸음마다 바뀐다.
+// 파드 하나의 동시 처리를 1 로 줄여 ALB 의 한도(초당 5,000) 안에서도 파드가 90% 까지 찬다
+export function largeCluster(): Architecture {
+  const user = createElement('user', { id: 'user', name: '사용자', x: 0, y: 0 })
+  if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
+  const deployment = (id: string, name: string, count: number, y: number): SimElement => {
+    const element = createElement('eks', { id, name, x: COLUMN * 2, y })
+    if (element.kind !== 'compute') throw new Error('EKS 는 컴퓨트다')
+    return { ...element, settings: { ...element.settings, count, concurrency: 1, requests: { cpu: 180, memory: 512 } } }
+  }
+  return {
+    duration: DEFAULT_DURATION,
+    cluster: { nodes: { ...DEFAULT_CLUSTER.nodes, max: 30 } },
+    elements: [
+      { ...user, settings: { requestsPerSecond: 4500, shape: 'ramp' } },
+      createElement('alb', { id: 'alb', name: 'ALB', x: COLUMN, y: 0 }),
+      deployment('api', 'API', 210, 0),
+      deployment('worker', '워커', 90, ROW),
+    ],
+    connections: [createConnection('c-user', 'user', 'alb'), { ...createConnection('c-api', 'alb', 'api'), share: 0.7 }, { ...createConnection('c-worker', 'alb', 'worker'), share: 0.3 }],
+  }
+}

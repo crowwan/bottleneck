@@ -53,18 +53,20 @@ function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, oth
   const ready = nodes.filter((node) => node.ready)
   const usage: ResourceUsage = { used: sumOf(ready.map((node) => node.usage.used)), allocatable: sumOf(ready.map((node) => node.usage.allocatable)) }
   const count = (state: PodState, workload: string) => pods.filter((pod) => pod.state === state && pod.workload === workload).length
-  const workloads = [API, WORKER].map((workload) => ({ name: workload, running: count('running', workload), starting: count('starting', workload), waiting: workload === API ? waiting : othersWaiting }))
+  const workloads = [API, WORKER].map((workload) => ({ id: workload, name: workload, running: count('running', workload), starting: count('starting', workload), waiting: workload === API ? waiting : othersWaiting }))
   const shown = workloads.filter(({ running, starting, waiting: pending }) => running + starting + pending > 0)
   return {
     name,
     running: pods.filter(({ state, other }) => state === 'running' && !other).length,
     readyNodes: ready.length,
     cappedBy,
+    instanceType: 'm7g.large',
     usage,
     nodes,
     waiting: waiting + othersWaiting,
     waitingPods: [...repeat(Math.min(waiting, MAX_WAITING_PODS), apiPending), ...repeat(othersWaiting, workerPending)].slice(0, MAX_WAITING_PODS),
     deployments: [API, WORKER],
+    workloads,
     hasOthers: pods.some(({ other }) => other),
     summary: summaryOf({ readyNodes: ready.length, startingNodes: nodes.length - ready.length, usage, workloads: shown, cappedBy }),
   }

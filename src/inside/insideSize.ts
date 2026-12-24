@@ -32,3 +32,5 @@ export const REASON_GAP = 14 // 떠 있는 상자와 걸린 까닭 사이
 export const REASON_DROP = 22 // 상자의 밑면보다 내리는 거리. 맨 앞 띠가 찼을 때 판의 옆면을 덮지 않는다
 export const REASON_W = 100 // 걸린 까닭("노드보다 큰 파드")의 자리. 글꼴이 넓은 기기까지
 export const BOUNDS_PAD = 8 // 그림의 네모와 가장 바깥 선 사이
+export const RING_GAP = 7 // 고른 노드의 판과 그 둘레의 표시 사이. 판 사이(PLATE_GAP)의 반보다 작아 옆 판에 닿지 않는다
+export const FIT_GAP = 12 // "전체 보기"에서 그림의 네모와 안쪽 영역의 끝 사이. 화면의 px

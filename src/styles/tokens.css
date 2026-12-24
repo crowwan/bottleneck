@@ -257,6 +257,8 @@
   /* 판과 상자의 윤곽, 그림 위에 얹힌 글자의 둘레 */
   --inside-line-w: 1.2px;
   --inside-halo-w: 4px;
+  /* 고른 노드의 판을 두르는 선. 노드 서른을 한 화면에 줄여도(0.4배쯤) 1px 이 넘게 굵다 */
+  --inside-ring-w: 3.5px;
   /* 뜨는 중인 판의 높이 ÷ 뜬 판의 높이(insideSize.ts 와 같은 비). 뜨는 중인 판과 떠 있는 상자의 점선, 떠 있는 상자에서 바닥까지의 점선 */
   --inside-plate-low: 0.25;
   --inside-dash: 5px 3.5px;

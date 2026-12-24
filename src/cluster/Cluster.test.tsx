@@ -34,6 +34,8 @@ const DATA: ClusterData = {
   waiting: 3,
   waitingPods: waitingPods(3),
   deployments: ['api'],
+  workloads: [],
+  instanceType: 'm7g.large',
   hasOthers: false,
   summary: SUMMARY,
 }
