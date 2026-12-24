@@ -2,11 +2,12 @@ import { Cluster } from '../cluster/Cluster'
 import { MAX_WAITING_PODS, type CappedBy, type ClusterData, type ClusterNode, type ClusterPod, type PodState, type ResourceUsage } from '../cluster/clusterData'
 import { summaryOf } from '../cluster/clusterText'
 import { CLUSTER_NAME } from '../display/clusterHead'
-import { Graph } from '../graph/Graph'
-import type { GraphMarkerData, GraphNodeUp } from '../graph/graphData'
+import { ElementGraph } from '../graph/ElementGraph'
+import type { GraphNodeUp } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
+import { OverviewGraph } from '../graph/OverviewGraph'
 import type { PodRequests } from '../sim/architecture'
-import { GRAPH_LABEL, PICKED, PICKED_LEGEND, PICKED_NOW } from './graphSamples'
+import { BROKEN, BROKEN_NOW, ELEMENT, ELEMENT_LABEL, ELEMENT_NOW, OVERVIEW_LABEL } from './graphSamples'
 import { Section } from './Section'
 
 // 클러스터 펼쳐 보기(SPEC-006, SPEC-010, SPEC-012)의 부품 견본: 클러스터 칸, 그래프의 노드가 뜬 시각. 값은 계산에서 오지 않고 여기서 적은 것이다
@@ -73,7 +74,6 @@ const MANY = clusterOf(
   Array.from({ length: 12 }, (_, index) => up(index + 1, index % 3 === 2 ? [api, worker, worker] : repeat(4, api))),
   { waiting: 4, cappedBy: 'nodes' },
 )
-const SIX = clusterOf(Array.from({ length: 6 }, (_, index) => up(index + 1, index % 3 === 2 ? [api, worker, worker] : repeat(4, api))), { waiting: 4, cappedBy: 'nodes' })
 const BIG = clusterOf([up(1, [worker, worker])], { waiting: 3, cappedBy: 'oversized' })
 
 const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
@@ -95,14 +95,11 @@ const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '클러스터를 고름', data: clusterOf([up(1, [api, api, { ...worker, other: false }]), up(2, [api])], { name: CLUSTER_NAME, waiting: 1, cappedBy: 'nodes' }) },
 ]
 
-// EKS 를 골랐을 때의 이름표: 파드의 수, 자리 없는 파드가 있으면 셋째 줄
-const PODS_NOW: GraphMarkerData = { ...PICKED_NOW, rate: ['초당 1,200', '처리 한도 1,000 · 파드 10+2', 'Pending 3'] }
-
 const NODE_UPS: ReadonlyArray<{ caption: string; nodeUps: readonly GraphNodeUp[] }> = [
   { caption: '하나', nodeUps: [{ at: 90, label: '노드 2', side: 'left' }] },
   {
-    caption: '글자가 겹쳐 선만 남은 것(1:32)',
-    nodeUps: [{ at: 90, label: '노드 2', side: 'left' }, { at: 92, label: null, side: 'left' }, { at: 128, label: '노드 4', side: 'left' }],
+    caption: '글자가 겹쳐 선만 남은 것(1:02)',
+    nodeUps: [{ at: 60, label: '노드 2', side: 'left' }, { at: 62, label: null, side: 'left' }, { at: 125, label: '노드 4', side: 'left' }],
   },
   { caption: '축의 왼쪽 끝이면 글자가 선의 오른쪽', nodeUps: [{ at: 12, label: '노드 100', side: 'right' }] },
 ]
@@ -111,7 +108,7 @@ export function ClusterSections() {
   return (
     <>
       <Section title="클러스터 칸">
-        <p className="catalog-caption">그래프 띠에서 Deployment 나 클러스터를 골랐을 때 클러스터의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 Running, 빗금 ContainerCreating, 주황 점선 Pending), 옅은 것은 고르지 않은 워크로드의 파드. 노드마다 놓인 파드의 요청량 합 ÷ 줄 수 있는 양을 막대의 길이와 숫자로, 노드는 가용 영역 셋의 묶음으로. 파드 칸에 올리면 요청량이, 막대에 올리면 쓴 양과 줄 수 있는 양이, 범례의 말에 올리면 설명이 뜬다</p>
+        <p className="catalog-caption">클러스터의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 Running, 빗금 ContainerCreating, 주황 점선 Pending), 옅은 것은 고르지 않은 워크로드의 파드. 노드마다 놓인 파드의 요청량 합 ÷ 줄 수 있는 양을 막대의 길이와 숫자로, 노드는 가용 영역 셋의 묶음으로. 파드 칸에 올리면 요청량이, 막대에 올리면 쓴 양과 줄 수 있는 양이, 범례의 말에 올리면 설명이 뜬다</p>
         <div className="catalog-clusters">
           {CLUSTERS.map(({ caption, data }) => (
             <Sample key={caption} caption={caption} data={data} />
@@ -120,25 +117,17 @@ export function ClusterSections() {
       </Section>
 
       <Section title="그래프 띠의 클러스터 칸">
-        <p className="catalog-caption">화면 폭 1280 의 띠: 노드 여섯과 Pending 이 스크롤 없이</p>
-        <div className="catalog-strip-1280">
-          <StripSample data={SIX} />
-        </div>
-        <p className="catalog-caption">화면 폭 1024 의 띠, 노드 12</p>
-        <div className="catalog-strip-1024">
+        <p className="catalog-caption">그래프의 아래(화면 폭 760 바로 아래), 노드 12</p>
+        <div className="catalog-strip-759">
           <StripSample data={MANY} />
-        </div>
-        <p className="catalog-caption">그래프의 아래(화면 폭 1024 바로 아래): 영역마다 상자 둘씩</p>
-        <div className="catalog-strip-1024">
-          <StripSample data={MANY} stacked />
         </div>
         <p className="catalog-caption">좁은 화면: 영역 셋이 그대로 나란하다</p>
         <div className="catalog-narrow">
-          <StripSample data={MIXED} stacked />
+          <StripSample data={MIXED} />
         </div>
         <p className="catalog-caption">글꼴이 넓은 기기: 상자의 자리는 같고 영역은 "2a" 만 남는다</p>
         <div className="catalog-narrow catalog-wide-font">
-          <StripSample data={MIXED} stacked />
+          <StripSample data={MIXED} />
         </div>
       </Section>
 
@@ -146,9 +135,9 @@ export function ClusterSections() {
         {NODE_UPS.map(({ caption, nodeUps }) => (
           <div key={caption}>
             <p className="catalog-caption">{caption}</p>
-            <GraphStrip open onToggle={() => undefined} legend={PICKED_LEGEND}>
-              <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps }} now={PODS_NOW} />
-            </GraphStrip>
+            <div className="catalog-graph-card">
+              <ElementGraph label={ELEMENT_LABEL} data={{ ...ELEMENT, nodeUps }} now={ELEMENT_NOW} />
+            </div>
           </div>
         ))}
       </Section>
@@ -165,11 +154,11 @@ function Sample({ caption, data }: { caption: string; data: ClusterData }) {
   )
 }
 
-// 고른 컴퓨트가 있을 때의 그래프는 짧아 이름표가 반에서 넘어간다
-function StripSample({ data, stacked }: { data: ClusterData; stacked?: boolean }) {
+// 좁은 화면의 띠: 그래프는 시험 전체뿐이고 그 아래에 칸이 온다
+function StripSample({ data }: { data: ClusterData }) {
   return (
-    <GraphStrip open onToggle={() => undefined} legend={PICKED_LEGEND} stacked={stacked}>
-      <Graph label={GRAPH_LABEL} data={{ ...PICKED, nodeUps: [{ at: 90, label: '노드 2', side: 'left' }] }} now={PODS_NOW} narrow />
+    <GraphStrip open onToggle={() => undefined}>
+      <OverviewGraph label={OVERVIEW_LABEL} data={BROKEN} now={{ ...BROKEN_NOW, rate: [{ text: '초당 1,200' }] }} narrow />
       <Cluster data={data} />
     </GraphStrip>
   )

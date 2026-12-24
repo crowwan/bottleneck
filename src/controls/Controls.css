@@ -143,18 +143,19 @@
   outline-offset: var(--ring-offset);
 }
 
-/* 조작 조각의 한 줄(SPEC-014): 멈춤 · 처음부터 · 작은 그래프의 자리 · 지난 시간 · 빠르기 · 트래픽. 감기지 않는다.
- * 남는 폭은 작은 그래프의 자리가 갖고, 모자라면 슬라이더가 줄어든다 */
+/* 조작 조각의 한 줄(SPEC-014): 멈춤 · 처음부터 · 작은 그래프 · 지난 시간 · 빠르기 · 트래픽. 감기지 않는다.
+ * 남는 폭은 작은 그래프가 갖고, 모자라면 작은 그래프 · 슬라이더 · 숫자 칸이 함께 줄어든다 */
 .controls-bar {
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  gap: var(--space-gutter);
+  gap: var(--space-stack);
   min-width: 0;
 }
 
 .controls-graph-room {
-  flex: 1 1 0;
+  flex: 1 1 var(--mini-graph-w);
+  min-width: var(--mini-graph-min-w);
 }
 
 /* 보이는 높이는 낮게(조각의 테두리에 붙어 보이지 않게), 누르는 곳은 위아래로 --touch-min. 문서 · 요약 조각의 단추와 같은 방식이다 */

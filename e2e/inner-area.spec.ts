@@ -103,7 +103,13 @@ test.describe('SPEC-014 가려지지 않게 — 처음 자리와 전체 보기',
     await away()
     await openGraph(page)
     await page.keyboard.press('f')
-    await expectAllWithin(page, innerAreaOf(page, { graph: true }))
+    const inner = innerAreaOf(page, { graph: true })
+    await expectAllWithin(page, inner)
+    // 토큰으로 구한 아래 끝이 그려진 판의 바로 위 틈(--piece-gap)과 같다. 접으면 조작 조각의 위다
+    const topOf = async (name: string): Promise<number> => (await boxOf(page.getByRole('region', { name, exact: true }))).y
+    expect(inner.y + inner.height).toBeCloseTo((await topOf('그래프')) - 12, 0)
+    const folded = innerAreaOf(page)
+    expect(folded.y + folded.height).toBeCloseTo((await topOf('조작')) - 12, 0)
   })
 })
 

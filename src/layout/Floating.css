@@ -1,8 +1,14 @@
 /* 뜬 화면 틀(SPEC-014): 창을 채우는 바닥(캔버스) 위에 조각 넷 · 카드 · 판이 뜬다. 자리는 모두 틀의 끝에서 잰다 */
 
 .floating-area {
+  /* 아래에서 가려지는 높이: 조작 조각까지, 그래프 판을 펼쳤으면 그 판까지. 카드 · 알림 · "전체 보기"가 이 위에 온다(안쪽 영역의 아래와 같다) */
+  --covered-bottom: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap));
   position: relative;
   isolation: isolate;
+}
+
+.floating-area[data-graph-open='true'] {
+  --covered-bottom: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap) + var(--sheet-graph-h) + var(--piece-gap));
 }
 
 /* 바닥: 캔버스나 문제 목록. DOM 에서는 놓기 조각과 카드 사이에 오지만(Tab 의 차례) 늘 맨 아래에 그린다.
@@ -71,21 +77,16 @@
   bottom: var(--piece-edge);
 }
 
-/* 카드: 문서 조각 아래에서 조작 조각의 위까지. 낮은 창에서는 --card-min-h 를 지키며 조작 조각 위로 겹친다(z-index) */
+/* 카드: 문서 조각 아래에서 조작 조각(펼친 그래프 판)의 위까지. 낮은 창에서는 --card-min-h 를 지키며 조작 조각 위로 겹친다(z-index) */
 .card {
-  --card-room: calc(100% - (var(--piece-edge) + var(--piece-h) + var(--piece-gap)) * 2);
   top: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap));
   left: var(--piece-edge);
   z-index: 1;
   display: flex;
   flex-direction: column;
   width: var(--card-w);
-  max-height: max(var(--card-min-h), var(--card-room));
+  max-height: max(var(--card-min-h), calc(100% - var(--piece-edge) - var(--piece-h) - var(--piece-gap) - var(--covered-bottom)));
   line-height: var(--leading-normal);
-}
-
-.card[data-above-graph='true'] {
-  max-height: max(var(--card-min-h), calc(var(--card-room) - var(--sheet-graph-h) - var(--piece-gap)));
 }
 
 .card-head {
@@ -124,7 +125,7 @@
   line-height: var(--leading-tight);
 }
 
-/* 옆으로만 자른다: 지금 선의 층이 그래프 폭 그대로 옮겨 가 오른쪽으로 넘친다(그래프 띠와 같다) */
+/* 옆으로만 자른다: 지금 선의 층이 그래프 폭 그대로 옮겨 가 오른쪽으로 넘친다(좁은 화면의 그래프 띠와 같다) */
 .sheet[data-place='graph'] {
   bottom: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap));
   height: var(--sheet-graph-h);

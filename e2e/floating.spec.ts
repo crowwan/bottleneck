@@ -143,7 +143,7 @@ test.describe('SPEC-014 화면 틀 — 넓은 화면', () => {
   })
 
   for (const width of [1280, 760]) {
-    test(`알림 한 줄이 창 폭 ${width} 에서 조작 조각과 그래프 띠의 위에, 어느 것도 가리지 않고 뜬다`, async ({ page }) => {
+    test(`알림 한 줄이 창 폭 ${width} 에서 조작 조각과 펼친 그래프 판의 위에, 어느 것도 가리지 않고 뜬다`, async ({ page }) => {
       await visit(page, width, 720)
       await openGraph(page)
       await openFromMenu(page, 'API 서버 + DB')
@@ -155,11 +155,11 @@ test.describe('SPEC-014 화면 틀 — 넓은 화면', () => {
     })
   }
 
-  test('카드는 그래프 띠와 조작 조각의 위까지만 자라고, 낮은 창에서는 240 을 지키며 그 위로 겹친다', async ({ page }) => {
+  test('카드는 조작 조각과 펼친 그래프 판의 위까지만 자라고, 낮은 창에서는 240 을 지키며 그 위로 겹친다', async ({ page }) => {
     await visit(page, 1280, 720)
     await blockNamed(page, 'API 서버').click()
     const bottomOf = async (locator: Locator): Promise<number> => (await boxOf(locator)).y + (await boxOf(locator)).height
-    expect(await bottomOf(cardOf(page))).toBeLessThan((await boxOf(pieceOf(page, '그래프'))).y)
+    expect(await bottomOf(cardOf(page))).toBeLessThan((await boxOf(pieceOf(page, '조작'))).y)
     await openGraph(page)
     expect(await bottomOf(cardOf(page))).toBeLessThan((await boxOf(pieceOf(page, '그래프'))).y)
 
@@ -168,7 +168,7 @@ test.describe('SPEC-014 화면 틀 — 넓은 화면', () => {
     const card = await boxOf(cardOf(page))
     const strip = await boxOf(pieceOf(page, '그래프'))
     expect(overlaps(card, strip)).toBe(true)
-    // 겹친 곳에서 카드가 위다(띠의 접는 단추도 올라오지 않는다)
+    // 겹친 곳에서 카드가 위다
     expect(await cardOf(page).evaluate((element, point) => element.contains(document.elementFromPoint(point.x, point.y)), { x: strip.x + 20, y: Math.max(strip.y, card.y) + 12 })).toBe(true)
   })
 })

@@ -209,7 +209,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(cluster().querySelectorAll('[data-pod]').length).toBeLessThan(100)
   })
 
-  it('AC-22 SPEC-014 묶음을 접으면 안 보이고 펼치면 다시 보인다. 그래프 띠를 여닫는 것과는 상관없다', () => {
+  it('AC-22 SPEC-014 묶음을 접으면 안 보이고 펼치면 다시 보인다. 그래프 판을 여닫는 것과는 상관없다', () => {
     renderApp()
     pick('API 서버')
     fireEvent.click(within(card()).getByRole('button', { name: '클러스터' }))
@@ -321,7 +321,7 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
     expect(summary()).toBe('EKS 클러스터. 노드 1. CPU 70%, 메모리 41%. API 서버 파드 Running 3')
     expect(within(cluster()).getByText('EKS 클러스터')).toBeInTheDocument()
-    expect(cluster().closest('[data-stacked="true"]')).not.toBeNull()
+    expect(within(strip()).getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' }).compareDocumentPosition(cluster())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(within(within(strip()).getByRole('list', { name: '범례' })).getAllByRole('listitem')).toHaveLength(2)
   })
 

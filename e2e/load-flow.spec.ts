@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, clusterHeadOf, opened, openFromMenu, openGraph, openGroup } from './docPage'
+import { blockNamed, clusterHeadOf, opened, elementGraphOf, openFromMenu, openGroup } from './docPage'
 
 // 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180, SPEC-010 AC-41 #234): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
@@ -9,12 +9,11 @@ const DURATION = 300 // 초
 
 type Span = { from: number; to: number } // 계산의 시각(초)
 
-// 그래프에 그려진 못 따라간 동안(빨간 면)의 구간들. 그림에는 역할이 없어 data 속성으로 찾고("요소 찾기"의 예외),
+// 카드의 요소 그래프에 그려진 못 따라간 동안(빨간 면)의 구간들. 그림에는 역할이 없어 data 속성으로 찾고("요소 찾기"의 예외),
 // 면의 가로 자리를 시간 축(그림의 폭 = 시험 길이)의 시각으로 바꾼다
 async function behindSpans(page: Page): Promise<Span[]> {
-  const boxes = await page
-    .getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
-    .locator('path[data-line="behind"]')
+  const boxes = await elementGraphOf(page)
+    .locator('.graph-lane path[data-line="behind"]')
     .evaluateAll((paths) =>
       paths.flatMap((path) => {
         if (!(path instanceof SVGPathElement) || path.ownerSVGElement === null) return []
@@ -40,7 +39,6 @@ test.describe('SPEC-005 부하 테스트 — 전체 흐름', () => {
     test.setTimeout(240_000)
     await page.goto('/')
     await opened(page)
-    await openGraph(page)
     await openFromMenu(page, '자동 확장하는 API')
     await blockNamed(page, 'API 서버').click()
     await page.getByRole('radio', { name: '16배' }).check()
@@ -78,7 +76,6 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 전체 흐름', () => {
     test.setTimeout(240_000)
     await page.goto('/')
     await opened(page)
-    await openGraph(page)
     await openFromMenu(page, '자동 확장하는 API')
     await blockNamed(page, 'API 서버').click()
     await page.getByRole('radio', { name: '16배' }).check()
@@ -117,16 +114,16 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
   // 앞 시험의 선·길이·새로 고침(AC-23·24·26)도 여기서 같이 본다: 두 번 끝까지 돌리는 데 드는 시간을 한 번만 쓴다
   test('AC-33 AC-23 AC-24 AC-26 "자동 확장하는 API"를 Cluster Autoscaler 로 끝까지, Karpenter 로 되돌려 처음부터 돌리면 못 따라간 동안이 3:00 에서 1:45 로 짧아지고 앞 시험의 값과 함께 보인다. 새로 고치면 앞 시험이 없다', async ({ page }) => {
     test.setTimeout(240_000)
-    const strip = page.getByRole('region', { name: '그래프' })
-    const behindTime = strip.getByText(/^못 따라간 동안 (없음|\d)/)
-    const previousLegend = strip.getByRole('list', { name: '범례' }).getByText('앞 시험', { exact: true })
-    const line = (name: string) => strip.getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' }).locator(`path[data-line="${name}"]`)
+    const behindTime = page.getByRole('region', { name: '고른 것' }).getByText(/^못 따라간 동안 (없음|\d)/)
+    const previousName = elementGraphOf(page).getByText('앞 시험', { exact: true })
+    const line = (name: string) => elementGraphOf(page).locator(`.graph-lane path[data-line="${name}"]`)
+    // 선이 꺾이는 시각(가로 자리). 눈금은 시험마다 달라 높이는 견주지 않는다
+    const timesOf = async (name: string) => [...((await line(name).getAttribute('d')) ?? '').matchAll(/[MH]([\d.]+)/g)].map(([, x]) => x)
     const nodes = page.getByRole('region', { name: '고른 것' }).getByRole('group', { name: '노드 확장' })
     const method = nodes.getByRole('combobox', { name: '방식' })
 
     await page.goto('/')
     await opened(page)
-    await openGraph(page)
     await openFromMenu(page, '자동 확장하는 API')
     await clusterHeadOf(page).click()
     await openGroup(page, '노드 확장')
@@ -141,14 +138,15 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     expect(slow).toHaveLength(1)
     expect(Math.abs(slow[0].from - 60)).toBeLessThanOrEqual(2)
     expect(Math.abs(slow[0].to - 240)).toBeLessThanOrEqual(2)
-    const slowLimit = await line('limit').getAttribute('d')
+    const slowLimit = await timesOf('limit')
+    expect(slowLimit.length).toBeGreaterThan(290)
 
     await clusterHeadOf(page).click()
     await method.selectOption('Karpenter')
     await blockNamed(page, 'API 서버').click()
     await page.getByRole('button', { name: '처음부터' }).click()
-    await expect(previousLegend).toBeVisible()
-    await expect(line('previous')).toHaveAttribute('d', slowLimit ?? '')
+    await expect(previousName).toBeVisible()
+    expect(await timesOf('previous')).toEqual(slowLimit)
     await finished(page)
 
     // 1:00 ~ 2:45 의 105초(SPEC-008 "예시")
@@ -156,9 +154,9 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     expect(fast).toHaveLength(1)
     expect(Math.abs(fast[0].from - 60)).toBeLessThanOrEqual(2)
     expect(Math.abs(fast[0].to - 165)).toBeLessThanOrEqual(2)
-    // 머리의 길이 둘이 저마다의 그래프에 그려졌던 면의 길이와 같다
-    await expect(behindTime).toHaveText(/^못 따라간 동안 \d+:\d\d · 앞 시험 \d+:\d\d$/)
-    const [now, previous] = [...((await behindTime.textContent()) ?? '').matchAll(/(\d+):(\d\d)/g)].map(([, minutes, seconds]) => Number(minutes) * 60 + Number(seconds))
+    // 그래프 아래의 길이 둘이 저마다의 그래프에 그려졌던 면의 길이와 같다
+    await expect(behindTime).toHaveText(/^못 따라간 동안 1분\s\d+초 · 앞\s시험\s(3분|2분\s\d+초)$/)
+    const [now, previous] = ((await behindTime.textContent()) ?? '').split('·').map((text) => Number(/(\d+)분/.exec(text)?.[1] ?? 0) * 60 + Number(/(\d+)초/.exec(text)?.[1] ?? 0))
     expect(Math.abs(now - lengthOf(fast))).toBeLessThan(1)
     expect(Math.abs(previous - lengthOf(slow))).toBeLessThan(1)
     expect(now).toBeLessThan(previous)
@@ -168,7 +166,7 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
     await expect(blockNamed(page, 'API 서버')).toBeVisible()
     await blockNamed(page, 'API 서버').click()
     await expect(behindTime).toHaveText('못 따라간 동안 없음')
-    await expect(previousLegend).toHaveCount(0)
+    await expect(previousName).toHaveCount(0)
     await expect(line('previous')).toHaveCount(0)
   })
 })
@@ -179,7 +177,6 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 전체 �
     const minimum = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '노드 최소' })
     await page.goto('/')
     await opened(page)
-    await openGraph(page)
     await openFromMenu(page, '노드를 나눠 쓰는 API 와 워커')
     await blockNamed(page, 'api').click()
     await page.getByRole('radio', { name: '16배' }).check()
@@ -208,6 +205,6 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 전체 �
     expect(after).toHaveLength(1)
     expect(Math.abs(after[0].from - 60)).toBeLessThanOrEqual(2)
     expect(Math.abs(after[0].to - 105)).toBeLessThanOrEqual(2)
-    await expect(page.getByRole('region', { name: '그래프' }).getByText(/^못 따라간 동안 0:4\d · 앞 시험 1:4\d$/)).toBeVisible()
+    await expect(page.getByRole('region', { name: '고른 것' }).getByText(/^못 따라간 동안 4\d초 · 앞\s시험\s1분\s4\d초$/)).toBeVisible()
   })
 })
