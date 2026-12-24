@@ -1,6 +1,8 @@
 import { ConnectionLine, OverflowLabel, OverflowStrip } from '../canvas/ConnectionEdge'
 import { roadLabelAt } from '../canvas/overflowPlace'
-import { roadOf, type RoadEnds } from '../display/road'
+import { TraceLabel, TraceOutline } from '../canvas/RoadTrace'
+import { roadOf, roadWidthOf, type RoadEnds } from '../display/road'
+import { ElementBlock } from '../element/ElementBlock'
 import { ConnectReason } from '../element/ConnectReason'
 import { DotSample } from '../dots/ConnectionDots'
 import { Section } from './Section'
@@ -26,6 +28,27 @@ const LOST_SHARES = [0.1, 0.5, 1] as const
 const OVERFLOW_FLOWS = [100, 2000] as const
 const OVERFLOW_LINE = { x1: 4, y1: 12, x2: 112, y2: 12 } as const
 const BELOW = { x: 0, y: 1 } as const
+
+// 바꾼 흔적의 견본: 전의 양 → 지금의 양. 줄어듦, 늘어남, 흐르지 않던 것, 없어진 연결
+const TRACES = [
+  { caption: '줄어듦', was: 500, is: 150 },
+  { caption: '늘어남', was: 150, is: 500 },
+  { caption: '흐르지 않던 길', was: 0, is: 500 },
+  { caption: '없어진 연결', was: 500, is: null },
+] as const
+
+function TraceSample({ caption, was, is }: (typeof TRACES)[number]) {
+  return (
+    <figure className="catalog-overflow">
+      <svg className="catalog-edge" viewBox="0 0 120 24" aria-hidden="true">
+        {is !== null && <ConnectionLine {...OVERFLOW_LINE} mode="call" road={roadOf({ mode: 'call', flow: is }, undefined)} />}
+        <TraceOutline {...OVERFLOW_LINE} width={roadWidthOf(was)} />
+      </svg>
+      {is !== null && <TraceLabel label={{ before: `초당 ${was}`, after: `→ ${is}` }} at={roadLabelAt(OVERFLOW_LINE, BELOW)} />}
+      <figcaption>{caption}</figcaption>
+    </figure>
+  )
+}
 
 function droppingEnds(flow: number, share: number): RoadEnds {
   return {
@@ -74,6 +97,17 @@ export function RoadSections() {
       <p className="catalog-caption">넘침: 원인인 요소로 들어가는 호출에서, 못 받는 몫만큼이 빨간 줄이다. 이름표는 넘치는 길에만 붙는다</p>
       <div className="catalog-floor catalog-edges" role="group" aria-label="넘침">
         {OVERFLOW_FLOWS.flatMap((flow) => LOST_SHARES.map((share) => <OverflowSample key={`${flow} ${share}`} flow={flow} share={share} />))}
+      </div>
+      <p className="catalog-caption">바꾼 흔적: 바꾸기 전의 굵기가 점선 테두리로, 막대의 전의 자리가 세로 눈금으로 6초 동안 남는다</p>
+      <div className="catalog-floor catalog-edges" role="group" aria-label="바꾼 흔적">
+        {TRACES.map((sample) => (
+          <TraceSample key={sample.caption} {...sample} />
+        ))}
+      </div>
+      <div className="catalog-floor catalog-blocks" role="group" aria-label="바꾼 흔적 · 막대">
+        <ElementBlock kind="db" name="DB" state="ok" usage={0.38} primary="38%" usageBefore={1} />
+        <ElementBlock kind="db" name="DB" state="down" usage={1.25} primary="125%" usageBefore={0.38} />
+        <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.27} cells={16} primary="27%" usageBefore={0.75} />
       </div>
     </Section>
   )

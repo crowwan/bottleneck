@@ -3,6 +3,7 @@
 import type { Rect } from '@xyflow/react'
 import { BLOCK_SIZE, LABEL_SPACE } from '../edit/footprint'
 import type { Architecture } from '../sim/architecture'
+import { BADGE_SPACE } from './frameRect'
 import { overflowSide, ROAD_LABEL_SIZE, roadLabelAt, type Line, type Point } from './overflowPlace'
 import { serviceBoxOf } from './servicePlace'
 import { connectionLineOf, servicePlacesOf } from './toFlow'
@@ -11,7 +12,6 @@ type Size = { readonly width: number; readonly height: number }
 
 // 이름표가 차지하는 상자(캔버스의 px). 두 줄("초당 20,000" / "→ 10,000")이 드는 값
 export const TRACE_LABEL_SIZE: Size = { width: 60, height: ROAD_LABEL_SIZE.height }
-const BADGE_SPACE = 23 // 블록 위의 배지(--badge-h)와 그 틈
 const ALONG = [1 / 2, 1 / 3, 2 / 3] // 길의 어디쯤 곁인가. 앞의 것이 먼저다
 
 // labelled: 이름표가 붙는 연결, overflowing: 넘침의 이름표가 있는 연결

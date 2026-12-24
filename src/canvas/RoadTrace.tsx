@@ -9,7 +9,7 @@ import { useGoneRoads, useRoadTraces } from './TraceContext'
 import { traceLabelPlaces } from './traceLabelPlace'
 import './RoadTrace.css'
 
-const THIN_WIDTH = 1.5 // --edge-w. 네모의 점은 CSS 로 구할 수 없어 값으로 갖는다(같은지는 tokens.test.ts 가 본다)
+export const THIN_WIDTH = 1.5 // --edge-w. 네모의 점은 CSS 로 구할 수 없어 값으로 갖는다(같은지는 tokens.test.ts 가 본다)
 
 // 전의 굵기의 네모. 길의 몸통처럼 화살촉의 밑변에서 끝난다. width 가 null 이면 흐르지 않던 가는 선이다
 export function TraceOutline({ width, ...line }: Line & { width: number | null }) {

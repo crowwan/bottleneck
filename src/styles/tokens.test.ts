@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BADGE_SPACE, FRAME_HEAD_H, FRAME_PAD, LABEL_TEXT } from '../canvas/frameRect'
 import { ROAD_LABEL_SIZE } from '../canvas/overflowPlace'
+import { THIN_WIDTH } from '../canvas/RoadTrace'
 import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
 import { ZONE_EDGE, ZONE_GAP, ZONE_NODE, ZONE_NODE_GAP } from '../canvas/zoneNodes'
 import { MAX_ROAD_WIDTH } from '../display/road'
@@ -27,6 +28,8 @@ const shortcutStyles = withoutComments(readFileSync(new URL('../controls/Shortcu
 const canvasStyles = withoutComments(readFileSync(new URL('../canvas/Canvas.css', import.meta.url), 'utf8'))
 // 클러스터 틀(SPEC-010). 실제로 쓴 토큰을 읽어 잰다
 const frameStyles = withoutComments(readFileSync(new URL('../canvas/ClusterFrame.css', import.meta.url), 'utf8'))
+// 바꾼 흔적(SPEC-015). 실제로 쓴 토큰을 읽어 잰다
+const traceStyles = withoutComments(readFileSync(new URL('../canvas/RoadTrace.css', import.meta.url), 'utf8'))
 // 구성도 틀과 길(SPEC-016). 실제로 쓴 토큰을 읽어 잰다
 const diagramStyles = withoutComments(readFileSync(new URL('../canvas/DiagramFrames.css', import.meta.url), 'utf8'))
 const frameWordStyles = withoutComments(readFileSync(new URL('../canvas/FrameWord.css', import.meta.url), 'utf8'))
@@ -520,11 +523,25 @@ describe('디자인 토큰', () => {
       expect(contrast(road, subnet())).toBeGreaterThan(contrast(road, tokenValue(sheet, '--color-canvas')))
     })
 
+    it('SPEC-015 바꾼 흔적의 점선 테두리는 바닥 · 서브넷의 면 · 길 위에서 모두 3:1 을 넘고, 이름표는 바닥 위에서 4.5:1 을 넘는다', () => {
+      const used = (property: string) => [...new Set(rules(traceStyles).flatMap(({ body }) => tokensIn(body.get(property))))]
+      expect(used('stroke')).toEqual(['--color-trace'])
+      for (const ground of [tokenValue(sheet, '--color-canvas'), subnet(), tokenValue(sheet, '--color-road')]) {
+        expect(contrast(tokenValue(sheet, '--color-trace'), ground)).toBeGreaterThanOrEqual(3)
+      }
+      expect(used('color')).toEqual(['--color-ink'])
+      expect(ratio('--color-ink', '--color-canvas')).toBeGreaterThanOrEqual(4.5)
+    })
+
     it('색을 쓰지 않는다: 리전의 긴 점선만 끊기고, 서브넷만 면이 있다', () => {
       const having = (property: string) => rules(diagramStyles).filter(({ body }) => body.has(property)).map(({ selector }) => selector)
       expect(having('stroke-dasharray')).toEqual([".diagram-frame[data-kind='region'] .diagram-frame-line rect"])
       expect(having('background')).toEqual([".diagram-frame:is([data-kind='public'], [data-kind='private'], [data-kind='data'])"])
     })
+  })
+
+  it('SPEC-015 흐르지 않던 길의 전의 굵기(src/canvas/RoadTrace)는 가는 선의 굵기다', () => {
+    expect(THIN_WIDTH).toBe(pixels('--edge-w'))
   })
 
   it('SPEC-003 화면 틀: 놓기 줄 폭 64px', () => {
