@@ -1,9 +1,9 @@
-/* Service 이름표(SPEC-010): 선의 Deployment 쪽 끝 곁의 보조 글자. 평소 색이 없고, 바닥 색을 깔아 밑을 지나는 다른 선·점과 섞이지 않는다.
+/* Service 이름표(SPEC-010): 선의 Deployment 쪽 끝 곁의 보조 글자. 평소 색이 없고, 늘 클러스터 틀 안(프라이빗 서브넷의 면 위, SPEC-016)이라 그 면에 가까운 흰색을 깔아 밑을 지나는 다른 선·점과 섞이지 않는다.
  * 자리의 기준은 선의 끝(left·top)이고, 어느 쪽 몇째 줄인지(data-side·x·y, --service-row, servicePlace.ts)에 따라 띄운다 */
 .service-label {
   position: absolute;
   color: var(--color-ink-sub);
-  background: var(--color-canvas);
+  background: var(--color-block);
   font-size: var(--text-canvas-note);
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);

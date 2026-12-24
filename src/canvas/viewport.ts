@@ -18,7 +18,7 @@ const FIT_VIEW_PADDING = `${FIT_PADDING}px` as const
 // 블록의 큰 숫자(--text-canvas-num 12.5px)가 화면에서 11px 아래로 내려가지 않는 배율. 그 아래는 읽기 어렵다(#29)
 export const READABLE_ZOOM = 0.88
 
-// 요소의 범위에 클러스터 틀(머리까지, frameRect.ts)을 더한 것. 전체 보기와 처음 자리가 이것을 맞춘다(SPEC-010 AC-20)
+// 요소의 범위에 가장 바깥의 틀(diagramRects.ts, 클러스터 틀도 그 안에 있다)을 더한 것. 전체 보기와 처음 자리가 이것을 맞춘다(SPEC-010 AC-20, SPEC-016)
 export function boundsWithFrame(bounds: Rect, frame: Rect | null): Rect {
   if (frame === null) return bounds
   const x = Math.min(bounds.x, frame.x)
@@ -36,14 +36,14 @@ export function fitViewport(bounds: Rect, area: Rect): Viewport {
 
 // 좁은 화면의 처음 보이는 자리. 모두 맞춰 넣을 수 있으면 "전체 보기"와 같다.
 // 맞춰 넣으려면 읽히는 배율 아래로 줄여야 하는 좁은 화면(폰)에서는 읽히는 배율에서 왼쪽 끝(발생원 쪽)부터 보이고,
-// 나머지는 밀어서 본다. 세로는 들어가면 가운데, 넘치면 위쪽 끝부터
+// 나머지는 밀어서 본다. 세로는 들어가면 가운데(여백은 남는 만큼. 틀이 배지와 이름표까지 감싸고 있다), 넘치면 위쪽 끝부터
 export function initialViewport(bounds: Rect, area: Rect): Viewport {
   const fit = fitViewport(bounds, area)
   if (fit.zoom >= READABLE_ZOOM) return fit
 
   const zoom = READABLE_ZOOM
   const height = bounds.height * zoom
-  const top = height + FIT_PADDING * 2 <= area.height ? (area.height - height) / 2 : FIT_PADDING
+  const top = height <= area.height ? (area.height - height) / 2 : FIT_PADDING
   return { x: area.x + FIT_PADDING - bounds.x * zoom, y: area.y + top - bounds.y * zoom, zoom }
 }
 

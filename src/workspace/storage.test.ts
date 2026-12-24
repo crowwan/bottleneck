@@ -6,6 +6,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { exampleBeforeFrames } from '../test/examplesBeforeFrames'
 import { exampleInV2 } from '../test/examplesInV2'
 import { V2_STORED_CURRENT, V2_STORED_KEPT } from '../test/savedV2'
 import { V3_STORED_CURRENT, V3_STORED_KEPT } from '../test/savedV3'
@@ -18,6 +19,7 @@ import { CURRENT_KEY, KEPT_KEY, hasSavedDocument, loadWorkspace, saveWorkspace, 
 const API_DB = documentFromExample(exampleById('apiDb'))
 const CACHED_API = documentFromExample(exampleById('cachedApi'))
 const ASYNC_QUEUE = documentFromExample(exampleById('asyncQueue'))
+const OLD_ASYNC_QUEUE = documentFromExample(exampleBeforeFrames('asyncQueue')) // v0.3 까지 저장한 것의 자리
 
 // 모든 읽기·쓰기가 던지는 저장소(사생활 보호 모드, 용량 초과)
 const THROWING: KeyValueStorage = {
@@ -169,7 +171,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
     const { workspace, unreadable } = loadWorkspace(storedV2())
     expect(unreadable).toBe(false)
     expect(workspace.current).toEqual(AUTOSCALE_API)
-    expect(workspace.kept).toEqual({ ...ASYNC_QUEUE, name: '고친 비동기 작업', modified: true })
+    expect(workspace.kept).toEqual({ ...OLD_ASYNC_QUEUE, name: '고친 비동기 작업', modified: true })
     for (const document of [workspace.current, workspace.kept]) {
       expect(document?.architecture.cluster.nodes).toMatchObject({ instanceType: 'm7g.large', min: 1, max: 10, startupTime: 60 })
     }
@@ -241,10 +243,10 @@ describe('SPEC-008 확장 방식 설정 — SPEC-006 이 저장한 것 읽기', 
     })
   })
 
-  it('AC-29 판 3 으로 저장된 손대지 않은 방금 것은 지금의 그 예시와 같아 손대지 않은 것으로 본다', () => {
+  it('AC-29 판 3 으로 저장된 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같아 손대지 않은 것으로 본다', () => {
     const { kept } = loadWorkspace(storedV3()).workspace
-    expect(kept).toEqual(ASYNC_QUEUE)
-    expect(kept !== null && isOpenUntouched(kept, ASYNC_QUEUE)).toBe(true)
+    expect(kept).toEqual(OLD_ASYNC_QUEUE)
+    expect(kept !== null && isOpenUntouched(kept, OLD_ASYNC_QUEUE)).toBe(true)
   })
 
   it('AC-28 판 3 으로 저장된 것을 읽어 다시 저장하면 지금 판(6)으로 쓰고, 다시 읽으면 같은 값이다', () => {
@@ -272,10 +274,10 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — v0.2 가 저�
     })
   })
 
-  it('AC-38 손대지 않은 방금 것은 지금의 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
+  it('AC-38 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
     const storage = storedV4()
     const { workspace } = loadWorkspace(storage)
-    expect(workspace.kept).toEqual(ASYNC_QUEUE)
+    expect(workspace.kept).toEqual(OLD_ASYNC_QUEUE)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
@@ -297,10 +299,10 @@ describe('SPEC-012 노드의 크기 — 판 5 로 저장한 것 읽기', () => {
     expect(elements.flatMap((element) => (element.kind === 'compute' ? [element.settings.requests] : []))).toEqual([{ cpu: 321, memory: 256 }, { cpu: 321, memory: 256 }])
   })
 
-  it('AC-26 손대지 않은 방금 것은 지금의 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
+  it('AC-26 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
     const storage = storedV5()
     const { workspace } = loadWorkspace(storage)
-    expect(workspace.kept !== null && isOpenUntouched(workspace.kept, ASYNC_QUEUE)).toBe(true)
+    expect(workspace.kept !== null && isOpenUntouched(workspace.kept, OLD_ASYNC_QUEUE)).toBe(true)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))

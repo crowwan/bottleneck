@@ -13,8 +13,12 @@ const REGIONS = [
   ['카드', '.card'],
   ['그래프 판', '.sheet[data-place="graph"]'],
   ['조작', '.piece[data-place="controls"]'],
+  ['구성도 틀', '.diagram-frame'], // 캔버스 안이라 캔버스보다 먼저 견준다
   ['캔버스', '.floating-floor'],
 ] as const
+
+const FRAMES: (typeof REGIONS)[number][0] = '구성도 틀'
+const FRAME_NAMES = 5 // 리전 · VPC · 서브넷 셋
 
 export type TextPiece = { region: string; text: string; bold: boolean }
 
@@ -67,7 +71,7 @@ export async function countText(page: Page): Promise<Count> {
     // 뜬 조각끼리는 겹치지 않으므로(AC-2 · 28) 넓이를 더한다
     const covered: Record<string, number> = {}
     for (const [name, selector] of regions) {
-      if (name === '캔버스') continue
+      if (name === '캔버스' || name === '구성도 틀') continue
       const box = document.querySelector(selector)?.getBoundingClientRect()
       if (box !== undefined) covered[name] = (box.width * box.height * 100) / (innerWidth * innerHeight)
     }
@@ -81,18 +85,22 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 
 // 상한과 견준다. 넘으면 실패 글에 조각마다의 수와 글자가 나와, 다음에 무엇이 늘었는지 알 수 있다
 export function expectWithin(count: Count, limits: Limits, when: string): void {
-  const measured = { pieces: count.pieces.length, bold: count.pieces.filter((piece) => piece.bold).length, covered: sum(Object.values(count.covered)) }
+  // 구성도 틀의 이름표(SPEC-016) 다섯은 상한과 따로 센다. 블록의 숫자가 하나로 줄 때(#330)까지의 "결정 대기"다(SPEC-016 "열린 질문")
+  const counted = count.pieces.filter((piece) => piece.region !== FRAMES)
+  const frames = count.pieces.length - counted.length
+  const measured = { pieces: counted.length, bold: counted.filter((piece) => piece.bold).length, covered: sum(Object.values(count.covered)) }
   const lines = [...REGIONS.map(([name]) => name), '그 밖'].map((name) => {
     const inside = count.pieces.filter((piece) => piece.region === name)
     const texts = inside.map(({ text, bold }) => (bold ? `**${text}**` : text)).join(' | ')
     return `  ${name} ${inside.length}(굵게 ${inside.filter((piece) => piece.bold).length}, 가림 ${(count.covered[name] ?? 0).toFixed(2)}%): ${texts}`
   })
   const report = [
-    `${when}: 글자 조각 ${measured.pieces}/${limits.pieces}, 굵은 글씨 ${measured.bold}/${limits.bold}, 가리는 넓이 ${measured.covered.toFixed(2)}/${limits.covered}%. 넘으면 상한을 올리지 말고 글자를 줄인다`,
+    `${when}: 글자 조각 ${measured.pieces}/${limits.pieces}, 굵은 글씨 ${measured.bold}/${limits.bold}, 가리는 넓이 ${measured.covered.toFixed(2)}/${limits.covered}% (구성도 틀의 이름표 ${frames}/${FRAME_NAMES} 는 따로). 넘으면 상한을 올리지 말고 글자를 줄인다`,
     ...lines,
   ].join('\n')
   // 아무것도 못 세고 지나가지 않게: 조각 넷은 늘 있다
   expect(Object.keys(count.covered), report).toEqual(expect.arrayContaining(['문서', '요약', '놓기', '조작']))
+  expect(frames, report).toBeLessThanOrEqual(FRAME_NAMES)
   expect(measured.pieces, report).toBeLessThanOrEqual(limits.pieces)
   expect(measured.bold, report).toBeLessThanOrEqual(limits.bold)
   expect(measured.covered, report).toBeLessThanOrEqual(limits.covered)

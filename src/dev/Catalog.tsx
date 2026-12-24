@@ -39,7 +39,7 @@ import { CardSections } from './CardSections'
 import { ClusterSections } from './ClusterSections'
 import { CostSections } from './CostSections'
 import { FloatingSections } from './FloatingSections'
-import { FrameSections } from './FrameSections'
+import { DiagramFrameSection, FrameSections } from './FrameSections'
 import { InsideSections } from './InsideSections'
 import { LearnPanelSections } from './LearnPanelSections'
 import { LearnSections } from './LearnSections'
@@ -436,6 +436,7 @@ export function Catalog() {
       <LearnPanelSections />
       <QuickSections />
       <FrameSections />
+      <DiagramFrameSection />
       <LearnSections />
       <SizingSections />
       <CostSections />
