@@ -34,8 +34,22 @@ export function outlineOf(box: Box): readonly Face[] {
   const [, , bottomRight] = right
   return [
     [back, topRight, bottomRight, bottom, bottomLeft, topLeft, back],
-    [topLeft, corner, topRight],
+    [topRight, corner, topLeft], // 둘레와 같은 방향으로 돈다. 이 길을 칠해도 윗면이 비지 않는다
     [corner, bottom],
+  ]
+}
+
+// 옆면 둘의 빗금: 두 면이 만나는 모서리로 모이는 V 꼴이라 두 면에서 같은 기울기로 보인다. step 은 선 사이의 거리.
+// 펼친 옆면에서 along 은 모서리까지의 거리, up 은 높이이고, 선은 up = meet + along 이다(meet 은 모서리에서 만나는 높이)
+export function hatchOf({ x, y, z, w, d, h }: Box, step: number): readonly Face[] {
+  const lines = (length: number, at: (along: number, up: number) => ScreenPoint) =>
+    Array.from({ length: Math.ceil((length + h) / step) }, (_, index) => h - (index + 1) * step)
+      .map((meet) => ({ meet, from: Math.max(0, -meet), to: Math.min(length, h - meet) }))
+      .filter(({ from, to }) => from < to)
+      .map(({ meet, from, to }) => [at(from, meet + from), at(to, meet + to)])
+  return [
+    ...lines(w, (along, up) => project({ x: x + w - along, y: y + d, z: z + up })),
+    ...lines(d, (along, up) => project({ x: x + w, y: y + d - along, z: z + up })),
   ]
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { facesOf, outlineOf, pathOf, pointsOf, project, type Box } from './iso'
+import { facesOf, hatchOf, outlineOf, pathOf, pointsOf, project, type Box } from './iso'
 
 const COS30 = Math.sqrt(3) / 2
 
@@ -42,6 +42,22 @@ describe('SPEC-017 AC-8 등각으로 옮기기', () => {
     const corner = project({ x: 50, y: 50, z: 30 })
     expect(inner.flat().filter(({ x, y }) => x === corner.x && y === corner.y)).toHaveLength(2)
     expect(inner.reduce((edges, line) => edges + line.length - 1, 0)).toBe(3)
+  })
+
+  it('AC-12 빗금은 옆면 둘의 안에만 있고, 두 옆면이 만나는 모서리에서 이어진다', () => {
+    const { left, right } = facesOf(box)
+    const lines = hatchOf(box, 9)
+    const within = ({ x, y }: { x: number; y: number }, [topStart, topEnd, bottomEnd, bottomStart]: typeof left) => {
+      const along = (x - topStart.x) / (topEnd.x - topStart.x)
+      const at = (from: typeof topStart, to: typeof topStart) => from.y + along * (to.y - from.y)
+      return along >= -1e-9 && along <= 1 + 1e-9 && y >= at(topStart, topEnd) - 1e-9 && y <= at(bottomStart, bottomEnd) + 1e-9
+    }
+    expect(lines.length).toBeGreaterThan(4)
+    for (const [from, to] of lines) expect([left, right].some((face) => within(from, face) && within(to, face))).toBe(true)
+    const corner = left[1].x
+    const meeting = lines.flat().filter(({ x }) => Math.abs(x - corner) < 1e-9).map(({ y }) => y.toFixed(3))
+    expect(meeting.length).toBeGreaterThan(0)
+    expect(meeting.length).toBe(new Set(meeting).size * 2)
   })
 
   it('SVG 의 글자는 소수 둘째 자리까지다', () => {

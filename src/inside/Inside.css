@@ -3,6 +3,9 @@
   display: block;
   color: var(--color-ink);
   font-size: var(--text-canvas-sub);
+  /* 찬 높이의 전환은 여기 하나뿐이다. 무엇을(--fill-0, --fill-1 …)은 InsideCluster 가 적는다 */
+  transition-duration: var(--motion-fill);
+  transition-timing-function: linear;
 }
 
 .inside-band {
@@ -24,15 +27,41 @@
   fill: var(--color-plate-right);
 }
 
-.inside-plate path,
-.inside-pod path {
-  fill: none;
+.inside path,
+.inside-plate [data-face='top'] {
+  stroke: var(--color-ink);
   stroke-linejoin: round;
   stroke-width: var(--inside-line-w);
 }
 
-.inside-plate path {
-  stroke: var(--color-ink);
+.inside path {
+  fill: none;
+}
+
+/* 막대 둘: 빈 자리 위에 찬 만큼 먹으로 */
+.inside-side rect {
+  fill: var(--color-plate-bar);
+}
+
+.inside-side rect + rect {
+  fill: var(--color-ink);
+}
+
+/* 뜨는 중인 노드: 낮은 점선 판. 뒤의 띠가 비친다 */
+.inside-plate[data-ready='false'] path {
+  fill: var(--color-plate-ghost);
+  stroke: var(--color-edge);
+  stroke-dasharray: var(--inside-dash);
+}
+
+/* 떠 있는 상자가 바닥에서 떨어져 있음을 보인다 */
+.inside-tether polygon {
+  fill: var(--color-track);
+}
+
+.inside-tether path {
+  stroke: var(--color-edge);
+  stroke-dasharray: var(--inside-dot);
 }
 
 .inside-pod {
@@ -40,6 +69,18 @@
   --pod-left: var(--color-pod-left);
   --pod-right: var(--color-pod-right);
   --pod-line: var(--color-ink);
+}
+
+/* 무너진 Deployment 의 도는 파드. 고르지 않은 것에는 이 표시가 없다(ClusterPod.down) */
+.inside-pod[data-down] {
+  --pod-top: var(--color-pod-down-top);
+  --pod-left: var(--color-pod-down-left);
+  --pod-right: var(--color-pod-down-right);
+  --pod-line: var(--color-pod-down-line);
+}
+
+.inside-pod[data-pod='waiting'] {
+  --pod-line: var(--color-down);
 }
 
 .inside-pod[data-other] {
@@ -51,6 +92,15 @@
 
 .inside-pod path {
   stroke: var(--pod-line);
+}
+
+/* 찬 것이 없는 둘은 빈 흰 상자다: 뜨는 중인 파드는 옆면에 빗금, 자리 없는 파드는 점선 윤곽 */
+.inside-pod:not([data-pod='running']) path:not(.inside-hatch) {
+  fill: var(--color-block);
+}
+
+.inside-pod[data-pod='waiting'] path {
+  stroke-dasharray: var(--inside-dash);
 }
 
 /* 찬 높이(--fill, 0~1). 옆면은 면을 따라 눕힌 것을 폈다가 높이만 줄이고 다시 눕힌다. 윗면은 준 만큼 내려온다 */
@@ -74,7 +124,7 @@
   fill: var(--color-ink);
 }
 
-.inside .inside-side {
+.inside-side {
   font-weight: var(--weight-bold);
   transform: skewY(30deg);
 }
@@ -91,4 +141,54 @@
   stroke: var(--color-block);
   stroke-width: var(--inside-halo-w);
   stroke-linejoin: round;
+}
+
+/* 바뀌는 순간에만 한 번: 놓인 파드가 떠 있던 높이에서 내려앉고, 뜬 노드의 판이 낮은 판의 높이에서 차오른다. 여럿이면 같이 움직인다 */
+.inside-pod[data-landing] {
+  animation: inside-land var(--motion-settle) ease-out;
+}
+
+.inside-plate[data-rising] [data-side='left'] {
+  animation: inside-rise-left var(--motion-settle) ease-out;
+}
+
+.inside-plate[data-rising] [data-side='right'] {
+  animation: inside-rise-right var(--motion-settle) ease-out;
+}
+
+.inside-plate[data-rising] > [data-face='top'] {
+  animation: inside-rise-top var(--motion-settle) ease-out;
+}
+
+/* 자리는 transform 속성이 정하므로 그 위에 더해지는 translate 로 움직인다 */
+@keyframes inside-land {
+  from {
+    translate: 0 calc(var(--inside-plate-h) - var(--inside-pending-lift));
+  }
+}
+
+@keyframes inside-rise-left {
+  from {
+    transform: skewY(30deg) scaleY(var(--inside-plate-low)) skewY(-30deg);
+  }
+
+  to {
+    transform: skewY(30deg) scaleY(1) skewY(-30deg);
+  }
+}
+
+@keyframes inside-rise-right {
+  from {
+    transform: skewY(-30deg) scaleY(var(--inside-plate-low)) skewY(30deg);
+  }
+
+  to {
+    transform: skewY(-30deg) scaleY(1) skewY(30deg);
+  }
+}
+
+@keyframes inside-rise-top {
+  from {
+    transform: translateY(calc((1 - var(--inside-plate-low)) * var(--inside-plate-h)));
+  }
 }

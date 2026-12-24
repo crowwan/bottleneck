@@ -84,6 +84,7 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
     })),
     waiting: pendingIn(pending),
     waitingPods: firstPending(pending, MAX_WAITING_PODS).flatMap((deployment) => podOf(deployment, 'waiting')),
+    deployments: workloads.map(({ id }) => id),
     hasOthers: counts.length > shown.length,
     summary: summaryOf({ readyNodes, startingNodes: nodes.length - readyNodes, usage, workloads: counts, cappedBy }),
   }
@@ -94,8 +95,8 @@ function sumOf(amounts: readonly PodRequests[]): PodRequests {
 }
 
 // Deployment 하나의 파드 칸 셋. 칸마다 새로 만들지 않고 이것을 나눠 쓴다
-function podsByState({ name, down, requests }: Workload, other: boolean): Record<PodState, ClusterPod> {
-  const pod = (state: PodState): ClusterPod => ({ workload: name, state, other, down: state === 'running' && down && !other, requests })
+function podsByState({ id, name, down, requests }: Workload, other: boolean): Record<PodState, ClusterPod> {
+  const pod = (state: PodState): ClusterPod => ({ deployment: id, workload: name, state, other, down: state === 'running' && down && !other, requests })
   return { running: pod('running'), starting: pod('starting'), waiting: pod('waiting') }
 }
 
