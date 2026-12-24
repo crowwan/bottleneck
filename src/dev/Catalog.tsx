@@ -45,6 +45,7 @@ import { LearnSections } from './LearnSections'
 import { LoadSections } from './LoadSections'
 import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
+import { RoadSections } from './RoadSections'
 import { ScaleSections } from './ScaleSections'
 import { Section } from './Section'
 import { SizingSections } from './SizingSections'
@@ -377,6 +378,8 @@ export function Catalog() {
           ))}
         </div>
       </Section>
+
+      <RoadSections />
 
       <Section title="Service 이름표">
         <p className="catalog-caption">Deployment 로 들어오는 호출의 끝 곁에 붙는다(SPEC-010). Running 인 파드 수 / 파드 수. 오른쪽은 그 연결에 올리면 뜨는 정보</p>
