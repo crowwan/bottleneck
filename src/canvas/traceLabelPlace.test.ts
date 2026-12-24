@@ -53,9 +53,6 @@ describe('SPEC-015 바꾼 흔적 — 이름표의 자리', () => {
           if (!inserted.ok) continue
           const before = new Set(example.connections.map(({ id }) => id))
           const added = inserted.architecture.connections.filter(({ id }) => !before.has(id)).map(({ id }) => id)
-          const { elements } = inserted.architecture
-          // 블록끼리 겹쳐 놓이면 길이 블록 안에 있어 비킬 데가 없다. 자리의 규칙은 src/edit 의 것이라 여기서 보지 않는다
-          if (elements.some((a, index) => elements.slice(index + 1).some((b) => overlaps({ ...a, ...BLOCK_SIZE }, { ...b, ...BLOCK_SIZE })))) continue
           // 예시의 양("초당 500")이 그려지는 폭. 자리를 고를 때의 상자는 다섯 자리까지 드는 넉넉한 값이다
           const drawn = [...traceLabelPlaces(inserted.architecture, added, new Set()).values()].map((at) => boxAt(at, { ...TRACE_LABEL_SIZE, width: 42 }))
           expectClear(drawn, inserted.architecture)
