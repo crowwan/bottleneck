@@ -221,7 +221,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 �
   test('AC-39 복제한 것이 이미 다 보이면 화면이 움직이지 않는다', async ({ page }) => {
     // 멀리서 본다
     const canvas = await boxOf(canvasOf(page))
-    await page.mouse.move(canvas.x + 10, canvas.y + 10)
+    await page.mouse.move(canvas.x + canvas.width / 2, 100)
     await page.mouse.wheel(0, 600)
     await expect.poll(() => zoomOf(page)).toBeLessThan(0.6)
     await pick(page, 'API 서버', '큐')
@@ -236,7 +236,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 �
 
   test('AC-39 복제한 묶음이 보이는 곳보다 크면 묶음이 다 들어오게 맞춘다', async ({ page }) => {
     const canvas = await boxOf(canvasOf(page))
-    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + 10)
+    await page.mouse.move(canvas.x + canvas.width / 2, 100)
     await page.mouse.wheel(0, -300)
     await expect.poll(() => zoomOf(page)).toBeGreaterThan(1.1)
     await page.keyboard.press('ControlOrMeta+a')

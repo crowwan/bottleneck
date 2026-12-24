@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { clusterOf, hiddenHeight, middleOf, nodeBoxesOf, openCluster, outsideOf, pageWidth, pickApi, podsOf, stripOf } from './clusterPage'
-import { boxOf, opened } from './docPage'
+import { boxOf, opened, openGraph } from './docPage'
 
 // 노드의 크기가 있는 클러스터 칸의 자리(SPEC-012 #271, SPEC-006 AC-23 의 새 기준): 몇 노드가 스크롤 없이 드는지, 넘칠 때 노드만 스크롤하는지, 넓은 글꼴, 뜨는 정보.
 // 파드 확장을 끈 문서라 처음 상태가 그대로 있는다. 기본 요청량(450m · 1,024Mi)은 m7g.large 하나에 넷이다
@@ -14,6 +14,7 @@ async function visit(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height })
   await page.goto('/')
   await opened(page)
+  await openGraph(page)
 }
 
 // 노드 상자마다의 자리와, 그 안의 파드 칸·막대의 시작이 놓인 자리

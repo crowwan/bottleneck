@@ -82,7 +82,7 @@ test.describe('SPEC-009 단축키 목록 창', () => {
     await expect(selected).toHaveCount(1)
     await expect(blocksOf(page)).toHaveCount(count)
     await expect(page.getByRole('radio', { name: '1배', exact: true })).toBeChecked()
-    await expect(page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프' })).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   test('AC-30 좁은 화면에는 ? 단추가 없고, "?" 키로 열면 보기 묶음만 화면 안에 보인다', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectInView, opened, shownBlocksOf } from './docPage'
+import { emptyFloorPoint, expectInView, opened, shownBlocksOf } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -30,7 +30,7 @@ function paletteButton(page: Page, name: string): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 // 끄는 동안의 요소는 장식(aria-hidden)이라 역할이 없어 놓일 이름 글자로 찾는다
@@ -78,11 +78,11 @@ async function startDrag(page: Page, kind: string, to: Point): Promise<void> {
   await page.mouse.move(to.x, to.y, { steps: 10 })
 }
 
-// 블록이 없는 바닥의 한 점(캔버스 아래쪽 왼쪽 가까이, 기준 예시의 블록은 위쪽 두 줄에 있다).
+// 블록이 없는 바닥의 한 점(왼쪽 아래, 조작 조각 위. 기준 예시의 아랫줄은 큐부터라 왼쪽이 비어 있다).
 // 여기에 놓은 블록은 기준 예시의 어떤 블록과도 겹치지 않아(SPEC-003 #73) 비키지 않고 그 자리에 놓인다
 async function floorPoint(page: Page): Promise<Point> {
   const canvas = await boxOf(canvasOf(page))
-  return { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height - 100 }
+  return { x: canvas.x + canvas.width * 0.3, y: canvas.y + canvas.height - 230 }
 }
 
 // 블록과 그 아래 이름표를 함께 덮는 화면 상자(이름표는 장식이라 글자로 찾는다)
@@ -115,12 +115,12 @@ async function overlappingWith(page: Page, name: string): Promise<string[]> {
   return found
 }
 
-// 캔버스의 빈 곳(왼쪽 위)을 끌어 (dx, dy) 만큼 민다
+// 캔버스의 빈 곳을 끌어 (dx, dy) 만큼 민다
 async function panBy(page: Page, dx: number, dy: number): Promise<void> {
-  const canvas = await boxOf(canvasOf(page))
-  await page.mouse.move(canvas.x + 24, canvas.y + 24)
+  const floor = await emptyFloorPoint(page)
+  await page.mouse.move(floor.x, floor.y)
   await page.mouse.down()
-  await page.mouse.move(canvas.x + 24 + dx, canvas.y + 24 + dy, { steps: 8 })
+  await page.mouse.move(floor.x + dx, floor.y + dy, { steps: 8 })
   await page.mouse.up()
 }
 
@@ -189,7 +189,7 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
   test('캔버스 끝에 걸치게 끌어다 놓아도 화면이 움직이지 않는다', async ({ page }) => {
     const canvas = await boxOf(canvasOf(page))
     const before = await boxOf(blockNamed(page, 'ALB'))
-    await startDrag(page, '컴퓨트', { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height - 10 })
+    await startDrag(page, '컴퓨트', { x: canvas.x + 170, y: canvas.y + canvas.height - 10 })
     await page.mouse.up()
 
     await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
@@ -199,7 +199,19 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
     expect(await boxOf(blockNamed(page, 'ALB'))).toEqual(before)
   })
 
-  test('캔버스 밖(설정 패널)에 놓으면 아무것도 생기지 않는다', async ({ page }) => {
+  for (const piece of ['요약', '조작', '놓기']) {
+    test(`캔버스 위에 뜬 조각(${piece})에 놓으면 아무것도 생기지 않는다(SPEC-014)`, async ({ page }) => {
+      await startDrag(page, '큐', centerOf(await boxOf(page.getByRole('region', { name: piece, exact: true }))))
+      await expect(ghostNamed(page, 'SQS')).toBeVisible()
+      await page.mouse.up()
+
+      await expect(page.locator('.drag-ghost')).toHaveCount(0)
+      await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT)
+    })
+  }
+
+  test('캔버스 위에 뜬 카드에 놓으면 아무것도 생기지 않는다(SPEC-014)', async ({ page }) => {
+    await blockNamed(page, 'DB').click()
     await startDrag(page, '큐', centerOf(await boxOf(panelOf(page))))
     await expect(ghostNamed(page, 'SQS')).toBeVisible()
     await page.mouse.up()

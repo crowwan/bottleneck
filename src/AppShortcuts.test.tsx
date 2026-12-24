@@ -136,13 +136,13 @@ describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
     expect(speeds).toEqual(['4배', '16배', '16배', '4배', '1배', '1배'])
   })
 
-  it('AC-24 G 가 그래프를 접고 펼친다', () => {
+  it('AC-24 G 가 그래프를 펼치고 접는다', () => {
     renderApp()
-    expect(graphButton()).toHaveAttribute('aria-expanded', 'true')
-    press({ code: 'KeyG', key: 'g' })
     expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
     press({ code: 'KeyG', key: 'g' })
     expect(graphButton()).toHaveAttribute('aria-expanded', 'true')
+    press({ code: 'KeyG', key: 'g' })
+    expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('AC-25 한글 입력 상태에서도 같은 자리의 키가 같은 일을 하고, ⌘R 은 받지 않는다', () => {
@@ -154,7 +154,7 @@ describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
     press({ code: 'KeyR', key: 'ㄱ' })
     expect(elapsed()).toHaveTextContent('0:00')
     press({ code: 'KeyG', key: 'ㅎ' })
-    expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(graphButton()).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('AC-26 숫자 칸·이름 칸에 포커스가 있으면 보는 키가 칸의 것이다', () => {
@@ -162,7 +162,7 @@ describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
     fireEvent.click(blocks()[1])
     runFrames(frames, 60)
     const before = viewState()
-    const panel = screen.getByRole('complementary', { name: '설정' })
+    const panel = screen.getByRole('region', { name: '고른 것' })
     for (const field of [screen.getByRole('textbox', { name: '사용자 초당 요청 수' }), within(panel).getByRole('textbox', { name: '이름' })]) {
       field.focus()
       for (const keys of VIEW_KEYS) expect(press(keys), keys.code).toBe(true)
@@ -217,6 +217,6 @@ describe('SPEC-009 빠르게 고치기 — 보는 키', () => {
 
     expect(viewState()).toEqual(before)
     fireEvent.keyDown(document.body, { code: 'KeyG', key: 'g' })
-    expect(graphButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(graphButton()).toHaveAttribute('aria-expanded', 'true')
   })
 })

@@ -5,7 +5,7 @@ import { ElementsPanel } from './ElementsPanel'
 describe('SPEC-009 여럿을 고른 설정 패널', () => {
   it('AC-14 머리가 "요소 N개"이고 종류마다의 수가 보이며, 설정 줄이 없다', () => {
     render(<ElementsPanel kinds={['compute', 'queue', 'compute']} onDuplicate={vi.fn()} onDelete={vi.fn()} />)
-    const panel = within(screen.getByRole('complementary', { name: '설정' }))
+    const panel = within(screen.getByRole('region', { name: '고른 것' }))
 
     expect(panel.getByRole('heading', { level: 2, name: '요소 3개' })).toBeInTheDocument()
     expect(panel.getByText('컴퓨트 2 · 큐 1')).toBeInTheDocument()

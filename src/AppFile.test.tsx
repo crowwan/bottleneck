@@ -8,6 +8,7 @@ import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { exampleById } from './sim/examples'
 import { parseArchitecture, serializeArchitecture } from './sim/format'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualTimer } from './test/frames'
+import { noticeRegion } from './test/frame'
 import { memoryStorage, type MemoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
 
@@ -65,7 +66,7 @@ function blockNames(): string[] {
 }
 
 function noticeText(): string {
-  return within(canvasRegion()).getByRole('status').textContent ?? ''
+  return noticeRegion().textContent ?? ''
 }
 
 // 메뉴의 "파일 불러오기"를 누르고 고르는 창에서 파일을 고른다(창 대신 숨긴 입력에 바로 넣는다)

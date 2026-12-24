@@ -9,6 +9,7 @@ import { exampleById } from './sim/examples'
 import { serializeArchitecture } from './sim/format'
 import { createElement } from './sim/products'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { noticeRegion } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -74,7 +75,7 @@ function elapsed(): string {
 }
 
 function noticeText(): string {
-  return within(screen.getByRole('region', { name: '캔버스' })).getByRole('status').textContent ?? ''
+  return noticeRegion().textContent ?? ''
 }
 
 function sourceBlock(): HTMLElement {

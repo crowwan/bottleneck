@@ -17,7 +17,9 @@ const costOf = (page: Page): Locator => bannerOf(page).getByRole('button', { nam
 async function layoutOf(page: Page) {
   return bannerOf(page).evaluate((header) => {
     // 요약은 감기면 안에서 줄이 늘어나므로 칸마다 본다
-    const parts = [...header.children].flatMap((child) => (child.matches('.summary') ? [...child.children] : [child])).filter((child) => child.getClientRects().length > 0)
+    // 넓은 화면은 문서 · 요약 조각 안의 칸을 본다(SPEC-014)
+    const inside = [...header.children].flatMap((child) => (child.matches('.piece') ? [...child.children] : [child]))
+    const parts = inside.flatMap((child) => (child.matches('.summary') ? [...child.children] : [child])).filter((child) => child.getClientRects().length > 0)
     const boxes = parts.map((part) => part.getBoundingClientRect())
     const rows: Array<{ bottom: number }> = []
     for (const box of [...boxes].sort((a, b) => a.top - b.top)) {
@@ -87,7 +89,7 @@ test.describe('SPEC-013 위 줄의 비용 단추', () => {
       expect(await costOf(page).evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true)
 
       // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다(카탈로그의 넓은 글꼴과 같은 0.06em)
-      await page.addStyleTag({ content: '.app-top { letter-spacing: 0.06em; }' })
+      await page.addStyleTag({ content: 'header { letter-spacing: 0.06em; }' })
       expect(await layoutOf(page), '넓은 글꼴').toEqual({ ...fits, rows: await rowsWithoutCost(page) })
     })
   }
@@ -153,7 +155,7 @@ test.describe('SPEC-013 비용 내역', () => {
       await expect(listOf(page).getByRole('listitem')).toHaveCount(18)
       const fits = { insideScreen: true, listScrolls: true, onlyListScrolls: true, textsShown: true, sideways: false, pageWidth: width }
       expect(await fitOf(page), '보통').toEqual(fits)
-      await page.addStyleTag({ content: '.app-top { letter-spacing: 0.06em; }' })
+      await page.addStyleTag({ content: 'header { letter-spacing: 0.06em; }' })
       expect(await fitOf(page), '넓은 글꼴').toEqual(fits)
     })
   }
@@ -250,7 +252,7 @@ test.describe('SPEC-013 비용 보기 — 전체 흐름', () => {
     // 클러스터가 처음 상태로 맞춰져(SPEC-012 AC-10) 노드 하나, 0.4012 다. 클러스터를 누르면 내역은 닫힌다
     await clusterHeadOf(page).click()
     await expect(breakdownOf(page)).toHaveCount(0)
-    const panel = page.getByRole('complementary', { name: '설정' })
+    const panel = page.getByRole('region', { name: '고른 것' })
     await panel.getByRole('combobox', { name: '인스턴스 종류' }).selectOption('m7g.2xlarge')
     await expect(panel.getByText('노드 하나에 시간당 $0.40')).toBeVisible()
     await expect(costOf(page)).toHaveText(/비용 시간당 \$1\.04/)

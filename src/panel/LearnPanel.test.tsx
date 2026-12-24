@@ -11,6 +11,7 @@ import { failingStorage, memoryStorage } from '../test/storage'
 import type { KeyValueStorage } from '../workspace/storage'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
+import { queryCard } from '../test/frame'
 import { LEARN_FOLD_KEY, useGroupFolds } from './useGroupFolds'
 
 // 설정 패널의 알아보기(SPEC-011 #254): 묶음과 방식 옆 단추. 창이 뜨고 포커스가 돌아오는 것, 실제 배치는 e2e/learn-panel.spec.ts
@@ -63,7 +64,7 @@ function connection(from: string, to: string): Selection {
 }
 
 function panel() {
-  return within(screen.getByRole('complementary', { name: '설정' }))
+  return within(screen.getByRole('region', { name: '고른 것' }))
 }
 
 function head(): HTMLElement {
@@ -127,13 +128,13 @@ describe('SPEC-011 설정 패널의 묶음 "알아보기"', () => {
     expect(group().queryByText(shown(id, 'one'))).not.toBeInTheDocument()
   })
 
-  it('AC-8 여럿을 고른 패널과 고른 것이 없는 패널에는 묶음이 없다', () => {
+  it('AC-8 여럿을 고른 패널에는 묶음이 없고, 고른 것이 없으면 카드가 없다', () => {
     const { select } = renderPanel({ type: 'elements', ids: ['api', 'db'] })
     expect(panel().getByRole('button', { name: '지우기' })).toBeVisible()
     expect(panel().queryByRole('group', { name: '알아보기' })).not.toBeInTheDocument()
 
     select(null)
-    expect(panel().queryByRole('group', { name: '알아보기' })).not.toBeInTheDocument()
+    expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('AC-10 제품을 EKS 에서 Lambda 로 바꾸면 편 채로 글이 Lambda 의 것으로 바뀐다', () => {

@@ -165,9 +165,12 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             {frame && <LiveClusterFrame loop={loop} rect={frame} pickedId={onlyElementId(selection)} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} />}
             <InitialView refit={!editable} frame={frame} />
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} dragStart={tips.dragStart} dragEnd={tips.dragEnd} />
-            <Panel position="bottom-left">
-              <CanvasTools frame={frame} section={section} onShowLearn={onShowLearn} />
-            </Panel>
+            {/* 넓은 화면의 "전체 보기"는 화면 틀이 캔버스 밖에 띄운다(WideFrame). 캔버스 안에 두면 조각에 가려진다 */}
+            {!editable && (
+              <Panel position="bottom-left">
+                <CanvasTools frame={frame} section={section} onShowLearn={onShowLearn} />
+              </Panel>
+            )}
             {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
             {editActions && <SelectBox onChange={setBoxed} onSelect={editActions.addElements} />}
           </ReactFlow>
@@ -252,7 +255,7 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
       },
       dropSpot(x, y) {
         const element = section.current
-        if (!element || !isInside(element.getBoundingClientRect(), x, y)) return null
+        if (!element || !isInside(element.getBoundingClientRect(), x, y) || isCovered(element, x, y)) return null
         return spotAt(element, x, y)
       },
       dragStart,
@@ -271,6 +274,12 @@ function PlacementHandle({ ref, frame, section, focusRequest, dragStart, dragEnd
   }, [screenToFlowPosition, fitView, getViewport, setViewport, section, focusRequest, dragStart, dragEnd])
 
   return null
+}
+
+// 그 점에서 캔버스가 위에 뜬 것(조각 · 카드, SPEC-014)에 가려져 있는가
+function isCovered(element: HTMLElement, x: number, y: number): boolean {
+  const top = document.elementFromPoint(x, y)
+  return top !== null && !element.contains(top)
 }
 
 // 캔버스가 지금 화면에서 차지한 크기

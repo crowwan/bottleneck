@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectInView, opened } from './docPage'
+import { emptyFloorPoint, expectInView, opened } from './docPage'
 
 // SPEC-003 "놓으면서 잇는 ＋" 가운데 실제 배치·포커스가 있어야 확인되는 것: ＋ 의 자리(오른쪽 아래 모서리)와 붙는 자리가
 // 겹치지 않는지, 누르면 판이 뜨고 잇기가 시작되지 않는지, 확대를 따라가는지, 탭 순서(블록 → ＋), 판의 키보드, 잇는 중 숨김.
@@ -199,8 +199,8 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
 
     await plusOf(page).click()
     await expect(pickerOf(page)).toBeVisible()
-    const canvas = await boxOf(canvasOf(page))
-    await page.mouse.click(canvas.x + 24, canvas.y + 24)
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.click(floor.x, floor.y)
     await expect(pickerOf(page)).toHaveCount(0)
   })
 
@@ -224,13 +224,15 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   test('AC-13 캔버스 오른쪽·아래 끝 가까이에서는 판이 넘치는 축만 뒤집혀 캔버스 안에 다 보이고 종류를 누를 수 있다(#64)', async ({
     page,
   }) => {
-    // 작업 처리의 오른쪽 아래가 캔버스 오른쪽 아래에서 40px 안쪽에 오게 빈 바닥을 끌어 캔버스를 민다
+    // 작업 처리의 오른쪽 아래가 캔버스 오른쪽 아래에서 40px 안쪽에 오게 빈 바닥을 끌어 캔버스를 민다. 창을 높여 놓기 조각 아래의 빈 바닥에 오게 한다(SPEC-014)
+    await page.setViewportSize({ width: 1280, height: 1000 })
     const canvas = await boxOf(canvasOf(page))
     const worker = await boxOf(blockNamed(page, '작업 처리'))
     const by = { x: canvas.x + canvas.width - 40 - (worker.x + worker.width), y: canvas.y + canvas.height - 40 - (worker.y + worker.height) }
-    await page.mouse.move(canvas.x + 24, canvas.y + 24)
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.move(floor.x, floor.y)
     await page.mouse.down()
-    await page.mouse.move(canvas.x + 24 + by.x, canvas.y + 24 + by.y, { steps: 10 })
+    await page.mouse.move(floor.x + by.x, floor.y + by.y, { steps: 10 })
     await page.mouse.up()
     // 끌기는 정수 픽셀로 옮겨져 1px 안쪽에서 어긋날 수 있다
     await expect.poll(async () => Math.abs((await boxOf(blockNamed(page, '작업 처리'))).x - (worker.x + by.x))).toBeLessThan(2)
@@ -252,13 +254,13 @@ test.describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
   })
 
   test('＋ 와 판은 캔버스 확대를 따라간다', async ({ page }) => {
-    await blockNamed(page, '사용자').click()
+    await blockNamed(page, 'API 서버').click()
     const before = await zoomOf(page)
     await plusOf(page).click()
     const kindBefore = await boxOf(pickerOf(page).getByRole('button').first())
     await page.keyboard.press('Escape')
-    const floor = await boxOf(canvasOf(page))
-    await page.mouse.move(floor.x + 40, floor.y + 40)
+    const floor = await emptyFloorPoint(page)
+    await page.mouse.move(floor.x, floor.y)
     await page.mouse.wheel(0, -400)
     await expect.poll(() => zoomOf(page)).toBeGreaterThan(1.1)
 

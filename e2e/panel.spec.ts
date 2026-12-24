@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { opened } from './docPage'
+import { cardBodyOf, opened } from './docPage'
 
 // SPEC-003 "설정 패널: 요소" 가운데 실제 브라우저의 포커스·배치가 있어야 확인되는 것: 칸을 떠나는 것(다른 블록 누르기)으로
 // 반영되는지, 슬라이더를 끄는 동안 블록이 따라 바뀌는지, 확장 묶음을 펼친 컴퓨트가 낮은 화면에서 패널만 스크롤되는지(SPEC-008),
@@ -15,7 +15,7 @@ function blockNamed(page: Page, name: string): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 function fieldOf(page: Page, name: string): Locator {
@@ -71,20 +71,21 @@ test.describe('SPEC-003 설정 패널: 요소', () => {
 
 test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
   const overflowOf = (page: Page) =>
-    panelOf(page).evaluate((panel) => ({
-      panel: panel.scrollHeight - panel.clientHeight,
+    cardBodyOf(page).evaluate((body) => ({
+      panel: body.scrollHeight - body.clientHeight,
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
     }))
 
-  test('AC-20 높이 720 에서 "파드 확장"을 접은 EKS 패널은 접힌 묶음의 머리까지 처음에 보이고, 나머지는 패널만 스크롤해 "지우기"까지 보인다(SPEC-012 로 바뀜)', async ({ page }) => {
+  test('AC-20 높이 720 에서 "파드 확장"을 접은 EKS 카드는 머리를 두고 몸만 스크롤해 "지우기"까지 보인다(SPEC-014 로 바뀜)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await blockNamed(page, 'API 서버').click()
 
-    await expect(panelOf(page).getByRole('button', { name: '파드 확장', expanded: false })).toBeInViewport({ ratio: 1 })
+    await expect(panelOf(page).getByRole('button', { name: '파드 확장', expanded: false })).toBeAttached()
     expect((await overflowOf(page)).page).toBe(0)
-    await panelOf(page).hover()
+    await cardBodyOf(page).hover()
     await page.mouse.wheel(0, 5000)
     for (const name of ['클러스터 설정', '지우기']) await expect(panelOf(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+    await expect(fieldOf(page, '이름')).toBeInViewport({ ratio: 1 })
   })
 
   test('AC-20 높이 720 에서 펼치면 패널만 스크롤하고, 휠로 끝까지 내리면 마지막 줄과 "지우기"가 보이고 눌린다. 줄 높이는 줄지 않는다', async ({ page }) => {
@@ -102,7 +103,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
     const overflow = await overflowOf(page)
     expect(overflow.page).toBe(0)
     expect(overflow.panel).toBeGreaterThan(0)
-    await panelOf(page).hover()
+    await cardBodyOf(page).hover()
     await page.mouse.wheel(0, 5000)
 
     await expect(remove).toBeInViewport({ ratio: 1 })
@@ -112,7 +113,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
     await expect(blockNamed(page, 'API 서버')).toHaveCount(0)
   })
 
-  test('AC-15·16 방식을 고르는 칸의 글자가 잘리지 않는다(패널 폭 232)', async ({ page }) => {
+  test('AC-15·16 방식을 고르는 칸의 글자가 잘리지 않는다(카드 폭 288)', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
     await panelOf(page).getByText('자동 확장').click()
@@ -195,7 +196,7 @@ test.describe('SPEC-003 지우기', () => {
     await expect(blockNamed(page, '캐시')).toHaveCount(0)
     await expect(connectionNamed(page, '호출: API 서버에서 캐시까지')).toHaveCount(0)
     await expect(connectionNamed(page, '호출: 캐시에서 DB까지')).toHaveCount(0)
-    await expect(panelOf(page)).toContainText('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    await expect(panelOf(page)).toHaveCount(0)
     // 사라진 블록에 포커스가 남지 않는다(문서 몸이 아니라 캔버스)
     expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('캔버스')
     // 계산은 이어지고, 남은 연결 위로 점이 계속 흐른다
@@ -219,7 +220,7 @@ test.describe('SPEC-003 지우기', () => {
   test('AC-23 숫자 칸에 포커스가 있을 때 Backspace 는 칸의 글자만 지우고 요소는 남는다', async ({ page }) => {
     await blockNamed(page, 'DB').click()
     await fieldOf(page, '동시 처리 수').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowRight') // 숫자(한 자리)의 뒤로. 맥의 End 는 커서를 옮기지 않는다
 
     await page.keyboard.press('Backspace')
 
@@ -248,6 +249,7 @@ test.describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
     await blockNamed(page, 'API 서버').click()
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
     await panelOf(page).getByText('자동 확장').click()
+    await page.mouse.move(640, 100) // 스크롤된 카드가 포인터 아래로 다른 말을 가져오지 않게
     await panelOf(page).getByRole('combobox', { name: '방식' }).focus()
     await page.keyboard.press('Tab')
     await expect(fieldOf(page, 'minReplicas')).toBeFocused()
@@ -261,9 +263,9 @@ test.describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
     }
     const [layer, panel] = await Promise.all([tip.boundingBox(), panelOf(page).boundingBox()])
     if (layer === null || panel === null) throw new Error('화면에 그려지지 않았다')
-    expect(layer.x + layer.width).toBeLessThanOrEqual(panel.x)
+    expect(layer.x).toBeGreaterThanOrEqual(panel.x + panel.width)
     const before = await distance()
-    await panelOf(page).evaluate((element) => element.scrollBy(0, 40))
+    await cardBodyOf(page).evaluate((element) => element.scrollBy(0, 40))
     await expect.poll(async () => Math.abs((await distance()) - before)).toBeLessThanOrEqual(1)
 
     await page.keyboard.press('Escape')
@@ -272,7 +274,7 @@ test.describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
   })
 
   test('AC-32 minReplicas·maxReplicas 가 글자가 넓게 그려져도 한 줄이고 숫자 칸과 겹치지 않는다', async ({ page }) => {
-    await page.addStyleTag({ content: '.settings-panel { letter-spacing: 1px; }' })
+    await page.addStyleTag({ content: '.card { letter-spacing: 1px; }' })
     await blockNamed(page, 'API 서버').click()
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
     await panelOf(page).getByText('자동 확장').click()
@@ -298,7 +300,7 @@ test.describe('SPEC-013 설정 패널의 값 한 줄', () => {
   // 글꼴이 넓은 기기를 흉내 내 글자 사이를 벌려도 같다
   for (const spacing of ['normal', '2px']) {
     test(`AC-21 제품마다의 한 줄이 제품 칸 아래에 있고, 다음 줄과 겹치거나 가로로 넘치지 않는다 (글자 사이 ${spacing})`, async ({ page }) => {
-      await page.addStyleTag({ content: `.settings-panel { letter-spacing: ${spacing}; }` })
+      await page.addStyleTag({ content: `.card { letter-spacing: ${spacing}; }` })
       for (const [name, text] of PRICES) {
         await blockNamed(page, name).click()
         const line = panelOf(page).getByText(text, { exact: true })
@@ -312,7 +314,7 @@ test.describe('SPEC-013 설정 패널의 값 한 줄', () => {
         expect(price.y, name).toBeGreaterThanOrEqual(product.y + product.height)
         expect(price.y + price.height, name).toBeLessThanOrEqual(next.y)
         // 긴 낱말이 문단 밖으로 나가면 문단의 scrollWidth 에, 패널을 넓히면 패널의 것에 드러난다
-        for (const part of [line, panelOf(page)]) expect(await part.evaluate((element) => element.scrollWidth - element.clientWidth), name).toBe(0)
+        for (const part of [line, cardBodyOf(page)]) expect(await part.evaluate((element) => element.scrollWidth - element.clientWidth), name).toBe(0)
       }
     })
   }

@@ -1,29 +1,21 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ConnectionHead, ElementHead, SettingsPanel } from './SettingsPanel'
 
 const noop = () => undefined
 
 describe('SPEC-003 설정 패널의 틀', () => {
-  it('AC-1 고른 것이 없으면 안내 한 줄만 보인다', () => {
-    render(<SettingsPanel />)
-    const panel = screen.getByRole('complementary', { name: '설정' })
-
-    expect(panel).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
-    expect(screen.queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
-  })
-
-  it('고른 것이 있으면 머리, 줄, 맨 아래 "지우기" 순서로 보이고 "지우기"를 누르면 처리기를 부른다', () => {
+  it('머리, 줄, 맨 아래 "지우기" 순서로 보이고 "지우기"를 누르면 처리기를 부른다', () => {
     const onDelete = vi.fn()
     render(
       <SettingsPanel head={<ElementHead kindLabel="DB" name={{ text: 'DB', onTextChange: noop, onCommit: noop }} />} onDelete={onDelete}>
         <p>줄</p>
       </SettingsPanel>,
     )
-    const panel = screen.getByRole('complementary', { name: '설정' })
+    const panel = screen.getByRole('region', { name: '고른 것' })
 
-    expect(panel).not.toHaveTextContent('요소나 연결 선을 고르면')
-    expect(panel.lastElementChild).toBe(screen.getByRole('button', { name: '지우기' }))
+    expect(within(panel).getByRole('textbox', { name: '이름' })).toBeInTheDocument()
+    expect(within(panel).getByRole('group', { name: '설정' }).textContent).toBe('줄지우기')
     fireEvent.click(screen.getByRole('button', { name: '지우기' }))
     expect(onDelete).toHaveBeenCalledTimes(1)
   })

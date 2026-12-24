@@ -1,37 +1,34 @@
 import type { ReactNode } from 'react'
 import type { FieldText } from '../controls/useDraft'
+import { Card } from '../layout/Card'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
 import { FieldInput } from './fields'
 import './Panel.css'
 
-// 고른 것이 없을 때는 아무것도 받지 않는다
-type EmptyPanelProps = { head?: undefined; onDelete?: undefined; children?: undefined }
-type FilledPanelProps = {
+type SettingsPanelProps = {
   head: ReactNode // ElementHead, ConnectionHead 또는 제목 한 줄
   onDelete?(): void // 없으면 "지우기" 단추가 없다
   children?: ReactNode // 줄들(fields.tsx)
 }
 
-// 설정 패널의 틀(SPEC-003 "화면 틀"): 오른쪽 --panel-w 폭, 늘 열려 있다. 머리, 줄 목록, 맨 아래 "지우기".
-// 고른 것이 없으면 안내 한 줄. 내용이 길면 패널만 세로로 스크롤한다
-export function SettingsPanel(props: EmptyPanelProps | FilledPanelProps) {
+// 고른 것의 설정을 카드에 담는다(SPEC-014 "카드"): 머리, 줄 목록, 맨 아래 "지우기". 내용이 길면 머리는 두고 몸만 스크롤한다.
+// 줄을 구역(지금 · 그래프 · 설정 · 알아보기)으로 나누는 것은 #308 의 일이라 모두 설정 구역에 있다
+export function SettingsPanel({ head, onDelete, children }: SettingsPanelProps) {
   return (
-    <aside className="settings-panel" aria-label="설정">
-      {props.head === undefined ? (
-        <p className="panel-note">요소나 연결 선을 고르면 설정이 여기에 나옵니다</p>
-      ) : (
+    <Card
+      head={head}
+      settings={
         <>
-          {props.head}
-          <div className="panel-rows">{props.children}</div>
-          {props.onDelete && (
-            <button type="button" className="panel-delete" onClick={props.onDelete}>
+          <div className="panel-rows">{children}</div>
+          {onDelete && (
+            <button type="button" className="panel-delete" onClick={onDelete}>
               지우기
             </button>
           )}
         </>
-      )}
-    </aside>
+      }
+    />
   )
 }
 

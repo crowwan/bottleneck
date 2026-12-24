@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { exampleById } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { openGraph } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -44,7 +45,7 @@ function pickCluster(): void {
 }
 
 function group(title: string): HTMLElement {
-  return within(screen.getByRole('complementary', { name: '설정' })).getByRole('group', { name: title })
+  return within(screen.getByRole('region', { name: '고른 것' })).getByRole('group', { name: title })
 }
 
 function toggleGroup(title: string): void {
@@ -67,6 +68,7 @@ function elapsedSeconds(): number {
 describe('SPEC-008 확장 방식 — 앱', () => {
   it('AC-22 도는 중에 파드·노드의 방식을 바꾸면 파드와 노드가 그대로이고 지난 시간이 이어진다', () => {
     const frames = renderApp()
+    openGraph()
     pick('API 서버')
     toggleGroup('파드 확장')
     const atStart = clusterSummary()

@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, clusterHeadOf, opened, openFromMenu } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, cardBodyOf, clusterHeadOf, opened, openFromMenu, openGraph } from './docPage'
 
 // SPEC-010 클러스터를 골랐을 때(#231) 가운데 실제 배치가 있어야 확인되는 것: 칸이 붙는 자리, 패널과 칸의 머리가 넓은 글꼴에서도 넘치지 않는지,
 // 폭 760. 노드의 크기가 더해진 두 패널의 스크롤과 넘침(SPEC-012 #270), 값의 한 줄까지(SPEC-013 #279). 글자·고르기·되돌리기는 src/AppCluster.test.tsx, 폭 390 은 e2e/cluster.spec.ts, 키보드는 e2e/keyboard.spec.ts
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 function stripOf(page: Page): Locator {
@@ -38,6 +38,7 @@ async function openTwo(page: Page): Promise<void> {
   await openFromMenu(page, '쉬다가 깨어나는 워커')
   await expect(blockNamed(page, '워커')).toBeVisible()
   await expect.poll(() => blocksOf(page).count()).toBe(5)
+  await openGraph(page)
 }
 
 test.describe('SPEC-010 클러스터를 골랐을 때', () => {
@@ -63,15 +64,15 @@ test.describe('SPEC-010 클러스터를 골랐을 때', () => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await openTwo(page)
     // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다
-    await page.addStyleTag({ content: '.settings-panel, .cluster-head { letter-spacing: 2px; }' })
+    await page.addStyleTag({ content: '.card, .cluster-head { letter-spacing: 2px; }' })
 
     await blockNamed(page, 'API 서버').click()
     await expect(panelOf(page).getByRole('button', { name: '클러스터 설정' })).toBeVisible()
-    expect(await overflowOf(panelOf(page))).toEqual({ hidden: 0, outside: 0 })
+    for (const area of [panelOf(page), cardBodyOf(page)]) expect(await overflowOf(area)).toEqual({ hidden: 0, outside: 0 })
 
     await panelOf(page).getByRole('button', { name: '클러스터 설정' }).click()
     await expect(panelOf(page).getByRole('heading', { name: 'EKS 클러스터' })).toBeVisible()
-    expect(await overflowOf(panelOf(page))).toEqual({ hidden: 0, outside: 0 })
+    for (const area of [panelOf(page), cardBodyOf(page)]) expect(await overflowOf(area)).toEqual({ hidden: 0, outside: 0 })
     expect(await overflowOf(cellOf(page).locator('.cluster-head'))).toEqual({ hidden: 0, outside: 0 })
   })
 
@@ -99,11 +100,11 @@ test.describe('SPEC-012 노드의 크기가 있는 두 패널', () => {
 
   // 화면은 그대로이고 패널만 스크롤되며, 끝까지 내리면 마지막 단추가 다 보인다. 가로로는 넘치지 않는다
   async function expectScrollsInside(page: Page, last: string): Promise<void> {
-    expect(await overflowOf(panelOf(page))).toEqual({ hidden: 0, outside: 0 })
+    for (const area of [panelOf(page), cardBodyOf(page)]) expect(await overflowOf(area)).toEqual({ hidden: 0, outside: 0 })
     expect(await numberEdgesOf(page)).toHaveLength(1)
-    expect(await panelOf(page).evaluate((panel) => panel.scrollHeight - panel.clientHeight)).toBeGreaterThan(0)
+    expect(await cardBodyOf(page).evaluate((body) => body.scrollHeight - body.clientHeight)).toBeGreaterThan(0)
     expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([1280, 720])
-    await panelOf(page).hover()
+    await cardBodyOf(page).hover()
     await page.mouse.wheel(0, 5000)
     await expect(panelOf(page).getByRole('button', { name: last, exact: true })).toBeInViewport({ ratio: 1 })
   }
@@ -113,7 +114,7 @@ test.describe('SPEC-012 노드의 크기가 있는 두 패널', () => {
     test(`AC-16 1280×720 에서 Deployment 패널과 클러스터 패널이 패널 안에서 스크롤되고 가로로 넘치지 않는다 (글자 사이 ${spacing})`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 720 })
       await openTwo(page)
-      await page.addStyleTag({ content: `.settings-panel { letter-spacing: ${spacing}; }` })
+      await page.addStyleTag({ content: `.card { letter-spacing: ${spacing}; }` })
 
       await blockNamed(page, 'API 서버').click()
       await expect(panelOf(page).getByText('m7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()

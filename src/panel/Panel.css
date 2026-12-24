@@ -1,20 +1,5 @@
-/* 설정 패널(SPEC-003): 틀, 머리, 줄(숫자 칸·슬라이더·고르는 칸·켬/끔·설명), 지우기. 누르는 곳은 모두 --control-h(44) 이상 */
-
-/* 틀: 오른쪽 --panel-w 폭의 흰 면. 내용이 길면 패널만 세로로 스크롤 */
-.settings-panel {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-gutter);
-  width: var(--panel-w);
-  height: 100%;
-  padding: var(--space-gutter);
-  overflow-y: auto;
-  border-left: var(--border-w-thin) solid var(--color-line);
-  background: var(--color-block);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-}
+/* 카드 안의 설정(SPEC-003 "설정 패널"): 머리, 줄(숫자 칸·슬라이더·고르는 칸·켬/끔·설명), 지우기. 누르는 곳은 모두 --control-h(44) 이상.
+ * 면 · 폭 · 스크롤은 카드의 것이다(layout/Floating.css) */
 
 /* 머리: 이름(칸) 또는 "앞 → 뒤"(제목), 그 아래 종류·방식 */
 .panel-head {
@@ -63,6 +48,11 @@
   line-height: var(--leading-tight);
   text-align: left;
   cursor: pointer;
+}
+
+/* 카드의 머리 바로 아래에 오면(클러스터) 머리의 구분선과 겹치지 않게 */
+.panel-rows > .panel-fold:first-child > .panel-fold-head {
+  border-top: 0;
 }
 
 .panel-fold-title {
@@ -382,11 +372,6 @@ button.panel-kind {
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   cursor: pointer;
-}
-
-/* 지우기는 맨 아래 */
-.panel-delete {
-  margin-top: auto;
 }
 
 .panel-delete:hover,

@@ -7,8 +7,8 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
 
     expect(screen.getByRole('heading', { level: 1, name: '디자인 카탈로그' })).toBeInTheDocument()
-    // 묶음 제목만 센다. 설정 패널 견본(aside) 안의 연결 제목과 창 견본(dialog)의 제목은 앱에서처럼 h2 다
-    const titles = screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('aside, dialog') === null)
+    // 묶음 제목만 센다. 카드 견본 안의 연결 제목과 창 견본(dialog)의 제목은 앱에서처럼 h2 다
+    const titles = screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('.card, dialog') === null)
     expect(titles.map((heading) => heading.textContent)).toEqual([
       '색',
       '글자',
@@ -306,12 +306,11 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getByText('EKS')).toBeInTheDocument()
   })
 
-  it('SPEC-003 설정 패널: 빈 패널, 머리만 있는 패널, 종류마다의 요소 패널, 방식마다의 연결 패널, 범위 알림을 보인다', () => {
+  it('SPEC-003 설정 패널: 머리만 있는 패널, 종류마다의 요소 패널, 방식마다의 연결 패널, 범위 알림을 보인다', () => {
     render(<Catalog />)
     const section = screen.getByRole('region', { name: '설정 패널' })
-    const panels = within(section).getAllByRole('complementary', { name: '설정' })
+    const panels = within(section).getAllByRole('region', { name: '고른 것' })
 
-    expect(panels[0]).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
     expect(within(section).getAllByRole('textbox', { name: '이름' }).map((field) => (field instanceof HTMLInputElement ? field.value : ''))).toEqual([
       'API 서버',
       '사용자',
@@ -322,8 +321,8 @@ describe('디자인 카탈로그', () => {
       'DB',
     ])
     // 머리만 있는 패널(#57): 이름은 읽기 전용이고 지우기 단추가 없다
-    expect(within(panels[1]).getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')
-    expect(within(panels[1]).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
+    expect(within(panels[0]).getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')
+    expect(within(panels[0]).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
     expect(within(section).getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeInTheDocument()
     expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true])
     expect(within(section).getAllByRole('button', { name: '파드 확장' }).map((head) => head.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
@@ -397,7 +396,7 @@ describe('디자인 카탈로그', () => {
   it('SPEC-003 AC-29 빈 캔버스의 안내 한 줄을 보인다', () => {
     render(<Catalog />)
 
-    expect(within(screen.getByRole('region', { name: '빈 캔버스' })).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '빈 캔버스' })).getByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
   })
 
   it('SPEC-007 버전 단추를 위 줄의 앱 이름 뒤에 보인다', () => {

@@ -57,6 +57,7 @@ export async function openCluster(page: Page, { count, requests, nodeMax }: Comp
   await expect.poll(() => blocksOf(page).count()).toBe(4)
 }
 
+// 고르면 펼친 띠에 칸이 있다
 export async function pickApi(page: Page, name = 'API 서버'): Promise<void> {
   await blockNamed(page, name).click()
   await expect(clusterOf(page)).toBeVisible()

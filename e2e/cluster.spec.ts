@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clusterOf, hiddenHeight, middleOf, openCluster, outsideOf, pageWidth, pickApi, podsOf, stripOf } from './clusterPage'
-import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGraph } from './docPage'
 
 // 그래프 띠의 클러스터 칸의 실제 배치(SPEC-006 #141): 그래프의 오른쪽·아래, 색과 대비,
 // 폭 1024 미만과 390(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 일곱의 블록.
@@ -38,6 +38,7 @@ async function visit(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height })
   await page.goto('/')
   await opened(page)
+  if (width >= 760) await openGraph(page)
 }
 
 test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => {
@@ -141,9 +142,9 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
 
       const graph = await boxOf(graphOf(page))
       const cluster = await boxOf(clusterOf(page))
-      // 캔버스가 낮아져도 누른 블록은 그 자리다(고치는 화면은 다시 놓지 않는다)
-      await expect.poll(async () => (await boxOf(canvasOf(page))).height).toBeLessThan(height)
+      // 띠가 높아져도 캔버스의 크기와 누른 블록의 자리는 그대로다(SPEC-014)
       await afterResize(page)
+      expect((await boxOf(canvasOf(page))).height).toBe(height)
       expect((await boxOf(blockNamed(page, 'API 서버'))).y).toBe(block.y)
       expect(graph.width).toBe(graphBefore.width)
       expect(cluster.y).toBeGreaterThanOrEqual(graph.y + graph.height)
@@ -217,13 +218,14 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(await boxOf(user)).toEqual(moved)
   })
 
-  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 일곱의 블록이 처음 화면에 다 보인다', async ({ page }) => {
+  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 일곱의 블록이 처음 화면에 다 있다', async ({ page }) => {
     await visit(page, 1280, 720)
+    await toggleOf(page).click() // 띠를 접는다: 펼친 띠는 아래 줄의 블록을 가린다(SPEC-014)
     for (const [name, count, compute] of EXAMPLE_SIZES) {
       if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것
       await expect(nameButtonOf(page)).toContainText(name)
       await expect.poll(() => blocksOf(page).count()).toBe(count)
-      await pickApi(page, compute)
+      await blockNamed(page, compute).click()
       const canvas = await boxOf(canvasOf(page))
       await expect.poll(() => blocksOf(page).count()).toBe(count)
       for (const block of await blocksOf(page).all()) {

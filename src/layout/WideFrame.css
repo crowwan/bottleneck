@@ -1,0 +1,140 @@
+/* 넓은 화면의 틀(SPEC-014 "화면 틀"): 창 전체를 세 줄로 나눈다 — 문서 · 요약 조각, 남는 높이, 조작 조각과 그래프 띠.
+ * 조작 조각은 안의 것이 한 줄로 정리되기 전까지(#306) 두세 줄이라 높이가 폭과 발생원의 수에 따라 다르다.
+ * 줄로 나누면 그 높이를 재지 않아도 카드 · 그래프 띠 · 알림이 그 위에 온다. 바닥(.floating-floor)은 줄과 상관없이 창 전체다 */
+.wide-frame {
+  display: grid;
+  grid-template-rows: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap)) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+.wide-frame > .floating-floor > * {
+  height: 100%;
+}
+
+/* 조각을 놓는 줄은 자리만 잡는다: 조각 사이의 빈 곳에서는 캔버스가 포인터를 받는다 */
+.wide-top,
+.wide-bottom {
+  display: flex;
+  gap: var(--piece-gap);
+  pointer-events: none;
+}
+
+.wide-top > *,
+.wide-bottom > :not(.notice) {
+  pointer-events: auto;
+}
+
+/* 문서는 왼쪽 끝, 요약은 오른쪽 끝. 자리가 모자라면 이름 단추가 먼저 줄고 그다음 요약이 줄어든다(SPEC-013) */
+.wide-top {
+  justify-content: space-between;
+  align-items: flex-start;
+  margin: var(--piece-edge) var(--piece-edge) 0;
+}
+
+.wide-top > .piece,
+.wide-bottom > .piece {
+  position: relative;
+  inset: auto;
+}
+
+/* 문서는 내용만큼에서 상한까지, 모자라면 여기서 줄어든다(이름 단추가 말줄임된다) */
+.wide-top > .piece[data-place='doc'] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* 요약은 줄지 않고 상한에서 멈춘다. 그 상한은 문서 조각에 앱 이름 · 버전 · 이름 단추 몇 글자가 드는 폭(누르는 곳 여섯 개 반)을 남긴다 */
+.wide-top > .piece[data-place='summary'] {
+  flex: none;
+  max-width: min(var(--piece-summary-w), calc(100% - var(--piece-gap) - var(--touch-min) * 6.5));
+}
+
+.wide-top h1 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+
+/* 아래에서부터 조작 조각, 그래프 띠. DOM(Tab)에서는 조작 조각이 먼저다. 폭과 자리는 Floating.css 의 조작 조각과 같다 */
+.wide-bottom {
+  position: relative;
+  grid-row: 3;
+  flex-direction: column-reverse;
+  margin: var(--piece-gap) max(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), calc((100% - var(--piece-controls-w)) / 2)) var(--piece-edge)
+    max(var(--piece-edge), calc((100% - var(--piece-controls-w)) / 2));
+}
+
+.wide-bottom > .piece[data-place='controls'] {
+  flex-wrap: wrap;
+  gap: var(--space-stack-tight) var(--space-gutter);
+  height: auto;
+  min-height: var(--piece-h);
+  padding-block: var(--space-stack-tight);
+}
+
+/* 지난 시간은 트래픽의 줄 끝에: 창이 좁을 때(760) 세 줄이 되지 않게 */
+.wide-bottom .time-controls {
+  order: 1;
+}
+
+/* 그래프 띠도 뜬 면이다. 옆으로만 자르는 것은 띠의 것 그대로 */
+.wide-bottom > .graph-strip {
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+}
+
+/* 접는 단추의 쌓임을 띠 안에 가둔다: 낮은 창에서 카드가 띠 위로 겹칠 때 단추만 카드 위로 올라오지 않게 */
+.wide-bottom .graph-head {
+  isolation: isolate;
+}
+
+/* 카드: 가운데 줄 안에서 자란다. 낮은 창에서는 --card-min-h 를 지키며 아래 줄 위로 겹친다 */
+.wide-frame > .card {
+  grid-row: 2 / 3; /* 끝 줄을 적지 않으면 떠 있는 것의 네모가 창 끝까지다 */
+  top: 0;
+  max-height: max(var(--card-min-h), 100%);
+}
+
+/* "전체 보기": 왼쪽 아래 끝. 조작 조각이 왼쪽 끝까지 오는 폭(1024 미만)에서는 그 위 오른쪽 끝(카드가 닿지 않는 쪽)으로 */
+.wide-tools {
+  position: absolute;
+  grid-row: 3;
+  bottom: var(--piece-edge);
+  left: var(--piece-edge);
+}
+
+.wide-frame[data-roomy='false'] > .wide-tools {
+  grid-row: 2 / 3;
+  right: calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap));
+  bottom: 0;
+  left: auto;
+}
+
+.wide-bottom > .notice {
+  right: 0;
+  bottom: calc(100% + var(--piece-gap));
+  left: 0;
+}
+
+.wide-frame[data-roomy='false'] > .wide-bottom > .notice {
+  bottom: calc(100% + var(--piece-gap) * 2 + var(--control-h));
+}
+
+/* 문제 목록은 조각에 가려지지 않는 네모 안에 글자로 */
+.wide-frame > .floating-floor > .problem-list {
+  height: auto;
+  margin: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap)) calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)) 0 var(--piece-edge);
+}
+
+/* 문제 목록 화면의 조작: 돌 계산이 없어 모두 꺼져 있다 */
+.controls-off {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: var(--opacity-dimmed);
+}

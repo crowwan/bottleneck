@@ -16,8 +16,10 @@ function lengthBox(page: Page): Locator {
 }
 
 // 조작 줄에서 만지는 것들(빠르기는 라디오 셋)과 지난 시간
-function controlsOf(page: Page): Locator[] {
-  const footer = page.getByRole('contentinfo')
+// 넓은 화면은 조작 조각(SPEC-014. 그 위의 그래프 띠는 들지 않는다), 좁은 화면은 조작 줄
+async function controlsOf(page: Page): Promise<Locator[]> {
+  const piece = page.getByRole('region', { name: '조작', exact: true })
+  const footer = (await piece.count()) > 0 ? piece : page.getByRole('contentinfo')
   return [
     footer.getByRole('slider'),
     footer.getByRole('textbox'),
@@ -28,16 +30,17 @@ function controlsOf(page: Page): Locator[] {
   ]
 }
 
-// 조작 줄이 몇 줄로 감겼는가: 부품마다 세로 가운데가 같으면 같은 줄
+// 조작 줄이 몇 줄로 감겼는가: 부품마다 세로 가운데가 거의 같으면 같은 줄(글자와 단추는 1px 안쪽에서 다르다)
 async function rowCount(page: Page): Promise<number> {
-  const middles = new Set<number>()
-  for (const group of controlsOf(page)) {
+  const middles: number[] = []
+  for (const group of await controlsOf(page)) {
     for (const control of await group.all()) {
       const box = await boxOf(control)
-      middles.add(Math.round(box.y + box.height / 2))
+      middles.push(box.y + box.height / 2)
     }
   }
-  return middles.size
+  middles.sort((a, b) => a - b)
+  return middles.filter((middle, index) => index === 0 || middle - middles[index - 1] > 10).length
 }
 
 // 칸에 키보드로 글자 하나를 친다. 고르는 칸은 첫 글자로 고른다(화살표는 OS 마다 목록을 열거나 바로 바꿔 달라서 쓰지 않는다).
@@ -66,7 +69,7 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
     await opened(page)
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-    for (const group of controlsOf(page)) {
+    for (const group of await controlsOf(page)) {
       for (const control of await group.all()) {
         const box = await boxOf(control)
         expect(box.x).toBeGreaterThanOrEqual(0)
@@ -91,7 +94,7 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
     await page.goto('/')
     await opened(page)
     await blockNamed(page, '사용자').click()
-    const name = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '이름' })
+    const name = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '이름' })
     const long = '아주 긴 이름의 발생원 '.repeat(6).trim()
     await name.fill(long)
     await name.press('Enter')
@@ -104,15 +107,15 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(390)
   })
 
-  test('폭 1280 에서 발생원이 하나면 조작 줄은 한 줄이고, 둘이면 두 줄이다', async ({ page }) => {
+  test('폭 1280 에서 조작 조각은 발생원이 하나면 두 줄이고, 하나 늘 때마다 한 줄이 는다(SPEC-014 로 바뀜)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
-    expect(await rowCount(page)).toBe(1)
+    expect(await rowCount(page)).toBe(2)
 
     await paletteButton(page, '발생원').click()
     await expect(page.getByRole('contentinfo').getByRole('slider')).toHaveCount(2)
-    expect(await rowCount(page)).toBe(2)
+    expect(await rowCount(page)).toBe(3)
   })
 
   test('AC-14 숫자 칸 다음 Tab 으로 모양·길이 칸에 닿아 키보드만으로 고르고, 칸 둘레에 포커스 링이 보인다', async ({ page }) => {

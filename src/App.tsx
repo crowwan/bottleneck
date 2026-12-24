@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
 import type { Architecture, Kind, LoadShape } from './sim/architecture'
 import { isDeployment } from './sim/products'
-import { validateArchitecture } from './sim/validate'
+import { validateArchitecture, type Problem } from './sim/validate'
 import { Canvas } from './canvas/Canvas'
+import { CanvasButtons } from './canvas/CanvasButtons'
 import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, Spot } from './canvas/placement'
 import { ProblemList } from './canvas/ProblemList'
@@ -38,6 +39,7 @@ import { pickedElementOf } from './graph/graphView'
 import { createGraphHistory } from './graph/history'
 import { LiveStrip } from './graph/LiveStrip'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
+import { WideFrame } from './layout/WideFrame'
 import { Elapsed } from './loop/Elapsed'
 import type { EntryId } from './learn/entries'
 import { LearnDialog, type LearnDialogHandle } from './learn/LearnDialog'
@@ -66,7 +68,8 @@ import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
-import { Summary } from './summary/Summary'
+import { NO_VALUE } from './summary/summarize'
+import { Summary, SummaryView } from './summary/Summary'
 import './App.css'
 
 type AppProps = {
@@ -89,8 +92,9 @@ type AppProps = {
   mac?: boolean
 }
 
-// 첫 화면: 위 줄, [놓기 줄 · 캔버스와 그 아래 그래프 띠(SPEC-005, 클러스터 칸은 SPEC-006) · 설정 패널], 아래 조작 줄(SPEC-003 "화면 틀"). 검사를 통과하면 계산이 바로 돈다.
-// 통과하지 못하면 캔버스 대신 문제 목록만 보인다. 돌 계산이 없으므로 요약·그래프 띠·조작 줄은 두지 않는다.
+// 첫 화면. 넓으면(760 이상) 캔버스가 창 전체이고 그 위에 조각 넷(문서 · 요약 · 놓기 · 조작), 고른 것의 카드, 그래프 띠가 뜬다(SPEC-014, WideFrame).
+// 좁으면 위 줄 · 캔버스 · 그래프 띠 · 조작 줄이 세로로 쌓인다(보기만). 검사를 통과하면 계산이 바로 돈다.
+// 통과하지 못하면 캔버스 대신 문제 목록이 보인다. 돌 계산이 없으므로 카드와 그래프 띠가 없고, 넓은 화면의 놓기와 조작은 꺼져 있다.
 // 문서 쪽(작업 공간·저장)은 여기서 갖는다: 고친 아키텍처가 작업 공간에 반영되고 0.5초 뒤·탭 가림에 저장된다.
 // 이름 메뉴(SPEC-004)로 다른 것을 열면 연 문서를 바꾸고 LiveView 를 연 횟수(key)로 다시 세운다 — 계산 0·고른 것 풂·
 // 되돌리기 기록 비움·전체 보기 자리·슬라이더 끝이 한 번에 새로 된다. 멈춤·빠르기는 그대로라 여기서 갖는다
@@ -119,8 +123,8 @@ export function App({
   const [speed, setSpeed] = useState(1)
   // 지금 도는 계산 고리(문제 목록 화면이면 null). 다른 것을 열 때 끝나서 멈춘 것인지 묻는다
   const loop = useRef<SimLoop>(null)
-  // 그래프 띠의 펼침. 처음에만 화면 폭을 따른다(좁으면 접힘). 저장하지 않는다
-  const [graphOpen, setGraphOpen] = useState(wide)
+  // 그래프 띠의 펼침. 처음에는 접혀 있다(SPEC-014 "그래프": 캔버스를 가리지 않게). 저장하지 않는다
+  const [graphOpen, setGraphOpen] = useState(false)
   const folds = useGroupFolds(usedStorage)
   // 위 줄에서 펼친 것(이름 메뉴 · 비용 내역). 한 번에 하나만 열린다
   const [topMenu, setTopMenu] = useState<TopMenu | null>(null)
@@ -191,8 +195,9 @@ export function App({
     else learn.open()
   }
 
-  const topStart = (
+  const docParts = (
     <>
+      <h1>bottleneck</h1>
       <VersionButton
         ref={versionButton}
         text={versionLabel(version)}
@@ -204,78 +209,106 @@ export function App({
         <ExampleRows workspace={workspace} canPlace={wide} onOpen={openDocument} />
         <FileRows workspace={workspace} onChoose={() => fileInput.current?.click()} onDone={closeMenu} />
       </NameMenu>
-      <FileInput ref={fileInput} onOpen={openDocument} notices={notices} />
     </>
   )
-  const problems = validateArchitecture(opened.document.architecture)
+  const { architecture } = opened.document
+  const problems = validateArchitecture(architecture)
 
-  const whatsNewDialog = dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={whatsNew.seenAtOpen} onClose={closeWhatsNew} />
-
-  if (problems.length > 0) {
-    return (
-      <>
-        <div className="app">
-          <AppTop wide={wide} start={topStart} />
-          <ProblemList problems={problems} />
-        </div>
-        {whatsNewDialog}
-      </>
-    )
-  }
   return (
     <>
-      <LiveView
-        key={opened.count}
-        loopRef={loop}
-        initial={opened.document.architecture}
-        topStart={topStart}
-        workspace={workspace}
-        frames={frames}
-        visibility={visibility}
-        wide={wide}
-        roomy={roomy}
-        notices={notices}
-        onNoticeClosed={focusNameButton}
-        running={running}
-        onRunningChange={setRunning}
-        speed={speed}
-        onSpeedChange={setSpeed}
-        graphOpen={graphOpen}
-        onGraphToggle={() => setGraphOpen((open) => !open)}
-        folds={folds}
-        mac={mac}
-        overlay={dialog ?? topMenu}
-        costOpen={topMenu === 'cost'}
-        onCostOpenChange={(open) => setTopMenu(open ? 'cost' : null)}
-        onToggleShortcuts={toggleShortcuts}
-        onToggleLearn={toggleLearn}
-        onLearnEntry={learn.openAt}
-      />
-      {whatsNewDialog}
+      {problems.length > 0 ? (
+        <ProblemView docParts={docParts} problems={problems} duration={architecture.duration} speed={speed} wide={wide} roomy={roomy} onToggleShortcuts={toggleShortcuts} onToggleLearn={toggleLearn} />
+      ) : (
+        <LiveView
+          key={opened.count}
+          loopRef={loop}
+          initial={architecture}
+          docParts={docParts}
+          workspace={workspace}
+          frames={frames}
+          visibility={visibility}
+          wide={wide}
+          roomy={roomy}
+          notices={notices}
+          onNoticeClosed={focusNameButton}
+          running={running}
+          onRunningChange={setRunning}
+          speed={speed}
+          onSpeedChange={setSpeed}
+          graphOpen={graphOpen}
+          onGraphToggle={() => setGraphOpen((open) => !open)}
+          folds={folds}
+          mac={mac}
+          overlay={dialog ?? topMenu}
+          costOpen={topMenu === 'cost'}
+          onCostOpenChange={(open) => setTopMenu(open ? 'cost' : null)}
+          onToggleShortcuts={toggleShortcuts}
+          onToggleLearn={toggleLearn}
+          onLearnEntry={learn.openAt}
+        />
+      )}
+      {/* 틀 밖에 둔다: 파일을 고르는 동안 화면이 넓어지거나 좁아져 틀이 바뀌어도 고른 파일을 받는다 */}
+      <FileInput ref={fileInput} onOpen={openDocument} notices={notices} />
+      {dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={whatsNew.seenAtOpen} onClose={closeWhatsNew} />}
       {dialog === 'shortcuts' && <ShortcutsDialog ref={shortcutsDialog} mac={mac} wide={wide} onClose={closeShortcuts} />}
       {dialog === 'learn' && <LearnDialog ref={learnDialog} entryId={learn.entryId} onSelect={learn.select} wide={wide} onClose={closeLearn} />}
     </>
   )
 }
 
-// 위 줄: 왼쪽에 앱 이름과 버전 단추·이름 단추(start), 오른쪽에 요약과 비용 단추(children).
-// 넓은 화면은 한 줄로 두고 모자라면 이름 단추가 먼저 줄어든다(요약을 밀어내지 않는다, AC-15). 좁으면 요약이 아래로 감긴다
-function AppTop({ wide, start, children }: { wide: boolean; start: ReactNode; children?: ReactNode }) {
+type ProblemViewProps = {
+  docParts: ReactNode
+  problems: readonly Problem[]
+  duration: number
+  speed: number
+  wide: boolean
+  roomy: boolean
+  onToggleShortcuts(): void
+  onToggleLearn(): void
+}
+
+// 검사를 통과하지 못한 아키텍처의 화면. 넓으면 조각 넷은 그대로이고 캔버스 자리에 문제 목록이 온다(SPEC-014).
+// 돌 계산이 없어 요약에는 값이 없고 놓기와 조작의 단추는 꺼져 있다. 이름 메뉴로 다른 것을 열면 돌아온다. 좁으면 위 줄과 문제 목록뿐이다
+function ProblemView({ docParts, problems, duration, speed, wide, roomy, onToggleShortcuts, onToggleLearn }: ProblemViewProps) {
+  if (!wide) {
+    return (
+      <div className="app">
+        <AppTop>{docParts}</AppTop>
+        <ProblemList problems={problems} />
+      </div>
+    )
+  }
   return (
-    <header className="app-top" data-wide={wide}>
-      <h1>bottleneck</h1>
-      {start}
-      {children}
-    </header>
+    <WideFrame
+      roomy={roomy}
+      doc={docParts}
+      summary={<SummaryView responseTime={NO_VALUE} errorRate={NO_VALUE} firstDown={null} />}
+      palette={<Palette canUndo={false} canRedo={false} onUndo={ignore} onRedo={ignore} showDigits onShowLearn={onToggleLearn} onShowShortcuts={onToggleShortcuts} />}
+      controls={
+        <fieldset className="controls-off" disabled>
+          <TimeControls duration={duration} onDurationChange={ignore} running={false} finished={false} onRunningChange={ignore} onReset={ignore} speed={speed} onSpeedChange={ignore} />
+        </fieldset>
+      }
+    >
+      <ProblemList problems={problems} />
+    </WideFrame>
   )
+}
+
+// 꺼진 단추의 처리기
+function ignore(): void {}
+
+// 좁은 화면의 위 줄: 왼쪽에 앱 이름과 버전 단추·이름 단추, 오른쪽에 비용 단추, 아래로 감긴 요약
+function AppTop({ children }: { children: ReactNode }) {
+  return <header className="app-top">{children}</header>
 }
 
 type LiveViewProps = {
   // 이 화면의 계산 고리를 App 에 내준다
   loopRef: Ref<SimLoop>
   initial: Architecture
-  // 위 줄의 버전 단추와 이름 단추·이름 메뉴(App 이 만든다)
-  topStart: ReactNode
+  // 앱 이름과 버전 단추, 이름 단추·이름 메뉴(App 이 만든다)
+  docParts: ReactNode
   // 고친 아키텍처를 받는 작업 공간(저절로 저장)
   workspace: WorkspaceStore
   frames?: FrameSource
@@ -294,7 +327,7 @@ type LiveViewProps = {
   // 그래프 띠의 펼침. 다른 것을 열어도 그대로라 App 이 갖는다
   graphOpen: boolean
   onGraphToggle(): void
-  // 설정 패널에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
+  // 카드에서 펼친 묶음. 다른 것을 열어도 그대로라 App 이 갖는다
   folds: GroupFolds
   // 앱 위에 떠 있는 것(이름 메뉴·비용 내역·창). 떠 있는 동안 어떤 단축키를 받는지는 표가 정한다(계산은 그대로 돈다)
   overlay: Overlay | null
@@ -306,15 +339,15 @@ type LiveViewProps = {
   onToggleShortcuts(): void
   // 알아보기 창을 마지막에 본 항목으로 연다. 떠 있으면 닫는다(I 키, 놓기 줄의 단추, 좁은 화면은 캔버스의 단추)
   onToggleLearn(): void
-  // 알아보기 창을 그 항목으로 연다(설정 패널의 "더 보기"와 방식 옆 단추)
+  // 알아보기 창을 그 항목으로 연다(카드의 "더 보기"와 방식 옆 단추)
   onLearnEntry(id: EntryId): void
 }
 
-// 검사를 통과한 아키텍처를 계산 고리에 올려 위 줄·캔버스·그래프 띠·조작 줄에 잇는다.
+// 검사를 통과한 아키텍처를 계산 고리에 올려 화면의 부품(요약·캔버스·그래프 띠·조작)에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
-// 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·패널 없이 보기만 한다
-function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
+// 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·카드 없이 보기만 한다
+function LiveView({ loopRef, initial, docParts, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -523,15 +556,74 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  const summary = (
+    <>
+      <Summary loop={loop} />
+      <LiveCost costs={costs} elements={architecture.elements} short={!roomy} open={costOpen} onOpenChange={onCostOpenChange} />
+    </>
+  )
+  const notice = <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
+  const graph = (
+    <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
+      {showsCluster ? <LiveCluster loop={loop} picked={pickedDeployment} /> : null}
+    </LiveStrip>
+  )
+  const controls = (
+    <>
+      {sourcesOf(architecture).map((source) => (
+        <TrafficControl
+          key={source.id}
+          name={source.name}
+          value={source.requestsPerSecond}
+          shape={source.shape}
+          initialMax={initialMax.get(source.id) ?? sliderMax(source.requestsPerSecond)}
+          // 숫자 칸은 한 단계, 슬라이더(끌기 한 번·화살표 키를 잇달아)는 놓거나 떠날 때 한 단계. 카드의 슬라이더와 같은 길이다
+          onChange={(value) => panelActions.edit(trafficCommand(source, value))}
+          onSlide={(value) => panelActions.slide(trafficCommand(source, value))}
+          onSettle={panelActions.settle}
+          onShapeChange={(shape) => panelActions.edit(shapeCommand(source, shape))}
+        />
+      ))}
+      <TimeControls
+        duration={architecture.duration}
+        onDurationChange={(duration) => panelActions.edit({ type: 'setDuration', duration })}
+        running={running}
+        finished={finished}
+        onRunningChange={onRunningChange}
+        onReset={() => loop.reset()}
+        speed={speed}
+        onSpeedChange={onSpeedChange}
+      />
+      <Elapsed loop={loop} />
+    </>
+  )
+
+  if (!wide) {
+    return (
+      <div className="app" onFocus={editActions.settle}>
+        <AppTop>
+          {docParts}
+          {summary}
+        </AppTop>
+        <div className="app-stage">
+          <Canvas ref={canvas} architecture={architecture} loop={loop} selection={selection} onShowLearn={onToggleLearn}>
+            {notice}
+          </Canvas>
+          {graph}
+        </div>
+        <footer className="app-controls">{controls}</footer>
+      </div>
+    )
+  }
   return (
-    // 포커스가 옮겨 가면 블록 밖에서 화살표로 옮기던 묶음을 닫는다(블록에서 옮기던 것은 블록이 닫는다)
-    <div className="app" onFocus={editActions.settle}>
-      <AppTop wide={wide} start={topStart}>
-        <Summary loop={loop} />
-        <LiveCost costs={costs} elements={architecture.elements} short={!roomy} open={costOpen} onOpenChange={onCostOpenChange} />
-      </AppTop>
-      <div className="app-body">
-        {wide && (
+    <>
+      <WideFrame
+        roomy={roomy}
+        // 포커스가 옮겨 가면 블록 밖에서 화살표로 옮기던 묶음을 닫는다(블록에서 옮기던 것은 블록이 닫는다)
+        onFocus={editActions.settle}
+        doc={docParts}
+        summary={summary}
+        palette={
           <Palette
             onPick={palette.onPick}
             onDragStart={palette.onDragStart}
@@ -544,16 +636,9 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             onShowLearn={onToggleLearn}
             onShowShortcuts={onToggleShortcuts}
           />
-        )}
-        <div className="app-stage">
-          <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={wide ? editActions : null} selection={selection} onShowLearn={wide ? undefined : onToggleLearn}>
-            <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
-          </Canvas>
-          <LiveStrip loop={loop} history={history} architecture={architecture} picked={picked} clusterPicked={clusterPicked} open={graphOpen} onToggle={onGraphToggle} roomy={roomy}>
-            {showsCluster ? <LiveCluster loop={loop} picked={pickedDeployment} /> : null}
-          </LiveStrip>
-        </div>
-        {wide && (
+        }
+        tools={<CanvasButtons onFitView={() => canvas.current?.fitView()} />}
+        card={
           <SelectedPanel
             architecture={architecture}
             selection={selection}
@@ -565,37 +650,15 @@ function LiveView({ loopRef, initial, topStart, workspace, frames, visibility, w
             onDuplicate={duplicateSelected}
             onDelete={deleteSelected}
           />
-        )}
-      </div>
-      <footer className="app-controls" data-wide={wide}>
-        {sourcesOf(architecture).map((source) => (
-          <TrafficControl
-            key={source.id}
-            name={source.name}
-            value={source.requestsPerSecond}
-            shape={source.shape}
-            initialMax={initialMax.get(source.id) ?? sliderMax(source.requestsPerSecond)}
-            // 숫자 칸은 한 단계, 슬라이더(끌기 한 번·화살표 키를 잇달아)는 놓거나 떠날 때 한 단계. 설정 패널의 슬라이더와 같은 길이다
-            onChange={(value) => panelActions.edit(trafficCommand(source, value))}
-            onSlide={(value) => panelActions.slide(trafficCommand(source, value))}
-            onSettle={panelActions.settle}
-            onShapeChange={(shape) => panelActions.edit(shapeCommand(source, shape))}
-          />
-        ))}
-        <TimeControls
-          duration={architecture.duration}
-          onDurationChange={(duration) => panelActions.edit({ type: 'setDuration', duration })}
-          running={running}
-          finished={finished}
-          onRunningChange={onRunningChange}
-          onReset={() => loop.reset()}
-          speed={speed}
-          onSpeedChange={onSpeedChange}
-        />
-        <Elapsed loop={loop} />
-      </footer>
+        }
+        controls={controls}
+        graph={graph}
+        notice={notice}
+      >
+        <Canvas ref={canvas} architecture={architecture} loop={loop} editActions={editActions} selection={selection} />
+      </WideFrame>
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
-    </div>
+    </>
   )
 }
 

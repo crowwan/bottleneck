@@ -61,7 +61,7 @@ function steps(store: EditorStore): number {
 }
 
 function panel(): HTMLElement {
-  return screen.getByRole('complementary', { name: '설정' })
+  return screen.getByRole('region', { name: '고른 것' })
 }
 
 function textbox(name: string): HTMLElement {

@@ -29,7 +29,7 @@ function paletteButton(page: Page, name: string): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 function undoButton(page: Page): Locator {
@@ -73,16 +73,10 @@ async function settled(page: Page): Promise<void> {
   }).toPass()
 }
 
-// 그래프 띠를 접어 캔버스를 높인다. 눌러 놓은 요소는 겹침을 피해 아래로 비켜 가서, 펼친 채로는 높이 720 에서 보이는 곳 끝에 걸린다
-async function foldGraph(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '그래프' }).click()
-  await expect(page.getByRole('button', { name: '그래프' })).toHaveAttribute('aria-expanded', 'false')
-}
-
-// 블록이 없는 바닥의 한 점(캔버스 아래쪽 왼쪽 가까이, 기준 예시의 블록은 위쪽 두 줄에 있다)
+// 블록이 없는 바닥의 한 점(왼쪽 아래, 조작 조각 위. 기준 예시의 아랫줄은 큐부터라 왼쪽이 비어 있다)
 async function floorPoint(page: Page): Promise<Point> {
   const canvas = await boxOf(canvasOf(page))
-  return { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height - 100 }
+  return { x: canvas.x + canvas.width * 0.3, y: canvas.y + canvas.height - 230 }
 }
 
 // 블록을 눌러 by 만큼 끌기 시작한다(아직 놓지 않음)
@@ -137,7 +131,7 @@ test.describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
     await page.keyboard.press(UNDO)
 
     await expect(blockNamed(page, 'EKS')).toHaveCount(0)
-    await expect(panelOf(page)).toContainText('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    await expect(panelOf(page)).toHaveCount(0)
     await expect(undoButton(page)).toBeDisabled()
     await expect(redoButton(page)).toBeEnabled()
 
@@ -174,8 +168,6 @@ test.describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   })
 
   test('블록을 끄는 중의 ⌘Z 는 받지 않는다: 끌기는 이어지고, 놓은 뒤 ⌘Z 한 번에 끌기 전 자리로 돌아간다', async ({ page }) => {
-    // 펼친 채로는 화면이 새 DB 를 따라가 API 서버가 위 끝에 걸리고, 끝에서 끌면 캔버스가 저절로 밀린다
-    await foldGraph(page)
     await paletteButton(page, 'DB').click()
     await expect(blockNamed(page, 'RDS 작게')).toHaveCount(1)
     const before = await spotOf(page, 'API 서버')
@@ -195,7 +187,6 @@ test.describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
   })
 
   test('붙는 자리에서 잇는 중의 ⌘Z 는 받지 않는다: 놓으면 그대로 이어진다', async ({ page }) => {
-    await foldGraph(page)
     await paletteButton(page, 'DB').click()
     await expect(blockNamed(page, 'RDS 작게')).toHaveCount(1)
 

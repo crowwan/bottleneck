@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { canvasOf, blocksOf, blockNamed, clusterHeadOf, nameButtonOf, paletteButton, noticeOf, boxOf, elapsedSeconds, exportFile, importFile, opened, openFromMenu, type Box } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, clusterHeadOf, elapsedSeconds, emptyFloorPoint, exportFile, importFile, nameButtonOf, noticeOf, opened, openFromMenu, paletteButton } from './docPage'
 
 // SPEC-004 저절로 저장과 다시 열기: 실제 localStorage 와 새로 고침으로 본다(AC-1·2·3·4·5·7·38·39).
 // Playwright 는 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다(첫 테스트가 그것을 확인한다).
@@ -13,7 +13,7 @@ const UNREADABLE = '저장된 것을 읽지 못해 예시를 열었습니다'
 const SAVE_FAILED = '이 브라우저에 저장하지 못했습니다 — 파일로 내보내 두세요'
 
 function fieldOf(page: Page, name: string): Locator {
-  return page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name })
+  return page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name })
 }
 
 // 알림 한 줄의 면(먹 바탕). 알림 영역(글자)을 감싼 상자라 구조로 찾는다
@@ -244,8 +244,7 @@ test.describe('SPEC-004 저절로 저장과 다시 열기', () => {
       // 캔버스를 밀어 DB 블록의 가운데를 알림 면의 가운데로 옮긴다
       const notice = await boxOf(noticeSurfaceOf(page))
       const db = await boxOf(blockNamed(page, 'DB'))
-      const canvas = await boxOf(canvasOf(page))
-      const from = { x: canvas.x + 24, y: canvas.y + 24 }
+      const from = await emptyFloorPoint(page)
       const by = { x: notice.x + notice.width / 2 - (db.x + db.width / 2), y: notice.y + notice.height / 2 - (db.y + db.height / 2) }
       await page.mouse.move(from.x, from.y)
       await page.mouse.down()
