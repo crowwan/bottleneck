@@ -1,4 +1,4 @@
-// SPEC-005 부하 테스트(#115): 앱의 조작 줄에서 모양·시험 길이를 고르는 것과, 시험이 끝난 뒤의 단추·알림·다른 것 열기.
+// SPEC-005 부하 테스트(#115): 앱의 조작 줄(넓은 화면은 트래픽 판, SPEC-014)에서 모양·시험 길이를 고르는 것과, 시험이 끝난 뒤의 단추·알림·다른 것 열기.
 // 고리 자체의 규칙(끝·처음부터)은 src/loop/simLoop.test.ts, 실제 새로 고침·배치·포커스 링은 e2e/load-test.spec.ts 가 본다
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -9,7 +9,7 @@ import { exampleById } from './sim/examples'
 import { serializeArchitecture } from './sim/format'
 import { createElement } from './sim/products'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
-import { noticeRegion } from './test/frame'
+import { noticeRegion, openTraffic } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -53,12 +53,17 @@ function runFor(frames: ManualFrames, seconds: number): void {
   })
 }
 
+// 모양과 시험 길이가 있는 곳: 넓은 화면은 트래픽 판(닫혀 있으면 연다, SPEC-014), 좁은 화면은 조작 줄
+function loadTestArea(): HTMLElement {
+  return screen.queryByRole('region', { name: '조작' }) === null ? screen.getByRole('contentinfo') : openTraffic()
+}
+
 function shapeBox(name = '사용자'): HTMLElement {
-  return screen.getByRole('combobox', { name: `${name} 모양` })
+  return within(loadTestArea()).getByRole('combobox', { name: `${name} 모양` })
 }
 
 function lengthBox(): HTMLElement {
-  return screen.getByRole('combobox', { name: '시험 길이' })
+  return within(loadTestArea()).getByRole('combobox', { name: '시험 길이' })
 }
 
 function choose(box: HTMLElement, label: string): void {
@@ -117,7 +122,7 @@ describe('SPEC-005 부하 테스트 — 조작 줄에서 모양 고르기', () =
     // 바닥은 꼭대기의 25%
     expect(sourceBlock()).toHaveAccessibleName('사용자, 괜찮음, 초당 125')
     expect(elapsed()).toContain('0:30')
-    expect(screen.getByRole('slider', { name: '사용자 트래픽' })).toHaveValue('500')
+    expect(within(loadTestArea()).getByRole('slider', { name: '사용자 트래픽' })).toHaveValue('500')
   })
 
   it('AC-11 시각이 시험 길이를 지난 뒤에 모양을 바꾸면 0:00 에서 다시 돈다', () => {
@@ -142,8 +147,8 @@ describe('SPEC-005 부하 테스트 — 조작 줄에서 모양 고르기', () =
 describe('SPEC-005 부하 테스트 — 시험 길이 고르기', () => {
   it('AC-8 시험 길이 칸이 하나 있고 처음 값은 5분이다', () => {
     renderApp()
-    expect(screen.getAllByRole('combobox', { name: '시험 길이' })).toHaveLength(1)
     expect(lengthBox()).toHaveDisplayValue('5분')
+    expect(screen.getAllByRole('combobox', { name: '시험 길이' })).toHaveLength(1)
     expect(within(lengthBox()).getAllByRole('option').map((option) => option.textContent)).toEqual(['5분', '10분'])
   })
 

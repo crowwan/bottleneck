@@ -16,3 +16,14 @@ export function openGraph(): void {
 export function queryCard(): HTMLElement | null {
   return screen.queryByRole('region', { name: '고른 것' })
 }
+
+// 트래픽 판(발생원마다의 트래픽 · 모양과 시험 길이). 닫혀 있으면 null
+export function queryTraffic(): HTMLElement | null {
+  return screen.queryByRole('group', { name: '트래픽' })
+}
+
+// 조작 조각의 "모양 · 길이"로 트래픽 판을 연다. 열려 있으면 그대로다
+export function openTraffic(): HTMLElement {
+  if (queryTraffic() === null) fireEvent.click(screen.getByRole('button', { name: '모양 · 길이' }))
+  return screen.getByRole('group', { name: '트래픽' })
+}

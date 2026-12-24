@@ -1,4 +1,4 @@
-/* 아래 조작 줄의 부품: 트래픽(슬라이더 + 숫자 칸 + 모양 칸), 시험 길이 칸, 단추, 빠르기 묶음. 누르는 곳은 모두 --control-h(44) 이상.
+/* 조작의 부품(좁은 화면의 조작 줄, 넓은 화면의 조작 조각과 트래픽 판): 트래픽(슬라이더 + 숫자 칸 + 모양 칸), 시험 길이 칸, 단추, 빠르기 묶음. 누르는 곳은 모두 --control-h(44) 이상.
  * 슬라이더의 모양(길·손잡이·포커스 링)은 같이 쓰는 Slider.css */
 
 /* 트래픽: 발생원 이름, 슬라이더, "초당" + 숫자 칸, 모양 고르는 칸(ShapeSelect). 폭이 모자라면 안에서 감긴다 */
@@ -141,4 +141,162 @@
 .speed-option:has(input:focus-visible) {
   outline: var(--ring-w) solid var(--color-ring);
   outline-offset: var(--ring-offset);
+}
+
+/* 조작 조각의 한 줄(SPEC-014): 멈춤 · 처음부터 · 작은 그래프의 자리 · 지난 시간 · 빠르기 · 트래픽. 감기지 않는다.
+ * 남는 폭은 작은 그래프의 자리가 갖고, 모자라면 슬라이더가 줄어든다 */
+.controls-bar {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-gutter);
+  min-width: 0;
+}
+
+.controls-graph-room {
+  flex: 1 1 0;
+}
+
+/* 보이는 높이는 낮게(조각의 테두리에 붙어 보이지 않게), 누르는 곳은 위아래로 --touch-min. 문서 · 요약 조각의 단추와 같은 방식이다 */
+.controls-bar .control-button,
+.text-button {
+  position: relative;
+  flex: none;
+  min-height: 0;
+  padding: var(--space-stack-tight) var(--space-stack);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-tight);
+}
+
+.controls-bar .control-button::before,
+.text-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+.controls-bar .control-button[aria-expanded='true'] {
+  border-color: var(--color-ink);
+}
+
+/* 멈춤 · 이어 가기: 조각에서 하나뿐인 채운 단추. 가장 긴 이름(끝 값으로 이어 가기)은 보일 때만 폭을 차지한다 */
+.controls-bar .toggle-button {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-block);
+  font-weight: var(--weight-bold);
+}
+
+.controls-bar .toggle-button > span:last-child[data-shown='false'] {
+  display: none;
+}
+
+/* 처음부터: 테두리 없는 글자 단추 */
+.text-button {
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  background: var(--color-canvas);
+}
+
+/* 빠르기: 테두리와 면 없이 글자만. 고른 것만 먹색이다. 묶음의 이름은 읽히기만 한다 */
+.controls-bar .speed {
+  flex: none;
+  gap: 0;
+}
+
+.controls-bar .speed-label {
+  display: none;
+}
+
+.controls-bar .speed-option,
+.controls-bar .speed-option:has(input:checked) {
+  min-width: 0;
+  border-color: transparent;
+  background: none;
+  font-weight: var(--weight-regular);
+}
+
+.controls-bar .speed-option:not(:hover, :has(input:checked)) {
+  color: var(--color-ink-sub);
+}
+
+.controls-bar .speed-option:has(input:checked) {
+  color: var(--color-ink);
+}
+
+/* 트래픽: 첫 발생원의 슬라이더와 숫자 칸, "모양 · 길이". 자리 잡힌 칸(position)이 아니다 — 트래픽 판이 조각의 끝에 맞춰 뜬다 */
+.traffic-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack);
+  min-width: 0;
+}
+
+.traffic-part > .traffic-slider {
+  flex: 0 1 var(--traffic-slider-piece-w);
+  width: auto;
+  min-width: var(--traffic-slider-min-w);
+}
+
+/* 슬라이더가 없는 폭(1024 미만)은 숫자 칸만이다. "초당"은 칸의 이름으로 읽힌다 */
+.traffic-part > .traffic-number:first-child > span {
+  display: none;
+}
+
+.traffic-part > .traffic-number {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* 넓은 글꼴에서 한 줄을 넘지 않게 마지막으로 숫자 칸이 줄어든다 */
+.traffic-part > .traffic-number > .traffic-input {
+  flex: 0 1 auto;
+  min-height: calc(var(--control-h) - var(--space-stack));
+  min-width: var(--touch-min);
+}
+
+.controls-bar .traffic-input {
+  font-weight: var(--weight-regular);
+}
+
+/* 트래픽 판의 줄들: 발생원마다의 칸이 세로로 맞는다. 이름이 길면 말줄임되고 슬라이더가 남는 폭을 갖는다 */
+.traffic-rows {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(var(--traffic-slider-min-w), 1fr) auto auto;
+  gap: var(--space-stack-tight) var(--space-stack);
+}
+
+.traffic-rows > .traffic {
+  display: contents;
+}
+
+.traffic-rows .traffic-name,
+.controls-bar .sheet .panel-input {
+  font-weight: var(--weight-regular);
+}
+
+/* 시험 길이의 칸은 모양 칸처럼 글자만큼이고 판의 오른쪽 끝에 맞는다 */
+.controls-bar .sheet .panel-select {
+  flex: none;
+  margin-left: auto;
+}
+
+.traffic-rows > .traffic > * {
+  align-self: center;
+}
+
+.traffic-rows .traffic-slider {
+  width: 100%;
 }

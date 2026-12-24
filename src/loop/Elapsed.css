@@ -13,3 +13,13 @@
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
+
+/* 조작 조각: 지난 시간만 굵고 시험 길이는 보조 글자 */
+.elapsed-of-test {
+  flex: none;
+  margin: 0;
+  color: var(--color-ink-sub);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, boxOf, elapsedSeconds, openFromMenu, opened, paletteButton } from './docPage'
+import { blockNamed, boxOf, closeTraffic, elapsedSeconds, openFromMenu, opened, openTraffic, paletteButton, trafficSheetOf } from './docPage'
 import { ringArea } from './focusRing'
 
-// SPEC-005 부하 테스트(#115): 조작 줄의 모양·시험 길이 칸을 실제 브라우저에서 본다(배치, 키보드, 새로 고침).
+// SPEC-005 부하 테스트(#115): 모양·시험 길이 칸을 실제 브라우저에서 본다(배치, 키보드, 새로 고침). 넓은 화면은 트래픽 판, 좁은 화면은 조작 줄이다.
 // 끝난 뒤의 단추·알림은 손으로 넘기는 프레임으로 src/AppLoad.test.tsx 가 본다(여기서는 5분을 기다리지 않는다)
 
 const CURRENT_KEY = 'bottleneck.current'
@@ -98,7 +98,12 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
     const long = '아주 긴 이름의 발생원 '.repeat(6).trim()
     await name.fill(long)
     await name.press('Enter')
-    await expect(shapeBox(page, long)).toBeVisible()
+    // 트래픽 판에서도 줄이 판을 넘지 않는다(이름이 말줄임된다)
+    await openTraffic(page)
+    const sheet = await boxOf(trafficSheetOf(page))
+    const shape = await boxOf(shapeBox(page, long))
+    expect(shape.x + shape.width).toBeLessThanOrEqual(sheet.x + sheet.width)
+    expect(await trafficSheetOf(page).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(paletteButton(page, '컴퓨트')).toHaveCount(0)
@@ -107,21 +112,24 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(390)
   })
 
-  test('폭 1280 에서 조작 조각은 발생원이 하나면 두 줄이고, 하나 늘 때마다 한 줄이 는다(SPEC-014 로 바뀜)', async ({ page }) => {
+  test('폭 1280 에서 조작 조각은 한 줄이고, 발생원이 늘어도 그대로다. 는 발생원은 트래픽 판에 있다(SPEC-014 로 바뀜)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
-    expect(await rowCount(page)).toBe(2)
+    expect(await rowCount(page)).toBe(1)
 
     await paletteButton(page, '발생원').click()
-    await expect(page.getByRole('contentinfo').getByRole('slider')).toHaveCount(2)
-    expect(await rowCount(page)).toBe(3)
+    await openTraffic(page)
+    await expect(trafficSheetOf(page).getByRole('slider')).toHaveCount(2)
+    await closeTraffic(page)
+    expect(await rowCount(page)).toBe(1)
   })
 
   test('AC-14 숫자 칸 다음 Tab 으로 모양·길이 칸에 닿아 키보드만으로 고르고, 칸 둘레에 포커스 링이 보인다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
-    await page.getByRole('textbox', { name: '사용자 초당 요청 수' }).focus()
+    await openTraffic(page)
+    await trafficSheetOf(page).getByRole('textbox', { name: '사용자 초당 요청 수' }).focus()
 
     await page.keyboard.press('Tab')
     await expectRing(page, shapeBox(page))
@@ -137,6 +145,7 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
   test('AC-37 모양과 길이를 바꾸고 새로 고치면 그대로이고, 지난 시간은 처음부터다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
+    await openTraffic(page)
     await lengthBox(page).selectOption('10분')
     await shapeBox(page).selectOption('계단')
     await page.getByRole('radio', { name: '16배' }).check()
@@ -146,6 +155,7 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
 
     await page.reload()
     await opened(page)
+    await openTraffic(page)
     await expect(shapeBox(page)).toHaveValue('step')
     await expect(lengthBox(page)).toHaveValue('600')
     expect(await elapsedSeconds(page)).toBeLessThan(20)
@@ -157,6 +167,7 @@ test.describe('SPEC-005 부하 테스트 — 조작 줄', () => {
     await openFromMenu(page, '자동 확장하는 API')
     await expect(blockNamed(page, '사용자')).toHaveAccessibleName('사용자, 괜찮음, 초당 150')
 
+    await openTraffic(page)
     await shapeBox(page).selectOption('일정')
     await expect(blockNamed(page, '사용자')).toHaveAccessibleName('사용자, 괜찮음, 초당 600')
   })
