@@ -35,6 +35,7 @@
     - #322(PR #345): 끼워 넣기. 명령 `insertElement` 하나가 연결을 지우고 요소를 놓고 둘을 잇는다(끼울 수 있는지는 `canInsert` — 명령이 받아들이는지로 물어 잇기 규칙이 한곳이다. 끌어온 블록은 `insertMoved` 로 옮긴 것까지 한 단계). 놓이는 자리는 명령이 정한다: 앞뒤 블록의 한가운데, 겹치면 가로 연결은 바로 아래 · 세로 연결은 바로 오른쪽으로. 끌기의 판정과 표시는 `src/canvas/useInserting.ts`("연결 위" = 그 점의 맨 위가 연결의 누르는 자리), 끼워질 연결은 `insertStore` 하나를 선(파랑 `--color-insert`) · 안내(`InsertHint`) · 끄는 블록(옅어짐)이 읽는다. 끄는 동안의 한 줄은 `PointerNote` 가 놓는다. 연결을 고른 채 숫자 키는 `App` 의 `insertByDigit`. E2E 는 `e2e/insert.spec.ts`. 넘긴 것: 끼워 넣으면 있던 연결의 id 가 없어지고 새 id 둘이 생겨 "전의 굵기"를 id 로 찾을 수 없다(#323), 아래로 비킨 요소로 가는 선이 앞 블록의 이름표를 지난다(#329), 끼울 수 없다는 알림이 다음에 끼운 뒤에도 남는다
   - SPEC-016 구성도 틀 (`docs/specs/SPEC-016-diagram-frames.md`, 상위 #325): #326 틀 그리기 → #327 틀의 뜻(영역 띠 · 알아보기 글 넷) · #328 맞는 자리에 놓이기 → #329 정리 → #331 마무리, #330 블록의 숫자 하나는 따로. Lambda 는 프라이빗 서브넷, 가용 영역은 클러스터 틀의 노드 띠로, 옛 문서는 저절로 정리하지 않는다
     - #326(PR #344): 구성도 틀. 드는 자리는 제품 표의 `network`(`src/sim/products.ts` 의 `NetworkPlace` — 빠뜨리면 컴파일이 안 된다), 네모는 `src/canvas/diagramRects.ts`(`diagramFramesOf`: 서브넷이 블록과 클러스터 틀을, VPC 가 서브넷을, 리전이 VPC 와 SQS 를 여백 20 으로 감싼다. 드는 것이 없으면 틀도 없다), 그리기는 `DiagramFrames`(클러스터 틀보다 뒤, 포인터를 받지 않는다). 전체 보기와 처음 자리는 리전 틀까지 맞춘다. 예시의 자리를 바꾸면 앞의 자리를 `src/test/examplesBeforeFrames.ts` 에 더하고, 간격으로 재는 E2E 는 `openTwoRows` 로 앞의 자리를 연다. **글자 세기에서 틀의 이름표는 상한과 따로 센다**(다섯까지, SPEC-016 "블록의 숫자"). 넘긴 것: 예시 여섯의 자리(#328 — 서브넷 틀이 18px 겹치는 셋, 틀 밖이어야 할 것이 안에 있는 둘)와 "큐로 나눈 비동기 작업"의 첫 화면 배율이 0.75 로 준 것(#328 에서 세로 간격을 줄여 0.9 위로)
+    - #327 · #330(PR #349): 틀의 뜻과 블록의 숫자 하나. 블록의 숫자는 막대와 같은 값 하나이고(큐는 대기 시간 ÷ 기다려도 되는 시간, 끝이 없으면 "막힘", 접근성 이름은 "대기 40%") 나머지 값은 `tips.ts` 에 있다. 카드의 "지금"은 `nowRowsOf` 가 사용률 · 거절을 빼고 "쌓임 · 응답 시간"을 한 줄로 합쳐 셋을 지킨다(줄을 더하면 높이 720 에서 replicas 가 밀린다). 틀의 글자는 `FrameWord`(단추, 올리거나 포커스를 주면 알아보기의 한 줄, 그 밖에는 빈 곳과 같다 — Shift 를 누른 동안은 포인터를 받지 않는다), 영역 띠는 `ZoneBand` 와 `zoneNodes.ts`. 이름표가 가리키는 항목은 `entryOf.ts` 의 `ENTRY_OF_FRAME` · `ENTRY_OF_ZONE`. 알아보기는 묶음 넷(네트워크: 리전 · 가용 영역 · VPC · 서브넷) · 글 23개. 글자 조각은 무너진 뒤 57/60, 틀의 글자(이름표 다섯 · 가용 영역 · 영역 이름 셋)는 따로 9/9. 블록보다 앞의 탭 멈춤이 일곱 늘었다
   - SPEC-017 클러스터 안으로 들어가기 (`docs/specs/SPEC-017-inside-cluster.md`, 상위 #332): #333 안쪽 그림의 바탕(프레임 먼저 재기) → #334 안쪽 화면 → #335 들어가고 나오기 → #336 안에서 고르기 → #337 마무리. 들어가는 키는 `E`, design.md 원칙 5 를 "흐름과, 상태가 바뀌는 순간"으로 넓힌다
     - #333(PR #338): 안쪽 그림의 바탕. `src/inside` — `iso.ts`(등각의 식: 화면 x = (x − y)·cos30, y = (x + y)·sin30 − z, 상자의 면 셋과 윤곽), `insidePlace.ts`(`placeInside` — 영역의 띠 → 노드 판 → 파드 상자 → Pending 의 자리, 돌려주는 차례가 곧 그리는 차례. 그리는 끝은 파드 16 · Pending 8 · 노드 30), `insideSize.ts`(비례는 여기에만), SVG 부품 `InsideCluster`(`data: ClusterData`, `utilizations`: Deployment 이름 → 사용률). 찬 높이는 맨 바깥의 CSS 변수(`--fill-N`)로만 바꾼다 — 면마다 transition 을 걸면 프레임을 놓친다(35ms). 견본은 카탈로그 "클러스터 안"(`src/dev/InsideSections`). 상태의 모양 · 빨강 · 고르기는 #334 부터
     - #334(PR #341): 안쪽 화면의 상태. 그릴 값은 `insideView.ts` 의 `InsideData`(`ClusterData` + Deployment id 마다의 사용률 + 기다리는 까닭 `waitingFor`)이고 `createInsideReader()` 가 읽는다(바뀐 것이 없으면 앞의 객체, 사용률만 바뀌면 `cluster` 는 그대로). 파드는 `ClusterPod.deployment`(요소 id)로 가른다 — 이름은 같을 수 있다. 찬 높이의 전환은 `--fill-N` 을 `CSS.registerProperty` 로 등록해 `.inside` 하나에만 건다(면마다 걸지 않는다). 그림이 처음 본 것은 움직이지 않고 그 뒤에 생긴 판과 파드만 한 번 움직인다(`settled.ts`). 떠 있는 Pending 은 바닥의 제 자리와 점선, 곁에 까닭 한 줄("노드 최대", "노드보다 큰 파드", "노드를 기다림"). 프레임을 재는 도구는 `docs/audit/inside-frames/measure.mjs [포트]`(빌드에 들지 않는다). 판의 깊이는 가장 작은 파드 기준 그대로 둔다. 아직 카탈로그에서만 보이고 앱에는 #335 에서 붙인다
@@ -157,7 +158,7 @@ src/
     useSimLoop.ts React 연결(브라우저 프레임·탭 가림, 고리 만들기, 결과에서 고른 값 구독 useSimValue)
     Elapsed       지난 시간(분:초, role="timer")
   display/        계산 결과 → 화면용 값. React 를 모르는 순수 함수
-    blocks.ts     결과 → 요소마다 블록 값(게이지·큰 숫자·보조 숫자·상태·배지 글자). "밀림"·"밀려 있음"·"먼저 무너짐" 의 기준이 여기
+    blocks.ts     결과 → 요소마다 블록 값(게이지·숫자 하나·상태·배지 글자). "밀림"·"밀려 있음"·"먼저 무너짐" 의 기준이 여기
     format.ts     숫자 표기(개수·사용률·시간·지난 시간·오류율). 블록 안 폭에 들어가게 짧게
     tips.ts       결과 → 요소 하나의 올리면 뜨는 정보(이름·한 줄 설정·종류별 값 목록·원인). 상태·배지는 블록 값을 붙인다(withBlockState)
     resourceText.ts  CPU · 메모리의 이름과 단위("1,930m" · "7,518Mi", SPEC-012)
@@ -196,7 +197,7 @@ src/
   element/        요소 부품. 화면용 값만 받는다. src/sim 에서는 종류 이름(KINDS, Kind)만 가져온다
     kinds.ts      종류·상태·연결 방식의 화면 이름 (종류 목록은 src/sim/architecture.ts 가 기준)
     KindIcon      종류 그림 (장식, aria-hidden)
-    ElementBlock  요소 블록 (그림 + 게이지 + 숫자 둘 + 이름표 + 상태 배지)
+    ElementBlock  요소 블록 (그림 + 게이지 + 숫자 하나 + 이름표 + 상태 배지)
     StatusBadge   상태 배지
     ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 자리는 src/tip 이 정한다)
     ConnectPoints 붙는 자리(네 면의 점), PlusButton ＋, ConnectReason 이을 수 없는 이유 (모양만, SPEC-003)
@@ -216,6 +217,8 @@ src/
     viewport.ts   확대의 끝(0.25~2), 전체 보기(여백 48, 1배까지), 처음 자리(좁으면 읽히는 배율 0.88 에서 왼쪽 끝부터), 새 요소 따라가기(revealViewport)
     ElementNode   React Flow 의 요소 모양(블록 값이 null 이면 아무것도 그리지 않음): 요소 블록(고름 표시·잇는 중 흐림) + 붙는 자리(connect-point)·받는 곳(connect-target)·선 닿는 곳(edge-anchor), 블록을 감싸는 position: relative 상자. 넓은 화면에서 Enter·Space 로 고르기, 고른 블록의 화살표 키로 옮기기, 블록을 떠나면 묶음 닫기
     ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다. 고른 선·잇는 중의 선(ConnectingLine)
+    FrameWord     틀의 글자 하나(SPEC-016): 이름표 · 가용 영역 · 영역 띠가 같이 쓴다. 올리거나 포커스를 주면 뜻 한 줄(WordTip)
+    ZoneBand      클러스터 틀 아래 가장자리의 영역 띠. zoneNodes.ts 노드 → 영역마다의 수, 폭에 드는 네모의 수, 읽히는 이름(순수 함수)
     placement.ts  놓을 자리(CanvasPlacement: 보이는 곳의 가운데·포인터 자리 → 블록 왼쪽 위, 캔버스 밖이면 null). 순수 함수와 타입, 지운 뒤 포커스(focus), 새 요소에 포커스(focusElement), 새 요소 따라가기(reveal)
     useConnecting.ts  끌어 잇기의 React Flow 처리기(onConnectStart·End·onConnect·isValidConnection)와 잇는 중 상태
     ConnectContext    잇는 중(끈 블록·이을 수 없는 블록과 이유)을 요소 모양에 건네는 문맥
@@ -280,7 +283,7 @@ src/
     WhatsNewDialog "새로운 기능" 창(글 묶음들 + 연 순간의 본 버전), useModalDialog.ts 창을 showModal 로 열고 ×·바깥·Esc 로 닫기
     useNewVersion.ts 새 버전 알림과 본 버전을 App 에 잇는 훅(판단은 seen.ts)
   learn/          알아보기(SPEC-011). 글(entries·entryOf)은 src/sim 의 타입만 읽고 화면 쪽을 모른다(src/display 가 글을 읽는다)
-    entries.ts    항목 19개의 글(LearnEntry). 원고 docs/learn/entries.md 를 옮긴 것. 공식 문서 사이트 목록 DOC_SITES. React·브라우저 전역 금지(린트)
+    entries.ts    항목 23개의 글(LearnEntry). 원고 docs/learn/entries.md 를 옮긴 것. 공식 문서 사이트 목록 DOC_SITES. React·브라우저 전역 금지(린트)
     entryOf.ts    고른 것(제품·연결 방식·클러스터·확장 방식) → 항목의 id 표. React·브라우저 전역 금지(린트)
     learnText.ts  화면의 말(칸의 머리·"새 탭")과 백틱 짝을 코드로 가르는 textParts
     useLearn.ts   창에 보이는 항목(= 마지막에 본 항목): open·openAt·select. 창이 떠 있는지는 App 의 dialog

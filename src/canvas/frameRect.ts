@@ -7,7 +7,7 @@ import { serviceBoxOf } from './servicePlace'
 import { servicePlacesOf } from './toFlow'
 
 // 자리를 JS 가 구하므로 값으로 갖는다. 토큰(--frame-pad·--frame-head-h·--badge-h·--text-canvas-sub)과 맞는지는 src/styles/tokens.test.ts 가 본다
-export const FRAME_PAD = 20 // 블록(아래는 이름표)과 틀의 선 사이
+export const FRAME_PAD = 20 // 블록(아래는 이름표)과 틀의 선 사이. 아래는 영역 띠의 한 줄이 든다
 export const FRAME_HEAD_H = 28 // 머리 한 줄
 export const BADGE_SPACE = 24 // 블록 위 배지의 자리(배지 19px + 띄움 4px). 맨 윗줄 블록의 배지가 머리를 가리지 않게
 export const FRAME_MIN_W = 240 // Deployment 가 하나여도 머리의 글자("EKS 클러스터 노드 10 +2 노드 최대")와 양옆의 Service 이름표가 들어가는 폭
@@ -30,7 +30,7 @@ export function clusterFrameOf(architecture: Pick<Architecture, 'elements' | 'co
   const frameLeft = Math.min(left - widening, ...services.map(({ x }) => x - SERVICE_BREATHING))
   const frameRight = Math.max(right + widening, ...services.map(({ x, width }) => x + width + SERVICE_BREATHING))
   const frameTop = Math.min(top, ...services.map(({ y }) => y)) - FRAME_HEAD_H // 머리의 글자도 비킨다
-  const frameBottom = Math.max(bottom, ...services.map(({ y, height }) => y + height + SERVICE_BREATHING))
+  const frameBottom = Math.max(bottom, ...services.map(({ y, height }) => y + height + FRAME_PAD)) // 아래 여백에는 영역 띠가 있다(SPEC-016)
   return { x: frameLeft, y: frameTop, width: frameRight - frameLeft, height: frameBottom - frameTop }
 }
 

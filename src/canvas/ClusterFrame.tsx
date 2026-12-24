@@ -4,7 +4,7 @@ import { CLUSTER_NAME, clusterHeadLabel, NODE_CAP_LABEL, nodeCountText, starting
 import { EnterButton } from '../inside/EnterButton'
 import './ClusterFrame.css'
 
-// 클러스터의 틀(SPEC-010 "캔버스의 틀"): 블록 뒤의 네모. 포인터를 받지 않아 선과 안쪽은 캔버스의 빈 곳과 같다. 머리(children)만 단추다
+// 클러스터의 틀(SPEC-010 "캔버스의 틀"): 블록 뒤의 네모. 포인터를 받지 않아 선과 안쪽은 캔버스의 빈 곳과 같다. 단추는 안(children)의 머리와 영역 띠뿐이다
 export function ClusterFrame({ rect, selected, children }: { rect: Rect; selected: boolean; children: ReactNode }) {
   return (
     // 틀은 역할이 없는 그림이라 테스트가 식별자로 찾는다(PLAYBOOK "요소 찾기"의 예외)

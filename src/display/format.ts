@@ -1,6 +1,5 @@
 // 계산의 숫자 → 화면의 짧은 글자 (SPEC-002 "요소 블록에 보이는 값"의 표기, 시안 2판 라의 nf·pct·sec 를 따른다)
-// 블록 안 폭(116px − 좌우 여백 = 96px)에 큰 숫자와 보조 숫자가 한 줄로 들어가야 해서 짧게 줄인다.
-// 가장 긴 짝을 브라우저에서 재어 정했다(#25): "999%"·"쌓임 9,999"(35 + 53px), "쌓임 9,999"·"9.9분"(59 + 26px).
+// 블록 안 폭(116px − 좌우 여백 = 96px)에 숫자 둘이 들던 때(#25) 재어 줄인 표기다. 블록의 숫자는 하나가 되었지만(SPEC-016) 올리면 뜨는 정보·카드·요약이 같이 써서 그대로 둔다.
 // 숫자는 같은 폭 숫자(tabular-nums)로 그려 자리 수가 바뀌어도 블록이 흔들리지 않는다(CSS)
 
 const TEN_THOUSAND = 10_000
@@ -15,7 +14,7 @@ export function formatCount(value: number): string {
 }
 
 // 사용률(0~1, 넘으면 1 위) → 백분율. 100% 를 넘어도 자르지 않는다(113%).
-// 1,000% 부터는 배로 줄인다(12배). "1,000%" 는 "쌓임 9,999" 와 함께 블록 폭을 넘는다
+// 1,000% 부터는 배로 줄인다(12배). "1,000%" 부터는 몇 배인지가 더 빨리 읽힌다
 export function formatPercent(utilization: number): string {
   const percent = Math.round(withoutNoise(utilization * 100))
   if (percent < 1000) return `${percent}%`
@@ -32,7 +31,7 @@ export function formatDuration(seconds: number): string {
   return withUnit(minutes / 60, '시간')
 }
 
-// 큐의 대기 시간: ms 를 쓰지 않고 소수 한 자리 초부터(0.4초). 큐 블록은 "쌓임 N" 옆이라 "999ms" 가 들어갈 자리가 없다
+// 큐의 대기 시간: ms 를 쓰지 않고 소수 한 자리 초부터(0.4초). 큐의 대기는 초 단위로 본다
 export function formatWait(seconds: number): string {
   if (Math.round(seconds) < 60) return withUnit(seconds, '초')
   return formatDuration(seconds)

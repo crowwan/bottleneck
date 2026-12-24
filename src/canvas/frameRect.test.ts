@@ -80,6 +80,6 @@ describe('SPEC-010 캔버스의 틀 — 네모', () => {
     const crowded = calledFrom([200, 300], [200, 400], [200, 500])
     expect(crowded).toEqual({ ...plain, left: 400 - EDGE_GAP - SERVICE_ARROW - SERVICE_SIZE.width - SERVICE_BREATHING })
     expect(calledFrom([400, 100])).toEqual({ ...plain, top: 400 - EDGE_GAP - SERVICE_RISE - SERVICE_SIZE.height - FRAME_HEAD_H })
-    expect(calledFrom([400, 700]).bottom).toBeCloseTo(400 + BLOCK_SIZE.height + EDGE_GAP + SERVICE_RISE + SERVICE_SIZE.height + SERVICE_BREATHING)
+    expect(calledFrom([400, 700]).bottom).toBeCloseTo(400 + BLOCK_SIZE.height + EDGE_GAP + SERVICE_RISE + SERVICE_SIZE.height + FRAME_PAD) // 아래 여백에는 영역 띠가 있다(SPEC-016)
   })
 })

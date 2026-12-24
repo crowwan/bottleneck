@@ -221,6 +221,8 @@
    * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/canvas/diagramRects.ts */
   --color-subnet: rgba(255, 255, 255, 0.75);
   --region-dash: 14px 7px;
+  /* 클러스터 틀 아래 가장자리의 영역 띠: 노드 하나의 네모. 드는 수는 src/canvas/zoneNodes.ts 가 구한다 */
+  --zone-node: 8px;
 
   /* 안쪽 그림(SPEC-017). 영역의 띠, 노드 판과 파드 상자의 면 셋(윗면 / 왼쪽 옆면 / 오른쪽 옆면. 윗면이 가장 밝고 오른쪽이 가장 어둡다).
    * 새 색상 없이 먹과 회색의 밝기만 다르다. other 는 고르지 않은 Deployment 의 파드.

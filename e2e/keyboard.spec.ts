@@ -207,10 +207,17 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     }
 
     expect(names.slice(7)).toEqual(['되돌리기', '다시 하기', '알아보기', '단축키'])
-    // 놓기 줄 다음은 클러스터 틀의 머리(SPEC-010)와 들어가기 단추(SPEC-017), 그다음이 캔버스의 첫 블록
+    // 놓기 줄 다음은 구성도 틀의 이름표 여섯(SPEC-016), 클러스터 틀의 머리(SPEC-010)와 들어가기 단추(SPEC-017), 영역 띠, 그다음이 캔버스의 첫 블록
+    for (const name of ['리전 ap-northeast-2', 'VPC', '가용 영역 2a · 2b · 2c', '퍼블릭 서브넷', '프라이빗 서브넷', '데이터 서브넷']) {
+      await expect(canvasOf(page).getByRole('button', { name, exact: true })).toBeFocused()
+      expect(await expectVisibleFocus(page)).toBe(name)
+      await page.keyboard.press('Tab')
+    }
     await expect(page.getByRole('button', { name: /^EKS 클러스터/ })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(enterButtonOf(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(canvasOf(page).getByRole('button', { name: /^가용 영역마다의 노드/ })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(blockNamed(page, '사용자')).toBeFocused()
   })

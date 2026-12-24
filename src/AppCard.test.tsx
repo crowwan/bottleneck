@@ -100,10 +100,10 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
     expect(sections()).toEqual(['설정', '알아보기'])
   })
 
-  it('AC-25 "지금"은 올리면 뜨는 정보의 위 세 줄이고 도는 계산을 따라간다', () => {
+  it('AC-25 "지금"은 올리면 뜨는 정보에서 사용률(블록에 있다)을 뺀 위의 셋이고 도는 계산을 따라간다', () => {
     const frames = renderApp('autoscaleApi')
     pick('API 서버')
-    expect(now().map(([term]) => term)).toEqual(['들어오는 양', '처리 한도', '사용률'])
+    expect(now().map(([term]) => term)).toEqual(['들어오는 양', '처리 한도', '쌓임 · 응답 시간'])
     const before = now()
     runUntil(frames, () => now()[0][1] !== before[0][1])
     pick('사용자')
@@ -125,6 +125,21 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
     expect(within(body()).queryByText('따라 무너짐')).toBeNull()
     expect(now()).toHaveLength(4)
     expect(now()[3]).toEqual(['원인', 'DB'])
+  })
+
+  it('SPEC-016 AC-23 블록에서 빠진 값이 종류마다 "지금"에 이름과 함께 있다', () => {
+    const frames = renderApp('asyncQueue')
+    runUntil(frames, () => block('ALB').getAttribute('aria-label') === 'ALB, 괜찮음, 사용률 10%')
+    const valuesOf = (name: string) => {
+      pick(name)
+      return Object.fromEntries(now())
+    }
+    expect(valuesOf('ALB')).toMatchObject({ '들어오는 양': '초당 500' })
+    expect(valuesOf('API 서버')).toMatchObject({ '쌓임 · 응답 시간': '0건 · 68ms' })
+    expect(valuesOf('캐시')).toMatchObject({ 적중률: '70%' })
+    expect(valuesOf('DB')).toMatchObject({ '들어오는 양': '초당 150', '쌓임 · 응답 시간': '0건 · 20ms' })
+    expect(valuesOf('큐')).toMatchObject({ '쌓임 · 대기 시간': '0건 · 없음' })
+    expect(valuesOf('외부 AI API')).toHaveProperty('들어오는 양', expect.stringMatching(/^분당 /))
   })
 
   it('AC-26 종류마다 늘 보이는 칸이 표와 같고, 나머지는 요약이 있는 접힌 묶음이다', () => {
