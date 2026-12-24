@@ -17,13 +17,14 @@ export const ARROW_ID = 'connection-arrow'
 const INK_ARROW_ID = 'connection-arrow-ink'
 // 화살촉의 길이와 높이(캔버스의 px). 길의 굵기와 상관없이 같다
 const ARROW_SIZE = 10.5
+// 화살촉의 밑변에서 선의 끝까지. 세모(그림의 칸 8)의 7 이 선의 끝에 닿고 나머지 1 은 끝을 넘는다
+const ARROW_REACH = (ARROW_SIZE * 7) / 8
 
 // 연결 선: 두 요소의 붙는 자리를 곧게 잇고, 그 위로 흐르는 점(#27)을 얹는다
 // 선의 굵기는 흐르는 양이다(SPEC-015). 고른 연결(selected)은 둘레에 먹색 테두리가 생기고 굵기는 그대로다
 // Deployment 로 들어오는 호출이면 끝에 Service 이름표가 붙고, 선에 올리면 그 정보가 뜬다(SPEC-010). 이름표는 모든 선·점 위,
 // 블록 아래의 층(EdgeLabelRenderer)에 그려 어느 연결의 점도 이름표를 덮지 않는다
 export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: EdgeProps<ConnectionEdgeType>) {
-  const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY })
   const service = useService(id)
   const { handlers } = useTipTrigger(connectionTipId(id))
   // Service 가 없는 연결에는 뜰 정보가 없다. 감싸는 곳은 그대로 둬 Service 가 생기고 없어져도 점이 처음부터 다시 흐르지 않는다
@@ -36,7 +37,7 @@ export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, s
         onPointerLeave={service ? handlers.onPointerLeave : undefined}
         onPointerDown={service ? handlers.onPointerDown : undefined}
       >
-        <LiveConnectionLine id={id} path={path} mode={data?.mode} selected={selected} />
+        <LiveConnectionLine id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} mode={data?.mode} selected={selected} />
         <ConnectionDots id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} />
       </g>
       {service && data?.service && (
@@ -50,10 +51,14 @@ export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, s
 
 type ConnectionLineProps = {
   id?: string
-  path: string
+  // 선의 시작과 끝(캔버스 좌표)
+  x1: number
+  y1: number
+  x2: number
+  y2: number
   mode: ConnectionMode | undefined
   road?: Road
-  // 고른 연결(SPEC-003): 둘레의 먹색 테두리와 먹색 화살촉. 굵기와 방식(이어진 길 · 끊긴 길)은 그대로
+  // 고른 연결(SPEC-003): 길의 몸통(화살촉의 밑변까지)을 감싸는 먹색 테두리와 먹색 화살촉. 굵기와 방식(이어진 길 · 끊긴 길)은 그대로
   selected?: boolean
 }
 
@@ -63,15 +68,17 @@ function LiveConnectionLine({ id, ...line }: ConnectionLineProps & { id: string 
 }
 
 // 선 하나. 굵기는 CSS 변수(--road-w)로 넘기고 모양(이어짐 · 끊김)은 방식(data-mode)을 보고 CSS 가 정한다. 디자인 카탈로그도 이것으로 견본을 그린다
-export function ConnectionLine({ id, path, mode, road = THIN_ROAD, selected }: ConnectionLineProps) {
+export function ConnectionLine({ id, x1, y1, x2, y2, mode, road = THIN_ROAD, selected }: ConnectionLineProps) {
+  const [path] = getStraightPath({ sourceX: x1, sourceY: y1, targetX: x2, targetY: y2 })
+  const body = bodyPath(x1, y1, x2, y2)
   const flowing = road.width !== null
   const style: CSSProperties & { '--road-w'?: string } = flowing ? { '--road-w': `${road.width}px` } : {}
   return (
     <g className="connection-road" style={style}>
       {selected && (
         <>
-          <path className="connection-outline" d={path} />
-          <path className="connection-floor" d={path} />
+          <path className="connection-outline" d={body} />
+          <path className="connection-floor" d={body} />
         </>
       )}
       <BaseEdge
@@ -86,6 +93,14 @@ export function ConnectionLine({ id, path, mode, road = THIN_ROAD, selected }: C
       />
     </g>
   )
+}
+
+// 길의 몸통: 시작에서 화살촉의 밑변까지. 테두리가 화살촉을 지나가면 세모가 묻힌다
+function bodyPath(x1: number, y1: number, x2: number, y2: number): string {
+  const length = Math.hypot(x2 - x1, y2 - y1)
+  const part = length > ARROW_REACH ? (length - ARROW_REACH) / length : 0
+  const [path] = getStraightPath({ sourceX: x1, sourceY: y1, targetX: x1 + (x2 - x1) * part, targetY: y1 + (y2 - y1) * part })
+  return path
 }
 
 // 잇는 중의 선(SPEC-003): 끈 블록의 붙는 자리에서 포인터까지. 방식은 놓을 때 정해지므로 실선·점선을 고르지 않고 화살촉도 없다

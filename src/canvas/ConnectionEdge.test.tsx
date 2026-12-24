@@ -20,10 +20,10 @@ describe('SPEC-003 잇는 중의 선', () => {
 
 const THIN = { width: null }
 
-function renderLine(props: { mode?: ConnectionMode; road?: { width: number | null }; selected?: boolean }) {
+function renderLine(props: { mode?: ConnectionMode; road?: { width: number | null }; selected?: boolean; length?: number }) {
   const { container } = render(
     <svg>
-      <ConnectionLine path="M0 0H10" mode={props.mode ?? 'call'} road={props.road ?? THIN} selected={props.selected} />
+      <ConnectionLine x1={0} y1={0} x2={props.length ?? 100} y2={0} mode={props.mode ?? 'call'} road={props.road ?? THIN} selected={props.selected} />
     </svg>,
   )
   return {
@@ -31,6 +31,7 @@ function renderLine(props: { mode?: ConnectionMode; road?: { width: number | nul
     // 굵기는 선과 테두리 · 누르는 자리가 같이 읽게 감싸는 무리에 있다. 무리와 테두리는 이름이 없는 그림이라 클래스로 본다
     width: container.querySelector<SVGGElement>('.connection-road')?.style.getPropertyValue('--road-w'),
     outline: container.querySelector('.connection-outline'),
+    floor: container.querySelector('.connection-floor'),
   }
 }
 
@@ -66,10 +67,30 @@ describe('SPEC-015 길의 굵기 — 연결 선', () => {
     cleanup()
 
     const picked = renderLine({ mode: 'enqueue', road: { width: 5 }, selected: true })
-    expect(picked.outline).toHaveAttribute('d', 'M0 0H10')
+    expect(picked.outline).not.toBeNull()
     expect(picked.width).toBe('5px')
     expect(picked.line).toHaveAttribute('data-mode', 'enqueue')
     expect(picked.line).toHaveAttribute('data-selected', 'true')
     expect(picked.line).toHaveAttribute('marker-end', 'url(#connection-arrow-ink)')
+  })
+
+  // 화살촉의 세모는 선의 끝에서 9.1875(= 10.5 × 7/8) 앞이 밑변이다. 테두리와 바닥이 거기서 끝나야 세모가 가리거나 뭉개지지 않는다
+  it.each([
+    ['가는 선', null],
+    ['초당 10', 2.9],
+    ['초당 100', 5],
+    ['초당 2,000', 15.4],
+  ])('AC-4 고른 길의 테두리는 화살촉의 밑변에서 끝난다: %s', (_, width) => {
+    for (const mode of ['call', 'enqueue'] as const) {
+      const { line, outline, floor } = renderLine({ mode, road: { width }, selected: true })
+      expect(line).toHaveAttribute('d', 'M 0,0L 100,0')
+      expect(outline).toHaveAttribute('d', 'M 0,0L 90.8125,0')
+      expect(floor).toHaveAttribute('d', 'M 0,0L 90.8125,0')
+      cleanup()
+    }
+  })
+
+  it('화살촉보다 짧은 선에서는 테두리가 거꾸로 나가지 않는다', () => {
+    expect(renderLine({ selected: true, length: 4 }).outline).toHaveAttribute('d', 'M 0,0L 0,0')
   })
 })

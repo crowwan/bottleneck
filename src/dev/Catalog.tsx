@@ -371,7 +371,7 @@ export function Catalog() {
             <figure key={mode}>
               {/* 견본 그림의 좌표(가로 120). 화면 크기는 CSS 가 정한다 */}
               <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-                <ConnectionLine path="M4 6H112" mode={mode} />
+                <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode={mode} />
               </svg>
               <figcaption>{caption}</figcaption>
             </figure>
@@ -386,7 +386,7 @@ export function Catalog() {
         <div className="catalog-floor catalog-tips">
           <figure className="catalog-service">
             <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-              <ConnectionLine path="M4 6H112" mode="call" />
+              <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode="call" />
             </svg>
             {/* 견본 그림에서 선의 끝 자리 */}
             <ServiceLabel label="Service 5/8" place={{ side: 'left', x: 'before', y: 'above', row: 0, crowded: false }} x={112} y={6} />
@@ -401,7 +401,7 @@ export function Catalog() {
           {DOT_SAMPLES.map(([mode, shape, hot, caption]) => (
             <figure key={caption}>
               <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-                <ConnectionLine path="M4 6H112" mode={mode} />
+                <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode={mode} />
                 <DotSample shape={shape} hot={hot} points={DOT_SAMPLE_POINTS} />
               </svg>
               <figcaption>{caption}</figcaption>
@@ -520,7 +520,7 @@ function EditSections() {
           {CONNECTION_SAMPLES.map(([mode, caption]) => (
             <figure key={mode}>
               <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-                <ConnectionLine path="M4 6H112" mode={mode} selected />
+                <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode={mode} selected />
               </svg>
               <figcaption>{caption} · 고름</figcaption>
             </figure>

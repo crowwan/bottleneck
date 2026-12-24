@@ -282,7 +282,7 @@ describe('디자인 카탈로그', () => {
     for (const line of samples) expect(line).toHaveAttribute('marker-end', 'url(#connection-arrow)')
   })
 
-  it('SPEC-015 AC-1 길의 견본: 초당 0 · 100 · 500 · 2,000 · 10,000 의 굵기를 호출 · 넣기·꺼내기 · 고른 길로 보인다', () => {
+  it('SPEC-015 AC-1 길의 견본: 초당 0 · 10 · 100 · 500 · 2,000 · 10,000 의 굵기를 호출 · 넣기·꺼내기 · 고른 길로 보인다', () => {
     render(<Catalog />)
     const roads = screen.getByRole('region', { name: '길의 굵기' })
 
@@ -290,7 +290,7 @@ describe('디자인 카탈로그', () => {
       const row = within(roads).getByRole('group', { name })
       // 굵기는 글자가 없는 그림이라 감싸는 무리의 변수로 읽는다(PLAYBOOK "요소 찾기"의 예외)
       const widths = [...row.querySelectorAll<SVGGElement>('.connection-road')].map((road) => road.style.getPropertyValue('--road-w'))
-      expect(widths).toEqual(['', '5px', '8.7px', '15.4px', '16px'])
+      expect(widths).toEqual(['', '2.9px', '5px', '8.7px', '15.4px', '16px'])
     }
   })
 
