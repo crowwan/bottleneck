@@ -40,6 +40,7 @@ import { ClusterSections } from './ClusterSections'
 import { CostSections } from './CostSections'
 import { FloatingSections } from './FloatingSections'
 import { FrameSections } from './FrameSections'
+import { InsideSections } from './InsideSections'
 import { LearnPanelSections } from './LearnPanelSections'
 import { LearnSections } from './LearnSections'
 import { LoadSections } from './LoadSections'
@@ -72,6 +73,16 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-notice', '알림 한 줄의 바탕(먹)'],
   ['--color-on-notice', '알림 한 줄의 글자(흰색)'],
   ['--color-scrim', '뜬 창의 뒤 가림'],
+  ['--color-inside-band', '클러스터 안의 영역 띠'],
+  ['--color-plate-top', '노드 판의 윗면'],
+  ['--color-plate-left', '노드 판의 왼쪽 옆면'],
+  ['--color-plate-right', '노드 판의 오른쪽 옆면'],
+  ['--color-pod-top', '파드 상자의 윗면'],
+  ['--color-pod-left', '파드 상자의 왼쪽 옆면'],
+  ['--color-pod-right', '파드 상자의 오른쪽 옆면'],
+  ['--color-pod-other-top', '고르지 않은 파드의 윗면'],
+  ['--color-pod-other-left', '고르지 않은 파드의 왼쪽 옆면'],
+  ['--color-pod-other-right', '고르지 않은 파드의 오른쪽 옆면'],
 ]
 
 // 글자 토큰: [크기 토큰, 두께 토큰, 쓰는 곳, 견본]
@@ -420,6 +431,7 @@ export function Catalog() {
       <SizingSections />
       <CostSections />
       <FloatingSections />
+      <InsideSections />
     </main>
   )
 }
