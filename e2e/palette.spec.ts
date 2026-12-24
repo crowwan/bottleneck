@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emptyFloorPoint, expectInView, opened, shownBlocksOf } from './docPage'
+import { emptyFloorPoint, expectInView, opened, openTraffic, shownBlocksOf, trafficSheetOf } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -306,11 +306,13 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
     expect(await zoomOf(page)).toBeCloseTo(zoom, 5)
   })
 
-  test('AC-7 발생원을 놓으면 아래 조작 줄에 그 발생원의 트래픽 줄이 생겨 둘이 된다', async ({ page }) => {
-    const controls = page.getByRole('contentinfo')
+  test('AC-7 발생원을 놓으면 트래픽 판에 그 발생원의 줄이 생겨 둘이 된다', async ({ page }) => {
+    const controls = trafficSheetOf(page)
+    await openTraffic(page)
     await expect(controls.getByRole('slider')).toHaveCount(1)
 
     await paletteButton(page, '발생원').click()
+    await openTraffic(page) // 밖을 눌러 닫혔다
 
     await expect(controls.getByRole('slider')).toHaveCount(2)
     await expect(controls.getByRole('slider', { name: '사용자 2 트래픽' })).toBeVisible()

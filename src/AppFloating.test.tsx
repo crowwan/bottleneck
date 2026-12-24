@@ -56,7 +56,7 @@ describe('SPEC-014 화면 틀 — 넓은 화면', () => {
 
     const summary = within(region('요약'))
     expect(summary.getByText('응답 시간')).toBeInTheDocument()
-    expect(summary.getByRole('status')).toHaveTextContent('먼저 무너진 곳')
+    expect(summary.getByRole('status')).toHaveTextContent('모두 버팀')
     expect(summary.getByRole('button', { name: /^비용/ })).toBeInTheDocument()
 
     const palette = within(region('놓기'))

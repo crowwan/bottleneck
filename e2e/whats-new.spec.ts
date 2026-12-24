@@ -55,17 +55,17 @@ function middleOf(box: { y: number; height: number }): number {
 
 test.describe('SPEC-007 새로운 기능 보기 — 버전 단추', () => {
   for (const width of [760, 1280]) {
-    test(`AC-3 폭 ${width} 에서 위 줄이 한 줄이고, 이름이 길면 이름 단추가 줄어들며 버전 단추와 요약은 그대로다`, async ({ page }) => {
+    test(`AC-3 폭 ${width} 에서 문서 조각이 한 줄이고, 이름이 길면 이름 단추가 줄어들며 버전 단추와 요약은 그대로다`, async ({ page }) => {
       await visit(page, width, 720)
-      const banner = page.getByRole('banner')
-      const summary = banner.getByText('응답 시간').locator('xpath=../..')
-      const measure = async () => ({ banner: await boxOf(banner), version: await boxOf(versionButtonOf(page)), summary: await boxOf(summary) })
+      const doc = page.getByRole('region', { name: '문서', exact: true })
+      const summary = page.getByRole('region', { name: '요약', exact: true })
+      const measure = async () => ({ doc: await boxOf(doc), version: await boxOf(versionButtonOf(page)), summary: await boxOf(summary) })
       const before = await measure()
 
       await rename(page, LONG_NAME)
 
       const after = await measure()
-      expect(after.banner.height).toBe(before.banner.height)
+      expect(after.doc.height).toBe(before.doc.height)
       expect(after.version).toEqual(before.version)
       expect(after.summary.height).toBe(before.summary.height)
       expect(after.summary.x + after.summary.width).toBeLessThanOrEqual(width)

@@ -350,14 +350,14 @@ export function Catalog() {
       </Section>
 
       <Section title="위 줄과 조작 줄">
-        <p className="catalog-caption">위 줄의 요약: 먼저 무너진 곳 없음 / 있음(빨간 글자)</p>
+        <p className="catalog-caption">좁은 화면의 위 줄에 두는 요약: 먼저 무너진 곳 없음 / 있음(빨간 글자)</p>
         <div className="catalog-floor catalog-controls">
           <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} />
         </div>
         <div className="catalog-floor catalog-controls">
           <SummaryView responseTime="3.0초" errorRate="11%" firstDown="DB" />
         </div>
-        <p className="catalog-caption">아래 조작 줄: 트래픽(슬라이더 + 숫자 칸 + 모양), 시험 길이, 멈춤/이어 가기, 처음부터, 빠르기. 셋째는 부하 테스트가 끝나 멈춘 것. 눌러 볼 수 있다</p>
+        <p className="catalog-caption">좁은 화면의 조작 줄: 트래픽(슬라이더 + 숫자 칸 + 모양), 시험 길이, 멈춤/이어 가기, 처음부터, 빠르기. 셋째는 부하 테스트가 끝나 멈춘 것. 눌러 볼 수 있다</p>
         <ControlsSample />
         <ControlsSample name="멈춘 견본" paused />
         <ControlsSample name="끝난 견본" paused finished />
@@ -451,7 +451,7 @@ function ControlsSample({ name = '사용자', paused = false, finished = false }
         name={name}
         value={traffic}
         shape={shape}
-        initialMax={2000}
+        max={Math.max(2000, traffic)}
         onChange={setTraffic}
         onSlide={setTraffic}
         onSettle={() => undefined}

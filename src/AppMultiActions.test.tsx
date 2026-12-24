@@ -7,6 +7,7 @@ import type { Architecture } from './sim/architecture'
 import { BASELINE_ARCHITECTURE } from './sim/baseline'
 import { exampleById } from './sim/examples'
 import { validateArchitecture } from './sim/validate'
+import { openTraffic } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility } from './test/frames'
 import { memoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
@@ -291,7 +292,7 @@ describe('SPEC-009 여럿을 골랐을 때 — 복제', () => {
     expect(canUndo()).toBe(false)
   })
 
-  it('AC-22 모두 복제해도 검사를 통과하고, 발생원의 줄이 조작 줄에 하나 는다', () => {
+  it('AC-22 모두 복제해도 검사를 통과하고, 발생원의 줄이 트래픽 판에 하나 는다', () => {
     const architecture = renderApp()
     press({ key: 'a', code: 'KeyA', ctrlKey: true })
 
@@ -301,8 +302,8 @@ describe('SPEC-009 여럿을 골랐을 때 — 복제', () => {
     expect(copied.elements).toHaveLength(16)
     expect(copied.connections).toHaveLength(14)
     expect(validateArchitecture(copied)).toEqual([])
-    const controls = within(screen.getByRole('contentinfo'))
-    expect(controls.getAllByRole('slider').map((slider) => slider.getAttribute('aria-label'))).toEqual(['사용자 트래픽', '사용자 2 트래픽'])
-    expect(controls.getByRole('textbox', { name: '사용자 2 초당 요청 수' })).toHaveValue('500')
+    const sheet = within(openTraffic())
+    expect(sheet.getAllByRole('slider').map((slider) => slider.getAttribute('aria-label'))).toEqual(['사용자 트래픽', '사용자 2 트래픽'])
+    expect(sheet.getByRole('textbox', { name: '사용자 2 초당 요청 수' })).toHaveValue('500')
   })
 })

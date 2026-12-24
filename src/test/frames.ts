@@ -90,13 +90,13 @@ export function manualMotion(reduced = false): ManualMotion {
 
 export type ManualScreenWidth = ScreenWidth & { set(wide: boolean): void }
 
-// 테스트가 넓히고 좁히는 화면 폭(760 이상인가). jsdom 에는 matchMedia 가 없다
-export function manualScreenWidth(wide = true): ManualScreenWidth {
+// 테스트가 넓히고 좁히는 화면 폭(760 이상인가). jsdom 에는 matchMedia 가 없다. roomy 가 false 면 넓은 동안에도 1024 미만이다
+export function manualScreenWidth(wide = true, roomy = true): ManualScreenWidth {
   let value = wide
   const listeners = new Set<() => void>()
   return {
     wide: () => value,
-    roomy: () => value,
+    roomy: () => value && roomy,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)

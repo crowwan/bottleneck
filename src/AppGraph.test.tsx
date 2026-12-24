@@ -6,7 +6,7 @@ import { App } from './App'
 import type { SimElement } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
-import { openGraph, openGroup } from './test/frame'
+import { openGraph, openGroup, openTraffic } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -166,7 +166,7 @@ describe('SPEC-005 그래프 띠 — 고른 요소의 선', () => {
     for (const path of past) expect(path).toMatch(/^M.+/)
     const upcoming = pathOf('upcoming')
 
-    fireEvent.change(screen.getByRole('combobox', { name: '사용자 모양' }), { target: { value: 'step' } })
+    fireEvent.change(within(openTraffic()).getByRole('combobox', { name: '사용자 모양' }), { target: { value: 'step' } })
     expect(pathOf('upcoming')).not.toBe(upcoming)
     expect(['traffic', 'incoming', 'limit'].map(pathOf)).toEqual(past)
   })

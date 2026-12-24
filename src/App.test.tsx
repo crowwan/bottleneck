@@ -22,7 +22,7 @@ import {
   type ManualScreenWidth,
   type ManualVisibility,
 } from './test/frames'
-import { noticeRegion, openGraph, openGroup, queryCard } from './test/frame'
+import { noticeRegion, openGraph, openGroup, openTraffic, queryCard } from './test/frame'
 import { failingStorage, memoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
 import { documentFromExample } from './workspace/document'
@@ -105,6 +105,11 @@ function summaryItem(label: string): HTMLElement {
   const item = within(screen.getByRole('banner')).getByText(label).parentElement
   if (!item) throw new Error(`위 줄에 ${label} 칸이 없다`)
   return item
+}
+
+// 요약 조각의 답(SPEC-014): 먼저 무너진 곳, 없으면 "모두 버팀"
+function answer(): HTMLElement {
+  return within(screen.getByRole('banner')).getByRole('status')
 }
 
 // 블록 글자에서 "쌓임 N" 의 N
@@ -226,13 +231,13 @@ describe('SPEC-002 흐름 보기 — 첫 화면', () => {
 })
 
 describe('SPEC-002 흐름 보기 — 위 줄', () => {
-  it('AC-13 위 줄 오른쪽에 응답 시간, 오류율, 먼저 무너진 곳이 계산 결과대로 보인다(초당 500: 68ms, 0%, 없음)', () => {
+  it('AC-13 위 줄 오른쪽에 응답 시간, 오류율, 먼저 무너진 곳이 계산 결과대로 보인다(초당 500: 68ms, 0%, 모두 버팀)', () => {
     const frames = renderApp()
     runFor(frames, 1, 1)
 
     expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 68ms')
     expect(summaryItem('오류율')).toHaveTextContent('오류율 0%')
-    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 없음')
+    expect(answer()).toHaveTextContent('모두 버팀')
   })
 
   it('AC-8 슬라이더로 초당 1,500 으로 올리고 기다리면 DB 에 "먼저 무너짐", API 서버에 "따라 무너짐", 위 줄의 먼저 무너진 곳이 빨간 "DB" 가 된다', () => {
@@ -243,13 +248,13 @@ describe('SPEC-002 흐름 보기 — 위 줄', () => {
 
     expect(screen.getByRole('group', { name: /^DB, 먼저 무너짐,/ })).toHaveAttribute('data-state', 'down')
     expect(screen.getByRole('group', { name: /^API 서버, 따라 무너짐,/ })).toHaveAttribute('data-state', 'follow')
-    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 DB')
-    expect(within(summaryItem('먼저 무너진 곳')).getByText('DB')).toHaveAttribute('data-down', 'true')
+    expect(answer()).toHaveTextContent('먼저 무너진 곳 DB')
+    expect(answer()).toHaveAttribute('data-down', 'true')
     expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 3.0초')
     expect(summaryItem('오류율')).toHaveTextContent('오류율 11%')
   })
 
-  it('AC-9 슬라이더로 초당 1,000 으로 올리고 기다리면 큐에 "쌓이는 중", 작업 처리에 "밀림" 이 붙고 먼저 무너진 곳은 "없음" 이다', () => {
+  it('AC-9 슬라이더로 초당 1,000 으로 올리고 기다리면 큐에 "쌓이는 중", 작업 처리에 "밀림" 이 붙고 요약은 "모두 버팀" 이다', () => {
     const frames = renderApp()
     slideTo(1000)
     chooseSpeed('16배')
@@ -258,16 +263,15 @@ describe('SPEC-002 흐름 보기 — 위 줄', () => {
     expect(screen.getByRole('group', { name: /^큐, 쌓이는 중,/ })).toHaveAttribute('data-state', 'warn')
     expect(screen.getByRole('group', { name: /^작업 처리, 밀림,/ })).toHaveAttribute('data-state', 'warn')
     expect(screen.queryByText(/무너짐/)).not.toBeInTheDocument()
-    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 없음')
-    expect(within(summaryItem('먼저 무너진 곳')).getByText('없음')).toHaveAttribute('data-down', 'false')
+    expect(answer()).toHaveTextContent('모두 버팀')
+    expect(answer()).toHaveAttribute('data-down', 'false')
   })
 
   it('AC-13 스크린 리더는 먼저 무너진 곳만 읽는다: 알림 영역(status)에는 먼저 무너진 곳만 있고, 숫자가 바뀌어도 그 영역은 바뀌지 않는다', () => {
     const frames = renderApp()
     // 캔버스에는 알림 한 줄의 알림 영역이 따로 있다(SPEC-004)
-    const status = within(screen.getByRole('banner')).getByRole('status')
-    expect(status).toBe(summaryItem('먼저 무너진 곳'))
-    expect(status).toHaveTextContent('먼저 무너진 곳 없음')
+    const status = answer()
+    expect(status).toHaveTextContent(/^모두 버팀$/)
     expect(status).not.toContainElement(within(screen.getByRole('banner')).getByText('응답 시간'))
     expect(status).not.toContainElement(within(screen.getByRole('banner')).getByText('오류율'))
     // 위 줄에서 바뀌면 읽히는 영역은 이것 하나다(알림 영역은 역할이 아니라 속성이기도 해서 속성으로 찾는다)
@@ -706,7 +710,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     openGraph()
     runFor(frames, 5, 1)
     expect(line('traffic')).not.toBe('')
-    fireEvent.change(screen.getByRole('combobox', { name: '시험 길이' }), { target: { value: '600' } })
+    fireEvent.change(within(openTraffic()).getByRole('combobox', { name: '시험 길이' }), { target: { value: '600' } })
 
     expect([line('traffic'), line('response')]).toEqual(['', ''])
     expect(within(graph()).getByText('10:00')).toBeInTheDocument()
@@ -1103,9 +1107,9 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
     expect(selectedNames()).toEqual(['사용자 2, 괜찮음, 초당 0, 고름'])
   })
 
-  it('AC-7 발생원을 놓으면 아래 조작 줄에 그 발생원의 트래픽 줄이 생기고(줄이 둘), 슬라이더의 끝은 그 값의 4배다', () => {
+  it('AC-7 발생원을 놓으면 트래픽 판에 그 발생원의 트래픽 줄이 생기고(줄이 둘), 슬라이더의 끝은 그 값의 4배다', () => {
     renderApp()
-    const controls = within(screen.getByRole('contentinfo'))
+    const controls = within(openTraffic())
     expect(controls.getAllByRole('slider')).toHaveLength(1)
 
     fireEvent.click(paletteButton('발생원'))
