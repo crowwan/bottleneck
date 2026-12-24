@@ -69,7 +69,7 @@ describe('SPEC-014 요약 조각', () => {
       for (let frame = 0; frame < 100; frame += 1) frames.advance(37.5)
     })
     expect(answer).toHaveTextContent(/^먼저 무너진 곳 DB$/)
-    expect(summary()).toHaveTextContent(/^먼저 무너진 곳 DB응답 시간 .+오류율 .+비용 시간당/)
+    expect(summary()).toHaveTextContent(/^먼저 무너진 곳 DB응답 시간 .+오류율 .+\$[\d.]+\/시간/)
   })
 
   it('AC-15 폭 1024 미만에서는 응답 시간과 오류율이 없고 답과 비용만 있다', () => {

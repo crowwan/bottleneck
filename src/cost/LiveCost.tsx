@@ -10,7 +10,6 @@ import type { CostStore } from './costStore'
 type LiveCostProps = {
   costs: CostStore
   elements: readonly SimElement[] // 지금 아키텍처의 요소(줄의 이름과 제품)
-  short: boolean // 짧은 글자. 폭 1024 미만
   open: boolean // 내역이 열렸는가. 열린 동안 받는 단축키를 App 이 정해 App 이 갖는다(이름 메뉴와 같다)
   onOpenChange(open: boolean): void
 }
@@ -21,7 +20,7 @@ type LiveCostProps = {
 // - Esc 는 내역만 닫는다(고른 것을 풀지 않는다). Esc 나 단추로 닫으면 포커스는 단추로
 // - 밖을 누르면 닫힌다(포커스는 누른 곳의 것)
 // - 내역 안의 Delete · Backspace 는 고른 요소를 지우지 않는다
-export function LiveCost({ costs, elements, short, open, onOpenChange }: LiveCostProps) {
+export function LiveCost({ costs, elements, open, onOpenChange }: LiveCostProps) {
   const { lines, hourly, monthly } = useSyncExternalStore(costs.subscribe, costs.get)
   const breakdownId = useId()
   const zone = useRef<HTMLDivElement>(null)
@@ -59,7 +58,6 @@ export function LiveCost({ costs, elements, short, open, onOpenChange }: LiveCos
         ref={button}
         hourly={hourly}
         monthly={monthly}
-        short={short}
         expanded={open}
         controls={open ? breakdownId : undefined}
         onToggle={() => (open ? closeToButton() : onOpenChange(true))}

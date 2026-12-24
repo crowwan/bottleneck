@@ -1,0 +1,99 @@
+import { expect, type Page } from '@playwright/test'
+
+// 보이는 글자를 세는 도우미(SPEC-014 AC-31 · 32 · 33). 세는 법은 화면 점검 때의 것(docs/audit/ui-v1/collect.mjs)이라 그때의 숫자와 견줄 수 있다:
+// - 글자 조각: 화면에 보이는 글자 마디(text node) 하나가 하나. "초당"과 "500"처럼 나뉘어 있으면 둘이다. 글자 칸과 고르는 칸의 값도 하나씩
+// - 세지 않는 것: 창 밖, 스크롤하는 상자에 잘린 것, 숨긴 것(visibility, 읽히기만 하는 글자)
+// - 굵은 글씨: 그 가운데 굵기가 600 이상인 것
+
+// 화면의 구역. 창 전체의 틀이 바뀌어 점검 때의 구역(위 줄 · 그래프 띠 · 설정 패널)을 지금 조각으로 잇는다. 어디에도 없는 것은 "그 밖"(알림 · 전체 보기)
+const REGIONS = [
+  ['문서', '.piece[data-place="doc"]'],
+  ['요약', '.piece[data-place="summary"]'],
+  ['놓기', '.piece[data-place="palette"]'],
+  ['카드', '.card'],
+  ['그래프 판', '.sheet[data-place="graph"]'],
+  ['조작', '.piece[data-place="controls"]'],
+  ['캔버스', '.floating-floor'],
+] as const
+
+export type TextPiece = { region: string; text: string; bold: boolean }
+
+export type Count = {
+  pieces: TextPiece[]
+  covered: Record<string, number> // 조각마다 가리는 넓이(창에 대한 %)
+}
+
+export async function countText(page: Page): Promise<Count> {
+  return page.evaluate((regions) => {
+    const BOLD = 600 // --weight-bold
+    const isCut = (el: Element, rect: DOMRect): boolean => {
+      for (let box: Element | null = el; box !== null && box !== document.body; box = box.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(box)
+        if (!/(auto|scroll|hidden)/.test(overflowX + overflowY)) continue
+        const edge = box.getBoundingClientRect()
+        if (rect.top >= edge.bottom || rect.bottom <= edge.top || rect.left >= edge.right || rect.right <= edge.left) return true
+      }
+      return false
+    }
+    const isShown = (el: Element, rect: DOMRect): boolean => {
+      if (rect.width < 1 || rect.height < 1 || rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return false
+      const style = getComputedStyle(el)
+      if (style.visibility === 'hidden' || style.clipPath === 'inset(50%)' || style.clip === 'rect(0px, 0px, 0px, 0px)') return false
+      return !isCut(el, rect)
+    }
+    const pieceOf = (el: Element, text: string): { region: string; text: string; bold: boolean } => ({
+      region: regions.find(([, selector]) => el.closest(selector) !== null)?.[0] ?? '그 밖',
+      text,
+      bold: Number(getComputedStyle(el).fontWeight) >= BOLD,
+    })
+
+    const pieces: { region: string; text: string; bold: boolean }[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const text = node.textContent?.trim() ?? ''
+      const el = node.parentElement
+      if (text === '' || el === null) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      if (isShown(el, range.getBoundingClientRect())) pieces.push(pieceOf(el, text))
+    }
+    for (const field of document.querySelectorAll('input:not([type=range]):not([type=file]):not([type=radio]):not([type=checkbox]), select')) {
+      if (!isShown(field, field.getBoundingClientRect())) continue
+      const value = field instanceof HTMLSelectElement ? field.selectedOptions[0]?.text : field instanceof HTMLInputElement ? field.value : ''
+      pieces.push(pieceOf(field, value ?? ''))
+    }
+
+    // 뜬 조각끼리는 겹치지 않으므로(AC-2 · 28) 넓이를 더한다
+    const covered: Record<string, number> = {}
+    for (const [name, selector] of regions) {
+      if (name === '캔버스') continue
+      const box = document.querySelector(selector)?.getBoundingClientRect()
+      if (box !== undefined) covered[name] = (box.width * box.height * 100) / (innerWidth * innerHeight)
+    }
+    return { pieces, covered }
+  }, REGIONS)
+}
+
+export type Limits = { pieces: number; bold: number; covered: number }
+
+const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0)
+
+// 상한과 견준다. 넘으면 실패 글에 조각마다의 수와 글자가 나와, 다음에 무엇이 늘었는지 알 수 있다
+export function expectWithin(count: Count, limits: Limits, when: string): void {
+  const measured = { pieces: count.pieces.length, bold: count.pieces.filter((piece) => piece.bold).length, covered: sum(Object.values(count.covered)) }
+  const lines = [...REGIONS.map(([name]) => name), '그 밖'].map((name) => {
+    const inside = count.pieces.filter((piece) => piece.region === name)
+    const texts = inside.map(({ text, bold }) => (bold ? `**${text}**` : text)).join(' | ')
+    return `  ${name} ${inside.length}(굵게 ${inside.filter((piece) => piece.bold).length}, 가림 ${(count.covered[name] ?? 0).toFixed(2)}%): ${texts}`
+  })
+  const report = [
+    `${when}: 글자 조각 ${measured.pieces}/${limits.pieces}, 굵은 글씨 ${measured.bold}/${limits.bold}, 가리는 넓이 ${measured.covered.toFixed(2)}/${limits.covered}%. 넘으면 상한을 올리지 말고 글자를 줄인다`,
+    ...lines,
+  ].join('\n')
+  // 아무것도 못 세고 지나가지 않게: 조각 넷은 늘 있다
+  expect(Object.keys(count.covered), report).toEqual(expect.arrayContaining(['문서', '요약', '놓기', '조작']))
+  expect(measured.pieces, report).toBeLessThanOrEqual(limits.pieces)
+  expect(measured.bold, report).toBeLessThanOrEqual(limits.bold)
+  expect(measured.covered, report).toBeLessThanOrEqual(limits.covered)
+}

@@ -63,7 +63,7 @@ async function openHardest(page: Page): Promise<void> {
 test.describe('SPEC-013 위 줄의 비용 단추', () => {
   test('AC-9 처음 화면의 위 줄에 값이 보이고, 흐름이 돌면 오른다', async ({ page }) => {
     await page.goto('/')
-    await expect(costOf(page)).toHaveText(/비용 시간당 \$1\.61/)
+    await expect(costOf(page)).toHaveText(/^\$1\.61\/시간/)
     await expect(costOf(page)).toHaveAccessibleName('비용 시간당 $1.61, 한 달 $1,177. 내역 보기')
   })
 
@@ -78,7 +78,7 @@ test.describe('SPEC-013 위 줄의 비용 단추', () => {
       await page.setViewportSize({ width, height })
       await page.goto('/')
       await opened(page)
-      await expect(costOf(page)).toHaveText(width < 1024 ? /^\$1\.61\/시간/ : /^비용 시간당 \$1\.61/)
+      await expect(costOf(page)).toHaveText(/^\$1\.61\/시간/)
       const fits = { rows, overlaps: false, outside: false, pageWidth: width }
       expect(await layoutOf(page), '보통').toEqual(fits)
 
@@ -226,7 +226,7 @@ test.describe('SPEC-013 비용 보기 — 전체 흐름', () => {
     await openFromMenu(page, '자동 확장하는 API')
 
     // 1배라 뛰는 1:00 까지 실제 1분이다. 초당 150 이 흐르는 값이 되면 멈추고 읽는다: ALB 0.0657 + 클러스터 0.10 + 노드 하나 0.1003 + RDS 크게 0.4688
-    await expect(costOf(page)).toHaveText(/비용 시간당 \$0\.73/)
+    await expect(costOf(page)).toHaveText(/^\$0\.73\/시간/)
     await page.getByRole('button', { name: '멈춤' }).click()
     await costOf(page).click()
     await expect(clusterRow).toContainText('$0.20')
@@ -242,7 +242,7 @@ test.describe('SPEC-013 비용 보기 — 전체 흐름', () => {
     await page.getByRole('button', { name: '이어 가기' }).click()
     await expect(finished).toBeVisible({ timeout: 90_000 })
     await expect(clock).toHaveText('5:00')
-    await expect(costOf(page)).toHaveText(/비용 시간당 \$0\.94/)
+    await expect(costOf(page)).toHaveText(/^\$0\.94\/시간/)
     await costOf(page).click()
     await expect(clusterRow).toContainText('$0.40')
     await expect(clusterRow).toContainText('클러스터 $0.10 + m7g.large × 3')
@@ -256,7 +256,7 @@ test.describe('SPEC-013 비용 보기 — 전체 흐름', () => {
     const panel = page.getByRole('region', { name: '고른 것' })
     await panel.getByRole('combobox', { name: '인스턴스 종류' }).selectOption('m7g.2xlarge')
     await expect(panel.getByText('노드 하나에 시간당 $0.40')).toBeVisible()
-    await expect(costOf(page)).toHaveText(/비용 시간당 \$1\.04/)
+    await expect(costOf(page)).toHaveText(/^\$1\.04\/시간/)
     await costOf(page).click()
     await expect(clusterRow).toContainText('$0.50')
     await expect(clusterRow).toContainText('클러스터 $0.10 + m7g.2xlarge × 1')

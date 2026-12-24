@@ -75,13 +75,13 @@ describe('디자인 카탈로그', () => {
     for (const text of ['+4', '+4 노드']) expect(within(pictures[3]).getAllByText(text).length).toBeGreaterThan(0)
   })
 
-  it('SPEC-013 비용 단추가 있는 위 줄을 폭 1280 · 760 · 390 에서 보통 · 긴 값 · 넓은 글꼴로 보이고, 1024 미만은 짧은 글자다', () => {
+  it('SPEC-013 비용 단추가 있는 위 줄을 폭 1280 · 760 · 390 에서 보통 · 긴 값 · 넓은 글꼴로 보인다', () => {
     render(<Catalog />)
     const section = screen.getByRole('region', { name: '비용 단추가 있는 위 줄' })
     const buttons = within(section).getAllByRole('button', { name: /^비용 시간당/ })
 
     expect(buttons.map((button) => button.textContent)).toEqual([
-      ...['비용 시간당 $0.50▾', '비용 시간당 $12,345▾', '비용 시간당 $12,345▾'],
+      ...['$0.50/시간▾', '$12,345/시간▾', '$12,345/시간▾'],
       ...['$0.50/시간▾', '$12,345/시간▾', '$12,345/시간▾'],
       ...['$0.50/시간▾', '$12,345/시간▾', '$12,345/시간▾'],
       '$3.33/시간▾',
