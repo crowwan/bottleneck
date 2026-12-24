@@ -15,10 +15,12 @@ import { V5_STORED_CURRENT, V5_STORED_KEPT } from '../test/savedV5'
 import { memoryStorage } from '../test/storage'
 import { documentFromExample, isOpenUntouched, type WorkDocument } from './document'
 import { CURRENT_KEY, KEPT_KEY, hasSavedDocument, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
+import { changeCurrent, declineTidy, openDocument, restoreKept } from './workspace'
 
 const API_DB = documentFromExample(exampleById('apiDb'))
 const CACHED_API = documentFromExample(exampleById('cachedApi'))
 const ASYNC_QUEUE = documentFromExample(exampleById('asyncQueue'))
+const OLD_API_DB = documentFromExample(exampleBeforeFrames('apiDb'))
 const OLD_ASYNC_QUEUE = documentFromExample(exampleBeforeFrames('asyncQueue')) // v0.3 까지 저장한 것의 자리
 
 // 모든 읽기·쓰기가 던지는 저장소(사생활 보호 모드, 용량 초과)
@@ -136,6 +138,20 @@ describe('SPEC-004 저장과 예시 — 브라우저에서 읽기', () => {
   })
 })
 
+describe('SPEC-016 정리 — 알림을 닫은 문서', () => {
+  it('AC-19 닫은 것이 문서와 같이 저장되고, 방금 것으로 갔다가 되살려도 남는다. 고친 것이 되지는 않는다', () => {
+    const storage = memoryStorage()
+    saveWorkspace(storage, declineTidy({ current: OLD_API_DB, kept: null }))
+    const { current } = loadWorkspace(storage).workspace
+    expect(current).toEqual({ ...OLD_API_DB, tidyDeclined: true })
+
+    const edited = changeCurrent({ current, kept: null }, { name: '고친 것' })
+    const restored = restoreKept(openDocument(edited, CACHED_API).workspace)
+    expect(restored?.workspace.current).toMatchObject({ name: '고친 것', tidyDeclined: true })
+    expect(restored && openDocument(restored.workspace, CACHED_API).workspace.current.tidyDeclined).toBeUndefined()
+  })
+})
+
 describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', () => {
   // v0.1.0 의 저장 값: { modified, file }, file 은 판 1 의 글자
   const v1Value = (modified: boolean) => JSON.stringify({ modified, file: V1_API_DB_TEXT })
@@ -143,15 +159,16 @@ describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', (
   it('AC-39 판 1 로 저장된 지금 문서와 방금 것이 알림 없이 열리고, 모양은 일정·길이는 5분이다', () => {
     const storage = memoryStorage({ [CURRENT_KEY]: v1Value(false), [KEPT_KEY]: v1Value(true) })
     expect(loadWorkspace(storage)).toEqual({
-      workspace: { current: API_DB, kept: { ...API_DB, modified: true } },
+      workspace: { current: OLD_API_DB, kept: { ...OLD_API_DB, modified: true } },
       unreadable: false,
     })
-    expect(API_DB.architecture.duration).toBe(300)
+    expect(OLD_API_DB.architecture.duration).toBe(300)
   })
 
-  it('판 1 로 저장된 손대지 않은 예시도 이름 메뉴에서 지금 열린 것이다', () => {
+  it('판 1 로 저장된 손대지 않은 예시는 그때의 예시와 같다. 지금의 예시는 자리가 달라(SPEC-016) 이름 메뉴에서 지금 열린 것이 아니다', () => {
     const { current } = loadWorkspace(memoryStorage({ [CURRENT_KEY]: v1Value(false) })).workspace
-    expect(isOpenUntouched(current, API_DB)).toBe(true)
+    expect(isOpenUntouched(current, OLD_API_DB)).toBe(true)
+    expect(isOpenUntouched(current, API_DB)).toBe(false)
     expect(isOpenUntouched(current, CACHED_API)).toBe(false)
   })
 

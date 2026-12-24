@@ -1,0 +1,44 @@
+// 끄는 동안 보여 줄 것(SPEC-016 "맞는 자리에 놓이기"): 들 틀과, 놓으면 옮겨질 자리. 순수 함수. 놓을 때와 같은 규칙으로 구한다
+import { applyCommand, firstProductOf } from '../edit/commands'
+import { shifted } from '../edit/fit'
+import type { Spot } from '../edit/footprint'
+import { firstUnusedNumber } from '../edit/ids'
+import { landingOf } from '../edit/moves'
+import type { Architecture, Kind } from '../sim/architecture'
+import { PRODUCTS, type NetworkPlace } from '../sim/products'
+import { FRAMES_OF_PLACE, type DiagramFrameKind } from './diagramRects'
+
+export type DragPreview = {
+  readonly homes: readonly DiagramFrameKind[]
+  readonly spots: readonly Spot[] // 지금 자리에 그대로 놓이면 비어 있다
+}
+
+// 끌고 있는 것: 캔버스의 블록들(before 는 끌기 전의 아키텍처), 또는 놓기 줄에서 끌어온 종류(spot 은 블록 왼쪽 위의 격자 자리)
+export type Dragged = { readonly ids: readonly string[]; readonly before: Architecture } | { readonly kind: Kind; readonly spot: Spot }
+
+export const NO_PREVIEW: DragPreview = { homes: [], spots: [] }
+
+export function dragPreviewOf(architecture: Architecture, dragged: Dragged | null): DragPreview {
+  if (dragged === null) return NO_PREVIEW
+  return 'ids' in dragged ? previewOfBlocks(architecture, dragged.ids, dragged.before) : previewOfKind(architecture, dragged.kind, dragged.spot)
+}
+
+function previewOfBlocks(architecture: Architecture, ids: readonly string[], before: Architecture): DragPreview {
+  const held = architecture.elements.filter(({ id }) => ids.includes(id))
+  const homes = homesOf(held.map(({ product }) => PRODUCTS[product].network))
+  const shift = landingOf(architecture, before, ids)
+  if (shift === null) return { homes, spots: before.elements.filter(({ id }) => ids.includes(id)) } // 끌기 전 자리로 돌아간다
+  return { homes, spots: shift.x === 0 && shift.y === 0 ? [] : held.map((element) => shifted(element, shift)) }
+}
+
+function previewOfKind(architecture: Architecture, kind: Kind, spot: Spot): DragPreview {
+  const homes = homesOf([PRODUCTS[firstProductOf(kind)].network])
+  const result = applyCommand(architecture, { type: 'addElement', kind, ...spot }, firstUnusedNumber(architecture))
+  const placed = result.ok ? result.architecture.elements.find(({ id }) => id === result.created.elementId) : undefined
+  return { homes, spots: placed && (placed.x !== spot.x || placed.y !== spot.y) ? [placed] : [] }
+}
+
+// 드는 자리마다 가장 안쪽 틀
+function homesOf(places: readonly NetworkPlace[]): readonly DiagramFrameKind[] {
+  return [...new Set(places.flatMap((place) => FRAMES_OF_PLACE[place].slice(0, 1)))]
+}

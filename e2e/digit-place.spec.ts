@@ -1,10 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, type Box, boxOf, canvasOf, emptyFloorPoint, expectInView, innerAreaOf, noticeOf, opened, paletteButton, openTwoRows } from './docPage'
+import { blockNamed, blocksOf, type Box, boxOf, canvasOf, expectInView, innerAreaOf, noticeOf, openBlank, opened, paletteButton } from './docPage'
 
 // SPEC-009 숫자 키로 이어 놓기(#185) 가운데 실제 배치·포커스·칸이 있어야 확인되는 것: 오른쪽에 놓이는 자리와 화면이 따라가는 것,
 // 보이는 곳의 가운데, 숫자 칸에 들어가는 글자, 놓기 줄 숫자의 자리. 앱 안의 규칙은 src/AppDigitPlace.test.tsx
 
-const COLUMN = 200 // 이어 놓는 오른쪽 한 칸
 const BLOCK_W = 116 // --block-w
 const ELEMENT_COUNT = 8
 
@@ -30,15 +29,13 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
-  test('AC-1·AC-2 로드 밸런서에서 3 → 4 → 3 이면 한 칸씩 오른쪽에 줄줄이 놓이고 이어진다', async ({ page }) => {
+  test('AC-1·AC-2 로드 밸런서에서 3 → 4 → 3 이면 줄줄이 놓이고 이어진다(자리는 e2e/frame-placement.spec.ts)', async ({ page }) => {
     await blockNamed(page, 'ALB').click()
-    const alb = await boxOf(blockNamed(page, 'ALB'))
-    const zoom = alb.width / BLOCK_W
+    const zoom = (await boxOf(blockNamed(page, 'ALB'))).width / BLOCK_W
 
     await page.keyboard.press('3')
     await expectSelected(page, 'EKS')
     await expect(blockNamed(page, 'EKS')).toBeFocused()
-    expect((await boxOf(blockNamed(page, 'EKS'))).x).toBeCloseTo(alb.x + COLUMN * zoom, 0)
     await page.keyboard.press('4')
     await expectSelected(page, 'SQS')
     await expect(blockNamed(page, 'SQS')).toBeFocused()
@@ -50,9 +47,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
       await expect(lineNamed(page, line)).toHaveCount(1)
     }
     const eks2 = await boxOf(blockNamed(page, 'EKS 2'))
-    // 화면이 따라갔을 수 있어 앞 블록의 지금 자리에서 잰다
     const albNow = await boxOf(blockNamed(page, 'ALB'))
-    expect(eks2.x).toBeCloseTo(albNow.x + COLUMN * 3 * zoom, 0)
 
     // 포커스가 새 블록에 있어 화살표 키가 새 요소를 옮긴다
     await page.keyboard.press('ArrowRight')
@@ -62,7 +57,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
   test('AC-38 놓은 직후에는 올리면 뜨는 정보가 뜨지 않고, 포인터를 움직이거나 탭으로 다시 오면 뜬다', async ({ page }) => {
     const tip = page.getByRole('tooltip')
-    await blockNamed(page, 'ALB').click()
+    await blockNamed(page, 'API 서버').click()
     await expect(tip).toHaveCount(1)
 
     for (const [digit, name] of [['3', 'EKS'], ['4', 'SQS']]) {
@@ -75,10 +70,10 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
       await expect(tip).toHaveCount(0)
     }
 
-    // 조각에 가려지지 않는 위 줄의 블록에 올린다
-    const cache = centerOf(await boxOf(blockNamed(page, '캐시')))
-    await page.mouse.move(cache.x + 3, cache.y)
-    await expect(tip).toContainText('캐시 · ElastiCache')
+    // 화면이 따라간 뒤에도 조각에 가려지지 않는 블록에 올린다
+    const api = centerOf(await boxOf(blockNamed(page, 'API 서버')))
+    await page.mouse.move(api.x + 3, api.y)
+    await expect(tip).toContainText('API 서버')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Shift+Tab')
     await expect(blockNamed(page, 'SQS')).toBeFocused()
@@ -87,22 +82,24 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
   test('AC-40 화면 밖까지 이어 놓으면 놓을 때마다 새 블록이 이름표까지 보이게 화면이 따라간다. 확대는 그대로고, 되돌리기·다시 하기로는 움직이지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
-    await openTwoRows(page)
-    await blockNamed(page, 'ALB').click()
-    const alb = await boxOf(blockNamed(page, 'ALB'))
-    for (const [index, name] of ['EKS', 'EKS 2', 'EKS 3', 'EKS 4'].entries()) {
+    // 컴퓨트만 이으면 모두 클러스터 안이라 한 칸씩 오른쪽으로 놓인다
+    await openBlank(page)
+    await page.keyboard.press('3')
+    await expect(blockNamed(page, 'EKS')).toBeFocused()
+    const first = await boxOf(blockNamed(page, 'EKS'))
+    for (const [index, name] of ['EKS 2', 'EKS 3', 'EKS 4', 'EKS 5'].entries()) {
       await page.keyboard.press('3')
-      await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + index + 1)
+      await expect(blocksOf(page)).toHaveCount(index + 2)
       await expect(blockNamed(page, name)).toBeFocused()
       await expectInView(page, [name])
     }
-    const moved = await boxOf(blockNamed(page, 'ALB'))
-    expect(moved.width).toBeCloseTo(alb.width, 3)
-    expect(moved.x).toBeLessThan(alb.x)
+    const moved = await boxOf(blockNamed(page, 'EKS'))
+    expect(moved.width).toBeCloseTo(first.width, 3)
+    expect(moved.x).toBeLessThan(first.x)
 
     await page.keyboard.press('ControlOrMeta+z')
-    await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 3)
-    expect(await boxOf(blockNamed(page, 'ALB'))).toEqual(moved)
+    await expect(blocksOf(page)).toHaveCount(4)
+    expect(await boxOf(blockNamed(page, 'EKS'))).toEqual(moved)
 
     // 다시 하기로 화면 밖에 되살아나도 따라가지 않는다: 새 블록이 나간 자리까지 화면을 민 뒤 다시 한다
     const canvas = await boxOf(canvasOf(page))
@@ -112,21 +109,21 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
     await page.mouse.down()
     await page.mouse.move(floor.x + 400, floor.y, { steps: 8 })
     await page.mouse.up()
-    await expect.poll(async () => (await boxOf(blockNamed(page, 'ALB'))).x).toBeGreaterThan(moved.x + 390)
-    const panned = await boxOf(blockNamed(page, 'ALB'))
+    await expect.poll(async () => (await boxOf(blockNamed(page, 'EKS'))).x).toBeGreaterThan(moved.x + 390)
+    const panned = await boxOf(blockNamed(page, 'EKS'))
     await page.keyboard.press('ControlOrMeta+Shift+z')
-    await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 4)
-    expect((await boxOf(blockNamed(page, 'EKS 4'))).x).toBeGreaterThan(canvas.x + canvas.width)
-    expect(await boxOf(blockNamed(page, 'ALB'))).toEqual(panned)
+    await expect(blocksOf(page)).toHaveCount(5)
+    expect((await boxOf(blockNamed(page, 'EKS 5'))).x).toBeGreaterThan(canvas.x + canvas.width)
+    expect(await boxOf(blockNamed(page, 'EKS'))).toEqual(panned)
   })
 
   test('AC-40 이어 놓은 요소가 이미 다 보이면 화면이 움직이지 않는다', async ({ page }) => {
     // 멀리서 본다
     const canvas = await boxOf(canvasOf(page))
-    await page.mouse.move(canvas.x + canvas.width / 2, 100)
+    await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
     await page.mouse.wheel(0, 600)
     await expect.poll(async () => (await boxOf(blockNamed(page, 'ALB'))).width / BLOCK_W).toBeLessThan(0.6)
-    await blockNamed(page, 'ALB').click()
+    await blockNamed(page, 'API 서버').click() // 카드에 가려지지 않아 고를 때 밀리지 않는다
     const alb = await boxOf(blockNamed(page, 'ALB'))
 
     await page.keyboard.press('3')
@@ -137,18 +134,21 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
   })
 
   test('AC-40 고른 것 없이 거듭 놓아 비켜 간 요소가 화면 밖이면 화면이 따라간다', async ({ page }) => {
-    await openTwoRows(page)
-    const alb = await boxOf(blockNamed(page, 'ALB'))
-    for (const name of ['EKS', 'EKS 2']) {
+    await openBlank(page)
+    await page.keyboard.press('3')
+    await expect(blockNamed(page, 'EKS')).toBeFocused()
+    await page.keyboard.press('Escape')
+    const first = await boxOf(blockNamed(page, 'EKS'))
+    for (const name of ['EKS 2', 'EKS 3']) {
       await page.keyboard.press('3')
       await expect(blockNamed(page, name)).toBeFocused()
       await expectInView(page, [name])
       await page.keyboard.press('Escape')
       await expect(blockNamed(page, name)).not.toHaveAccessibleName(/, 고름$/)
     }
-    const moved = await boxOf(blockNamed(page, 'ALB'))
-    expect(moved.width).toBeCloseTo(alb.width, 3)
-    expect(moved.y).toBeLessThan(alb.y)
+    const moved = await boxOf(blockNamed(page, 'EKS'))
+    expect(moved.width).toBeCloseTo(first.width, 3)
+    expect(moved.y).toBeLessThan(first.y)
   })
 
   test('AC-3 이을 수 없는 종류면 놓이지 않고 이유가 캔버스의 알림 한 줄로 보인다', async ({ page }) => {
@@ -160,13 +160,8 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
     await expect(undoOf(page)).toBeDisabled()
   })
 
-  test('AC-4 고른 것이 없으면 캔버스에 보이는 곳의 가운데에 놓이고 고른 상태다', async ({ page }) => {
-    // 빈 곳에 놓이게 화면을 옆으로 민다(겹치면 비켜 놓인다)
-    const floor = await emptyFloorPoint(page)
-    await page.mouse.move(floor.x, floor.y)
-    await page.mouse.down()
-    await page.mouse.move(floor.x, floor.y + 560, { steps: 8 })
-    await page.mouse.up()
+  test('AC-4 빈 캔버스에서 고른 것이 없으면 보이는 곳의 가운데에 놓이고 고른 상태다(요소가 있으면 제 틀의 곁이다, SPEC-016)', async ({ page }) => {
+    await openBlank(page)
 
     await page.keyboard.press('5')
 

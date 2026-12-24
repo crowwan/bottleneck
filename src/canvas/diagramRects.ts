@@ -19,14 +19,31 @@ export const DIAGRAM_FRAME_NAMES: Record<DiagramFrameKind, string> = {
   data: '데이터 서브넷',
 }
 
+// 블록 하나의 상자(배지 · 이름표까지)와 드는 자리
+export type PlacedBox = { readonly network: NetworkPlace; readonly rect: Rect }
+
 // 바깥 틀부터. 드는 것이 없는 틀은 없다. clusterFrame 은 클러스터 틀의 네모(frameRect.ts)이고 프라이빗 서브넷이 통째로 감싼다
 export function diagramFramesOf(elements: readonly SimElement[], clusterFrame: Rect | null): DiagramFrame[] {
-  const boxesIn = (place: NetworkPlace) => elements.filter(({ product }) => PRODUCTS[product].network === place).map(blockBoxOf)
+  return framesAround(elements.map((element) => ({ network: PRODUCTS[element.product].network, rect: blockBoxOf(element) })), clusterFrame)
+}
+
+// 상자를 이미 구해 둔 쪽(맞는 자리 찾기, src/edit/fit.ts)은 이것을 바로 부른다
+export function framesAround(boxes: readonly PlacedBox[], clusterFrame: Rect | null): DiagramFrame[] {
+  const boxesIn = (place: NetworkPlace) => boxes.filter(({ network }) => network === place).map(({ rect }) => rect)
 
   const subnets = SUBNETS.flatMap((kind) => frameAround(kind, kind === 'private' && clusterFrame ? [...boxesIn(kind), clusterFrame] : boxesIn(kind)))
   const vpc = frameAround('vpc', subnets.map(({ rect }) => rect))
   const region = frameAround('region', [...vpc.map(({ rect }) => rect), ...boxesIn('regional')])
   return [...region, ...vpc, ...subnets]
+}
+
+// 그 자리에 드는 것을 감싸는 틀들(안쪽부터). 틀 밖(인터넷)이면 빈 목록
+export const FRAMES_OF_PLACE: Record<NetworkPlace, readonly DiagramFrameKind[]> = {
+  internet: [],
+  regional: ['region'],
+  public: ['public', 'vpc', 'region'],
+  private: ['private', 'vpc', 'region'],
+  data: ['data', 'vpc', 'region'],
 }
 
 // 이름표는 위 여백 안에 놓인다(DiagramFrames.css)

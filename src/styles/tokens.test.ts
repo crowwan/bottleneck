@@ -8,6 +8,7 @@ import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SE
 import { ZONE_EDGE, ZONE_GAP, ZONE_NODE, ZONE_NODE_GAP } from '../canvas/zoneNodes'
 import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
+import { TIDY_ASIDE, TIDY_COLUMN, TIDY_GAP, TIDY_ROW } from '../edit/tidy'
 import { BAR_H, PENDING_LIFT, PLATE_H, PLATE_LOW_H, POD } from '../inside/insideSize'
 import { contrast } from '../test/contrast'
 import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
@@ -456,6 +457,11 @@ describe('디자인 토큰', () => {
     })
   })
 
+  it('SPEC-016 정리의 띄움(src/edit/tidy)은 토큰과 같다', () => {
+    const tokens = ['--tidy-gap-x', '--tidy-gap-y', '--tidy-row', '--tidy-column', '--tidy-aside'].map(pixels)
+    expect(tokens).toEqual([TIDY_GAP.x, TIDY_GAP.y, TIDY_ROW, TIDY_COLUMN, TIDY_ASIDE])
+  })
+
   describe('SPEC-010 클러스터 틀', () => {
     it('네모를 구하는 값(src/canvas/frameRect)은 토큰과 같고, 배지의 자리는 배지와 띄움이 든다', () => {
       expect([pixels('--frame-pad'), pixels('--frame-head-h'), pixels('--text-canvas-sub')]).toEqual([FRAME_PAD, FRAME_HEAD_H, LABEL_TEXT])
@@ -507,10 +513,11 @@ describe('디자인 토큰', () => {
 
     it('선은 바닥과 서브넷의 면에서 3:1, 이름표는 두 면에서 4.5:1 을 넘는다', () => {
       const used = (styles: string, property: string) => [...new Set(rules(styles).flatMap(({ body }) => tokensIn(body.get(property))))]
-      expect(used(diagramStyles, 'stroke')).toEqual(['--color-edge'])
+      expect(used(diagramStyles, 'stroke')).toEqual(['--color-edge', '--color-home']) // 뒤의 것은 끄는 동안 들 틀
       expect(used(frameWordStyles, 'color')).toEqual(['--color-ink-sub', '--color-ink']) // 올리면 먹
       for (const ground of [tokenValue(sheet, '--color-canvas'), subnet()]) {
         expect(contrast(tokenValue(sheet, '--color-edge'), ground)).toBeGreaterThanOrEqual(3)
+        expect(contrast(tokenValue(sheet, '--color-home'), ground)).toBeGreaterThanOrEqual(3)
         expect(contrast(tokenValue(sheet, '--color-ink-sub'), ground)).toBeGreaterThanOrEqual(4.5)
       }
     })

@@ -17,7 +17,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useCallback, useContext, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
-import type { Architecture, SimElement } from '../sim/architecture'
+import type { Architecture, Kind, SimElement } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
@@ -25,7 +25,9 @@ import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
 import { DiagramFrames } from './DiagramFrames'
 import { diagramFramesOf } from './diagramRects'
-import { clusterFrameOf } from './frameRect'
+import { dragPreviewOf, type Dragged } from './dragPreview'
+import { blockBoxOf, clusterFrameOf, unionOf } from './frameRect'
+import { LandingSpots } from './LandingSpots'
 import { createRoadStore } from './roadStore'
 import { RoadContext } from './RoadContext'
 import { InsertContext } from './InsertContext'
@@ -48,14 +50,15 @@ import type { BlockSizes, ConnectionEdge as ConnectionEdgeType, ElementNode as E
 import { useConnecting } from './useConnecting'
 import { useFlow } from './useFlow'
 import { LiveClusterFrame } from './LiveClusterFrame'
-import { boundsWithFrame, fitViewport, initialViewport, MAX_ZOOM, MIN_ZOOM, revealViewport, uncoverViewport } from './viewport'
+import { boundsWithFrame, fitViewport, FRAMED_PADDING, initialViewport, MAX_ZOOM, MIN_ZOOM, revealViewport, uncoverViewport } from './viewport'
 import { TipContext, type TipLink } from '../tip/TipContext'
 import { edgesOf, type TipAnchor } from '../tip/placeTip'
 import { TipLayer } from '../tip/TipLayer'
 import { createTipController, type TipController } from '../tip/tipController'
 import { createTipStore } from '../tip/tipStore'
+import { GRID, snap } from '../edit/fit'
+import type { Spot } from '../edit/footprint'
 import { wordTips } from '../tip/useWordTip'
-import { GRID } from '../edit/commands'
 import { lengthOf } from '../styles/lengthOf'
 import './Canvas.css'
 
@@ -94,6 +97,8 @@ type CanvasProps = {
   onEnterCluster?(): void
   // 안쪽 화면에 덮였는가(SPEC-017). 자리 · 배율 · 고른 것을 잃지 않게 그대로 두되 누르거나 읽히지 않는다
   covered?: boolean
+  // "전체 보기" 옆의 정리 단추(SPEC-016). 넓은 화면은 화면 틀이 같은 단추를 띄우므로 좁은 화면에서만 받는다
+  onTidy?(): void
   // "전체 보기" 옆의 알아보기 단추(SPEC-011). 놓기 줄이 없는 좁은 화면에서만 받는다. 없으면 단추가 없다
   onShowLearn?(): void
   // 앱이 캔버스에 묻고 시키는 길: 놓을 자리, 포커스, 보이는 자리(placement.ts)
@@ -109,7 +114,7 @@ type CanvasProps = {
 // 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다. 선의 굵기는 연결마다 따로 읽는다(RoadContext)
-export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, cover = 'none', onEnterCluster, covered = false, onShowLearn, ref, children }: CanvasProps) {
+export function Canvas({ architecture, loop, dotSources, editActions = null, selection = null, cover = 'none', onEnterCluster, covered = false, onTidy, onShowLearn, ref, children }: CanvasProps) {
   const editable = editActions !== null
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
@@ -120,7 +125,8 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   // 클러스터의 틀(SPEC-010)과 구성도의 틀(SPEC-016). 옮기는 동안 자리를 따라 커지고 줄어든다. 자리·이름·연결이 그대로면 다시 구하지 않는다
   const clusterFrame = useMemo(() => clusterFrameOf(layout), [layout])
   const diagramFrames = useMemo(() => diagramFramesOf(layout.elements, clusterFrame), [layout, clusterFrame])
-  const frame = diagramFrames[0]?.rect ?? null // 가장 바깥의 틀. 전체 보기와 처음 자리가 이것까지 맞춘다
+  // 가장 바깥의 틀과 모든 블록을 배지 · 이름표까지 감싼 네모. 전체 보기와 처음 자리가 이것에 맞춘다
+  const frame = useMemo(() => (layout.elements.length === 0 ? null : unionOf([...layout.elements.map(blockBoxOf), ...diagramFrames.slice(0, 1).map(({ rect }) => rect)])), [layout, diagramFrames])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   const roads = useMemo(() => createRoadStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
@@ -135,6 +141,9 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
   const connecting = useConnecting(architecture, editActions, tips)
   // 키보드로 만든 새 요소(＋ 판 #60, 숫자 키 #185, 복제 #187)에 포커스를 넘기는 길
   const focusRequest = useMemo(() => createFocusRequest(), [])
+  // 끌고 있는 것과, 놓으면 들 틀 · 옮겨질 자리(SPEC-016)
+  const [dragged, setDragged] = useState<Dragged | null>(null)
+  const preview = useMemo(() => dragPreviewOf(layout, dragged), [layout, dragged])
   // 블록을 끄는 동안에는 고른 블록이 카드에 가려져도 캔버스를 밀지 않는다(포인터 밑에서 달아난다). 놓은 뒤에 민다
   const [dragging, setDragging] = useState(false)
   const pickedId = onlyElementId(selection)
@@ -190,11 +199,13 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             onNodeDragStart={(event, node, dragged) => {
               tips.dragStart()
               setDragging(true)
+              setDragged({ ids: dragged.map(({ id }) => id), before: architecture })
               handlers?.onNodeDragStart(event, node, dragged)
             }}
             onNodeDragStop={() => {
               tips.dragEnd()
               setDragging(false)
+              setDragged(null)
               handlers?.onNodeDragStop()
             }}
             onConnectStart={connecting.handlers?.onConnectStart}
@@ -205,16 +216,17 @@ export function Canvas({ architecture, loop, dotSources, editActions = null, sel
             <Background gap={GRID_GAP} size={GRID_DOT} />
             {/* 뷰포트에 붙는 층(까닭은 LiveClusterFrame.tsx) */}
             <EdgeLabelRenderer>
-              <DiagramFrames frames={diagramFrames} />
+              <DiagramFrames frames={diagramFrames} homes={preview.homes} />
+              <LandingSpots spots={preview.spots} />
             </EdgeLabelRenderer>
             {clusterFrame && <LiveClusterFrame loop={loop} rect={clusterFrame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} onEnter={onEnterCluster} />}
             <InitialView refit={!editable} frame={frame} />
             {editable && <UncoverPicked picked={dragging ? null : picked} section={section} />}
-            <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} tips={tips} inserting={inserting} />
+            <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} tips={tips} inserting={inserting} onDragOver={setDragged} />
             {/* 넓은 화면의 "전체 보기"는 화면 틀이 캔버스 밖에 띄운다(WideFrame). 캔버스 안에 두면 조각에 가려진다 */}
             {!editable && (
               <Panel position="bottom-left">
-                <CanvasTools frame={frame} section={section} onShowLearn={onShowLearn} />
+                <CanvasTools frame={frame} section={section} onTidy={onTidy} onShowLearn={onShowLearn} />
               </Panel>
             )}
             {editable && <ConnectingOverlay onCancel={connecting.cancel} />}
@@ -263,7 +275,7 @@ function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
     // id 로 물어야 잰 크기(React Flow 안의 요소)로 범위를 구한다
     const bounds = boundsWithFrame(getNodesBounds(getNodes().map((node) => node.id)), frame)
     const area = innerArea({ width, height }, pieceSizesOf(getComputedStyle(document.documentElement)), cover)
-    placed.current = cover === 'none' ? initialViewport(bounds, area) : fitViewport(bounds, area)
+    placed.current = cover === 'none' ? initialViewport(bounds, area) : fitViewport(bounds, area, FRAMED_PADDING)
     void setViewport(placed.current)
   }, [refit, frame, cover, viewportInitialized, measured, width, height, getNodes, getNodesBounds, getViewport, setViewport])
 
@@ -278,7 +290,7 @@ function useFitView(frame: Rect | null): (section: HTMLElement | null) => void {
   return useCallback((section) => {
     const ids = getNodes().map((node) => node.id)
     if (ids.length === 0 || section === null) return
-    void setViewport(fitViewport(boundsWithFrame(getNodesBounds(ids), frame), innerAreaOf(section, cover)))
+    void setViewport(fitViewport(boundsWithFrame(getNodesBounds(ids), frame), innerAreaOf(section, cover), cover === 'none' ? undefined : FRAMED_PADDING))
   }, [frame, cover, getNodes, getNodesBounds, setViewport])
 }
 
@@ -312,16 +324,23 @@ type PlacementHandleProps = {
   focusRequest: FocusRequest
   tips: TipController
   inserting: Inserting
+  onDragOver(dragged: Dragged | null): void // 놓기 줄에서 끌고 있는 것의 자리(격자마다). 캔버스 밖이거나 끝났으면 null
 }
 
 // 캔버스가 앱에 내주는 길(placement.ts): 놓기 줄이 놓을 자리, 포커스, 전체 보기, 새 요소 따라가기. 화면 좌표 → 캔버스 좌표(screenToFlowPosition)는 여기 안에서만 구한다.
 // 끝에 다시 맞추지 않는다(격자는 놓기 명령이 블록 왼쪽 위에 맞춘다). 블록 크기는 토큰(--block-w·--block-h)에서 읽는다
-function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting }: PlacementHandleProps) {
+function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting, onDragOver }: PlacementHandleProps) {
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow()
   const fitView = useFitView(frame)
   const cover = useContext(CoverContext)
 
   useImperativeHandle(ref, () => {
+    let over: { readonly kind: Kind; readonly spot: Spot } | null = null
+    function showOver(next: typeof over): void {
+      if (next?.kind === over?.kind && next?.spot.x === over?.spot.x && next?.spot.y === over?.spot.y) return
+      over = next
+      onDragOver(next)
+    }
     function spotAt(element: HTMLElement, x: number, y: number) {
       return blockSpotAround(screenToFlowPosition({ x, y }, { snapToGrid: false }), blockSize(element))
     }
@@ -341,9 +360,15 @@ function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting }:
       },
       dragStart: tips.dragStart,
       dragOver(kind, x, y) {
-        return section.current !== null && inserting.hover({ kind }, x, y, blockSize(section.current))
+        const element = section.current
+        if (element === null) return false
+        const isOver = isInside(element.getBoundingClientRect(), x, y) && !isCovered(element, x, y)
+        const spot = isOver ? spotAt(element, x, y) : null
+        showOver(spot && { kind, spot: { x: snap(spot.x), y: snap(spot.y) } })
+        return inserting.hover({ kind }, x, y, blockSize(element))
       },
       dragEnd() {
+        showOver(null)
         inserting.clear()
         tips.dragEnd()
       },
@@ -371,7 +396,7 @@ function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting }:
         if (next) void setViewport(next)
       },
     }
-  }, [screenToFlowPosition, fitView, cover, getViewport, setViewport, section, focusRequest, tips, inserting])
+  }, [screenToFlowPosition, fitView, cover, getViewport, setViewport, section, focusRequest, tips, inserting, onDragOver])
 
   return null
 }
@@ -387,9 +412,9 @@ function blockSize(element: HTMLElement): Size {
   return { width: lengthOf(style, '--block-w'), height: lengthOf(style, '--block-h') }
 }
 
-function CanvasTools({ frame, section, onShowLearn }: { frame: Rect | null; section: RefObject<HTMLElement | null>; onShowLearn?(): void }) {
+function CanvasTools({ frame, section, onTidy, onShowLearn }: { frame: Rect | null; section: RefObject<HTMLElement | null>; onTidy?(): void; onShowLearn?(): void }) {
   const fitView = useFitView(frame)
-  return <CanvasButtons onFitView={() => fitView(section.current)} onShowLearn={onShowLearn} />
+  return <CanvasButtons onFitView={() => fitView(section.current)} onTidy={onTidy} onShowLearn={onShowLearn} />
 }
 
 type FlowHandlers = {
@@ -404,14 +429,17 @@ type FlowHandlers = {
 // React Flow 의 일 → 고치는 처리기. 자리 바뀜은 옮기기(끄는 동안 묶음, 놓으면 dragging 이 false 로 와서 한 단계로 닫는다).
 // 여럿을 끌면 한 번에 블록마다의 바뀜이 오므로 모아서 한 번 옮긴다(SPEC-009). 끄는 블록의 자리만 쓰고 나머지는 명령이 같은 차이로 옮긴다.
 // 누르기는 고른 것. 고르기 바뀜(select)은 받지 않는다: 이미 고른 블록을 누르면 오지 않아 "그 하나만"이 되지 않는다.
-// 이어진 것이 없는 블록 하나를 끌면 놓은 자리의 연결에 끼운다(SPEC-015). 옮긴 것과 한 단계가 되게 묶음을 닫기 전에 한다.
+// 놓은 자리에서 틀이 어긋나면 맞는 자리로 옮긴다(SPEC-016). 이어진 것이 없는 블록 하나를 끌면 놓은 자리의 연결에 끼운다(SPEC-015). 옮긴 것과 한 단계가 되게 묶음을 닫기 전에 한다.
 // 크기 잼(dimensions)은 적어 두었다가 다음에 넘기는 요소에 싣는다(onMeasured). 나머지 바뀜은 React Flow 안에서 끝난다
 function flowHandlers(actions: EditActions, inserting: Inserting, onMeasured: (sizes: BlockSizes) => void): FlowHandlers {
   let grabbed: string | null = null // 끌기를 시작한 블록
+  let held: readonly string[] = [] // 같이 끌리는 블록들
   // 놓음. 자리가 바뀌었으면 마지막 바뀜에서, 제자리에 놓았으면 끌기의 끝(onNodeDragStop)에서 온다
   function finishDrag(): void {
     const dropped = inserting.drop()
     if (dropped) actions.insertMoved(dropped.id, dropped.connection)
+    else if (held.length > 0) actions.land(held)
+    held = []
     actions.settle()
   }
   return {
@@ -433,7 +461,9 @@ function flowHandlers(actions: EditActions, inserting: Inserting, onMeasured: (s
     // 고르지 않은 블록을 끌면 그 하나를 고른다. Shift 를 누른 채면 더하고 빼는 것은 누르기의 몫이다
     // (조금 흔들린 누르기도 끌기로 시작해, 여기서 고르면 이어지는 누르기가 도로 뺀다)
     onNodeDragStart(event, { id, selected }, dragged) {
+      actions.settle() // 화살표로 옮기던 묶음에 이어지지 않게. 돌아갈 자리는 끌기 바로 앞이다
       grabbed = id
+      held = withLead(dragged.map((node) => node.id), id) // 끄는 블록이 격자의 기준이다
       if (dragged.length === 1) inserting.grab(id)
       if (!selected && !event.shiftKey) actions.select(elementsSelection([id]))
     },

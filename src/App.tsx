@@ -10,7 +10,7 @@ import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, DropPlace } from './canvas/placement'
 import { inPlusMenu } from './canvas/inPlusMenu'
 import { ProblemList } from './canvas/ProblemList'
-import { insertReasonText, placeAfterReasonText } from './canvas/problemText'
+import { BLOCKED_TEXT, insertReasonText, MISFIT_TEXT, placeAfterReasonText, RETURNED_TEXT, TIDY } from './canvas/problemText'
 import {
   addElements,
   elementsSelection,
@@ -38,7 +38,9 @@ import { sourcesOf, type TrafficSource } from './controls/traffic'
 import { connectableKinds, endsOf, newElementName, type EditCommand } from './edit/commands'
 import { canRedo, canUndo, createEditor, edit, endBatch, redo, undo, type Editor } from './edit/editor'
 import { createEditorStore, type EditorStore } from './edit/editorStore'
-import { insertMoved, moveBy, moveTo } from './edit/moves'
+import { isMisfit, snap } from './edit/fit'
+import type { Spot } from './edit/footprint'
+import { insertMoved, land, moveTo, nudge } from './edit/moves'
 import { pickedClusterOf } from './cluster/clusterView'
 import { LiveCluster } from './cluster/LiveCluster'
 import { LiveClusterCounts } from './cluster/LiveClusterCounts'
@@ -142,7 +144,7 @@ export function App({
   const [opened, setOpened] = useState(() => ({ document: workspace.get().workspace.current, count: 0 }))
   const name = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.name)
   const saveState = useSyncExternalStore(workspace.subscribe, () => workspace.get().saveState)
-  const { wide, roomy } = useScreenWidth(screenWidth)
+  const { wide, roomy, cornered } = useScreenWidth(screenWidth)
   const [running, setRunning] = useState(true)
   const [speed, setSpeed] = useState(1)
   // 지금 도는 계산 고리(문제 목록 화면이면 null). 다른 것을 열 때 끝나서 멈춘 것인지 묻는다
@@ -257,6 +259,7 @@ export function App({
           visibility={visibility}
           wide={wide}
           roomy={roomy}
+          cornered={cornered}
           notices={notices}
           onNoticeClosed={focusNameButton}
           running={running}
@@ -321,7 +324,6 @@ function ProblemView({ docParts, problems, speed, wide, roomy, onToggleShortcuts
   }
   return (
     <WideFrame
-      roomy={roomy}
       doc={docParts}
       summary={<SummaryPieceView values={null} brief={!roomy} />}
       palette={<Palette canUndo={false} canRedo={false} onUndo={ignore} onRedo={ignore} showDigits onShowLearn={onToggleLearn} onShowShortcuts={onToggleShortcuts} />}
@@ -368,6 +370,7 @@ type LiveViewProps = {
   visibility?: Visibility
   wide: boolean
   roomy: boolean // 폭이 1024 이상인가(wideScreen.ts). 아니면 요약에 답만 있고 조작 조각에 슬라이더가 없다
+  cornered: boolean // "전체 보기"와 "정리"가 왼쪽 아래 구석에 드는 폭인가(wideScreen.ts)
   // 알림을 올리는 길: 이 안의 다른 곳(저장·파일)이 notices.show(...)·showUntilClosed(...) 를 부른다
   notices: NoticeStore
   // 열지 못한 알림을 닫은 뒤(닫기 단추가 사라져 포커스가 문서로 떨어지지 않게 받는 쪽이 포커스를 옮긴다)
@@ -403,7 +406,7 @@ type LiveViewProps = {
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나 또는 클러스터)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·카드 없이 보기만 한다
-function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, frames, visibility, wide, roomy, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
+function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, frames, visibility, wide, roomy, cornered, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -468,7 +471,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   const [leaving, setLeaving] = useState(false)
   const enteredBy = useRef<EnteredBy>('key')
   const cardEnter = useRef<HTMLButtonElement>(null)
-  // 새로 생긴 요소가 보이는 곳을 벗어났으면 화면이 따라간다(숫자 키·＋·놓기 줄 누르기·복제, SPEC-009 AC-39·AC-40). 끌어다 놓기와 되돌리기에는 쓰지 않는다
+  // 새로 생기거나 맞는 자리로 옮겨 놓인 요소가 보이는 곳을 벗어났으면 화면이 따라간다(SPEC-009 AC-39·AC-40, SPEC-016). 놓은 자리에 그대로 놓인 것과 되돌리기에는 쓰지 않는다
   const revealCreated = useCallback(
     (ids: readonly string[]) => canvas.current?.reveal(editorStore.get().present.elements.filter(({ id }) => ids.includes(id))),
     [editorStore],
@@ -486,35 +489,78 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         actions.insertMoved(id, connection)
         revealCreated([id])
       },
+      land(ids) {
+        const { editor: landed, landing } = land(editorStore.get(), ids)
+        editorStore.update(() => landed)
+        if (landing === 'moved') revealCreated(ids)
+        if (landing === 'returned') notices.show(RETURNED_TEXT)
+      },
+      moveBy(ids, dx, dy) {
+        const { editor: moved, blocked } = nudge(editorStore.get(), ids, dx, dy)
+        editorStore.update(() => moved)
+        if (blocked) notices.show(BLOCKED_TEXT)
+      },
     }
-  }, [editorStore, revealCreated])
-  // 놓기 줄과 숫자 키로 놓기: 그 자리에 놓거나 연결에 끼우고(SPEC-015), 새 요소를 고른다. 끼운 것은 놓은 곳이 아니라 앞뒤 사이에 와서 화면 밖이면 따라간다.
+  }, [editorStore, revealCreated, notices])
+  // 놓는 명령을 하고 새 요소를 고른다. 명령이 정한 자리가 화면 밖이면 따라간다(dropped: 포인터로 놓은 자리에 그대로 놓였으면 따라가지 않는다).
   // 새 요소 id(받지 않았으면 null)
-  const placeElement = useCallback(
-    (kind: Kind, place: DropPlace): string | null => {
-      const result = edit(
-        editorStore.get(),
-        'spot' in place ? { type: 'addElement', kind, x: place.spot.x, y: place.spot.y } : { type: 'insertElement', connection: place.connection, element: { kind } },
-      )
+  const placeBy = useCallback(
+    (command: EditCommand, dropped?: Spot): string | null => {
+      const result = edit(editorStore.get(), command)
       if (!result.ok || result.created.elementId === null) return null
       editorStore.update(() => result.editor)
       setSelection(elementsSelection([result.created.elementId]))
-      if ('connection' in place) revealCreated([result.created.elementId])
+      const placed = result.editor.present.elements.find(({ id }) => id === result.created.elementId)
+      const stayed = dropped !== undefined && placed?.x === snap(dropped.x) && placed.y === snap(dropped.y)
+      if (!stayed) revealCreated([result.created.elementId])
       return result.created.elementId
     },
     [editorStore, revealCreated],
   )
-  // 놓기 줄을 누르기·고른 것 없이 숫자 키: 보이는 곳의 가운데에. 겹쳐 비켜 놓이면 화면 밖일 수 있다
-  const placeAtCenter = useCallback(
+  // 연결의 앞뒤 사이에 끼운다(SPEC-015): 놓기 줄에서 끌어다 놓기, 연결을 고른 채 숫자 키
+  const insertInto = useCallback((kind: Kind, connection: string) => placeBy({ type: 'insertElement', connection, element: { kind } }), [placeBy])
+  // 놓기 줄에서 끌어다 놓기: 놓은 자리에. 틀이 어긋나면 명령이 맞는 자리로 옮긴다(SPEC-016)
+  const placeDropped = useCallback(
+    (kind: Kind, place: DropPlace): void => {
+      if ('connection' in place) insertInto(kind, place.connection)
+      else placeBy({ type: 'addElement', kind, ...place.spot }, place.spot)
+    },
+    [placeBy, insertInto],
+  )
+  // 놓기 줄을 누르기·고른 것 없이 숫자 키: 제 틀의 블록들 곁에(SPEC-016). 빈 캔버스면 보이는 곳의 가운데에
+  const placeAtHome = useCallback(
     (kind: Kind): string | null => {
       const spot = canvas.current?.centerSpot()
-      const created = spot ? placeElement(kind, { spot }) : null
-      if (created !== null) revealCreated([created])
-      return created
+      return spot ? placeBy({ type: 'addAtHome', kind, ...spot }) : null
     },
-    [placeElement, revealCreated],
+    [placeBy],
   )
-  const palette = usePaletteDrop(canvas, placeAtCenter, placeElement)
+  // 모든 블록을 구성도 모양으로 놓고 다 보이게 맞춘다(SPEC-016 "정리"). 이미 그 모양이면 되돌리기에 쌓이지 않는다
+  const tidy = useCallback(() => {
+    // 새 자리가 그려진 뒤에 맞춘다
+    flushSync(() => editorStore.update(applying({ type: 'tidy' })))
+    canvas.current?.fitView()
+  }, [editorStore])
+  // 전에 저장한 문서는 자리를 고치지 않고 연다. 틀이 어긋나 있으면 정리를 권한다. 다른 알림이 떠 있으면 그것이 사라진 뒤에 뜨고,
+  // 사람이 닫으면 그 문서에서는 다시 뜨지 않는다. 고치다가 어긋난 것(제품 바꾸기)은 알리지 않는다.
+  // 클러스터 안에는 정리가 없으므로 들어가면 거두고, 나오면 다시 뜬다
+  const [openedMisfit] = useState(() => isMisfit(initial))
+  const tidyDeclined = useSyncExternalStore(workspace.subscribe, () => workspace.get().workspace.current.tidyDeclined === true)
+  const asksTidy = useMemo(() => openedMisfit && !tidyDeclined && !inside && isMisfit(architecture), [openedMisfit, tidyDeclined, inside, architecture])
+  useEffect(() => {
+    if (!asksTidy) return
+    let withdraw: (() => void) | null = null
+    function ask(): void {
+      if (notices.get() === null) withdraw = notices.showWithAction(MISFIT_TEXT, { label: TIDY, run: tidy }, workspace.declineTidy)
+    }
+    const stop = notices.subscribe(ask)
+    ask()
+    return () => {
+      stop()
+      withdraw?.()
+    }
+  }, [asksTidy, notices, tidy, workspace])
+  const palette = usePaletteDrop(canvas, placeAtHome, placeDropped)
   const panelActions = useMemo(() => createPanelActions(editorStore), [editorStore])
   const sources = sourcesOf(architecture)
   const sliderEnds = useSliderEnds(sources)
@@ -616,14 +662,14 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     next?.focus()
   }
 
-  // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없으면 놓기 줄의 단추처럼 가운데에 놓는다.
+  // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없으면 놓기 줄의 단추처럼 놓는다.
   // 연결을 골랐으면 그 가운데에 끼운다(SPEC-015).
   // 이을 수 없는 종류면 이유를 알린다. 클러스터나 여럿을 골랐으면 받지 않는다(false). 새 요소는 고른 상태가 되고 포커스도 받는다
   function placeByDigit(kind: Kind): boolean {
     if (selection?.type === 'connection') return insertByDigit(kind, selection.id)
     const from = architecture.elements.find(({ id }) => id === onlyElementId(selection))
     if (from === undefined) {
-      const created = selection === null ? placeAtCenter(kind) : null
+      const created = selection === null ? placeAtHome(kind) : null
       focusPlaced(created)
       return created !== null
     }
@@ -639,7 +685,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   function insertByDigit(kind: Kind, connection: string): boolean {
     const ends = endsOf(architecture, connection)
     if (ends === null) return false
-    const created = placeElement(kind, { connection })
+    const created = insertInto(kind, connection)
     if (created === null) notices.show(insertReasonText(ends, kind))
     focusPlaced(created)
     return true
@@ -749,7 +795,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           {cost}
         </AppTop>
         <div className="app-stage">
-          <Canvas ref={canvas} architecture={architecture} loop={loop} selection={selection} onShowLearn={onToggleLearn}>
+          <Canvas ref={canvas} architecture={architecture} loop={loop} selection={selection} onTidy={tidy} onShowLearn={onToggleLearn}>
             {notice}
           </Canvas>
           <GraphStrip open={graphOpen} onToggle={onGraphToggle}>
@@ -789,7 +835,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   return (
     <>
       <WideFrame
-        roomy={roomy}
+        cornered={cornered}
         // 포커스가 옮겨 가면 블록 밖에서 화살표로 옮기던 묶음을 닫는다(블록에서 옮기던 것은 블록이 닫는다)
         onFocus={editActions.settle}
         inside={inside}
@@ -827,7 +873,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         tools={
           <>
             {inside && <BarLegend />}
-            <CanvasButtons onFitView={fitView} onLeave={inside ? leaveCluster : undefined} />
+            <CanvasButtons onFitView={fitView} onTidy={inside ? undefined : tidy} onLeave={inside ? leaveCluster : undefined} />
           </>
         }
         card={
@@ -937,7 +983,8 @@ function removeCommandOf(selection: Selection): EditCommand | null {
 }
 
 // 캔버스의 손동작 → 편집 상태·고른 것. 고른 것을 바꾸면 화살표로 옮기던 묶음을 먼저 닫는다. 늘 같은 객체라 캔버스의 요소가 이것 때문에 다시 그려지지 않는다
-function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAction<Selection | null>>): EditActions {
+// 알림이 따르는 것(land · moveBy)은 LiveView 가 더한다
+function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAction<Selection | null>>): Omit<EditActions, 'land' | 'moveBy'> {
   function changeSelection(change: (current: Selection | null) => Selection | null): void {
     store.update(endBatch)
     setSelection(change)
@@ -955,9 +1002,6 @@ function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAc
     },
     moveTo(ids, x, y) {
       store.update((editor) => moveTo(editor, ids, x, y))
-    },
-    moveBy(ids, dx, dy) {
-      store.update((editor) => moveBy(editor, ids, dx, dy))
     },
     insertMoved(id, connection) {
       store.update((editor) => insertMoved(editor, id, connection))

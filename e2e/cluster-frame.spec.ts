@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, enterButtonOf, openFromMenu, opened, type Box } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, enterButtonOf, innerAreaOf, openFromMenu, opened, type Box } from './docPage'
 
 // SPEC-010 캔버스의 틀(#230) 가운데 실제 배치·포인터·키보드가 있어야 확인되는 것: 틀이 블록과 이름표를 감싸는지, 끌기를 따라오는지,
 // 안쪽에서 밀기와 네모 고르기, Tab 의 차례, 전체 보기와 좁은 화면. 머리의 글자와 막힌 키는 src/AppClusterFrame.test.tsx
@@ -53,10 +53,10 @@ async function drag(page: Page, from: Point, by: Point): Promise<void> {
   await page.mouse.up()
 }
 
-// 틀 안의 빈 점: 선 바로 안쪽, 머리 아래
+// 틀 안의 빈 점: 오른쪽 아래 구석의 선 바로 안쪽(왼쪽 아래는 큐에서 올라오는 연결이 지난다)
 async function emptyInside(page: Page): Promise<Point> {
   const frame = await boxOf(frameOf(page))
-  return { x: frame.x + 6, y: frame.y + frame.height - 6 }
+  return { x: frame.x + frame.width - 6, y: frame.y + frame.height - 6 }
 }
 
 async function openTwo(page: Page): Promise<void> {
@@ -188,17 +188,17 @@ test.describe('SPEC-010 캔버스의 틀', () => {
     await expect(page.getByRole('button', { name: '되돌리기' })).toBeDisabled()
   })
 
-  test('AC-20 "전체 보기"와 처음 자리가 요소가 아니라 가장 바깥의 틀(클러스터 틀을 감싼 리전, SPEC-016)을 여백 안에 맞춘다', async ({ page }) => {
+  test('AC-20 "전체 보기"와 처음 자리가 요소가 아니라 가장 바깥의 틀(클러스터 틀을 감싼 리전, SPEC-016)을 안쪽 영역에 맞춘다', async ({ page }) => {
     const region = canvasOf(page).getByText('리전 ap-northeast-2').locator('..')
-    // 워커를 아래로 옮겨, 틀의 위아래가 맞추는 배율을 정하게 한다. 높이 600 은 옮긴 틀이 읽히는 배율(0.88) 위에서 맞춰지는 화면이다
+    // API 서버를 위로 옮겨 틀의 위쪽이 안쪽 영역을 넘게 한다
     await page.setViewportSize({ width: 1280, height: 600 })
     await openTwo(page)
-    const worker = await boxOf(blockNamed(page, '워커'))
-    await drag(page, { x: worker.x + worker.width / 2, y: worker.y + worker.height / 2 }, { x: 0, y: 100 })
-    // 틀이 캔버스의 끝에서 여백(48)만큼 떨어져 있다. 요소만 맞추면 틀의 위아래가 여백을 먹는다
+    const api = await boxOf(blockNamed(page, 'API 서버'))
+    await drag(page, { x: api.x + api.width / 2, y: api.y + api.height / 2 }, { x: 0, y: -60 })
+    // 틀의 위아래가 안쪽 영역에 꼭 찬다. 요소만 맞추면 틀이 안쪽 영역을 넘는다
     const fitted = async () => {
-      const canvas = await boxOf(canvasOf(page))
-      return contains({ x: canvas.x + 46, y: canvas.y + 46, width: canvas.width - 92, height: canvas.height - 92 }, await boxOf(region)) && contains(await boxOf(region), await boxOf(frameOf(page)))
+      const [area, outer] = [innerAreaOf(page), await boxOf(region)]
+      return contains(area, outer) && area.height - outer.height < 4 && contains(outer, await boxOf(frameOf(page)))
     }
     expect(await fitted()).toBe(false)
 

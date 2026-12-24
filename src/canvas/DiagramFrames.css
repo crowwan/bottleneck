@@ -33,6 +33,26 @@
   stroke-dasharray: var(--region-dash);
 }
 
+/* 끌고 있는 것이 들 틀(SPEC-016 "맞는 자리에 놓이기") */
+.diagram-frame[data-home]:not([data-kind='region']) {
+  outline: var(--select-ring-w) solid var(--color-home);
+}
+
+.diagram-frame[data-home] .diagram-frame-line rect {
+  stroke: var(--color-home);
+  stroke-width: var(--select-ring-w);
+}
+
+/* 놓으면 옮겨질 자리: 블록 하나 크기의 점선 네모 */
+.landing-spot {
+  position: absolute;
+  width: var(--block-w);
+  height: var(--block-h);
+  border: var(--select-ring-w) dashed var(--color-home);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
 /* 이름표(FrameWord)는 위 여백(--frame-pad) 안의 한 줄. VPC 의 이름표에는 가용 영역이 이어진다 */
 .diagram-frame-zones {
   margin-left: 0;

@@ -66,7 +66,7 @@ test.describe('SPEC-014 키보드', () => {
       if (visited.at(-1) !== place) visited.push(place)
       await page.keyboard.press('Tab')
     }
-    expect(visited).toEqual(['문서', '요약', '놓기', '캔버스', '전체 보기', '고른 것', '조작'])
+    expect(visited).toEqual(['문서', '요약', '놓기', '캔버스', '전체 보기', '정리', '고른 것', '조작'])
 
     // 그래프 판에는 포커스를 받을 것이 없어 문서의 차례로 본다(읽는 차례)
     const follows = await pieceOf(page, '조작').evaluate((controls) => {
