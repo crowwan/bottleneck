@@ -2,6 +2,21 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ElementBlock } from './ElementBlock'
 
+describe('SPEC-015 바꾼 흔적 — 막대', () => {
+  it('AC-21 전의 자리가 눈금으로 남는다. 100% 를 넘었으면 막대의 끝이고, 글자는 붙지 않는다', () => {
+    const { rerender } = render(<ElementBlock kind="db" name="DB" state="ok" usage={0.15} primary="15%" usageBefore={0.5} />)
+    expect(screen.getByRole('img', { name: '바꾸기 전 50%' })).toHaveStyle({ left: '50%' })
+
+    rerender(<ElementBlock kind="compute" name="API 서버" state="ok" usage={0.27} cells={16} primary="27%" usageBefore={1.25} />)
+    const tick = screen.getByRole('img', { name: '바꾸기 전 125%' })
+    expect(tick).toHaveStyle({ left: '100%' })
+    expect(tick).toBeEmptyDOMElement()
+
+    rerender(<ElementBlock kind="db" name="DB" state="ok" usage={0.15} primary="15%" />)
+    expect(screen.queryByRole('img', { name: /바꾸기 전/ })).toBeNull()
+  })
+})
+
 describe('요소 블록', () => {
   it('이름, 상태, 사용률을 한 덩어리의 접근성 이름으로 갖는다', () => {
     render(<ElementBlock kind="db" name="DB" state="down" badge="먼저 무너짐" usage={1.4} primary="140%" />)

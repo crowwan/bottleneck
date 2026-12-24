@@ -5,7 +5,8 @@ import type { Edge, Node } from '@xyflow/react'
 import { connectionMode, type Architecture, type ConnectionMode, type SimElement } from '../sim/architecture'
 import { MODE_LABELS } from '../element/kinds'
 import { isDeployment } from '../sim/products'
-import { servicePlaces, type InboundLine, type ServicePlace } from './servicePlace'
+import type { Line } from './overflowPlace'
+import { lineEndOf, servicePlaces, type InboundLine, type ServicePlace } from './servicePlace'
 import { hasManyElements, selectedElementIds, type Selection } from './selection'
 
 // 요소에는 블록 값을 싣지 않는다. 값은 요소 모양(ElementNode)이 자기 id 로 저장소에서 읽는다(blockStore.ts).
@@ -130,6 +131,13 @@ function inboundLines(architecture: Pick<Architecture, 'elements' | 'connections
     const hasService = connectionMode(from.kind, to.kind) === 'call'
     return [{ id: connection.id, to: to.id, side: facingSides(from, to)[1], dx: to.x - from.x, dy: to.y - from.y, hasService }]
   })
+}
+
+// 두 요소를 잇는 선의 두 끝(캔버스 좌표). React Flow 가 그리지 않는 없어진 연결의 자리(SPEC-015 "바꾼 흔적")를 같은 규칙으로 구한다
+export function connectionLineOf(from: SimElement, to: SimElement): Line {
+  const [out, into] = facingSides(from, to)
+  const [start, end] = [lineEndOf(from, out), lineEndOf(to, into)]
+  return { x1: start.x, y1: start.y, x2: end.x, y2: end.y }
 }
 
 // 두 요소가 놓인 방향에서 마주 보는 면: 가로로 더 떨어졌으면 옆면끼리, 세로로 더 떨어졌으면 위·아래끼리

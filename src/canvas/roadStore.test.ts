@@ -61,6 +61,18 @@ describe('SPEC-015 길의 굵기 — 연결마다의 길', () => {
     expect(store.get('c1')).toEqual({ width: null })
   })
 
+  it('SPEC-015 막 이은 연결은 1초를 기다리지 않고 첫 걸음에 굵기를 갖는다', () => {
+    const { loop, frames, store } = setup(500)
+    frames.advance(500)
+    store.get('c1')
+    const architecture = loop.getArchitecture()
+
+    loop.setArchitecture({ ...architecture, connections: architecture.connections.map((each) => (each.id === 'c1' ? { ...each, id: 'fresh' } : each)) })
+    frames.advance(50)
+
+    expect(store.get('fresh')).toEqual({ width: 8.7 })
+  })
+
   it('계산에 아직 없는 연결(막 이은 것)은 가는 선이다', () => {
     expect(setup(500).store.get('nowhere')).toEqual({ width: null })
   })

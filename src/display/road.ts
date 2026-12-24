@@ -33,7 +33,7 @@ export type RoadEnds = {
 // 길 하나의 굵기와 빨간 줄. 이름표는 같은 요소로 들어오는 길끼리 견줘야 해서 roadsOf 가 붙인다
 export function roadOf(connection: ConnectionResult | undefined, ends: RoadEnds | undefined): Road {
   const spill = spillOf(connection, ends)
-  const width = widthOf(spill?.wanted ?? connection?.flow ?? 0)
+  const width = roadWidthOf(spill?.wanted ?? connection?.flow ?? 0)
   if (width === null) return THIN_ROAD
   return spill === null ? { width } : { width, overflow: { width: tenths((width * spill.lost) / spill.wanted) } }
 }
@@ -47,6 +47,17 @@ export function roadsOf(architecture: Architecture, result: SimResult): Map<stri
       const road = roadOf(result.connections.get(id), endsOf(id))
       const label = labels.get(id)
       return [id, road.overflow && label ? { ...road, overflow: { ...road.overflow, label } } : road]
+    }),
+  )
+}
+
+// 연결마다의 양. 길의 굵기가 재는 값이다: 흐른 양, 넘치는 길은 오려던 양
+export function amountsOf(architecture: Architecture, result: SimResult): Map<string, number> {
+  const endsOf = endsFinder(architecture, result)
+  return new Map(
+    architecture.connections.map(({ id }) => {
+      const connection = result.connections.get(id)
+      return [id, spillOf(connection, endsOf(id))?.wanted ?? connection?.flow ?? 0]
     }),
   )
 }
@@ -156,7 +167,8 @@ function labelsOf(architecture: Architecture, result: SimResult, endsOf: EndsFin
   return labels
 }
 
-function widthOf(flow: number): number | null {
+// 그 양의 굵기. 흐르지 않으면 null = 가는 선
+export function roadWidthOf(flow: number): number | null {
   if (!(flow > 0)) return null
   // 눈에 보이지 않는 차이로 선을 다시 그리지 않게 0.1 까지만 둔다
   return tenths(Math.min(MAX_ROAD_WIDTH, BASE_WIDTH + WIDTH_PER_SQRT_FLOW * Math.sqrt(flow)))
