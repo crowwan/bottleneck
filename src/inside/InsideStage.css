@@ -1,0 +1,33 @@
+/* 안쪽 화면(SPEC-017): 바깥 캔버스를 덮는 창 전체의 바닥. 그림은 .inside-world 안에서 밀리고 커진다 */
+.inside-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-canvas);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.inside-stage:active {
+  cursor: grabbing;
+}
+
+/* 바깥의 바닥과 가르는 것은 점 격자가 없는 것이다: 안에서는 손으로 놓지 않는다 */
+.inside-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* 그림의 원점은 늘 .inside-world 의 원점이다. 떠 있는 파드가 생겨 그림의 네모가 커져도 이미 있던 것은 그 자리에 있다(left · top 은 InsideCluster) */
+.inside-world > .inside {
+  position: absolute;
+}
+
+/* 그림은 들어왔을 때 포커스를 받아 두는 자리일 뿐이라 링을 그리지 않는다(캔버스와 같다) */
+.inside:focus,
+.inside:focus-visible {
+  outline: none;
+}

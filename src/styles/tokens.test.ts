@@ -7,7 +7,7 @@ import { OVERFLOW_LABEL_SIZE } from '../canvas/overflowPlace'
 import { EDGE_GAP, EDGE_PORT_SHIFT, SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../canvas/servicePlace'
 import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
-import { PENDING_LIFT, PLATE_H, PLATE_LOW_H, POD } from '../inside/insideSize'
+import { BAR_H, PENDING_LIFT, PLATE_H, PLATE_LOW_H, POD } from '../inside/insideSize'
 import { contrast } from '../test/contrast'
 import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
 
@@ -398,7 +398,7 @@ describe('디자인 토큰', () => {
     const brightness = (name: string) => ratio(name, '--color-ink')
 
     it('높이를 정하는 값(src/inside/insideSize)은 토큰과 같다', () => {
-      expect([pixels('--inside-plate-h'), pixels('--inside-pod-h'), pixels('--inside-pending-lift')]).toEqual([PLATE_H, POD.h, PENDING_LIFT])
+      expect([pixels('--inside-plate-h'), pixels('--inside-pod-h'), pixels('--inside-pending-lift'), pixels('--inside-bar-h')]).toEqual([PLATE_H, POD.h, PENDING_LIFT, BAR_H])
       expect(Number(tokenValue(sheet, '--inside-plate-low'))).toBe(PLATE_LOW_H / PLATE_H)
     })
 
@@ -432,6 +432,10 @@ describe('디자인 토큰', () => {
       for (const time of times) expect(time).toMatch(/var\(--motion-(fill|settle)\)/)
       expect(css).not.toMatch(/\d+m?s\b/)
       expect(['--motion-fill', '--motion-settle'].map((name) => [sheet.base.get(name), sheet.reducedMotion.get(name)])).toEqual([['150ms', '0ms'], ['200ms', '0ms']])
+    })
+
+    it('AC-6 층이 바뀌는 시간은 300ms 이고 동작 줄이기를 켜면 0 이다', () => {
+      expect([sheet.base.get('--motion-layer'), sheet.reducedMotion.get('--motion-layer')]).toEqual(['300ms', '0ms'])
     })
 
     it('찬 높이의 전환은 맨 바깥 하나에만 건다: 파드의 면마다 걸면 프레임을 놓친다', () => {

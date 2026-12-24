@@ -71,6 +71,31 @@ export function uncoverViewport(spot: Spot, current: Viewport, card: Rect, area:
   return shifted(current, shiftInside(left, right, area.x, area.width), shiftInside(top, bottom, area.y, area.height))
 }
 
+// 화면의 한 점(포인터) 아래의 것을 그 자리에 두고 factor 배로. 끝(MIN_ZOOM · MAX_ZOOM)에 닿으면 멈춘다.
+// 바깥 캔버스의 밀기 · 확대는 React Flow 가 하고, 여기 셋은 안쪽 화면(SPEC-017)이 쓴다
+export function zoomAround(current: Viewport, factor: number, point: Spot): Viewport {
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.zoom * factor))
+  const grown = zoom / current.zoom
+  return { zoom, x: point.x - (point.x - current.x) * grown, y: point.y - (point.y - current.y) * grown }
+}
+
+// 두 손가락: 벌린 만큼 커지고 가운데를 따라 밀린다
+export function followFingers(current: Viewport, before: readonly [Spot, Spot], after: readonly [Spot, Spot]): Viewport {
+  const [apart, apartNow] = [distanceOf(before), distanceOf(after)]
+  const [middle, middleNow] = [middleOf(before), middleOf(after)]
+  return shifted(zoomAround(current, apart === 0 ? 1 : apartNow / apart, middle), middleNow.x - middle.x, middleNow.y - middle.y)
+}
+
+const distanceOf = ([a, b]: readonly [Spot, Spot]): number => Math.hypot(a.x - b.x, a.y - b.y)
+const middleOf = ([a, b]: readonly [Spot, Spot]): Spot => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+
+// 휠 한 번에 몇 배가 되는가. 바깥 캔버스(React Flow)와 같은 빠르기다.
+// deltaMode 1 은 줄 단위로 오는 휠, pinch 는 트랙패드로 벌리기(브라우저가 Ctrl + 휠로 준다. 값이 작아 크게 센다)
+export function wheelFactor({ deltaY, deltaMode, pinch }: { deltaY: number; deltaMode: number; pinch: boolean }): number {
+  const unit = deltaMode === 1 ? 0.05 : deltaMode === 0 ? 0.002 : 1
+  return 2 ** (-deltaY * unit * (pinch ? 10 : 1))
+}
+
 function blockBounds(spots: readonly Spot[]): Rect {
   const x = Math.min(...spots.map((spot) => spot.x))
   const y = Math.min(...spots.map((spot) => spot.y))
@@ -85,7 +110,8 @@ function onScreen({ x, y, width, height }: Rect, { x: panX, y: panY, zoom }: Vie
   return { left, top, right: left + width * zoom, bottom: top + height * zoom }
 }
 
-function shifted(current: Viewport, x: number, y: number): Viewport {
+// 배율은 그대로 두고 민다(화면의 px)
+export function shifted(current: Viewport, x: number, y: number): Viewport {
   return { zoom: current.zoom, x: current.x + x, y: current.y + y }
 }
 

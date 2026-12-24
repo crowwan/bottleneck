@@ -214,6 +214,8 @@
   --frame-radius: 14px;
   --frame-pad: 20px;
   --frame-head-h: 28px;
+  /* 머리의 들어가기 그림(SPEC-017). 머리의 글자와 같은 무게로 보이게 --icon-ui 보다 작다 */
+  --frame-enter-icon: 16px;
 
   /* 구성도 틀(SPEC-016). 서브넷의 옅은 면(흰 막이 바닥의 점을 거의 지운다), 리전의 긴 점선(칠과 틈).
    * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/canvas/diagramRects.ts */
@@ -250,6 +252,9 @@
   --inside-plate-low: 0.25;
   --inside-dash: 5px 3.5px;
   --inside-dot: 2px 4px;
+  /* 막대의 범례: 견본의 폭과 굵기(굵기는 insideSize.ts 의 BAR_H 와 같다) */
+  --inside-legend-w: 20px;
+  --inside-bar-h: 5px;
 
   /* 제목 있는 창(SPEC-007). 창의 폭, 화면 끝과 창 사이에 남기는 거리(창 안의 좌우 여백도 같다) */
   --dialog-w: 460px;
@@ -303,6 +308,8 @@
   /* 안쪽 그림(SPEC-017): 사용률을 따라가는 찬 높이, 노드가 뜨고 파드가 놓이는 순간 */
   --motion-fill: 150ms;
   --motion-settle: 200ms;
+  /* 클러스터 틀이 화면으로 커지고, 나올 때 그 틀로 줄어드는 시간(SPEC-017) */
+  --motion-layer: 300ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -311,5 +318,6 @@
     --motion-road: 0ms;
     --motion-fill: 0ms;
     --motion-settle: 0ms;
+    --motion-layer: 0ms;
   }
 }
