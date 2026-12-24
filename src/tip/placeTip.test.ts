@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 올리면 뜨는 정보의 자리: 기준(포인터 또는 블록)·뜬 것의 크기·화면 크기 → 왼쪽 위 좌표
 import { describe, expect, it } from 'vitest'
-import { placeTip, placeTipWithin, pointAnchor, sideAnchor } from './placeTip'
+import { placeTip, placeTipClearOf, placeTipWithin, pointAnchor, sideAnchor, type TipAnchor } from './placeTip'
 
 const VIEWPORT = { width: 1280, height: 720 }
 const SIZE = { width: 232, height: 200 }
@@ -71,5 +71,21 @@ describe('SPEC-014 올리면 뜨는 정보 — 조각 위로는 뜨지 않게', 
   it('뒤집으면 카드나 위 조각에 닿는 쪽으로는 뒤집지 않고 끝 여백에 붙인다', () => {
     const narrow = { left: 316, top: 76, right: 668, bottom: 300 }
     expect(placeTipWithin(pointAnchor(480, 200), SIZE, narrow, SPACING)).toEqual({ left: 668 - 8 - 232, top: 300 - 8 - 200 })
+  })
+
+  it('위에 펼친 것과 겹치면 그 위 · 왼쪽 · 아래 · 오른쪽 가운데 온전히 드는 곳으로 비킨다', () => {
+    const overlapsWith = (part: TipAnchor, { left, top }: { left: number; top: number }) =>
+      left < part.right && part.left < left + SIZE.width && top < part.bottom && part.top < top + SIZE.height
+    const traffic = { left: 548, top: 420, right: 1028, bottom: 646 }
+    const cost = { left: 700, top: 76, right: 1264, bottom: 600 }
+    // 그냥 놓아 겹치지 않으면 그대로
+    expect(placeTipClearOf(traffic, pointAnchor(340, 100), SIZE, inner, SPACING)).toEqual(placeTipWithin(pointAnchor(340, 100), SIZE, inner, SPACING))
+    expect(placeTipClearOf(traffic, pointAnchor(700, 360), SIZE, inner, SPACING)).toEqual({ left: 716, top: 360 - 16 - 200 })
+    expect(overlapsWith(cost, placeTipClearOf(cost, pointAnchor(660, 300), SIZE, inner, SPACING))).toBe(false)
+  })
+
+  it('어디에도 온전히 들지 않으면 그냥 놓은 자리다', () => {
+    const everywhere = { left: 400, top: 100, right: 1100, bottom: 620 }
+    expect(placeTipClearOf(everywhere, pointAnchor(700, 300), SIZE, inner, SPACING)).toEqual(placeTipWithin(pointAnchor(700, 300), SIZE, inner, SPACING))
   })
 })

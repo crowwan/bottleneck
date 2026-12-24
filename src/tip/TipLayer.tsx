@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ConnectionTip } from '../element/ConnectionTip'
 import { ElementTip } from '../element/ElementTip'
 import { lengthOf } from '../styles/lengthOf'
-import { placeTipWithin, type TipAnchor, type TipSpacing } from './placeTip'
+import { placeTipClearOf, type TipAnchor, type TipSpacing } from './placeTip'
 import type { TipController } from './tipController'
 import type { TipStore } from './tipStore'
 import './TipLayer.css'
@@ -14,13 +14,15 @@ type TipLayerProps = {
   id: string // 뜬 것의 id (블록의 aria-describedby 가 가리킨다)
   // 이 안에서 뜬다(화면 좌표): 화면, 넓은 화면에서는 조각과 카드에 가려지지 않는 안쪽 영역(SPEC-014)
   getBound(): TipAnchor
+  // 조각에서 펼쳐 캔버스를 덮은 것(트래픽 판 · 비용 내역 · 이름 메뉴). 없으면 null. 뜬 것이 이것을 덮지 않게 비킨다
+  getOpened(): TipAnchor | null
 }
 
 // 올리면 뜨는 정보를 그리는 층 (SPEC-002 "올리면 뜨는 정보"). body 에, 화면 좌표(position: fixed)로 그린다: 캔버스 안에 두면 위에 뜬 조각과 카드(SPEC-014)에 가려진다.
 // React Flow 의 확대·축소 안에 넣지 않아 포인터 자리와 섞이지 않는다.
 // - 다시 그리는 때: 떠 있는 요소가 바뀌거나(tips) 그 요소의 값이 바뀔 때(store)만. 다른 요소·캔버스는 다시 그리지 않는다
 // - 포인터가 움직이면 React 를 거치지 않고 이 층의 transform 만 바꾼다
-export function TipLayer({ tips, store, id, getBound }: TipLayerProps) {
+export function TipLayer({ tips, store, id, getBound, getOpened }: TipLayerProps) {
   const target = useSyncExternalStore(tips.subscribe, tips.getTarget)
   const content = useSyncExternalStore(store.subscribe, () => (target ? store.get(target.id) : null))
   const layer = useRef<HTMLDivElement>(null)
@@ -54,7 +56,7 @@ export function TipLayer({ tips, store, id, getBound }: TipLayerProps) {
       const anchor = tips.getAnchor()
       if (!element || !anchor) return
       const size = { width: element.offsetWidth, height: element.offsetHeight }
-      const { left, top } = placeTipWithin(anchor, size, getBound(), spacing)
+      const { left, top } = placeTipClearOf(getOpened(), anchor, size, getBound(), spacing)
       element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
     }
     place()

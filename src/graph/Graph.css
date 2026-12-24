@@ -102,6 +102,7 @@
   position: relative;
   container-type: inline-size; /* 이름표가 그래프의 폭(cqw)을 안다 */
   height: var(--graph-h);
+  line-height: var(--leading-tight); /* 줄의 높이(--graph-text-h)와 같다. 카드의 줄 간격은 이보다 넓다 */
   font-variant-numeric: tabular-nums;
 }
 
@@ -138,6 +139,19 @@
 
 .graph[data-lanes='1'] .graph-rows {
   grid-template-rows: var(--graph-text-h) minmax(0, 1fr) var(--graph-text-h);
+}
+
+/* 요소 그래프 위의 선 이름(SPEC-014). 선을 덮지 않게 그래프 밖에 둔다. 넓은 글꼴에서 폭을 넘으면 다음 줄로 */
+.graph-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-stack);
+  min-height: calc(var(--text-sm) * var(--leading-tight));
+  /* 그래프의 첫 줄이 글자라 구역의 틈(--space-stack)을 반만 둔다 */
+  margin: 0 0 calc(var(--space-stack-tight) * -1);
+  color: var(--color-ink-sub);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
 }
 
 /* 요소 그래프 아래의 못 따라간 동안의 길이(SPEC-008). 한 줄을 넘으면 앞 시험이 통째로 다음 줄로 간다(behindText 의 빈칸) */
@@ -278,6 +292,23 @@
   white-space: nowrap;
 }
 
+/* 그래프 판의 이름표: 시각의 줄에 한 줄로(시각 · 선의 이름 · 응답 시간). 칸 위라 선을 덮지 않는다. 물리는 규칙은 하나짜리와 같다 */
+.graph-label-row {
+  grid-row: 1;
+  display: flex;
+  align-self: start;
+  justify-self: start;
+  margin-left: var(--graph-line-w);
+  transform: translateX(min(0%, (1 - var(--marker-at)) * 100cqw - 100% - var(--graph-line-w)));
+}
+
+.graph-marker .graph-label-row > .graph-label {
+  flex-direction: row;
+  gap: var(--space-stack);
+  margin-left: 0;
+  transform: none;
+}
+
 /* 시각과 응답 시간. 판과 카드에서는 굵지 않다(SPEC-014 "글자의 위계와 되풀이") */
 b.graph-label {
   color: var(--color-ink);
@@ -307,7 +338,7 @@ b.graph-label[data-down='true'] {
 }
 
 /* 오른쪽 끝에 가까우면 선의 왼쪽으로 */
-.graph-marker[data-side='left'] .graph-label {
+.graph-marker[data-side='left'] > :is(.graph-label, .graph-label-row) {
   margin-left: 0;
   transform: translateX(max(-100%, var(--marker-at) * -100cqw));
 }
