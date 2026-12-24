@@ -205,7 +205,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
     await expect(page.getByRole('tooltip')).toContainText('Service — 파드 30개 가운데 Running 2개가 받는다')
   })
 
-  test('AC-23 연결에 올리면 Service 의 한 줄이 뜨고 벗어나면 사라진다. Lambda 에서 나가는 호출에는 뜨지 않는다', async ({ page }) => {
+  test('AC-23 연결에 올리면 Service 의 한 줄이 뜨고 벗어나면 사라진다. Service 가 없는 호출에는 그 줄 없이 흐르는 양만 뜬다(SPEC-015)', async ({ page }) => {
     const { middle } = await lineOf(page, LINE)
     await page.mouse.move(middle.x, middle.y)
     await expect(page.getByRole('tooltip')).toContainText('ALB → API 서버')
@@ -213,6 +213,10 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
 
     const other = await lineOf(page, '호출: 작업 처리에서 외부 AI API까지')
     await page.mouse.move(other.middle.x, other.middle.y)
+    await expect(page.getByRole('tooltip')).toContainText('작업 처리 → 외부 AI API')
+    await expect(page.getByRole('tooltip')).not.toContainText('Service')
+
+    await page.mouse.move(400, 100)
     await expect(page.getByRole('tooltip')).toBeHidden()
   })
 })

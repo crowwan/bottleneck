@@ -408,7 +408,7 @@ export function Catalog() {
             {/* 견본 그림에서 선의 끝 자리 */}
             <ServiceLabel label="Service 5/8" place={{ side: 'left', x: 'before', y: 'above', row: 0, crowded: false }} x={112} y={6} />
           </figure>
-          <ConnectionTip from="ALB" to="API 서버" mode="호출" line="Service — 파드 8개 가운데 Running 5개가 받는다" />
+          <ConnectionTip from="ALB" to="API 서버" mode="호출" lines={['초당 500', 'Service — 파드 8개 가운데 Running 5개가 받는다']} />
         </div>
       </Section>
 

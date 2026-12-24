@@ -1,13 +1,15 @@
 import { BaseEdge, EdgeLabelRenderer, getStraightPath, useViewport, type ConnectionLineComponentProps, type EdgeProps } from '@xyflow/react'
 import type { CSSProperties } from 'react'
-import { THIN_ROAD, type Road } from '../display/road'
+import { THIN_ROAD, type Overflow, type OverflowText, type Road } from '../display/road'
 import { ConnectionDots } from '../dots/ConnectionDots'
 import type { ConnectionMode } from '../sim/architecture'
 import { useTipTrigger } from '../tip/TipContext'
 import { connectionTipId } from '../tip/tipStore'
 import { useService } from './BlockContext'
+import { overflowLabelAt, overflowSide, type Line, type Point } from './overflowPlace'
 import { useRoad } from './RoadContext'
 import { ServiceLabel } from './ServiceLabel'
+import type { ServicePlace } from './servicePlace'
 import type { ConnectionEdge as ConnectionEdgeType, ElementNode } from './toFlow'
 import './ConnectionEdge.css'
 
@@ -22,30 +24,65 @@ const ARROW_REACH = (ARROW_SIZE * 7) / 8
 
 // 연결 선: 두 요소의 붙는 자리를 곧게 잇고, 그 위로 흐르는 점(#27)을 얹는다
 // 선의 굵기는 흐르는 양이다(SPEC-015). 고른 연결(selected)은 둘레에 먹색 테두리가 생기고 굵기는 그대로다
-// Deployment 로 들어오는 호출이면 끝에 Service 이름표가 붙고, 선에 올리면 그 정보가 뜬다(SPEC-010). 이름표는 모든 선·점 위,
-// 블록 아래의 층(EdgeLabelRenderer)에 그려 어느 연결의 점도 이름표를 덮지 않는다
+// 선에 올리면 흐르는 양이 뜬다(SPEC-015). Deployment 로 들어오는 호출이면 끝에 Service 이름표가 붙는다(SPEC-010).
+// 이름표와 넘침의 빨간 줄은 모든 선·점 위, 블록 아래의 층(EdgeLabelRenderer)에 그려 어느 연결의 길과 점도 덮지 않는다
 export function ConnectionEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: EdgeProps<ConnectionEdgeType>) {
   const service = useService(id)
   const { handlers } = useTipTrigger(connectionTipId(id))
-  // Service 가 없는 연결에는 뜰 정보가 없다. 감싸는 곳은 그대로 둬 Service 가 생기고 없어져도 점이 처음부터 다시 흐르지 않는다
   return (
     <>
       <g
-        className={service ? 'connection-hover' : undefined}
-        onPointerEnter={service ? handlers.onPointerEnter : undefined}
-        onPointerMove={service ? handlers.onPointerMove : undefined}
-        onPointerLeave={service ? handlers.onPointerLeave : undefined}
-        onPointerDown={service ? handlers.onPointerDown : undefined}
+        className="connection-hover"
+        onPointerEnter={handlers.onPointerEnter}
+        onPointerMove={handlers.onPointerMove}
+        onPointerLeave={handlers.onPointerLeave}
+        onPointerDown={handlers.onPointerDown}
       >
         <LiveConnectionLine id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} mode={data?.mode} selected={selected} />
         <ConnectionDots id={id} x1={sourceX} y1={sourceY} x2={targetX} y2={targetY} />
       </g>
-      {service && data?.service && (
-        <EdgeLabelRenderer>
-          <ServiceLabel label={service.label} place={data.service} x={targetX} y={targetY} />
-        </EdgeLabelRenderer>
-      )}
+      <EdgeLabelRenderer>
+        <LiveOverflow id={id} line={{ x1: sourceX, y1: sourceY, x2: targetX, y2: targetY }} service={data?.service} />
+        {service && data?.service && <ServiceLabel label={service.label} place={data.service} x={targetX} y={targetY} />}
+      </EdgeLabelRenderer>
     </>
+  )
+}
+
+// 캔버스의 넘침: 넘치는 길에만 빨간 줄과 이름표. 길처럼 자기 값이 바뀔 때만 다시 그린다
+function LiveOverflow({ id, line, service }: { id: string; line: Line; service: ServicePlace | undefined }) {
+  const { width, overflow } = useRoad(id)
+  if (width === null || overflow === undefined) return null
+  const side = overflowSide(line, service)
+  return (
+    <>
+      <svg className="overflow-layer" aria-hidden="true" data-connection={id}>
+        <OverflowStrip {...line} side={side} roadWidth={width} overflow={overflow} />
+      </svg>
+      {overflow.label && <OverflowLabel label={overflow.label} at={overflowLabelAt(line, side)} />}
+    </>
+  )
+}
+
+type OverflowStripProps = Line & { side: Point; roadWidth: number; overflow: Overflow }
+
+// 못 받는 몫의 빨간 줄(SPEC-015): 길의 한쪽 가장자리를 따라가다 화살촉의 밑변에서 끊긴다. 가장자리로 비키는 거리는 CSS 가 두 굵기에서 구한다
+export function OverflowStrip({ x1, y1, x2, y2, side, roadWidth, overflow }: OverflowStripProps) {
+  const style: CSSProperties & Record<'--road-w' | '--overflow-w' | '--side-x' | '--side-y', string | number> = {
+    '--road-w': `${roadWidth}px`,
+    '--overflow-w': `${overflow.width}px`,
+    '--side-x': side.x,
+    '--side-y': side.y,
+  }
+  return <path className="overflow-strip" d={bodyPath(x1, y1, x2, y2)} style={style} />
+}
+
+// 넘치는 길 곁의 이름표. 두 줄("초당 500" / "한도 400")로 보이고 "초당 500 · 한도 400"으로 읽힌다. 글자는 한 덩어리이고 줄은 CSS(pre)가 바꾼다
+export function OverflowLabel({ label: { amount, limit }, at }: { label: OverflowText; at: Point }) {
+  return (
+    <span className="overflow-label" role="img" aria-label={`${amount} · ${limit}`} style={{ left: at.x, top: at.y }}>
+      {`${amount}\n${limit}`}
+    </span>
   )
 }
 
