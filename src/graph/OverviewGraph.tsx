@@ -1,21 +1,21 @@
 import { memo } from 'react'
 import { linePath, sectionOf } from './geometry'
 import type { GraphMarkerData, OverviewData } from './graphData'
-import { GraphFrame, Lane, Ticks, type LabelPlace } from './GraphFrame'
+import { GraphFrame, Lane, Ticks } from './GraphFrame'
 
 type OverviewGraphProps = {
   label: string
   data: OverviewData
   now: GraphMarkerData | null
   pointer?: GraphMarkerData | null
-  labels?: LabelPlace // 그래프 판은 above, 좁은 화면의 띠는 beside(기본)
   onPointer?(ratio: number | null): void
 }
 
-// 시험 전체의 그래프: 위 칸은 트래픽과 올 모양, 아래 칸은 응답 시간. 그릴 값만 받는다. 선은 data 가 바뀔 때만 다시 그린다
+// 시험 전체의 그래프: 위 칸은 트래픽과 올 모양, 아래 칸은 응답 시간. 그릴 값만 받는다. 선은 data 가 바뀔 때만 다시 그린다.
+// 이름표는 어디서나(그래프 판 · 좁은 화면의 띠) 칸 위 시각의 줄에 둔다: 세로 선 옆이면 반을 넘은 뒤 지난 선을 덮는다
 export function OverviewGraph({ data, ...frame }: OverviewGraphProps) {
   return (
-    <GraphFrame {...frame} axis={data.axis} lanes={2}>
+    <GraphFrame {...frame} axis={data.axis} lanes={2} labels="above">
       <OverviewLines data={data} />
     </GraphFrame>
   )
