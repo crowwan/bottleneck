@@ -25,6 +25,9 @@ class ImmediateResizeObserver implements ResizeObserver {
 
 // 계산 모듈 테스트처럼 DOM 없이(node 환경) 도는 파일에서는 건너뛴다
 if (typeof HTMLElement !== 'undefined') {
+  // jsdom 에는 없다. 배치가 없어 어느 점에도 아무것도 없다
+  document.elementFromPoint = () => null
+
   globalThis.ResizeObserver = ImmediateResizeObserver
 
   // 요소의 크기: style 에 적힌 값이 있으면 그 값, 없으면 1(0 이면 React Flow 가 아직 안 잰 것으로 본다)
@@ -41,5 +44,8 @@ if (typeof HTMLElement !== 'undefined') {
         return Number.parseFloat(this.style.height) || 1
       },
     },
+    // 안의 크기: 창 전체(넓은 화면의 캔버스). 0 이면 안쪽 영역(SPEC-014)이 없어진다
+    clientWidth: { configurable: true, get: () => window.innerWidth },
+    clientHeight: { configurable: true, get: () => window.innerHeight },
   })
 }

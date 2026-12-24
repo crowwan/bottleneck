@@ -4,6 +4,9 @@ import { CostButton } from '../cost/CostButton'
 import { clusterHow, clusterPriceText, functionHow, instanceHow, instancePriceText, loadBalancerHow, loadBalancerPriceText, nodePriceText, queueHow, requestPriceText, withHourlyPrice } from '../cost/costText'
 import { DocNameButton } from '../doc/DocNameButton'
 import { PanelNote, SelectField } from '../panel/fields'
+import { Piece } from '../layout/Piece'
+import { WIDE_MIN_WIDTH } from '../layout/wideScreen'
+import '../layout/WideFrame.css'
 import { SettingsPanel } from '../panel/SettingsPanel'
 import { VersionButton } from '../release/VersionButton'
 import { SummaryView } from '../summary/Summary'
@@ -110,21 +113,41 @@ function BarSamples({ width }: { width: number }) {
 
 type TopBarProps = { width: number; hourly: number; long?: boolean; breakdown?: ReactNode }
 
-// 앱의 위 줄 그대로: 앱 이름, 버전 단추, 이름 단추, 요약, 비용 단추
+// 앱의 위쪽 그대로: 앱 이름, 버전 단추, 이름 단추, 요약, 비용 단추. 넓으면 문서 · 요약 조각(SPEC-014), 좁으면 위 줄
 function TopBar({ width, hourly, long = false, breakdown }: TopBarProps) {
-  return (
-    <header className="app-top catalog-top" data-wide={width >= 760} style={{ width }}>
+  const doc = (
+    <>
       <h1>bottleneck</h1>
       <VersionButton text="v0.3" name="새로운 기능, v0.3" onOpen={() => undefined} />
       <div className="doc-name-menu">
         <DocNameButton name={long ? '결제와 주문과 알림을 모두 담은 긴 이름의 아키텍처' : '큐로 나눈 비동기 작업'} expanded={false} onToggle={() => undefined} />
       </div>
+    </>
+  )
+  const summary = (
+    <>
       <SummaryView responseTime={long ? '3.0초' : '68ms'} errorRate={long ? '0.1% 미만' : '0%'} firstDown={long ? '외부 AI API' : null} />
       <div className="cost-menu">
         <CostButton {...amounts(hourly)} short={width < 1024} expanded={breakdown !== undefined} onToggle={() => undefined} />
         {breakdown}
       </div>
-    </header>
+    </>
+  )
+  if (width < WIDE_MIN_WIDTH) {
+    return (
+      <header className="app-top catalog-top" style={{ width }}>
+        {doc}
+        {summary}
+      </header>
+    )
+  }
+  return (
+    <div className="catalog-wide-top" style={{ width }}>
+      <header className="wide-top">
+        <Piece place="doc">{doc}</Piece>
+        <Piece place="summary">{summary}</Piece>
+      </header>
+    </div>
   )
 }
 

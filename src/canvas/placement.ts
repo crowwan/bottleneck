@@ -7,9 +7,9 @@ export type Size = { readonly width: number; readonly height: number }
 export type ScreenRect = { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
 
 export type CanvasPlacement = {
-  // 보이는 곳의 가운데(밀고 확대한 지금 화면 그대로). 캔버스가 아직 없으면 null
+  // 보이는 곳의 가운데(밀고 확대한 지금 화면 그대로). 넓은 화면은 조각에 가려지지 않는 안쪽 영역의 가운데다(SPEC-014). 캔버스가 아직 없으면 null
   centerSpot(): Spot | null
-  // 화면 좌표의 포인터 자리. 캔버스 밖이면 null(아무것도 놓지 않는다)
+  // 화면 좌표의 포인터 자리. 캔버스 밖이거나 위에 뜬 조각 · 카드 위면 null(아무것도 놓지 않는다)
   dropSpot(clientX: number, clientY: number): Spot | null
   // 놓기 줄에서 끄는 동안: 올리면 뜨는 정보를 닫고 띄우지 않는다
   dragStart(): void
@@ -20,16 +20,13 @@ export type CanvasPlacement = {
   focusElement(id: string): void
   // 캔버스 단추 "전체 보기"와 같다(F 키, SPEC-009)
   fitView(): void
-  // 이 자리의 블록들이 보이는 곳을 벗어났으면 보이게 화면을 민다(새로 놓거나 복제한 것, SPEC-009). 다 보이면 그대로
+  // 이 자리의 블록들이 보이는 곳을 벗어났으면 보이게 화면을 민다(새로 놓거나 복제한 것, SPEC-009). 다 보이면 그대로.
+  // 새 요소는 고른 상태라 카드의 자리도 보이는 곳이 아니다(SPEC-014)
   reveal(spots: readonly Spot[]): void
 }
 
 export function isInside(rect: ScreenRect, x: number, y: number): boolean {
   return x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height
-}
-
-export function centerOf(rect: ScreenRect): Spot {
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }
 
 // 캔버스 좌표의 한 점에 가운데가 오는 블록의 왼쪽 위

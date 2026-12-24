@@ -29,6 +29,8 @@ const clusterStyles = withoutComments(readFileSync(new URL('../cluster/Cluster.c
 const costStyles = withoutComments(readFileSync(new URL('../cost/Cost.css', import.meta.url), 'utf8'))
 // 알아보기 창(SPEC-011). 실제로 쓴 토큰을 읽어 잰다
 const learnStyles = withoutComments(readFileSync(new URL('../learn/Learn.css', import.meta.url), 'utf8'))
+// 뜬 화면 틀(SPEC-014). 실제로 쓴 토큰을 읽어 잰다
+const floatingStyles = withoutComments(readFileSync(new URL('../layout/Floating.css', import.meta.url), 'utf8'))
 const designDoc = readFileSync(new URL('../../docs/design.md', import.meta.url), 'utf8')
 
 // 글자(4.5:1)가 놓이는 면과 그 위의 글자색. 면마다 실제로 올라가는 글자만 적는다
@@ -276,7 +278,8 @@ describe('디자인 토큰', () => {
       expect(tokensIn(digit?.body.get('font-size'))).toEqual(['--text-sm'])
       expect(digit?.body.has('color')).toBe(false)
 
-      const states = rules(paletteStyles).filter(({ selector, body }) => /^\.kind-button(:|\[|$)/.test(selector) && body.has('color'))
+      // 꺼진 단추는 대비를 재지 않는다(되돌리기·다시 하기와 같다)
+      const states = rules(paletteStyles).filter(({ selector, body }) => /^\.kind-button(:(?!disabled)|\[|$)/.test(selector) && body.has('color'))
       expect(states.map(({ selector }) => selector)).toEqual(['.kind-button', '.kind-button:hover', '.kind-button:active', ".kind-button[data-dragging='true']"])
       for (const { body } of states) {
         const [text] = tokensIn(body.get('color'))
@@ -353,6 +356,32 @@ describe('디자인 토큰', () => {
     })
   })
 
+  describe('SPEC-014 뜬 화면 틀', () => {
+    it('안쪽 영역을 구하는 값은 모두 px 이다(JS 가 토큰에서 바로 읽는다)', () => {
+      for (const name of ['--piece-edge', '--piece-gap', '--piece-h', '--rail-w', '--card-w', '--sheet-graph-h']) expect(tokenValue(sheet, name)).toMatch(/^\d+px$/)
+      expect(pixels('--piece-edge')).toBe(16)
+      expect(pixels('--card-w')).toBe(288)
+    })
+
+    it('가로 조각에는 누르는 곳(--touch-min)이, 그래프 판에는 그래프(--graph-h)와 여백이 든다', () => {
+      const border = pixels('--border-w-thin') * 2
+      expect(pixels('--piece-h') - border).toBeGreaterThanOrEqual(pixels('--touch-min'))
+      expect(pixels('--sheet-graph-h')).toBe(pixels('--graph-h') + pixels('--space-gutter') * 2 + border)
+    })
+
+    it('조각 · 카드 · 판의 면 · 테두리 · 모서리 · 그림자는 하나이고 떠 있는 것의 토큰이다', () => {
+      const surface = rules(floatingStyles).filter(({ body }) => body.has('box-shadow'))
+      expect(surface.map(({ selector }) => selector.split(/,\s*/))).toEqual([['.piece', '.card', '.sheet']])
+      const [{ body }] = surface
+      expect(['background', 'border', 'border-radius', 'box-shadow'].map((property) => body.get(property))).toEqual([
+        'var(--color-block)',
+        'var(--border-w-thin) solid var(--color-line)',
+        'var(--radius-md)',
+        'var(--shadow-float)',
+      ])
+    })
+  })
+
   describe('SPEC-010 클러스터 틀', () => {
     it('네모를 구하는 값(src/canvas/frameRect)은 토큰과 같고, 배지의 자리는 배지와 띄움이 든다', () => {
       expect([pixels('--frame-pad'), pixels('--frame-head-h'), pixels('--text-canvas-sub')]).toEqual([FRAME_PAD, FRAME_HEAD_H, LABEL_TEXT])
@@ -386,9 +415,8 @@ describe('디자인 토큰', () => {
     })
   })
 
-  it('SPEC-003 화면 틀: 놓기 줄 폭 64px, 설정 패널 폭 232px', () => {
+  it('SPEC-003 화면 틀: 놓기 줄 폭 64px', () => {
     expect(pixels('--rail-w')).toBe(64)
-    expect(pixels('--panel-w')).toBe(232)
   })
 
   it('SPEC-003 겹침을 재는 블록 크기(src/edit 의 값)는 토큰 --block-w·--block-h 와 같다', () => {

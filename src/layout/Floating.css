@@ -1,0 +1,145 @@
+/* 뜬 화면 틀(SPEC-014): 창을 채우는 바닥(캔버스) 위에 조각 넷 · 카드 · 판이 뜬다. 자리는 모두 틀의 끝에서 잰다 */
+
+.floating-area {
+  position: relative;
+  isolation: isolate;
+}
+
+/* 바닥: 캔버스나 문제 목록. DOM 에서는 놓기 조각과 카드 사이에 오지만(Tab 의 차례) 늘 맨 아래에 그린다.
+ * 바닥만 내리고 조각에는 z-index 를 주지 않는다: 조각에 주면 그 안에서 펼친 메뉴가 카드 아래로 깔린다 */
+.floating-floor {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+/* 뜬 면의 모양은 하나다. 넘치는 것을 자르지 않는다(그림자 · 포커스 링 · 펼친 메뉴) */
+.piece,
+.card,
+.sheet {
+  position: absolute;
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+}
+
+/* 가로 조각 셋: 한 줄 */
+.piece {
+  display: flex;
+  align-items: center;
+  gap: var(--space-gutter);
+  height: var(--piece-h);
+  padding: 0 var(--space-gutter);
+}
+
+.piece[data-place='doc'] {
+  top: var(--piece-edge);
+  left: var(--piece-edge);
+  max-width: var(--piece-doc-w);
+}
+
+/* 창이 좁으면 문서 조각이 가장 넓을 때에도 닿지 않는 데까지 줄어든다 */
+.piece[data-place='summary'] {
+  top: var(--piece-edge);
+  right: var(--piece-edge);
+  max-width: min(var(--piece-summary-w), calc(100% - var(--piece-edge) * 2 - var(--piece-doc-w) - var(--piece-gap)));
+}
+
+/* 놓기 조각만 세로다. 낮은 창에서는 창 끝의 틈을 남기고 줄어든다(종류만 스크롤하는 것은 놓기 줄의 일) */
+.piece[data-place='palette'] {
+  top: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap));
+  right: var(--piece-edge);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: var(--rail-w);
+  height: auto;
+  max-height: calc(100% - var(--piece-edge) * 2 - var(--piece-h) - var(--piece-gap));
+  padding: 0;
+}
+
+/* 조작 조각은 창의 가운데이고, 창이 좁으면 놓기 조각에 닿지 않게 줄어든다. 내용의 폭이 바뀌어도 크기가 그대로다. 그래프 판은 같은 폭이다 */
+.piece[data-place='controls'],
+.sheet[data-place='graph'] {
+  right: max(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), calc((100% - var(--piece-controls-w)) / 2));
+  left: max(var(--piece-edge), calc((100% - var(--piece-controls-w)) / 2));
+}
+
+.piece[data-place='controls'] {
+  bottom: var(--piece-edge);
+}
+
+/* 카드: 문서 조각 아래에서 조작 조각의 위까지. 낮은 창에서는 --card-min-h 를 지키며 조작 조각 위로 겹친다(z-index) */
+.card {
+  --card-room: calc(100% - (var(--piece-edge) + var(--piece-h) + var(--piece-gap)) * 2);
+  top: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap));
+  left: var(--piece-edge);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: var(--card-w);
+  max-height: max(var(--card-min-h), var(--card-room));
+  line-height: var(--leading-normal);
+}
+
+.card[data-above-graph='true'] {
+  max-height: max(var(--card-min-h), calc(var(--card-room) - var(--sheet-graph-h) - var(--piece-gap)));
+}
+
+.card-head {
+  flex: none;
+  padding: var(--space-gutter);
+  border-bottom: var(--border-w-thin) solid var(--color-line);
+}
+
+.card-body {
+  min-height: 0;
+  padding: 0 var(--space-gutter) var(--space-stack-tight);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 스크롤하는 몸의 네모난 끝이 카드의 둥근 모서리 밖으로 나오지 않게 */
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+/* 몸이 넘치는 것을 자르므로 링을 안쪽에 그린다 */
+.card-body:focus-visible {
+  outline-offset: calc(var(--ring-w) * -1);
+}
+
+.card-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
+  padding: var(--space-gutter) 0;
+}
+
+.card-section + .card-section {
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
+.sheet {
+  padding: var(--space-gutter);
+  line-height: var(--leading-tight);
+}
+
+/* 옆으로만 자른다: 지금 선의 층이 그래프 폭 그대로 옮겨 가 오른쪽으로 넘친다(그래프 띠와 같다) */
+.sheet[data-place='graph'] {
+  bottom: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap));
+  height: var(--sheet-graph-h);
+  overflow-x: clip;
+}
+
+/* 트래픽 판: 조작 조각의 오른쪽 끝에 맞춰 그 위에. 카드와 그래프 판보다 위에 뜬다. 발생원이 많으면 판만 스크롤한다 */
+.sheet[data-place='traffic'] {
+  right: 0;
+  bottom: calc(100% + var(--piece-gap));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
+  width: min(var(--sheet-traffic-w), 100%);
+  max-height: calc(100dvh - var(--piece-edge) * 2 - var(--piece-h) - var(--piece-gap));
+  overflow-y: auto;
+}

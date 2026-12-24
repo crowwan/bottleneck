@@ -9,17 +9,21 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
-import { useGroupFolds } from './useGroupFolds'
+import { useGroupFolds, type GroupFolds } from './useGroupFolds'
+
+// 이 파일은 칸마다의 값과 명령을 본다. 값이 든 묶음은 펼친 채 두고(처음에 접혀 있는 것과 늘 보이는 칸은 src/AppCard.test.tsx) 확장 방식의 묶음은 테스트가 펼친다
+const VALUE_GROUPS: readonly string[] = ['처리', '요청량', '호출', '노드 확장']
 
 // 패널을 실제 편집 상태 저장소와 명령에 잇는다(App 과 같은 길). 고른 것은 바꿔 그릴 수 있다.
 // 글자만 주면 요소를 고른 것이다
-function renderPanel(selected: string | Selection, architecture: Architecture = BASELINE_ARCHITECTURE, onDelete?: () => void) {
+function renderPanel(selected: string | Selection, architecture: Architecture = BASELINE_ARCHITECTURE, onDelete?: () => void, opened = VALUE_GROUPS) {
   const store = createEditorStore(createEditor(architecture), () => undefined)
   function Harness({ selection }: { selection: Selection }) {
     const editor = useSyncExternalStore(store.subscribe, store.get)
     const actions = useMemo(() => createPanelActions(store), [])
-    const folds = useGroupFolds(null)
-    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} clusterCounts="Deployment 1개 · 파드 16" onPickCluster={pickCluster} onLearn={noop} onDelete={onDelete} />
+    const real = useGroupFolds(null)
+    const folds: GroupFolds = { ...real, isOpen: (title) => real.isOpen(title) !== opened.includes(title) }
+    return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} badge={null} now={null} clusterCounts="Deployment 1개 · 파드 16" onPickCluster={pickCluster} onLearn={noop} onDelete={onDelete} />
   }
   const view = render(<Harness selection={selectionOf(selected)} />)
   const select = (next: string | Selection) => view.rerender(<Harness selection={selectionOf(next)} />)
@@ -61,7 +65,7 @@ function steps(store: EditorStore): number {
 }
 
 function panel(): HTMLElement {
-  return screen.getByRole('complementary', { name: '설정' })
+  return screen.getByRole('region', { name: '고른 것' })
 }
 
 function textbox(name: string): HTMLElement {
@@ -129,13 +133,13 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
     expect(within(panel()).getByRole('switch', { name: '자동 확장' })).not.toBeChecked()
   })
 
-  it('AC-15 캐시는 초당 한도·자기 일 시간(ms)·적중률(%, 슬라이더 0~100)', () => {
+  it('AC-15 캐시는 적중률(%, 슬라이더 0~100)·초당 한도·자기 일 시간(ms)', () => {
     renderPanel('cache')
 
     expect(numberFields()).toEqual([
+      ['적중률', '70'],
       ['초당 한도', '20000'],
       ['자기 일 시간', '2'],
-      ['적중률', '70'],
     ])
     const slider = within(panel()).getByRole('slider', { name: '적중률' })
     expect(slider).toHaveValue('70')
@@ -143,10 +147,10 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '70%')
   })
 
-  it('AC-22 발생원의 패널에는 값이 없고 조작 줄을 가리키는 한 줄이 보인다', () => {
+  it('AC-22 발생원의 카드에는 고칠 값이 없고 설정 구역도 없다(SPEC-014: 안내는 알아보기에)', () => {
     renderPanel('user')
 
-    expect(within(panel()).getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeVisible()
+    expect(within(panel()).queryByRole('group', { name: '설정' })).not.toBeInTheDocument()
     expect(numberFields()).toEqual([])
     expect(within(panel()).queryByRole('slider')).not.toBeInTheDocument()
   })
@@ -158,7 +162,7 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
     expect(numberFields().map(([label]) => label)).toEqual(['개수', '하나당 동시 처리 수', '자기 일 시간'])
   })
 
-  it('AC-23 요소 패널의 맨 아래 "지우기"를 누르면 지우기 처리기를 부른다', () => {
+  it('AC-23 요소 카드의 머리에 있는 "지우기"를 누르면 지우기 처리기를 부른다', () => {
     const onDelete = vi.fn()
     renderPanel('api', BASELINE_ARCHITECTURE, onDelete)
 
@@ -336,7 +340,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: product } })
   }
 
-  it('AC-31·SPEC-010 AC-34 클러스터의 패널에 제목과 수, 펼쳐진 "노드 확장" 묶음이 있고, 줄의 이름·값·단위가 묶음 안에서 읽힌다. 지우기·복제는 없다', () => {
+  it('AC-31·SPEC-010 AC-34 클러스터의 카드에 제목과 수, "노드 확장" 묶음이 있고, 줄의 이름·값·단위가 묶음 안에서 읽힌다. 지우기·복제는 없다', () => {
     renderPanel(CLUSTER, undefined, () => undefined)
 
     expect(within(panel()).getByRole('heading', { name: 'EKS 클러스터' })).toBeVisible()
@@ -456,18 +460,14 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
       .map((field) => (field instanceof HTMLInputElement ? (field.labels?.[0]?.textContent ?? '') : ''))
   }
 
-  it('AC-13 "파드 확장"은 처음에 접혀 요약이 보이고, 클러스터의 "노드 확장"은 처음에 펼쳐져 있다(SPEC-010). 누르면 펼쳐지고 다시 누르면 접힌다', () => {
-    const { select } = renderPanel('api', AUTOSCALE_ON)
+  it('AC-13 "파드 확장"은 처음에 접혀 요약이 보이고, 클러스터의 "노드 확장"도 그렇다(SPEC-014). 누르면 펼쳐지고 다시 누르면 접힌다', () => {
+    const { select } = renderPanel('api', AUTOSCALE_ON, undefined, [])
 
     for (const [selected, title, summary, line] of [
       ['api', '파드 확장', '사용률 70% · 15초마다', 'minReplicas'],
       [CLUSTER, '노드 확장', 'Karpenter · 뜨는 데 60초', '노드 최소'],
     ] as const) {
       select(selected)
-      if (selected === CLUSTER) {
-        expect(head(title)).toHaveAttribute('aria-expanded', 'true')
-        toggleGroup(title)
-      }
       expect(head(title)).toHaveAttribute('aria-expanded', 'false')
       expect(within(panel()).getByText(summary)).toBeVisible()
       expect(within(panel()).queryByRole('textbox', { name: line })).not.toBeInTheDocument()
@@ -757,7 +757,7 @@ describe('SPEC-003 설정 패널: 연결 — 보이는 것', () => {
     connectionPanel('c7')
 
     expect(within(panel()).getByRole('heading', { name: '작업 처리에서 외부 AI API까지' })).toHaveTextContent('작업 처리 → 외부 AI API')
-    expect(within(panel()).getByText('호출')).toBeVisible()
+    expect(within(panel()).getByText('호출', { selector: '.panel-kind' })).toBeVisible()
     expect(numberFields()).toEqual([
       ['비율', '100'],
       ['타임아웃', '30'],
@@ -770,21 +770,21 @@ describe('SPEC-003 설정 패널: 연결 — 보이는 것', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '100%')
   })
 
-  it('AC-21 넣기를 고르면 비율과 "넣기에는 타임아웃·재시도가 없습니다" 한 줄만 보인다', () => {
+  it('AC-21 넣기를 고르면 비율만 보인다(SPEC-014: 안내는 알아보기에)', () => {
     connectionPanel('c5')
 
     expect(within(panel()).getByText('넣기')).toBeVisible()
     expect(numberFields()).toEqual([['비율', '2']])
-    expect(within(panel()).getByText('넣기에는 타임아웃·재시도가 없습니다')).toBeVisible()
+    expect(within(panel()).queryByRole('group', { name: '호출' })).not.toBeInTheDocument()
   })
 
-  it('AC-21 꺼내기를 고르면 값 없이 "꺼내는 쪽이 자기 처리 한도만큼 가져갑니다" 한 줄만 보인다', () => {
+  it('AC-21 꺼내기를 고르면 고칠 값이 없고 설정 구역도 없다(SPEC-014: 안내는 알아보기에)', () => {
     connectionPanel('c6')
 
     expect(within(panel()).getByText('꺼내기')).toBeVisible()
     expect(numberFields()).toEqual([])
     expect(within(panel()).queryByRole('slider')).not.toBeInTheDocument()
-    expect(within(panel()).getByText('꺼내는 쪽이 자기 처리 한도만큼 가져갑니다')).toBeVisible()
+    expect(within(panel()).queryByRole('group', { name: '설정' })).not.toBeInTheDocument()
   })
 
   it('AC-21 로드 밸런서에서 나가는 호출에는 비율 줄 아래에 지금 몫이 보이고, 비율을 바꾸면 몫이 따라 바뀐다', () => {
@@ -805,7 +805,7 @@ describe('SPEC-003 설정 패널: 연결 — 보이는 것', () => {
     expect(within(panel()).queryByText(/이 연결의 몫/)).not.toBeInTheDocument()
   })
 
-  it('AC-23 연결 패널의 맨 아래 "지우기"를 누르면 지우기 처리기를 부른다', () => {
+  it('AC-23 연결 카드의 머리에 있는 "지우기"를 누르면 지우기 처리기를 부른다', () => {
     const onDelete = vi.fn()
     connectionPanel('c6', BASELINE_ARCHITECTURE, onDelete)
 
@@ -962,7 +962,7 @@ describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
 
 describe('SPEC-012 설정 패널의 노드의 크기', () => {
   const note = (text: string) => within(panel()).getByText(text)
-  const instance = () => within(within(panel()).getByRole('group', { name: '노드 확장' })).getByRole('combobox', { name: '인스턴스 종류' })
+  const instance = () => within(panel()).getByRole('combobox', { name: '인스턴스 종류' })
   const requestsOf = (store: EditorStore) => settingsOf(store, 'api').requests
 
   function commit(name: string, text: string): void {
@@ -1039,7 +1039,7 @@ describe('SPEC-012 설정 패널의 노드의 크기', () => {
     expect(note('m7g.large 에는 놓이지 않는다 — 메모리 요청이 줄 수 있는 양(7,518Mi)보다 크다')).toBeVisible()
   })
 
-  it('AC-15 클러스터의 "노드 확장"에 인스턴스 종류 여섯과 줄 수 있는 양이 있고 "노드당 파드 수"는 없다. 고르는 것이 되돌리기 한 단계다', () => {
+  it('AC-15 클러스터의 카드에 인스턴스 종류 여섯과 줄 수 있는 양이 있고 "노드당 파드 수"는 없다. 고르는 것이 되돌리기 한 단계다', () => {
     const { store } = renderPanel(CLUSTER)
     const nodes = store.get().present.cluster.nodes
     expect(instance()).toHaveValue('m7g.large')
@@ -1082,9 +1082,9 @@ describe('SPEC-013 설정 패널의 값 한 줄', () => {
     expect(within(panel()).getByText(text)).toBeVisible()
   })
 
-  it.each(['user', 'ai'])('AC-21 값을 세지 않는 %s 에는 값의 줄이 없다', (id) => {
+  it.each(['user', 'ai'])('AC-21 값을 세지 않는 %s 에는 값의 줄이 없다. 제품이 하나뿐이라 제품 칸도 없다(SPEC-014)', (id) => {
     renderPanel(id)
-    expect(within(panel()).getByRole('combobox', { name: '제품' })).toBeVisible()
+    expect(within(panel()).queryByRole('combobox', { name: '제품' })).not.toBeInTheDocument()
     expect(panel()).not.toHaveTextContent('$')
   })
 

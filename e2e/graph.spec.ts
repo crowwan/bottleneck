@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, nameButtonOf, opened, openFromMenu, paletteButton } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, nameButtonOf, opened, openFromMenu, openGraph, openGroup, paletteButton } from './docPage'
 
 // 그래프 띠의 실제 배치(SPEC-005): 띠의 자리와 폭, 접힘과 캔버스 높이, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390,
 // 포인터 선의 자리와 고른 요소의 긴 이름표(#117).
@@ -28,10 +28,6 @@ function kindsOf(page: Page): Locator {
 // 놓기 줄 전체. 역할이 없는 상자라 클래스로 찾는다
 function railOf(page: Page): Locator {
   return page.locator('.palette')
-}
-
-function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
 }
 
 function toggleOf(page: Page): Locator {
@@ -85,50 +81,41 @@ async function expectLabelsInside(page: Page, marker: 'now' | 'pointer' = 'now')
 }
 
 test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
-  test('AC-15 띠가 캔버스 바로 아래에 캔버스와 같은 폭으로 펼쳐 있고, 놓기 줄과 설정 패널은 위 줄과 조작 줄 사이의 높이를 그대로 쓴다', async ({ page }) => {
+  test('AC-15 처음에 접혀 있고, 펼치면 조작 조각 바로 위에 같은 폭으로 있다. 놓기 줄의 높이는 줄지 않는다(SPEC-014 로 바뀜)', async ({ page }) => {
     await page.goto('/')
     await opened(page)
-    const strip = await boxOf(stripOf(page))
-    const canvas = await boxOf(canvasOf(page))
-    const top = await boxOf(page.getByRole('banner'))
-    const controls = await boxOf(page.getByRole('contentinfo'))
+    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'false')
     const rail = await boxOf(railOf(page))
-    const panel = await boxOf(panelOf(page))
-
-    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'true')
-    await expect(graphOf(page)).toBeVisible()
-    expect(strip.x).toBe(canvas.x)
-    expect(strip.width).toBe(canvas.width)
-    expect(strip.x).toBeCloseTo(rail.x + rail.width, 0)
-    expect(strip.x + strip.width).toBeCloseTo(panel.x, 0)
-    expect(strip.y).toBeCloseTo(canvas.y + canvas.height, 0)
-    for (const side of [rail, panel]) {
-      expect(side.y).toBeCloseTo(top.y + top.height, 0)
-      expect(side.y + side.height).toBeCloseTo(controls.y, 0)
-    }
-    expect(controls.y).toBeCloseTo(strip.y + strip.height, 0)
-    expect(controls.y + controls.height).toBeCloseTo(720, 0)
-  })
-
-  test('AC-16 접으면 머리 줄만 남고 캔버스가 줄어든 띠만큼 높아지고, 다시 펼치면 돌아온다', async ({ page }) => {
-    await page.goto('/')
-    await opened(page)
-    const stripBefore = await boxOf(stripOf(page))
-    const canvasBefore = await boxOf(canvasOf(page))
 
     await toggleOf(page).click()
-    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(graphOf(page)).toBeVisible()
+    const strip = await boxOf(stripOf(page))
+    const controls = await boxOf(page.getByRole('region', { name: '조작', exact: true }))
+    expect([strip.x, strip.width]).toEqual([controls.x, controls.width])
+    expect(controls.y - (strip.y + strip.height)).toBeCloseTo(12, 0) // --piece-gap
+    expect(await boxOf(railOf(page))).toEqual(rail)
+  })
+
+  test('AC-16 접으면 머리 줄만 남고, 여닫아도 캔버스의 크기는 그대로다(SPEC-014 로 바뀜)', async ({ page }) => {
+    await page.goto('/')
+    await opened(page)
+    const canvas = await boxOf(canvasOf(page))
+    const folded = await boxOf(stripOf(page))
     await expect(graphOf(page)).toHaveCount(0)
     await expect(stripOf(page).getByRole('list', { name: '범례' })).toBeVisible()
-    const saved = stripBefore.height - (await boxOf(stripOf(page))).height
-    expect(saved).toBeGreaterThan(100)
-    expect((await boxOf(canvasOf(page))).height - canvasBefore.height).toBeCloseTo(saved, 0)
 
     await toggleOf(page).click()
-    expect(await boxOf(canvasOf(page))).toEqual(canvasBefore)
+    await expect(graphOf(page)).toBeVisible()
+    expect((await boxOf(stripOf(page))).height - folded.height).toBeGreaterThan(100)
+    expect(await boxOf(canvasOf(page))).toEqual(canvas)
+
+    await toggleOf(page).click()
+    await expect(graphOf(page)).toHaveCount(0)
+    expect(await boxOf(stripOf(page))).toEqual(folded)
+    expect(await boxOf(canvasOf(page))).toEqual(canvas)
   })
 
-  test('AC-15 1280×720 에서 띠를 펼친 채 놓기 줄의 종류 일곱과 되돌리기·다시 하기·알아보기·단축키가 스크롤 없이 다 보인다', async ({ page }) => {
+  test('AC-15 1280×720 에서 놓기 줄의 종류 일곱과 되돌리기·다시 하기·알아보기·단축키가 스크롤 없이 다 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
@@ -159,11 +146,11 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     await expect(page.getByRole('button', { name: '되돌리기' })).toBeInViewport({ ratio: 1 })
   })
 
-  test('AC-44·SPEC-008 AC-32 1280×720 에서 그래프를 펼친 채 예시 일곱의 블록이 처음 화면에 다 보인다', async ({ page }) => {
+  test('AC-44·SPEC-008 AC-32 1280×720 에서 예시 일곱의 블록이 처음 화면에 다 있다(SPEC-014 로 바뀜: 그래프는 접혀 있다)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
-    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggleOf(page)).toHaveAttribute('aria-expanded', 'false')
     const canvas = await boxOf(canvasOf(page))
     for (const [name, count] of EXAMPLE_SIZES) {
       if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것
@@ -183,6 +170,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
   test('AC-17 멈추고 재면 지금 선이 지난 시간 ÷ 5분의 자리에 있다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
+    await openGraph(page)
     await page.getByRole('radio', { name: '16배' }).check()
     await expect(elapsedOf(page)).toHaveText(/^[1-3]:/, { timeout: 30_000 })
     await page.getByRole('button', { name: '멈춤' }).click()
@@ -201,7 +189,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto('/')
       await opened(page)
-      if (width === 390) await toggleOf(page).click()
+      await openGraph(page)
       await runToEnd(page)
       expect(await nowRatio(page)).toBeCloseTo(1, 3)
       await expectLabelsInside(page)
@@ -245,6 +233,7 @@ test.describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto('/')
       await opened(page)
+      await openGraph(page)
       await runToEnd(page)
       await blockNamed(page, 'API 서버').click()
       await expect(labelsOf(page).nth(1)).toContainText('처리 한도')
@@ -295,13 +284,13 @@ function nodeUpsOf(page: Page): Locator {
 }
 
 test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
-  // 1024 는 그래프가 가장 짧은 폭이다(312px, 옆에 클러스터 칸)
   for (const width of [1280, 1024]) {
     test(`AC-29 AC-30 폭 ${width} 에서 노드가 뜬 시각의 글자가 서로도 지금 이름표와도 겹치지 않고, 포인터의 자리 없음이 위 칸 안에 들며 클러스터 칸은 그대로다`, async ({ page }) => {
       test.setTimeout(90_000)
       await page.setViewportSize({ width, height: 768 })
       await page.goto('/')
       await opened(page)
+      await openGraph(page)
       await runToEnd(page)
       await blockNamed(page, 'API 서버').click()
 
@@ -317,7 +306,8 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
       }
       expect((await boxOf(labelsOf(page).first())).x).toBeGreaterThanOrEqual(before - 0.5)
 
-      const cluster = stripOf(page).getByRole('img', { name: /^EKS 클러스터\. / })
+      await openGroup(page, '클러스터')
+      const cluster = page.getByRole('img', { name: /^EKS 클러스터\. / })
       const clusterName = (await cluster.getAttribute('aria-label')) ?? ''
       await pointAt(page, 0.4) // 2:00
       await expect(labelsOf(page, 'pointer').nth(1)).toHaveText('초당 600처리 한도 400 · 파드 4Pending 5')
@@ -334,6 +324,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 그래프', () => {
       await page.setViewportSize({ width, height: 768 })
       await page.goto('/')
       await opened(page)
+      await openGraph(page)
       await runToEnd(page)
       await blockNamed(page, 'API 서버').click()
       for (const ratio of [0.002, 0.45, 0.497, 0.503, 0.6, 0.998]) {

@@ -7,8 +7,8 @@ describe('디자인 카탈로그', () => {
     render(<Catalog />)
 
     expect(screen.getByRole('heading', { level: 1, name: '디자인 카탈로그' })).toBeInTheDocument()
-    // 묶음 제목만 센다. 설정 패널 견본(aside) 안의 연결 제목과 창 견본(dialog)의 제목은 앱에서처럼 h2 다
-    const titles = screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('aside, dialog') === null)
+    // 묶음 제목만 센다. 카드 견본 안의 연결 제목과 창 견본(dialog)의 제목은 앱에서처럼 h2 다
+    const titles = screen.getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('.card, dialog') === null)
     expect(titles.map((heading) => heading.textContent)).toEqual([
       '색',
       '글자',
@@ -57,6 +57,8 @@ describe('디자인 카탈로그', () => {
       '비용 단추가 있는 위 줄',
       '비용 내역',
       '패널의 값 한 줄',
+      '뜬 화면 틀',
+      '카드',
     ])
   })
 
@@ -151,7 +153,7 @@ describe('디자인 카탈로그', () => {
     expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(5)
   })
 
-  it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음의 줄을 클러스터 견본에 보인다', () => {
+  it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음을 펼치면 그 줄을 클러스터 견본에 보인다', () => {
     render(<Catalog />)
     const nodeUps = within(screen.getByRole('region', { name: '그래프의 노드가 뜬 시각' }))
     const groups = within(screen.getByRole('region', { name: '설정 패널' })).getAllByRole('group', { name: '노드 확장' })
@@ -159,6 +161,7 @@ describe('디자인 카탈로그', () => {
     expect(nodeUps.getAllByRole('img')).toHaveLength(3)
     expect(nodeUps.getAllByText(/^노드 \d+$/).map((label) => label.textContent)).toEqual(['노드 2', '노드 2', '노드 4', '노드 100'])
     expect(groups).toHaveLength(1)
+    fireEvent.click(within(groups[0]).getByRole('button', { name: '노드 확장' }))
     for (const name of ['노드 최소', '노드 최대', '부르기까지', '노드가 뜨는 시간', '빈 노드를 지우기까지']) expect(within(groups[0]).getByRole('textbox', { name })).toBeInTheDocument()
   })
 
@@ -304,43 +307,30 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getByText('EKS')).toBeInTheDocument()
   })
 
-  it('SPEC-003 설정 패널: 빈 패널, 머리만 있는 패널, 종류마다의 요소 패널, 방식마다의 연결 패널, 범위 알림을 보인다', () => {
+  it('SPEC-014 설정 패널: 종류마다의 요소 · 클러스터 · 방식마다의 연결의 카드, 이름 읽기 전용, 범위 알림을 보인다', () => {
     render(<Catalog />)
-    const section = screen.getByRole('region', { name: '설정 패널' })
-    const panels = within(section).getAllByRole('complementary', { name: '설정' })
+    const section = within(screen.getByRole('region', { name: '설정 패널' }))
+    const cards = section.getAllByRole('region', { name: '고른 것' })
 
-    expect(panels[0]).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
-    expect(within(section).getAllByRole('textbox', { name: '이름' }).map((field) => (field instanceof HTMLInputElement ? field.value : ''))).toEqual([
-      'API 서버',
+    expect(section.getAllByRole('textbox', { name: '이름' }).map((field) => (field instanceof HTMLInputElement ? field.value : ''))).toEqual([
       '사용자',
+      'ALB',
       'API 서버',
-      '작업 처리',
-      '주문 함수',
       '캐시',
       'DB',
+      '큐',
+      '작업 처리',
+      '외부 AI API',
+      'API 서버',
     ])
-    // 머리만 있는 패널(#57): 이름은 읽기 전용이고 지우기 단추가 없다
-    expect(within(panels[1]).getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')
-    expect(within(panels[1]).queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
-    expect(within(section).getByText('초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다')).toBeInTheDocument()
-    expect(within(section).getAllByRole('switch', { name: '자동 확장' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([true])
-    expect(within(section).getAllByRole('button', { name: '파드 확장' }).map((head) => head.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
-    expect(within(section).getAllByRole('slider', { name: 'replicas' })).toHaveLength(2)
-    expect(within(section).getAllByRole('slider', { name: '개수' })).toHaveLength(1) // Lambda
-    // SPEC-010 EKS 견본 둘의 "클러스터 설정"과 클러스터를 고른 패널
-    expect(within(section).getAllByRole('button', { name: '클러스터 설정' })).toHaveLength(2)
-    expect(within(section).getByRole('heading', { name: 'EKS 클러스터' })).toBeInTheDocument()
-    expect(within(section).getByText('Deployment 2개 · 파드 12')).toBeInTheDocument()
-    expect(within(section).getByRole('slider', { name: '적중률' })).toBeInTheDocument()
-    expect(within(section).getAllByRole('slider', { name: '비율' })).toHaveLength(2)
-    expect(within(section).getByRole('textbox', { name: '재시도' })).toHaveAttribute('aria-invalid', 'true')
-    expect(within(section).getByText('0~5 사이의 정수만 받습니다')).toBeInTheDocument()
-    for (const heading of ['ALB에서 API 서버까지', 'API 서버에서 큐까지', '큐에서 작업 처리까지']) {
-      expect(within(section).getByRole('heading', { name: heading })).toBeInTheDocument()
-    }
-    expect(within(section).getByText(/나가는 호출 3개 가운데 이 연결의 몫/)).toBeInTheDocument()
-    expect(within(section).getByText('넣기에는 타임아웃·재시도가 없습니다')).toBeInTheDocument()
-    expect(within(section).getByText('꺼내는 쪽이 자기 처리 한도만큼 가져갑니다')).toBeInTheDocument()
+    expect(section.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['설정 패널', 'EKS 클러스터', 'ALB → API 서버', 'API 서버 → 큐', '큐 → 작업 처리', 'ALB → API 서버'])
+    // 이름이 읽기 전용이고 지우기 단추가 없는 카드
+    const fixed = within(cards[cards.length - 2])
+    expect(fixed.getByRole('textbox', { name: '이름' })).toHaveAttribute('readonly')
+    expect(fixed.queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
+    expect(section.getAllByRole('button', { name: '클러스터' })).toHaveLength(2)
+    expect(section.getByRole('textbox', { name: '재시도' })).toHaveAttribute('aria-invalid', 'true')
+    expect(section.getByText('0~5 사이의 정수만 받습니다')).toBeInTheDocument()
   })
 
   it('SPEC-003 고른 상태: 네 상태의 블록에 고른 표시가 붙고, 고른 연결 선은 방식마다 보인다', () => {
@@ -395,7 +385,7 @@ describe('디자인 카탈로그', () => {
   it('SPEC-003 AC-29 빈 캔버스의 안내 한 줄을 보인다', () => {
     render(<Catalog />)
 
-    expect(within(screen.getByRole('region', { name: '빈 캔버스' })).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '빈 캔버스' })).getByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
   })
 
   it('SPEC-007 버전 단추를 위 줄의 앱 이름 뒤에 보인다', () => {
@@ -515,5 +505,29 @@ describe('디자인 카탈로그', () => {
     expect(section.getByText('m7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
     expect(section.getAllByText(/에는 놓이지 않는다/)).toHaveLength(2)
     expect(section.getByText(/^줄 수 있는 양 CPU/)).toBeVisible()
+  })
+
+  it('SPEC-014 뜬 화면 틀: 창마다 조각 넷이 있고, 고른 창에는 카드가 조작 조각보다 먼저 온다', () => {
+    render(<Catalog />)
+    const section = screen.getByRole('region', { name: '뜬 화면 틀' })
+    for (const name of ['문서', '요약', '놓기', '조작']) expect(within(section).getAllByRole('region', { name })).toHaveLength(4)
+
+    // 첫 창의 영역이 DOM 의 차례(= Tab 의 차례)대로
+    expect(within(section).getAllByRole('region').slice(0, 5).map((region) => region.getAttribute('aria-label'))).toEqual(['문서', '요약', '놓기', '고른 것', '조작'])
+  })
+
+  it('SPEC-014 판: 여는 단추를 누르면 뜨고 다시 누르면 없어지며, 단추가 펼침과 가리키는 판을 알린다', () => {
+    render(<Catalog />)
+    const [controls] = within(screen.getByRole('region', { name: '뜬 화면 틀' })).getAllByRole('region', { name: '조작' })
+    const button = within(controls).getByRole('button', { name: '모양 · 길이' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(within(controls).queryByRole('group', { name: '트래픽' })).not.toBeInTheDocument()
+
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button).toHaveAttribute('aria-controls', within(controls).getByRole('group', { name: '트래픽' }).id)
+
+    fireEvent.click(button)
+    expect(within(controls).queryByRole('group', { name: '트래픽' })).not.toBeInTheDocument()
   })
 })

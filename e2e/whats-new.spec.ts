@@ -55,17 +55,17 @@ function middleOf(box: { y: number; height: number }): number {
 
 test.describe('SPEC-007 새로운 기능 보기 — 버전 단추', () => {
   for (const width of [760, 1280]) {
-    test(`AC-3 폭 ${width} 에서 위 줄이 한 줄이고, 이름이 길면 이름 단추가 줄어들며 버전 단추와 요약은 그대로다`, async ({ page }) => {
+    test(`AC-3 폭 ${width} 에서 문서 조각이 한 줄이고, 이름이 길면 이름 단추가 줄어들며 버전 단추와 요약은 그대로다`, async ({ page }) => {
       await visit(page, width, 720)
-      const banner = page.getByRole('banner')
-      const summary = banner.getByText('응답 시간').locator('xpath=../..')
-      const measure = async () => ({ banner: await boxOf(banner), version: await boxOf(versionButtonOf(page)), summary: await boxOf(summary) })
+      const doc = page.getByRole('region', { name: '문서', exact: true })
+      const summary = page.getByRole('region', { name: '요약', exact: true })
+      const measure = async () => ({ doc: await boxOf(doc), version: await boxOf(versionButtonOf(page)), summary: await boxOf(summary) })
       const before = await measure()
 
       await rename(page, LONG_NAME)
 
       const after = await measure()
-      expect(after.banner.height).toBe(before.banner.height)
+      expect(after.doc.height).toBe(before.doc.height)
       expect(after.version).toEqual(before.version)
       expect(after.summary.height).toBe(before.summary.height)
       expect(after.summary.x + after.summary.width).toBeLessThanOrEqual(width)
@@ -254,7 +254,7 @@ const SEEN_KEY = 'bottleneck.seenVersion'
 const NOTICE = /^v\d+\.\d+ 에 새 기능이 있습니다$/
 
 function viewOf(page: Page): Locator {
-  return canvasOf(page).getByRole('button', { name: '보기', exact: true })
+  return page.getByRole('button', { name: '보기', exact: true })
 }
 
 function freshOf(page: Page): Locator {
@@ -297,7 +297,7 @@ async function expectNoNoticeAfterReload(page: Page): Promise<void> {
 test.describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
   test('AC-14·AC-15·AC-11 "보기"로 열면 알림이 사라지고 "새로"가 붙으며, 닫으면 버전 단추로 가고 새로 고쳐도 다시 뜨지 않는다', async ({ page }) => {
     await visitAfterOldVersion(page)
-    await expect(canvasOf(page).getByRole('button', { name: '알림 닫기' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '알림 닫기' })).toBeVisible()
 
     await viewOf(page).click()
     await expect(freshOf(page).first()).toBeVisible()
@@ -343,7 +343,7 @@ test.describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
 
   test('AC-16 알림의 ×를 누르거나 버전 단추로 창을 열면 새로 고쳐도 다시 뜨지 않는다', async ({ page }) => {
     await visitAfterOldVersion(page)
-    await canvasOf(page).getByRole('button', { name: '알림 닫기' }).click()
+    await page.getByRole('button', { name: '알림 닫기' }).click()
     await expectNoNoticeAfterReload(page)
 
     await reopenWith(page, { [SEEN_KEY]: '0.0' })
@@ -384,7 +384,7 @@ test.describe('SPEC-007 새로운 기능 보기 — 새 버전 알림', () => {
     const [canvas, text, close] = [
       await boxOf(canvasOf(page)),
       await boxOf(noticeOf(page)),
-      await boxOf(canvasOf(page).getByRole('button', { name: '알림 닫기' })),
+      await boxOf(page.getByRole('button', { name: '알림 닫기' })),
     ]
     expect(text.x).toBeGreaterThanOrEqual(canvas.x)
     expect(close.x + close.width).toBeLessThanOrEqual(canvas.x + canvas.width)

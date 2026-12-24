@@ -218,7 +218,7 @@ export function FieldGroup({ title, children, fold: { summary, open, onToggle } 
   )
 }
 
-// 설명 한 줄: 값이 없는 종류·방식("초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다")
+// 설명 한 줄: 칸의 값에서 나온 문장("노드 하나에 시간당 $0.10")
 export function PanelNote({ children }: { children: string }) {
   return <p className="panel-note">{children}</p>
 }

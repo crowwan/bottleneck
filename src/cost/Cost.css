@@ -1,59 +1,28 @@
 /* 비용 보기(SPEC-013): 위 줄의 비용 단추와 그 아래의 내역 */
 
-/* 단추와 내역을 감싸는 위 줄의 한 칸. 요약 뒤, 위 줄의 오른쪽 끝이다. 내역은 이 칸을 기준으로 뜬다.
+/* 단추와 내역을 감싸는 한 칸. 요약 뒤, 요약 조각(좁은 화면은 위 줄)의 오른쪽 끝이다. 내역은 이 칸을 기준으로 뜬다.
  * 줄어들지 않는다(모자라면 이름 단추가 먼저, 그다음 요약이 줄어든다) */
 .cost-menu {
   position: relative;
   flex: none;
 }
 
-/* 이름 단추 칸은 가장 작은 폭에서 시작해 남는 폭만큼 넓어진다(위 줄의 반까지, 단추는 글자만큼).
- * 그래서 이름 단추가 다 줄어든 뒤에야 요약이 줄어든다 */
-.app-top:has(> .cost-menu) > .doc-name-menu {
-  flex: 1 1 calc(var(--touch-min) * 2);
+/* 요약 조각(SPEC-014)에서 굵은 것은 먼저 무너진 곳 하나다 */
+.piece .cost-button-price {
+  font-weight: var(--weight-regular);
 }
 
-/* 넓은 화면은 한 줄: 이름 단추가 다 줄어도 모자라면 "먼저 무너진 곳"이라는 글자가, 그래도 모자라면 요소의 이름이
- * 말줄임된다(가로로 넘치지 않게). 요소의 이름은 캔버스의 블록에도 있다 */
-.app-top[data-wide='true']:has(> .cost-menu) > .summary {
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-.app-top[data-wide='true']:has(> .cost-menu) .summary-item {
-  flex: none;
-}
-
-.app-top[data-wide='true']:has(> .cost-menu) .summary-item:last-child {
-  display: flex;
-  flex: 0 1 auto;
-  gap: var(--space-stack-tight);
-  min-width: 0;
-}
-
-.app-top[data-wide='true']:has(> .cost-menu) .summary-item:last-child > span {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-top[data-wide='true']:has(> .cost-menu) .summary-item:last-child > .summary-label {
-  flex: 1 1 0;
-}
-
-/* 좁은 화면: 요약이 둘째 줄을 다 써서 비용 단추는 첫 줄의 오른쪽 끝에 온다. 줄 수가 늘지 않게 이름 단추가 더 줄어들 수 있다 */
-.app-top[data-wide='false'] > .cost-menu {
+/* 좁은 화면의 위 줄: 요약이 둘째 줄을 다 써서 비용 단추는 첫 줄의 오른쪽 끝에 온다. 줄 수가 늘지 않게 이름 단추가 더 줄어들 수 있다 */
+.app-top > .cost-menu {
   margin-left: auto;
 }
 
-.app-top[data-wide='false']:has(> .cost-menu) > .summary {
+.app-top:has(> .cost-menu) > .summary {
   order: 1;
 }
 
-.app-top[data-wide='false']:has(> .cost-menu) > .doc-name-menu {
-  flex-basis: var(--touch-min);
+.app-top:has(> .cost-menu) > .doc-name-menu {
+  flex: 1 1 var(--touch-min);
   min-width: var(--touch-min);
 }
 
@@ -120,7 +89,7 @@
   line-height: var(--leading-tight);
 }
 
-/* 앱 화면의 자리: 단추 아래, 오른쪽 끝을 단추에 맞춘다. 단추가 늘 위 줄의 오른쪽 끝이라 화면을 넘지 않는다. 쌓임은 이름 메뉴와 같다 */
+/* 앱 화면의 자리: 단추 아래, 오른쪽 끝을 단추에 맞춘다. 단추가 늘 화면의 오른쪽 위라 화면을 넘지 않는다. 쌓임은 이름 메뉴와 같다 */
 .cost-menu > .cost-breakdown {
   position: absolute;
   top: calc(100% + var(--space-stack-tight));
@@ -166,7 +135,7 @@
   border-top: var(--border-w-thin) solid var(--color-line);
 }
 
-/* 위 줄 안에서도 먹이다(.app-top p 의 보조 글자색보다 앞선다) */
+/* 좁은 화면의 위 줄 안에서도 먹이다(.app-top p 의 보조 글자색보다 앞선다) */
 .cost-breakdown > .cost-total,
 .cost-row > .cost-row-head {
   color: var(--color-ink);

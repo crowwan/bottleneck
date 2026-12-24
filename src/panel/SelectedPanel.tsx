@@ -8,7 +8,6 @@ import { ConnectionPanel } from './ConnectionPanel'
 import { ElementPanel } from './ElementPanel'
 import { ElementsPanel } from './ElementsPanel'
 import type { PanelActions } from './panelActions'
-import { SettingsPanel } from './SettingsPanel'
 import type { GroupFolds } from './useGroupFolds'
 
 type SelectedPanelProps = {
@@ -16,17 +15,20 @@ type SelectedPanelProps = {
   selection: Selection | null
   actions: PanelActions // 패널이 아키텍처를 고치는 길(명령)
   folds: GroupFolds // 펼친 묶음. 다른 요소를 골라도 이어지게 받는 쪽이 갖는다
-  clusterCounts: ReactNode // 클러스터를 고른 패널의 Deployment 와 파드의 수(도는 계산의 것이라 받는다)
+  // 도는 계산의 것이라 받는다
+  badge: ReactNode // 고른 요소의 상태 배지
+  now: ReactNode // "지금" 구역. 연결과 여럿을 골랐을 때는 그리지 않는다
+  clusterCounts: ReactNode // 클러스터를 고른 패널의 Deployment 와 파드의 수
   onPickCluster(): void // 클러스터를 고른다(Deployment 의 "클러스터 설정")
   onLearn(id: EntryId): void // 알아보기 창을 그 항목으로 연다("더 보기"와 방식 옆 단추, SPEC-011)
   onDuplicate?(): void // 고른 요소를 복제한다(여럿을 골랐을 때의 "복제"). 없으면 단추가 없다
-  onDelete?(): void // 고른 것을 지운다(맨 아래 "지우기"). 없으면 단추가 없다
+  onDelete?(): void // 고른 것을 지운다(머리의 "지우기"). 없으면 단추가 없다
 }
 
-// 고른 것의 설정 패널(SPEC-003 "설정 패널"). 요소는 이름·종류·제품과 종류마다의 줄(ElementPanel),
-// 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 맨 아래 묶음 "알아보기"와 "지우기".
-// 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010). 고른 것이 아키텍처에 없으면 안내 한 줄
-export function SelectedPanel({ architecture, selection, actions, folds, clusterCounts, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
+// 고른 것의 카드(SPEC-014 "카드", 칸의 규칙은 SPEC-003 "설정 패널"). 요소는 이름·종류·지금 값·제품과 종류마다의 줄(ElementPanel),
+// 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 머리에 "지우기", 맨 아래에 묶음 "알아보기".
+// 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "지우기"와 "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010). 고른 것이 없거나 아키텍처에 없으면 아무것도 그리지 않는다
+export function SelectedPanel({ architecture, selection, actions, folds, badge, now, clusterCounts, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
   const { nodes } = architecture.cluster
   const clusterTitle = useRef<HTMLHeadingElement>(null)
   // 누른 단추가 앞 패널과 함께 사라지므로, 클러스터의 패널을 바로 그려 그 제목에 포커스를 준다
@@ -37,24 +39,24 @@ export function SelectedPanel({ architecture, selection, actions, folds, cluster
 
   switch (selection?.type) {
     case undefined:
-      return <SettingsPanel />
+      return null
     case 'cluster':
-      return <ClusterPanel titleRef={clusterTitle} counts={clusterCounts} nodes={nodes} actions={actions} folds={folds} onLearn={onLearn} />
+      return <ClusterPanel titleRef={clusterTitle} counts={clusterCounts} now={now} nodes={nodes} actions={actions} folds={folds} onLearn={onLearn} />
     case 'elements': {
       const elementId = onlyElementId(selection)
       const element = architecture.elements.find((candidate) => candidate.id === elementId)
       // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
-      if (element) return <ElementPanel key={element.id} element={element} instanceType={nodes.instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
+      if (element) return <ElementPanel key={element.id} element={element} badge={badge} now={now} instanceType={nodes.instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
 
       const ids = selectedElementIds(selection)
       const kinds = architecture.elements.filter(({ id }) => ids.includes(id)).map(({ kind }) => kind)
-      return kinds.length > 1 ? <ElementsPanel kinds={kinds} onDuplicate={onDuplicate} onDelete={onDelete} /> : <SettingsPanel />
+      return kinds.length > 1 ? <ElementsPanel kinds={kinds} onDuplicate={onDuplicate} onDelete={onDelete} /> : null
     }
     case 'connection': {
       const connection = architecture.connections.find((candidate) => candidate.id === selection.id)
       const from = architecture.elements.find((element) => element.id === connection?.from)
       const to = architecture.elements.find((element) => element.id === connection?.to)
-      if (!connection || !from || !to) return <SettingsPanel />
+      if (!connection || !from || !to) return null
       // 연결 id 를 key 로: 다른 연결을 고르면 칸의 초안이 그 연결의 것으로 바뀐다
       return (
         <ConnectionPanel

@@ -128,17 +128,18 @@
   --control-h: var(--touch-min);
   --ring-w: 2px;
   --ring-offset: 2px;
-  /* 트래픽 슬라이더의 폭, 좁은 화면에서 줄어드는 끝(폭 390 에서 이름·숫자 칸·모양 칸과 한 줄에 들어가게), 숫자 칸의 폭(일곱 자리) */
+  /* 트래픽 슬라이더의 폭, 좁은 화면에서 줄어드는 끝(폭 390 에서 이름·숫자 칸·모양 칸과 한 줄에 들어가게), 숫자 칸의 폭(일곱 자리).
+   * piece 는 조작 조각의 한 줄(SPEC-014)에서의 폭 */
   --traffic-slider-w: 160px;
+  --traffic-slider-piece-w: 112px;
   --traffic-slider-min-w: 80px;
   --traffic-input-w: 80px;
   /* 트래픽 슬라이더의 손잡이 지름과 길의 굵기(브라우저 기본 모양과 같은 크기). 포커스 링은 손잡이에만 둘린다 */
   --slider-thumb: 16px;
   --slider-track-h: 4px;
 
-  /* 놓고 잇기(SPEC-003). 화면 틀의 놓기 줄 폭과 설정 패널 폭(스펙 그대로) */
+  /* 놓고 잇기(SPEC-003). 화면 틀의 놓기 줄 폭(스펙 그대로) */
   --rail-w: 64px;
-  --panel-w: 232px;
   /* 놓기 줄·종류 판의 종류 그림 폭(시안 가 30), 되돌리기·다시 하기 그림의 크기 */
   --icon-tool: 30px;
   --icon-ui: 20px;
@@ -177,12 +178,14 @@
   --graph-key-w: 20px;
   --shape-glyph-w: 28px;
 
-  /* 클러스터 칸(SPEC-006, SPEC-012). 그래프 옆에 놓일 때의 가장 작은 폭(왼쪽 구분선·틈 포함)과 띠에서 차지하는 몫(둘 가운데 넓은 쪽), 아래에 놓일 때의 내용 높이,
+  /* 클러스터 칸(SPEC-006, SPEC-012). 그래프 옆에 놓일 때의 가장 작은 폭(왼쪽 구분선·틈 포함)과 띠에서 차지하는 몫(둘 가운데 넓은 쪽), 아래에 놓일 때의 내용 높이, 카드 안에서 노드 상자들의 가장 큰 높이와 영역 이름표의 폭(SPEC-014),
    * 노드 상자의 가장 작은 폭, 상자의 왼쪽 칸(이름·파드 칸 넷), 아주 좁은 폰에서도 막대와 백분율에 남기는 자리, 백분율의 자리("100%"), 노드 상자들의 가는 스크롤바,
    * 파드 칸의 한 변과 사이 틈, 뜨는 중인 칸의 빗금(칠의 굵기 / 되풀이 간격) */
   --cluster-w: 380px;
   --cluster-share: 46%;
   --cluster-h-low: 132px;
+  --cluster-card-nodes-h: 218px;
+  --zone-label-w: 18px;
   --node-box-w: 110px;
   --node-name-w: 46px;
   --node-usage-w: 51px;
@@ -218,6 +221,24 @@
 
   /* 비용 보기(SPEC-013). 내역의 폭(좁은 화면에서는 화면 폭 − 양쪽 --tip-edge) */
   --cost-w: 320px;
+
+  /* 뜬 화면 틀(SPEC-014). 조각 넷 · 카드 · 판의 크기와 틈. 면 · 테두리 · 그림자 · 모서리는 --color-block · --color-line · --shadow-float · --radius-md.
+   * 안쪽 영역(조각에 가려지지 않는 네모)을 JS 가 이 값으로 구하므로 calc() 나 var() 없이 px 로만 적는다:
+   * 위와 아래 = --piece-edge + --piece-h + --piece-gap, 왼쪽 = --piece-edge, 오른쪽 = --piece-edge + --rail-w + --piece-gap
+   * 차례로: 창 끝과 조각 사이, 조각끼리의 틈, 가로 조각(문서 · 요약 · 조작)의 높이, 문서 · 요약의 가장 넓은 폭, 조작의 폭.
+   * 놓기 조각의 폭은 --rail-w 그대로다 */
+  --piece-edge: 16px;
+  --piece-gap: 12px;
+  --piece-h: 48px;
+  --piece-doc-w: 360px;
+  --piece-summary-w: 560px;
+  --piece-controls-w: 800px;
+  /* 카드의 폭과, 낮은 창에서도 지키는 높이 */
+  --card-w: 288px;
+  --card-min-h: 240px;
+  /* 판: 그래프 판의 높이(그래프 --graph-h + 위아래 여백과 테두리. 폭은 조작 조각과 같다), 트래픽 판의 폭 */
+  --sheet-graph-h: 176px;
+  --sheet-traffic-w: 480px;
 
   /* 흐르는 점: 반지름(평소·문제 난 요소로 가는 점), 빈 고리(넣기·꺼내기)의 선 굵기,
    * 선 끝에서 멈추는 거리(화살촉 길이 약 10.5px + 큰 점 반지름이 화살촉과 겹치지 않게) */

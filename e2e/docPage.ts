@@ -55,8 +55,61 @@ export function rowOf(page: Page, name: string): Locator {
   return menuOf(page).getByRole('button', { name, exact: true })
 }
 
+// 알림 한 줄의 영역. 넓은 화면은 조작 조각 위에(SPEC-014), 좁은 화면은 캔버스 안에 있다
 export function noticeOf(page: Page): Locator {
-  return canvasOf(page).getByRole('status')
+  return canvasOf(page).or(page.getByRole('contentinfo')).getByRole('status')
+}
+
+// 넓은 화면의 안쪽 영역(SPEC-014): 창에서 조각이 가리는 것을 토큰의 값만큼 뺀 네모(docs/design.md "안쪽 영역").
+// 위아래 76, 왼쪽 16(카드가 있으면 316), 오른쪽 92, 펼친 그래프 188
+export function innerAreaOf(page: Page, { card = false, graph = false } = {}): Box {
+  const size = page.viewportSize()
+  if (size === null) throw new Error('화면 크기가 없다')
+  const left = card ? 316 : 16
+  return { x: left, y: 76, width: size.width - left - 92, height: size.height - 152 - (graph ? 188 : 0) }
+}
+
+// 요소가 없는 바닥의 한 점. 넓은 화면에서는 문서 · 요약 조각의 아래이고 카드(왼쪽 304 까지)와 블록들을 비킨 곳이다
+export async function emptyFloorPoint(page: Page): Promise<{ x: number; y: number }> {
+  const { width } = await boxOf(canvasOf(page))
+  return width < 760 ? { x: 24, y: (await boxOf(canvasOf(page))).y + 24 } : { x: 400, y: 100 }
+}
+
+// 고른 것의 카드. 고른 것이 없으면 없다
+export function cardOf(page: Page): Locator {
+  return page.getByRole('region', { name: '고른 것' })
+}
+
+// 카드의 몸. 내용이 길면 여기만 스크롤한다
+export function cardBodyOf(page: Page): Locator {
+  return cardOf(page).getByRole('group', { name: '내용' })
+}
+
+// 카드의 접힌 묶음을 펼친다(SPEC-014). 이미 펼쳐져 있으면(펼침은 다른 것을 골라도 이어진다) 그대로 둔다
+export async function openGroup(page: Page, title: string): Promise<void> {
+  const head = cardOf(page).getByRole('button', { name: title, exact: true })
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+}
+
+// 접힌 채 시작하는 그래프 띠를 펼친다(SPEC-014)
+export async function openGraph(page: Page): Promise<void> {
+  await page.getByRole('region', { name: '그래프' }).getByRole('button', { name: '그래프', expanded: false }).click()
+}
+
+// 트래픽 판(발생원마다의 트래픽 · 모양과 시험 길이, SPEC-014)
+export function trafficSheetOf(page: Page): Locator {
+  return page.getByRole('group', { name: '트래픽', exact: true })
+}
+
+// 조작 조각의 "모양 · 길이"로 트래픽 판을 연다
+export async function openTraffic(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '모양 · 길이', expanded: false }).click()
+  await expect(trafficSheetOf(page)).toBeVisible()
+}
+
+export async function closeTraffic(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '모양 · 길이', expanded: true }).click()
 }
 
 export async function boxOf(locator: Locator): Promise<Box> {

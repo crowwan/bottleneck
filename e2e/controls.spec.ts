@@ -37,9 +37,9 @@ async function seconds(page: Page): Promise<number> {
 }
 
 test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
-  test('AC-8·AC-9 슬라이더로 1,500 으로 올리면 먼저 무너진 곳이 "DB", 1,000 에서 처음부터 돌리면 "없음"', async ({ page }) => {
+  test('AC-8·AC-9 슬라이더로 1,500 으로 올리면 먼저 무너진 곳이 "DB", 1,000 에서 처음부터 돌리면 "모두 버팀"', async ({ page }) => {
     await page.goto('/')
-    await expect(firstDown(page)).toHaveText('먼저 무너진 곳 없음')
+    await expect(firstDown(page)).toHaveText('모두 버팀')
 
     await slider(page).fill('1500')
     await page.getByRole('radio', { name: '16배' }).check()
@@ -55,7 +55,7 @@ test.describe('SPEC-002 흐름 보기 — 위 줄과 조작 줄', () => {
     await expect(page.getByRole('group', { name: /^큐,/ })).toHaveAccessibleName(/^큐, 쌓이는 중,/, { timeout: 15_000 })
     await page.getByRole('button', { name: '멈춤' }).click()
 
-    await expect(firstDown(page)).toHaveText('먼저 무너진 곳 없음')
+    await expect(firstDown(page)).toHaveText('모두 버팀')
   })
 
   test('AC-15 슬라이더는 화살표 키 한 번에 10 씩 움직이고, 숫자 칸이 따라 바뀐다', async ({ page }) => {

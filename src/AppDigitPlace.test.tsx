@@ -7,6 +7,7 @@ import { App } from './App'
 import { NOTICE_MS, createNoticeStore } from './notice/noticeStore'
 import { exampleById } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualTimer } from './test/frames'
+import { noticeRegion } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -62,7 +63,7 @@ function connections(name: RegExp): HTMLElement[] {
 }
 
 function notice(): HTMLElement {
-  return within(canvas()).getByRole('status')
+  return noticeRegion()
 }
 
 function undoButton(): HTMLElement {

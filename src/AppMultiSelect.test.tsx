@@ -5,10 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { exampleById } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualScreenWidth } from './test/frames'
+import { openGraph, openGroup, queryCard } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
-
-const HINT = '요소나 연결 선을 고르면 설정이 여기에 나옵니다'
 
 function renderApp(screenWidth: ManualScreenWidth = manualScreenWidth(true)): void {
   const frames = manualFrames()
@@ -52,7 +51,7 @@ function selectedConnections(): HTMLElement[] {
 }
 
 function panel(): HTMLElement {
-  return screen.getByRole('complementary', { name: '설정' })
+  return screen.getByRole('region', { name: '고른 것' })
 }
 
 function strip(): HTMLElement {
@@ -64,7 +63,7 @@ function legend(): Array<string | null> {
 }
 
 function clusters(): HTMLElement[] {
-  return within(strip()).queryAllByRole('img', { name: /^EKS 클러스터\. / })
+  return screen.queryAllByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 function shownConnectPoints(): HTMLElement[] {
@@ -131,7 +130,7 @@ describe('SPEC-009 여럿 고르기 — 키보드', () => {
 
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(selectedNames()).toEqual([])
-    expect(panel()).toHaveTextContent(HINT)
+    expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('AC-11 이름 칸에 포커스가 있으면 모두 고르기는 칸의 것이다', () => {
@@ -187,14 +186,16 @@ describe('SPEC-009 여럿 고르기 — 여럿을 고른 동안', () => {
 
     expect(within(panel()).getByRole('heading', { name: '요소 3개' })).toBeInTheDocument()
     expect(within(panel()).getByText('컴퓨트 2 · 큐 1')).toBeInTheDocument()
-    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['복제', '지우기'])
+    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['지우기', '복제'])
     for (const role of ['textbox', 'combobox', 'slider']) expect(within(panel()).queryByRole(role)).not.toBeInTheDocument()
   })
 
   it('AC-21 그래프와 클러스터 칸이 고른 요소가 없을 때와 같다', () => {
     renderApp()
+    openGraph()
     const none = { legend: legend(), clusters: clusters().length }
     pick('API 서버')
+    openGroup('클러스터')
     expect(clusters()).toHaveLength(1)
     expect(legend()).not.toEqual(none.legend)
 

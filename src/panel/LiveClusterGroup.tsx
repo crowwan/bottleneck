@@ -1,0 +1,28 @@
+import { useState } from 'react'
+import { Cluster } from '../cluster/Cluster'
+import { CLUSTER_GROUP_TITLE, clusterLineOf } from '../cluster/clusterText'
+import { createClusterReader } from '../cluster/clusterView'
+import { clusterArchitecturesOf } from '../display/shownCluster'
+import type { SimLoop } from '../loop/simLoop'
+import { useSimValue } from '../loop/useSimLoop'
+import type { ComputeElement } from '../sim/architecture'
+import { FieldGroup } from './fields'
+import type { GroupFolds } from './useGroupFolds'
+
+type LiveClusterGroupProps = {
+  loop: SimLoop
+  picked: ComputeElement | null // 고른 Deployment, null 이면 클러스터를 고른 것이다
+  folds: GroupFolds
+}
+
+// 카드의 "지금" 끝에 오는 접는 묶음 "클러스터"(SPEC-014): 접히면 "파드 4 · 노드 3" 한 줄, 펴면 도는 계산을 그리는 클러스터 칸
+export function LiveClusterGroup({ loop, picked, folds }: LiveClusterGroupProps) {
+  const [read] = useState(createClusterReader)
+  const data = useSimValue(loop, (result) => read(picked, clusterArchitecturesOf(loop), result))
+  if (data === null) return null
+  return (
+    <FieldGroup title={CLUSTER_GROUP_TITLE} fold={{ summary: clusterLineOf(data), open: folds.isOpen(CLUSTER_GROUP_TITLE), onToggle: () => folds.toggle(CLUSTER_GROUP_TITLE) }}>
+      <Cluster data={data} inCard />
+    </FieldGroup>
+  )
+}

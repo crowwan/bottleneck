@@ -175,17 +175,28 @@
   padding-bottom: calc(var(--space-gutter) * 3);
 }
 
-/* 놓기 줄: 앱의 줄처럼 위아래로 긴 틀 */
+/* 놓기 줄: 앱의 놓기 조각처럼 위아래로 긴 흰 틀 */
 .catalog-rail {
-  height: calc(var(--block-h) * 6.5);
-}
-
-/* 설정 패널: 앱의 패널 높이를 흉내 낸 틀. 자동 확장을 켠 컴퓨트는 이보다 길어 패널 안에서 스크롤한다 */
-.catalog-panel-frame {
+  display: flex;
+  flex-direction: column;
+  width: var(--rail-w);
   height: calc(var(--block-h) * 6.5);
   border: var(--border-w-thin) solid var(--color-line);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  background: var(--color-block);
+}
+
+/* 고른 것의 카드: 앱에서 자라는 높이를 흉내 낸 틀. 자동 확장을 켠 컴퓨트는 이보다 길어 카드의 몸만 스크롤한다 */
+.catalog-panel-frame {
+  width: var(--card-w);
+  height: calc(var(--block-h) * 6.5);
+}
+
+/* 틀 안의 카드는 제자리에 놓인다(앱에서는 화면 틀이 자리를 정한다) */
+.catalog-panel-frame > .card,
+.catalog-panels > .card {
+  position: static;
+  max-height: 100%;
 }
 
 /* 붙는 자리·＋ 가 블록 둘레에 자리를 잡는 상자 */
@@ -275,7 +286,7 @@
   max-height: none;
 }
 
-/* 확장 방식(SPEC-008) 견본: 앱 패널의 폭에 줄만 담은 틀 */
+/* 확장 방식(SPEC-008) 견본: 카드를 나란히 */
 .catalog-panels {
   display: flex;
   flex-wrap: wrap;
@@ -283,9 +294,16 @@
   gap: calc(var(--space-gutter) * 2);
 }
 
-.catalog-panels > .settings-panel {
-  height: auto;
+/* 카드에 담지 않고 줄만 보이는 견본 */
+.catalog-panels > .catalog-panel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gutter);
+  width: var(--card-w);
+  padding: var(--space-gutter);
   border: var(--border-w-thin) solid var(--color-line);
+  background: var(--color-block);
+  font-size: var(--text-sm);
 }
 
 /* 화면 폭 1024 에서 놓기 줄과 설정 패널을 뺀 띠(안쪽 704 + 양쪽 여백 = 728) */
@@ -335,8 +353,16 @@
   overflow-x: auto;
 }
 
-.catalog-cost-bars .app-top {
+.catalog-cost-bars .app-top,
+.catalog-cost-bars .catalog-wide-top {
   flex: none;
+}
+
+/* 뜬 조각의 견본이라 뒤에 바닥이 있다. 창 끝의 틈까지 그린다 */
+.catalog-wide-top {
+  display: flow-root;
+  padding-bottom: var(--piece-edge);
+  background: var(--color-canvas);
 }
 
 /* 넓은 글꼴을 흉내 낸다: 글자 사이를 0.06em 벌린다 */
@@ -352,4 +378,45 @@
 /* 낮은 화면의 내역 */
 .catalog-cost-low > .cost-breakdown {
   max-height: calc(var(--block-h) * 4);
+}
+
+/* 뜬 화면 틀(SPEC-014) 견본. 창의 크기 그대로 그리고, 카탈로그가 더 좁으면 옆으로 스크롤한다 */
+.catalog-floating-scroll {
+  overflow-x: auto;
+}
+
+.catalog-floating-floor {
+  background: var(--color-canvas);
+}
+
+/* 안쪽 영역: 뒤 이슈가 전체 보기와 놓을 자리의 기준으로 쓸 네모. 토큰만으로 구한다 */
+.catalog-floating-inner {
+  position: absolute;
+  inset: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap)) calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap))
+    calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap)) var(--piece-edge);
+  border: var(--border-w-thin) dashed var(--color-edge);
+}
+
+.catalog-floating-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gutter);
+}
+
+.catalog-floating-card {
+  width: calc(var(--card-w) + var(--piece-edge) * 2);
+  height: calc(var(--block-h) * 7.5);
+  background: var(--color-canvas);
+}
+
+.catalog-floating-card[data-low='true'] {
+  height: calc(var(--block-h) * 4);
+}
+
+.catalog-floating-graph-room {
+  display: grid;
+  place-items: center;
+  height: calc(var(--graph-h) / 2);
+  background: var(--color-canvas);
+  color: var(--color-ink-sub);
 }

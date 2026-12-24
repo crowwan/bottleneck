@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, exportFile, importFile, nameButtonOf, openFromMenu } from './docPage'
+import { blockNamed, blocksOf, exportFile, importFile, nameButtonOf, openFromMenu, openGroup } from './docPage'
 
-// 그래프 띠의 클러스터 칸의 배치를 재는 E2E(cluster·cluster-size)가 같이 쓰는 도우미.
+// 클러스터 칸의 배치를 재는 E2E(cluster·cluster-size)가 같이 쓰는 도우미. 칸은 넓은 화면에서 카드의 묶음 안, 좁은 화면에서 그래프 띠 안에 있다(SPEC-014).
 // 칸은 그림 하나라 안의 상자·칸에는 역할이 없다. data 속성과 클래스로 찾는다("요소 찾기"의 예외)
 
 type Requests = { cpu: number; memory: number }
@@ -13,7 +13,7 @@ export function stripOf(page: Page): Locator {
 }
 
 export function clusterOf(page: Page): Locator {
-  return stripOf(page).getByRole('img', { name: /^EKS 클러스터\. / })
+  return page.getByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 // 가운데(영역 묶음). 여기만 스크롤한다
@@ -57,9 +57,11 @@ export async function openCluster(page: Page, { count, requests, nodeMax }: Comp
   await expect.poll(() => blocksOf(page).count()).toBe(4)
 }
 
+// 고르고 카드의 묶음 "클러스터"를 펼쳐 칸을 보이는 곳으로 민다
 export async function pickApi(page: Page, name = 'API 서버'): Promise<void> {
   await blockNamed(page, name).click()
-  await expect(clusterOf(page)).toBeVisible()
+  await openGroup(page, '클러스터')
+  await clusterOf(page).scrollIntoViewIfNeeded()
 }
 
 // 노드 상자·막대·파드 칸이 모두 스크롤하지 않고 보이는 자리 안에 있고, Pending 줄과 범례까지 칸 밖으로 나간 것이 없는가. 나간 것의 수

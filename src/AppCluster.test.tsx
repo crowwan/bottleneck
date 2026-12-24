@@ -1,4 +1,4 @@
-// SPEC-006 클러스터 칸(#141): 앱에서 고른 것·화면 폭에 따라 그래프 띠에 칸이 생기고 사라지는 것과, 도는 계산을 따라 바뀌는 것.
+// SPEC-006 클러스터 칸(#141): 앱에서 고른 것·화면 폭에 따라 카드(좁은 화면은 그래프 띠)에 칸이 생기고 사라지는 것과, 도는 계산을 따라 바뀌는 것.
 // 그릴 값의 규칙은 src/cluster/clusterView.test.ts, 실제 자리와 넘침은 e2e/cluster.spec.ts 가 본다
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +7,7 @@ import type { Architecture, ComputeSettings, SimElement } from './sim/architectu
 import { exampleById, type ExampleId } from './sim/examples'
 import { createElement } from './sim/products'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
+import { openGraph, openGroup } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 
@@ -61,12 +62,19 @@ function runUntil(frames: ManualFrames, condition: () => boolean): void {
   throw new Error('5분 안에 그 모습이 되지 않았다')
 }
 
+// 고르고, 카드에 묶음 "클러스터"(SPEC-014)가 있으면 펼친다
 function pick(name: string): void {
   fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: new RegExp(`^${name},`) }))
+  if (within(card()).queryByRole('button', { name: '클러스터' })) openGroup('클러스터')
 }
 
 function pickCluster(): void {
   fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: /^EKS 클러스터/ }))
+  openGroup('클러스터')
+}
+
+function card(): HTMLElement {
+  return screen.getByRole('region', { name: '고른 것' })
 }
 
 function strip(): HTMLElement {
@@ -74,11 +82,11 @@ function strip(): HTMLElement {
 }
 
 function findCluster(): HTMLElement | null {
-  return within(strip()).queryByRole('img', { name: /^EKS 클러스터\. / })
+  return screen.queryByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 function cluster(): HTMLElement {
-  return within(strip()).getByRole('img', { name: /^EKS 클러스터\. / })
+  return screen.getByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 function summary(): string {
@@ -94,13 +102,12 @@ function boxes(): Array<{ box?: string; pods: Array<string | undefined> }> {
 }
 
 describe('SPEC-006 클러스터 칸 — 앱', () => {
-  it('AC-17 EKS 컴퓨트를 고르면 그래프 뒤에 칸이 생기고, 다른 것을 고르거나 풀면 사라진다', () => {
+  it('AC-17 EKS 컴퓨트를 고르면 카드의 묶음 안에 칸이 생기고(SPEC-014), 다른 것을 고르거나 풀면 사라진다', () => {
     renderApp()
     expect(findCluster()).toBeNull()
 
     pick('API 서버')
-    const graph = within(strip()).getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
-    expect(graph.compareDocumentPosition(cluster())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(card()).toContainElement(cluster())
     for (const other of ['DB', 'ALB', '사용자']) {
       pick(other)
       expect(findCluster()).toBeNull()
@@ -175,7 +182,8 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
   it('SPEC-012 AC-14 AC-22 패널에서 요청량을 빈 노드보다 크게 넣으면 패널의 "놓이지 않는다"와 칸의 "노드보다 큰 파드"가 같이 나오고, 되돌리면 같이 사라진다', () => {
     const frames = renderApp()
     pick('API 서버')
-    const panel = within(screen.getByRole('complementary', { name: '설정' }))
+    openGroup('요청량')
+    const panel = within(screen.getByRole('region', { name: '고른 것' }))
     const shown = () => [panel.queryByText(/에는 놓이지 않는다/) !== null, within(cluster()).queryByText('노드보다 큰 파드') !== null]
     const setCpu = (text: string) => {
       const field = panel.getByRole('textbox', { name: 'requests.cpu' })
@@ -201,13 +209,15 @@ describe('SPEC-006 클러스터 칸 — 앱', () => {
     expect(cluster().querySelectorAll('[data-pod]').length).toBeLessThan(100)
   })
 
-  it('AC-22 띠를 접으면 안 보이고 펼치면 다시 보인다', () => {
+  it('AC-22 SPEC-014 묶음을 접으면 안 보이고 펼치면 다시 보인다. 그래프 띠를 여닫는 것과는 상관없다', () => {
     renderApp()
     pick('API 서버')
-    fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
+    fireEvent.click(within(card()).getByRole('button', { name: '클러스터' }))
     expect(findCluster()).toBeNull()
-    fireEvent.click(within(strip()).getByRole('button', { name: '그래프' }))
+    fireEvent.click(within(card()).getByRole('button', { name: '클러스터' }))
+    openGraph()
     expect(cluster()).toBeInTheDocument()
+    expect(strip()).not.toContainElement(cluster())
   })
 
   it('AC-22 고른 컴퓨트를 지우면 사라지고, 되돌려 다시 고르면 처음 상태의 칸이다', () => {
@@ -357,7 +367,7 @@ describe('SPEC-008 쉬는 중인 컴퓨트의 클러스터 칸 — 앱', () => {
 })
 
 describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
-  const panel = () => screen.getByRole('complementary', { name: '설정' })
+  const panel = () => screen.getByRole('region', { name: '고른 것' })
   const nodeMax = () => within(panel()).getByRole('textbox', { name: '노드 최대' })
   const frameHead = () => within(screen.getByRole('region', { name: '캔버스' })).getByRole('button', { name: /^EKS 클러스터/ })
 
@@ -367,13 +377,12 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
   }
 
-  it('AC-24 AC-25 AC-27 틀의 머리를 누르면 칸이 열려 모든 파드가 진하고, 머리는 "EKS 클러스터"와 전체 수다. 풀면 사라진다', () => {
+  it('AC-24 AC-25 AC-27 틀의 머리를 누르면 칸이 열려 모든 파드가 진하고, 머리는 전체 수다. 풀면 사라진다', () => {
     renderApp({ id: 'idleWorker', compute: (settings) => ({ ...settings, count: 6 }) })
     pick('워커')
     expect(cluster().querySelectorAll('[data-box] [data-other]').length).toBeGreaterThan(0)
     pickCluster()
 
-    expect(within(cluster()).getByText('EKS 클러스터')).toBeInTheDocument()
     expect(within(cluster()).getByText('파드 12 · 노드 3')).toBeInTheDocument()
     expect(cluster().querySelectorAll('[data-other]')).toHaveLength(0)
     expect(within(cluster()).queryByText('다른 워크로드')).toBeNull()
@@ -410,6 +419,7 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
     runFor(frames, 6)
     fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
     fireEvent.click(within(screen.getByRole('group', { name: '요소 놓기' })).getByRole('button', { name: /컴퓨트/ }))
+    openGroup('클러스터')
 
     expect(within(cluster()).getByText('파드 8 · 노드 3')).toBeInTheDocument()
     expect(frameHead()).toHaveAccessibleName('EKS 클러스터, 노드 3')
@@ -420,12 +430,12 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
     expect(within(panel()).getByText('Deployment 2개 · 파드 3')).toBeInTheDocument()
   })
 
-  it('AC-34 패널에 제목, 도는 계산을 따라가는 Deployment 와 파드의 수, 펼쳐진 "노드 확장"이 있고 지우기·복제가 없다', () => {
+  it('AC-34 패널에 제목, 도는 계산을 따라가는 Deployment 와 파드의 수, 접힌 "노드 확장"이 있고(SPEC-014) 지우기·복제가 없다', () => {
     const frames = renderApp()
     pickCluster()
     expect(within(panel()).getByRole('heading', { name: 'EKS 클러스터' })).toBeInTheDocument()
     expect(within(panel()).getByText('Deployment 1개 · 파드 3')).toBeInTheDocument()
-    expect(within(panel()).getByRole('button', { name: '노드 확장' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(panel()).getByRole('button', { name: '노드 확장' })).toHaveAttribute('aria-expanded', 'false')
     expect(within(panel()).queryByRole('button', { name: /지우기|복제/ })).toBeNull()
 
     runUntil(frames, () => within(panel()).queryByText('Deployment 1개 · 파드 4') !== null)
@@ -441,8 +451,9 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
     fireEvent.click(within(panel()).getByRole('button', { name: '클러스터 설정' }))
     expect(frameHead()).toHaveAccessibleName(/, 고름$/)
     expect(within(panel()).getByRole('heading', { name: 'EKS 클러스터' })).toHaveFocus()
+    openGroup('노드 확장')
     expect(nodeMax()).toBeInTheDocument()
-    expect(within(cluster()).getByText('EKS 클러스터')).toBeInTheDocument()
+    expect(cluster()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
   })
 
@@ -461,6 +472,7 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
       change: (architecture) => ({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, min: 1 } } }),
     })
     pickCluster()
+    openGroup('노드 확장')
     const before = summary()
     type('노드 최대', '3')
     runFor(frames, 0.6)
@@ -493,6 +505,7 @@ describe('SPEC-010 도는 중에 제품과 개수를 바꾸면 — 앱', () => {
     expect(findCluster()).toBeNull()
 
     changeProduct('eks')
+    openGroup('클러스터')
     runFor(frames, 0.6)
     expect(summary()).toBe('EKS 클러스터. 노드 6. CPU 93%, 메모리 54%. API 서버 파드 Running 16. 작업 처리 파드 Running 8')
     pick('API 서버')

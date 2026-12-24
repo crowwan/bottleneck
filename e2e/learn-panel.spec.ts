@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, boxOf, clusterHeadOf, opened } from './docPage'
+import { blockNamed, boxOf, cardBodyOf, clusterHeadOf, opened } from './docPage'
 
 // SPEC-011 설정 패널의 알아보기(#254) 가운데 실제 브라우저가 있어야 확인되는 것: 창이 그 항목으로 뜨고 닫힌 뒤의 포커스, 새로 고침, 넘치지 않는지.
 // 고른 것마다의 항목 · 접고 펴기 · 단추의 이름은 src/panel/LearnPanel.test.tsx
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 function groupHead(page: Page, name: string): Locator {
@@ -82,6 +82,7 @@ test.describe('SPEC-011 설정 패널의 알아보기', () => {
     await expectOpens(page, panelOf(page).getByRole('button', { name: 'KEDA 알아보기' }), 'KEDA')
 
     await clusterHeadOf(page).click()
+    await groupHead(page, '노드 확장').click()
     await expectOpens(page, panelOf(page).getByRole('button', { name: 'Karpenter 알아보기' }), 'Karpenter')
     await method.selectOption('clusterAutoscaler')
     await expectOpens(page, panelOf(page).getByRole('button', { name: 'Cluster Autoscaler 알아보기' }), 'Cluster Autoscaler')
@@ -114,15 +115,15 @@ test.describe('SPEC-011 설정 패널의 알아보기', () => {
       const more = panelOf(page).getByRole('button', { name: 'Deployment 더 보기' })
       const remove = panelOf(page).getByRole('button', { name: '지우기' })
       await expect(more).not.toBeInViewport()
-      const overflow = await overflowOf(panelOf(page))
+      const overflow = await overflowOf(cardBodyOf(page))
       expect(overflow.x).toBe(0)
       expect(overflow.y).toBeGreaterThan(0)
-      expect(await outsideOf(panelOf(page))).toBe(0)
+      expect(await outsideOf(cardBodyOf(page))).toBe(0)
       expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([1280, 720])
       const panel = await boxOf(panelOf(page))
       expect(panel.y + panel.height).toBeLessThanOrEqual(720)
 
-      await panelOf(page).hover()
+      await cardBodyOf(page).hover()
       await page.mouse.wheel(0, 5000)
       await expect(more).toBeInViewport({ ratio: 1 })
       await expect(remove).toBeInViewport({ ratio: 1 })
@@ -134,16 +135,18 @@ test.describe('SPEC-011 설정 패널의 알아보기', () => {
     await blockNamed(page, 'API 서버').click()
     await groupHead(page, '알아보기').click()
     for (const [name, entry] of [['사용자', '사용자'], ['ALB', '로드 밸런서 · ALB'], ['캐시', '캐시 · ElastiCache'], ['DB', 'DB · RDS'], ['큐', '큐 · SQS'], ['작업 처리', 'Lambda'], ['외부 AI API', '외부 API']]) {
+      await page.keyboard.press('Escape') // 앞에 고른 것의 카드가 왼쪽의 블록을 가린다
       await blockNamed(page, name).click()
       await expect(panelOf(page).getByRole('button', { name: `${entry} 더 보기` })).toBeAttached()
-      expect(await outsideOf(panelOf(page)), name).toBe(0)
-      expect((await overflowOf(panelOf(page))).x, name).toBe(0)
+      expect(await outsideOf(cardBodyOf(page)), name).toBe(0)
+      expect((await overflowOf(cardBodyOf(page))).x, name).toBe(0)
     }
     await clusterHeadOf(page).click()
+    await groupHead(page, '노드 확장').click()
     await panelOf(page).getByRole('combobox', { name: '방식' }).selectOption('clusterAutoscaler')
     await expect(panelOf(page).getByRole('button', { name: 'EKS 더 보기' })).toBeAttached()
-    expect(await outsideOf(panelOf(page))).toBe(0)
-    expect((await overflowOf(panelOf(page))).x).toBe(0)
+    expect(await outsideOf(cardBodyOf(page))).toBe(0)
+    expect((await overflowOf(cardBodyOf(page))).x).toBe(0)
   })
 })
 

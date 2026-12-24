@@ -27,6 +27,15 @@ export function withBlockState(text: TipText, block: ElementBlockProps): Tip {
   return block.kind === 'source' ? { ...text, state: 'ok' } : { ...text, state: block.state, badge: block.badge }
 }
 
+const CAUSE_TERM = '원인'
+const NOW_VALUES = 3
+
+// 카드의 "지금" 구역(SPEC-014): 값 목록에서 위의 셋과, 따라 무너졌으면 원인 한 줄
+export function nowRowsOf(rows: readonly TipRow[]): readonly TipRow[] {
+  const isCause = ([term]: TipRow) => term === CAUSE_TERM
+  return [...rows.filter((row) => !isCause(row)).slice(0, NOW_VALUES), ...rows.filter(isCause)]
+}
+
 // 처리 한도·사용률이 없는 요소(SPEC-001 "예외와 경계 상황")의 값
 const NONE = '없음'
 const NBSP = '\u00a0'
@@ -105,7 +114,7 @@ function causeRows(values: ElementResult, architecture: Architecture): TipRow[] 
   const names = values.downRole.causes.map(
     (id) => architecture.elements.find((element) => element.id === id)?.name ?? id,
   )
-  return [['원인', names.join(', ')]]
+  return [[CAUSE_TERM, names.join(', ')]]
 }
 
 // 한 줄의 셋째 조각. 값 목록에 없는 설정만: 컴퓨트의 개수(자동 확장이면 범위), DB 의 동시 처리 수

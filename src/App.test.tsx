@@ -22,6 +22,7 @@ import {
   type ManualScreenWidth,
   type ManualVisibility,
 } from './test/frames'
+import { noticeRegion, openGraph, openGroup, openTraffic, queryCard } from './test/frame'
 import { failingStorage, memoryStorage } from './test/storage'
 import { SAVE_DELAY_MS } from './workspace/deferredSaver'
 import { documentFromExample } from './workspace/document'
@@ -104,6 +105,11 @@ function summaryItem(label: string): HTMLElement {
   const item = within(screen.getByRole('banner')).getByText(label).parentElement
   if (!item) throw new Error(`위 줄에 ${label} 칸이 없다`)
   return item
+}
+
+// 요약 조각의 답(SPEC-014): 먼저 무너진 곳, 없으면 "모두 버팀"
+function answer(): HTMLElement {
+  return within(screen.getByRole('banner')).getByRole('status')
 }
 
 // 블록 글자에서 "쌓임 N" 의 N
@@ -225,13 +231,13 @@ describe('SPEC-002 흐름 보기 — 첫 화면', () => {
 })
 
 describe('SPEC-002 흐름 보기 — 위 줄', () => {
-  it('AC-13 위 줄 오른쪽에 응답 시간, 오류율, 먼저 무너진 곳이 계산 결과대로 보인다(초당 500: 68ms, 0%, 없음)', () => {
+  it('AC-13 위 줄 오른쪽에 응답 시간, 오류율, 먼저 무너진 곳이 계산 결과대로 보인다(초당 500: 68ms, 0%, 모두 버팀)', () => {
     const frames = renderApp()
     runFor(frames, 1, 1)
 
     expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 68ms')
     expect(summaryItem('오류율')).toHaveTextContent('오류율 0%')
-    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 없음')
+    expect(answer()).toHaveTextContent('모두 버팀')
   })
 
   it('AC-8 슬라이더로 초당 1,500 으로 올리고 기다리면 DB 에 "먼저 무너짐", API 서버에 "따라 무너짐", 위 줄의 먼저 무너진 곳이 빨간 "DB" 가 된다', () => {
@@ -242,13 +248,13 @@ describe('SPEC-002 흐름 보기 — 위 줄', () => {
 
     expect(screen.getByRole('group', { name: /^DB, 먼저 무너짐,/ })).toHaveAttribute('data-state', 'down')
     expect(screen.getByRole('group', { name: /^API 서버, 따라 무너짐,/ })).toHaveAttribute('data-state', 'follow')
-    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 DB')
-    expect(within(summaryItem('먼저 무너진 곳')).getByText('DB')).toHaveAttribute('data-down', 'true')
+    expect(answer()).toHaveTextContent('먼저 무너진 곳 DB')
+    expect(answer()).toHaveAttribute('data-down', 'true')
     expect(summaryItem('응답 시간')).toHaveTextContent('응답 시간 3.0초')
     expect(summaryItem('오류율')).toHaveTextContent('오류율 11%')
   })
 
-  it('AC-9 슬라이더로 초당 1,000 으로 올리고 기다리면 큐에 "쌓이는 중", 작업 처리에 "밀림" 이 붙고 먼저 무너진 곳은 "없음" 이다', () => {
+  it('AC-9 슬라이더로 초당 1,000 으로 올리고 기다리면 큐에 "쌓이는 중", 작업 처리에 "밀림" 이 붙고 요약은 "모두 버팀" 이다', () => {
     const frames = renderApp()
     slideTo(1000)
     chooseSpeed('16배')
@@ -257,16 +263,15 @@ describe('SPEC-002 흐름 보기 — 위 줄', () => {
     expect(screen.getByRole('group', { name: /^큐, 쌓이는 중,/ })).toHaveAttribute('data-state', 'warn')
     expect(screen.getByRole('group', { name: /^작업 처리, 밀림,/ })).toHaveAttribute('data-state', 'warn')
     expect(screen.queryByText(/무너짐/)).not.toBeInTheDocument()
-    expect(summaryItem('먼저 무너진 곳')).toHaveTextContent('먼저 무너진 곳 없음')
-    expect(within(summaryItem('먼저 무너진 곳')).getByText('없음')).toHaveAttribute('data-down', 'false')
+    expect(answer()).toHaveTextContent('모두 버팀')
+    expect(answer()).toHaveAttribute('data-down', 'false')
   })
 
   it('AC-13 스크린 리더는 먼저 무너진 곳만 읽는다: 알림 영역(status)에는 먼저 무너진 곳만 있고, 숫자가 바뀌어도 그 영역은 바뀌지 않는다', () => {
     const frames = renderApp()
     // 캔버스에는 알림 한 줄의 알림 영역이 따로 있다(SPEC-004)
-    const status = within(screen.getByRole('banner')).getByRole('status')
-    expect(status).toBe(summaryItem('먼저 무너진 곳'))
-    expect(status).toHaveTextContent('먼저 무너진 곳 없음')
+    const status = answer()
+    expect(status).toHaveTextContent(/^모두 버팀$/)
     expect(status).not.toContainElement(within(screen.getByRole('banner')).getByText('응답 시간'))
     expect(status).not.toContainElement(within(screen.getByRole('banner')).getByText('오류율'))
     // 위 줄에서 바뀌면 읽히는 영역은 이것 하나다(알림 영역은 역할이 아니라 속성이기도 해서 속성으로 찾는다)
@@ -616,18 +621,19 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
     return marker
   }
 
-  it('AC-15 넓은 화면에서 캔버스와 조작 줄 사이에 있고 처음에 펼쳐 있다', () => {
+  it('AC-15 넓은 화면에서 처음에 접혀 있고(SPEC-014), 펼치면 조작 조각 위에 그래프가 있다', () => {
     renderApp()
     const region = screen.getByRole('region', { name: '그래프' })
 
-    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle())
     expect(graph()).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '캔버스' }).compareDocumentPosition(region)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(region.previousElementSibling).toBe(screen.getByRole('region', { name: '캔버스' }))
+    expect(region.previousElementSibling).toBe(screen.getByRole('region', { name: '조작' }))
   })
 
   it('AC-16 접으면 머리 줄만 남고, 다른 것을 열어도 접힌 채다. 접힌 동안의 점도 다시 펼치면 보인다', () => {
     const frames = renderApp({ architecture: SPIKE })
+    openGraph()
     fireEvent.click(toggle())
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
     expect(strip().queryByRole('img')).not.toBeInTheDocument()
@@ -644,6 +650,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
   it('AC-17 지금 선의 자리가 지난 시간 ÷ 시험 길이다', () => {
     const frames = renderApp({ architecture: SPIKE })
+    openGraph()
     chooseSpeed('16배')
     runFor(frames, 75, 16)
 
@@ -655,6 +662,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
   it('AC-18 고른 요소가 없으면 범례와 선이 트래픽·올 모양뿐이고, 멈춘 동안 꼭대기를 두 배로 올리면 눈금이 바로 늘어 지난 선이 낮아진다', () => {
     const frames = renderApp({ architecture: SPIKE })
+    openGraph()
     runFor(frames, 3, 1)
     fireEvent.click(screen.getByRole('button', { name: '멈춤' }))
 
@@ -670,6 +678,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
   it('AC-23 이름표의 응답 시간·오류율이 위 줄 요약과 같고, 무너진 동안의 선이 덧그려진다', () => {
     const frames = renderApp({ architecture: exampleById('autoscaleApi').architecture })
+    openGraph()
     chooseSpeed('16배')
     runFor(frames, 40, 16)
     expect(line('response')).not.toBe('')
@@ -683,6 +692,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
   it('AC-26 처음부터를 누르거나 다른 것을 열면 그래프가 빈다', () => {
     const frames = renderApp({ architecture: SPIKE })
+    openGraph()
     runFor(frames, 5, 1)
     expect(line('traffic')).not.toBe('')
     fireEvent.click(screen.getByRole('button', { name: '처음부터' }))
@@ -697,9 +707,10 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
   it('AC-10 시험 길이를 10분으로 바꾸면 지난 선이 비고 축의 끝이 10:00 이다', () => {
     const frames = renderApp({ architecture: SPIKE })
+    openGraph()
     runFor(frames, 5, 1)
     expect(line('traffic')).not.toBe('')
-    fireEvent.change(screen.getByRole('combobox', { name: '시험 길이' }), { target: { value: '600' } })
+    fireEvent.change(within(openTraffic()).getByRole('combobox', { name: '시험 길이' }), { target: { value: '600' } })
 
     expect([line('traffic'), line('response')]).toEqual(['', ''])
     expect(within(graph()).getByText('10:00')).toBeInTheDocument()
@@ -707,6 +718,7 @@ describe('SPEC-005 부하 테스트 — 그래프 띠', () => {
 
   it('AC-28 시험 길이를 넘어 돌면 축이 밀려 지금 선이 오른쪽 끝이고 눈금이 이어진다', () => {
     const frames = renderApp()
+    openGraph()
     chooseSpeed('16배')
     runFor(frames, 380.4, 16)
 
@@ -743,7 +755,7 @@ describe('SPEC-002 흐름 보기 — 기준 예시가 검사를 통과하지 못
       '연결 c4: 자기 자신으로 간다',
     ])
     expect(screen.queryByRole('region', { name: '캔버스' })).not.toBeInTheDocument()
-    expect(screen.queryAllByRole('group')).toEqual([])
+    expect(screen.queryByRole('group', { name: /^DB,/ })).not.toBeInTheDocument()
   })
 
   it('AC-25 문제가 있어도 위 줄의 앱 이름은 남는다(빈 화면이 되지 않는다)', () => {
@@ -752,14 +764,14 @@ describe('SPEC-002 흐름 보기 — 기준 예시가 검사를 통과하지 못
     expect(screen.getByRole('heading', { level: 1, name: 'bottleneck' })).toBeInTheDocument()
   })
 
-  it('AC-25 문제 목록 화면에는 계산이 돌지 않으므로 요약과 아래 조작 줄이 없다(내용 없는 랜드마크를 남기지 않는다)', () => {
+  it('AC-25 문제 목록 화면에는 계산이 돌지 않으므로 멈춤이 없고 트래픽도 없다. 요약에는 값이 없다', () => {
     renderApp({ architecture: BROKEN })
 
-    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '멈춤' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('banner')).queryByText('응답 시간')).not.toBeInTheDocument()
+    expect(summaryItem('응답 시간')).toHaveTextContent('—')
+    expect(summaryItem('오류율')).toHaveTextContent('—')
   })
 })
 
@@ -781,7 +793,7 @@ function connection(name: string): HTMLElement {
 }
 
 function panel(): HTMLElement {
-  return screen.getByRole('complementary', { name: '설정' })
+  return screen.getByRole('region', { name: '고른 것' })
 }
 
 // 블록이 캔버스에 놓인 자리(React Flow 가 요소를 감싼 곳의 transform). 자리는 글자·역할로 드러나지 않아 구조로 찾는다.
@@ -800,7 +812,7 @@ function press(key: string): void {
 const BASE_ELEMENTS = BASELINE_ARCHITECTURE.elements
 
 describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
-  it('AC-1 넓은 화면에서 왼쪽에 종류 일곱 개의 놓기 줄, 오른쪽에 설정 패널이 보이고, 고른 것이 없으면 패널에 안내 한 줄이 보인다', () => {
+  it('AC-1 넓은 화면에 종류 일곱 개의 놓기 줄이 보이고, 고르면 카드가 캔버스 뒤에 온다(SPEC-014 로 바뀜)', () => {
     renderApp()
     const palette = screen.getByRole('group', { name: '요소 놓기' })
 
@@ -809,8 +821,9 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
     const buttons = within(palette).getAllByRole('button')
     expect(buttons).toHaveLength(names.length)
     buttons.forEach((button, index) => expect(button).toHaveAccessibleName(names[index]))
-    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
-    // 놓기 줄 · 캔버스 · 설정 패널 순서로 놓인다
+    expect(queryCard()).not.toBeInTheDocument()
+    fireEvent.click(block('DB'))
+    // 놓기 줄 · 캔버스 · 카드 순서로 놓인다
     const canvas = screen.getByRole('region', { name: '캔버스' })
     expect(palette.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(canvas.compareDocumentPosition(panel()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -823,11 +836,11 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
     expect(screen.getByRole('button', { name: '다시 하기' })).toBeDisabled()
   })
 
-  it('AC-3 화면 폭 760 미만에서는 놓기 줄과 설정 패널이 없고, 블록을 눌러도 고른 상태가 되지 않는다', () => {
+  it('AC-3 화면 폭 760 미만에서는 놓기 줄과 카드가 없고, 블록을 눌러도 고른 상태가 되지 않는다', () => {
     renderApp({ screenWidth: manualScreenWidth(false) })
 
     expect(screen.queryByRole('group', { name: '요소 놓기' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('complementary', { name: '설정' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '고른 것' })).not.toBeInTheDocument()
     fireEvent.click(block('DB'))
     expect(selectedNames()).toEqual([])
   })
@@ -840,12 +853,12 @@ describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
 
     act(() => screenWidth.set(false))
 
-    expect(screen.queryByRole('complementary', { name: '설정' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '고른 것' })).not.toBeInTheDocument()
     expect(selectedNames()).toEqual([])
     // 다시 넓혀도 고른 것은 풀린 채다(보이지 않는 동안 고른 상태가 남지 않는다)
     act(() => screenWidth.set(true))
     expect(selectedNames()).toEqual([])
-    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    expect(queryCard()).not.toBeInTheDocument()
   })
 })
 
@@ -882,7 +895,7 @@ describe('SPEC-003 놓고 잇기 — 고르기', () => {
     const lines = within(screen.getByRole('region', { name: '캔버스' })).getAllByTestId('connection')
     expect(lines.filter((line) => line.dataset.selected === 'true')).toHaveLength(1)
     expect(within(panel()).getByRole('heading', { name: 'ALB에서 API 서버까지' })).toHaveTextContent('ALB → API 서버')
-    expect(within(panel()).getByText('호출')).toBeVisible()
+    expect(within(panel()).getByText('호출', { selector: '.panel-kind' })).toBeVisible()
   })
 
   it('AC-9 Esc 를 누르면 고른 상태가 풀리고 패널이 안내 한 줄로 돌아간다', () => {
@@ -892,7 +905,7 @@ describe('SPEC-003 놓고 잇기 — 고르기', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
 
     expect(selectedNames()).toEqual([])
-    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('AC-9 키보드: 블록에 포커스를 두고 Enter 를 누르면 고른 상태가 된다', () => {
@@ -1016,11 +1029,11 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
     expect(within(screen.getByRole('contentinfo')).getByRole('button', { name: '멈춤' })).toBeInTheDocument()
   })
 
-  it('AC-29 요소가 하나도 없으면 캔버스에 "왼쪽 줄에서 요소를 끌어다 놓으세요" 한 줄이 보인다', () => {
+  it('AC-29 요소가 하나도 없으면 캔버스에 "오른쪽 줄에서 요소를 끌어다 놓으세요" 한 줄이 보인다', () => {
     renderApp({ architecture: { duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] } })
     const canvas = screen.getByRole('region', { name: '캔버스' })
 
-    expect(within(canvas).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
+    expect(within(canvas).getByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
     expect(within(canvas).queryAllByRole('group')).toEqual([])
   })
 
@@ -1029,13 +1042,13 @@ describe('SPEC-003 놓고 잇기 — 예외와 경계 상황', () => {
     const canvas = screen.getByRole('region', { name: '캔버스' })
 
     expect(within(canvas).getByText('요소가 없습니다. 넓은 화면에서 놓을 수 있습니다')).toBeInTheDocument()
-    expect(screen.queryByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).not.toBeInTheDocument()
+    expect(screen.queryByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).not.toBeInTheDocument()
   })
 
   it('요소가 있으면 빈 캔버스 안내는 없다', () => {
     renderApp()
 
-    expect(screen.queryByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).not.toBeInTheDocument()
+    expect(screen.queryByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).not.toBeInTheDocument()
   })
 })
 
@@ -1094,9 +1107,9 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
     expect(selectedNames()).toEqual(['사용자 2, 괜찮음, 초당 0, 고름'])
   })
 
-  it('AC-7 발생원을 놓으면 아래 조작 줄에 그 발생원의 트래픽 줄이 생기고(줄이 둘), 슬라이더의 끝은 그 값의 4배다', () => {
+  it('AC-7 발생원을 놓으면 트래픽 판에 그 발생원의 트래픽 줄이 생기고(줄이 둘), 슬라이더의 끝은 그 값의 4배다', () => {
     renderApp()
-    const controls = within(screen.getByRole('contentinfo'))
+    const controls = within(openTraffic())
     expect(controls.getAllByRole('slider')).toHaveLength(1)
 
     fireEvent.click(paletteButton('발생원'))
@@ -1191,7 +1204,11 @@ describe('SPEC-003 놓고 잇기 — 놓기 줄에서 놓기', () => {
   })
 })
 
+// 접는 묶음 "처리"(SPEC-014) 안의 칸이면 묶음을 먼저 펼친다
+const WORK_FIELDS = ['동시 처리 수', '자기 일 시간']
+
 function panelField(name: string): HTMLElement {
+  if (WORK_FIELDS.includes(name)) openGroup('처리')
   return within(panel()).getByRole('textbox', { name })
 }
 
@@ -1531,7 +1548,7 @@ describe('SPEC-003 놓고 잇기 — 지우기', () => {
     fireEvent.click(deleteButton())
 
     expect(selectedNames()).toEqual([])
-    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    expect(queryCard()).not.toBeInTheDocument()
     expect(document.activeElement).toBe(screen.getByRole('region', { name: '캔버스' }))
   })
 
@@ -1702,7 +1719,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
 
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
     expect(selectedNames()).toEqual([])
-    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    expect(queryCard()).not.toBeInTheDocument()
 
     expect(shortcut(REDO_KEY)).toBe(false)
 
@@ -1998,7 +2015,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
     shortcut(UNDO_KEY)
 
     expect(blockNames()).toHaveLength(BASE_ELEMENTS.length)
-    expect(panel()).toHaveTextContent('요소나 연결 선을 고르면 설정이 여기에 나옵니다')
+    expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('받지 않는 값을 치던 칸이 있어도 되돌리기 단추를 누르면(칸을 떠남) 칸은 되돌린 값을 보이고 알림이 사라진다', () => {
@@ -2032,11 +2049,7 @@ describe('SPEC-003 놓고 잇기 — 되돌리기', () => {
 
 describe('SPEC-004 저장과 예시 — 알림 한 줄', () => {
   // 캔버스 안의 알림 한 줄의 알림 영역
-  function noticeRegion(): HTMLElement {
-    return within(screen.getByRole('region', { name: '캔버스' })).getByRole('status')
-  }
-
-  it('AC-37 알림은 캔버스 안의 알림 영역(role="status")에 뜨고 4초 뒤 사라진다', () => {
+  it('AC-37 알림은 알림 영역(role="status")에 뜨고 4초 뒤 사라진다', () => {
     const timer = manualTimer()
     const notices = createNoticeStore(timer)
     renderApp({ notices })
@@ -2087,10 +2100,6 @@ describe('SPEC-004 저장과 예시 — 알림 한 줄', () => {
 })
 
 describe('SPEC-004 저장과 예시 — 저절로 저장과 다시 열기', () => {
-  function noticeRegion(): HTMLElement {
-    return within(screen.getByRole('region', { name: '캔버스' })).getByRole('status')
-  }
-
   // 저장소에 쓰인 지금 문서(없으면 null)
   function savedCurrent(storage: KeyValueStorage) {
     return storage.getItem(CURRENT_KEY) === null ? null : loadWorkspace(storage).workspace.current
@@ -2306,7 +2315,7 @@ function typeDocName(text: string): void {
 }
 
 function noticeText(): string {
-  return within(canvasRegion()).getByRole('status').textContent ?? ''
+  return noticeRegion().textContent ?? ''
 }
 
 describe('SPEC-004 저장과 예시 — 이름 메뉴', () => {
@@ -2589,7 +2598,7 @@ describe('SPEC-004 저장과 예시 — 예시 열기', () => {
 
     expect(nameButton()).toHaveAccessibleName('이름 없는 아키텍처')
     expect(within(canvasRegion()).queryAllByRole('group')).toHaveLength(0)
-    expect(within(canvasRegion()).getByText('왼쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
+    expect(within(canvasRegion()).getByText('오른쪽 줄에서 요소를 끌어다 놓으세요')).toBeInTheDocument()
     expect(noticeText()).toBe('이름 없는 아키텍처 열림')
   })
 

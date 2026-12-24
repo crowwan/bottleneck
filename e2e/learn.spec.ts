@@ -169,7 +169,7 @@ test.describe('SPEC-011 알아보기 창', () => {
   test('AC-22 이름을 고치는 칸에서 친 i 는 글자이고, 이름 메뉴나 다른 창이 떠 있으면 I 로 열리지 않는다', async ({ page }) => {
     await visit(page)
     await blockNamed(page, 'DB').click()
-    const name = page.getByRole('complementary', { name: '설정' }).getByRole('textbox', { name: '이름' })
+    const name = page.getByRole('region', { name: '고른 것' }).getByRole('textbox', { name: '이름' })
     await name.fill('')
     await name.press('i')
     await expect(name).toHaveValue('i')
@@ -221,7 +221,7 @@ test.describe('SPEC-011 알아보기 창', () => {
   test('AC-23 넓은 화면의 캔버스에는 알아보기 단추가 없다(놓기 줄에 있다)', async ({ page }) => {
     await visit(page, 760, 720)
     await expect(learnButton(page)).toHaveCount(1)
-    await expect(canvasOf(page).getByRole('button', { name: '전체 보기' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '전체 보기' })).toBeVisible()
     await expect(canvasOf(page).getByRole('button', { name: '알아보기' })).toHaveCount(0)
   })
 
