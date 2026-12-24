@@ -115,7 +115,7 @@ describe('SPEC-005 시험 전체의 그래프', () => {
   })
 
   it('AC-31 지금 시각만 바뀌면 선과 눈금은 그대로 두고 지금 선만 고친다', () => {
-    const { rerender } = render(<OverviewGraph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 150 }} />)
+    const { rerender } = render(<OverviewGraph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 140 }} />)
     const observer = new MutationObserver(() => undefined)
     observer.observe(graph(), { attributes: true, childList: true, characterData: true, subtree: true })
 
@@ -123,7 +123,7 @@ describe('SPEC-005 시험 전체의 그래프', () => {
     const redraw = vi.spyOn(TRAFFIC_ONLY.traffic, 'map')
 
     // 같은 초 안이라 글자도 그대로다
-    rerender(<OverviewGraph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 150.5 }} />)
+    rerender(<OverviewGraph label="시간 그래프" data={TRAFFIC_ONLY} now={{ ...NOW, at: 140.5 }} />)
 
     const changes = observer.takeRecords()
     observer.disconnect()
@@ -162,9 +162,18 @@ describe('SPEC-014 요소 그래프', () => {
     expect(path()).not.toBe(full)
   })
 
+  it('AC-34 선의 이름은 그래프 앞의 한 줄이고 지금 이름표에는 시각뿐이다', () => {
+    render(<ElementGraph label="시간 그래프" data={ELEMENT} now={ELEMENT_NOW} />)
+
+    for (const name of ['들어오는 양', '처리 한도']) {
+      expect(graph().compareDocumentPosition(screen.getByText(name))).toBe(Node.DOCUMENT_POSITION_PRECEDING)
+    }
+    expect(marker('now')).toHaveTextContent(/^2:30$/)
+  })
+
   it('AC-34 이름표의 선 이름마다 그래프와 같은 선의 견본이 붙고, 선이 아닌 글자에는 없다', () => {
     const rate = [{ line: 'incoming', text: '들어오는 양 초당 900' }, { line: 'limit', text: '처리 한도 500 · 파드 5' }, { text: 'Pending 3' }] as const
-    render(<ElementGraph label="시간 그래프" data={ELEMENT} now={{ ...ELEMENT_NOW, rate }} />)
+    render(<ElementGraph label="시간 그래프" data={ELEMENT} now={ELEMENT_NOW} pointer={{ ...ELEMENT_NOW, rate }} />)
     const keyOf = (text: string) => within(graph()).getByText(text).querySelector<SVGPathElement>('[data-line]')?.dataset.line
 
     expect(rate.map(({ text }) => keyOf(text))).toEqual(['incoming', 'limit', undefined])

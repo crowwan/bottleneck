@@ -182,7 +182,7 @@
   --graph-key-w: 20px;
   --shape-glyph-w: 28px;
   /* 요소 그래프(카드 안, SPEC-014)의 높이(시각·눈금 글자 포함), 작은 그래프의 선이 그려지는 높이 · 먼저 무너진 동안의 빨간 줄의 굵기 · 자리가 모자라기 전의 폭 · 가장 작은 폭 */
-  --graph-card-h: 120px;
+  --graph-card-h: 104px;
   --mini-graph-h: 20px;
   --mini-graph-down-w: 3px;
   --mini-graph-w: 60px;

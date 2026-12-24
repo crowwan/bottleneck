@@ -20,7 +20,10 @@ export type ConnectionEdge = Edge<ConnectionEdgeData, 'connection'> & { data: Co
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
 // 캔버스를 어떻게 쓰는가. editable: 넓은 화면(SPEC-003)에서 옮기고 고른다. 좁은 화면은 보기만(SPEC-002)
-export type FlowView = { readonly editable: boolean; readonly selection: Selection | null }
+// sizes: React Flow 가 잰 블록의 크기(요소 id 마다). 새로 만든 요소에 앞에서 잰 것을 실어 준다: 없으면 React Flow 는 다시 잴 때까지
+// 블록을 숨기고(visibility: hidden), 그 사이에 포커스가 떨어져 누른 키가 사라진다(#310)
+export type FlowView = { readonly editable: boolean; readonly selection: Selection | null; readonly sizes?: BlockSizes }
+export type BlockSizes = ReadonlyMap<string, { readonly width: number; readonly height: number }>
 
 const VIEW_ONLY: FlowView = { editable: false, selection: null }
 
@@ -39,6 +42,7 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
       id: element.id,
       type: 'element',
       position: { x: element.x, y: element.y },
+      measured: view.sizes?.get(element.id),
       data: {},
       draggable: editable,
       connectable,

@@ -2,24 +2,28 @@ import { memo } from 'react'
 import { behindTimeText } from './behindText'
 import { axisRatio, behindPath, linePath, percent, stepPath } from './geometry'
 import type { BehindTime, ElementData, GraphMarkerData, PickedLines } from './graphData'
-import { GraphFrame, Lane, Ticks } from './GraphFrame'
+import { GraphFrame, Lane, LineNames, Ticks } from './GraphFrame'
 import { LineKey } from './LineKey'
 
 type ElementGraphProps = {
   label: string
   data: ElementData
-  now: GraphMarkerData | null
+  now: GraphMarkerData | null // 선의 이름은 세로 선 옆이 아니라 그래프 위의 한 줄에 적는다
   pointer?: GraphMarkerData | null
   onPointer?(ratio: number | null): void
   behindTime?: BehindTime | null // 못 따라간 동안의 길이(SPEC-008). 견줄 처리 한도가 없으면 null
 }
 
 // 고른 요소의 그래프(SPEC-014 "요소 그래프"): 들어오는 양 · 처리 한도 · 못 따라간 동안의 면, 큐면 쌓인 것. 아래에 못 따라간 동안의 길이 한 줄.
-// 그릴 값만 받는다. 선은 data 가 바뀔 때만 다시 그린다. 카드 안이라 늘 짧다
-export function ElementGraph({ data, behindTime = null, ...frame }: ElementGraphProps) {
+// 그릴 값만 받는다. 선은 data 가 바뀔 때만 다시 그린다. 카드 안이라 짧아서, 선의 이름을 그래프 안에 두면 어느 쪽이든 선과 면을 덮는다.
+// 이름의 줄은 아직 돌지 않아 이름이 없어도 자리가 있다(생길 때 그래프가 밀리지 않게). 그림의 이름이 같은 것을 말해 따로 읽히지 않는다
+export function ElementGraph({ data, now, behindTime = null, ...frame }: ElementGraphProps) {
   return (
     <>
-      <GraphFrame {...frame} axis={data.axis} lanes={1} narrow>
+      <p className="graph-names" aria-hidden="true">
+        {now && <LineNames lines={now.rate} />}
+      </p>
+      <GraphFrame {...frame} now={now && { ...now, rate: [] }} axis={data.axis} lanes={1}>
         <ElementLines data={data} />
       </GraphFrame>
       {behindTime && (

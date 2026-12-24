@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, clusterHeadOf, opened, elementGraphOf, openFromMenu, openGroup } from './docPage'
+import { blockNamed, clusterHeadOf, opened, cardOf, elementGraphOf, openFromMenu, openGroup } from './docPage'
 
 // 부하 테스트를 한 번에 지나가는 흐름(SPEC-005 AC-43 #118, SPEC-006 AC-40 #143, SPEC-008 AC-33 #180, SPEC-010 AC-41 #234): 예시를 열어 요소를 고르고 끝까지 돌린 뒤, 설정을 바꿔 다시 돌려 견준다.
 // 5분 시험을 16배로 두 번 돌린다(한 번에 19초 남짓). 끝난 것은 시간이 아니라 단추의 이름으로 기다리고, 멈춘 그래프를 읽는다
@@ -115,7 +115,7 @@ test.describe('SPEC-008 확장 방식 설정 — 전체 흐름', () => {
   test('AC-33 AC-23 AC-24 AC-26 "자동 확장하는 API"를 Cluster Autoscaler 로 끝까지, Karpenter 로 되돌려 처음부터 돌리면 못 따라간 동안이 3:00 에서 1:45 로 짧아지고 앞 시험의 값과 함께 보인다. 새로 고치면 앞 시험이 없다', async ({ page }) => {
     test.setTimeout(240_000)
     const behindTime = page.getByRole('region', { name: '고른 것' }).getByText(/^못 따라간 동안 (없음|\d)/)
-    const previousName = elementGraphOf(page).getByText('앞 시험', { exact: true })
+    const previousName = cardOf(page).getByRole('group', { name: '그래프' }).getByText('앞 시험', { exact: true })
     const line = (name: string) => elementGraphOf(page).locator(`.graph-lane path[data-line="${name}"]`)
     // 선이 꺾이는 시각(가로 자리). 눈금은 시험마다 달라 높이는 견주지 않는다
     const timesOf = async (name: string) => [...((await line(name).getAttribute('d')) ?? '').matchAll(/[MH]([\d.]+)/g)].map(([, x]) => x)

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { blockNamed, blocksOf, boxOf, canvasOf, elementGraphOf, graphButtonOf, nameButtonOf, opened, openFromMenu, openGraph, openGroup, overviewOf, paletteButton } from './docPage'
+import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, elementGraphOf, graphButtonOf, nameButtonOf, opened, openFromMenu, openGraph, openGroup, overviewOf, paletteButton } from './docPage'
 
 // 그래프의 실제 배치(SPEC-005, 나누기는 SPEC-014 #307): 그래프 판의 자리와 폭, 작은 그래프, 지금 선의 자리, 축이 밀린 뒤의 이름표, 폭 390 의 띠,
 // 포인터 선의 자리와 카드 안 요소 그래프의 긴 이름표.
@@ -260,6 +260,38 @@ test.describe('SPEC-014 그래프 판과 작은 그래프(SPEC-005 의 규칙)',
       await expect(labelsOf(overviewOf(page), 'pointer').nth(1)).toHaveText('트래픽 초당 150')
       await pointAt(page, elementGraphOf(page), 0.998)
       await expect(labelsOf(elementGraphOf(page), 'pointer').nth(1)).toHaveText(/^들어오는 양 초당 150처리 한도 [\d,]+ · 파드 \d+$/)
+    })
+  }
+
+  for (const width of [1280, 760]) {
+    test(`AC-34 폭 ${width} 에서 선의 이름과 지금 값이 판과 카드의 그래프에서 선을 덮지 않는다(처음 · 반을 넘은 뒤 · 끝)`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/')
+      await opened(page)
+      await openFromMenu(page, AUTOSCALE)
+      await openGraph(page)
+      await blockNamed(page, 'API 서버').click()
+      const running = page.getByRole('radio', { name: '16배' })
+      for (const [when, shown] of [['처음', /^0:[1-5]/], ['반을 넘은 뒤', /^2:[345]/], ['끝', '5:00']] as const) {
+        if (when === '반을 넘은 뒤') await page.getByRole('button', { name: '이어 가기' }).click()
+        if (when === '끝') await page.getByRole('button', { name: '이어 가기' }).click()
+        await running.check()
+        await expect(elapsedOf(page)).toHaveText(shown, { timeout: 60_000 })
+        if (when !== '끝') await page.getByRole('button', { name: '멈춤' }).click()
+
+        for (const graph of [overviewOf(page), elementGraphOf(page)]) {
+          const lane = await boxOf(graph.locator('[data-lane="rate"]'))
+          await expectLabelsInside(graph)
+          for (const label of await labelsOf(graph).all()) {
+            const box = await boxOf(label)
+            expect(box.y + box.height, `${when}: ${await label.textContent()}`).toBeLessThanOrEqual(lane.y + 0.5)
+          }
+        }
+        // 카드의 선 이름은 그래프 위의 한 줄이다
+        const names = await boxOf(cardOf(page).getByText('들어오는 양', { exact: true }).last())
+        expect(names.y + names.height, when).toBeLessThanOrEqual((await boxOf(elementGraphOf(page))).y + 0.5)
+      }
     })
   }
 

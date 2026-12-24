@@ -121,15 +121,16 @@ describe('SPEC-005 못 따라간 동안의 면', () => {
 })
 
 describe('SPEC-005 이름표가 놓이는 쪽', () => {
-  it('선의 오른쪽에 두다가 오른쪽 끝에 가까우면 왼쪽으로 간다', () => {
+  it('선의 오른쪽에 두다가 반을 넘으면 왼쪽으로 간다', () => {
     expect(markerSide(0, false)).toBe('right')
-    expect(markerSide(0.5, false)).toBe('right')
+    expect(markerSide(0.4, false)).toBe('right')
+    expect(markerSide(0.6, false)).toBe('left')
     expect(markerSide(1, false)).toBe('left')
   })
 
-  it('그래프가 짧으면 반을 넘을 때 왼쪽으로 간다', () => {
-    expect(markerSide(0.4, true)).toBe('right')
-    expect(markerSide(0.6, true)).toBe('left')
+  it('시각뿐이면 짧아서 오른쪽 끝에 가까울 때만 왼쪽으로 간다', () => {
+    expect(markerSide(0.8, true)).toBe('right')
+    expect(markerSide(0.9, true)).toBe('left')
   })
 })
 
