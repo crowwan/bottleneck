@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { OVERFLOW_LABEL_SIZE, overflowLabelAt, overflowSide, type Line } from './overflowPlace'
+import { ROAD_LABEL_SIZE, roadLabelAt, overflowSide, type Line } from './overflowPlace'
 import type { ServicePlace } from './servicePlace'
 
 const RIGHTWARD: Line = { x1: 0, y1: 0, x2: 72, y2: 0 }
@@ -25,12 +25,12 @@ describe('SPEC-015 넘침 — 빨간 줄과 이름표의 자리', () => {
   })
 
   it('어느 쪽으로 난 길이든 이름표의 상자는 길의 가운데 선에서 10px 이상 떨어진다', () => {
-    const { width, height } = OVERFLOW_LABEL_SIZE
+    const { width, height } = ROAD_LABEL_SIZE
     for (let degree = 0; degree < 360; degree += 15) {
       const angle = (degree * Math.PI) / 180
       const line: Line = { x1: 0, y1: 0, x2: 200 * Math.cos(angle), y2: 200 * Math.sin(angle) }
       const side = overflowSide(line, undefined)
-      const center = overflowLabelAt(line, side)
+      const center = roadLabelAt(line, side)
       const corners = [-1, 1].flatMap((h) => [-1, 1].map((v) => ({ x: center.x + (h * width) / 2, y: center.y + (v * height) / 2 })))
       const distances = corners.map(({ x, y }) => (x - line.x2 / 2) * side.x + (y - line.y2 / 2) * side.y)
       expect(Math.min(...distances), `${degree}도`).toBeGreaterThanOrEqual(10 - 1e-9)

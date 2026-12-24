@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, boxOf, cardBodyOf, cardOf, enterButtonOf, insideOf, noticeOf, opened, openFromMenu } from './docPage'
+import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, insideOf, noticeOf, opened, openFromMenu } from './docPage'
 import { countText, expectWithin, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
@@ -85,6 +85,28 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     await page.keyboard.press('e')
     await runUntilDown(page)
     await countPicks('무너진 뒤의 클러스터 안')
+  })
+
+  test('SPEC-015 바꾼 흔적이 떠 있는 동안에는 이름표 셋까지만 는다', async ({ page }) => {
+    await openAutoscale(page)
+    const before = (await countText(page)).pieces.length
+    // 맨 앞의 연결을 지웠다 되돌리면 뒤의 길이 모두 달라진 것이 된다
+    const line = canvasOf(page).getByRole('img', { name: /^호출: 사용자에서 ALB까지/ }).getByTestId('connection')
+    const { x, y, width, height } = await boxOf(line)
+    await page.mouse.click(x + width / 2, y + height / 2)
+    await expect(cardOf(page)).toBeVisible()
+    await page.keyboard.press('Delete')
+    await expect(cardOf(page)).toHaveCount(0)
+    await page.getByRole('button', { name: '되돌리기' }).click()
+    await page.mouse.move(640, 640)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    const labels = await canvasOf(page).getByRole('img', { name: / → / }).count()
+    expect(labels).toBeGreaterThan(0)
+    expect(labels).toBeLessThanOrEqual(3)
+    const count = await countText(page)
+    test.info().annotations.push({ type: '글자 조각(평소 → 흔적이 떠 있는 동안)', description: `${before} → ${count.pieces.length}` })
+    expect(count.pieces.length).toBeLessThanOrEqual(before + labels)
+    expectWithin(count, { ...BEFORE_PICK, pieces: BEFORE_PICK.pieces + 3 }, '흔적이 떠 있는 동안')
   })
 
   test('무너진 뒤 API 서버를 고르면 카드의 첫 설정 칸인 replicas 까지 스크롤 없이 다 보인다', async ({ page }) => {

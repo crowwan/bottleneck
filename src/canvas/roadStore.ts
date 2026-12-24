@@ -18,8 +18,11 @@ export function createRoadStore(loop: SimLoop): RoadStore {
     if (result === seen) return
     const previous = seen.time
     seen = result
+    const architecture = loop.getArchitecture()
+    // 막 이은 연결(끼워 넣기 · 되돌리기)도 첫 걸음에 바로 센다: 흐르는데 가는 선으로 남으면 흔적(6초)과 견줄 길이 없다
+    const joined = architecture.connections.some(({ id }) => !roads.has(id))
     // 시각이 나아가지 않았으면 처음부터 다시 도는 것이고, 0초에서 떠난 첫 걸음은 1초를 기다리지 않고 바로 센다
-    if (previous === 0 || result.time <= previous || isNewSecond(previous, result.time)) roads = keepSame(roads, roadsOf(loop.getArchitecture(), result))
+    if (joined || previous === 0 || result.time <= previous || isNewSecond(previous, result.time)) roads = keepSame(roads, roadsOf(architecture, result))
   }
 
   return {

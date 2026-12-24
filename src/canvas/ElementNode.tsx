@@ -5,6 +5,7 @@ import { ElementBlock } from '../element/ElementBlock'
 import type { Kind } from '../sim/architecture'
 import { useTipTrigger } from '../tip/TipContext'
 import { useBlock } from './BlockContext'
+import { useUsageTrace } from './TraceContext'
 import { ConnectContext } from './ConnectContext'
 import { EditContext, SelectedIdsContext, type EditActions } from './EditContext'
 import { FocusRequestContext } from './focusRequest'
@@ -40,6 +41,7 @@ const SIDES = ['top', 'right', 'bottom', 'left'] as const
 // 화살표로 잇달아 옮긴 것은 블록을 떠날 때 한 단계가 된다
 export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNodeType>) {
   const block = useBlock(id)
+  const usageBefore = useUsageTrace(id)
   const tip = useTipTrigger(id)
   const actions = useContext(EditContext)
   const selectedIds = useContext(SelectedIdsContext)
@@ -132,7 +134,7 @@ export function ElementNode({ id, selected, isConnectable }: NodeProps<ElementNo
         onKeyDown={onKeyDown}
         onBlur={() => leave(tip.handlers.onBlur, actions)}
       >
-        <ElementBlock {...block} describedBy={tip.describedBy} selected={selected} dimmed={dimmed} />
+        <ElementBlock {...block} describedBy={tip.describedBy} selected={selected} dimmed={dimmed} usageBefore={usageBefore} />
         {SIDES.map((side) => (
           // 끌기 손잡이라 장식이다(같은 일은 ＋ 로 키보드로도 된다, #60). 식별자는 테스트가 센다(ConnectPoints 와 같다)
           <Handle
