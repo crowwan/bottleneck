@@ -5,7 +5,7 @@ status: done
 milestone: v0.4
 issue: "#325"
 prototype: https://claude.ai/artifact/PpuoDAX8D9zjAA4LmEfSic
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # SPEC-016 구성도 틀 — 리전 · VPC · 서브넷 안에 놓이고, 블록의 숫자는 하나
@@ -151,7 +151,7 @@ updated: 2026-12-24
 - [ ] AC-28 실제 브라우저(Chrome · Safari · Firefox)에서 틀의 선 셋(긴 점선 · 실선 · 옅은 면)이 갈리고, 확대 · 축소해도 이름표가 틀 안에 있다 (수동 QA)
 - [ ] AC-29 일할 때 그리는 구성도를 아는 사람이 설명 없이 "어느 것이 바깥을 향하고 어느 것이 가장 안쪽인지"를 말한다 (수동 QA)
 - [ ] AC-30 새로 더한 알아보기 글 넷의 사실을 공식 문서와 견준다(`docs/learn/check.md`) (수동 QA)
-- [ ] AC-31 "새로운 기능"에 이 기능의 글이 있다(릴리스 PR 에서) (자동)
+- [x] AC-31 "새로운 기능"에 이 기능의 글이 있다(릴리스 PR 에서) (자동)
 
 ## 범위 밖
 
