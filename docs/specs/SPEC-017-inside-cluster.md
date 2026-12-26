@@ -5,7 +5,7 @@ status: done
 milestone: v0.4
 issue: "#332"
 prototype: https://claude.ai/artifact/PpuoDAX8D9zjAA4LmEfSic
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # SPEC-017 클러스터 안으로 들어가기 — 노드 위에 파드가 쌓인 입체 화면
@@ -130,7 +130,7 @@ updated: 2026-12-24
 - [x] AC-27 노드 30 · 파드 300 에서 16배로 돌리며 프레임이 16.7ms 를 지킨다 (자동)
 - [ ] AC-28 실제 브라우저(Chrome · Safari · Firefox)에서 상자의 세 면이 어긋나지 않고, 옆면의 글자가 읽히며, 회색조에서도 Running · ContainerCreating · Pending 이 갈린다 (수동 QA)
 - [ ] AC-29 처음 보는 사람이 설명 없이 "떠 있는 상자가 무엇을 기다리는지"와 "어느 노드가 가장 찼는지"를 말한다 (수동 QA)
-- [ ] AC-30 "새로운 기능"에 이 기능의 글이 있다(릴리스 PR 에서) (자동)
+- [x] AC-30 "새로운 기능"에 이 기능의 글이 있다(릴리스 PR 에서) (자동)
 
 ## 범위 밖
 
