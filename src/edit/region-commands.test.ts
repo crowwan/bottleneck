@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { regionFramesOf } from '../frames/diagramRects'
 import { createConnection, FIRST_REGION_ID, isInRegion, regionIdOf, type Architecture, type Connection, type SimElement } from '../sim/architecture'
-import { exampleById } from '../sim/examples'
+import { EXAMPLES, exampleById } from '../sim/examples'
 import { createElement, seoulOnly } from '../sim/products'
 import { withNodes } from '../sim/testing'
 import { topologyOf } from '../sim/topology'
@@ -13,7 +13,7 @@ import { applyCommand, type CommandResult, type EditCommand } from './commands'
 import { canUndo, createEditor, edit, undo } from './editor'
 import { GRID } from './fit'
 import { firstUnusedNumber } from './ids'
-import { TIDY_REGION_GAP } from './tidy'
+import { tidied, TIDY_REGION_GAP } from './tidy'
 
 // 리전 틀의 안과 밖이 다 있는 예시: 사용자 · ALB · API 서버 · 캐시 · DB · 큐 · 작업 처리 · 외부 AI API
 const SEOUL = withNodes(exampleById('asyncQueue').architecture, { max: 7 })
@@ -186,5 +186,34 @@ describe('SPEC-018 리전 지우기와 코드 바꾸기 — 명령', () => {
     expect(applyCommand(two, { type: 'setRegionCode', region: 'ghost', code: 'eu-central-1' }, 100)).toMatchObject({ ok: false, reason: 'unknownRegion' })
     const same = edit(createEditor(two), { type: 'setRegionCode', region: SECOND_REGION_ID, code: 'us-east-1' })
     expect(same.ok && canUndo(same.editor)).toBe(false)
+  })
+})
+
+describe('SPEC-018 리전 복제와 정리', () => {
+  const spots = ({ elements }: Architecture, inRegion: boolean) => elements.filter((element) => isInRegion(element) === inRegion).map(({ id, x, y }) => [id, x, y])
+
+  it.each(EXAMPLES.map(({ name, architecture }) => [name, architecture] as const))('정리된 "%s"를 둘로, 셋으로 복제한 자리가 "정리"의 자리와 같다(틀 밖의 것은 이어진 리전들의 가운데로 간다)', (_, architecture) => {
+    const two = run(tidied(architecture), COPY).architecture
+    expect(spots(tidied(two), true)).toEqual(spots(two, true))
+    const three = run(two, { ...COPY, code: 'eu-central-1' }).architecture
+    expect(spots(tidied(three), true)).toEqual(spots(three, true))
+  })
+})
+
+describe('SPEC-020 리전의 장애와 복제', () => {
+  const outage = { start: 60, length: 120 }
+  const down = run(twoRegions(), { type: 'setOutage', region: SECOND_REGION_ID, outage }).architecture
+
+  it('장애가 걸린 리전을 복제하면 장애는 복제되지 않고, 걸린 것은 그대로다', () => {
+    const { architecture, created } = run(down, { type: 'copyRegion', region: SECOND_REGION_ID, code: 'eu-central-1' })
+    expect(architecture.regions.map(({ id, outage: held }) => [id, held])).toEqual([[FIRST_REGION_ID, undefined], [SECOND_REGION_ID, outage], [created.regionId, undefined]])
+  })
+
+  it('코드를 바꿔도 장애가 남고, 지웠다 되돌리면 장애째 돌아온다', () => {
+    expect(run(down, { type: 'setRegionCode', region: SECOND_REGION_ID, code: 'eu-central-1' }).architecture.regions[1]).toMatchObject({ code: 'eu-central-1', outage })
+    const removed = edit(createEditor(down), { type: 'removeRegion', region: SECOND_REGION_ID })
+    if (!removed.ok) throw new Error(removed.reason)
+    expect(removed.editor.present.regions).toHaveLength(1)
+    expect(undo(removed.editor).present.regions[1].outage).toEqual(outage)
   })
 })

@@ -41,16 +41,16 @@ function dragTo(editor: Editor, ids: readonly string[], x: number, y: number) {
 
 describe('SPEC-016 맞는 자리 — 어긋남', () => {
   it('① 남의 블록이 틀 안에 들어 있으면 어긋난다: 사용자가 리전 안, SQS 가 VPC 안, 다른 종류가 클러스터 틀 안', () => {
-    expect(misfits(at('alb', 0, 0), at('user', 0, 200), at('rdsSmall', 200, 200))).toContain('user>region')
-    expect(misfits(at('alb', 0, 0), at('rdsSmall', 400, 0), at('sqs', 200, 0))).toEqual(['sqs>vpc'])
-    expect(misfits(at('eks', 0, 0, 'a'), at('eks', 0, 400, 'b'), at('lambda', 0, 200))).toEqual(['lambda>cluster'])
+    expect(misfits(at('alb', 0, 0), at('user', 0, 200), at('rdsSmall', 200, 200))).toContain('user>r0/region')
+    expect(misfits(at('alb', 0, 0), at('rdsSmall', 400, 0), at('sqs', 200, 0))).toEqual(['sqs>r0/vpc'])
+    expect(misfits(at('eks', 0, 0, 'a'), at('eks', 0, 400, 'b'), at('lambda', 0, 200))).toEqual(['lambda>r0/cluster'])
   })
 
   it('② 나란한 틀끼리 겹치면 어긋난다: 서브넷끼리(블록은 서로의 틀 밖이어도), 클러스터 틀과 Lambda. 맞닿은 것은 아니다', () => {
     // 블록의 틀은 폭 156(116 + 20 × 2)
-    expect(misfits(at('alb', 0, 0), at('rdsSmall', 155, 0))).toEqual(['public|data'])
+    expect(misfits(at('alb', 0, 0), at('rdsSmall', 155, 0))).toEqual(['r0/public|data'])
     expect(misfits(at('alb', 0, 0), at('rdsSmall', 156, 0))).toEqual([])
-    expect(misfits(at('eks', 0, 0), at('lambda', 0, 160))).toEqual(['lambda>cluster'])
+    expect(misfits(at('eks', 0, 0), at('lambda', 0, 160))).toEqual(['lambda>r0/cluster'])
     expect(misfits(at('eks', 0, 0), at('lambda', 0, 180))).toEqual([])
   })
 })

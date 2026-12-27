@@ -1,18 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { connectionLineOf } from '../frames/connectionLine'
-import { diagramFramesOf } from '../frames/diagramRects'
+import { diagramFramesOf, regionFramesOf } from '../frames/diagramRects'
 import { blockBoxOf, clusterFrameOf } from '../frames/frameRect'
-import type { Architecture } from '../sim/architecture'
+import { createConnection, FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { EXAMPLES } from '../sim/examples'
 import { createElement } from '../sim/products'
-import { thirtyElements } from '../test/architectures'
+import { SECOND_REGION_ID, splitRegions, thirtyElements, twentyInTwoRegions, twoRegions } from '../test/architectures'
 import { exampleBeforeFrames } from '../test/examplesBeforeFrames'
 import { recordRun } from '../test/recordRun'
 import { createEditor, edit, undo, type Editor } from './editor'
 import { misfitsOf } from './fit'
 import { BLOCK_SIZE, overlaps } from './footprint'
-import { COLUMNS, tidied, zoneOf } from './tidy'
+import { COLUMNS, tidied, TIDY_OUTSIDE_GAP, TIDY_REGION_GAP, zoneOf } from './tidy'
 
 const OLD_EXAMPLES = EXAMPLES.map(({ id }) => exampleBeforeFrames(id))
 const SAMPLES = [...OLD_EXAMPLES.map(({ name, architecture }) => ({ name, architecture })), { name: '요소 30개', architecture: thirtyElements() }]
@@ -91,7 +91,7 @@ describe('SPEC-016 정리', () => {
     }
     const [user, dns] = [boxOf('source'), boxOf('dns')]
     const region = diagramFramesOf(tidy.elements, clusterFrameOf(tidy)).find(({ kind }) => kind === 'region')?.rect
-    expect(dns.x).toBeGreaterThan(user.x + user.width)
+    expect(dns.x - (user.x + user.width)).toBeGreaterThanOrEqual(TIDY_OUTSIDE_GAP) // 선이 화살촉만 남지 않는다(SPEC-018)
     expect(region?.x).toBeGreaterThan(dns.x + dns.width)
     expect(dns.y).toBe(user.y)
     expect(tidied(tidy)).toBe(tidy)
@@ -108,6 +108,75 @@ describe('SPEC-016 정리', () => {
   it('요소가 없으면 그대로다', () => {
     const blank = { ...exampleBeforeFrames('apiDb').architecture, elements: [], connections: [] }
     expect(tidied(blank)).toBe(blank)
+  })
+})
+
+// 앞뒤 리전의 순서를 뒤섞고 모두 한곳에 쌓은 것: 사람이 어질러 놓은 문서
+const heaped = (architecture: Architecture): Architecture => ({ ...architecture, elements: architecture.elements.map((element, index) => ({ ...element, x: (index % 3) * 40, y: ((index * 7) % 5) * 40 })) })
+
+const regionRects = (architecture: Architecture) => regionFramesOf(architecture).map(({ region, frames }) => ({ region, ...frames[0].rect }))
+const yOf = ({ elements }: Architecture, id: string) => elements.find((element) => element.id === id)?.y
+
+describe('SPEC-018 정리 — 리전이 여럿', () => {
+  it.each([
+    ['리전 둘', twoRegions()],
+    ['리전 둘 · 어질러진 것', heaped(twoRegions())],
+    ['Route 53 이 나누는 리전 둘', splitRegions()],
+    ['Route 53 · 어질러진 것', heaped(splitRegions())],
+    ['요소 스물', twentyInTwoRegions()],
+    ['요소 스물 · 어질러진 것', heaped(twentyInTwoRegions())],
+  ])('AC-15 %s: 리전을 만든 차례대로 위에서 아래로 쌓고, 사용자 | Route 53 | 리전 | 외부 API 의 차례로 선다. 어긋남과 겹침이 없고 두 번째 정리는 아무것도 바꾸지 않는다', (_, architecture) => {
+    const tidy = tidied(architecture)
+    expect([...misfitsOf(tidy)]).toEqual([])
+    expectNoOverlap(tidy)
+    const [seoul, virginia] = regionRects(tidy)
+    expect([seoul.region, virginia.region]).toEqual([FIRST_REGION_ID, SECOND_REGION_ID])
+    const gap = virginia.y - (seoul.y + seoul.height)
+    expect(gap).toBeGreaterThanOrEqual(TIDY_REGION_GAP)
+    expect(gap).toBeLessThan(TIDY_REGION_GAP + 20)
+    expect(Math.abs(seoul.x - virginia.x)).toBeLessThan(20)
+
+    const boxesIn = (zone: string) => tidy.elements.filter((element) => zoneOf(element) === zone).map(blockBoxOf)
+    const left = Math.min(seoul.x, virginia.x)
+    for (const { x, width } of [...boxesIn('source'), ...boxesIn('dns')]) expect(x + width).toBeLessThan(left)
+    for (const dns of boxesIn('dns')) for (const user of boxesIn('source')) expect(dns.x - (user.x + user.width)).toBeGreaterThanOrEqual(TIDY_OUTSIDE_GAP)
+    for (const { x } of boxesIn('external')) expect(x).toBeGreaterThan(Math.max(seoul.x + seoul.width, virginia.x + virginia.width))
+    expect(tidied(tidy)).toBe(tidy)
+  })
+
+  it('AC-15 사용자는 부르는 리전의 높이에 선다. 두 리전으로 나누는 Route 53 은 그 가운데이고, 사용자들은 Route 53 의 위아래에 고르게 선다', () => {
+    const two = tidied(heaped(twoRegions()))
+    expect(yOf(two, 'korea')).toBe(yOf(two, 'seoul-alb'))
+    expect(yOf(two, 'us')).toBe(yOf(two, 'virginia-alb'))
+
+    const split = tidied(splitRegions())
+    const y = (id: string) => yOf(split, id) ?? NaN
+    expect(Math.abs(y('dns') - (y('seoul-alb') + y('virginia-alb')) / 2)).toBeLessThanOrEqual(10)
+    expect(Math.abs(y('dns') - (y('korea') + y('us')) / 2)).toBeLessThanOrEqual(10)
+  })
+
+  it('AC-15 리전이 셋이고 저마다 모양이 달라도(큐만 있는 리전) 차례대로 쌓인다', () => {
+    const two = twoRegions()
+    const [{ cluster }] = two.regions
+    const three: Architecture = {
+      ...two,
+      regions: [...two.regions, { id: 'r2', code: 'eu-central-1', cluster }],
+      elements: [...two.elements, createElement('sqs', { id: 'q', name: '큐', x: 0, y: -900 }, 'r2')],
+      connections: [...two.connections, createConnection('cq', 'seoul-api', 'q')],
+    }
+    const tidy = tidied(three)
+    const rects = regionRects(tidy)
+    expect(rects.map(({ region }) => region)).toEqual(['r0', 'r1', 'r2'])
+    rects.slice(1).forEach((rect, index) => expect(rect.y).toBeGreaterThan(rects[index].y + rects[index].height))
+    expect([...misfitsOf(tidy)]).toEqual([])
+    expect(tidied(tidy)).toBe(tidy)
+  })
+
+  it('AC-15 사용자가 앞 요소 없이 컴퓨트를 바로 불러 Service 이름표가 틀을 넓혀도 어긋나지 않는다', () => {
+    const two = twoRegions()
+    const tidy = tidied({ ...two, connections: [...two.connections, createConnection('c-direct', 'korea', 'virginia-api'), createConnection('c-over', 'seoul-api', 'virginia-api')] })
+    expect([...misfitsOf(tidy)]).toEqual([])
+    expect(tidied(tidy)).toBe(tidy)
   })
 })
 

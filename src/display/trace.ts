@@ -2,6 +2,7 @@
 // 언제 견주고 언제 지우는지는 src/canvas/traceStore.ts
 import type { SimLoop } from '../loop/simLoop'
 import { USER_LOCATIONS, type Architecture, type Connection, type SimElement } from '../sim/architecture'
+import { timedValuesChanged } from '../sim/outage'
 import { blocksOf } from './blocks'
 import { amountsOf, roadWidthOf } from './road'
 import { runsSame } from './runsSame'
@@ -55,9 +56,10 @@ export function snapshotOf(loop: SimLoop): Snapshot {
 }
 
 // 흔적을 남길 만큼 다른 구성인가. 옮기기 · 이름과 트래픽(발생원의 양과 모양 · 시험 길이)만 다르면 아니다.
-// 사용자의 위치는 트래픽이 아니라 구성이다(SPEC-018): 같은 양이 다른 리전으로 가거나 지연으로 실패한다
+// 사용자의 위치는 트래픽이 아니라 구성이다(SPEC-018): 같은 양이 다른 리전으로 가거나 지연으로 실패한다.
+// 장애와 상태 확인의 값을 바꾸면 처음부터 다시 세어(SPEC-020) 견줄 앞의 것이 없다
 export function isTraced(before: Architecture, after: Architecture): boolean {
-  return !runsSame(withoutTraffic(before), withoutTraffic(after))
+  return !timedValuesChanged(before, after) && !runsSame(withoutTraffic(before), withoutTraffic(after))
 }
 
 // 위치가 같으면 같은 객체여야 runsSame 이 같다고 본다

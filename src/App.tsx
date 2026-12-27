@@ -12,7 +12,8 @@ import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, DropPlace } from './canvas/placement'
 import { inPlusMenu } from './canvas/inPlusMenu'
 import { ProblemList } from './canvas/ProblemList'
-import { BLOCKED_TEXT, insertReasonText, MISFIT_TEXT, placeAfterReasonText, RETURNED_TEXT, TIDY } from './canvas/problemText'
+import { pickedRegionOf } from './canvas/pickedRegion'
+import { BLOCKED_TEXT, insertReasonText, MISFIT_TEXT, placeAfterReasonText, RETURNED_TEXT, TAKEN_TEXT, TIDY } from './canvas/problemText'
 import {
   addElements,
   elementsSelection,
@@ -517,6 +518,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         editorStore.update(() => landed)
         if (landing === 'moved') revealCreated(ids)
         if (landing === 'returned') notices.show(RETURNED_TEXT)
+        if (landing === 'taken') notices.show(TAKEN_TEXT)
       },
       moveBy(ids, dx, dy) {
         const { editor: moved, blocked } = nudge(editorStore.get(), ids, dx, dy)
@@ -551,13 +553,13 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     },
     [placeBy, insertInto],
   )
-  // 놓기 줄을 누르기·고른 것 없이 숫자 키: 제 틀의 블록들 곁에(SPEC-016). 빈 캔버스면 보이는 곳의 가운데에
+  // 놓기 줄을 누르기·고른 것 없이 숫자 키: 고른 것의 리전(SPEC-018)에서 제 틀의 블록들 곁에(SPEC-016). 빈 캔버스면 보이는 곳의 가운데에
   const placeAtHome = useCallback(
     (kind: Kind): string | null => {
       const spot = canvas.current?.centerSpot()
-      return spot ? placeBy({ type: 'addAtHome', kind, ...spot }) : null
+      return spot ? placeBy({ type: 'addAtHome', kind, ...spot, region: pickedRegionOf(editorStore.get().present, selection) ?? undefined }) : null
     },
-    [placeBy],
+    [editorStore, placeBy, selection],
   )
   // 모든 블록을 구성도 모양으로 놓고 다 보이게 맞춘다(SPEC-016 "정리"). 이미 그 모양이면 되돌리기에 쌓이지 않는다
   const tidy = useCallback(() => {
@@ -716,14 +718,14 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     next?.focus()
   }
 
-  // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없으면 놓기 줄의 단추처럼 놓는다.
+  // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없거나 리전을 골랐으면 놓기 줄의 단추처럼 놓는다(리전이면 그 리전에).
   // 연결을 골랐으면 그 가운데에 끼운다(SPEC-015).
   // 이을 수 없는 종류면 이유를 알린다. 클러스터나 여럿을 골랐으면 받지 않는다(false). 새 요소는 고른 상태가 되고 포커스도 받는다
   function placeByDigit(kind: Kind): boolean {
     if (selection?.type === 'connection') return insertByDigit(kind, selection.id)
     const from = architecture.elements.find(({ id }) => id === onlyElementId(selection))
     if (from === undefined) {
-      const created = selection === null ? placeAtHome(kind) : null
+      const created = selection === null || selection.type === 'region' ? placeAtHome(kind) : null
       focusPlaced(created)
       return created !== null
     }
@@ -828,7 +830,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
 
   // 앱의 단축키. 어떤 키를 언제 받는지(칸의 키인가, 메뉴·창이 떠 있는가, 좁은 화면인가)는 표가 정한다(src/controls/shortcuts)
   const onShortcutKey = useEffectEvent((event: KeyboardEvent) => {
-    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false, framePicked: clusterPicked || pickedRegion !== null, layer: inside ? 'inside' : 'outside' })
+    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false, framePicked: shownSelection?.type === 'cluster' || shownSelection?.type === 'region' ? shownSelection.type : null, layer: inside ? 'inside' : 'outside' })
     if (action !== null && runShortcut(action)) event.preventDefault()
   })
   useEffect(() => {

@@ -204,6 +204,22 @@ describe('SPEC-018 리전을 고르고 고치기 — 앱', () => {
     expect(card().getByRole('button', { name: '리전 지우기' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['숫자 키', () => press('6', 'Digit6')],
+    ['놓기 줄', () => fireEvent.click(within(screen.getByRole('group', { name: '요소 놓기' })).getByRole('button', { name: 'DB' }))],
+  ])('AC-12 리전을 고른 채 %s 로 놓으면 그 리전에 놓인다', (_, place) => {
+    renderApp(twoRegions())
+    const seoul = label('ap-northeast-2 · 서울')
+    const virginia = label('us-east-1 · 버지니아')
+    fireEvent.click(virginia)
+    place()
+    expect(card().getByRole('textbox', { name: '이름' })).toHaveValue('RDS 작게')
+    fireEvent.click(virginia)
+    expect(card().getByText('4개')).toBeInTheDocument()
+    fireEvent.click(seoul)
+    expect(card().getByText('3개')).toBeInTheDocument()
+  })
+
   it.each([['Delete'], ['Backspace']])('리전을 고른 채 %s 를 눌러도 아무것도 지워지지 않고 고른 채다', (key) => {
     renderApp(twoRegions())
     fireEvent.click(label('us-east-1 · 버지니아'))

@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
 import { createElement, seoulOnly } from '../sim/products'
-import { nodesOf, withNodes } from '../sim/testing'
+import { DEFAULT_HEALTH_CHECK, DEFAULT_OUTAGE } from '../sim/failover'
+import { dns, nodesOf, withNodes } from '../sim/testing'
 import { isTraced, traceBetween, type Snapshot } from './trace'
 
 // 사용자 → 문 → 서버 → DB. 양과 막대는 테스트가 손으로 준다
@@ -105,5 +106,16 @@ describe('SPEC-015 바꾼 흔적 — 남기는 것', () => {
 
   it('요소 · 연결 · 클러스터가 달라지면 흔적의 거리다', () => {
     for (const next of [{ ...base, elements: base.elements.slice(1) }, { ...base, connections: [] }, withNodes(base, { max: nodesOf(base).max + 1 })]) expect(isTraced(base, next)).toBe(true)
+  })
+})
+
+describe('SPEC-020 리전 장애 — 바꾼 흔적', () => {
+  it('장애의 값과 상태 확인의 값은 흔적을 남기지 않는다: 바꾸면 처음부터 다시 세어 견줄 앞의 것이 없다', () => {
+    const base: Architecture = { duration: 300, regions: seoulOnly(), elements: [dns('dns')], connections: [] }
+    const struck = { ...base, regions: base.regions.map((region) => ({ ...region, outage: DEFAULT_OUTAGE })) }
+    expect(isTraced(base, struck)).toBe(false)
+    expect(isTraced(struck, base)).toBe(false)
+    expect(isTraced(base, { ...base, elements: [dns('dns', { healthCheck: { ...DEFAULT_HEALTH_CHECK, interval: 10 } })] })).toBe(false)
+    expect(isTraced(base, { ...base, elements: [dns('dns', { policy: 'failover' })] })).toBe(true)
   })
 })

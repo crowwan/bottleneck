@@ -2,13 +2,14 @@
 // 이름, "종류 · 제품 · 주요 설정" 한 줄, 값 목록([이름, 값]). 상태와 배지 글자는 블록 값(blocks.ts)의 것을 그대로 쓴다.
 // 블록의 숫자는 하나(얼마나 찼나)라 나머지 값은 모두 여기에 이름과 함께 있다(SPEC-016)
 import type { ElementBlockProps } from '../element/ElementBlock'
-import { LOCATION_LABELS, POLICY_LABELS, type ElementState } from '../element/kinds'
+import { POLICY_LABELS, type ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { PRODUCTS } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatDuration, formatErrorRate, formatPercent, formatWait } from './format'
 import { K8S_WORDS, kindWordOf } from './k8sWords'
+import { LOCATION_LABELS } from './locations'
 import { formatAmount, formatUsage, formatWhole } from './tipFormat'
 
 export type TipRow = readonly [string, string]

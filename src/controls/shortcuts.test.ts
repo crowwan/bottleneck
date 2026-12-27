@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KINDS } from '../sim/architecture'
 import { shortcutGroups, shortcutOf, usesCommandKey, type KeyPress, type ShortcutContext } from './shortcuts'
 
-const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false, framePicked: false, layer: 'outside' }
+const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false, framePicked: null, layer: 'outside' }
 
 function press(code: string, change: Partial<KeyPress> = {}): KeyPress {
   return { code, key: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false, target: document.body, ...change }
@@ -215,7 +215,7 @@ describe('SPEC-009 단축키의 표 — 목록에 보이는 줄', () => {
 })
 
 describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 동안의 키', () => {
-  const framePicked = { framePicked: true }
+  const framePicked = { framePicked: 'cluster' } as const
 
   it('AC-19 Delete·Backspace·⌘D·화살표·숫자 키를 받지 않는다', () => {
     const keys: ReadonlyArray<[string, Partial<KeyPress>]> = [
@@ -276,5 +276,16 @@ describe('SPEC-017 들어가고 나오기 — 층마다 받는 키', () => {
     expect(actionOf('KeyE', {}, { wide: false })).toBeNull()
     const labels = shortcutGroups({ mac: true, wide: false }).flatMap(({ rows }) => rows.map(({ label }) => label))
     expect(labels.filter((label) => label.includes('클러스터'))).toEqual([])
+  })
+})
+
+describe('SPEC-018 리전을 고르고 고치기 — 리전을 고른 동안의 키', () => {
+  const regionPicked = { framePicked: 'region' } as const
+
+  it('Delete·Backspace·⌘D·화살표는 받지 않고, 숫자 키는 그 리전에 놓는 것이라 받는다', () => {
+    for (const [code, change] of [['Delete', { key: 'Delete' }], ['Backspace', { key: 'Backspace' }], ['KeyD', { metaKey: true }], ['ArrowLeft', { key: 'ArrowLeft' }]] as const) {
+      expect(actionOf(code, change, regionPicked), code).toBeNull()
+    }
+    expect(actionOf('Digit3', { key: '3' }, regionPicked)).not.toBeNull()
   })
 })

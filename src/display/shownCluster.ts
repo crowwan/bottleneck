@@ -1,7 +1,7 @@
 // 화면이 지금 보일 클러스터의 모습 (SPEC-010). 틀의 머리 · 클러스터 칸 · 클러스터를 고른 패널이 모두 이것을 읽어, 같은 순간에 서로 다른 수나 까닭을 말하지 않는다.
 // React 를 모르는 순수 함수
 import type { SimLoop } from '../loop/simLoop'
-import type { Architecture, Region } from '../sim/architecture'
+import { regionIdOf, type Architecture, type Region } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { deploymentsIn } from '../sim/products'
 import { emptyRoomOf, fits } from '../sim/room'
@@ -19,7 +19,8 @@ export function clusterArchitecturesOf(loop: SimLoop, regionId: string): Cluster
 export type ShownCluster = { readonly cluster: ClusterResult; readonly region: Region; readonly drawn: Architecture }
 
 // pickedId: 고른 요소의 id. 그 리전의 Deployment 가 아니거나 없으면 클러스터 전체로 본다. 그 리전에 Deployment 가 하나도 없으면 null.
-// 볼 Deployment 가 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것) 다음 한 걸음의 모습이다: 고른 것이 그렇거나, 전체로 볼 때는 모두가 그럴 때
+// 볼 Deployment 가 이 리전의 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것, 다른 리전에서 옮겨 온 것) 다음 한 걸음의 모습이다: 고른 것이 그렇거나, 전체로 볼 때는 모두가 그럴 때.
+// 다른 리전으로 옮겨 간 Deployment 가 결과에 남아 있어도 그렇다(지운 것은 고리가 바로 뺀다)
 export function createShownClusterReader(): (pickedId: string | null, architectures: ClusterArchitectures, result: SimResult) => ShownCluster | null {
   // 다음 걸음의 모습은 부를 때마다 새로 계산하므로 아키텍처와 결과가 그대로면 앞의 것을 쓴다(값이 그대로인데 다시 그리지 않게)
   let next: { architecture: Architecture; result: SimResult; regionId: string; cluster: ClusterResult | null } | null = null
@@ -32,7 +33,10 @@ export function createShownClusterReader(): (pickedId: string | null, architectu
     const deployments = deploymentsIn(current, regionId)
     const picked = deployments.filter(({ id }) => id === pickedId)
     if (deployments.length === 0) return null
-    const inResult = (picked.length > 0 ? picked : deployments).some(({ id }) => typeof result.elements.get(id)?.unplaced === 'number')
+    const regionNow = new Map(current.elements.map((element) => [element.id, regionIdOf(element)]))
+    const here = new Set(deploymentsIn(stepped, regionId).map(({ id }) => id))
+    const hasLeft = [...here].some((id) => (regionNow.get(id) ?? regionId) !== regionId)
+    const inResult = !hasLeft && (picked.length > 0 ? picked : deployments).some(({ id }) => here.has(id) && typeof result.elements.get(id)?.unplaced === 'number')
     const cluster = inResult ? result.clusters.get(regionId) : nextClusterOf(architectures, result)
     const drawn = inResult ? stepped : current
     const region = drawn.regions.find(({ id }) => id === regionId)

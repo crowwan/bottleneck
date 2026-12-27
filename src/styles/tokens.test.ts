@@ -10,7 +10,7 @@ import { SERVICE_ARROW, SERVICE_GAP, SERVICE_RISE, SERVICE_SIZE } from '../frame
 import { ZONE_EDGE, ZONE_GAP, ZONE_NODE, ZONE_NODE_GAP } from '../canvas/zoneNodes'
 import { MAX_ROAD_WIDTH } from '../display/road'
 import { BLOCK_SIZE } from '../edit/footprint'
-import { TIDY_ASIDE, TIDY_COLUMN, TIDY_GAP, TIDY_REGION_GAP, TIDY_ROW } from '../edit/tidy'
+import { TIDY_ASIDE, TIDY_COLUMN, TIDY_GAP, TIDY_OUTSIDE_GAP, TIDY_REGION_GAP, TIDY_ROW } from '../edit/tidy'
 import { BAR_H, PENDING_LIFT, PLATE_H, PLATE_LOW_H, POD } from '../inside/insideSize'
 import { contrast } from '../test/contrast'
 import { parseTokens, tokenValue, withoutComments } from '../test/tokens'
@@ -488,8 +488,8 @@ describe('디자인 토큰', () => {
   })
 
   it('SPEC-016 정리의 띄움(src/edit/tidy)은 토큰과 같다', () => {
-    const tokens = ['--tidy-gap-x', '--tidy-gap-y', '--tidy-row', '--tidy-column', '--tidy-aside', '--tidy-region-gap'].map(pixels)
-    expect(tokens).toEqual([TIDY_GAP.x, TIDY_GAP.y, TIDY_ROW, TIDY_COLUMN, TIDY_ASIDE, TIDY_REGION_GAP])
+    const tokens = ['--tidy-gap-x', '--tidy-gap-y', '--tidy-row', '--tidy-column', '--tidy-aside', '--tidy-region-gap', '--tidy-outside-gap'].map(pixels)
+    expect(tokens).toEqual([TIDY_GAP.x, TIDY_GAP.y, TIDY_ROW, TIDY_COLUMN, TIDY_ASIDE, TIDY_REGION_GAP, TIDY_OUTSIDE_GAP])
   })
 
   describe('SPEC-010 클러스터 틀', () => {

@@ -1,5 +1,6 @@
 // 아키텍처의 값: 요소와 연결의 묶음 (SPEC-001 "값", GLOSSARY)
 // 시간은 모두 초, 비율·적중률·사용률은 0~1 이다. 계산 중의 상태(대기열, 시각)는 여기 들어가지 않는다
+import type { HealthCheck, Outage } from './failover'
 import type { ProductId } from './products'
 
 // 요소의 종류. 동작은 종류가 정한다. 이름은 저장 형식과 같다. 화면(src/element)도 이 목록을 쓴다
@@ -121,6 +122,7 @@ export type Region = {
   readonly id: string
   readonly code: RegionCode
   readonly cluster: ClusterSettings
+  readonly outage?: Outage // 장애(SPEC-020). 걸지 않았으면 없다
 }
 
 // 문서에 처음부터 있는 리전의 id. 앞 판의 문서를 옮길 때도 이것이다. 새 id 는 1 부터 세므로(src/edit/ids.ts) 겹치지 않는다
@@ -158,6 +160,7 @@ export type RoutingPolicy = (typeof ROUTING_POLICIES)[number]
 // 나누는 곳. 한도도 자기 일도 없다. 정책에 딸린 값(가중치, 주)은 나가는 연결에 있다
 export type DnsSettings = {
   readonly policy: RoutingPolicy
+  readonly healthCheck: HealthCheck // 상태 확인(SPEC-020). 꺼져 있어도 값은 남는다
 }
 
 // 종류마다 설정값의 모양 (SPEC-001 "종류 일곱 개" 표)
@@ -216,7 +219,7 @@ export type Architecture = {
 export type SourceElement = Extract<SimElement, { readonly kind: 'source' }>
 export type ComputeElement = Extract<SimElement, { readonly kind: 'compute' }>
 
-// 첫 리전. 새 요소를 놓는 명령은 아직 이것을 문서의 리전으로 본다(SPEC-018)
+// 첫 리전. 새 요소의 리전을 정할 것이 없을 때 이것이다(SPEC-018 "놓기와 옮기기")
 export function firstRegionOf({ regions }: Architecture): Region {
   return regions[0]
 }
