@@ -128,7 +128,7 @@ function TopBar({ width, hourly, long = false, breakdown }: TopBarProps) {
   )
   const summary = (
     <>
-      <SummaryView responseTime={long ? '3.0초' : '68ms'} errorRate={long ? '0.1% 미만' : '0%'} firstDown={long ? '외부 AI API' : null} />
+      <SummaryView responseTime={long ? '3.0초' : '68ms'} errorRate={long ? '0.1% 미만' : '0%'} firstDown={long ? '외부 AI API' : null} outage={null} />
       <div className="cost-menu">
         <CostButton {...amounts(hourly)} expanded={breakdown !== undefined} onToggle={() => undefined} />
         {breakdown}

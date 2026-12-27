@@ -4,6 +4,7 @@ import type { EntryId } from '../learn/entries'
 import type { KindSettings, NodeSettings } from '../sim/architecture'
 import type { PanelLine } from './elementLines'
 import { FieldGroup, PanelNote, SwitchField } from './fields'
+import { MethodLearnButton } from './LearnOpener'
 import { NumberLineField } from './NumberLineField'
 import type { PanelActions } from './panelActions'
 import { SelectLineField } from './SelectLineField'
@@ -15,7 +16,7 @@ type PanelLinesProps<Change> = {
   actions: PanelActions
   folds: GroupFolds
   routes?: ReactNode // Route 53 의 리전마다의 줄(LiveRouteRows). 줄 목록의 'routes' 자리에 온다
-  onLearn(id: EntryId): void // 방식 옆 단추: 알아보기 창을 그 항목으로 연다
+  onLearn(id: EntryId): void // 방식 옆 · 묶음 머리의 단추: 알아보기 창을 그 항목으로 연다
 }
 
 // 줄 목록을 그린다(요소 · 클러스터 · 연결의 카드가 같이 쓴다)
@@ -27,6 +28,7 @@ export function PanelLines<Change extends KindSettings | NodeSettings | Connecti
           key={line.title}
           title={line.title}
           fold={{ summary: line.summary, open: folds.isOpen(line.title), onToggle: () => folds.toggle(line.title) }}
+          action={line.learn && <MethodLearnButton entryId={line.learn} onLearn={onLearn} />}
         >
           {line.lines.map(renderLine)}
         </FieldGroup>

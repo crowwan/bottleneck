@@ -9,7 +9,7 @@ import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
 import { POLICY_LABELS } from '../element/kinds'
 import type { EntryId } from '../learn/entries'
-import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
+import { ENTRY_OF_HEALTH_CHECK, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
 import {
   INSTANCE_TYPES,
   NODE_SCALE_METHODS,
@@ -73,7 +73,13 @@ export type SelectLine = {
 }
 
 // 접는 묶음(SPEC-008): 접히면 제목과 한 줄 요약. 묶음 안에 묶음은 두지 않는다
-export type GroupLine<Change = KindSettings> = { readonly type: 'group'; readonly title: string; readonly summary: string; readonly lines: readonly FieldLine<Change>[] }
+export type GroupLine<Change = KindSettings> = {
+  readonly type: 'group'
+  readonly title: string
+  readonly summary: string
+  readonly learn?: EntryId // 묶음의 일을 알아보는 항목(상태 확인). 있으면 머리의 오른쪽 끝에 단추가 있다(SPEC-020)
+  readonly lines: readonly FieldLine<Change>[]
+}
 
 export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<Change> | SelectLine | NoteLine
 
@@ -189,7 +195,7 @@ function checkGroup(id: string, check: HealthCheck, change: (check: HealthCheck)
   const { enabled, interval, threshold } = check
   const judging = `${interval}초 × ${threshold}번`
   const toggle: SwitchLine = { type: 'switch', label: CHECK_GROUP_TITLE, checked: enabled, change: (next) => change({ ...check, enabled: next }) }
-  if (!enabled) return { type: 'group', title: CHECK_GROUP_TITLE, summary: '꺼짐', lines: [toggle] }
+  if (!enabled) return { type: 'group', title: CHECK_GROUP_TITLE, summary: '꺼짐', learn: ENTRY_OF_HEALTH_CHECK, lines: [toggle] }
   const lines: FieldLine[] = [
     toggle,
     {
@@ -206,7 +212,7 @@ function checkGroup(id: string, check: HealthCheck, change: (check: HealthCheck)
     numberLine({ field: 'healthCheck.threshold', label: '실패 임계값', unit: '번', value: threshold, change: (next) => change({ ...check, threshold: next }) }),
     { type: 'note', text: `넘어가는 데 ${failoverSecondsOf(check)}초 = ${judging} + TTL ${DNS_TTL}초` },
   ]
-  return { type: 'group', title: CHECK_GROUP_TITLE, summary: judging, lines }
+  return { type: 'group', title: CHECK_GROUP_TITLE, summary: judging, learn: ENTRY_OF_HEALTH_CHECK, lines }
 }
 
 function workTimeLine(value: number, change: (workTime: number) => KindSettings): NumberLine {

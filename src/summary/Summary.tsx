@@ -1,4 +1,5 @@
 import type { SimLoop } from '../loop/simLoop'
+import { OUTAGE_STATE } from '../element/kinds'
 import { useSimValue } from '../loop/useSimLoop'
 import { NO_VALUE, summaryOf, type Summary as SummaryValues } from './summarize'
 import './Summary.css'
@@ -18,22 +19,22 @@ function useSummary(loop: SimLoop): SummaryValues {
   const responseTime = useSimValue(loop, (result) => summaryOf(loop.getArchitecture(), result).responseTime)
   const errorRate = useSimValue(loop, (result) => summaryOf(loop.getArchitecture(), result).errorRate)
   const firstDown = useSimValue(loop, (result) => summaryOf(loop.getArchitecture(), result).firstDown)
-  return { responseTime, errorRate, firstDown }
+  const outage = useSimValue(loop, (result) => summaryOf(loop.getArchitecture(), result).outage)
+  return { responseTime, errorRate, firstDown, outage }
 }
 
 // 요약의 모양. 카탈로그도 이것으로 그린다.
 // 알림 영역(role="status")에는 먼저 무너진 곳만 둔다: 그 글자가 바뀔 때만 스크린 리더가 한 번 읽는다.
 // 응답 시간·오류율은 걸음마다 바뀌므로 알림 영역 밖에 둔다
-export function SummaryView({ responseTime, errorRate, firstDown }: SummaryValues) {
-  const down = firstDown !== null
+export function SummaryView({ responseTime, errorRate, firstDown, outage }: SummaryValues) {
   return (
     <div className="summary">
       <SummaryItem label="응답 시간" value={responseTime} />
       <SummaryItem label="오류율" value={errorRate} />
       <p className="summary-item" role="status">
-        <span className="summary-label">먼저 무너진 곳</span>{' '}
-        <span className="summary-value" data-down={down}>
-          {firstDown ?? '없음'}
+        <span className="summary-label">{outage === null ? '먼저 무너진 곳' : OUTAGE_STATE}</span>{' '}
+        <span className="summary-value" data-down={firstDown !== null || outage !== null}>
+          {firstDown ?? outage ?? '없음'}
         </span>
       </p>
     </div>
@@ -45,14 +46,14 @@ type SummaryPieceViewProps = {
   brief: boolean
 }
 
-// 요약 조각의 모양: 답(먼저 무너진 곳, 없으면 "모두 버팀")이 맨 앞이고 그것만 굵다. 알림 영역은 여기서도 답 하나다
+// 요약 조각의 모양: 답(먼저 무너진 곳, 없으면 장애 중인 리전, 그것도 없으면 "모두 버팀")이 맨 앞이고 그것만 굵다. 알림 영역은 여기서도 답 하나다
 export function SummaryPieceView({ values, brief }: SummaryPieceViewProps) {
-  const { responseTime, errorRate, firstDown } = values ?? { responseTime: NO_VALUE, errorRate: NO_VALUE, firstDown: NO_VALUE }
+  const { responseTime, errorRate, firstDown, outage } = values ?? { responseTime: NO_VALUE, errorRate: NO_VALUE, firstDown: NO_VALUE, outage: null }
   return (
     <div className="summary-brief">
-      <p className="summary-answer" role="status" data-down={values !== null && firstDown !== null}>
+      <p className="summary-answer" role="status" data-down={values !== null && (firstDown !== null || outage !== null)}>
         {firstDown === null ? (
-          <span>모두 버팀</span>
+          <span>{outage === null ? '모두 버팀' : `${OUTAGE_STATE} ${outage}`}</span>
         ) : (
           <>
             <span className="summary-answer-label">먼저 무너진 곳</span> <span>{firstDown}</span>

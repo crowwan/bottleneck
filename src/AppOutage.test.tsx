@@ -4,19 +4,20 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import type { Architecture } from './sim/architecture'
+import { exampleById } from './sim/examples'
 import { regionOutage, routedRegions } from './test/architectures'
 import { openGraph } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility } from './test/frames'
 import { memoryStorage } from './test/storage'
 
-function open(architecture: Architecture) {
+function open(architecture: Architecture, wide = true) {
   const frames = manualFrames()
   render(
     <App
       initialDocument={{ name: '장애', architecture, modified: false }}
       frames={frames}
       visibility={manualVisibility()}
-      screenWidth={manualScreenWidth(true)}
+      screenWidth={manualScreenWidth(wide)}
       storage={memoryStorage()}
       timer={manualTimer()}
       pageHide={manualPageHide()}
@@ -144,5 +145,66 @@ describe('SPEC-020 보기 — 장애 동안의 캔버스와 카드', () => {
     expect(place().getByText('서울 · EKS 클러스터 · 장애')).toBeInTheDocument()
     pass(10)
     expect(place().getByText('서울 · EKS 클러스터')).toBeInTheDocument()
+  })
+})
+
+describe('SPEC-020 보기 — 장애 중의 요약', () => {
+  it('무너진 요소가 없어도 장애 중에는 "모두 버팀"이 아니라 "리전 장애 서울"이고, 끝나면 돌아온다', () => {
+    const { pass } = open(regionOutage('latency', { start: 5, length: 10 }))
+    const summary = () => within(screen.getByRole('region', { name: '요약' })).getByRole('status')
+    pass(4)
+    expect(summary()).toHaveTextContent(/^모두 버팀$/)
+    expect(summary()).toHaveAttribute('data-down', 'false')
+    pass(2)
+    expect(summary()).toHaveTextContent(/^리전 장애 서울$/)
+    expect(summary()).toHaveAttribute('data-down', 'true')
+    pass(10)
+    expect(summary()).toHaveTextContent(/^모두 버팀$/)
+  })
+
+  it('좁은 화면에서도 "먼저 무너진 곳 없음" 대신 "리전 장애 서울"이다', () => {
+    const { pass } = open(regionOutage('latency', { start: 5, length: null }), false)
+    const summary = () => within(screen.getByRole('banner')).getByRole('status')
+    pass(4)
+    expect(summary()).toHaveTextContent(/^먼저 무너진 곳 없음$/)
+    pass(2)
+    expect(summary()).toHaveTextContent(/^리전 장애 서울$/)
+  })
+})
+
+describe('SPEC-020 알아보기 — 카드의 그 절에서 열린다', () => {
+  const heading = () => within(screen.getByRole('dialog', { name: '알아보기' })).getByRole('heading', { level: 3 })
+
+  it('AC-18 리전의 카드의 스위치 "장애" 곁의 단추가 "넘어가기" 글을 연다. 스위치의 이름은 그대로이고 단추를 눌러도 장애가 켜지지 않는다', () => {
+    open(routedRegions())
+    pickSeoul()
+    fireEvent.click(card().getByRole('button', { name: '넘어가기 알아보기' }))
+    expect(heading()).toHaveTextContent('넘어가기')
+    expect(screen.getByRole('switch', { name: '장애', hidden: true })).not.toBeChecked()
+  })
+
+  it('AC-18 Route 53 의 카드의 묶음 "상태 확인"의 단추가 접힌 채로도 "상태 확인" 글을 연다', () => {
+    open(routedRegions())
+    fireEvent.click(canvas().getByRole('group', { name: /^Route 53,/ }))
+    const group = within(card().getByRole('group', { name: '상태 확인' }))
+    expect(group.getByRole('button', { name: '상태 확인' })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(group.getByRole('button', { name: '상태 확인 알아보기' }))
+    expect(heading()).toHaveTextContent('상태 확인')
+  })
+})
+
+describe('SPEC-020 예시 아홉째 — 카드의 실패한 요청', () => {
+  it('AC-17 간격을 10초로 바꾸면 "이 장애로 실패한 요청"이 36,000건에서 18,000건으로 준다', () => {
+    const { pass } = open(exampleById('regionOutage').architecture)
+    const failures = () => {
+      pass(211)
+      pickSeoul()
+      return card().getByText(/^이 장애로 실패한 요청/).textContent
+    }
+    expect(failures()).toBe('이 장애로 실패한 요청 약 36,000건')
+    fireEvent.click(canvas().getByRole('group', { name: /^Route 53,/ }))
+    fireEvent.click(card().getByRole('button', { name: '상태 확인' }))
+    fireEvent.change(card().getByRole('combobox', { name: '간격' }), { target: { value: '10' } })
+    expect(failures()).toBe('이 장애로 실패한 요청 약 18,000건')
   })
 })

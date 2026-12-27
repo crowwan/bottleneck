@@ -29,6 +29,12 @@ export const ENTRY_OF_MODE: Readonly<Record<ConnectionMode, EntryId>> = {
 /** Route 53 의 정책 칸의 항목. 정책 셋이 한 글에 있다(SPEC-019) */
 export const ENTRY_OF_ROUTING_POLICY: EntryId = 'routingPolicy'
 
+/** Route 53 의 묶음 "상태 확인"의 항목(SPEC-020) */
+export const ENTRY_OF_HEALTH_CHECK: EntryId = 'healthCheck'
+
+/** 리전의 카드의 장애 절의 항목(SPEC-020) */
+export const ENTRY_OF_OUTAGE: EntryId = 'failover'
+
 /** 클러스터의 항목 */
 export const ENTRY_OF_CLUSTER: EntryId = 'eks'
 

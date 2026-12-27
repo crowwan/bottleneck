@@ -3,16 +3,18 @@
 // 이어지지 않은(나가는 연결이 없는) 발생원은 뺀다. 보낼 곳이 없어 응답 시간 0 이 평균을 끌어내린다(SPEC-003 #73)
 import { formatDuration, formatErrorRate } from '../display/format'
 import { connectedSourcesOf, type Architecture } from '../sim/architecture'
+import { REGION_INFO } from '../sim/regions'
 import type { ElementResult, SimResult } from '../sim/step'
 
 export type Summary = {
   readonly responseTime: string
   readonly errorRate: string
   readonly firstDown: string | null // 먼저 무너진 곳의 요소 이름. 없으면 null(화면은 "없음")
+  readonly outage: string | null // 무너진 요소가 없을 때 장애 중인 리전의 이름("서울", 둘이면 "서울 · 버지니아", SPEC-020). 오류율이 오르는데 "모두 버팀"이라 하지 않게
 }
 
 // 요약이 읽는 결과. 요소에서는 발생원의 나가는 양만 본다
-export type SummarySource = Pick<SimResult, 'sources' | 'firstDown'> & {
+export type SummarySource = Pick<SimResult, 'sources' | 'firstDown' | 'outages'> & {
   readonly elements: ReadonlyMap<string, Pick<ElementResult, 'outgoing'>>
 }
 
@@ -48,7 +50,13 @@ export function summaryOf(architecture: Architecture, result: SummarySource): Su
     responseTime: responseTime === null ? NO_VALUE : formatDuration(responseTime),
     errorRate: errorRate === null ? NO_VALUE : formatErrorRate(errorRate),
     firstDown: result.firstDown === null ? null : nameOf(architecture, result.firstDown),
+    outage: result.firstDown === null ? outageNamesOf(architecture, result.outages) : null,
   }
+}
+
+function outageNamesOf({ regions }: Architecture, outages: ReadonlySet<string>): string | null {
+  const names = regions.filter(({ id }) => outages.has(id)).map(({ code }) => REGION_INFO[code].name)
+  return names.length === 0 ? null : names.join(' · ')
 }
 
 function nameOf(architecture: Architecture, elementId: string): string {

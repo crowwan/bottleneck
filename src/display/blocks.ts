@@ -30,7 +30,7 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
   const result = context.result.elements.get(element.id) ?? IDLE
   const { name } = element
   // 멈춘 리전의 요소(SPEC-020): 재는 값이 없다. 0% 로 적으면 한가한 것으로 읽힌다
-  if (isInRegion(element) && isStopped(element, context.result)) return { kind: element.kind, name, state: 'ok', outage: true, usage: null, primary: NO_USAGE, cells: cellsOf(result.count) }
+  if (isStopped(element, context.result)) return { kind: element.kind, name, state: 'ok', outage: true, usage: null, primary: NO_USAGE, cells: cellsOf(result.count) }
 
   switch (element.kind) {
     case 'source':

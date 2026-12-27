@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { Architecture, RoutingPolicy } from '../src/sim/architecture'
 import { serializeArchitecture } from '../src/sim/format'
 import { regionOutage, routedRegions } from '../src/test/architectures'
-import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, importFile, nameButtonOf, opened, openGraph, overviewOf } from './docPage'
+import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, importFile, nameButtonOf, opened, openFromMenu, openGraph, overviewOf } from './docPage'
 import { expectSmooth, measureFrames } from './frameMeter'
 import { countText, FRAMES } from './typeCount'
 
@@ -165,5 +165,44 @@ test.describe('SPEC-020 리전 장애 — 보기', () => {
     await page.getByRole('radio', { name: '16배' }).check()
     await expect(canvasOf(page).getByRole('button', { name: /· 장애$/ })).toBeVisible()
     expectSmooth(await measureFrames(page), '장애 중 16배')
+  })
+})
+
+test.describe('SPEC-020 리전 장애 — 예시 아홉째와 알아보기', () => {
+  const EXAMPLE = '리전 하나가 죽는 서비스'
+
+  async function openExample(page: Page): Promise<void> {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, EXAMPLE)
+    await expect(nameButtonOf(page)).toHaveAccessibleName(EXAMPLE)
+  }
+
+  test('AC-18 Route 53 의 묶음 "상태 확인"과 리전의 스위치 "장애" 곁의 단추가 그 글을 열고, 고른 항목이 목록에 보이며, 닫으면 포커스가 누른 단추로 돌아온다', async ({ page }) => {
+    await openExample(page)
+    const expectOpens = async (entry: string): Promise<void> => {
+      const button = cardOf(page).getByRole('button', { name: `${entry} 알아보기`, exact: true })
+      await button.click()
+      const dialog = page.getByRole('dialog', { name: '알아보기' })
+      await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(entry)
+      await expect(dialog.getByRole('button', { name: entry, exact: true }).and(dialog.locator('[aria-current]'))).toBeInViewport({ ratio: 0.99 }) // 스크롤된 자리가 1px 아래로 어긋난다
+      await page.keyboard.press('Escape')
+      await expect(page.locator('dialog')).toHaveCount(0)
+      await expect(button).toBeFocused()
+    }
+    await blockNamed(page, 'Route 53').click()
+    await expectOpens('상태 확인')
+    await canvasOf(page).getByRole('button', { name: /^리전 ap-northeast-2/ }).click()
+    await expectOpens('넘어가기')
+  })
+
+  test('AC-19 예시 아홉째를 16배로 돌리는 동안 프레임이 16.7ms 를 지킨다: 장애가 시작한 뒤와, 이어서 버지니아가 받는 동안', async ({ page }) => {
+    await openExample(page)
+    await page.getByRole('radio', { name: '16배' }).check()
+    await expect(canvasOf(page).getByRole('button', { name: /· 장애$/ })).toBeVisible()
+    expectSmooth(await measureFrames(page), '장애가 시작한 뒤')
+    await expect(page.getByRole('timer', { name: '지난 시간' })).toHaveText(/^[23]:/) // 아직 끝나지 않았다
+    expectSmooth(await measureFrames(page), '버지니아가 받는 동안')
   })
 })
