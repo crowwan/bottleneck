@@ -88,7 +88,7 @@ export function SliderField({ label, hint, unit, slider, ...field }: SliderField
 
 type SelectOptions = {
   value: string
-  options: ReadonlyArray<{ value: string; label: string }>
+  options: ReadonlyArray<{ value: string; label: string; disabled?: boolean }>
   onChange(value: string): void
 }
 
@@ -139,7 +139,7 @@ function Select({ id, ariaLabel, describedBy, value, options, onChange, onLeave 
         onBlur={onLeave}
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
         ))}

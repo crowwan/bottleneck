@@ -98,6 +98,12 @@ describe('SPEC-015 바꾼 흔적 — 남기는 것', () => {
     for (const next of [changedFirst({ x: 20 }), changedFirst({ name: '손님' }), louder, { ...base, duration: 600 }]) expect(isTraced(base, next)).toBe(false)
   })
 
+  it('SPEC-018 사용자의 위치를 바꾸면 흔적의 거리다: 양이 다른 리전으로 가거나 지연으로 실패한다', () => {
+    if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
+    const moved: Architecture = { ...base, elements: [{ ...user, settings: { ...user.settings, location: 'usEast' } }, ...base.elements.slice(1)] }
+    expect(isTraced(base, moved)).toBe(true)
+  })
+
   it('요소 · 연결 · 클러스터가 달라지면 흔적의 거리다', () => {
     for (const next of [{ ...base, elements: base.elements.slice(1) }, { ...base, connections: [] }, withNodes(base, { max: nodesOf(base).max + 1 })]) expect(isTraced(base, next)).toBe(true)
   })

@@ -119,6 +119,7 @@ describe('SPEC-019 보기 — 뜨는 정보', () => {
   it('AC-12 요소의 내용의 끝 줄이 "가는 곳"이고, Route 53 에 이어지지 않은 사용자에게는 없다', () => {
     const rows = (architecture: Architecture) => tipOf(architecture, after(architecture), 'korea')?.rows ?? []
     expect(rows(routedRegions()).at(-1)?.map(plain)).toEqual(['가는 곳', '서울 100%'])
+    expect(rows(routedRegions()).map(([term]) => term)).toEqual(['보내는 양', '응답 시간', '오류율', '위치', '가는 곳'])
     expect(rows(without(routedRegions(), 'dns')).map(([term]) => term)).not.toContain('가는 곳')
     // 나가는 연결이 없는 Route 53 이면 갈 곳이 없다
     expect(rows(without(routedRegions(), 'c-to-seoul', 'c-to-virginia')).map(([term]) => term)).not.toContain('가는 곳')

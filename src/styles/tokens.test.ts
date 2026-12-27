@@ -543,10 +543,11 @@ describe('디자인 토큰', () => {
 
     it('선은 바닥과 서브넷의 면에서 3:1, 이름표는 두 면에서 4.5:1 을 넘는다', () => {
       const used = (styles: string, property: string) => [...new Set(rules(styles).flatMap(({ body }) => tokensIn(body.get(property))))]
-      expect(used(diagramStyles, 'stroke')).toEqual(['--color-edge', '--color-home']) // 뒤의 것은 끄는 동안 들 틀
+      expect(used(diagramStyles, 'stroke')).toEqual(['--color-edge', '--color-selected', '--color-home']) // 고른 리전(SPEC-018), 끄는 동안 들 틀
       expect(used(frameWordStyles, 'color')).toEqual(['--color-ink-sub', '--color-ink']) // 올리면 먹
       for (const ground of [tokenValue(sheet, '--color-canvas'), subnet()]) {
         expect(contrast(tokenValue(sheet, '--color-edge'), ground)).toBeGreaterThanOrEqual(3)
+        expect(contrast(tokenValue(sheet, '--color-selected'), ground)).toBeGreaterThanOrEqual(3)
         expect(contrast(tokenValue(sheet, '--color-home'), ground)).toBeGreaterThanOrEqual(3)
         expect(contrast(tokenValue(sheet, '--color-ink-sub'), ground)).toBeGreaterThanOrEqual(4.5)
       }
@@ -567,9 +568,9 @@ describe('디자인 토큰', () => {
       expect(ratio('--color-ink', '--color-canvas')).toBeGreaterThanOrEqual(4.5)
     })
 
-    it('색을 쓰지 않는다: 리전의 긴 점선만 끊기고, 서브넷만 면이 있다', () => {
+    it('색을 쓰지 않는다: 리전의 긴 점선만 끊기고(고르면 실선, SPEC-018), 서브넷만 면이 있다', () => {
       const having = (property: string) => rules(diagramStyles).filter(({ body }) => body.has(property)).map(({ selector }) => selector)
-      expect(having('stroke-dasharray')).toEqual([".diagram-frame[data-kind='region'] .diagram-frame-line rect"])
+      expect(having('stroke-dasharray')).toEqual([".diagram-frame[data-kind='region'] .diagram-frame-line rect", '.diagram-frame[data-selected] .diagram-frame-line rect'])
       expect(having('background')).toEqual([".diagram-frame:is([data-kind='public'], [data-kind='private'], [data-kind='data'])"])
     })
   })

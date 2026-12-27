@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom'
 import { onlyElementId, selectedElementIds, type Selection } from '../canvas/selection'
 import { WARNING_TEXTS } from '../canvas/problemText'
 import type { EntryId } from '../learn/entries'
-import { firstRegionOf, regionOf, type Architecture } from '../sim/architecture'
+import { RegionPanel } from '../region/RegionPanel'
+import { firstRegionOf, regionOf, type Architecture, type RegionCode } from '../sim/architecture'
 import { regionLabelOf } from '../sim/regions'
 import { warningsOf } from '../sim/validate'
 import { ClusterPanel } from './ClusterPanel'
@@ -24,6 +25,9 @@ type SelectedPanelProps = {
   graph?: ReactNode // "그래프" 구역. 그래프에 그릴 요소 하나를 골랐을 때만
   routes?: ReactNode // Route 53 의 카드의 리전마다의 줄. 그 자리가 Route 53 의 줄 목록에만 있어 다른 요소에서는 그려지지 않는다
   clusterCounts: ReactNode // 클러스터를 고른 패널의 Deployment 와 파드의 수
+  regionCost?: ReactNode // 리전을 고른 카드의 시간당 비용
+  onCopyRegion?(region: string, code: RegionCode): void // 리전(id)을 이 코드로 복제한다
+  onRemoveRegion?(region: string): void // 리전(id)을 지운다
   onPickCluster(): void // 클러스터를 고른다(Deployment 의 "클러스터 설정")
   onLearn(id: EntryId): void // 알아보기 창을 그 항목으로 연다("더 보기"와 방식 옆 단추, SPEC-011)
   onDuplicate?(): void // 고른 요소를 복제한다(여럿을 골랐을 때의 "복제"). 없으면 단추가 없다
@@ -32,8 +36,8 @@ type SelectedPanelProps = {
 
 // 고른 것의 카드(SPEC-014 "카드", 칸의 규칙은 SPEC-003 "설정 패널"). 요소는 이름·종류·지금 값·그래프·제품과 종류마다의 줄(ElementPanel),
 // 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 머리에 "지우기", 맨 아래에 묶음 "알아보기".
-// 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "지우기"와 "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010). 고른 것이 없거나 아키텍처에 없으면 아무것도 그리지 않는다
-export function SelectedPanel({ architecture, selection, actions, folds, badge, now, graph, routes, clusterCounts, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
+// 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "지우기"와 "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010), 리전은 RegionPanel(SPEC-018). 고른 것이 없거나 아키텍처에 없으면 아무것도 그리지 않는다
+export function SelectedPanel({ architecture, selection, actions, folds, badge, now, graph, routes, clusterCounts, regionCost, onCopyRegion, onRemoveRegion, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
   const clusterTitle = useRef<HTMLHeadingElement>(null)
   // 누른 단추가 앞 패널과 함께 사라지므로, 클러스터의 패널을 바로 그려 그 제목에 포커스를 준다
   function openCluster(): void {
@@ -47,6 +51,22 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
     case 'cluster': {
       const region = architecture.regions.find(({ id }) => id === selection.region)
       return region ? <ClusterPanel key={region.id} titleRef={clusterTitle} counts={clusterCounts} now={now} region={region} regionName={regionLabelOf(architecture, region.id)} actions={actions} folds={folds} onLearn={onLearn} /> : null
+    }
+    case 'region': {
+      const region = architecture.regions.find(({ id }) => id === selection.id)
+      return region ? (
+        <RegionPanel
+          key={region.id}
+          architecture={architecture}
+          region={region}
+          cost={regionCost}
+          actions={actions}
+          folds={folds}
+          onLearn={onLearn}
+          onCopy={(code) => onCopyRegion?.(region.id, code)}
+          onRemove={() => onRemoveRegion?.(region.id)}
+        />
+      ) : null
     }
     case 'elements': {
       const elementId = onlyElementId(selection)

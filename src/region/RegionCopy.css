@@ -1,0 +1,104 @@
+/* 리전 복제(SPEC-018): 리전 틀의 이름표 곁의 그림 단추와, 두 단추가 여는 메뉴 */
+
+/* 보이는 그림은 이름표의 한 줄에 들고, 누르는 곳은 틀의 위로 넓힌다. 아래는 VPC 의 이름표라 넓히지 않는다 */
+.region-copy {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--frame-head-h);
+  height: var(--frame-pad);
+  padding: 0;
+  border: 0;
+  border-radius: var(--frame-radius);
+  background: none;
+  color: var(--color-ink-sub);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.region-copy::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--frame-pad) - var(--touch-min)) calc((var(--frame-head-h) - var(--touch-min)) / 2) 0 0; /* 왼쪽은 이름표의 것 */
+}
+
+.region-copy-icon {
+  width: var(--frame-enter-icon);
+  height: var(--frame-enter-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--stroke-ui);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.region-copy:hover {
+  color: var(--color-ink);
+}
+
+.region-copy:focus-visible {
+  outline: var(--ring-w) solid var(--color-ring);
+  outline-offset: calc(var(--ring-w) * -1);
+}
+
+/* 꺼져 있어도 포커스와 포인터를 받는다(까닭이 뜬다) */
+.region-copy[aria-disabled='true'],
+.region-copy[aria-disabled='true']:hover,
+.panel-button[aria-disabled='true'] {
+  color: var(--color-ink-disabled);
+  cursor: default;
+}
+
+.panel-button[aria-disabled='true']:hover {
+  border-color: var(--color-line);
+}
+
+/* 고르는 네모를 그리는 동안에는 비킨다(틀의 글자와 같다) */
+.react-flow__pane.selection .region-copy {
+  pointer-events: none;
+}
+
+/* 메뉴: 떠 있는 흰 면(＋ 의 종류 판과 같은 테두리 · 그림자). 자리는 RegionCopy 가 transform 으로 준다 */
+.region-menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-stack-tight);
+  border: var(--border-w-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-block);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+
+body > .region-menu {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+}
+
+.region-menu-title {
+  margin: 0;
+  padding: var(--space-stack-tight) var(--space-stack);
+  color: var(--color-ink-sub);
+}
+
+.region-menu-row {
+  min-height: var(--control-h);
+  padding: 0 var(--space-stack);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.region-menu-row:hover {
+  background: var(--color-canvas);
+}

@@ -104,6 +104,7 @@ export function PickedCard({ selection, inside = false, architecture = EXAMPLE }
       }
       routes={id !== null && <LiveRouteRows loop={loop} architecture={present} dnsId={id} actions={actions} />}
       clusterCounts={clusterCountsText(1, 16)}
+      regionCost="시간당 $0.30"
       onPickCluster={noop}
       onLearn={noop}
       onDelete={noop}

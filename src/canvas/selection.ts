@@ -1,12 +1,13 @@
-// 고른 것(SPEC-003 "옮기기와 고르기", SPEC-009 "여럿 고르기", SPEC-010 "캔버스의 틀"): 요소 여럿, 연결 하나, 또는 클러스터. 앱(App)의 상태다.
+// 고른 것(SPEC-003 "옮기기와 고르기", SPEC-009 "여럿 고르기", SPEC-010 "캔버스의 틀"): 요소 여럿, 연결 하나, 클러스터, 또는 리전(SPEC-018). 앱(App)의 상태다.
 // 하나를 고른 것은 ids 가 하나다. ids 는 비지 않는다(고른 것이 없으면 null)
-import type { Architecture } from '../sim/architecture'
+import { regionIdOf, type Architecture } from '../sim/architecture'
 import { deploymentsIn } from '../sim/products'
 
 export type Selection =
   | { readonly type: 'elements'; readonly ids: readonly string[] }
   | { readonly type: 'connection'; readonly id: string }
   | { readonly type: 'cluster'; readonly region: string } // 리전(id)마다 하나다(SPEC-018)
+  | { readonly type: 'region'; readonly id: string }
 
 export function elementsSelection(ids: readonly string[]): Selection | null {
   return ids.length === 0 ? null : { type: 'elements', ids }
@@ -33,13 +34,13 @@ export function hasManyElements(selection: Selection | null): boolean {
   return selectedElementIds(selection).length > 1
 }
 
-// Shift + 누르기 · Shift + Enter: 더하고, 이미 골랐으면 뺀다. 연결이나 클러스터를 고른 채면 그것을 풀고 그 요소 하나
+// Shift + 누르기 · Shift + Enter: 더하고, 이미 골랐으면 뺀다. 연결 · 클러스터 · 리전을 고른 채면 그것을 풀고 그 요소 하나
 export function toggleElement(selection: Selection | null, id: string): Selection | null {
   const ids = selectedElementIds(selection)
   return elementsSelection(ids.includes(id) ? ids.filter((each) => each !== id) : [...ids, id])
 }
 
-// 네모에 걸친 요소를 더한다. 더할 것이 없으면 그대로(고른 연결·클러스터도 그대로)
+// 네모에 걸친 요소를 더한다. 더할 것이 없으면 그대로(고른 연결 · 클러스터 · 리전도 그대로)
 export function addElements(selection: Selection | null, added: readonly string[]): Selection | null {
   const ids = selectedElementIds(selection)
   const fresh = added.filter((id) => !ids.includes(id))
@@ -51,6 +52,8 @@ export function isSameSelection(a: Selection | null, b: Selection | null): boole
   switch (a.type) {
     case 'cluster':
       return b.type === 'cluster' && a.region === b.region
+    case 'region':
+      return b.type === 'region' && a.id === b.id
     case 'connection':
       return b.type === 'connection' && a.id === b.id
     case 'elements':
@@ -66,6 +69,9 @@ export function existingSelection(architecture: Architecture, selection: Selecti
     case 'cluster':
       // 틀은 그 리전에 Deployment 가 있을 때만 있다
       return deploymentsIn(architecture, selection.region).length > 0 ? selection : null
+    case 'region':
+      // 요소가 없는 리전(빈 문서의 마지막 하나)은 틀도 없다
+      return elements.some((element) => regionIdOf(element) === selection.id) ? selection : null
     case 'connection':
       return connections.some(({ id }) => id === selection.id) ? selection : null
     case 'elements': {

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, insideOf, noticeOf, opened, openFromMenu } from './docPage'
+import { serializeArchitecture } from '../src/sim/format'
+import { twoRegions } from '../src/test/architectures'
+import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, importFile, insideOf, noticeOf, opened, openFromMenu } from './docPage'
 import { countText, expectWithin, FRAMES, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
@@ -90,6 +92,38 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     await page.keyboard.press('Escape')
     await expect(cardOf(page)).toHaveCount(0)
     expect(await frameTexts()).toEqual(NAMES)
+  })
+
+  test('SPEC-018 리전이나 사용자를 고른 뒤에도 고른 뒤의 상한을 지킨다', async ({ page }) => {
+    await openAutoscale(page)
+    const floor = async () => {
+      await page.mouse.move(640, 640)
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+    }
+    await canvasOf(page).getByRole('button', { name: '리전 ap-northeast-2', exact: true }).click()
+    await expect(cardOf(page).getByRole('heading', { name: '서울' })).toBeVisible()
+    await floor()
+    expectWithin(await countText(page), PICKED, '리전을 고른 뒤')
+    await page.keyboard.press('Escape')
+    await blockNamed(page, '사용자').click()
+    await expect(cardOf(page).getByRole('combobox', { name: '위치' })).toBeVisible()
+    await floor()
+    expectWithin(await countText(page), PICKED, '사용자를 고른 뒤')
+  })
+
+  // 틀의 글자는 리전마다 아홉이라 하나인 문서의 아홉과 견주지 않고 뺀다(e2e/regions.spec.ts 가 센다)
+  test('SPEC-018 리전이 둘인 문서에서도 사용자를 고른 뒤의 상한을 지킨다', async ({ page }) => {
+    await openAutoscale(page)
+    await importFile(page, { name: '둘.json', text: serializeArchitecture(twoRegions(), '둘') })
+    await blockNamed(page, '한국 사용자').click()
+    await expect(cardOf(page).getByRole('combobox', { name: '위치' })).toBeVisible()
+    await page.mouse.move(640, 650)
+    await page.clock.runFor(10_000)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    const { pieces, covered } = await countText(page)
+    const counted = pieces.filter(({ region }) => region !== FRAMES)
+    test.info().annotations.push({ type: '글자 조각 · 굵은 글씨', description: `${counted.length} · ${counted.filter(({ bold }) => bold).length}` })
+    expectWithin({ pieces: counted, covered }, PICKED, '리전이 둘인 문서에서 사용자를 고른 뒤')
   })
 
   test('SPEC-017 클러스터 안은 늘 카드가 떠 있어 고른 뒤의 상한을 쓴다: 클러스터 · 노드 · Deployment 를 고른 때, 들어간 직후와 무너진 뒤', async ({ page }) => {

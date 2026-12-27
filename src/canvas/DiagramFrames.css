@@ -33,6 +33,13 @@
   stroke-dasharray: var(--region-dash);
 }
 
+/* 고른 리전(SPEC-018): 고른 클러스터 틀과 같은 먹색 실선 */
+.diagram-frame[data-selected] .diagram-frame-line rect {
+  stroke: var(--color-selected);
+  stroke-width: var(--select-ring-w);
+  stroke-dasharray: none;
+}
+
 /* 끌고 있는 것이 들 틀(SPEC-016 "맞는 자리에 놓이기") */
 .diagram-frame[data-home]:not([data-kind='region']) {
   outline: var(--select-ring-w) solid var(--color-home);

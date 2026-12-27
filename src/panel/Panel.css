@@ -540,6 +540,13 @@ button.panel-kind {
   cursor: pointer;
 }
 
+/* 나란한 단추(리전의 카드) */
+.panel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-stack);
+}
+
 /* 머리의 끝에서는 이름 칸이 넓게 옆 틈을 줄인다 */
 .panel-delete {
   flex: none;

@@ -3,6 +3,7 @@
 // 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로).
 // 인스턴스 종류와 "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 카드의 줄(clusterLines)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
 import { nodePriceText, withHourlyPrice } from '../cost/costText'
+import { LOCATION_LABELS } from '../display/locations'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
@@ -15,6 +16,7 @@ import {
   POD_SCALE_METHODS,
   ROUTING_POLICIES,
   SCALE_STEPS,
+  USER_LOCATIONS,
   type AutoscaleSettings,
   type ComputeElement,
   type ComputeSettings,
@@ -106,8 +108,18 @@ export function hasProductField(kind: Kind): boolean {
 // instanceType 은 클러스터의 것이다: Deployment 의 요청량이 노드 하나에 몇 개 놓이는지 말하는 데 쓴다
 export function linesOf(element: SimElement, instanceType: InstanceType): PanelLine[] {
   switch (element.kind) {
+    // 트래픽의 양과 모양은 조작 조각에서 고친다(SPEC-014)
     case 'source':
-      return []
+      return [
+        selectLine({
+          field: 'requestsPerSecond',
+          label: '위치',
+          value: element.settings.location,
+          values: USER_LOCATIONS,
+          nameOf: (location) => LOCATION_LABELS[location],
+          command: (location) => ({ type: 'setSettings', id: element.id, change: { kind: 'source', settings: { ...element.settings, location } } }),
+        }),
+      ]
     case 'loadBalancer': {
       const { settings } = element
       return [

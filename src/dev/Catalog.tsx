@@ -47,6 +47,7 @@ import { LoadSections } from './LoadSections'
 import { OutageSections } from './OutageSections'
 import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
+import { RegionSections } from './RegionSections'
 import { RouteSections } from './RouteSections'
 import { RoadSections } from './RoadSections'
 import { ScaleSections } from './ScaleSections'
@@ -449,6 +450,7 @@ export function Catalog() {
       <QuickSections />
       <FrameSections />
       <DiagramFrameSection />
+      <RegionSections />
       <LearnSections />
       <SizingSections />
       <CostSections />

@@ -203,7 +203,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제한 것을 화면이 �
 
   const DUPLICATES: ReadonlyArray<[string, (page: Page) => Promise<void>]> = [
     ['⌘D', (page) => page.keyboard.press('ControlOrMeta+d')],
-    ['패널의 "복제"', (page) => page.getByRole('button', { name: '복제' }).click()],
+    ['패널의 "복제"', (page) => page.getByRole('button', { name: '복제', exact: true }).click()],
   ]
   for (const [how, duplicate] of DUPLICATES) {
     test(`AC-39 ${how} 로 복제한 것이 화면 밖이면 확대는 그대로 두고 보이게 밀린다`, async ({ page }) => {
@@ -277,7 +277,7 @@ test.describe('SPEC-009 여럿을 골랐을 때 — 복제', () => {
 
   test('AC-14·AC-17 패널의 "복제"로 생긴 것을 Delete 로 지우고 되돌린다', async ({ page }) => {
     await pick(page, 'API 서버', '작업 처리')
-    await page.getByRole('button', { name: '복제' }).click()
+    await page.getByRole('button', { name: '복제', exact: true }).click()
     await expect.poll(() => blocksOf(page).count()).toBe(10)
 
     await page.keyboard.press('Delete')
