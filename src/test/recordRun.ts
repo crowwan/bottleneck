@@ -58,3 +58,19 @@ function statusText(result: SimResult, id: string): string {
   const { status, canGrow } = elementOf(result, id)
   return `${id}:${status}${canGrow ? '+' : ''}`
 }
+
+// 발생원마다 모든 걸음의 [응답 시간의 합, 오류율의 합](SPEC-018 AC-1). 리전 사이의 지연은 양이 아니라 여기에 먼저 나타난다
+export type SourceTotals = Readonly<Record<string, readonly [number, number]>>
+
+export function recordSources(architecture: Architecture, seconds: number): SourceTotals {
+  const totals = new Map<string, [number, number]>()
+  let state = createState(architecture)
+  for (let index = 1; index <= seconds * ONE_SECOND; index += 1) {
+    state = step(architecture, state)
+    for (const [id, { responseTime, errorRate }] of readResult(state).sources) {
+      const [time, errors] = totals.get(id) ?? [0, 0]
+      totals.set(id, [time + responseTime, errors + errorRate])
+    }
+  }
+  return Object.fromEntries(totals)
+}
