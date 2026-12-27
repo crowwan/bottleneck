@@ -376,12 +376,15 @@ export function Catalog() {
       </Section>
 
       <Section title="위 줄과 조작 줄">
-        <p className="catalog-caption">좁은 화면의 위 줄에 두는 요약: 먼저 무너진 곳 없음 / 있음(빨간 글자)</p>
+        <p className="catalog-caption">좁은 화면의 위 줄에 두는 요약: 먼저 무너진 곳 없음 / 있음(빨간 글자) / 리전 장애 중</p>
         <div className="catalog-floor catalog-controls">
-          <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} />
+          <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} outage={null} />
         </div>
         <div className="catalog-floor catalog-controls">
-          <SummaryView responseTime="3.0초" errorRate="11%" firstDown="DB" />
+          <SummaryView responseTime="3.0초" errorRate="11%" firstDown="DB" outage={null} />
+        </div>
+        <div className="catalog-floor catalog-controls">
+          <SummaryView responseTime="32ms" errorRate="60%" firstDown={null} outage="서울" />
         </div>
         <p className="catalog-caption">좁은 화면의 조작 줄: 트래픽(슬라이더 + 숫자 칸 + 모양), 시험 길이, 멈춤/이어 가기, 처음부터, 빠르기. 셋째는 부하 테스트가 끝나 멈춘 것. 눌러 볼 수 있다</p>
         <ControlsSample />
@@ -645,7 +648,7 @@ function useSampleText(initial: string): FieldText {
   return { text, onTextChange: setText, onCommit: () => undefined }
 }
 
-// 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 여덟은 src/sim/examples 그대로, 작은 그림의 경계(하나·세로로만)는 여기서 놓는다
+// 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 아홉은 src/sim/examples 그대로, 작은 그림의 경계(하나·세로로만)는 여기서 놓는다
 function rowOf(products: readonly ProductId[]): Architecture {
   const elements = products.map((product, index) => createElement(product, { id: `e${index}`, name: product, x: index * 200, y: 0 }))
   const connections = elements.slice(1).map((element, index) => createConnection(`c${index}`, elements[index].id, element.id))
@@ -675,7 +678,7 @@ function SaveSections() {
       </Section>
 
       <Section title="예시 작은 그림">
-        <p className="catalog-caption">요소 자리만 줄인 네모와 선(종류 그림 없음). 요소 없음 · 하나 · 세로로만 · 예시 여덟</p>
+        <p className="catalog-caption">요소 자리만 줄인 네모와 선(종류 그림 없음). 요소 없음 · 하나 · 세로로만 · 예시 아홉</p>
         <div className="catalog-floor catalog-thumbs">
           <ArchitectureThumb architecture={BLANK_ARCHITECTURE} />
           <ArchitectureThumb architecture={rowOf(['eks'])} />
@@ -725,7 +728,7 @@ function TopBarSample({ name, expanded: initial = false }: { name: string; expan
       <div className="doc-name-menu">
         <DocNameButton name={name} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
       </div>
-      <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} />
+      <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} outage={null} />
     </header>
   )
 }

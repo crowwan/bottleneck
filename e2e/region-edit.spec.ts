@@ -117,7 +117,7 @@ test.describe('SPEC-018 리전을 복제하고 고치기', () => {
     expect(await line('us-east-1 · 버지니아')).toBe('none')
     expect(await line('ap-northeast-2 · 서울')).not.toBe('none')
     const card = await boxOf(cardOf(page))
-    for (const name of ['리전 복제', '리전 지우기', '알아보기']) expect(contains(card, await boxOf(cardOf(page).getByRole('button', { name }))), name).toBe(true)
+    for (const name of ['리전 복제', '리전 지우기', '알아보기']) expect(contains(card, await boxOf(cardOf(page).getByRole('button', { name, exact: true }))), name).toBe(true)
     expect(contains(card, await boxOf(cardOf(page).getByRole('combobox', { name: '리전' })))).toBe(true)
   })
 

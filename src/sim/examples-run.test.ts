@@ -5,10 +5,12 @@
 // 여섯째 "노드를 나눠 쓰는 API 와 워커" 는 SPEC-010 AC-40(모양 "갑자기"를 끝까지)
 // 일곱째 "메모리가 먼저 차는 워커" 는 SPEC-012 AC-28(모양 "갑자기"를 끝까지, 인스턴스 종류를 바꿔 한 번 더)
 // 여덟째 "두 리전에 나눈 서비스" 는 SPEC-019 AC-14(모양 "일정"을 끝까지, 정책 셋으로)
+// 아홉째 "리전 하나가 죽는 서비스" 는 SPEC-020 AC-17(상태 확인의 간격 둘로 끝까지)
 // 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008·SPEC-010·SPEC-012 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Architecture, InstanceType, RoutingPolicy } from './architecture'
 import { exampleById, type ExampleId } from './examples'
+import type { HealthCheck } from './failover'
 import { INSTANCES } from './instances'
 import { NODE_METHOD_DEFAULTS } from './methods'
 import { emptyRoomOf, fitOf } from './room'
@@ -580,5 +582,96 @@ describe('SPEC-019 리전에 나누기 — 예시 여덟째 "두 리전에 나�
     expect(outcomes.failover.firstDown).toBe('seoul-db')
     expect([...outcomes.failover.down].sort()).toEqual(['seoul-api', 'seoul-db'])
     expect(elementOf(outcomes.failover.end, 'virginia-alb').incoming).toBe(0)
+  })
+})
+
+describe('SPEC-020 리전 장애 — 예시 아홉째 "리전 하나가 죽는 서비스"', () => {
+  const END = 300
+  const [SEOUL, VIRGINIA] = exampleById('regionOutage').architecture.regions.map(({ id }) => id)
+
+  // 간격만 바꿔 시험의 끝까지, 걸음마다의 결과. resultAt(초)
+  function resultsWith(interval: HealthCheck['interval']): readonly SimResult[] {
+    const { architecture } = exampleById('regionOutage')
+    const checked: Architecture = {
+      ...architecture,
+      elements: architecture.elements.map((element) => (element.kind === 'dns' ? { ...element, settings: { ...element.settings, healthCheck: { ...element.settings.healthCheck, interval } } } : element)),
+    }
+    let state = createState(checked)
+    const results = [readResult(state)]
+    for (let count = 0; count < END * ONE_SECOND; count += 1) {
+      state = step(checked, state)
+      results.push(readResult(state))
+    }
+    return results
+  }
+
+  let runs: Record<HealthCheck['interval'], readonly SimResult[]>
+  beforeAll(() => {
+    runs = { 30: resultsWith(30), 10: resultsWith(10) }
+  })
+
+  const errorsAt = (result: SimResult) => ['korea', 'us'].map((id) => Math.round((result.sources.get(id)?.errorRate ?? NaN) * 100))
+  const responsesAt = (result: SimResult) => ['korea', 'us'].map((id) => Math.round((result.sources.get(id)?.responseTime ?? NaN) * 1000))
+  const healthAt = (result: SimResult) => result.health.get('dns')?.get(SEOUL)?.kind
+  const amountTo = (result: SimResult, region: string) => result.routes.filter((route) => route.region === region).reduce((sum, { flow }) => sum + flow, 0)
+  const usageAt = (result: SimResult, id: string) => Math.round((elementOf(result, id).utilization ?? 0) * 1000) / 10
+  // 무너져 있던 시간(초). 이어져 있지 않으면 실패한다
+  function downSpan(results: readonly SimResult[], id: string): readonly [number, number] | null {
+    const steps = results.flatMap((result, index) => (downIds(result).includes(id) ? [index] : []))
+    if (steps.length === 0) return null
+    const [first, last] = [steps[0], steps[steps.length - 1]]
+    expect(last - first + 1).toBe(steps.length)
+    return [first / ONE_SECOND, (last + 1) / ONE_SECOND]
+  }
+
+  // [간격, 판정, 다 넘어감, 버지니아의 API 서버가 무너져 있던 시간]
+  it.each([
+    [30, 150, 210, [190, 229.95]],
+    [10, 90, 150, [130, 169.95]],
+  ] as const)('AC-17 간격 %d초: 1:00 부터 한국 사용자가 모두 실패하고 %d초에 판정되어 %d초에 다 넘어간다. 버지니아는 잠시 넘쳤다가 버틴다', (interval, judged, moved, overloaded) => {
+    const results = runs[interval]
+    const at = (seconds: number) => results[Math.round(seconds * ONE_SECOND)]
+    const before = 1 / ONE_SECOND
+
+    expect(errorsAt(at(60 - before))).toEqual([0, 0])
+    expect(errorsAt(at(60))).toEqual([100, 0])
+    expect(errorsAt(at(judged - before))).toEqual([100, 0])
+    expect([healthAt(at(judged - before)), healthAt(at(judged))]).toEqual(['checking', 'unhealthy'])
+    expect(errorsAt(at(judged + 30))).toEqual([50, 0])
+    expect(amountTo(at(moved - before), SEOUL)).toBeGreaterThan(0)
+    expect([amountTo(at(moved), SEOUL), amountTo(at(moved), VIRGINIA)]).toEqual([0, 500])
+    // 다 넘어간 때부터 실패는 없다. 느릴 뿐이다
+    for (const result of results.slice(Math.round(moved * ONE_SECOND))) expect(errorsAt(result)).toEqual([0, 0])
+
+    expect(downSpan(results, 'virginia-api')).toEqual(overloaded)
+    expect(new Set(results.flatMap(downIds))).toEqual(new Set(['virginia-api']))
+  })
+
+  // 스펙의 표와 같은 차례: [한국 사용자의 오류율(%), 버지니아의 파드, 응답 시간(한국, 미국 동부 — ms)]. 다 실패하는 동안의 응답 시간은 뜻이 없어 뺀다
+  it.each([
+    [59, 59, [0, 4, 80, 80]],
+    [190, 130, [33, 4, 171, 80]],
+    [210, 150, [0, 5, 2738, 2561]],
+    [230, 170, [0, 7, 268, 91]],
+    [300, 300, [0, 8, 257, 80]],
+  ] as const)('AC-17 간격 30초의 %d초와 간격 10초의 %d초가 스펙의 표와 같다', (slow, fast, row) => {
+    const rowOf = (result: SimResult) => [errorsAt(result)[0], elementOf(result, 'virginia-api').count, ...responsesAt(result)]
+    expect(rowOf(runs[30][slow * ONE_SECOND])).toEqual(row)
+    expect(rowOf(runs[10][fast * ONE_SECOND])).toEqual(row)
+  })
+
+  it('AC-17 끝에는 버지니아가 파드 여덟로 버티고, 한국 사용자의 응답 시간은 177ms 만큼 길어진 채다', () => {
+    const [before, end] = [runs[30][59 * ONE_SECOND], runs[30][END * ONE_SECOND]]
+    expect([usageAt(before, 'virginia-api'), usageAt(before, 'virginia-db')]).toEqual([50, 25])
+    expect(responsesAt(before)).toEqual([80, 80])
+    expect([usageAt(end, 'virginia-api'), usageAt(end, 'virginia-db')]).toEqual([62.5, 62.5])
+    expect(responsesAt(end)).toEqual([257, 80])
+    expect(end.clusters.get(VIRGINIA)?.nodes).toHaveLength(2)
+    expect(end.firstDown).toBeNull()
+  })
+
+  // 파드가 한꺼번에 들어와 밀린 것이 DB 로 쏟아지는 때가 가장 높다
+  it('AC-17 버지니아의 DB 는 88% 까지 찬다', () => {
+    expect(Math.max(...runs[30].map((result) => usageAt(result, 'virginia-db')))).toBe(87.5)
   })
 })

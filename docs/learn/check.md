@@ -64,6 +64,15 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 | Route 53 | What is Amazon Route 53?, How internet traffic is routed, 별칭 레코드 고르기, FAQ | DNS 서비스이고 도메인 이름과 IP 주소를 잇는다. 이름 서버는 값(IP 주소)을 리졸버에 돌려준다("returns the IP address to the DNS resolver"). 별칭 레코드는 ELB 같은 AWS 자원을 가리키고, 질의에는 그 자원의 값으로 답한다. 리졸버는 TTL 동안 답을 캐시하고 Route 53 이 어쩔 수 없다("outside the control"). 별칭이 AWS 자원을 가리키면 TTL 을 정할 수 없다, ELB 는 "fixed TTL of 60 seconds" | "요청은 지나가지 않는다"는 답을 돌려준다는 설명을 풀어 쓴 것. 클라이언트도 캐시한다는 것과 TTL 을 지키지 않는 리졸버가 있다는 것은 본 문서에 문장이 없다(조사 5절의 단서) |
 | 라우팅 정책 | Choosing a routing policy, Latency-based · Weighted · Failover routing, Active-active and active-passive failover, 상태 확인과 레코드 고르기(조사 2절) | 지연 기반은 레코드를 둔 리전 가운데 지연이 가장 낮은 곳("the lowest latency"), 데이터는 사용자와 AWS 데이터 센터 사이를 일정 기간 모은 것이라 바뀐다. 가중치는 레코드의 가중치 ÷ 전체 합(1 과 255 의 예). 0 은 보내지 않는 것이지만 "might still receive traffic" — 0 보다 큰 레코드가 모두 건강하지 않을 때다. 장애 조치는 active-passive 에 쓴다. 상태 확인이 없는 레코드는 늘 건강한 것으로 친다 | 지연 기반이 "지리적으로 가까운 곳이 아니다"는 런던의 예를 풀어 쓴 것. 가중치를 언제 쓰는지(새 버전, 크기가 다른 리전)는 비율로 나눈다는 설명을 풀어 쓴 것. 가중치의 최댓값이 255 라는 문장은 못 봤다(문서의 예가 255) |
 
+## 5차 — 2026-12-27 (SPEC-020 의 글 둘: 상태 확인 · 넘어가기)
+
+사실은 조사 `docs/ideas/multi-region.md`(2026-12-26)에서 왔다. "이 앱에서는"은 SPEC-020 과 `src/sim/failover.ts` · `src/sim/outage.ts` 와 견줬다.
+
+| 항목 | 본 곳 | 문서에서 본 것 | 풀어 쓴 것 · 못 본 것 |
+|---|---|---|---|
+| 상태 확인 | How Route 53 determines whether a health check is healthy, How Route 53 chooses records when health checking is configured, Values that you specify when you create health checks, Route 53 FAQ | 간격 30초 · 빠른 확인 10초, 실패 임계값 1~10. 상태 확인이 없는 레코드는 늘 건강한 것으로 친다. 모두 건강하지 않으면 모두 건강한 것으로 친다. 같은 임계값만큼 성공하면 건강함으로 돌아온다 | 임계값의 기본 3번은 개발자 가이드가 아니라 FAQ 에서 읽었다. "임계값을 낮추면 빠졌다 들어왔다 한다"는 풀어 쓴 것 |
+| 넘어가기 | Configuring DNS failover, AWS 블로그 "Route 53 Health Check Improvements"(2014-02-18) | 식 "Failover = TTL + (Interval * Threshold)"는 블로그에 있다. 개발자 가이드에는 같은 식이 없다 | 150초는 식에 기본값을 넣은 것. 남은 리전의 여유, 데이터의 복제는 풀어 쓴 것. 판정 뒤 TTL 동안 고르게 준다는 것은 이 앱의 어림 |
+
 ## 본 문서의 주소
 
 글마다의 링크는 원고에 있다. 그 밖에 견준 문서:
@@ -104,3 +113,4 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 - https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html
 - https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html
 - https://aws.amazon.com/route53/faqs/
+- https://aws.amazon.com/blogs/aws/route-53-health-check-improvements-faster-interval-and-configurable-failover/

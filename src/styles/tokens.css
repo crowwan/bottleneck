@@ -316,7 +316,7 @@
   --piece-h: 46px;
   --piece-doc-w: 360px;
   --piece-summary-w: 560px;
-  --piece-controls-w: 776px;
+  --piece-controls-w: 744px;
   /* 카드의 폭과, 낮은 창에서도 지키는 높이 */
   --card-w: 288px;
   --card-min-h: 240px;

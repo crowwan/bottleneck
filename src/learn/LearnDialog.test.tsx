@@ -35,12 +35,12 @@ function fieldOf(name: string): HTMLElement {
 }
 
 describe('SPEC-011 알아보기 창', () => {
-  it('AC-17 목록에 네 묶음과 항목 25개가 차례로 있다', () => {
+  it('AC-17 목록에 네 묶음과 항목 27개가 차례로 있다', () => {
     render(<Sample />)
 
     const shown = ENTRY_SECTIONS.map(({ group }) => within(list().getByRole('list', { name: group })).getAllByRole('button').map((button) => button.textContent))
     expect(list().getAllByRole('list')).toHaveLength(4)
-    expect(shown.map((names) => names.length)).toEqual([9, 2, 9, 5])
+    expect(shown.map((names) => names.length)).toEqual([9, 2, 9, 7])
     expect(list().getAllByRole('button').map((button) => button.textContent)).toEqual(ENTRIES.map(({ name }) => name))
     expect(shown.flat()).toEqual(ENTRIES.map(({ name }) => name))
   })

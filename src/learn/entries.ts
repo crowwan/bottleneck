@@ -32,6 +32,8 @@ export type EntryId =
   | 'vpc'
   | 'subnet'
   | 'routingPolicy'
+  | 'healthCheck'
+  | 'failover'
 
 export type LearnEntry = {
   readonly id: EntryId
@@ -174,7 +176,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
     when: '같은 서비스를 여러 리전에 두고 사용자를 어느 리전으로 보낼지 정할 때 쓴다. 지연이 낮은 리전으로 보내거나, 비율로 나누거나, 한 리전이 죽었을 때 다른 리전으로 넘길 수 있다. 리전이 하나여도 도메인 이름을 로드 밸런서에 잇는 데 쓴다.',
     care: 'DNS 의 답은 리졸버와 클라이언트가 TTL 동안 캐시한다. 답을 바꿔도 이미 받아 간 쪽은 TTL 이 끝날 때까지 옛 주소로 붙고, TTL 을 지키지 않는 리졸버도 있다. ELB 를 가리키는 별칭 레코드의 TTL 은 60초로 정해져 있어 바꿀 수 없다.',
     here: '사용자와 리전 사이에 놓는 블록이고 틀 밖에 있다. 한도도 걸리는 시간도 없고 실패하지 않으며, 계산은 사용자가 고른 리전의 요소를 바로 부른 것으로 친다. 레코드는 리전마다 하나이고 정책은 지연 기반 · 가중치 · 장애 조치 셋이다. 질의의 비용과 한도, 리졸버마다 캐시가 다르게 끝나는 것은 세지 않는다.',
-    related: ['routingPolicy', 'region', 'loadBalancer'],
+    related: ['routingPolicy', 'healthCheck', 'failover', 'region'],
     doc: { label: 'What is Amazon Route 53?', url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html' },
   },
   call: {
@@ -382,8 +384,34 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
     when: '사용자가 여러 대륙에 있고 응답 시간을 줄이려면 지연 기반을 쓴다. 새 리전이나 새 버전에 트래픽을 조금씩 옮기거나 리전의 크기가 다르면 가중치를 쓴다. 한 리전만 평소에 받고 다른 리전은 대기시키는 구성(active-passive)에는 장애 조치를 쓴다.',
     care: '지연 기반은 지리적으로 가까운 리전이 아니라 지연이 낮은 리전을 고르고, 지연은 시간이 지나면 바뀌므로 같은 사용자의 답이 달라질 수 있다. 가중치 0 은 보내지 않는다는 뜻이지만, 0 보다 큰 레코드가 모두 건강하지 않으면 0 인 레코드로 답한다. 건강하지 않은 리전을 저절로 빼는 것은 레코드에 상태 확인을 붙였을 때만 된다.',
     here: 'Route 53 의 카드에서 셋 가운데 하나를 고른다. 지연 기반은 사용자의 위치와 리전 사이의 지연 표에서 가장 낮은 리전을 고르고, 표의 값은 바뀌지 않는다. 가중치는 0~255 의 정수이고 모두 0 이면 고르게 나눈다. 지리 기반 같은 다른 정책과, 정책을 겹쳐 쓰는 것은 없다.',
-    related: ['route53', 'region'],
+    related: ['route53', 'region', 'healthCheck', 'failover'],
     doc: { label: 'Choosing a routing policy', url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html' },
+  },
+  healthCheck: {
+    id: 'healthCheck',
+    group: '네트워크',
+    name: '상태 확인',
+    sub: 'Route 53 health check',
+    one: '엔드포인트가 답하는지를 주기적으로 물어 건강함을 판정한다',
+    role: 'Route 53 의 상태 확인은 여러 곳의 확인 지점에서 엔드포인트에 일정한 간격으로 요청을 보낸다. 연속으로 실패한 횟수가 실패 임계값에 이르면 건강하지 않다고 판정하고, 같은 횟수만큼 연속으로 성공하면 다시 건강하다고 판정한다. 레코드에 상태 확인을 붙이면 Route 53 은 건강하지 않은 레코드를 빼고 답한다.',
+    when: '리전이나 엔드포인트가 죽었을 때 트래픽이 저절로 다른 곳으로 가게 하려면 레코드마다 붙인다. 간격은 기본 30초이고 10초로 줄일 수 있으며, 실패 임계값은 기본 3번이고 1~10번에서 고른다. 판정까지 걸리는 시간은 간격 × 임계값이라 기본값이면 90초다.',
+    care: '상태 확인이 없는 레코드는 늘 건강한 것으로 친다 — 죽은 리전으로도 계속 답한다. 지연 기반과 가중치에서 모든 레코드가 건강하지 않으면 Route 53 은 모두 건강한 것으로 치고 평소대로 답하므로, 트래픽이 끊기지 않고 가서 실패한다. 임계값을 낮추면 빨리 알아채지만 잠깐의 오류에도 리전이 빠졌다 들어왔다 한다.',
+    here: 'Route 53 의 카드에서 켜고 끄며 모든 리전에 같은 값이 쓰인다. 리전에 건 장애가 시작하고 간격 × 임계값 뒤에 건강하지 않다고 판정되고, 장애가 끝나면 같은 시간 뒤에 건강하다고 판정된다. 확인 지점 여럿의 합산, 응답을 기다리는 한도, ELB 쪽의 상태를 따르는 Evaluate Target Health 는 보지 않는다.',
+    related: ['route53', 'routingPolicy', 'failover'],
+    doc: { label: 'How Amazon Route 53 determines whether a health check is healthy', url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html' },
+  },
+  failover: {
+    id: 'failover',
+    group: '네트워크',
+    name: '넘어가기',
+    sub: '페일오버',
+    one: '죽은 리전으로 가던 트래픽이 남은 리전으로 옮겨 간다',
+    role: 'DNS 로 넘어가는 과정은 두 단계다. 상태 확인이 리전을 건강하지 않다고 판정해 Route 53 이 답을 바꾸고, 그 뒤 리졸버와 클라이언트의 캐시가 TTL 만큼 지나 새 답을 받아 간다. AWS 가 적은 식은 넘어가는 시간 = TTL + 간격 × 임계값이고, 상태 확인의 기본값(30초 × 3번)과 ELB 별칭의 TTL 60초면 150초다.',
+    when: '리전 하나가 멈춰도 서비스가 살아야 할 때 리전을 둘 이상 두고 넘어가게 한다. 얼마나 빨리 넘어가야 하는지에서 간격과 임계값을 정하고, 넘어온 트래픽을 남은 리전이 받아 낼 수 있는지를 같이 본다.',
+    care: '판정 전에는 죽은 리전으로 간 요청이 모두 실패하고, 판정 뒤에도 캐시가 끝나지 않은 클라이언트는 계속 죽은 리전으로 간다. 남은 리전은 평소보다 많은 트래픽을 한꺼번에 받으므로 미리 여유를 두지 않으면 자동 확장이 따라올 때까지 넘친다. 넘어간 사용자는 더 먼 리전에 붙어 응답 시간이 길어지고, 데이터를 리전 사이에 복제해 두지 않았으면 넘어가도 쓸 수 없다.',
+    here: '판정부터 TTL 60초 동안 죽은 리전의 몫이 고르게 줄며 옮겨 간다고 친다(캐시가 끝나는 때가 고르게 퍼졌다는 어림). 되돌아올 때도 같은 식이다. 장애 동안 그 리전으로 간 요청은 바로 실패하고, 데이터의 복제와 쓰기 리전, TTL 을 지키지 않는 리졸버는 없다.',
+    related: ['healthCheck', 'routingPolicy', 'region', 'route53'],
+    doc: { label: 'Configuring DNS failover', url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-configuring.html' },
   },
 }
 

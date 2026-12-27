@@ -31,11 +31,13 @@ const SPEC_TABLE = [
   ['네트워크', 'VPC', '내 계정만 쓰는 격리된 가상 네트워크'],
   ['네트워크', '서브넷', 'VPC 의 주소 범위를 나눈 조각, 바깥과 닿는 정도가 여기서 갈린다'],
   ['네트워크', '라우팅 정책', '같은 이름의 레코드 가운데 무엇으로 답할지 정한다'],
+  ['네트워크', '상태 확인', '엔드포인트가 답하는지를 주기적으로 물어 건강함을 판정한다'],
+  ['네트워크', '넘어가기', '죽은 리전으로 가던 트래픽이 남은 리전으로 옮겨 간다'],
 ]
 
 describe('SPEC-011 요소 알아보기 — 항목', () => {
-  it('AC-1 SPEC-016 AC-8 SPEC-019 AC-15 항목이 25개이고 "항목"의 표와 묶음 · 이름 · 한 줄 · 차례가 같다', () => {
-    expect(ENTRIES).toHaveLength(25)
+  it('AC-1 SPEC-016 AC-8 SPEC-019 AC-15 SPEC-020 AC-18 항목이 27개이고 "항목"의 표와 묶음 · 이름 · 한 줄 · 차례가 같다', () => {
+    expect(ENTRIES).toHaveLength(27)
     expect(ENTRIES.map(({ group, name, one }) => [group, name, one])).toEqual(SPEC_TABLE)
   })
 

@@ -15,6 +15,8 @@ const TWO_REGIONS_DOWN: Limits = { ...TWO_REGIONS, pieces: 73, bold: 14 }
 // 위의 예시에서 서울이 멈춘 동안(SPEC-020 "보기"). 센 값 그대로다: 판정 전, 다 넘어간 뒤
 const TWO_REGIONS_OUTAGE: Limits = { ...TWO_REGIONS, pieces: 69 }
 const TWO_REGIONS_MOVED: Limits = { ...TWO_REGIONS, pieces: 73, bold: 14 }
+// 예시 아홉째에서 버지니아의 API 서버만 넘친 동안: DB 는 받아 내 여덟째의 구성보다 적다
+const TWO_REGIONS_FULL: Limits = { ...TWO_REGIONS, pieces: 72, bold: 14 }
 const PICKED: Limits = { pieces: 95, bold: 16, covered: 32 }
 
 const elapsedOf = (page: Page) => page.getByRole('timer', { name: '지난 시간' })
@@ -96,6 +98,32 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     await page.clock.runFor(9500)
     await expect(elapsedOf(page)).toHaveText(/^3:[3-5]/)
     expectWithin(await countText(page), TWO_REGIONS_MOVED, '다 넘어간 뒤')
+  })
+
+  test('SPEC-020 AC-17 "리전 하나가 죽는 서비스"의 처음 화면은 여덟째와 글자 수가 같고, 판정 전과 버지니아가 넘친 동안과 끝까지 돌린 뒤가 리전 둘의 상한을 넘지 않는다', async ({ page }) => {
+    await openExample(page, '리전 하나가 죽는 서비스')
+    const answer = page.getByRole('region', { name: '요약' }).getByRole('status')
+    expectWithin(await countText(page), TWO_REGIONS, '처음 화면')
+    await page.getByRole('radio', { name: '16배' }).check()
+    await page.clock.runFor(4000)
+    await expect(answer).toHaveText('리전 장애 서울')
+    expectWithin(await countText(page), TWO_REGIONS_OUTAGE, '판정 전')
+    // 넘어가는 동안 요약의 값과 배지가 계속 바뀐다. 넘치기 전부터 버티게 된 뒤까지(3:00 ~ 4:00) 0.2초마다 센다
+    await page.clock.runFor(7000)
+    const answers = new Set<string | null>()
+    for (let count = 0; count < 20; count += 1) {
+      await page.clock.runFor(200)
+      const text = await answer.textContent()
+      answers.add(text)
+      expectWithin(await countText(page), TWO_REGIONS_FULL, `${await elapsedOf(page).textContent()} ${text}`)
+    }
+    expect([...answers]).toEqual(['리전 장애 서울', '먼저 무너진 곳 API 서버'])
+    await expect(answer).toHaveText('리전 장애 서울')
+    await page.clock.runFor(4000)
+    await expect(elapsedOf(page)).toHaveText(/^5:/) // 모양이 "일정"이라 시험 끝에서 멈추지 않는다
+    await expect(noticeOf(page)).toBeEmpty()
+    await expect(answer).toHaveText('리전 장애 서울')
+    expectWithin(await countText(page), TWO_REGIONS_OUTAGE, '끝까지 돌린 뒤')
   })
 
   // 따로 세는 것이 틀의 글자뿐인지: 다른 글자가 여기에 섞이면 상한을 빠져나간다

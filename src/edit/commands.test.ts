@@ -1210,7 +1210,7 @@ describe('SPEC-019 리전에 나누기 — 명령', () => {
     for (const { architecture } of EXAMPLES) {
       const placed = succeeded(applyCommand(architecture, { type: 'addAtHome', kind: 'dns', x: 0, y: 0 }, NEXT + 100)).architecture
       const [added, users] = [placed.elements.at(-1), architecture.elements.filter(({ kind }) => kind === 'source')]
-      // 이미 Route 53 이 있으면(여덟째) 그 아래다
+      // 이미 Route 53 이 있으면(여덟째 · 아홉째) 그 아래다
       const above = architecture.elements.find(({ kind }) => kind === 'dns') ?? users[0]
       expect(added).toMatchObject({ kind: 'dns', x: above.x })
       for (const user of users) expect(added?.y).toBeGreaterThan(user.y)

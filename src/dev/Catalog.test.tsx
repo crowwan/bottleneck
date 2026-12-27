@@ -308,11 +308,11 @@ describe('디자인 카탈로그', () => {
     }
   })
 
-  it('SPEC-002 위 줄 요약(먼저 무너진 곳 없음·있음)과 조작 줄(트래픽, 멈춤/이어 가기, 처음부터, 빠르기)을 보인다', () => {
+  it('SPEC-002 위 줄 요약(먼저 무너진 곳 없음·있음·리전 장애 중)과 조작 줄(트래픽, 멈춤/이어 가기, 처음부터, 빠르기)을 보인다', () => {
     render(<Catalog />)
     const section = screen.getByRole('region', { name: '위 줄과 조작 줄' })
 
-    expect(within(section).getAllByRole('status').map((status) => status.textContent)).toEqual(['먼저 무너진 곳 없음', '먼저 무너진 곳 DB'])
+    expect(within(section).getAllByRole('status').map((status) => status.textContent)).toEqual(['먼저 무너진 곳 없음', '먼저 무너진 곳 DB', '리전 장애 서울'])
     expect(within(section).getAllByRole('slider')).toHaveLength(3)
     expect(within(section).getAllByRole('combobox', { name: '시험 길이' })).toHaveLength(3)
     expect(within(section).getByRole('combobox', { name: '끝난 견본 모양' })).toHaveDisplayValue('갑자기')

@@ -13,10 +13,11 @@ const IDLE_NAME = '쉬다가 깨어나는 워커'
 const SHARED_NAME = '노드를 나눠 쓰는 API 와 워커'
 const MEMORY_NAME = '메모리가 먼저 차는 워커'
 const REGIONS_NAME = '두 리전에 나눈 서비스'
+const OUTAGE_NAME = '리전 하나가 죽는 서비스'
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산과 쿠폰 발급과 리뷰 모음을 모두 담은 아주아주 긴 이름의 아키텍처'
 const EDGE = 8 // --tip-edge
 
-// 예시 여덟: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표, SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째"(슬라이더는 첫 사용자의 것).
+// 예시 아홉: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표, SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째"(슬라이더는 첫 사용자의 것).
 // 여는 순서다(메뉴의 순서가 아니다). 처음 방문의 것을 마지막에 둔다
 const EXAMPLES: readonly { name: string; elements: number; connections: number; traffic: number; user?: string }[] = [
   { name: 'API 서버 + DB', elements: 4, connections: 3, traffic: 200 },
@@ -26,6 +27,7 @@ const EXAMPLES: readonly { name: string; elements: number; connections: number; 
   { name: SHARED_NAME, elements: 5, connections: 4, traffic: 500 },
   { name: MEMORY_NAME, elements: 4, connections: 3, traffic: 1000 },
   { name: REGIONS_NAME, elements: 9, connections: 8, traffic: 300, user: '한국 사용자' },
+  { name: OUTAGE_NAME, elements: 9, connections: 8, traffic: 300, user: '한국 사용자' },
   { name: FIRST_NAME, elements: 8, connections: 7, traffic: 500 },
 ]
 
@@ -56,7 +58,7 @@ async function openFullMenu(page: Page, size: { width: number; height: number })
 const overflowOf = (page: Page): Promise<number> => menuOf(page).evaluate((element) => element.scrollHeight - element.clientHeight)
 
 test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
-  test('AC-16·28·29 예시 여덟을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
+  test('AC-16·28·29 예시 아홉을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     await page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name: '컴퓨트' }).click()
@@ -301,8 +303,8 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
     await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('spike')
   })
 
-  for (const openName of [AUTOSCALE_NAME, IDLE_NAME, SHARED_NAME, MEMORY_NAME, REGIONS_NAME]) {
-    test(`"${openName}"가 열려 있어 줄 끝에 표시가 붙어도 설명이 한 줄이다(예시 여덟의 줄 높이가 같다)`, async ({ page }) => {
+  for (const openName of [AUTOSCALE_NAME, IDLE_NAME, SHARED_NAME, MEMORY_NAME, REGIONS_NAME, OUTAGE_NAME]) {
+    test(`"${openName}"가 열려 있어 줄 끝에 표시가 붙어도 설명이 한 줄이다(예시 아홉의 줄 높이가 같다)`, async ({ page }) => {
       await page.goto('/')
       await opened(page)
       await openFromMenu(page, openName)
@@ -341,7 +343,7 @@ test.describe('SPEC-019 리전에 나누기 — 이름 메뉴의 스크롤', () 
 })
 
 test.describe('SPEC-008 확장 방식 설정 — 예시 여섯째', () => {
-  test('AC-31·AC-32 이름 메뉴의 예시 여덟 가운데 다섯째가 "쉬다가 깨어나는 워커"이고, 열면 모양 칸이 "몰아서", 워커가 "쉬는 중"이다', async ({ page }) => {
+  test('AC-31·AC-32 이름 메뉴의 예시 아홉 가운데 다섯째가 "쉬다가 깨어나는 워커"이고, 열면 모양 칸이 "몰아서", 워커가 "쉬는 중"이다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     await nameButtonOf(page).click()
@@ -351,6 +353,7 @@ test.describe('SPEC-008 확장 방식 설정 — 예시 여섯째', () => {
     await expect(examples.nth(5)).toHaveAccessibleName(SHARED_NAME)
     await expect(examples.nth(6)).toHaveAccessibleName(MEMORY_NAME)
     await expect(examples.nth(7)).toHaveAccessibleName(REGIONS_NAME)
+    await expect(examples.nth(8)).toHaveAccessibleName(OUTAGE_NAME)
 
     await rowOf(page, IDLE_NAME).click()
     await openTraffic(page)

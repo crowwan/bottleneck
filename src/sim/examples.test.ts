@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 예시 여덟의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째"). 돌렸을 때의 숫자는 examples-run.test.ts
+// 예시 아홉의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째"). 돌렸을 때의 숫자는 examples-run.test.ts
 import { describe, expect, it } from 'vitest'
 import { isInRegion, type Architecture, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
@@ -31,7 +31,7 @@ function withoutPlace({ name, product, kind, settings }: SimElement) {
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
-  it('AC-16 예시는 여덟이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시", 일곱째는 SPEC-012 AC-28, 여덟째는 SPEC-019 AC-14) 표의 순서·이름·한 줄 설명 그대로다', () => {
+  it('AC-16 예시는 아홉이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시", 일곱째는 SPEC-012 AC-28, 여덟째는 SPEC-019 AC-14, 아홉째는 SPEC-020 AC-17) 표의 순서·이름·한 줄 설명 그대로다', () => {
     expect(EXAMPLES.map(({ id, name, description }) => ({ id, name, description }))).toEqual([
       { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
       { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
@@ -41,6 +41,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
       { id: 'sharedNodes', name: '노드를 나눠 쓰는 API 와 워커', description: '자리가 없어 노드를 기다린다' },
       { id: 'memoryWorker', name: '메모리가 먼저 차는 워커', description: 'CPU 는 남는데 노드가 는다' },
       { id: 'twoRegions', name: '두 리전에 나눈 서비스', description: '가중치 · 장애 조치로 바꿔 본다' },
+      { id: 'regionOutage', name: '리전 하나가 죽는 서비스', description: '간격을 10초로 바꿔 다시 돌린다' },
     ])
   })
 
@@ -166,11 +167,11 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () => {
-  it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다. EKS 는 다섯째와 여섯째만 둘이다(여덟째는 리전마다 하나)', () => {
+  it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다. EKS 는 다섯째와 여섯째만 둘이다(여덟째와 아홉째는 리전마다 하나)', () => {
     const DEFAULT_NODES = { method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 }
     for (const { id, architecture } of EXAMPLES) {
       expect(nodesOf(architecture), id).toEqual(id === 'idleWorker' ? { ...DEFAULT_NODES, min: 3, max: 20 } : DEFAULT_NODES)
-      expect(architecture.elements.filter(isDeployment), id).toHaveLength(id === 'idleWorker' || id === 'sharedNodes' || id === 'twoRegions' ? 2 : 1)
+      expect(architecture.elements.filter(isDeployment), id).toHaveLength(['idleWorker', 'sharedNodes', 'twoRegions', 'regionOutage'].includes(id) ? 2 : 1)
     }
   })
 })
@@ -249,5 +250,30 @@ describe('SPEC-019 리전에 나누기 — 예시 여덟째의 구성', () => {
     expect(virginia.map(withoutPlace)).toEqual(seoul.map(withoutPlace))
     for (const { product, settings } of seoul) expect(settings, product).toEqual(PRODUCTS[product].settings)
     expect(architecture.regions[1].cluster).toEqual(architecture.regions[0].cluster)
+  })
+})
+
+describe('SPEC-020 리전 장애 — 예시 아홉째의 구성', () => {
+  const [{ architecture: base }, { architecture }] = [exampleById('twoRegions'), exampleById('regionOutage')]
+  const [seoul, virginia] = architecture.regions
+
+  it('AC-17 "리전 하나가 죽는 서비스" 는 여덟째에서 서울의 장애와 버지니아의 API 서버 · DB · 노드 최소만 바꾼 것이다', () => {
+    const changed = architecture.elements.filter((element, index) => JSON.stringify(element) !== JSON.stringify(base.elements[index]))
+    expect(changed.map(({ id }) => id)).toEqual(['virginia-api', 'virginia-db'])
+    expect(changed.map(({ x, y }) => [x, y])).toEqual(['virginia-api', 'virginia-db'].map((id) => base.elements.find((element) => element.id === id)).map((element) => [element?.x, element?.y]))
+    expect(architecture.connections).toEqual(base.connections)
+    expect(architecture.duration).toBe(base.duration)
+    expect(seoul).toEqual({ ...base.regions[0], outage: { start: 60, length: null } })
+    expect(virginia).toEqual({ ...base.regions[1], cluster: { nodes: { ...base.regions[1].cluster.nodes, min: 2 } } })
+  })
+
+  it('AC-17 버지니아의 API 서버는 파드 넷으로 시작하고 자동 확장이 켜져 있으며, DB 는 RDS 보통이다', () => {
+    const { settings } = PRODUCTS.eks
+    const inVirginia = architecture.elements.filter((element) => isInRegion(element) && element.region === virginia.id)
+    expect(inVirginia.map(withoutPlace)).toEqual([
+      { name: 'ALB', product: 'alb', kind: 'loadBalancer', settings: PRODUCTS.alb.settings },
+      { name: 'API 서버', product: 'eks', kind: 'compute', settings: { ...settings, count: 4, autoscale: { ...settings.autoscale, enabled: true, min: 4 } } },
+      { name: 'DB', product: 'rdsMedium', kind: 'db', settings: PRODUCTS.rdsMedium.settings },
+    ])
   })
 })

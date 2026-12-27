@@ -1,4 +1,4 @@
-// 예시 여덟과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
+// 예시 아홉과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
 import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type ClusterSettings, type SimElement, type UserLocation } from './architecture'
@@ -6,7 +6,7 @@ import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 
-export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker' | 'twoRegions'
+export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker' | 'twoRegions' | 'regionOutage'
 
 export type Example = {
   readonly id: ExampleId
@@ -273,6 +273,25 @@ const TWO_REGIONS: Architecture = {
   ],
 }
 
+// 위의 구성에서 서울이 1:00 에 멈춰 끝까지 간다. SPEC-020 "예시 아홉째". 바꾼 것은 서울의 장애와, 넘어온 트래픽을 받을 버지니아의 값뿐이다
+// 상태 확인(30초 × 3번)이 2:30 에 판정하고 3:30 까지 초당 500 이 모두 버지니아로 온다. 간격이 10초면 1:30 과 2:30 이다
+// API 서버는 평소의 초당 200 에 맞춘 파드 넷(50%)이라 3:10 에 넘치고, 다섯 · 일곱이 되어 3:50 에 따라잡아 여덟으로 버틴다
+// 노드 최소가 2 인 까닭: 늘어날 파드 넷의 자리다. 1 이면 노드가 뜨는 1분을 더 기다리고, 그동안 밀린 것이 한꺼번에 DB 로 가 DB 까지 넘친다
+// DB 가 RDS 보통(한도 초당 800)인 까닭: DB 는 저절로 늘지 않는다. 작게(400)면 초당 500 을 못 받아 파드가 늘어도 무너진다. 가장 높은 때가 88% 다
+function readyForFailover(element: SimElement): SimElement {
+  if (element.id === 'virginia-db') return createElement('rdsMedium', { id: element.id, name: element.name, x: element.x, y: element.y }, VIRGINIA_ID)
+  if (element.id !== 'virginia-api' || element.kind !== 'compute' || element.settings.autoscale === null) return element
+  return { ...element, settings: { ...element.settings, count: 4, autoscale: { ...element.settings.autoscale, enabled: true, min: 4 } } }
+}
+
+const REGION_OUTAGE: Architecture = {
+  ...TWO_REGIONS,
+  regions: TWO_REGIONS.regions.map((region) =>
+    region.id === VIRGINIA_ID ? { ...region, cluster: { nodes: { ...region.cluster.nodes, min: 2 } } } : { ...region, outage: { start: 60, length: null } },
+  ),
+  elements: TWO_REGIONS.elements.map(readyForFailover),
+}
+
 export const EXAMPLES: readonly Example[] = [
   { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: API_DB },
   { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다', architecture: CACHED_API },
@@ -311,6 +330,12 @@ export const EXAMPLES: readonly Example[] = [
     name: '두 리전에 나눈 서비스',
     description: '가중치 · 장애 조치로 바꿔 본다',
     architecture: TWO_REGIONS,
+  },
+  {
+    id: 'regionOutage',
+    name: '리전 하나가 죽는 서비스',
+    description: '간격을 10초로 바꿔 다시 돌린다',
+    architecture: REGION_OUTAGE,
   },
 ]
 

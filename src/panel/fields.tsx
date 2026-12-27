@@ -150,26 +150,44 @@ function Select({ id, ariaLabel, describedBy, value, options, onChange, onLeave 
 
 type SwitchFieldProps = {
   label: string
+  aside?: ReactNode // 레이블 바로 옆의 단추(장애의 알아보기)
   checked: boolean
   onChange(checked: boolean): void
 }
 
 // 켬/끔(자동 확장): 표준 체크박스에 스위치 역할. 줄 전체가 레이블이라 어디를 눌러도 바뀐다.
 // 길·손잡이와 "켬"·"끔" 글자로 보이고(색만으로 알리지 않는다), 보조 기술은 스위치의 상태로 읽는다
-export function SwitchField({ label, checked, onChange }: SwitchFieldProps) {
-  return (
-    <label className="panel-row">
-      <span className="panel-label">{label}</span>
-      <span className="switch">
-        <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-        <span className="switch-track" aria-hidden="true">
-          <span className="switch-knob" />
-        </span>
-        <span className="switch-text" aria-hidden="true">
-          {checked ? '켬' : '끔'}
-        </span>
+export function SwitchField({ label, aside, checked, onChange }: SwitchFieldProps) {
+  const id = useId()
+  const name = <span className="panel-label">{label}</span>
+  const control = (
+    <span className="switch">
+      <input type="checkbox" role="switch" id={id} checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span className="switch-track" aria-hidden="true">
+        <span className="switch-knob" />
       </span>
-    </label>
+      <span className="switch-text" aria-hidden="true">
+        {checked ? '켬' : '끔'}
+      </span>
+    </span>
+  )
+  if (!aside) {
+    return (
+      <label className="panel-row">
+        {name}
+        {control}
+      </label>
+    )
+  }
+  // 단추를 레이블 안에 두면 스위치의 이름에 단추의 이름이 섞인다. 레이블을 둘로 나눠 이름과 스위치를 저마다 누를 수 있게 한다
+  return (
+    <div className="panel-row">
+      <span className="panel-label-group">
+        <label htmlFor={id}>{name}</label>
+        {aside}
+      </span>
+      <label htmlFor={id}>{control}</label>
+    </div>
   )
 }
 

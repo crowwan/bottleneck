@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { KINDS, NODE_SCALE_METHODS, POD_SCALE_METHODS, type ConnectionMode } from '../sim/architecture'
 import { isProductId, PRODUCTS } from '../sim/products'
 import { ENTRY_BY_ID, type EntryId } from './entries'
-import { ENTRY_OF_CLUSTER, ENTRY_OF_FRAME, ENTRY_OF_MODE, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_PRODUCT, ENTRY_OF_ROUTING_POLICY, ENTRY_OF_ZONE } from './entryOf'
+import { ENTRY_OF_CLUSTER, ENTRY_OF_FRAME, ENTRY_OF_HEALTH_CHECK, ENTRY_OF_MODE, ENTRY_OF_NODE_METHOD, ENTRY_OF_OUTAGE, ENTRY_OF_POD_METHOD, ENTRY_OF_PRODUCT, ENTRY_OF_ROUTING_POLICY, ENTRY_OF_ZONE } from './entryOf'
 
 const nameOf = (id: EntryId) => ENTRY_BY_ID[id].name
 
@@ -53,6 +53,10 @@ describe('SPEC-011 요소 알아보기 — 가리키기', () => {
 
   it('SPEC-019 AC-15 라우팅 정책은 셋이 한 글이다', () => {
     expect(nameOf(ENTRY_OF_ROUTING_POLICY)).toBe('라우팅 정책')
+  })
+
+  it('SPEC-020 AC-18 묶음 "상태 확인"과 리전의 장애가 저마다의 글을 가리킨다', () => {
+    expect([ENTRY_OF_HEALTH_CHECK, ENTRY_OF_OUTAGE].map(nameOf)).toEqual(['상태 확인', '넘어가기'])
   })
 
   it('AC-5 확장 방식마다 그 방식의 항목을 가리킨다', () => {

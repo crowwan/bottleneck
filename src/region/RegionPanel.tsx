@@ -39,7 +39,7 @@ export function RegionPanel({ architecture, region, cost, outageFailures, action
     <SettingsPanel head={head} learn={<LearnGroup entryId={ENTRY_OF_FRAME.region} folds={folds} onLearn={onLearn} />}>
       <CodeField region={region} used={used} actions={actions} />
       <Contents count={elements.filter((element) => regionIdOf(element) === region.id).length} cost={cost} />
-      <OutageFields region={region} duration={architecture.duration} failures={outageFailures} actions={actions} />
+      <OutageFields region={region} duration={architecture.duration} failures={outageFailures} actions={actions} onLearn={onLearn} />
       <div className="panel-buttons">
         <RegionCopy code={region.code} used={used} onCopy={onCopy} />
         {regions.length > 1 && (

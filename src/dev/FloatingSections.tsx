@@ -24,8 +24,8 @@ import { Section } from './Section'
 // 뜬 화면 틀(SPEC-014)의 견본. 조각 · 카드 · 판의 자리와 모양을 본다. 안의 내용은 자리만 보이는 것이고, 앱의 것은 뒤 이슈에서 붙인다
 const noop = () => undefined
 const HEIGHT = 720
-const FINE = { responseTime: '68ms', errorRate: '0%', firstDown: null }
-const DOWN = { responseTime: '3.0초', errorRate: '11%', firstDown: 'DB' }
+const FINE = { responseTime: '68ms', errorRate: '0%', firstDown: null, outage: null }
+const DOWN = { responseTime: '3.0초', errorRate: '11%', firstDown: 'DB', outage: null }
 const SOURCES: readonly TrafficSource[] = [
   { id: 'user', name: '사용자', requestsPerSecond: 500, shape: 'spike', location: 'korea' },
   { id: 'batch', name: '정산 배치', requestsPerSecond: 200, shape: 'flat', location: 'korea' },
