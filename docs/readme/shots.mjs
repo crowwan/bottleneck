@@ -73,4 +73,10 @@ const shoot = async (page, name) => {
   await shoot(page, 'learn')
   await page.close()
 }
+{ // 5. 서울에 장애가 나 버지니아로 넘어가는 중인 두 리전(2:30 에 판정, 3:30 에 다 넘어간다)
+  const page = await open('리전 하나가 죽는 서비스')
+  await stopAt(page, 180)
+  await shoot(page, 'regions')
+  await page.close()
+}
 await browser.close()
