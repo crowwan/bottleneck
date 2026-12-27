@@ -567,7 +567,9 @@ describe('디자인 카탈로그', () => {
 
     expect(section.getByRole('group', { name: 'Route 53, 괜찮음, 초당 500' })).toBeInTheDocument()
     expect(section.getByRole('group', { name: 'Route 53, 연결 없음, 초당 0' })).toBeInTheDocument()
-    expect(section.getAllByRole('combobox', { name: '정책' })).toHaveLength(2)
+    // 나가는 연결이 없는 것 하나와 정책 셋. 리전마다의 줄은 뒤의 셋에만 있다
+    expect(section.getAllByRole('combobox', { name: '정책' })).toHaveLength(4)
+    expect(section.getAllByRole('list', { name: '리전마다 가는 양' })).toHaveLength(3)
     expect(section.getAllByText('Route 53 에서 나가는 연결이 없습니다')).toHaveLength(1)
   })
 

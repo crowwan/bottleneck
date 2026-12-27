@@ -470,6 +470,61 @@ button.panel-kind {
   font-variant-numeric: tabular-nums;
 }
 
+/* Route 53 의 리전마다의 줄(SPEC-019): 왼쪽에 이름과 가는 양 두 줄, 오른쪽에 정책에 딸린 값. 어느 정책이든 줄의 높이가 --control-h 라 정책을 바꿔도 아래가 밀리지 않는다 */
+.panel-routes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-routes > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-stack);
+  min-height: var(--control-h);
+}
+
+.panel-route {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.panel-route-amount,
+.panel-route-latency {
+  color: var(--color-ink-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 위치가 여럿이면 남는 폭 안에서 위치 사이에서만 줄이 바뀐다 */
+.panel-route-latency {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.panel-route-weight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack);
+}
+
+/* 비율의 자리: "100%" 의 폭을 비워 칸의 끝이 줄마다 맞는다 */
+.panel-route-share {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.panel-routes .panel-alert {
+  flex-basis: 100%;
+}
+
 /* 지우기와 복제(SPEC-009) · 클러스터 설정(SPEC-010): 조작 단추와 같은 모양(지우기에 빨강을 쓰지 않는다. 되돌리기로 되살린다) */
 .panel-delete,
 .panel-button {

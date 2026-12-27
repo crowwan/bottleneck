@@ -5,7 +5,7 @@ import { createSimLoop } from '../loop/simLoop'
 import type { Architecture, LoadShape, SimElement } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { seoulOnly } from '../sim/products'
-import { compute, connect, db, HUNDRED, loadBalancer, queue, source } from '../sim/testing'
+import { dns, compute, connect, db, HUNDRED, loadBalancer, queue, source } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { linePath } from './geometry'
@@ -231,8 +231,10 @@ describe('SPEC-014 요소 그래프가 그릴 값 — 고른 요소(SPEC-005)', 
     ['고른 것이 없으면', null],
     ['발생원이면', '사용자'],
     ['아키텍처에 없는 id 면', '지운 것'],
+    ['SPEC-019 Route 53 이면', 'dns'],
   ])('AC-22 %s 그래프가 없다', (_case, id) => {
-    expect(pickedElementOf(userAndServer(), id)).toBeNull()
+    const base = userAndServer()
+    expect(pickedElementOf({ ...base, elements: [...base.elements, dns('dns')] }, id)).toBeNull()
   })
 
   it('AC-22 처리 한도가 있는 요소면 들어오는 양과 처리 한도의 점들이 있고, 눈금이 둘을 모두 담는다', () => {

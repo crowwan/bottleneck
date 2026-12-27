@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBlockStore } from '../canvas/blockStore'
 import { createSimLoop } from '../loop/simLoop'
-import { baselineAt, twoRegions } from '../test/architectures'
+import { baselineAt, routedRegions, twoRegions } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { connectionTipId, createTipStore } from './tipStore'
 
@@ -64,5 +64,16 @@ describe('SPEC-018 리전마다 그리기 — 연결에 올리면 뜨는 정보'
     }
     expect(linesOf('c-cross')).toEqual([expect.stringMatching(/^초당 /), '리전 사이 177ms'])
     expect(linesOf('c-virginia-db')).toEqual([expect.stringMatching(/^초당 /)])
+  })
+})
+
+describe('SPEC-019 보기 — Route 53 에서 나가는 연결에 올리면 뜨는 정보', () => {
+  it('AC-11 흐르는 양 다음에 그 길로 가는 사용자와 양이 줄마다 있다. 걸음이 지나도 그대로면 같은 객체다', () => {
+    const { frames, tips } = setup(0, routedRegions('weighted'))
+    frames.advance(500)
+    const tip = tips.get(connectionTipId('c-to-seoul'))
+    expect(tip).toMatchObject({ lines: ['초당 250', '한국 사용자 초당 150', '미국 사용자 초당 100'] })
+    frames.advance(500)
+    expect(tips.get(connectionTipId('c-to-seoul'))).toBe(tip)
   })
 })

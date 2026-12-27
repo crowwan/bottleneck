@@ -1,5 +1,5 @@
 // 테스트·측정용 아키텍처. 앱에는 들어가지 않는다
-import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type SimElement, type UserLocation } from '../sim/architecture'
+import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type RoutingPolicy, type SimElement, type UserLocation } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 
@@ -95,6 +95,25 @@ export function twoRegions(): Architecture {
       createConnection('c-us', 'us', 'virginia-alb'),
       ...['seoul', 'virginia'].flatMap((id) => [createConnection(`c-${id}-api`, `${id}-alb`, `${id}-api`), createConnection(`c-${id}-db`, `${id}-api`, `${id}-db`)]),
       { ...createConnection('c-cross', 'virginia-api', 'seoul-db'), share: 0.1 },
+    ],
+  }
+}
+
+// 두 리전에 Route 53 으로 나눈 서비스(SPEC-019 "예시 여덟째"의 값): 사용자 둘(한국 초당 300, 미국 동부 초당 200) → Route 53 → 서울과 버지니아의 ALB → API 서버 → DB.
+// 지연 기반이면 저마다 곁의 리전으로 간다
+export function routedRegions(policy: RoutingPolicy = 'latency'): Architecture {
+  const base = twoRegions()
+  const dns = createElement('route53', { id: 'dns', name: 'Route 53', x: 220, y: 180 })
+  if (dns.kind !== 'dns') throw new Error('Route 53 은 나누는 곳이다')
+  return {
+    ...base,
+    elements: [...base.elements.map((element) => (element.kind === 'source' ? element : { ...element, x: element.x + 260 })), { ...dns, settings: { ...dns.settings, policy } }],
+    connections: [
+      createConnection('c-korea', 'korea', 'dns'),
+      createConnection('c-us', 'us', 'dns'),
+      createConnection('c-to-seoul', 'dns', 'seoul-alb'),
+      createConnection('c-to-virginia', 'dns', 'virginia-alb'),
+      ...base.connections.filter(({ id }) => !['c-korea', 'c-us', 'c-cross'].includes(id)),
     ],
   }
 }

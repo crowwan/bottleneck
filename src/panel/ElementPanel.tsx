@@ -19,6 +19,7 @@ type ElementPanelProps = {
   badge: ReactNode // 상태 배지(LiveBadge). 도는 계산의 것이라 받는다
   now: ReactNode // "지금" 구역(LiveNow, Deployment 면 묶음 "클러스터"도)
   graph?: ReactNode // "그래프" 구역(LiveElementGraph). 발생원이면 없다
+  routes?: ReactNode // Route 53 의 리전마다의 줄(LiveRouteRows)
   warnings?: readonly string[] // 막지 않는 문제의 문장(나가는 연결이 없는 Route 53). "설정" 구역의 맨 위에 한 줄씩
   instanceType: InstanceType // 클러스터의 인스턴스 종류. 요청량 아래의 한 줄이 쓴다
   actions: PanelActions
@@ -31,7 +32,7 @@ type ElementPanelProps = {
 // 요소를 골랐을 때의 카드(SPEC-003 "설정 패널: 요소", SPEC-014 "카드"): 종류 그림·이름(고칠 수 있음)·종류·배지·지우기, 지금 값, 요소 그래프, 제품과 그 값의 한 줄(SPEC-013)과 종류마다의 줄,
 // 묶음 "알아보기"(제품의 항목이라 제품을 바꾸면 글도 바뀐다). 발생원은 고칠 것이 없어 설정 구역이 없다.
 // 부르는 쪽이 요소 id 를 key 로 준다: 다른 요소를 고르면 치던 글자·슬라이더의 끝이 새 요소의 것으로 처음부터 정해진다
-export function ElementPanel({ element, badge, now, graph, warnings = [], instanceType, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
+export function ElementPanel({ element, badge, now, graph, routes, warnings = [], instanceType, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
   const { id } = element
   const kind = kindWordOf(element)
   const price = productPriceText(element.product)
@@ -61,7 +62,7 @@ export function ElementPanel({ element, badge, now, graph, warnings = [], instan
           {hasProduct && <SelectField label="제품" value={element.product} options={productOptions(element.kind)} onChange={changeProduct} />}
           {price !== null && <PanelNote>{price}</PanelNote>}
           {/* 제품을 바꾸면 줄을 새로 연 것으로 본다(개수 슬라이더의 끝이 새 제품의 값에서 다시 4배) */}
-          <PanelLines key={element.product} lines={lines} commandOf={(change) => ({ type: 'setSettings', id, change })} actions={actions} folds={folds} onLearn={onLearn} />
+          <PanelLines key={element.product} lines={lines} commandOf={(change) => ({ type: 'setSettings', id, change })} actions={actions} folds={folds} routes={routes} onLearn={onLearn} />
           {isDeployment(element) && <ClusterLink onPickCluster={onPickCluster} />}
         </>
       )}
