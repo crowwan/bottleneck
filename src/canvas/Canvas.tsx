@@ -263,6 +263,7 @@ function openedPartBox(): TipAnchor | null {
 
 // 처음 보이는 자리(viewport.ts): 요소의 크기를 잰 뒤 놓는다(React Flow 의 fitView 대신). 넓은 화면은 "전체 보기"와 같다(SPEC-014).
 // 좁은 화면은 글자가 읽히지 않을 만큼 줄어야 하면 읽히는 배율에서 왼쪽(발생원)부터 보인다.
+// 빈 문서는 맞출 것이 없어 열린 그대로가 처음 자리다. 미뤄 두면 첫 요소를 놓는 순간 화면이 움직인다(#357)
 // refit(보기만 하는 좁은 화면)이면 캔버스의 크기가 바뀔 때(그래프 띠를 펼치고 접음) 다시 놓는다. 놓은 자리에서 사람이 밀거나 확대했으면
 // 건드리지 않는다. 고칠 수 있는 화면은 처음 한 번뿐이다: 블록을 고르기만 해도 띠의 높이가 바뀌어 누른 블록이 포인터 밑에서 달아난다
 function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
@@ -279,7 +280,12 @@ function InitialView({ refit, frame }: { refit: boolean; frame: Rect | null }) {
   // 요소를 잰 그 커밋에서 그리기 전에 놓는다(잠깐 1배·왼쪽 위로 보였다가 옮겨 가지 않게)
   useLayoutEffect(() => {
     // 밀기·확대(panZoom)가 준비되기 전에 놓으면 무시된다
-    if (!viewportInitialized || !measured || width === 0 || height === 0) return
+    if (!viewportInitialized || width === 0 || height === 0) return
+    if (frame === null) {
+      placed.current ??= getViewport()
+      return
+    }
+    if (!measured) return
     if (placed.current !== null && !(refit && isSameViewport(placed.current, getViewport()))) return
     // id 로 물어야 잰 크기(React Flow 안의 요소)로 범위를 구한다
     const bounds = boundsWithFrame(getNodesBounds(getNodes().map((node) => node.id)), frame)
