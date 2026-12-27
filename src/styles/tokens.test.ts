@@ -243,6 +243,32 @@ describe('디자인 토큰', () => {
     })
   })
 
+  describe('SPEC-020 그래프의 장애', () => {
+    const styleOf = (name: string) => rules(graphStyles).find(({ selector }) => selector === name)?.body
+    const band = styleOf('.graph-outage')
+    const surfaces = tokensIn(band?.get('background')).filter((name) => name.startsWith('--color-'))
+
+    it('AC-14 구간의 위 끝의 선과 그 위를 지나는 선들은 면과 빗금에서 3:1, 글자는 4.5:1 을 넘는다', () => {
+      const edge = tokensIn(band?.get('border-top')).find((name) => name.startsWith('--color-')) ?? ''
+      const mark = tokensIn(styleOf('.outage-mark::before')?.get('border-left')).find((name) => name.startsWith('--color-')) ?? ''
+      const [word] = tokensIn(styleOf('.graph-outage-word')?.get('color'))
+
+      expect(new Set(surfaces)).toEqual(new Set(['--color-behind', '--color-outage']))
+      expect(ratio(edge, '--color-block')).toBeGreaterThanOrEqual(3)
+      for (const surface of surfaces) {
+        // 트래픽 · 응답 시간(먹), 올 모양 · 포인터 선(회색), 무너진 동안(빨강), 세로선
+        for (const line of [edge, mark, '--color-ink', '--color-edge', '--color-down']) expect(ratio(line, surface)).toBeGreaterThanOrEqual(3)
+        expect(ratio(word, surface)).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it('AC-21 못 따라간 동안의 면(고른 단색)과 달리 틈이 보이는 빗금이라 회색조에서도 갈린다', () => {
+      expect(band?.get('background')).toContain('repeating-linear-gradient')
+      expect(styleOf("[data-line='behind']")?.get('fill')).toBe('var(--color-behind)')
+      expect(pixels('--outage-hatch-w')).toBeLessThan(pixels('--outage-hatch-step'))
+    })
+  })
+
   describe('SPEC-010 AC-26 고른 워크로드와 다른 워크로드의 파드', () => {
     const podStyle = (state: string, other = false) => {
       const selector = `.pod${other ? '[data-other]' : ''}[data-pod='${state}']`

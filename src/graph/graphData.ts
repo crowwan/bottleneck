@@ -27,7 +27,19 @@ export type OverviewData = {
     readonly max: number // 아래 칸 세로 눈금의 끝
     readonly down: readonly GraphSpan[] // 먼저 무너진 곳이 있는 동안
   }
+  readonly outage?: OutageData // 리전의 장애(SPEC-020). 장애를 건 리전이 없으면 주지 않는다
 }
+
+// 리전의 장애(SPEC-020). 두 리전에 걸 수 있어 목록이고 순서는 상관없다. 축 밖의 것은 그리는 쪽이 자른다
+export type OutageData = {
+  readonly spans: readonly GraphSpan[] // 장애의 구간. "끝까지"면 to 는 시험의 끝. 돌리기 전에도 준다
+  readonly marks: readonly OutageMark[] // 세로선. 돌리기 전이거나 일어나지 않으면(시험의 끝 뒤도) 넣지 않는다
+}
+
+// 장애의 세로선 하나: 판정 · 다 넘어감 · 다시 건강함 · 다 돌아옴. checks 는 판정에 이른 상태 확인의 번 수(실패 임계값)
+export type OutageMark =
+  | { readonly kind: 'judged' | 'healthy'; readonly at: number; readonly checks: number }
+  | { readonly kind: 'moved' | 'returned'; readonly at: number }
 
 // 고른 요소의 선. max 는 세로 눈금의 끝(앞 시험의 선까지 담는다)
 export type PickedLines =

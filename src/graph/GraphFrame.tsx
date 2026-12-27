@@ -1,8 +1,9 @@
-import type { CSSProperties, PointerEvent, ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { formatElapsed } from '../display/format'
 import { axisRatio, LANE_VIEW, markerSide, percent, tickAlign } from './geometry'
 import type { GraphAxis, GraphMarkerData, LabelLine } from './graphData'
 import { LineKey } from './LineKey'
+import { pointerHandlers, type OnPointer } from './pointer'
 import './Graph.css'
 
 // 이름표의 자리. beside: 세로 선 옆, 칸마다(칸의 선 위에 뜬다 — 카드의 요소 그래프). above: 칸 위 시각의 줄에 한 줄로(선을 덮지 않는다 — 시험 전체의 그래프, SPEC-014)
@@ -15,8 +16,7 @@ type GraphFrameProps = {
   now: GraphMarkerData | null // 지금 선과 이름표. 아직 돌지 않았으면 null
   pointer?: GraphMarkerData | null // 포인터를 올린 시각의 선과 이름표
   labels?: LabelPlace
-  // 포인터가 올라 있는 자리(축의 비율 0~1), 벗어나면 null. 터치는 누르고 있는 동안이다(손을 떼면 벗어난 것으로 온다)
-  onPointer?(ratio: number | null): void
+  onPointer?: OnPointer
   children: ReactNode // 눈금과 칸의 선. 지금 선만 움직일 때 다시 그리지 않게 부르는 쪽이 memo 로 감싼다
 }
 
@@ -24,10 +24,8 @@ type GraphFrameProps = {
 // 지금 선과 이름표는 선들 위에 따로 떠 있어 시각이 가면 transform 만 바뀐다.
 // 폭은 CSS 가 정한다: 자리는 모두 축의 비율이라 화면 폭을 재지 않는다
 export function GraphFrame({ label, axis, lanes, now, pointer = null, labels = 'beside', onPointer, children }: GraphFrameProps) {
-  const point = onPointer && ((event: PointerEvent<HTMLElement>) => onPointer(pointedRatio(event)))
-  const leave = onPointer && (() => onPointer(null))
   return (
-    <div className="graph" data-lanes={lanes} role="img" aria-label={label} onPointerDown={point} onPointerMove={point} onPointerLeave={leave} onPointerCancel={leave}>
+    <div className="graph" data-lanes={lanes} role="img" aria-label={label} {...pointerHandlers(onPointer)}>
       {children}
       {now && <Marker axis={axis} marker={now} labels={labels} kind="now" />}
       {pointer && <Marker axis={axis} marker={pointer} labels={labels} kind="pointer" />}
@@ -91,10 +89,4 @@ export function LineNames({ lines }: { lines: readonly LabelLine[] }) {
       {text}
     </span>
   ))
-}
-
-// 그래프의 폭이 곧 시간 축이다. 누른 채 끌면 그래프 밖에서도 오므로 양 끝에서 멈춘다
-function pointedRatio({ clientX, currentTarget }: PointerEvent<HTMLElement>): number {
-  const { left, width } = currentTarget.getBoundingClientRect()
-  return Math.min(1, Math.max(0, (clientX - left) / width))
 }
