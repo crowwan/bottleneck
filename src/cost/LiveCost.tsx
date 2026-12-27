@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { useOutsidePress } from '../controls/useOutsidePress'
-import type { SimElement } from '../sim/architecture'
+import type { Architecture } from '../sim/architecture'
 import { PRICES_CHECKED_ON } from '../sim/prices'
 import { CostBreakdown } from './CostBreakdown'
 import { CostButton } from './CostButton'
-import { costRowsOf } from './costRows'
+import { costGroupsOf } from './costRows'
 import type { CostStore } from './costStore'
 
 type LiveCostProps = {
   costs: CostStore
-  elements: readonly SimElement[] // 지금 아키텍처의 요소(줄의 이름과 제품)
+  architecture: Architecture // 지금 아키텍처(줄의 이름과 제품, 묶는 리전)
   open: boolean // 내역이 열렸는가. 열린 동안 받는 단축키를 App 이 정해 App 이 갖는다(이름 메뉴와 같다)
   onOpenChange(open: boolean): void
 }
@@ -20,7 +20,7 @@ type LiveCostProps = {
 // - Esc 는 내역만 닫는다(고른 것을 풀지 않는다). Esc 나 단추로 닫으면 포커스는 단추로
 // - 밖을 누르면 닫힌다(포커스는 누른 곳의 것)
 // - 내역 안의 Delete · Backspace 는 고른 요소를 지우지 않는다
-export function LiveCost({ costs, elements, open, onOpenChange }: LiveCostProps) {
+export function LiveCost({ costs, architecture, open, onOpenChange }: LiveCostProps) {
   const { lines, hourly, monthly } = useSyncExternalStore(costs.subscribe, costs.get)
   const breakdownId = useId()
   const zone = useRef<HTMLDivElement>(null)
@@ -62,7 +62,7 @@ export function LiveCost({ costs, elements, open, onOpenChange }: LiveCostProps)
         controls={open ? breakdownId : undefined}
         onToggle={() => (open ? closeToButton() : onOpenChange(true))}
       />
-      {open && <CostBreakdown id={breakdownId} rows={costRowsOf(lines, elements)} hourly={hourly} monthly={monthly} checkedOn={PRICES_CHECKED_ON} />}
+      {open && <CostBreakdown id={breakdownId} groups={costGroupsOf(lines, architecture)} hourly={hourly} monthly={monthly} checkedOn={PRICES_CHECKED_ON} />}
     </div>
   )
 }

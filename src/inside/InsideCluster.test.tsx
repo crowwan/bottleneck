@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ClusterData, ClusterNode, ClusterPod, PodState } from '../cluster/clusterData'
-import type { Architecture } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { isDeployment } from '../sim/products'
 import { readResult, type SimResult } from '../sim/step'
@@ -195,7 +195,7 @@ const resultAt = (architecture: Architecture, seconds: number) => readResult(run
 
 function insideOf(architecture: Architecture, result: SimResult, picked: string | null, read = createInsideReader()): InsideData {
   const deployment = architecture.elements.filter(isDeployment).find(({ id }) => id === picked) ?? null
-  const data = read(deployment, { current: architecture, stepped: architecture, nextCluster: () => null }, result)
+  const data = read(deployment, { regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextCluster: () => null }, result)
   if (data === null) throw new Error('클러스터가 없다')
   return data
 }

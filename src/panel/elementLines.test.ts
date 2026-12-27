@@ -61,7 +61,7 @@ function groupsOf(element: SimElement): GroupLine[] {
 
 // 클러스터의 묶음 "노드 확장"
 function nodeGroup(): GroupLine<NodeSettings> {
-  const group = clusterLines(NODES).find((line) => line.type === 'group')
+  const group = clusterLines(FIRST_REGION_ID, NODES).find((line) => line.type === 'group')
   if (!group) throw new Error('"노드 확장" 묶음이 없다')
   return group
 }
@@ -147,7 +147,7 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
 
 describe('SPEC-006 설정 패널의 노드 묶음 — 줄 목록', () => {
   it('AC-31·SPEC-010 AC-34 AC-35 "노드 확장"은 클러스터의 묶음이고, EKS 컴퓨트의 줄에는 없다(자동 확장을 꺼도 켜도)', () => {
-    expect(shown(clusterLines(NODES))).toEqual(NODE_LINES)
+    expect(shown(clusterLines(FIRST_REGION_ID, NODES))).toEqual(NODE_LINES)
     for (const element of [baseline('api'), AUTOSCALE_ON]) expect(groupsOf(element).map(({ title }) => title)).toEqual(['처리', '요청량', '파드 확장'])
   })
 
@@ -213,7 +213,7 @@ describe('SPEC-008 설정 패널의 확장 묶음 — 줄 목록', () => {
     if (pods.type !== 'select' || nodes.type !== 'select' || step.type !== 'select') throw new Error('고르는 줄이 아니다')
 
     expect(pods.command('queue')).toEqual({ type: 'setScaleMethod', id: 'api', target: 'pods', method: 'queue' })
-    expect(nodes.command('clusterAutoscaler')).toEqual({ type: 'setScaleMethod', target: 'nodes', method: 'clusterAutoscaler' })
+    expect(nodes.command('clusterAutoscaler')).toEqual({ type: 'setScaleMethod', target: 'nodes', region: FIRST_REGION_ID, method: 'clusterAutoscaler' })
     expect(step.options.map((option) => option.label)).toEqual(['하나씩', '두 배까지'])
     expect(step.command('one')).toEqual({
       type: 'setSettings',

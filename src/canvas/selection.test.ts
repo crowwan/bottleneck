@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { FIRST_REGION_ID } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { SECOND_REGION_ID, twoRegions } from '../test/architectures'
 import { addElements, elementsSelection, existingSelection, hasManyElements, isSameSelection, onlyElementId, toggleElement, type Selection } from './selection'
 
 const API: Selection = { type: 'elements', ids: ['api'] }
@@ -49,7 +51,7 @@ describe('SPEC-009 여럿 고르기 — 고른 것', () => {
 })
 
 describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 것', () => {
-  const CLUSTER: Selection = { type: 'cluster' }
+  const CLUSTER: Selection = { type: 'cluster', region: FIRST_REGION_ID }
 
   it('AC-17 클러스터를 고른 동안 고른 요소는 없다', () => {
     expect(onlyElementId(CLUSTER)).toBeNull()
@@ -63,7 +65,7 @@ describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 것', () => {
   })
 
   it('클러스터끼리는 같은 것이고 요소·연결과는 다르다', () => {
-    expect(isSameSelection(CLUSTER, { type: 'cluster' })).toBe(true)
+    expect(isSameSelection(CLUSTER, { type: 'cluster', region: FIRST_REGION_ID })).toBe(true)
     expect(isSameSelection(CLUSTER, API)).toBe(false)
     expect(isSameSelection(LINE, CLUSTER)).toBe(false)
   })
@@ -72,5 +74,19 @@ describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 것', () => {
     expect(existingSelection(BASELINE_ARCHITECTURE, CLUSTER)).toBe(CLUSTER)
     const withoutApi = { ...BASELINE_ARCHITECTURE, elements: BASELINE_ARCHITECTURE.elements.filter(({ id }) => id !== 'api') }
     expect(existingSelection(withoutApi, CLUSTER)).toBeNull()
+  })
+})
+
+describe('SPEC-018 리전마다 그리기 — 클러스터를 고른 것', () => {
+  const VIRGINIA: Selection = { type: 'cluster', region: SECOND_REGION_ID }
+
+  it('AC-18 다른 리전의 클러스터는 다른 것이다', () => {
+    expect(isSameSelection(VIRGINIA, { type: 'cluster', region: FIRST_REGION_ID })).toBe(false)
+  })
+
+  it('AC-18 고른 클러스터의 리전에 Deployment 가 없어지면 다른 리전에 남아 있어도 풀린다', () => {
+    const two = twoRegions()
+    expect(existingSelection(two, VIRGINIA)).toBe(VIRGINIA)
+    expect(existingSelection({ ...two, elements: two.elements.filter(({ id }) => id !== 'virginia-api') }, VIRGINIA)).toBeNull()
   })
 })

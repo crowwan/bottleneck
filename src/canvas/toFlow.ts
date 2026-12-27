@@ -2,7 +2,7 @@
 // 무엇을 할 수 있는지(옮기기·잇기·고르기)와 고른 상태를 하나하나에 적어 둔다. 보기만 하는 캔버스(SPEC-002, 좁은 화면)는 모두 끈다.
 // 지우기는 React Flow 에서 늘 끈다: 앱이 고른 것을 명령으로 지운다(패널의 "지우기"·Delete 키, #62)
 import type { Edge, Node } from '@xyflow/react'
-import { connectionMode, type Architecture, type ConnectionMode } from '../sim/architecture'
+import { connectionMode, regionIdOf, type Architecture, type ConnectionMode } from '../sim/architecture'
 import { MODE_LABELS } from '../element/kinds'
 import { facingSides } from '../frames/connectionLine'
 import { servicePlacesOf, type ServicePlace } from '../frames/servicePlace'
@@ -101,7 +101,8 @@ export function sameLayout(a: Architecture, b: Architecture): boolean {
       element.product === other.product &&
       element.name === other.name &&
       element.x === other.x &&
-      element.y === other.y
+      element.y === other.y &&
+      regionIdOf(element) === regionIdOf(other) // 틀을 리전마다 그린다(SPEC-018)
     )
   })
   return (

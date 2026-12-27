@@ -30,10 +30,10 @@ import { tidied, TIDY_COLUMN, TIDY_ROW } from './tidy'
 
 export type ConnectionValues = Pick<Connection, 'share' | 'timeout' | 'retries'>
 
-// 파드 쪽(Deployment 하나의 것)인가 노드 쪽(클러스터의 것, SPEC-010)인가와 그쪽의 방식
+// 파드 쪽(Deployment 하나의 것)인가 노드 쪽(그 리전의 클러스터의 것, SPEC-010 · 018)인가와 그쪽의 방식
 export type ScaleMethodChange =
   | { readonly target: 'pods'; readonly id: string; readonly method: PodScaleMethod }
-  | { readonly target: 'nodes'; readonly method: NodeScaleMethod }
+  | { readonly target: 'nodes'; readonly region: string; readonly method: NodeScaleMethod }
 
 // 끼워 넣을 것(SPEC-015): 놓을 종류, 또는 캔버스에 있던 이어진 것이 없는 블록의 id
 export type Insertable = { readonly kind: Kind } | { readonly id: string }
@@ -67,10 +67,10 @@ export type EditCommand =
   | { readonly type: 'setSettings'; readonly id: string; readonly change: KindSettings }
   // 확장 방식 바꾸기(SPEC-008): 그 방식의 표에 있는 값만 기본값으로 채운다. 이미 그 방식이면 그대로. 자동 확장이 없으면 kindMismatch
   | ({ readonly type: 'setScaleMethod' } & ScaleMethodChange)
-  // 인스턴스 종류 바꾸기(SPEC-012): 클러스터의 다른 노드 설정은 그대로
-  | { readonly type: 'setInstanceType'; readonly instanceType: InstanceType }
-  // 클러스터의 노드 설정 바꾸기(SPEC-010). 통째로 준다
-  | { readonly type: 'setNodes'; readonly nodes: NodeSettings }
+  // 인스턴스 종류 바꾸기(SPEC-012): 그 리전의 클러스터의 다른 노드 설정은 그대로
+  | { readonly type: 'setInstanceType'; readonly region: string; readonly instanceType: InstanceType }
+  // 그 리전의 클러스터의 노드 설정 바꾸기(SPEC-010). 통째로 준다
+  | { readonly type: 'setNodes'; readonly region: string; readonly nodes: NodeSettings }
   // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 모양은 setSettings(발생원)로 바꾼다
   | { readonly type: 'setDuration'; readonly duration: number }
   | { readonly type: 'setConnectionValues'; readonly id: string; readonly values: ConnectionValues }
@@ -138,11 +138,11 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
     case 'setScaleMethod':
       return command.target === 'pods'
         ? setPodMethod(architecture, command.id, command.method, nextId)
-        : setNodes(architecture, withNodeMethod(firstRegionOf(architecture).cluster.nodes, command.method), nextId)
+        : setNodes(architecture, command.region, (nodes) => withNodeMethod(nodes, command.method), nextId)
     case 'setInstanceType':
-      return setNodes(architecture, { ...firstRegionOf(architecture).cluster.nodes, instanceType: command.instanceType }, nextId)
+      return setNodes(architecture, command.region, (nodes) => ({ ...nodes, instanceType: command.instanceType }), nextId)
     case 'setNodes':
-      return setNodes(architecture, command.nodes, nextId)
+      return setNodes(architecture, command.region, () => command.nodes, nextId)
     case 'setDuration':
       return checked({ ...architecture, duration: command.duration }, 'architecture', null, NOTHING_CREATED, nextId)
     case 'setConnectionValues':
@@ -478,10 +478,10 @@ function withNodeMethod(nodes: NodeSettings, method: NodeScaleMethod): NodeSetti
   return nodes.method === method ? nodes : { ...nodes, ...NODE_METHOD_DEFAULTS[method].values, method }
 }
 
-// 리전이 여럿인 문서를 고치는 화면은 아직 없어 첫 리전의 클러스터를 고친다(SPEC-018)
-function setNodes(architecture: Architecture, nodes: NodeSettings, nextId: number): CommandResult {
-  const target = firstRegionOf(architecture)
-  const regions = architecture.regions.map((region) => (region === target ? { ...region, cluster: { ...region.cluster, nodes } } : region))
+// 그 리전(id)의 클러스터의 노드 설정만 바꾼다(SPEC-018)
+function setNodes(architecture: Architecture, regionId: string, change: (nodes: NodeSettings) => NodeSettings, nextId: number): CommandResult {
+  if (!architecture.regions.some(({ id }) => id === regionId)) return rejected('unknownRegion')
+  const regions = architecture.regions.map((region) => (region.id === regionId ? { ...region, cluster: { ...region.cluster, nodes: change(region.cluster.nodes) } } : region))
   return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
 }
 

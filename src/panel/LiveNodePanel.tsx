@@ -9,6 +9,7 @@ import type { GroupFolds } from './useGroupFolds'
 
 type LiveNodePanelProps = {
   loop: SimLoop
+  region: string // 어느 리전(id)의 클러스터인가
   number: number
   folds: GroupFolds
   onPickCluster(): void
@@ -16,9 +17,9 @@ type LiveNodePanelProps = {
 }
 
 // 도는 계산에 이은 노드의 카드. 노드가 사라지면 받는 쪽(App)이 클러스터를 고른다
-export function LiveNodePanel({ loop, number, ...panel }: LiveNodePanelProps) {
+export function LiveNodePanel({ loop, region, number, ...panel }: LiveNodePanelProps) {
   const [read] = useState(createClusterReader)
-  const data = useSimValue(loop, (result) => read(null, clusterArchitecturesOf(loop), result))
+  const data = useSimValue(loop, (result) => read(null, clusterArchitecturesOf(loop, region), result))
   const node = data?.nodes.find((candidate) => candidate.number === number)
   return data && node ? <NodePanel node={node} regionCode={data.regionCode} instanceType={data.instanceType} {...panel} /> : null
 }

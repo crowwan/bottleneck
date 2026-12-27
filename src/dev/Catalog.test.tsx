@@ -109,11 +109,12 @@ describe('디자인 카탈로그', () => {
     expect(within(section).getByRole('group', { name: '비용 내역' })).toBeInTheDocument()
   })
 
-  it('SPEC-013 비용 내역을 제품마다의 줄 · 요소 30개 · 빈 것으로 보인다', () => {
+  it('SPEC-013 비용 내역을 제품마다의 줄 · 요소 30개 · 빈 것, 리전마다의 묶음(SPEC-018)으로 보인다', () => {
     render(<Catalog />)
     const samples = within(screen.getByRole('region', { name: '비용 내역' })).getAllByRole('group', { name: '비용 내역' })
 
-    expect(samples.map((sample) => within(sample).queryAllByRole('listitem').length)).toEqual([6, 30, 0])
+    expect(samples.map((sample) => within(sample).queryAllByRole('listitem').length)).toEqual([6, 30, 0, 8])
+    expect(within(samples[3]).getAllByRole('list').map((list) => list.getAttribute('aria-label'))).toEqual(['요소마다의 비용', '서울 요소마다의 비용', '버지니아 요소마다의 비용'])
   })
 
   it('SPEC-004 이름 단추를 위 줄 안에서 평소·펼침·긴 이름으로 보인다', () => {

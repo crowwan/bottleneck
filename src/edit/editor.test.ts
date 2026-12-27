@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { Architecture } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { BLANK_ARCHITECTURE, EXAMPLES } from '../sim/examples'
 import { seoulOnly } from '../sim/products'
@@ -283,8 +283,8 @@ describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
 describe('SPEC-008·SPEC-010 확장 방식·클러스터의 값 바꾸기와 되돌리기', () => {
   it.each<[string, EditCommand]>([
     ['파드 방식', { type: 'setScaleMethod', id: 'api', target: 'pods', method: 'queue' }],
-    ['노드 방식', { type: 'setScaleMethod', target: 'nodes', method: 'clusterAutoscaler' }],
-    ['클러스터의 값', { type: 'setNodes', nodes: { ...nodesOf(BASE), max: 20 } }],
+    ['노드 방식', { type: 'setScaleMethod', target: 'nodes', region: FIRST_REGION_ID, method: 'clusterAutoscaler' }],
+    ['클러스터의 값', { type: 'setNodes', region: FIRST_REGION_ID, nodes: { ...nodesOf(BASE), max: 20 } }],
   ])('AC-17·SPEC-010 AC-36 %s 을(를) 바꾼 것은 되돌리기 한 단계이고, 되돌리면 값이 모두 앞의 것이다', (_, command) => {
     const start = createEditor(BASE)
     const changed = apply(start, command)

@@ -18,6 +18,16 @@
   white-space: nowrap;
 }
 
+/* 그래프 띠의 클러스터 칸들. 칸이 여럿이면(리전마다 하나, SPEC-018) 하나의 높이에 다음 칸의 머리가 보일 만큼만 두고 스크롤한다: 띠가 캔버스를 다 덮지 않게 */
+.cluster-regions {
+  flex: none;
+}
+
+.cluster-regions:has(> .cluster ~ .cluster) {
+  max-height: calc(var(--cluster-h-low) + var(--space-stack) + var(--border-w-thin) + var(--touch-min));
+  overflow-y: auto;
+}
+
 /* 머리: 자리가 모자라면 이름이 말줄임으로 준다 */
 .cluster-head {
   display: flex;

@@ -1,5 +1,5 @@
 // 테스트·측정용 아키텍처. 앱에는 들어가지 않는다
-import { createConnection, DEFAULT_DURATION, type Architecture, type SimElement } from '../sim/architecture'
+import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type SimElement, type UserLocation } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 
@@ -78,4 +78,37 @@ export function largeCluster(): Architecture {
     ],
     connections: [createConnection('c-user', 'user', 'alb'), { ...createConnection('c-api', 'alb', 'api'), share: 0.7 }, { ...createConnection('c-worker', 'alb', 'worker'), share: 0.3 }],
   }
+}
+
+export const SECOND_REGION_ID = 'r1'
+
+// 리전 둘(서울 + 버지니아, SPEC-018)에 같은 구성: 사용자 → ALB → API 서버 → DB. 자리는 "정리"가 리전 하나에 내는 것이고 둘째 리전은 그 아래다.
+// 사용자는 저마다 가까운 리전으로 가고, 버지니아의 API 서버만 서울의 DB 도 부른다(리전을 건너는 연결 'c-cross')
+export function twoRegions(): Architecture {
+  const [{ cluster }] = seoulOnly()
+  return {
+    duration: DEFAULT_DURATION,
+    regions: [...seoulOnly(), { id: SECOND_REGION_ID, code: 'us-east-1', cluster }],
+    elements: [...regionRow('seoul', FIRST_REGION_ID, 0), ...regionRow('virginia', SECOND_REGION_ID, 360), userAt('korea', '한국 사용자', 'korea', 300, 0), userAt('us', '미국 사용자', 'usEast', 200, 360)],
+    connections: [
+      createConnection('c-korea', 'korea', 'seoul-alb'),
+      createConnection('c-us', 'us', 'virginia-alb'),
+      ...['seoul', 'virginia'].flatMap((id) => [createConnection(`c-${id}-api`, `${id}-alb`, `${id}-api`), createConnection(`c-${id}-db`, `${id}-api`, `${id}-db`)]),
+      { ...createConnection('c-cross', 'virginia-api', 'seoul-db'), share: 0.1 },
+    ],
+  }
+}
+
+function regionRow(id: string, region: string, y: number): SimElement[] {
+  return [
+    createElement('alb', { id: `${id}-alb`, name: 'ALB', x: 220, y }, region),
+    createElement('eks', { id: `${id}-api`, name: 'API 서버', x: 480, y }, region),
+    createElement('rdsSmall', { id: `${id}-db`, name: 'DB', x: 740, y }, region),
+  ]
+}
+
+function userAt(id: string, name: string, location: UserLocation, requestsPerSecond: number, y: number): SimElement {
+  const user = createElement('user', { id, name, x: 0, y })
+  if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
+  return { ...user, settings: { ...user.settings, requestsPerSecond, location } }
 }

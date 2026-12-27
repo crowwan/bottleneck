@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createConnection,
+  FIRST_REGION_ID,
   isInRegion,
   KINDS,
   type Architecture,
@@ -12,6 +13,7 @@ import {
   type NodeSettings,
   type SimElement,
 } from '../sim/architecture'
+import { SECOND_REGION_ID, twoRegions } from '../test/architectures'
 import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { createElement, PRODUCTS, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 import { EXAMPLES, exampleById } from '../sim/examples'
@@ -485,7 +487,7 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
   const DEFAULT_NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
 
   const setNodes = (change: Partial<NodeSettings>, architecture = BASE): CommandResult =>
-    applyCommand(architecture, { type: 'setNodes', nodes: { ...nodesOf(architecture), ...change } }, NEXT)
+    applyCommand(architecture, { type: 'setNodes', region: FIRST_REGION_ID, nodes: { ...nodesOf(architecture), ...change } }, NEXT)
 
   it('노드 설정 하나를 바꾸면 클러스터의 그 값만 바뀌고 요소와 연결은 같은 객체다', () => {
     const { architecture, created, nextId } = succeeded(setNodes({ startupTime: 20 }))
@@ -516,9 +518,34 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
 
 describe('SPEC-012 인스턴스 종류의 명령', () => {
   it('인스턴스 종류를 바꾸면 클러스터의 그 값만 바뀌고 요소는 같은 객체다', () => {
-    const { architecture } = succeeded(applyCommand(BASE, { type: 'setInstanceType', instanceType: 'r7g.large' }, NEXT))
+    const { architecture } = succeeded(applyCommand(BASE, { type: 'setInstanceType', region: FIRST_REGION_ID, instanceType: 'r7g.large' }, NEXT))
     expect(architecture).toEqual(withNodes(BASE, { instanceType: 'r7g.large' }))
     expect(architecture.elements).toBe(BASE.elements)
+  })
+})
+
+describe('SPEC-018 리전마다의 클러스터를 고치는 명령', () => {
+  const two = twoRegions()
+  const [seoul, virginia] = two.regions
+
+  it.each<[string, EditCommand, Partial<NodeSettings>]>([
+    ['노드 설정', { type: 'setNodes', region: SECOND_REGION_ID, nodes: { ...virginia.cluster.nodes, max: 20 } }, { max: 20 }],
+    ['인스턴스 종류', { type: 'setInstanceType', region: SECOND_REGION_ID, instanceType: 'r7g.large' }, { instanceType: 'r7g.large' }],
+    ['노드 방식', { type: 'setScaleMethod', target: 'nodes', region: SECOND_REGION_ID, method: 'clusterAutoscaler' }, { method: 'clusterAutoscaler', callInterval: 10, startupTime: 180, emptyWait: 600 }],
+  ])('AC-18 %s 을(를) 바꾸면 그 리전의 클러스터만 바뀐다', (_, command, change) => {
+    const { regions } = succeeded(applyCommand(two, command, NEXT)).architecture
+    expect(regions[0]).toBe(seoul)
+    expect(regions[1]).toEqual({ ...virginia, cluster: { nodes: { ...virginia.cluster.nodes, ...change } } })
+  })
+
+  it('AC-18 없는 리전이면 받지 않는다', () => {
+    for (const command of [
+      { type: 'setNodes', region: 'ghost', nodes: seoul.cluster.nodes },
+      { type: 'setInstanceType', region: 'ghost', instanceType: 'r7g.large' },
+      { type: 'setScaleMethod', target: 'nodes', region: 'ghost', method: 'clusterAutoscaler' },
+    ] as const) {
+      expect(applyCommand(two, command, NEXT), command.type).toEqual({ ok: false, reason: 'unknownRegion', field: null })
+    }
   })
 })
 
@@ -545,7 +572,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     const settings = { ...api.settings, autoscale: { ...EDITED_AUTOSCALE, ...autoscale } }
     return applyAll(BASE, [
       { type: 'setSettings', id: 'api', change: { kind: 'compute', settings } },
-      { type: 'setNodes', nodes: { ...EDITED_NODES, ...nodes } },
+      { type: 'setNodes', region: FIRST_REGION_ID, nodes: { ...EDITED_NODES, ...nodes } },
     ]).architecture
   }
 
@@ -601,7 +628,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     ['clusterAutoscaler', 'karpenter', { callInterval: 10, startupTime: 180, emptyWait: 600 }],
     ['karpenter', 'clusterAutoscaler', { callInterval: 1, startupTime: 60, emptyWait: 0 }],
   ] as const)('AC-16 노드 방식을 %s 로 바꾸면 세 값만 기본값이 되고, 인스턴스 종류·노드 최소·최대와 자동 확장은 그대로다', (method, from, values) => {
-    const { architecture } = changed(apiWith({}, { method: from }), { target: 'nodes', method })
+    const { architecture } = changed(apiWith({}, { method: from }), { target: 'nodes', region: FIRST_REGION_ID, method })
     expect(nodesOf(architecture)).toEqual({ method, instanceType: 'r7g.large', min: 2, max: 20, ...values })
     expect(elementById(architecture, 'api').settings).toMatchObject({ autoscale: EDITED_AUTOSCALE })
   })
@@ -609,7 +636,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
   it('이미 그 방식이면 고친 값을 기본값으로 되돌리지 않는다', () => {
     const before = apiWith()
     expect(changed(before, { target: 'pods', id: 'api', method: 'utilization' }).architecture).toEqual(before)
-    expect(changed(before, { target: 'nodes', method: 'karpenter' }).architecture).toEqual(before)
+    expect(changed(before, { target: 'nodes', region: FIRST_REGION_ID, method: 'karpenter' }).architecture).toEqual(before)
   })
 
   it('파드 최대가 기본 파드 최소보다 작으면 파드 최소를 최대에 맞춘다', () => {
@@ -634,7 +661,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     expect(reasonFor({ target: 'pods', id: 'ghost', method: 'queue' })).toBe('unknownElement')
     expect(reasonFor({ target: 'pods', id: 'db', method: 'queue' })).toBe('kindMismatch')
     expect(reasonFor({ target: 'pods', id: 'worker', method: 'queue' })).toBe('kindMismatch')
-    expect(reasonFor({ target: 'nodes', method: 'clusterAutoscaler' })).toBe('ok')
+    expect(reasonFor({ target: 'nodes', region: FIRST_REGION_ID, method: 'clusterAutoscaler' })).toBe('ok')
   })
 
   it('AC-9 사용률 기준의 파드 최소 0 은 설정값 바꾸기에서 받지 않고, 큐 기준에서는 받는다', () => {

@@ -17,6 +17,7 @@ import { createPanelActions } from '../panel/panelActions'
 import { SelectedPanel } from '../panel/SelectedPanel'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import { useGroupFolds } from '../panel/useGroupFolds'
+import { FIRST_REGION_ID } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { createTipStore } from '../tip/tipStore'
 import { Section } from './Section'
@@ -33,7 +34,7 @@ function connection(from: string, to: string): Selection {
 
 const PICKED: readonly Selection[] = [
   ...EXAMPLE.elements.map(({ id }) => element(id)),
-  { type: 'cluster' },
+  { type: 'cluster', region: FIRST_REGION_ID },
   connection('alb', 'api'),
   connection('api', 'queue'),
   connection('queue', 'worker'),
@@ -52,7 +53,7 @@ export function CardSections() {
           </CardFrame>
         ))}
         <CardFrame>
-          <PickedCard selection={{ type: 'cluster' }} inside />
+          <PickedCard selection={{ type: 'cluster', region: FIRST_REGION_ID }} inside />
         </CardFrame>
         <CardFrame>
           <NodeCard />
@@ -73,7 +74,7 @@ export function CardSections() {
 
 function NodeCard() {
   const loop = useSimLoop(EXAMPLE, { frames: STILL, running: false })
-  return <LiveNodePanel loop={loop} number={1} folds={useGroupFolds(null)} onPickCluster={noop} onLearn={noop} />
+  return <LiveNodePanel loop={loop} region={FIRST_REGION_ID} number={1} folds={useGroupFolds(null)} onPickCluster={noop} onLearn={noop} />
 }
 
 function PickedCard({ selection, inside = false }: { selection: Selection; inside?: boolean }) {
@@ -96,8 +97,8 @@ function PickedCard({ selection, inside = false }: { selection: Selection; insid
       now={
         <>
           {id !== null && <LiveNow tips={tips} elementId={id} />}
-          {inside && <LiveClusterLists loop={loop} folds={folds} onPick={noop} />}
-          {!inside && (selection.type === 'cluster' || deployment !== null) && <LiveClusterGroup loop={loop} picked={deployment} folds={folds} />}
+          {inside && <LiveClusterLists loop={loop} region={FIRST_REGION_ID} folds={folds} onPick={noop} />}
+          {!inside && (selection.type === 'cluster' || deployment !== null) && <LiveClusterGroup loop={loop} region={FIRST_REGION_ID} picked={deployment} folds={folds} />}
         </>
       }
       clusterCounts={clusterCountsText(1, 16)}

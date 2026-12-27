@@ -10,27 +10,49 @@ export type CostRow = {
   readonly how: string // 어떻게 센 것인지(costText 의 …How)
 }
 
+// 리전 하나의 줄들(SPEC-018)
+export type CostGroup = {
+  readonly id: string
+  readonly name: string | null // 묶음의 머리에 적는 리전의 이름. 리전이 하나면 null 이고 머리가 없다
+  readonly hourly: number // 이 묶음의 합
+  readonly rows: readonly CostRow[]
+}
+
 type CostBreakdownProps = {
   id?: string // 비용 단추의 aria-controls 가 가리킨다
-  rows: readonly CostRow[] // 값이 있는 요소, 그릴 차례대로
+  groups: readonly CostGroup[] // 값이 있는 요소, 그릴 차례대로. 값을 세는 요소가 없으면 비어 있다
   hourly: number // 합. 비용 단추와 같은 값
   monthly: number
   checkedOn: string // 요금 표를 확인한 날짜(YYYY-MM-DD)
 }
 
+const ROWS_LABEL = '요소마다의 비용'
+
 // 비용 단추 아래에 펼쳐지는 내역(SPEC-013 "내역"). 이름 메뉴와 같은 떠 있는 흰 면이다.
-// 줄이 많으면 줄 목록만 스크롤하고 합과 덧붙이는 말은 늘 보인다. 고를 것이 없어 목록이 포커스를 받는다(키보드로 스크롤할 수 있게)
-export function CostBreakdown({ id, rows, hourly, monthly, checkedOn }: CostBreakdownProps) {
+// 줄이 많으면 줄 목록만 스크롤하고 합과 덧붙이는 말은 늘 보인다. 고를 것이 없어 목록이 포커스를 받는다(키보드로 스크롤할 수 있게).
+// 리전이 둘 이상이면 줄이 리전마다 묶이고, 묶음의 머리에 리전의 이름과 그 합이 있다(SPEC-018)
+export function CostBreakdown({ id, groups, hourly, monthly, checkedOn }: CostBreakdownProps) {
   return (
     <div id={id} className="cost-breakdown" role="group" aria-label="비용 내역">
-      {rows.length === 0 ? (
+      {groups.length === 0 ? (
         <p className="cost-note">{NO_COST_TEXT}</p>
       ) : (
         // list-style 을 없앤 목록은 Safari 가 목록으로 읽지 않아 역할을 적는다
-        <ul className="cost-rows" role="list" aria-label="요소마다의 비용" tabIndex={0}>
-          {rows.map((row) => (
-            <CostRowView key={row.id} row={row} share={hourly > 0 ? row.hourly / hourly : 0} />
-          ))}
+        <ul className="cost-rows" role="list" aria-label={ROWS_LABEL} tabIndex={0}>
+          {groups.map((group) =>
+            group.name === null ? (
+              <CostRows key={group.id} rows={group.rows} total={hourly} />
+            ) : (
+              <li key={group.id} className="cost-region">
+                <p className="cost-row-head">
+                  <b>{group.name}</b> <span className="cost-row-price">{formatHourly(group.hourly)}</span>
+                </p>
+                <ul className="cost-region-rows" role="list" aria-label={`${group.name} ${ROWS_LABEL}`}>
+                  <CostRows rows={group.rows} total={hourly} />
+                </ul>
+              </li>
+            ),
+          )}
         </ul>
       )}
       <p className="cost-total">
@@ -40,6 +62,11 @@ export function CostBreakdown({ id, rows, hourly, monthly, checkedOn }: CostBrea
       <p className="cost-note">{checkedText(checkedOn)}</p>
     </div>
   )
+}
+
+// 줄들. total: 리전이 여럿이어도 모두의 합이다(막대끼리 견줄 수 있게)
+function CostRows({ rows, total }: { rows: readonly CostRow[]; total: number }) {
+  return rows.map((row) => <CostRowView key={row.id} row={row} share={total > 0 ? row.hourly / total : 0} />)
 }
 
 // share: 합에서 차지하는 몫(0~1). 막대는 장식이다(값은 글자가 말한다)

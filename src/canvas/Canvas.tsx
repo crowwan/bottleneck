@@ -17,16 +17,17 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useCallback, useContext, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
-import { firstRegionOf, type Architecture, type Kind, type SimElement } from '../sim/architecture'
+import { type Architecture, type Kind, type SimElement } from '../sim/architecture'
+import { regionLabelOf } from '../sim/regions'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
 import { DiagramFrames } from './DiagramFrames'
-import { diagramFramesOf } from '../frames/diagramRects'
+import { regionFramesOf } from '../frames/diagramRects'
 import { dragPreviewOf, type Dragged } from './dragPreview'
-import { blockBoxOf, clusterFrameOf, unionOf } from '../frames/frameRect'
+import { blockBoxOf, unionOf } from '../frames/frameRect'
 import { LandingSpots } from './LandingSpots'
 import { createRoadStore } from './roadStore'
 import { RoadContext } from './RoadContext'
@@ -98,8 +99,8 @@ type CanvasProps = {
   selection?: Selection | null
   // 캔버스를 가리는 것(SPEC-014 "가려지지 않게"). 넓은 화면은 조각과 펼친 그래프, 좁은 화면은 없다
   cover?: Cover
-  // 클러스터 안으로 들어간다(SPEC-017). 없으면(좁은 화면) 틀의 머리에 단추가 없다
-  onEnterCluster?(): void
+  // 그 리전(id)의 클러스터 안으로 들어간다(SPEC-017). 없으면(좁은 화면) 틀의 머리에 단추가 없다
+  onEnterCluster?(region: string): void
   // 안쪽 화면에 덮였는가(SPEC-017). 자리 · 배율 · 고른 것을 잃지 않게 그대로 두되 누르거나 읽히지 않는다
   covered?: boolean
   // "전체 보기" 옆의 정리 단추(SPEC-016). 넓은 화면은 화면 틀이 같은 단추를 띄우므로 좁은 화면에서만 받는다
@@ -127,12 +128,15 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
   // React Flow 가 잰 블록의 크기. 요소를 새로 만들어 넘길 때(고르기 · 옮기기) 같이 실어, 다시 재는 동안 블록이 숨지 않게 한다(toFlow 의 sizes)
   const [sizes, setSizes] = useState<BlockSizes>(NO_SIZES)
   const { nodes, edges, layout } = useFlow(architecture, editable, shown, sizes)
-  // 클러스터의 틀(SPEC-010)과 구성도의 틀(SPEC-016). 옮기는 동안 자리를 따라 커지고 줄어든다. 자리·이름·연결이 그대로면 다시 구하지 않는다
-  const clusterFrame = useMemo(() => clusterFrameOf(layout), [layout])
-  const diagramFrames = useMemo(() => diagramFramesOf(layout.elements, clusterFrame), [layout, clusterFrame])
-  const regionCode = firstRegionOf(architecture).code
-  // 가장 바깥의 틀과 모든 블록을 배지 · 이름표까지 감싼 네모. 전체 보기와 처음 자리가 이것에 맞춘다
-  const frame = useMemo(() => (layout.elements.length === 0 ? null : unionOf([...layout.elements.map(blockBoxOf), ...diagramFrames.slice(0, 1).map(({ rect }) => rect)])), [layout, diagramFrames])
+  // 리전마다의 클러스터 틀(SPEC-010)과 구성도의 틀(SPEC-016). 옮기는 동안 자리를 따라 커지고 줄어든다. 자리·이름·연결이 그대로면 다시 구하지 않는다
+  const regionFrames = useMemo(() => regionFramesOf(layout), [layout])
+  // 리전의 코드는 자리와 상관없이 바뀌므로 지금 아키텍처에서 읽는다
+  const drawnRegions = regionFrames.flatMap((drawn) => {
+    const region = architecture.regions.find(({ id }) => id === drawn.region)
+    return region ? [{ ...drawn, region, regionName: regionLabelOf(architecture, region.id) }] : []
+  })
+  // 리전마다 가장 바깥의 틀과 모든 블록을 배지 · 이름표까지 감싼 네모. 전체 보기와 처음 자리가 이것에 맞춘다
+  const frame = useMemo(() => (layout.elements.length === 0 ? null : unionOf([...layout.elements.map(blockBoxOf), ...regionFrames.flatMap(({ frames }) => frames.slice(0, 1)).map(({ rect }) => rect)])), [layout, regionFrames])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
   const roads = useMemo(() => createRoadStore(loop), [loop])
   // 올리면 뜨는 정보(#28): 대상·자리(tips)와 떠 있는 요소의 내용(tipValues). 층은 React Flow 밖에 그린다
@@ -150,6 +154,7 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
   // 끌고 있는 것과, 놓으면 들 틀 · 옮겨질 자리(SPEC-016)
   const [dragged, setDragged] = useState<Dragged | null>(null)
   const preview = useMemo(() => dragPreviewOf(layout, dragged), [layout, dragged])
+  const homesIn = (regionId: string) => preview.homes.filter(({ region }) => region === regionId).map(({ kind }) => kind)
   // 블록을 끄는 동안에는 고른 블록이 카드에 가려져도 캔버스를 밀지 않는다(포인터 밑에서 달아난다). 놓은 뒤에 민다
   const [dragging, setDragging] = useState(false)
   const pickedId = onlyElementId(selection)
@@ -224,11 +229,28 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
             {/* 뷰포트에 붙는 층(까닭은 LiveClusterFrame.tsx) */}
             <EdgeLabelRenderer>
               <GoneRoads />
-              <DiagramFrames frames={diagramFrames} regionCode={regionCode} homes={preview.homes} />
+              {drawnRegions.map(({ region, regionName, frames }) => (
+                <DiagramFrames key={region.id} frames={frames} regionCode={region.code} regionName={regionName} homes={homesIn(region.id)} />
+              ))}
               <LandingSpots spots={preview.spots} />
               <TraceLabels architecture={layout} />
             </EdgeLabelRenderer>
-            {clusterFrame && <LiveClusterFrame loop={loop} rect={clusterFrame} regionCode={regionCode} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} onEnter={onEnterCluster} />}
+            {drawnRegions.map(
+              ({ region, regionName, cluster }) =>
+                cluster && (
+                  <LiveClusterFrame
+                    key={region.id}
+                    loop={loop}
+                    rect={cluster}
+                    region={region}
+                    regionName={regionName}
+                    pickedId={pickedId}
+                    selected={shown?.type === 'cluster' && shown.region === region.id}
+                    onSelect={editActions && (() => editActions.select({ type: 'cluster', region: region.id }))}
+                    onEnter={onEnterCluster && (() => onEnterCluster(region.id))}
+                  />
+                ),
+            )}
             <InitialView refit={!editable} frame={frame} />
             {editable && <UncoverPicked picked={dragging ? null : picked} section={section} />}
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} tips={tips} inserting={inserting} onDragOver={setDragged} />
@@ -357,6 +379,10 @@ function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting, o
       over = next
       onDragOver(next)
     }
+    // 그 리전의 클러스터 틀(빈 글자) 또는 그 안의 것
+    function clusterPart(region: string, inside: string): HTMLElement | null {
+      return section.current?.querySelector<HTMLElement>(`.cluster-frame[data-region="${CSS.escape(region)}"] ${inside}`) ?? null
+    }
     function spotAt(element: HTMLElement, x: number, y: number) {
       return blockSpotAround(screenToFlowPosition({ x, y }, { snapToGrid: false }), blockSize(element))
     }
@@ -394,17 +420,18 @@ function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting, o
       focusElement: focusRequest.request,
       focusSelection(selection) {
         const elementId = onlyElementId(selection)
-        const head = selection.type === 'cluster' ? section.current?.querySelector<HTMLButtonElement>('button.cluster-frame-head') : null
+        const head = selection.type === 'cluster' ? clusterPart(selection.region, 'button.cluster-frame-head') : null
         if (elementId !== null) focusRequest.request(elementId)
         else (head ?? section.current)?.focus()
       },
       focusPicked(selection) {
         const elementId = onlyElementId(selection)
-        const picked = elementId === null ? 'button.cluster-frame-head' : `.react-flow__node[data-id="${CSS.escape(elementId)}"] .element-block`
-        tips.quietly(() => section.current?.querySelector<HTMLElement>(picked)?.focus())
+        const head = selection.type === 'cluster' ? clusterPart(selection.region, 'button.cluster-frame-head') : null
+        const block = elementId === null ? null : section.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(elementId)}"] .element-block`)
+        tips.quietly(() => (block ?? head)?.focus())
       },
-      clusterBox: () => section.current?.querySelector('.cluster-frame')?.getBoundingClientRect() ?? null,
-      focusEnter: () => section.current?.querySelector<HTMLButtonElement>('.cluster-frame-enter')?.focus(),
+      clusterBox: (region) => clusterPart(region, '')?.getBoundingClientRect() ?? null,
+      focusEnter: (region) => clusterPart(region, '.cluster-frame-enter')?.focus(),
       fitView: () => fitView(section.current),
       reveal(spots) {
         const element = section.current

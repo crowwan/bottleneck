@@ -12,6 +12,7 @@ import type { GroupFolds } from './useGroupFolds'
 
 type LiveClusterGroupProps = {
   loop: SimLoop
+  region: string // 어느 리전(id)의 클러스터인가
   picked: ComputeElement | null // 고른 Deployment, null 이면 클러스터를 고른 것이다
   folds: GroupFolds
   onEnter?(): void // 클러스터 안으로 들어간다(SPEC-017). 없으면(이미 안이면) 단추가 없다
@@ -19,9 +20,9 @@ type LiveClusterGroupProps = {
 }
 
 // 카드의 "지금" 끝에 오는 접는 묶음 "클러스터"(SPEC-014): 접히면 "파드 4 · 노드 3" 한 줄, 펴면 도는 계산을 그리는 클러스터 칸
-export function LiveClusterGroup({ loop, picked, folds, onEnter, enterRef }: LiveClusterGroupProps) {
+export function LiveClusterGroup({ loop, region, picked, folds, onEnter, enterRef }: LiveClusterGroupProps) {
   const [read] = useState(createClusterReader)
-  const data = useSimValue(loop, (result) => read(picked, clusterArchitecturesOf(loop), result))
+  const data = useSimValue(loop, (result) => read(picked, clusterArchitecturesOf(loop, region), result))
   if (data === null) return null
   return (
     <FieldGroup

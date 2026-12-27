@@ -25,6 +25,7 @@ const TWO: Architecture = {
 }
 const RESULT = readResult(createState(TWO))
 const SAME = {
+  regionId: SEOUL.id,
   current: TWO,
   stepped: TWO,
   nextCluster: () => {
@@ -33,20 +34,22 @@ const SAME = {
 }
 
 describe('SPEC-018 리전 여럿 — 보일 클러스터', () => {
-  it('Deployment 를 골랐으면 그것이 든 리전의 클러스터이고, 고르지 않았으면 첫 리전의 것이다. 노드 최대도 그 리전의 설정으로 본다', () => {
+  it('AC-18 받은 리전의 클러스터다. 다른 리전의 Deployment 를 골랐어도 그렇다. 노드 최대도 그 리전의 설정으로 본다', () => {
     const read = createShownClusterReader()
-    const shownOf = (pickedId: string | null) => {
-      const shown = read(pickedId, SAME, RESULT)
+    const shownOf = (regionId: string, pickedId: string | null) => {
+      const shown = read(pickedId, { ...SAME, regionId }, RESULT)
       return shown && [shown.region.code, shown.cluster.nodes.length, isNodeCapped(shown)]
     }
-    expect(shownOf('usApi')).toEqual(['us-east-1', 1, true])
-    expect(shownOf('api')).toEqual(['ap-northeast-2', 2, false])
-    expect(shownOf(null)).toEqual(['ap-northeast-2', 2, false])
+    for (const picked of ['usApi', 'api', null]) {
+      expect(shownOf('r1', picked), String(picked)).toEqual(['us-east-1', 1, true])
+      expect(shownOf(SEOUL.id, picked), String(picked)).toEqual(['ap-northeast-2', 2, false])
+    }
   })
 
-  it('그릴 값에는 그 리전의 Deployment 만 있고 리전의 코드가 있다', () => {
-    const data = createClusterReader()(deployment('usApi', 6, 'r1'), SAME, RESULT)
-    expect(data).toMatchObject({ regionCode: 'us-east-1', deployments: ['usApi'], hasOthers: false, waiting: 2 })
+  it('AC-18 그릴 값에는 그 리전의 Deployment 만 있고, 리전이 둘 이상이면 클러스터의 이름에 리전이 든다', () => {
+    const data = createClusterReader()(null, { ...SAME, regionId: 'r1' }, RESULT)
+    expect(data).toMatchObject({ name: '버지니아 · EKS 클러스터', regionCode: 'us-east-1', deployments: ['usApi'], hasOthers: false, waiting: 2 })
+    expect(data?.summary).toMatch(/^버지니아 · EKS 클러스터\. 노드 1\. /)
   })
 
   it('요소를 다른 리전으로 옮기거나 리전의 값을 바꾸면 계산이 달라진 것이다', () => {

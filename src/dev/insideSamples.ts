@@ -1,6 +1,6 @@
 import { clusterDataOf, type Workload } from '../cluster/clusterView'
 import { createInsideReader, type InsideData, type WaitingFor } from '../inside/insideView'
-import type { PodRequests } from '../sim/architecture'
+import { FIRST_REGION_ID, type PodRequests } from '../sim/architecture'
 import type { ClusterResult, PodPhase } from '../sim/cluster'
 import { exampleById, type ExampleId } from '../sim/examples'
 import { isDeployment } from '../sim/products'
@@ -54,7 +54,7 @@ function exampleAt(id: ExampleId, seconds: number, caption: string, picked: stri
   const { name, architecture } = exampleById(id)
   const deployment = architecture.elements.filter(isDeployment).find((element) => element.id === picked) ?? null
   const result = readResult(run(architecture, seconds * ONE_SECOND))
-  const data = createInsideReader()(deployment, { current: architecture, stepped: architecture, nextCluster: () => null }, result)
+  const data = createInsideReader()(deployment, { regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextCluster: () => null }, result)
   if (data === null) throw new Error('예시에 클러스터가 없다')
   return { caption: `예시 "${name}" ${caption}`, data }
 }
