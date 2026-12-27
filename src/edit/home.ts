@@ -39,6 +39,11 @@ function wayHome(elements: readonly SimElement[], block: SimElement, front: SimE
   }
 
   const byZone = (wanted: string) => elements.filter((element) => zoneOf(element) === wanted)
+  // 사용자와 리전 사이는 대개 블록 하나가 들 틈이 없다. 옆으로 찾으면 리전을 지나쳐 가므로 사용자들 아래에 둔다(사이의 열에 놓는 것은 "정리"다, SPEC-019)
+  if (zone === 'dns' && byZone('source').length > 0) {
+    const last = byZone('source').reduce((lowest, element) => (element.y > lowest.y ? element : lowest))
+    return { start: { x: last.x, y: last.y + TIDY_ROW }, step: DOWN }
+  }
   if (zone === 'regional') {
     const vpc = [...byZone('private'), ...byZone('public'), ...byZone('data')]
     if (vpc.length > 0) {
@@ -54,7 +59,7 @@ function wayHome(elements: readonly SimElement[], block: SimElement, front: SimE
   if (after) return { start: { x: Math.min(...after.map(({ x }) => x)) - TIDY_COLUMN, y: topOf(after) }, step: LEFT, reach: FAR }
   // SQS 만 있다. 틀 밖의 것은 양옆에, VPC 안의 것은 그 위에
   const [queue] = elements
-  if (zone === 'source') return { start: { x: queue.x - TIDY_COLUMN, y: queue.y }, step: LEFT }
+  if (zone === 'source' || zone === 'dns') return { start: { x: queue.x - TIDY_COLUMN, y: queue.y }, step: LEFT }
   if (zone === 'external') return { start: { x: queue.x + TIDY_COLUMN, y: queue.y }, step: RIGHT }
   return { start: { x: queue.x + TIDY_ASIDE, y: queue.y - TIDY_ROW }, step: UP }
 }

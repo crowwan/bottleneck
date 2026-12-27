@@ -39,8 +39,11 @@ function isAlwaysLate(connection: Connection, downstream: Downstream, latency: n
 // 기다림 한계 = 들어오는 호출마다 타임아웃에서 지연을 뺀 것(요청이 도착해서 기다릴 수 있는 시간) 가운데 가장 짧은 것
 // 지연만으로 타임아웃이 다 가는 호출은 어차피 모두 실패하므로, 다른 호출이 기다릴 자리를 없애지 않게 뺀다
 // 들어오는 호출이 없으면 0: 대기열을 쌓지 않는다(호출로 기다리는 쪽이 없다)
-export function waitLimitOf(calls: readonly { readonly timeout: number; readonly latency: number }[]): number {
-  const limits = calls.map(({ timeout, latency }) => timeout - latency).filter((limit) => limit > 0)
+// used 가 거짓인 호출(Route 53 이 지금 보내지 않는 길)은 보지 않는다. 쓰는 호출이 하나도 없으면 가장 긴 것이다: 앞 정책 때 서 있던 요청이 한꺼번에 버려지지 않게
+export function waitLimitOf(calls: readonly { readonly timeout: number; readonly latency: number; readonly used: boolean }[]): number {
+  const used = calls.filter((call) => call.used)
+  if (used.length === 0) return Math.max(0, ...calls.map(({ timeout, latency }) => timeout - latency))
+  const limits = used.map(({ timeout, latency }) => timeout - latency).filter((limit) => limit > 0)
   return limits.length > 0 ? Math.min(...limits) : 0
 }
 

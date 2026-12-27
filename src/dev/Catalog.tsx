@@ -29,7 +29,7 @@ import { createConnection, DEFAULT_DURATION, KINDS } from '../sim/architecture'
 import { BLANK_ARCHITECTURE, EXAMPLES, exampleById } from '../sim/examples'
 import { createElement, PRODUCTS, seoulOnly, type ProductId } from '../sim/products'
 import { readResult, type SimState } from '../sim/step'
-import { compute, connect, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, ROOMY_CLUSTER, run, source } from '../sim/testing'
+import { compute, connect, dns, HUNDRED, LARGE, loadBalancer, ONE_SECOND, queue, ROOMY_CLUSTER, run, source } from '../sim/testing'
 import { StatusBadge } from '../element/StatusBadge'
 import { SummaryView } from '../summary/Summary'
 import { baselineAt } from '../test/architectures'
@@ -47,6 +47,7 @@ import { LoadSections } from './LoadSections'
 import { OutageSections } from './OutageSections'
 import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
+import { RouteSections } from './RouteSections'
 import { RoadSections } from './RoadSections'
 import { ScaleSections } from './ScaleSections'
 import { Section } from './Section'
@@ -150,12 +151,13 @@ function tipsAfter(architecture: Architecture, seconds: number): Tip[] {
   })
 }
 
-// 올리면 뜨는 정보: 종류 일곱 개(작업 처리는 컴퓨트 둘째). 무너진 것·따라 무너진 것(원인 줄)·쌓이는 큐가 나오는 초당 1,500 과,
+// 올리면 뜨는 정보: 종류 여덟 개(작업 처리는 컴퓨트 둘째). 무너진 것·따라 무너진 것(원인 줄)·쌓이는 큐가 나오는 초당 1,500 과,
 // 큐가 따라 무너진(원인 작업 처리) 초당 1,000 · 200초
 const TIP_ROWS: ReadonlyArray<readonly [string, Tip[]]> = [
   ['기준 예시 초당 1,500 · 60초', tipsAfter(baselineAt(1500), 60)],
   ['기준 예시 초당 1,000 · 200초: 큐가 작업 처리를 따라 무너짐', tipsAfter(baselineAt(1000), 200).filter((tip) => tip.name === '큐')],
   ['늘리는 중인 EKS: 파드 줄과 노드 줄(가장 긴 글자)', tipsAfter(growingApi(), 12).filter((tip) => tip.name === 'API 서버')],
+  ['Route 53: 지나가는 양과 정책', tipsAfter(splitService(), 1).filter((tip) => tip.name === 'Route 53')],
 ]
 
 // 1초마다 파드를 하나씩 만드는 EKS. 12초 뒤에는 빈자리 둘을 채운 파드가 뜨는 중이고 나머지는 노드를 기다린다
@@ -166,6 +168,15 @@ function growingApi(): Architecture {
     regions: seoulOnly(),
     elements: [source('사용자', 5000), compute('API 서버', { count: 14, autoscale })],
     connections: [connect('사용자', 'API 서버')],
+  }
+}
+
+function splitService(): Architecture {
+  return {
+    duration: 300,
+    regions: seoulOnly(),
+    elements: [source('사용자', 500), dns('Route 53'), loadBalancer('ALB', 5000)],
+    connections: [connect('사용자', 'Route 53'), connect('Route 53', 'ALB')],
   }
 }
 
@@ -391,6 +402,8 @@ export function Catalog() {
           ))}
         </div>
       </Section>
+
+      <RouteSections />
 
       <RoadSections />
 
@@ -620,8 +633,8 @@ function EditSections() {
   )
 }
 
-// 컴퓨트 뒤에 이을 수 있는 종류(SPEC-001 의 짝 표에서 발생원만 빠진다)
-const PICKER_KINDS: readonly Kind[] = KINDS.filter((kind) => kind !== 'source')
+// 컴퓨트 뒤에 이을 수 있는 종류(SPEC-001 의 짝 표에서 발생원과 Route 53 만 빠진다)
+const PICKER_KINDS: readonly Kind[] = KINDS.filter((kind) => kind !== 'source' && kind !== 'dns')
 function useSampleText(initial: string): FieldText {
   const [text, setText] = useState(initial)
   return { text, onTextChange: setText, onCommit: () => undefined }

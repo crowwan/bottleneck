@@ -163,12 +163,12 @@ describe('SPEC-009 숫자 키로 이어 놓기 — 그 밖', () => {
     expect(selectedNames()).toHaveLength(2)
   })
 
-  it('AC-6 앱의 놓기 줄에 1~7 이 차례로 보이고 단추의 이름은 그대로다', () => {
+  it('AC-6 앱의 놓기 줄에 1~8 이 차례로 보이고 단추의 이름은 그대로다', () => {
     renderApp()
     const buttons = within(screen.getByRole('group', { name: '요소 놓기' })).getAllByRole('button')
 
-    expect(buttons.map((button) => within(button).getByText(/^\d$/).textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
-    const names = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']
+    expect(buttons.map((button) => within(button).getByText(/^\d$/).textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+    const names = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API', '나누는 곳']
     buttons.forEach((button, index) => expect(button).toHaveAccessibleName(names[index]))
   })
 

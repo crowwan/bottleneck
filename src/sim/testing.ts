@@ -4,12 +4,14 @@ import {
   createConnection,
   FIRST_REGION_ID,
   firstRegionOf,
+  isInRegion,
   type Architecture,
   type CacheSettings,
   type ClusterSettings,
   type ComputeSettings,
   type Connection,
   type DbSettings,
+  type DnsSettings,
   type ExternalApiSettings,
   type LoadShape,
   type NodeSettings,
@@ -68,10 +70,22 @@ export function queue(id: string, settings: Partial<QueueSettings> = {}): SimEle
   return { ...element, settings: { ...element.settings, ...settings } }
 }
 
+export function dns(id: string, settings: Partial<DnsSettings> = {}): SimElement {
+  const element = createElement('route53', place(id))
+  if (element.kind !== 'dns') throw new Error('Route 53 은 나누는 곳이다')
+  return { ...element, settings: { ...element.settings, ...settings } }
+}
+
+// 그 리전(id)에 든 요소
+export function inRegion(region: string, element: SimElement): SimElement {
+  if (!isInRegion(element)) throw new Error(`${element.id} 는 틀 밖의 것이다`)
+  return { ...element, region }
+}
+
 export function connect(
   from: string,
   to: string,
-  values: Partial<Pick<Connection, 'share' | 'timeout' | 'retries'>> = {},
+  values: Partial<Omit<Connection, 'id' | 'from' | 'to'>> = {},
 ): Connection {
   return { ...createConnection(`${from}-${to}`, from, to), ...values }
 }

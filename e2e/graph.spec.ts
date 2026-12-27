@@ -130,13 +130,13 @@ test.describe('SPEC-014 그래프 판과 작은 그래프(SPEC-005 의 규칙)',
     expect(await downs.evaluate((path) => getComputedStyle(path).stroke)).toBe('rgb(200, 30, 30)') // --color-down
   })
 
-  test('AC-15 1280×720 에서 놓기 줄의 종류 일곱과 되돌리기·다시 하기·알아보기·단축키가 스크롤 없이 다 보인다', async ({ page }) => {
+  test('AC-15 1280×720 에서 놓기 줄의 종류 여덟과 되돌리기·다시 하기·알아보기·단축키가 스크롤 없이 다 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
     const kinds = kindsOf(page)
     expect(await kinds.evaluate((list) => list.scrollHeight - list.clientHeight)).toBe(0)
-    await expect(kinds.getByRole('button')).toHaveCount(7)
+    await expect(kinds.getByRole('button')).toHaveCount(8)
     const tools = ['되돌리기', '다시 하기', '알아보기', '단축키'].map((name) => railOf(page).getByRole('button', { name }))
     for (const button of [...(await kinds.getByRole('button').all()), ...tools]) {
       await expect(button).toBeInViewport({ ratio: 1 })

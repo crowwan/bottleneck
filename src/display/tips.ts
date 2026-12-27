@@ -2,7 +2,7 @@
 // 이름, "종류 · 제품 · 주요 설정" 한 줄, 값 목록([이름, 값]). 상태와 배지 글자는 블록 값(blocks.ts)의 것을 그대로 쓴다.
 // 블록의 숫자는 하나(얼마나 찼나)라 나머지 값은 모두 여기에 이름과 함께 있다(SPEC-016)
 import type { ElementBlockProps } from '../element/ElementBlock'
-import type { ElementState } from '../element/kinds'
+import { POLICY_LABELS, type ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { PRODUCTS } from '../sim/products'
@@ -75,6 +75,8 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
         ['오류율', formatErrorRate(source?.errorRate ?? 0)],
       ]
     }
+    case 'dns':
+      return [['지나가는 양', perSecond(values.incoming)]]
     case 'loadBalancer':
       return [...loadRows(values), ...when(values.rejected, [REJECTED_TERM, perSecond(values.rejected)])]
     case 'compute':
@@ -127,7 +129,7 @@ function causeRows(values: ElementResult, architecture: Architecture): TipRow[] 
   return [[CAUSE_TERM, names.join(', ')]]
 }
 
-// 한 줄의 셋째 조각. 값 목록에 없는 설정만: 컴퓨트의 개수(자동 확장이면 범위), DB 의 동시 처리 수
+// 한 줄의 셋째 조각. 값 목록에 없는 설정만: 컴퓨트의 개수(자동 확장이면 범위), DB 의 동시 처리 수, Route 53 의 정책
 function mainSetting(element: SimElement): string | null {
   switch (element.kind) {
     case 'compute': {
@@ -138,6 +140,8 @@ function mainSetting(element: SimElement): string | null {
     }
     case 'db':
       return `동시 ${element.settings.concurrency}`
+    case 'dns':
+      return POLICY_LABELS[element.settings.policy]
     default:
       return null
   }

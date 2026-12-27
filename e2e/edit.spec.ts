@@ -105,11 +105,11 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('SPEC-003 놓고 잇기 — 화면 틀(넓은 화면)', () => {
-  test('AC-1 오른쪽에 종류 일곱 개의 놓기 줄(폭 64)이 보이고, 고른 것이 있을 때만 왼쪽에 카드(폭 288)가 뜬다(SPEC-014 로 바뀜)', async ({
+  test('AC-1 오른쪽에 종류 여덟 개의 놓기 줄(폭 64)이 보이고, 고른 것이 있을 때만 왼쪽에 카드(폭 288)가 뜬다(SPEC-014 로 바뀜)', async ({
     page,
   }) => {
-    await expect(paletteOf(page).getByRole('button')).toHaveCount(7)
-    for (const name of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']) {
+    await expect(paletteOf(page).getByRole('button')).toHaveCount(8)
+    for (const name of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API', '나누는 곳']) {
       await expect(paletteOf(page).getByRole('button', { name })).toBeVisible()
     }
     await expect(panelOf(page)).toHaveCount(0)

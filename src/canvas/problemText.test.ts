@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { Problem } from '../sim/validate'
+import { warningsOf, type Problem } from '../sim/validate'
 import type { RejectReason } from '../edit/commands'
 import { KINDS, type Kind } from '../sim/architecture'
-import { connectReasonText, insertHintText, insertReasonText, placeAfterReasonText, problemText } from './problemText'
+import { createElement, seoulOnly } from '../sim/products'
+import { connectReasonText, insertHintText, insertReasonText, placeAfterReasonText, problemText, WARNING_TEXTS } from './problemText'
 
 describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
   it.each<[Problem, string]>([
@@ -16,6 +17,7 @@ describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
       { code: 'duplicateConnection', target: 'connection', id: 'c5', field: null },
       '연결 c5: 같은 앞·뒤를 잇는 두 번째 연결이다',
     ],
+    [{ code: 'regionTaken', target: 'connection', id: 'c7', field: null }, '연결 c7: 같은 Route 53 에서 같은 리전으로 가는 두 번째 연결이다'],
     [{ code: 'cycle', target: 'connection', id: 'c6', field: null }, '연결 c6: 순환을 이룬다'],
     [{ code: 'outOfRange', target: 'element', id: 'db', field: 'workTime' }, '요소 db 의 workTime: 범위를 벗어났다'],
     [
@@ -43,10 +45,19 @@ describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
   })
 })
 
+describe('SPEC-019 리전에 나누기 — 막지 않는 문제를 글자로', () => {
+  it('AC-3 나가는 연결이 없는 Route 53', () => {
+    const route53 = createElement('route53', { id: 'dns', name: '이름', x: 0, y: 0 })
+    const warnings = warningsOf({ duration: 300, regions: seoulOnly(), elements: [route53], connections: [] })
+    expect(warnings.map(({ code }) => WARNING_TEXTS[code])).toEqual(['Route 53 에서 나가는 연결이 없습니다'])
+  })
+})
+
 describe('SPEC-003 놓고 잇기 — 이을 수 없는 이유를 글자로', () => {
   it.each<[RejectReason, string]>([
     ['pairNotAllowed', '이 종류로는 이을 수 없습니다'],
     ['duplicateConnection', '이미 이어져 있습니다'],
+    ['regionTaken', '이 리전에는 이미 이어져 있습니다'],
     ['cycle', '되돌아오는 길이 생깁니다'],
   ])('AC-12 이유 %s 는 "%s" 로 보인다', (reason, text) => {
     expect(connectReasonText(reason)).toBe(text)
@@ -61,7 +72,7 @@ describe('SPEC-009 숫자 키로 이어 놓기 — 이어 놓을 수 없는 이�
   it('AC-3 그 종류만 이을 수 없으면 종류의 이름을 조사와 함께 적는다', () => {
     const texts = KINDS.map((kind) => placeAfterReasonText('API 서버', kind, ['loadBalancer']))
     expect(texts).toEqual(
-      ['발생원은', '로드 밸런서는', '컴퓨트는', '큐는', '캐시는', 'DB는', '외부 API는'].map((topic) => `API 서버 뒤에 ${topic} 이어 놓을 수 없습니다`),
+      ['발생원은', '로드 밸런서는', '컴퓨트는', '큐는', '캐시는', 'DB는', '외부 API는', '나누는 곳은'].map((topic) => `API 서버 뒤에 ${topic} 이어 놓을 수 없습니다`),
     )
   })
 

@@ -3,6 +3,7 @@
 // 같은 객체면 구해 둔 것을 쓰고 새 객체(= 아키텍처가 바뀜)일 때만 다시 구한다
 import { connectionMode, type Architecture, type Connection, type ConnectionMode, type SimElement } from './architecture'
 import { latencyMsBetween, placeOf } from './regions'
+import { routesOf, type Route } from './routes'
 
 export type Topology = {
   // 앞 요소가 늘 뒤 요소보다 먼저 오는 순서. 순서가 정해지지 않는 요소끼리는 놓인 순서를 따른다
@@ -13,6 +14,9 @@ export type Topology = {
   readonly modeOf: (connection: Connection) => ConnectionMode
   // 호출의 두 끝 사이의 왕복 지연(초, SPEC-018). 넣기와 꺼내기는 0
   readonly latencyOf: (connection: Connection) => number
+  // Route 53 을 지나는 길(SPEC-019). 사용자의 연결과 이은 차례대로
+  readonly routes: readonly Route[]
+  readonly isDns: (elementId: string) => boolean
 }
 
 const cached = new WeakMap<Architecture, Topology>()
@@ -66,7 +70,7 @@ function buildTopology(architecture: Architecture): Topology {
   )
   const latencyOf = (connection: Connection) => latencies.get(connection.id) ?? 0
 
-  return { order, incoming: connectionsInto, outgoing: connectionsOutOf, modeOf, latencyOf }
+  return { order, incoming: connectionsInto, outgoing: connectionsOutOf, modeOf, latencyOf, routes: routesOf(architecture), isDns: (id) => kinds.get(id) === 'dns' }
 }
 
 function groupBy(connections: readonly Connection[], keyOf: (connection: Connection) => string) {

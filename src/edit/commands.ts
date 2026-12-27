@@ -74,6 +74,9 @@ export type EditCommand =
   // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 모양은 setSettings(발생원)로 바꾼다
   | { readonly type: 'setDuration'; readonly duration: number }
   | { readonly type: 'setConnectionValues'; readonly id: string; readonly values: ConnectionValues }
+  // 정책에 딸린 값(SPEC-019). 둘 다 Route 53 에서 나가는 연결에만, 아니면 kindMismatch. 정책 자체는 setSettings 로 바꾼다
+  | { readonly type: 'setWeight'; readonly id: string; readonly weight: number }
+  | { readonly type: 'setPrimary'; readonly id: string } // 이 연결의 리전을 주로. 같은 Route 53 의 나머지는 예비가 된다
 
 // 받지 않은 이유. 검사의 문제 코드(짝·이미 이어짐·순환·자기 자신·범위·최소>최대·없는 요소·모양·시험 길이)에 명령의 것을 더한다
 export type RejectReason = ProblemCode | 'unknownConnection' | 'kindMismatch' | 'emptyName' | 'alreadyConnected'
@@ -147,6 +150,10 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       return checked({ ...architecture, duration: command.duration }, 'architecture', null, NOTHING_CREATED, nextId)
     case 'setConnectionValues':
       return setConnectionValues(architecture, command.id, command.values, nextId)
+    case 'setWeight':
+      return updateRoutes(architecture, command.id, (connection) => (connection.id === command.id ? { ...connection, weight: command.weight } : connection), nextId)
+    case 'setPrimary':
+      return updateRoutes(architecture, command.id, (connection) => ({ ...connection, primary: connection.id === command.id }), nextId)
   }
 }
 
@@ -292,12 +299,11 @@ function insertElement(architecture: Architecture, connection: string, what: Ins
   const replaced = architecture.connections.find(({ id }) => id === connection)
   const ends = endsOf(architecture, connection)
   if (replaced === undefined || ends === null) return rejected('unknownConnection')
-  const { share, timeout, retries } = replaced
   const id = 'kind' in what ? elementId(nextId) : what.id
   const [front, back] = [connectionId(nextId + 1), connectionId(nextId + 2)]
   const opened = withConnections(
     { ...architecture, connections: architecture.connections.filter((each) => each !== replaced) },
-    { ...createConnection(front, replaced.from, id), share, timeout, retries },
+    { ...replaced, id: front, to: id },
     createConnection(back, id, replaced.to),
   )
 
@@ -492,4 +498,13 @@ function setConnectionValues(architecture: Architecture, id: string, values: Con
     connections: architecture.connections.map((connection) => (connection.id === id ? { ...connection, ...values } : connection)),
   }
   return checked(next, 'connection', id, NOTHING_CREATED, nextId)
+}
+
+// id 의 연결이 나가는 Route 53 의 연결들을 바꾼다
+function updateRoutes(architecture: Architecture, id: string, update: (connection: Connection) => Connection, nextId: number): CommandResult {
+  const ends = endsOf(architecture, id)
+  if (ends === null) return rejected('unknownConnection')
+  if (ends.from.kind !== 'dns') return rejected('kindMismatch')
+  const connections = architecture.connections.map((connection) => (connection.from === ends.from.id ? update(connection) : connection))
+  return checked({ ...architecture, connections }, 'connection', id, NOTHING_CREATED, nextId)
 }

@@ -175,7 +175,7 @@ test.describe('SPEC-009 숫자 키로 이어 놓기', () => {
 
   test('AC-6 1280×720 에서 숫자가 단추 안에 있고 그림·이름과 겹치지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
-    for (const [index, name] of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API'].entries()) {
+    for (const [index, name] of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API', '나누는 곳'].entries()) {
       const button = paletteButton(page, name)
       const digit = await boxOf(button.getByText(String(index + 1), { exact: true }))
       const outer = await boxOf(button)

@@ -13,8 +13,17 @@ interface SourceBlockProps {
   primary: string
 }
 
+// Route 53(SPEC-019). 한도가 없어 게이지 없이 지나가는 양만 보이고, 나가는 연결이 없을 때만 배지가 붙는다
+interface DnsBlockProps {
+  kind: 'dns'
+  name: string
+  state: ElementState
+  badge?: string
+  primary: string
+}
+
 interface MeasuredBlockProps {
-  kind: Exclude<Kind, 'source'>
+  kind: Exclude<Kind, 'source' | 'dns'>
   name: string
   state: ElementState
   // 게이지가 찬 정도. 사용률(0~1, 100% 를 넘으면 1 보다 크다), 큐는 대기 시간 ÷ 기다려도 되는 시간.
@@ -28,7 +37,7 @@ interface MeasuredBlockProps {
   badge?: string
 }
 
-export type ElementBlockProps = SourceBlockProps | MeasuredBlockProps
+export type ElementBlockProps = SourceBlockProps | DnsBlockProps | MeasuredBlockProps
 
 // 블록 값이 아니라 캔버스가 붙이는 표시
 type BlockMarks = {
@@ -64,7 +73,7 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
       data-dimmed={props.dimmed || undefined}
     >
       <KindIcon kind={props.kind} />
-      {props.kind !== 'source' && <Gauge usage={props.usage} cells={props.cells} before={props.usageBefore} />}
+      {'usage' in props && <Gauge usage={props.usage} cells={props.cells} before={props.usageBefore} />}
       <span className="element-block-primary">{props.primary}</span>
       {(state !== 'ok' || badge !== undefined) && (
         <span className="element-block-badge" aria-hidden="true">
@@ -78,10 +87,10 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
   )
 }
 
-// 블록 이름의 셋째 조각: 발생원은 보내는 양, 큐는 대기(기다려도 되는 시간의 몇 %), 그 밖은 사용률(없으면 "사용률 없음").
+// 블록 이름의 셋째 조각: 발생원은 보내는 양, Route 53 은 지나가는 양, 큐는 대기(기다려도 되는 시간의 몇 %), 그 밖은 사용률(없으면 "사용률 없음").
 // 모두 블록의 숫자 그대로라 보이는 글자와 읽히는 글자가 같다
 function readingOf(props: ElementBlockProps): string {
-  if (props.kind === 'source') return props.primary
+  if (!('usage' in props)) return props.primary
   if (props.kind === 'queue') return `대기 ${props.primary}`
   if (props.usage === null) return '사용률 없음'
   return `사용률 ${props.primary}`
