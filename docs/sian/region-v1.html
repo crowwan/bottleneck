@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 여러 리전 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck v0.5 시안. 여러 리전에 서비스를 두는 구성을 그려 본다. 리전을 만드는 법(복제 · 빈 리전 · 요소의 속성), 트래픽을 나누는 요소(Route 53 · Global Accelerator), 화면에서 보는 법(한 캔버스에 쌓기 · 세계 화면에서 들어가기), v0.5 에 넣을 계산(지연 · 리전 장애와 넘어가기 · 데이터 복제)을 고른다. 서울과 버지니아 두 리전으로 나누는 법과 리전 장애를 만져 본다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 넷, 아래로 만져 보기(장면 넷) → 새로 드는 값 → 정해 두려는 것 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --edge:#737A85; --down:#C81E1E; --road:#B9BEC7;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top{display:flex;flex-direction:column;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 만져 보기 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px}
+.tabs button{border:1px solid var(--rule);background:#fff;border-radius:999px;padding:7px 14px;min-height:40px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.tabs button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.tabs button i{font-style:normal;font-size:12px;padding:0 6px;border-radius:999px;border:1px dashed currentColor;opacity:.75}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;border-top:1px solid var(--rule);font-size:14px;min-height:60px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:8px 12px;min-height:40px;cursor:pointer;border-left:1px solid var(--rule)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+.btn{border:1px solid var(--rule);background:#fff;border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn[aria-pressed=true]{border-color:var(--down);color:var(--down);box-shadow:inset 0 0 0 1px var(--down);font-weight:600}
+.time{display:flex;align-items:center;gap:8px;margin-left:auto}
+.time input{width:min(240px,40vw);accent-color:var(--ink)}
+.time b{font-variant-numeric:tabular-nums;min-width:74px}
+.sum{display:flex;flex-wrap:wrap;gap:4px 18px;padding:10px 16px;border-top:1px solid var(--rule);font-size:14px;color:var(--muted)}
+.sum b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sum .bad,.sum .bad b{color:var(--down)}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule);background:var(--canvas)}
+.scroll svg{display:block;min-width:820px;width:100%;height:auto}
+.hint{padding:10px 16px 12px;font-size:14px;border-top:1px solid var(--rule)}
+.hint small{display:block;color:var(--muted);font-size:13px}
+.line{border-top:1px solid var(--rule);padding:8px 16px 4px}
+.line svg{display:block;width:100%;height:auto}
+
+/* 캔버스의 것 */
+svg text{font-family:var(--font);fill:var(--ink)}
+.blk rect{fill:#fff;stroke:var(--line);stroke-width:1}
+.blk .ic{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.blk .track{fill:#E9EBEE;stroke:none}
+.blk .fill{fill:var(--ink);stroke:none}
+.blk .num{font-size:11.5px;font-weight:700;text-anchor:middle}
+.blk .nm{font-size:10.5px;fill:var(--muted);text-anchor:middle}
+.blk.down>rect:first-child{stroke:var(--down);stroke-width:2;stroke-dasharray:5 3}
+.blk.down .ic{stroke:var(--down)} .blk.down .fill{fill:var(--down)} .blk.down .num{fill:var(--down)}
+.blk.dead{opacity:.38}
+.blk.ghost>rect:first-child{fill:none;stroke:#AEB4BD;stroke-dasharray:4 4}
+.rg{fill:none;stroke:#8A919C;stroke-width:1.3;stroke-dasharray:12 7}
+.vpc{fill:none;stroke:#7B828D;stroke-width:1.2}
+.sub{fill:#FAFAFB;stroke:none}
+.clu{fill:none;stroke:#8A919C;stroke-dasharray:2 3}
+.fl{font-size:10px;fill:var(--muted)}
+.nd{fill:#6B7280}
+.road{fill:none;stroke:var(--road);stroke-linecap:butt}
+.road.bad{stroke:var(--down);stroke-dasharray:7 5}
+.road.thin{stroke-dasharray:3 4;stroke:#8A919C}
+.over{fill:none;stroke:var(--down)}
+.rl{font-size:10.5px;fill:var(--muted);text-anchor:middle;paint-order:stroke;stroke:var(--canvas);stroke-width:4px}
+.rl.bad{fill:var(--down);font-weight:700}
+.badge rect{fill:var(--down)} .badge text{fill:#fff;font-size:10.5px;font-weight:700;text-anchor:middle}
+.tag rect{fill:#fff;stroke:var(--line)} .tag text{font-size:10.5px;text-anchor:middle}
+.hit{cursor:pointer}
+.hit rect{fill:#fff;stroke:var(--ink);stroke-width:1}
+.hit text{font-size:11.5px;font-weight:600;text-anchor:middle}
+.hit.add rect{fill:none;stroke:#8A919C;stroke-dasharray:6 5}
+.hit.add text{font-size:13px}
+.hit.on rect{fill:var(--ink)} .hit.on text{fill:#fff}
+.card>rect{fill:#fff;stroke:var(--line)}
+.card .t{font-size:12.5px;font-weight:700}
+.card .v{font-size:11.5px;fill:var(--muted)}
+.card.dead>rect{stroke:var(--down);stroke-dasharray:5 3}
+
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:600px}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td b{font-variant-numeric:tabular-nums}
+.tables{overflow-x:auto}
+.fixed{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px 20px;font-size:14px}
+.fixed li{padding-left:12px;border-left:2px solid var(--rule)}
+.fixed li small{display:block;color:var(--muted);font-size:13px}
+.sec{display:flex;flex-direction:column;gap:10px}
+@media (prefers-reduced-motion:no-preference){.road,.blk .fill{transition:stroke-width .2s,width .2s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>여러 리전에 서비스를 두면</h1>
+    <p class="lead">v0.5 시안입니다. 서울과 버지니아 두 리전으로 그려 봤습니다. 넷을 고르면 아래 그림이 그 방식으로 바뀝니다.</p>
+  </header>
+
+  <form class="pick" id="pick" aria-label="고를 것 넷">
+    <fieldset>
+      <legend>① 리전을 만드는 법</legend>
+      <label class="opt"><input type="radio" name="make" value="copy"><span>지금 리전을 복제<span class="rec">추천</span><small>같은 구성이 통째로 생기고, 그 뒤에 따로 고친다</small></span></label>
+      <label class="opt"><input type="radio" name="make" value="empty"><span>빈 리전을 더하기<small>틀만 생기고 요소는 하나씩 끌어다 놓는다</small></span></label>
+      <label class="opt"><input type="radio" name="make" value="prop"><span>요소마다 리전을 고르기<small>카드에서 리전을 바꾸면 그 리전의 틀로 간다</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>② 트래픽을 나누는 것</legend>
+      <label class="opt"><input type="radio" name="route" value="r53"><span>Route 53 블록<span class="rec">추천</span><small>지연 기반 · 가중치 · 장애 조치 가운데 고른다</small></span></label>
+      <label class="opt"><input type="radio" name="route" value="ga"><span>Global Accelerator 도 같이<small>DNS 를 기다리지 않아 더 빨리 넘어간다</small></span></label>
+      <label class="opt"><input type="radio" name="route" value="share"><span>선의 비율만<small>새 요소 없이 지금처럼. 장애가 나도 넘어가지 않는다</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>③ 화면에서 보는 법</legend>
+      <label class="opt"><input type="radio" name="view" value="stack"><span>한 캔버스에 위아래로<span class="rec">추천</span><small>넘어가는 흐름이 한 화면에 보인다</small></span></label>
+      <label class="opt"><input type="radio" name="view" value="fold"><span>위아래로 + 접기<small>리전을 접으면 요약 카드가 된다</small></span></label>
+      <label class="opt"><input type="radio" name="view" value="world"><span>세계 화면에서 들어가기<small>리전은 카드, 누르면 그 안으로(클러스터처럼)</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>④ v0.5 에 넣을 계산</legend>
+      <label class="opt"><input type="radio" name="scope" value="route"><span>나누기와 지연까지<small>어느 사용자가 어느 리전으로 가고 얼마나 걸리나</small></span></label>
+      <label class="opt"><input type="radio" name="scope" value="fail"><span>+ 리전 장애와 넘어가기<span class="rec">추천</span><small>한 리전이 죽으면 남은 리전이 버티는가</small></span></label>
+      <label class="opt"><input type="radio" name="scope" value="data"><span>+ 데이터의 쓰기 리전과 복제<small>읽기 · 쓰기를 나눠 세야 해서 일이 가장 크다</small></span></label>
+    </fieldset>
+    <label class="memo">다르게 하고 싶은 것<textarea id="note" placeholder="예: 리전은 셋까지 그리고 싶다"></textarea></label>
+    <div id="status" role="status"></div>
+  </form>
+
+  <section class="look" aria-label="만져 보기">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="ctl" id="ctl"></div>
+    <div class="sum" id="sum"></div>
+    <div class="scroll"><svg id="cv" viewBox="0 0 1000 540" role="img" aria-label="두 리전의 구성도"></svg></div>
+    <div class="line" id="line" hidden></div>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <section class="sec">
+    <h2>새로 드는 값</h2>
+    <div class="tables"><table>
+      <thead><tr><th>값</th><th>이 시안에서 쓴 것</th><th>무엇이 정하나</th></tr></thead>
+      <tbody>
+        <tr><td>사용자와 리전 사이의 지연</td><td>한국 ↔ 서울 <b>10ms</b>, 한국 ↔ 버지니아 <b>190ms</b>, 미국 동부 ↔ 버지니아 <b>15ms</b></td><td>사용자의 위치와 리전의 거리</td></tr>
+        <tr><td>장애를 알아채는 시간</td><td>Route 53 <b>90초</b>, Global Accelerator <b>30초</b></td><td>상태 확인의 간격 × 실패 횟수 (30초 × 3, 10초 × 3)</td></tr>
+        <tr><td>다 넘어가는 시간</td><td>Route 53 <b>60초</b> 더, Global Accelerator <b>0초</b></td><td>DNS 답을 붙들고 있는 시간(TTL)</td></tr>
+        <tr><td>남은 리전이 따라잡는 시간</td><td>노드 하나에 <b>40초</b></td><td>지금 앱의 확장 설정 그대로</td></tr>
+        <tr><td>리전 사이의 복제</td><td>약 <b>1초</b> 뒤, 쓰기는 <b>20%</b></td><td>DB 의 복제 방식, 요청 가운데 쓰기의 몫</td></tr>
+      </tbody>
+    </table></div>
+    <p class="lead">모두 시안의 어림입니다. 스펙을 쓸 때 공식 문서에서 값을 확인하고 출처를 답니다.</p>
+  </section>
+
+  <section class="sec">
+    <h2>고르지 않고 이렇게 두려는 것</h2>
+    <ul class="fixed">
+      <li>리전은 셋까지<small>고를 수 있는 리전은 서울 · 도쿄 · 버지니아 · 프랑크푸르트</small></li>
+      <li>사용자 블록에 위치가 생긴다<small>한국 · 일본 · 미국 동부 · 유럽 가운데 고른다</small></li>
+      <li>앞 버전의 문서는 그대로 열린다<small>서울 리전 하나짜리 구성으로</small></li>
+      <li>비용은 리전마다 더해 보여 준다<small>요금표는 서울 것을 같이 쓴다. 리전별 요금과 리전 사이 전송 요금은 나중</small></li>
+      <li>가용 영역 장애는 이번에 넣지 않는다<small>리전 장애를 넣은 뒤 같은 방식으로</small></li>
+    </ul>
+    <p class="lead">다르게 하고 싶으면 위의 메모 칸에 적어 주세요.</p>
+  </section>
+</div>
+
+<script>
+const REC={make:'copy',route:'r53',view:'stack',scope:'fail'}, KEYS=Object.keys(REC);
+const picks={...REC,note:''};
+const $=id=>document.getElementById(id);
+const SCENES=[['make','리전 더하기'],['route','나누기'],['fail','리전 장애'],['data','데이터']];
+const st={scene:'make',added:false,policy:'lat',fail:false,t:30,open:{S:true,V:true}};
+
+/* ── 어림 계산 ── */
+const USERS={KR:300,US:200}, LAT={KR:{S:10,V:190},US:{S:190,V:15}}, NAME={S:'서울',V:'버지니아'}, GROUP={KR:'한국 사용자',US:'미국 사용자'};
+const PER=100, BASE=60, T0=60, WRITE=.2, PROMOTE=120;
+const ROUTE={r53:{name:'Route 53',detect:90,ttl:60},ga:{name:'Global Accelerator',detect:30,ttl:0},share:{name:'',detect:Infinity,ttl:0}};
+const POLICY={lat:'지연 기반',weight:'가중치 50:50',failover:'장애 조치'};
+function baseShare(){
+  if(picks.route==='share'||st.policy==='lat') return {KR:{S:1,V:0},US:{S:0,V:1}};
+  if(st.policy==='weight') return {KR:{S:.5,V:.5},US:{S:.5,V:.5}};
+  return {KR:{S:1,V:0},US:{S:1,V:0}};
+}
+function movedAt(t){
+  if(!st.fail) return 0;
+  const r=ROUTE[picks.route], from=T0+r.detect;
+  if(t<from) return 0;
+  return r.ttl?Math.min(1,(t-from)/r.ttl):1;
+}
+function run(upto){
+  const nodes={S:4,V:3}, wait={S:0,V:0}, series=[], b=baseShare(); let out=null;
+  for(let t=0;t<=300;t++){
+    const dead=st.fail&&t>=T0, m=movedAt(t), flow={};
+    for(const g of ['KR','US']) flow[g]={S:USERS[g]*b[g].S*(1-m),V:USERS[g]*(b[g].V+b[g].S*m)};
+    const inn={S:flow.KR.S+flow.US.S,V:flow.KR.V+flow.US.V};
+    const cap={S:dead?0:nodes.S*PER,V:nodes.V*PER};
+    const served={S:Math.min(inn.S,cap.S),V:Math.min(inn.V,cap.V)};
+    const lost={S:inn.S-served.S,V:inn.V-served.V};
+    series.push((lost.S+lost.V)/(USERS.KR+USERS.US));
+    if(t===upto) out={t,dead,m,flow,inn,cap,served,lost,nodes:{...nodes}};
+    for(const r of ['S','V']){
+      if(r==='S'&&dead){wait.S=0;continue}
+      if(inn[r]/cap[r]>.7&&nodes[r]<8){if(++wait[r]>=40){nodes[r]++;wait[r]=0}} else wait[r]=0;
+    }
+  }
+  return {...out,series,err:series[upto]};
+}
+function groupOf(o,g){
+  let ok=0,ms=0;
+  for(const r of ['S','V']){
+    const f=o.flow[g][r]; if(!f) continue;
+    const good=f*(o.inn[r]?o.served[r]/o.inn[r]:0);
+    ok+=good; ms+=good*(LAT[g][r]+BASE+(o.lost[r]>0&&o.cap[r]>0?400:0));
+  }
+  return {ms:ok>0?Math.round(ms/ok):null,err:1-ok/USERS[g]};
+}
+
+/* ── 그리기 ── */
+const W=84,H=70,YS=24,YV=284,RX=330,RW=630,RH=225,BY=78;
+const BX={alb:400,api:590,db:800};
+const ICON={
+  user:'<circle class="ic" cx="42" cy="17" r="6"/><path class="ic" d="M30 35c2-9 22-9 24 0"/>',
+  lb:'<circle class="ic" cx="31" cy="24" r="3"/><path class="ic" d="M34 24h17M41 24l10-9M41 24l10 9"/><circle class="ic" cx="54" cy="14" r="2.4"/><circle class="ic" cx="54" cy="24" r="2.4"/><circle class="ic" cx="54" cy="34" r="2.4"/>',
+  server:'<rect class="ic" x="30" y="10" width="24" height="7" rx="1.5"/><rect class="ic" x="30" y="20" width="24" height="7" rx="1.5"/><rect class="ic" x="30" y="30" width="24" height="7" rx="1.5"/>',
+  db:'<ellipse class="ic" cx="42" cy="14" rx="11" ry="4"/><path class="ic" d="M31 14v18c0 2.2 4.9 4 11 4s11-1.8 11-4V14M31 23c0 2.2 4.9 4 11 4s11-1.8 11-4"/>',
+  globe:'<circle class="ic" cx="42" cy="22" r="12"/><path class="ic" d="M30 22h24M42 10c-6 6-6 18 0 24M42 10c6 6 6 18 0 24"/>'
+};
+const pct=v=>Math.round(v*100), num=v=>Math.round(v).toLocaleString('ko-KR');
+function block(x,y,icon,name,o={}){
+  const cls=['blk',o.dead&&'dead',o.down&&'down',o.ghost&&'ghost'].filter(Boolean).join(' ');
+  let inner='';
+  if(o.ghost) inner='';
+  else if(o.text) inner=`${ICON[icon]}<text class="num" x="${W/2}" y="59">${o.text}</text>`;
+  else{const p=Math.max(0,Math.min(1,o.pct||0)); inner=`${ICON[icon]}<rect class="track" x="10" y="45" width="${W-20}" height="5" rx="2.5"/><rect class="fill" x="10" y="45" width="${(W-20)*p}" height="5" rx="2.5"/><text class="num" x="${W/2}" y="63">${pct(o.pct||0)}%</text>`}
+  return `<g class="${cls}" transform="translate(${x},${y})"><rect width="${W}" height="${H}" rx="8"/>${inner}<text class="nm" x="${W/2}" y="${H+14}">${name}</text></g>`;
+}
+const width=f=>2+Math.min(1,f/500)*12;
+function road(x1,y1,x2,y2,flow,o={}){
+  if(flow<=0&&!o.keep) return '';
+  const w=o.thin?1.5:width(flow), mx=(x1+x2)/2, my=(y1+y2)/2;
+  let s=`<path class="road${o.bad?' bad':''}${o.thin?' thin':''}" d="M${x1} ${y1}L${x2} ${y2}" stroke-width="${w}"/>`;
+  if(o.over>0&&y1===y2){const wo=Math.max(2,w*o.over/flow); s+=`<path class="over" d="M${x1} ${y1-w/2+wo/2}L${x2} ${y2-w/2+wo/2}" stroke-width="${wo}"/>`}
+  if(o.label) s+=`<text class="rl${o.bad||o.over>0?' bad':''}" ${o.end?'style="text-anchor:end"':''} x="${mx+(o.dx||0)}" y="${my-w/2-5+(o.dy||0)}">${o.label}</text>`;
+  return s;
+}
+function hit(x,y,w,h,label,attr,cls=''){
+  return `<g class="hit ${cls}" role="button" tabindex="0" ${attr}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(10,h/2)}"/><text x="${x+w/2}" y="${y+h/2+4}">${label}</text></g>`;
+}
+function frame(r,y,o={}){
+  const title=r==='S'?'리전 ap-northeast-2 · 서울':'리전 us-east-1 · 버지니아';
+  let s=`<rect class="rg" x="${RX}" y="${y}" width="${RW}" height="${RH}" rx="14"/><text class="fl" x="${RX+12}" y="${y+15}">${title}</text>`;
+  if(!o.bare) s+=`<rect class="vpc" x="${RX+14}" y="${y+22}" width="${RW-28}" height="${RH-36}" rx="10"/><text class="fl" x="${RX+26}" y="${y+37}">VPC</text>`;
+  if(o.dead) s+=`<rect x="${RX}" y="${y}" width="${RW}" height="${RH}" rx="14" fill="url(#hatch)"/><g class="badge"><rect x="${RX+RW-92}" y="${y-10}" width="80" height="20" rx="10"/><text x="${RX+RW-52}" y="${y+4}">리전 장애</text></g>`;
+  return s;
+}
+function inside(r,y,o,opt={}){
+  const by=y+BY, mid=by+H/2, only=opt.only||['alb','api','db'], dead=r==='S'&&o.dead;
+  const names={alb:'ALB',api:'API 서버',db:opt.dbName||'DB'}, subs={alb:'퍼블릭 서브넷',api:'프라이빗 서브넷',db:'데이터 서브넷'};
+  let s='';
+  for(const k of only){
+    s+=`<rect class="sub" x="${BX[k]-20}" y="${y+44}" width="${W+40}" height="158" rx="10"/><text class="fl" x="${BX[k]-12}" y="${y+58}">${subs[k]}</text>`;
+  }
+  if(only.includes('api')){
+    const n=o.nodes[r];
+    s+=`<rect class="clu" x="${BX.api-10}" y="${by-10}" width="${W+20}" height="${H+46}" rx="8"/>`;
+    for(let i=0;i<n;i++) s+=`<rect class="nd" x="${BX.api-4+i*11}" y="${by+H+22}" width="8" height="8" rx="1.5" ${dead?'opacity=".35"':''}/>`;
+  }
+  if(!dead&&!opt.ghost){
+    if(only.includes('alb')&&only.includes('api')) s+=road(BX.alb+W,mid,BX.api,mid,o.inn[r],{over:o.lost[r],label:o.lost[r]>0?`초당 ${num(o.inn[r])} · 한도 ${num(o.cap[r])}`:''});
+    if(only.includes('api')&&only.includes('db')) s+=road(BX.api+W,mid,BX.db,mid,o.served[r]);
+  }
+  for(const k of only){
+    const use=k==='alb'?o.inn[r]/1500:k==='api'?(o.cap[r]?o.inn[r]/o.cap[r]:0):o.served[r]/800;
+    s+=block(BX[k],by,{alb:'lb',api:'server',db:'db'}[k],names[k],{pct:use,dead,ghost:opt.ghost,down:k==='api'&&o.lost[r]>0&&!dead});
+  }
+  return s;
+}
+function card(r,y,o){
+  const dead=r==='S'&&o.dead, use=o.cap[r]?o.inn[r]/o.cap[r]:0, x=RX, w=330;
+  const state=dead?'장애':o.lost[r]>0?'넘침':'정상';
+  return `<g class="card${dead?' dead':''}"><rect x="${x}" y="${y}" width="${w}" height="96" rx="12"/>
+    <text class="t" x="${x+16}" y="${y+24}">${NAME[r]} · ${r==='S'?'ap-northeast-2':'us-east-1'}</text>
+    <text class="v" x="${x+16}" y="${y+44}">받는 양 초당 ${num(o.inn[r])} · 노드 ${o.nodes[r]} · ${state}</text>
+    <rect x="${x+16}" y="${y+56}" width="${w-32}" height="6" rx="3" fill="#E9EBEE"/><rect x="${x+16}" y="${y+56}" width="${(w-32)*Math.min(1,use)}" height="6" rx="3" fill="${o.lost[r]>0||dead?'var(--down)':'var(--ink)'}"/>
+    <text class="v" x="${x+16}" y="${y+82}">API 서버 ${dead?'—':pct(use)+'%'}</text></g>`;
+}
+const DEFS='<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff" opacity=".55"/><path d="M0 0v8" stroke="#C81E1E" stroke-width="1" opacity=".35"/></pattern><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#D3D7DD"/></pattern></defs><rect width="1000" height="540" fill="url(#dots)"/>';
+
+function drawMake(){
+  const routed=picks.route!=='share';
+  let s=DEFS, hintText='', small='';
+  const one={dead:false,nodes:{S:6,V:3},inn:{S:500,V:0},cap:{S:600,V:300},served:{S:500,V:0},lost:{S:0,V:0}};
+  if(!st.added){
+    s+=frame('S',YS)+inside('S',YS,one);
+    s+=road(114,YS+BY+35,BX.alb,YS+BY+35,300)+road(114,YV+BY+35,BX.alb,YS+BY+50,200,{label:'190ms 먼 길',dy:-4});
+    s+=block(30,YS+BY,'user',GROUP.KR,{text:'초당 300'})+block(30,YV+BY,'user',GROUP.US,{text:'초당 200'});
+    if(picks.make==='prop'){
+      s+=`<g class="tag"><rect x="${BX.api-34}" y="${YS+BY+118}" width="152" height="70" rx="10"/><text x="${BX.api+42}" y="${YS+BY+138}">API 서버의 리전</text></g>`
+        +hit(BX.api-24,YS+BY+148,64,30,'서울','','on')+hit(BX.api+44,YS+BY+148,64,30,'버지니아','data-act="add"');
+      hintText='요소의 카드에 리전을 고르는 칸이 있습니다. "버지니아"를 눌러 보세요.';
+    }else{
+      s+=hit(RX,YV+60,RW,110,picks.make==='copy'?'＋ 리전 더하기 · 서울을 복제해 버지니아에':'＋ 리전 더하기 · 빈 리전','data-act="add"','add');
+      hintText='지금은 리전 하나입니다. 미국 사용자는 서울까지 와서 응답이 250ms 입니다. "＋ 리전 더하기"를 눌러 보세요.';
+    }
+    setSum([['한국 사용자','70ms'],['미국 사용자','250ms'],['오류율','0%']]);
+  }else if(picks.make==='copy'){
+    const two={dead:false,nodes:{S:6,V:6},inn:{S:300,V:200},cap:{S:600,V:600},served:{S:300,V:200},lost:{S:0,V:0}};
+    s+=frame('S',YS)+inside('S',YS,two)+frame('V',YV)+inside('V',YV,two)+users(two,{KR:{S:300,V:0},US:{S:0,V:200}});
+    hintText='구성이 통째로 버지니아에 생겼습니다'+(routed?', 그리고 둘을 나누는 '+ROUTE[picks.route].name+' 이 사이에 놓였습니다.':'. 사용자의 선이 두 리전으로 갈라졌습니다.');
+    small='노드 수 같은 설정도 같이 복제됩니다. 그 뒤에는 리전마다 따로 고칩니다.';
+    setSum([['한국 사용자','70ms'],['미국 사용자','75ms'],['오류율','0%']]);
+  }else if(picks.make==='empty'){
+    s+=frame('S',YS)+inside('S',YS,one)+frame('V',YV)+inside('V',YV,{...one,nodes:{S:6,V:0}},{ghost:true});
+    s+=road(114,YS+BY+35,BX.alb,YS+BY+35,300)+road(114,YV+BY+35,BX.alb,YS+BY+50,200);
+    s+=block(30,YS+BY,'user',GROUP.KR,{text:'초당 300'})+block(30,YV+BY,'user',GROUP.US,{text:'초당 200'});
+    hintText='틀만 생겼습니다. ALB · API 서버 · DB 를 다시 놓고 이어야 흐릅니다.';
+    small='리전마다 구성이 다를 때는 이쪽이 낫고, 같은 구성을 여러 곳에 둘 때는 손이 많이 갑니다.';
+    setSum([['한국 사용자','70ms'],['미국 사용자','250ms'],['오류율','0%']]);
+  }else{
+    const mix={dead:false,nodes:{S:0,V:6},inn:{S:500,V:500},cap:{S:600,V:600},served:{S:500,V:500},lost:{S:0,V:0}};
+    s+=frame('S',YS)+inside('S',YS,mix,{only:['alb','db']})+`<rect class="rg" x="${BX.api-40}" y="${YV+30}" width="${W+80}" height="170" rx="14"/><text class="fl" x="${BX.api-28}" y="${YV+190}">리전 us-east-1 · 버지니아</text>`;
+    s+=`<rect class="clu" x="${BX.api-10}" y="${YV+BY-10}" width="${W+20}" height="${H+46}" rx="8"/>`+block(BX.api,YV+BY,'server','API 서버',{pct:.83});
+    s+=road(BX.alb+W,YS+BY+35,BX.api+20,YV+BY,500,{label:'리전을 건넘 +190ms',dx:-78,dy:24})+road(BX.api+W-20,YV+BY,BX.db,YS+BY+H,500,{label:'리전을 건넘 +190ms',dx:84,dy:24});
+    s+=road(114,YS+BY+35,BX.alb,YS+BY+35,300)+road(114,YV+BY+35,BX.alb,YS+BY+50,200);
+    s+=block(30,YS+BY,'user',GROUP.KR,{text:'초당 300'})+block(30,YV+BY,'user',GROUP.US,{text:'초당 200'});
+    hintText='API 서버 하나만 버지니아로 갔습니다. 요청이 리전을 두 번 건너 응답이 더 느려졌습니다.';
+    small='하나씩 옮길 수 있어 자유롭지만, 같은 구성을 만들려면 요소마다 되풀이해야 합니다.';
+    setSum([['한국 사용자','450ms',true],['미국 사용자','630ms',true],['오류율','0%']]);
+  }
+  if(st.added) s+=hit(20,500,96,28,'처음으로','data-act="reset"');
+  $('cv').innerHTML=s; $('line').hidden=true;
+  $('hint').innerHTML=hintText+(small?`<small>${small}</small>`:'');
+}
+function users(o,flow){
+  const routed=picks.route!=='share', ky=YS+BY, uy=YV+BY, anchor=r=>({x:st.viewCard&&st.viewCard[r]?RX:BX.alb,y:(r==='S'?YS:YV)+(st.viewCard&&st.viewCard[r]?48:BY+35)});
+  let s='';
+  const toS=flow.KR.S+flow.US.S, toV=flow.KR.V+flow.US.V, a={S:anchor('S'),V:anchor('V')};
+  if(routed){
+    s+=road(114,ky+35,195,255,USERS.KR)+road(114,uy+35,195,281,USERS.US);
+    s+=road(279,258,a.S.x,a.S.y,toS,{bad:o.dead,label:o.dead&&toS>0?`아직 서울로 초당 ${num(toS)}`:toS>0?`초당 ${num(toS)}`:'',end:true,dx:-16,dy:2});
+    s+=road(279,278,a.V.x,a.V.y,toV,{label:toV>0?`초당 ${num(toV)}`:'',end:true,dx:-16,dy:22+width(toV)});
+    s+=block(195,232,'globe',ROUTE[picks.route].name,{text:{lat:'지연 기반',weight:'가중치',failover:'장애 조치'}[st.policy]});
+  }else{
+    const pc=(g,r)=>flow[g][r]>0?pct(flow[g][r]/USERS[g])+'%':'';
+    s+=road(114,ky+30,a.S.x,a.S.y-6,flow.KR.S,{bad:o.dead,label:pc('KR','S')})+road(114,ky+44,a.V.x,a.V.y-6,flow.KR.V,{label:pc('KR','V')});
+    s+=road(114,uy+26,a.S.x,a.S.y+8,flow.US.S,{bad:o.dead,label:pc('US','S')})+road(114,uy+40,a.V.x,a.V.y+6,flow.US.V,{label:pc('US','V')});
+  }
+  return s+block(30,ky,'user',GROUP.KR,{text:'초당 300'})+block(30,uy,'user',GROUP.US,{text:'초당 200'});
+}
+function drawTwo(){
+  const o=run(st.t), data=st.scene==='data';
+  const isCard=r=>picks.view!=='stack'&&!st.open[r];
+  st.viewCard={S:isCard('S'),V:isCard('V')};
+  let s=DEFS;
+  for(const r of ['S','V']){
+    const y=r==='S'?YS:YV;
+    if(isCard(r)) s+=card(r,y,o)+hit(RX+226,y+12,92,26,picks.view==='world'?'들어가기 ↗':'펼치기','data-open="'+r+'"');
+    else{
+      let dbName='DB';
+      if(data) dbName=r==='S'?'DB · 쓰기':(o.dead?(o.t<T0+PROMOTE?'DB · 올리는 중':'DB · 쓰기'):'DB · 읽기 복제');
+      s+=frame(r,y,{dead:r==='S'&&o.dead})+inside(r,y,o,{dbName});
+      if(picks.view!=='stack') s+=hit(RX+RW-176,y+6,74,22,picks.view==='world'?'나가기':'접기','data-close="'+r+'"');
+    }
+  }
+  if(data&&!isCard('S')&&!isCard('V')){
+    const x=BX.db+W/2, y1=YS+BY+H+18, y2=YV+BY;
+    if(!o.dead){
+      s+=road(x+14,y1,x+14,y2,1,{thin:true,keep:true})+`<text class="rl" x="${x+62}" y="${(y1+y2)/2+4}">복제 · 약 1초 뒤</text>`;
+      s+=road(BX.api+W-10,YV+BY,BX.db+10,y1-18+H*0+0,o.served.V*WRITE,{label:`쓰기 20% · +190ms`,end:true,dx:-14,dy:14});
+    }else if(o.t<T0+PROMOTE){
+      s+=`<text class="rl bad" x="${x}" y="${y2+H+30}">쓰기 실패 · 올리는 데 약 2분</text>`;
+    }
+  }
+  s+=users(o,o.flow);
+  $('cv').innerHTML=s;
+  const kr=groupOf(o,'KR'), us=groupOf(o,'US');
+  const first=o.dead?'서울 리전':o.lost.V>0?'버지니아 API 서버':o.lost.S>0?'서울 API 서버':'';
+  const rows=[['한국 사용자',kr.ms===null?'응답 없음':kr.ms+'ms',kr.err>.01||kr.ms>300],['미국 사용자',us.ms===null?'응답 없음':us.ms+'ms',us.err>.01||us.ms>300],['오류율',pct(o.err)+'%',o.err>.005]];
+  if(data&&!o.dead&&o.served.V>0) rows.push(['미국 사용자의 쓰기',(LAT.US.V+BASE+190)+'ms',false]);
+  rows.push(['먼저 무너진 곳',first||'없음',!!first]);
+  setSum(rows);
+  drawLine(o);
+  $('hint').innerHTML=hintOf(o);
+}
+function hintOf(o){
+  const r=ROUTE[picks.route];
+  if(st.scene!=='make'&&outOfScope()) return '이 장면은 지금 고른 범위(④)에 들지 않습니다.<small>v0.5 에는 넣지 않고 다음으로 미룹니다. 범위를 넓히면 들어옵니다.</small>';
+  if(st.scene==='route'){
+    if(picks.route==='share') return '선마다 비율을 직접 적습니다. 가까운 리전으로 보내려면 사용자마다 비율을 손으로 맞춥니다.<small>나누는 요소가 없어 "어떻게 나누나"를 고를 것이 없습니다.</small>';
+    return {lat:'지연 기반: 사용자마다 가까운 리전으로 갑니다. 둘 다 응답이 짧습니다.',weight:'가중치 50:50: 어디서 오든 반씩 나뉩니다. 절반은 먼 리전으로 가서 평균 응답이 깁니다.',failover:'장애 조치: 평소에는 모두 서울로 갑니다. 버지니아는 켜져만 있고, 서울은 500 을 혼자 받습니다.'}[st.policy]+'<small>나누는 법을 바꾸고 시간을 움직여 보세요.</small>';
+  }
+  if(st.scene==='fail'){
+    if(!st.fail) return '"서울 리전 장애"를 누르면 1:00 에 서울이 죽습니다.';
+    if(picks.route==='share') return '나누는 요소가 없어 장애를 알아채지 못합니다. 서울로 가던 요청은 끝까지 실패합니다.<small>② 에서 Route 53 이나 Global Accelerator 를 고르면 넘어갑니다.</small>';
+    const a=T0+r.detect, b=a+r.ttl, tt=v=>Math.floor(v/60)+':'+String(v%60).padStart(2,'0');
+    const when=o.t<T0?'아직 장애 전입니다.':o.t<a?`서울이 죽었지만 ${r.name} 이 아직 모릅니다. 서울로 간 요청은 실패합니다.`:o.t<b?'알아챘고, DNS 답이 바뀌는 대로 버지니아로 넘어가는 중입니다.':o.lost.V>0?'다 넘어왔지만 버지니아의 노드가 모자라 넘칩니다. 노드가 뜨는 중입니다.':'버지니아가 다 받아 냅니다. 한국 사용자는 먼 리전이라 응답이 깁니다.';
+    return when+`<small>장애 1:00 → 알아챔 ${tt(a)}${r.ttl?' → 다 넘어감 '+tt(b):''} → 남은 리전이 따라잡을 때까지</small>`;
+  }
+  if(o.dead) return o.t<T0+PROMOTE?'쓰기를 받던 서울의 DB 가 죽었습니다. 버지니아의 복제본을 쓰기로 올릴 때까지 쓰기는 실패합니다.':'버지니아의 DB 가 쓰기를 받습니다. 마지막 1초쯤의 쓰기는 복제되기 전이라 잃었을 수 있습니다.';
+  return '쓰기는 서울의 DB 한 곳만 받습니다. 미국 사용자의 쓰기는 버지니아에서 서울까지 건너가 190ms 가 더 걸립니다.<small>읽기는 가까운 리전의 복제본에서 받습니다. 복제는 약 1초 늦습니다.</small>';
+}
+function drawLine(o){
+  const box=$('line'); box.hidden=!st.fail; if(!st.fail) return;
+  const X=t=>20+t/300*960, top=Math.max(.2,...o.series), Y=v=>62-v/top*46;
+  let d=`M${X(0)} 62`; o.series.forEach((v,t)=>d+=`L${X(t)} ${Y(v)}`); d+=`L${X(300)} 62Z`;
+  const r=ROUTE[picks.route], marks=[[T0,'장애']];
+  if(isFinite(r.detect)){marks.push([T0+r.detect,'알아챔']); if(r.ttl) marks.push([T0+r.detect+r.ttl,'다 넘어감'])}
+  const calm=o.series.findIndex((v,t)=>t>T0&&v===0); if(calm>0) marks.push([calm,'다 받아 냄']);
+  let s=`<svg viewBox="0 0 1000 86" role="img" aria-label="오류율의 시간 그래프"><text class="fl" x="20" y="12">오류율</text><path d="${d}" fill="#C81E1E" opacity=".18"/><path d="${d}" fill="none" stroke="#C81E1E" stroke-width="1.5"/><path d="M20 62H980" stroke="#CDD1D7"/>`;
+  marks.forEach(([t,l],i)=>{s+=`<path d="M${X(t)} 14V66" stroke="#8A919C" stroke-dasharray="2 3"/><text class="fl" x="${X(t)}" y="${78}" text-anchor="middle">${l}</text>`});
+  s+=`<path d="M${X(o.t)} 6V66" stroke="#1C1E21" stroke-width="1.5"/></svg>`;
+  box.innerHTML=s;
+}
+function setSum(rows){$('sum').innerHTML=rows.map(([k,v,bad])=>`<span class="${bad?'bad':''}">${k} <b>${v}</b></span>`).join('')}
+const outOfScope=()=>(st.scene==='fail'&&picks.scope==='route')||(st.scene==='data'&&picks.scope!=='data');
+function drawCtl(){
+  $('tabs').innerHTML=SCENES.map(([id,label])=>{
+    const later=(id==='fail'&&picks.scope==='route')||(id==='data'&&picks.scope!=='data');
+    return `<button type="button" role="tab" aria-selected="${st.scene===id}" data-scene="${id}">${label}${later?'<i>나중</i>':''}</button>`}).join('');
+  if(st.scene==='make'){$('ctl').innerHTML='<span>리전을 하나 더 두는 방법입니다. ① 에서 고른 방식대로 보입니다.</span>'; return}
+  const tt=Math.floor(st.t/60)+':'+String(st.t%60).padStart(2,'0');
+  let s='';
+  if(picks.route!=='share') s+=`<span class="seg" role="group" aria-label="나누는 법">${Object.entries(POLICY).map(([k,v])=>`<button type="button" data-policy="${k}" aria-pressed="${st.policy===k}">${v}</button>`).join('')}</span>`;
+  if(st.scene!=='route') s+=`<button type="button" class="btn" data-act="fail" aria-pressed="${st.fail}">서울 리전 장애 (1:00)</button>`;
+  s+=`<label class="time">시간 <input type="range" id="time" min="0" max="300" step="5" value="${st.t}"><b>${tt} / 5:00</b></label>`;
+  $('ctl').innerHTML=s;
+}
+function draw(){
+  if(picks.view==='stack') st.open={S:true,V:true};
+  drawCtl();
+  if(st.scene==='make') drawMake(); else drawTwo();
+}
+function go(scene){
+  st.scene=scene; st.added=false;
+  st.fail=scene==='fail'; st.t=scene==='fail'?120:30;
+  st.open=picks.view==='world'?{S:false,V:false}:{S:true,V:true};
+  draw();
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-scene],[data-policy],[data-act],[data-open],[data-close]'); if(!el) return;
+  if(el.dataset.scene) return go(el.dataset.scene);
+  if(el.dataset.policy) st.policy=el.dataset.policy;
+  if(el.dataset.act==='add') st.added=true;
+  if(el.dataset.act==='reset') st.added=false;
+  if(el.dataset.act==='fail'){st.fail=!st.fail; if(st.fail&&st.t<T0) st.t=120}
+  if(el.dataset.open){if(picks.view==='world') st.open={S:false,V:false}; st.open[el.dataset.open]=true}
+  if(el.dataset.close) st.open[el.dataset.close]=false;
+  draw();
+});
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.closest?.('svg [role=button]')){e.preventDefault(); e.target.closest('[role=button]').dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id!=='time') return;
+  st.t=+e.target.value; drawTwo();
+  e.target.nextElementSibling.textContent=Math.floor(st.t/60)+':'+String(st.t%60).padStart(2,'0')+' / 5:00';
+});
+
+/* ── 고른 것 저장 ── */
+const form=$('pick'), note=$('note'), status=$('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+const lock=on=>form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on);
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''; go(st.scene)}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){
+    picks[e.target.name]=e.target.value;
+    const to={make:'make',route:st.scene==='make'?'route':st.scene,view:st.scene==='make'?'route':st.scene,scope:e.target.value==='data'?'data':e.target.value==='fail'?'fail':st.scene}[e.target.name];
+    go(to); save();
+  }
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+show();
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/region-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 보이는 것은 추천입니다: 복제 · Route 53 블록 · 한 캔버스에 위아래로 · 리전 장애까지.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
