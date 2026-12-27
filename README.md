@@ -122,3 +122,7 @@ npm run lint && npm run typecheck
 큰 목표는 AWS 의 쿠버네티스 환경(EKS)을 거의 같게 화면으로 보는 것입니다.
 
 다음은 파드의 상태와 이벤트, 사건 따라가기, 매니페스트입니다.
+
+## 라이선스
+
+[MIT](LICENSE)
