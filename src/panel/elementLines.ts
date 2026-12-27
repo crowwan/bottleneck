@@ -9,7 +9,7 @@ import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
 import { POLICY_LABELS } from '../element/kinds'
 import type { EntryId } from '../learn/entries'
-import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD } from '../learn/entryOf'
+import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
 import {
   INSTANCE_TYPES,
   NODE_SCALE_METHODS,
@@ -68,7 +68,7 @@ export type SelectLine = {
   readonly label: string
   readonly value: string
   readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
-  readonly learn?: EntryId // 고른 것을 알아보는 항목(확장 방식). 있으면 레이블 옆에 단추가 있다(SPEC-011)
+  readonly learn?: EntryId // 고른 것을 알아보는 항목(확장 방식 · 라우팅 정책). 있으면 레이블 옆에 단추가 있다(SPEC-011)
   command(value: string): EditCommand | null
 }
 
@@ -174,6 +174,7 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
           value: settings.policy,
           values: ROUTING_POLICIES,
           nameOf: (policy) => POLICY_LABELS[policy],
+          learn: ENTRY_OF_ROUTING_POLICY,
           command: (policy) => ({ type: 'setSettings', id: element.id, change: dns({ policy }) }),
         }),
         { type: 'routes' },

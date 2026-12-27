@@ -1,7 +1,7 @@
 // @vitest-environment node
-// 예시 일곱의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시"). 돌렸을 때의 숫자는 examples-run.test.ts
+// 예시 여덟의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째"). 돌렸을 때의 숫자는 examples-run.test.ts
 import { describe, expect, it } from 'vitest'
-import type { Architecture, SimElement } from './architecture'
+import { isInRegion, type Architecture, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { BLANK_ARCHITECTURE, BLANK_NAME, EXAMPLES, exampleById, type Example } from './examples'
 import { isDeployment, PRODUCTS, seoulOnly } from './products'
@@ -31,7 +31,7 @@ function withoutPlace({ name, product, kind, settings }: SimElement) {
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
-  it('AC-16 예시는 일곱이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시", 일곱째는 SPEC-012 AC-28) 표의 순서·이름·한 줄 설명 그대로다', () => {
+  it('AC-16 예시는 여덟이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시", 일곱째는 SPEC-012 AC-28, 여덟째는 SPEC-019 AC-14) 표의 순서·이름·한 줄 설명 그대로다', () => {
     expect(EXAMPLES.map(({ id, name, description }) => ({ id, name, description }))).toEqual([
       { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
       { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
@@ -40,6 +40,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
       { id: 'idleWorker', name: '쉬다가 깨어나는 워커', description: '쌓이면 깨어나고 비우면 쉰다' },
       { id: 'sharedNodes', name: '노드를 나눠 쓰는 API 와 워커', description: '자리가 없어 노드를 기다린다' },
       { id: 'memoryWorker', name: '메모리가 먼저 차는 워커', description: 'CPU 는 남는데 노드가 는다' },
+      { id: 'twoRegions', name: '두 리전에 나눈 서비스', description: '가중치 · 장애 조치로 바꿔 본다' },
     ])
   })
 
@@ -165,11 +166,11 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () => {
-  it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다. EKS 는 다섯째와 여섯째만 둘이다', () => {
+  it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다. EKS 는 다섯째와 여섯째만 둘이다(여덟째는 리전마다 하나)', () => {
     const DEFAULT_NODES = { method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 }
     for (const { id, architecture } of EXAMPLES) {
       expect(nodesOf(architecture), id).toEqual(id === 'idleWorker' ? { ...DEFAULT_NODES, min: 3, max: 20 } : DEFAULT_NODES)
-      expect(architecture.elements.filter(isDeployment), id).toHaveLength(id === 'idleWorker' || id === 'sharedNodes' ? 2 : 1)
+      expect(architecture.elements.filter(isDeployment), id).toHaveLength(id === 'idleWorker' || id === 'sharedNodes' || id === 'twoRegions' ? 2 : 1)
     }
   })
 })
@@ -213,5 +214,40 @@ describe('SPEC-012 노드의 크기 — 예시 일곱째의 구성', () => {
       requests: { cpu: 250, memory: 3072 },
       autoscale: { ...settings.autoscale, enabled: true, method: 'queue', min: 4, max: 10, perPod: 5, wakeInterval: 30, interval: 15, scaleDownWait: 300 },
     })
+  })
+})
+
+describe('SPEC-019 리전에 나누기 — 예시 여덟째의 구성', () => {
+  const { architecture } = exampleById('twoRegions')
+
+  it('AC-14 "두 리전에 나눈 서비스" 는 사용자 둘 → Route 53 → 서울과 버지니아의 ALB → API 서버(EKS) → DB(RDS 작게) 다', () => {
+    expect(linksOf(architecture)).toEqual([
+      '한국 사용자(user) → Route 53(route53)',
+      '미국 사용자(user) → Route 53(route53)',
+      'Route 53(route53) → ALB(alb)',
+      'Route 53(route53) → ALB(alb)',
+      'ALB(alb) → API 서버(eks)',
+      'API 서버(eks) → DB(rdsSmall)',
+      'ALB(alb) → API 서버(eks)',
+      'API 서버(eks) → DB(rdsSmall)',
+    ])
+    expect(architecture.regions.map(({ code }) => code)).toEqual(['ap-northeast-2', 'us-east-1'])
+  })
+
+  it('AC-14 한국 사용자는 초당 300, 미국 동부 사용자는 초당 200 이고 모양은 "일정", 정책은 지연 기반이다', () => {
+    const settingsOf = (kind: SimElement['kind']) => architecture.elements.filter((element) => element.kind === kind).map(({ settings }) => settings)
+    expect(settingsOf('source')).toEqual([
+      { requestsPerSecond: 300, shape: 'flat', location: 'korea' },
+      { requestsPerSecond: 200, shape: 'flat', location: 'usEast' },
+    ])
+    expect(settingsOf('dns')).toEqual([{ ...PRODUCTS.route53.settings, policy: 'latency' }])
+  })
+
+  it('AC-14 두 리전의 구성은 같다: 이름 · 제품 · 설정이 같고 모두 제품의 기본값이다', () => {
+    const [seoul, virginia] = architecture.regions.map(({ id }) => architecture.elements.filter((element) => isInRegion(element) && element.region === id))
+    expect(seoul).toHaveLength(3)
+    expect(virginia.map(withoutPlace)).toEqual(seoul.map(withoutPlace))
+    for (const { product, settings } of seoul) expect(settings, product).toEqual(PRODUCTS[product].settings)
+    expect(architecture.regions[1].cluster).toEqual(architecture.regions[0].cluster)
   })
 })

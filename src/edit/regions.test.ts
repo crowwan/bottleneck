@@ -6,7 +6,7 @@ import { createElement } from '../sim/products'
 import { readResult, type SimState } from '../sim/step'
 import { ONE_SECOND, run } from '../sim/testing'
 import { validateArchitecture } from '../sim/validate'
-import { SECOND_REGION_ID, splitRegions, twentyInTwoRegions, twoRegions } from '../test/architectures'
+import { SECOND_REGION_ID, routedRegions, twentyInTwoRegions, twoRegions } from '../test/architectures'
 import { applyCommand, type EditCommand } from './commands'
 import { createEditor, edit, endBatch, redo, undo, type Editor } from './editor'
 import { misfitsOf } from './fit'
@@ -132,8 +132,8 @@ describe('SPEC-018 놓기와 옮기기 — 다른 리전으로', () => {
   })
 
   it('AC-13 Route 53 이 두 리전에 이어져 있으면 이어진 것을 같은 리전으로 옮기지 못한다: 끌기 전 자리로 돌아간다', () => {
-    const split = splitRegions()
-    const { editor, landing } = drag(split, ['virginia-alb'], 220, 100)
+    const split = routedRegions()
+    const { editor, landing } = drag(split, ['virginia-alb'], 420, 100)
     expect(landing).toBe('taken')
     expect(editor.present).toBe(split)
     expect(editor.past).toHaveLength(0)

@@ -21,7 +21,7 @@ const BASELINE_PLACES: Places = {
 // 가로 한 줄: 200 간격
 const inRow = (...ids: string[]): Places => Object.fromEntries(ids.map((id, index) => [id, { x: 200 * index, y: 0 }]))
 
-const PLACES: Record<ExampleId, Places> = {
+const PLACES = {
   apiDb: inRow('user', 'alb', 'api', 'db'),
   cachedApi: inRow('user', 'alb', 'api', 'cache', 'db'),
   asyncQueue: BASELINE_PLACES,
@@ -30,7 +30,10 @@ const PLACES: Record<ExampleId, Places> = {
   idleWorker: { user: { x: 0, y: 0 }, api: { x: 320, y: 0 }, queue: { x: 520, y: 90 }, worker: { x: 180, y: 180 }, db: { x: 0, y: 180 } },
   sharedNodes: { user: { x: 0, y: 0 }, alb: { x: 200, y: 0 }, api: { x: 520, y: 0 }, queue: { x: 720, y: 90 }, worker: { x: 380, y: 180 } },
   memoryWorker: inRow('user', 'intake', 'queue', 'worker'),
-}
+} satisfies Partial<Record<ExampleId, Places>>
+
+// 틀 전부터 있던 예시 일곱. 그 뒤에 생긴 예시(여덟째부터)에는 앞의 자리가 없다
+export type OldExampleId = keyof typeof PLACES
 
 function placedAt(architecture: Architecture, places: Places): Architecture {
   return { ...architecture, elements: architecture.elements.map((element) => ({ ...element, ...places[element.id] })) }
@@ -38,7 +41,9 @@ function placedAt(architecture: Architecture, places: Places): Architecture {
 
 export const BASELINE_BEFORE_FRAMES = placedAt(BASELINE_ARCHITECTURE, BASELINE_PLACES)
 
-export function exampleBeforeFrames(id: ExampleId): Example {
+export function exampleBeforeFrames<Id extends OldExampleId>(id: Id): Example & { readonly id: Id } {
   const example = exampleById(id)
-  return { ...example, architecture: placedAt(example.architecture, PLACES[id]) }
+  return { ...example, id, architecture: placedAt(example.architecture, PLACES[id]) }
 }
+
+export const EXAMPLES_BEFORE_FRAMES = (['apiDb', 'cachedApi', 'asyncQueue', 'autoscaleApi', 'idleWorker', 'sharedNodes', 'memoryWorker'] as const).map((id) => exampleBeforeFrames<OldExampleId>(id))

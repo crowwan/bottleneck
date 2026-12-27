@@ -1,7 +1,7 @@
 ---
 id: SPEC-018
 title: 리전 여럿 — 리전을 복제해 두고, 리전을 건너면 지연이 더해진다
-status: in-progress
+status: done
 milestone: v0.5
 issue: "#358"
 prototype: https://claude.ai/artifact/FQTbxmVoPpx51wtGn8H2ct

@@ -2,9 +2,10 @@
 // 리전을 고치는 명령 셋(SPEC-018 "리전을 복제하기" · "리전을 고르고 고치기", SPEC-019 "리전 복제와 만날 때")
 import { describe, expect, it } from 'vitest'
 import { regionFramesOf } from '../frames/diagramRects'
-import { createConnection, FIRST_REGION_ID, isInRegion, regionIdOf, type Architecture, type Connection, type SimElement } from '../sim/architecture'
+import { createConnection, FIRST_REGION_ID, isInRegion, REGION_CODES, regionIdOf, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { EXAMPLES, exampleById } from '../sim/examples'
 import { createElement, seoulOnly } from '../sim/products'
+import { MAX_REGIONS } from '../sim/regions'
 import { withNodes } from '../sim/testing'
 import { topologyOf } from '../sim/topology'
 import { validateArchitecture } from '../sim/validate'
@@ -192,11 +193,13 @@ describe('SPEC-018 리전 지우기와 코드 바꾸기 — 명령', () => {
 describe('SPEC-018 리전 복제와 정리', () => {
   const spots = ({ elements }: Architecture, inRegion: boolean) => elements.filter((element) => isInRegion(element) === inRegion).map(({ id, x, y }) => [id, x, y])
 
-  it.each(EXAMPLES.map(({ name, architecture }) => [name, architecture] as const))('정리된 "%s"를 둘로, 셋으로 복제한 자리가 "정리"의 자리와 같다(틀 밖의 것은 이어진 리전들의 가운데로 간다)', (_, architecture) => {
-    const two = run(tidied(architecture), COPY).architecture
-    expect(spots(tidied(two), true)).toEqual(spots(two, true))
-    const three = run(two, { ...COPY, code: 'eu-central-1' }).architecture
-    expect(spots(tidied(three), true)).toEqual(spots(three, true))
+  it.each(EXAMPLES.map(({ name, architecture }) => [name, architecture] as const))('정리된 "%s"를 리전 셋까지 하나씩 복제한 자리가 "정리"의 자리와 같다(틀 밖의 것은 이어진 리전들의 가운데로 간다)', (_, architecture) => {
+    let copied = tidied(architecture)
+    while (copied.regions.length < MAX_REGIONS) {
+      const code = REGION_CODES.find((each) => !copied.regions.some((region) => region.code === each)) ?? 'us-east-1'
+      copied = run(copied, { ...COPY, code }).architecture
+      expect(spots(tidied(copied), true)).toEqual(spots(copied, true))
+    }
   })
 })
 

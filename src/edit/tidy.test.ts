@@ -4,18 +4,17 @@ import { connectionLineOf } from '../frames/connectionLine'
 import { diagramFramesOf, regionFramesOf } from '../frames/diagramRects'
 import { blockBoxOf, clusterFrameOf } from '../frames/frameRect'
 import { createConnection, FIRST_REGION_ID, type Architecture } from '../sim/architecture'
-import { EXAMPLES } from '../sim/examples'
+import { exampleById, EXAMPLES } from '../sim/examples'
 import { createElement } from '../sim/products'
-import { SECOND_REGION_ID, splitRegions, thirtyElements, twentyInTwoRegions, twoRegions } from '../test/architectures'
-import { exampleBeforeFrames } from '../test/examplesBeforeFrames'
+import { routedRegions, SECOND_REGION_ID, thirtyElements, twentyInTwoRegions, twoRegions } from '../test/architectures'
+import { exampleBeforeFrames, EXAMPLES_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { recordRun } from '../test/recordRun'
 import { createEditor, edit, undo, type Editor } from './editor'
 import { misfitsOf } from './fit'
 import { BLOCK_SIZE, overlaps } from './footprint'
 import { COLUMNS, tidied, TIDY_OUTSIDE_GAP, TIDY_REGION_GAP, zoneOf } from './tidy'
 
-const OLD_EXAMPLES = EXAMPLES.map(({ id }) => exampleBeforeFrames(id))
-const SAMPLES = [...OLD_EXAMPLES.map(({ name, architecture }) => ({ name, architecture })), { name: '요소 30개', architecture: thirtyElements() }]
+const SAMPLES = [...EXAMPLES_BEFORE_FRAMES.map(({ name, architecture }) => ({ name, architecture })), { name: '요소 30개', architecture: thirtyElements() }]
 
 function expectNoOverlap({ elements }: Architecture): void {
   elements.forEach((element, index) => {
@@ -121,8 +120,7 @@ describe('SPEC-018 정리 — 리전이 여럿', () => {
   it.each([
     ['리전 둘', twoRegions()],
     ['리전 둘 · 어질러진 것', heaped(twoRegions())],
-    ['Route 53 이 나누는 리전 둘', splitRegions()],
-    ['Route 53 · 어질러진 것', heaped(splitRegions())],
+    ['Route 53 · 어질러진 것', heaped(routedRegions())],
     ['요소 스물', twentyInTwoRegions()],
     ['요소 스물 · 어질러진 것', heaped(twentyInTwoRegions())],
   ])('AC-15 %s: 리전을 만든 차례대로 위에서 아래로 쌓고, 사용자 | Route 53 | 리전 | 외부 API 의 차례로 선다. 어긋남과 겹침이 없고 두 번째 정리는 아무것도 바꾸지 않는다', (_, architecture) => {
@@ -149,7 +147,7 @@ describe('SPEC-018 정리 — 리전이 여럿', () => {
     expect(yOf(two, 'korea')).toBe(yOf(two, 'seoul-alb'))
     expect(yOf(two, 'us')).toBe(yOf(two, 'virginia-alb'))
 
-    const split = tidied(splitRegions())
+    const split = tidied(heaped(routedRegions()))
     const y = (id: string) => yOf(split, id) ?? NaN
     expect(Math.abs(y('dns') - (y('seoul-alb') + y('virginia-alb')) / 2)).toBeLessThanOrEqual(10)
     expect(Math.abs(y('dns') - (y('korea') + y('us')) / 2)).toBeLessThanOrEqual(10)
@@ -180,15 +178,15 @@ describe('SPEC-018 정리 — 리전이 여럿', () => {
   })
 })
 
-describe('SPEC-016 예시 일곱의 자리', () => {
+describe('SPEC-016 SPEC-019 예시의 자리', () => {
   it.each(EXAMPLES)('AC-20 $name: 정리한 자리 그대로라 틀이 어긋나지 않는다', ({ architecture }) => {
     expect([...misfitsOf(architecture)]).toEqual([])
     expect(placesOf(tidied(architecture))).toEqual(placesOf(architecture))
   })
 
-  it.each(EXAMPLES)('AC-20 $name: 돌린 결과가 자리를 바꾸기 전과 같다', ({ id, architecture }) => {
+  it.each(EXAMPLES_BEFORE_FRAMES)('AC-20 $name: 돌린 결과가 자리를 바꾸기 전과 같다', ({ id, architecture }) => {
     const seconds = architecture.duration
-    expect(recordRun(architecture, seconds)).toEqual(recordRun(exampleBeforeFrames(id).architecture, seconds))
+    expect(recordRun(exampleById(id).architecture, seconds)).toEqual(recordRun(architecture, seconds))
   })
 
   it.each(EXAMPLES)('$name: 선이 이름표나 다른 블록, 클러스터 틀의 머리를 지나지 않는다', ({ architecture }) => {
@@ -196,11 +194,11 @@ describe('SPEC-016 예시 일곱의 자리', () => {
       const find = (id: string) => architecture.elements.find((element) => element.id === id)
       const [from, to] = [find(source), find(target)]
       if (!from || !to) throw new Error('끝이 없는 연결')
-      const frame = clusterFrameOf(architecture)
-      const head = frame && { x: frame.x, y: frame.y, width: 130, height: 28 } // "EKS 클러스터 노드 4"와 들어가기 단추
+      // 리전마다의 "EKS 클러스터 노드 4"와 들어가기 단추
+      const heads = architecture.regions.flatMap(({ id }) => clusterFrameOf(architecture, id) ?? []).map(({ x, y }) => ({ x, y, width: 130, height: 28 }))
       const { x1, y1, x2, y2 } = connectionLineOf(from, to)
       const [start, end] = [{ x: x1, y: y1 }, { x: x2, y: y2 }]
-      if (head) expect(crosses(start, end, head), `${source} → ${target} 이 클러스터의 머리를`).toBe(false)
+      for (const head of heads) expect(crosses(start, end, head), `${source} → ${target} 이 클러스터의 머리를`).toBe(false)
       for (const element of architecture.elements) {
         // 이름표: 블록 아래 가운데, 글자 폭만큼. 여기의 이름은 모두 40px 안팎이다
         const label = { x: element.x + BLOCK_SIZE.width / 2 - 26, y: element.y + BLOCK_SIZE.height + 4, width: 52, height: 20 }

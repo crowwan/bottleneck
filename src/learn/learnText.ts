@@ -24,7 +24,7 @@ export function moreName(id: EntryId): string {
   return `${ENTRY_BY_ID[id].name} ${MORE_LABEL}`
 }
 
-/** 방식 옆 단추의 이름("HPA 알아보기") */
+/** 방식 · 정책 옆 단추의 이름("HPA 알아보기") */
 export function learnName(id: EntryId): string {
   return `${ENTRY_BY_ID[id].name} ${LEARN_TITLE}`
 }

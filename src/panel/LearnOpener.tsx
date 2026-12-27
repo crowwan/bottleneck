@@ -14,7 +14,7 @@ export function MoreButton({ entryId, onLearn }: OpenerProps) {
   )
 }
 
-// 고르는 칸 "방식"의 레이블 옆 그림 단추: 지금 고른 방식의 항목을 연다(AC-14). 포인터를 올리면 이름이 뜬다
+// 고르는 칸 "방식"(Route 53 은 "정책")의 레이블 옆 그림 단추: 지금 고른 방식의 항목을 연다(AC-14). 포인터를 올리면 이름이 뜬다
 export function MethodLearnButton({ entryId, onLearn }: OpenerProps) {
   const name = learnName(entryId)
   return (

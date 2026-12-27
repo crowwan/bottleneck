@@ -1,27 +1,35 @@
 import { expect, test, type Page } from '@playwright/test'
 import { serializeArchitecture } from '../src/sim/format'
-import { twoRegions } from '../src/test/architectures'
+import { regionOutage, twoRegions } from '../src/test/architectures'
 import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, importFile, insideOf, noticeOf, opened, openFromMenu } from './docPage'
 import { countText, expectWithin, FRAMES, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
 // 시계를 멈춰 두고 손으로 넘겨 늘 같은 시각에서 잰다
-// Route 53 을 고른 뒤(리전 둘)는 e2e/route53-view.spec.ts 가 같은 상한으로 잰다: 지연 기반 84 · 14, 가중치 85 · 14, 장애 조치 87 · 15(#365)
+// Route 53 을 고른 뒤(리전 둘)는 e2e/route53-view.spec.ts 가 같은 상한으로 잰다: 지연 기반 87 · 14, 가중치 88 · 14, 장애 조치 90 · 15(#366)
 
 const BEFORE_PICK: Limits = { pieces: 60, bold: 16, covered: 12 }
+// 리전이 둘인 문서(SPEC-019 AC-16). 예시 여덟째에서 센 값 그대로라 여유가 없다. 블록이 아홉이고 틀이 두 벌이라 리전 하나보다 많다
+const TWO_REGIONS: Limits = { pieces: 70, bold: 13, covered: 12, frames: 18 }
+const TWO_REGIONS_DOWN: Limits = { ...TWO_REGIONS, pieces: 73, bold: 14 }
+// 위의 예시에서 서울이 멈춘 동안(SPEC-020 "보기"). 센 값 그대로다: 판정 전, 다 넘어간 뒤
+const TWO_REGIONS_OUTAGE: Limits = { ...TWO_REGIONS, pieces: 69 }
+const TWO_REGIONS_MOVED: Limits = { ...TWO_REGIONS, pieces: 73, bold: 14 }
 const PICKED: Limits = { pieces: 95, bold: 16, covered: 32 }
 
 const elapsedOf = (page: Page) => page.getByRole('timer', { name: '지난 시간' })
 
 // 점검 때의 화면: 1280×720, "자동 확장하는 API". 연 뒤의 알림 한 줄은 저절로 사라진 뒤에 잰다
-async function openAutoscale(page: Page): Promise<void> {
+const openAutoscale = (page: Page): Promise<void> => openExample(page, '자동 확장하는 API')
+
+async function openExample(page: Page, name: string): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.clock.install({ time: '2026-01-01T00:00:00' })
   await page.goto('/')
   await opened(page)
   await page.clock.pauseAt('2026-01-01T00:10:00')
-  await openFromMenu(page, '자동 확장하는 API')
-  await expect(blockNamed(page, 'API 서버')).toBeVisible()
+  await openFromMenu(page, name)
+  await expect(blockNamed(page, 'API 서버').first()).toBeVisible()
   await page.mouse.move(640, 640) // 올리면 뜨는 정보가 세어지지 않게 빈 바닥으로
   await page.clock.runFor(10_000)
   await expect(noticeOf(page)).toBeEmpty()
@@ -58,6 +66,36 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expectWithin(await countText(page), BEFORE_PICK, '무너진 뒤')
     await pickApi(page)
     expectWithin(await countText(page), PICKED, '무너진 뒤 API 서버를 고른 때')
+  })
+
+  test('SPEC-019 AC-16 리전이 둘인 "두 리전에 나눈 서비스"의 처음 화면과, 장애 조치로 바꿔 주 리전이 무너진 뒤가 리전 둘의 상한을 넘지 않는다', async ({ page }) => {
+    await openExample(page, '두 리전에 나눈 서비스')
+    expectWithin(await countText(page), TWO_REGIONS, '처음 화면')
+    await blockNamed(page, 'Route 53').click()
+    await cardOf(page).getByRole('combobox', { name: '정책' }).selectOption({ label: '장애 조치' })
+    await page.keyboard.press('Escape')
+    await expect(cardOf(page)).toHaveCount(0)
+    await page.mouse.move(640, 640)
+    await page.clock.runFor(20_000)
+    await expect(page.getByRole('region', { name: '요약' }).getByRole('status')).toHaveText('먼저 무너진 곳 DB')
+    expectWithin(await countText(page), TWO_REGIONS_DOWN, '주 리전이 무너진 뒤')
+  })
+
+  test('SPEC-020 AC-12 리전이 멈춘 동안에도 리전 둘의 글자가 늘지 않는다: "장애"는 이름표와 한 조각이고, 판정 전과 다 넘어간 뒤가 상한을 넘지 않는다', async ({ page }) => {
+    await openExample(page, '두 리전에 나눈 서비스')
+    await importFile(page, { name: '장애.json', text: serializeArchitecture(regionOutage(), '두 리전에 나눈 서비스') })
+    await page.mouse.move(640, 640)
+    await page.clock.runFor(10_000)
+    await expect(noticeOf(page)).toBeEmpty()
+    expectWithin(await countText(page), TWO_REGIONS, '장애가 시작하기 전')
+    await page.getByRole('radio', { name: '16배' }).check()
+    await page.clock.runFor(4000)
+    await expect(elapsedOf(page)).toHaveText(/^1:/)
+    await expect(canvasOf(page).getByRole('button', { name: /^리전 ap-northeast-2 .* 장애$/ })).toBeVisible()
+    expectWithin(await countText(page), TWO_REGIONS_OUTAGE, '판정 전')
+    await page.clock.runFor(9500)
+    await expect(elapsedOf(page)).toHaveText(/^3:[3-5]/)
+    expectWithin(await countText(page), TWO_REGIONS_MOVED, '다 넘어간 뒤')
   })
 
   // 따로 세는 것이 틀의 글자뿐인지: 다른 글자가 여기에 섞이면 상한을 빠져나간다

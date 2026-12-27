@@ -1209,9 +1209,11 @@ describe('SPEC-019 리전에 나누기 — 명령', () => {
   it('AC-1 눌러 놓으면 틀 밖, 사용자들 아래에 놓인다. 사용자가 없으면 리전의 왼쪽이다', () => {
     for (const { architecture } of EXAMPLES) {
       const placed = succeeded(applyCommand(architecture, { type: 'addAtHome', kind: 'dns', x: 0, y: 0 }, NEXT + 100)).architecture
-      const [added, user] = [placed.elements.at(-1), elementById(architecture, 'user')]
-      expect(added).toMatchObject({ kind: 'dns', x: user.x })
-      expect(added?.y).toBeGreaterThan(user.y)
+      const [added, users] = [placed.elements.at(-1), architecture.elements.filter(({ kind }) => kind === 'source')]
+      // 이미 Route 53 이 있으면(여덟째) 그 아래다
+      const above = architecture.elements.find(({ kind }) => kind === 'dns') ?? users[0]
+      expect(added).toMatchObject({ kind: 'dns', x: above.x })
+      for (const user of users) expect(added?.y).toBeGreaterThan(user.y)
       expect([...misfitsOf(placed)]).toEqual([])
     }
     const alone = { ...SPLIT, elements: SPLIT.elements.filter(({ id }) => id === 'seoul'), connections: [] }

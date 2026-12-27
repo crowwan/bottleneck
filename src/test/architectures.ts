@@ -1,6 +1,7 @@
 // 테스트·측정용 아키텍처. 앱에는 들어가지 않는다
 import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type RoutingPolicy, type SimElement, type UserLocation } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { exampleById } from '../sim/examples'
 import type { Outage } from '../sim/failover'
 import { createElement, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 
@@ -100,22 +101,12 @@ export function twoRegions(): Architecture {
   }
 }
 
-// 두 리전에 Route 53 으로 나눈 서비스(SPEC-019 "예시 여덟째"의 값): 사용자 둘(한국 초당 300, 미국 동부 초당 200) → Route 53 → 서울과 버지니아의 ALB → API 서버 → DB.
-// 지연 기반이면 저마다 곁의 리전으로 간다
+// 예시 여덟째(SPEC-019)에서 Route 53 의 정책만 바꾼 것: 사용자 둘(한국 초당 300, 미국 동부 초당 200) → Route 53 → 서울과 버지니아의 ALB → API 서버 → DB
 export function routedRegions(policy: RoutingPolicy = 'latency'): Architecture {
-  const base = twoRegions()
-  const dns = createElement('route53', { id: 'dns', name: 'Route 53', x: 220, y: 180 })
-  if (dns.kind !== 'dns') throw new Error('Route 53 은 나누는 곳이다')
+  const { architecture } = exampleById('twoRegions')
   return {
-    ...base,
-    elements: [...base.elements.map((element) => (element.kind === 'source' ? element : { ...element, x: element.x + 260 })), { ...dns, settings: { ...dns.settings, policy } }],
-    connections: [
-      createConnection('c-korea', 'korea', 'dns'),
-      createConnection('c-us', 'us', 'dns'),
-      createConnection('c-to-seoul', 'dns', 'seoul-alb'),
-      createConnection('c-to-virginia', 'dns', 'virginia-alb'),
-      ...base.connections.filter(({ id }) => !['c-korea', 'c-us', 'c-cross'].includes(id)),
-    ],
+    ...architecture,
+    elements: architecture.elements.map((element): SimElement => (element.kind === 'dns' ? { ...element, settings: { ...element.settings, policy } } : element)),
   }
 }
 
@@ -177,21 +168,5 @@ export function twentyInTwoRegions(): Architecture {
         link('worker', 'ai'),
       ]
     }),
-  }
-}
-
-// twoRegions 의 사용자 둘이 Route 53 하나를 지나 두 리전으로 간다
-export function splitRegions(): Architecture {
-  const two = twoRegions()
-  return {
-    ...two,
-    elements: [...two.elements, createElement('route53', { id: 'dns', name: 'Route 53', x: 0, y: 180 })],
-    connections: [
-      ...two.connections.filter(({ id }) => id !== 'c-korea' && id !== 'c-us'),
-      createConnection('c-korea-dns', 'korea', 'dns'),
-      createConnection('c-us-dns', 'us', 'dns'),
-      createConnection('c-dns-seoul', 'dns', 'seoul-alb'),
-      createConnection('c-dns-virginia', 'dns', 'virginia-alb'),
-    ],
   }
 }

@@ -61,9 +61,8 @@ describe('SPEC-019 리전에 나누기 — 놓고 고르기', () => {
     expect(block('Route 53')).toHaveAccessibleName(/고름$/)
     expect(policy()).toHaveDisplayValue('지연 기반')
     expect(within(policy()).getAllByRole('option').map((option) => option.textContent)).toEqual(['지연 기반', '가중치', '장애 조치'])
-    // 제품이 하나뿐이고 알아보기의 글은 아직 없다
+    // 제품이 하나뿐이다
     expect(card().queryByRole('combobox', { name: '제품' })).not.toBeInTheDocument()
-    expect(card().queryByRole('button', { name: '알아보기' })).not.toBeInTheDocument()
   })
 
   it('AC-3 나가는 연결이 없으면 블록에 "연결 없음", 카드에 까닭이 보이고, 이으면 사라진다. 그대로 저장했다 열어도 열린다', () => {
