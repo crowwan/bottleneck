@@ -237,6 +237,79 @@
   stroke-width: var(--graph-line-w-strong);
 }
 
+/* 장애의 구간(SPEC-020): 두 칸에 걸친 옅은 빗금 면. 옅어서 3:1 은 위 끝의 빨간 선이 지킨다.
+ * 못 따라간 동안의 면(고른 단색, 둘레의 선)과는 빗금과 위 끝만의 선으로 갈려 회색조에서도 다르다 */
+.graph-outage {
+  position: absolute;
+  grid-row: 2 / 4;
+  inset-block: 0;
+  box-sizing: border-box;
+  border-top: var(--graph-line-w-strong) solid var(--color-down);
+  background: repeating-linear-gradient(135deg, var(--color-behind) 0 var(--outage-hatch-w), var(--color-outage) var(--outage-hatch-w) var(--outage-hatch-step));
+}
+
+/* 글자: 위 칸의 바닥. 트래픽의 선이 거기를 지나면 칸의 위(outageWordRow). 축의 끝에 가까우면 그래프 안으로 물린다 */
+.graph-outage-word {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateX(min(0%, (1 - var(--outage-at)) * 100cqw - 100%));
+  padding: 0 var(--space-stack-tight);
+  background: var(--color-outage);
+  color: var(--color-down-ink);
+  white-space: nowrap;
+}
+
+/* 아래 칸은 두 칸(위 끝의 선까지, 사이의 틈을 뺀)의 2/5 다(.graph-rows 의 3fr · 2fr) */
+.graph-outage[data-word='bottom'] > .graph-outage-word {
+  top: auto;
+  bottom: calc((100% + var(--graph-line-w-strong) - var(--space-stack-tight)) * 2 / 5 + var(--space-stack-tight));
+}
+
+[data-line='outage'] {
+  fill: var(--color-behind);
+  stroke: none;
+}
+
+.graph-with-outage {
+  position: relative;
+  flex: none;
+}
+
+/* 장애의 세로선들: 그래프 위의 층. 선 말고는 포인터를 받지 않는다 */
+.outage-marks {
+  pointer-events: none;
+}
+
+/* 세로선 하나: 두 칸을 지나는 먹 점선. 눈금(옅은 실선) · 지금 선(먹 실선)과 모양으로 갈린다. 올리거나 포커스를 주면 실선. 받는 폭은 24px */
+.outage-mark {
+  touch-action: pan-y;
+  position: absolute;
+  grid-row: 2 / 4;
+  inset-block: 0;
+  width: calc(var(--space-gutter) * 2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: help;
+}
+
+.outage-mark::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  border-left: var(--graph-line-w) dashed var(--color-ink);
+  transform: translateX(-50%);
+}
+
+.outage-mark:is(:hover, :focus-visible)::before {
+  border-left-style: solid;
+}
+
 /* 노드가 뜬 시각(SPEC-006): 시각 이름표의 줄과 위 칸을 지나는 가는 점선, 글자는 시각 이름표의 줄에 */
 .graph-node-up {
   position: absolute;

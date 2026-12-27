@@ -44,6 +44,7 @@ import { InsideSections } from './InsideSections'
 import { LearnPanelSections } from './LearnPanelSections'
 import { LearnSections } from './LearnSections'
 import { LoadSections } from './LoadSections'
+import { OutageSections } from './OutageSections'
 import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
 import { RoadSections } from './RoadSections'
@@ -425,6 +426,7 @@ export function Catalog() {
       <EditSections />
       <SaveSections />
       <LoadSections />
+      <OutageSections />
       <ClusterSections />
       <ReleaseSections />
       <ScaleSections />
