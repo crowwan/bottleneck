@@ -2,10 +2,13 @@
 // 옮길 때마다 묶음을 열고(열려 있으면 그대로) 옮긴다. 묶음은 손동작이 끝날 때(놓기·포커스가 옮겨 감·고른 것이 바뀜) 화면이 endBatch 로 닫는다.
 // ids 의 첫 요소가 기준이다: 손에 잡은(끄는·포커스가 있는) 블록이고, 그것이 20px 격자에 맞고 나머지는 같은 차이만큼 움직인다(명령 moveElements)
 // 끌기와 화살표 모두 구성도 틀이 어긋나는 곳에는 놓이지 않는다(SPEC-016): 끌기는 놓을 때 가장 가까운 맞는 자리로, 화살표는 그쪽의 다음 맞는 자리로 건너뛴다
+// 리전(SPEC-018)은 끌어 놓을 때만 바뀐다: 끄는 동안 명령으로 바꾸면 지나친 리전의 클러스터에 파드가 떴다 사라진다. 화살표는 바꾸지 않는다
 import type { Architecture } from '../sim/architecture'
+import { validateArchitecture } from '../sim/validate'
 import { editInBatch, type Editor } from './editor'
 import { fitToward, GRID, isAllKnown, misfitsOf, nearestFit } from './fit'
 import type { Spot } from './footprint'
+import { crossingsOf, withRegions } from './regions'
 
 export type Nudge = { readonly dx: number; readonly dy: number }
 
@@ -40,26 +43,38 @@ export function nudge(editor: Editor, ids: readonly string[], dx: number, dy: nu
   return { editor: shiftBy(moved, ids, jump.x, jump.y), blocked: false }
 }
 
-// 끌던 것을 지금 자리에 놓으면 얼마나 옮겨지는가. null 이면 끌기 전 자리(before)로 돌아간다. 끄는 동안의 점선 네모도 이것을 그린다
-export function landingOf(present: Architecture, before: Architecture, ids: readonly string[]): Spot | null {
-  return nearestFit(present, ids, { known: misfitsOf(before) })
+// 끌던 것을 지금 자리에 놓으면
+export type Drop = {
+  readonly crossings: ReadonlyMap<string, string> // 다른 리전의 것이 되는 것(요소의 id → 새 리전의 id)
+  readonly crossed: Architecture // 그 리전들로 바꾼 지금의 아키텍처. 자리는 아직 그대로다
+  readonly shift: Spot | null // 맞는 자리까지 얼마나 옮겨지는가. null 이면 끌기 전 자리(before)로 돌아간다
+  readonly taken: boolean // Route 53 이 그 리전에 이미 이어져 있어 옮기지 못한다(리전마다 하나로만 잇는다, SPEC-019)
 }
 
-export type Landing = 'stayed' | 'moved' | 'returned'
+// 끄는 동안의 파란 틀과 점선 네모도 이것을 그린다
+export function dropOf(present: Architecture, before: Architecture, ids: readonly string[]): Drop {
+  const crossings = crossingsOf(present, ids)
+  const crossed = withRegions(present, crossings)
+  if (crossings.size > 0 && validateArchitecture(crossed).some(({ code }) => code === 'regionTaken')) return { crossings: new Map(), crossed: present, shift: null, taken: true }
+  return { crossings, crossed, shift: nearestFit(crossed, ids, { known: misfitsOf(before) }), taken: false }
+}
 
-// 끌던 것을 놓는다: 틀이 어긋나면 묶음째 가장 가까운 맞는 자리로, 가까이 없으면 끌기 전 자리로. 끌기의 묶음 안이라 되돌리면 끌기 전으로 간다
+export type Landing = 'stayed' | 'moved' | 'returned' | 'taken'
+
+// 끌던 것을 놓는다: 다른 리전의 틀 안이면 그 리전의 것이 되고, 틀이 어긋나면 묶음째 가장 가까운 맞는 자리로, 가까이 없으면 끌기 전 자리로. 끌기의 묶음 안이라 되돌리면 끌기 전으로 간다
 export function land(editor: Editor, ids: readonly string[]): { readonly editor: Editor; readonly landing: Landing } {
   const { batchStart: before, present } = editor
   if (before === null) return { editor, landing: 'stayed' }
-  const shift = landingOf(present, before, ids)
-  if (shift === null) return { editor: { ...editor, present: before }, landing: 'returned' }
-  if (shift.x === 0 && shift.y === 0) return { editor, landing: 'stayed' }
-  return { editor: shiftBy(editor, ids, shift.x, shift.y), landing: 'moved' }
+  const { crossings, shift, taken } = dropOf(present, before, ids)
+  if (shift === null) return { editor: { ...editor, present: before }, landing: taken ? 'taken' : 'returned' }
+  const stays = shift.x === 0 && shift.y === 0
+  if (stays && crossings.size === 0) return { editor, landing: 'stayed' }
+  return { editor: shiftBy(editor, ids, shift.x, shift.y, crossings), landing: stays ? 'stayed' : 'moved' }
 }
 
 // 받지 않으면 편집 상태 그대로
-function shiftBy(editor: Editor, ids: readonly string[], dx: number, dy: number): Editor {
-  const result = editInBatch(editor, { type: 'moveElements', ids, dx, dy })
+function shiftBy(editor: Editor, ids: readonly string[], dx: number, dy: number, regions?: ReadonlyMap<string, string>): Editor {
+  const result = editInBatch(editor, { type: 'moveElements', ids, dx, dy, regions })
   return result.ok ? result.editor : editor
 }
 

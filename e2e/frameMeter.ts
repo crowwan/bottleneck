@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from '@playwright/test'
+import { expect, test, type CDPSession, type Page } from '@playwright/test'
 
 // 프레임을 재는 도우미(SPEC-014 AC-38. SPEC-015 AC-28 · SPEC-017 AC-27 도 이것을 쓴다).
 // 견주는 값은 프레임 하나에 메인 스레드가 쓴 CPU 시간이다. 이것이 16.7ms 안이면 60프레임을 지킬 수 있다.
@@ -32,6 +32,25 @@ export async function measureFrames(page: Page): Promise<FrameWork> {
   }
   await session.detach()
   return { cpu: quantile(cpuWindows, 0.5), cpuWindows, intervalMedian: quantile(intervals, 0.5), intervalP95: quantile(intervals, 0.95) }
+}
+
+// 잡은 블록을 두 점 사이로 오가며 끄는 동안의 프레임. 한 번에 격자 한 칸 넘게 움직여 프레임마다 맞는 자리를 새로 찾게 한다
+export async function measureDragging(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<FrameWork & { moves: number }> {
+  const steps = 24
+  let [moves, measuring] = [0, true]
+  const measured = measureFrames(page).finally(() => (measuring = false))
+  while (measuring) {
+    const turn = moves % (steps * 2)
+    const at = (turn < steps ? turn : steps * 2 - turn) / steps
+    await page.mouse.move(from.x + (to.x - from.x) * at, from.y + (to.y - from.y) * at)
+    moves += 1
+  }
+  return { ...(await measured), moves }
+}
+
+export function expectSmooth(work: FrameWork, when: string): void {
+  test.info().annotations.push({ type: `프레임 — ${when}`, description: JSON.stringify(work) })
+  expect(work.cpu, `${when} ${JSON.stringify(work)}`).toBeLessThan(FRAME_MS)
 }
 
 // 프레임 count 개를 지나며 그 사이의 간격(ms)을 적는다

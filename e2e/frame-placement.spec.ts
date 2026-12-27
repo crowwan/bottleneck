@@ -6,7 +6,7 @@ import { BASELINE_ARCHITECTURE } from '../src/sim/baseline'
 import { parseArchitecture, serializeArchitecture } from '../src/sim/format'
 import { BASELINE_BEFORE_FRAMES } from '../src/test/examplesBeforeFrames'
 import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, elapsedSeconds, expectInView, exportFile, importFile, innerAreaOf, nameButtonOf, noticeOf, openBlank, opened, openTwoRows, paletteButton, shownBlocksOf, type Box } from './docPage'
-import { FRAME_MS, measureFrames, type FrameWork } from './frameMeter'
+import { expectSmooth, measureDragging, measureFrames } from './frameMeter'
 
 // SPEC-016 맞는 자리에 놓이기(#328)와 정리(#329) 가운데 실제 포인터 · 배치가 있어야 확인되는 것: 끌어 놓기, 끄는 동안의 파란 틀과 점선 네모,
 // 여럿 같이 끌기, 돌아가기와 알림, 정리한 뒤의 화면. 자리의 규칙은 src/edit/fit.test.ts · tidy.test.ts, 알림은 src/AppTidy.test.tsx
@@ -290,25 +290,6 @@ test.describe('SPEC-016 전체 — 프레임', () => {
     await expect(blocksOf(page)).toHaveCount(30)
     await tidyOf(page).click()
     await expect(undoOf(page)).toBeEnabled()
-  }
-
-  // 잡은 블록을 두 점 사이로 오가며 끄는 동안의 프레임. 한 번에 격자 한 칸 넘게 움직여 프레임마다 맞는 자리를 새로 찾게 한다
-  async function measureDragging(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<FrameWork & { moves: number }> {
-    const steps = 24
-    let [moves, measuring] = [0, true]
-    const measured = measureFrames(page).finally(() => (measuring = false))
-    while (measuring) {
-      const turn = moves % (steps * 2)
-      const at = (turn < steps ? turn : steps * 2 - turn) / steps
-      await page.mouse.move(from.x + (to.x - from.x) * at, from.y + (to.y - from.y) * at)
-      moves += 1
-    }
-    return { ...(await measured), moves }
-  }
-
-  function expectSmooth(work: FrameWork, when: string): void {
-    test.info().annotations.push({ type: `프레임 — ${when}`, description: JSON.stringify(work) })
-    expect(work.cpu, `${when} ${JSON.stringify(work)}`).toBeLessThan(FRAME_MS)
   }
 
   test('AC-27 요소 30개의 구성에서 블록을 끄는 동안 한 프레임의 일이 16.7ms 안이다: 맞는 자리로 옮겨질 곳과, 가까이에 맞는 자리가 없는 곳', async ({ page }) => {
