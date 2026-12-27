@@ -1,7 +1,7 @@
 ---
 id: SPEC-020
 title: 리전 장애 — 상태 확인이 알아채고 넘어가기까지
-status: in-progress
+status: done
 milestone: v0.5
 issue: "#367"
 prototype: https://claude.ai/artifact/FQTbxmVoPpx51wtGn8H2ct
