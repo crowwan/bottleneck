@@ -8,7 +8,7 @@ const FIRST_NAME = '큐로 나눈 비동기 작업' // 처음에 열려 있는 �
 const SHARED_NAME = '노드를 나눠 쓰는 API 와 워커'
 const MEMORY_NAME = '메모리가 먼저 차는 워커'
 
-// 예시마다 Deployment 와 다른 종류의 이름. Service 이름표는 Deployment 로 들어오는 호출에 붙어서, 큐에서 꺼내기만 하는 워커뿐인 예시에는 없다
+// 리전이 하나인 예시 일곱(여덟째는 regions.spec.ts). 예시마다 Deployment 와 다른 종류의 이름. Service 이름표는 Deployment 로 들어오는 호출에 붙어서, 큐에서 꺼내기만 하는 워커뿐인 예시에는 없다
 const EXAMPLES = [
   { name: FIRST_NAME, deployments: ['API 서버'], others: ['사용자', 'ALB', '캐시', 'DB', '큐', '작업 처리', '외부 AI API'] },
   { name: 'API 서버 + DB', deployments: ['API 서버'], others: ['사용자', 'ALB', 'DB'] },

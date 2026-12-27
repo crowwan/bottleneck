@@ -36,7 +36,6 @@ export function ElementPanel({ element, badge, now, graph, routes, warnings = []
   const { id } = element
   const kind = kindWordOf(element)
   const price = productPriceText(element.product)
-  const entryId = ENTRY_OF_PRODUCT[element.product]
   const lines = linesOf(element, instanceType)
   const hasProduct = hasProductField(element.kind)
   // 이름은 비울 수 없다(명령이 받지 않으면 알림 없이 앞 이름으로). 같은 이름은 막지 않는다
@@ -52,7 +51,7 @@ export function ElementPanel({ element, badge, now, graph, routes, warnings = []
       onDelete={onDelete}
       now={now}
       graph={graph}
-      learn={entryId && <LearnGroup entryId={entryId} folds={folds} onLearn={onLearn} />}
+      learn={<LearnGroup entryId={ENTRY_OF_PRODUCT[element.product]} folds={folds} onLearn={onLearn} />}
     >
       {(hasProduct || lines.length > 0) && (
         <>

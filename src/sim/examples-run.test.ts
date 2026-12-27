@@ -4,9 +4,10 @@
 // 다섯째 "쉬다가 깨어나는 워커" 는 SPEC-008 AC-31(모양 "몰아서"를 끝까지, 끝 값으로 이어 다시 0개가 될 때까지)
 // 여섯째 "노드를 나눠 쓰는 API 와 워커" 는 SPEC-010 AC-40(모양 "갑자기"를 끝까지)
 // 일곱째 "메모리가 먼저 차는 워커" 는 SPEC-012 AC-28(모양 "갑자기"를 끝까지, 인스턴스 종류를 바꿔 한 번 더)
+// 여덟째 "두 리전에 나눈 서비스" 는 SPEC-019 AC-14(모양 "일정"을 끝까지, 정책 셋으로)
 // 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008·SPEC-010·SPEC-012 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Architecture, InstanceType } from './architecture'
+import type { Architecture, InstanceType, RoutingPolicy } from './architecture'
 import { exampleById, type ExampleId } from './examples'
 import { INSTANCES } from './instances'
 import { NODE_METHOD_DEFAULTS } from './methods'
@@ -528,5 +529,56 @@ describe('SPEC-012 노드의 크기 — 예시 일곱째 "메모리가 먼저 �
       expect(moments.filter(({ time, stored }) => time >= JUMP && stored < 1)[0].time).toBe(emptied)
       expect(moments.every(({ intake }) => intake.status === 'ok')).toBe(true)
     }
+  })
+})
+
+describe('SPEC-019 리전에 나누기 — 예시 여덟째 "두 리전에 나눈 서비스"', () => {
+  const END = 300
+
+  type Outcome = { readonly down: ReadonlySet<string>; readonly firstDown: string | null; readonly end: SimResult }
+
+  // 정책만 바꿔 시험의 끝까지. 도는 동안 무너진 적이 있는 요소를 모은다
+  function untilEnd(policy: RoutingPolicy): Outcome {
+    const { architecture } = exampleById('twoRegions')
+    const routed: Architecture = {
+      ...architecture,
+      elements: architecture.elements.map((element) => (element.kind === 'dns' ? { ...element, settings: { ...element.settings, policy } } : element)),
+    }
+    const down = new Set<string>()
+    let state = createState(routed)
+    for (let count = 0; count < END * ONE_SECOND; count += 1) {
+      state = step(routed, state)
+      for (const id of downIds(readResult(state))) down.add(id)
+    }
+    const end = readResult(state)
+    return { down, firstDown: end.firstDown, end }
+  }
+
+  let outcomes: Record<RoutingPolicy, Outcome>
+  beforeAll(() => {
+    outcomes = { latency: untilEnd('latency'), weighted: untilEnd('weighted'), failover: untilEnd('failover') }
+  })
+
+  // 스펙의 표와 같은 차례: [서울의 API 서버, 서울의 DB, 버지니아의 API 서버, 버지니아의 DB]. 사용률의 퍼센트
+  const usageOf = ({ end }: Outcome) => ['seoul-api', 'seoul-db', 'virginia-api', 'virginia-db'].map((id) => Math.round((elementOf(end, id).utilization ?? 0) * 1000) / 10)
+  const responseOf = ({ end }: Outcome) => ['korea', 'us'].map((id) => Math.round((end.sources.get(id)?.responseTime ?? NaN) * 1000))
+
+  it('AC-14 그대로 돌리면 끝까지 무너지는 곳이 없고 두 사용자 모두 80ms 에 답을 받는다', () => {
+    expect([...outcomes.latency.down]).toEqual([])
+    expect(outcomes.latency.firstDown).toBeNull()
+    expect(usageOf(outcomes.latency)).toEqual([37.5, 75, 25, 50])
+    expect(responseOf(outcomes.latency)).toEqual([80, 80])
+  })
+
+  it('AC-14 가중치(같은 값)로 바꾸면 무너지는 곳은 없는데 두 사용자의 응답 시간이 169ms 로 길어진다', () => {
+    expect([...outcomes.weighted.down]).toEqual([])
+    expect(usageOf(outcomes.weighted)).toEqual([31.3, 62.5, 31.3, 62.5])
+    expect(responseOf(outcomes.weighted)).toEqual([169, 169])
+  })
+
+  it('AC-14 장애 조치로 바꾸면 주 리전(서울)이 넘친다: DB 가 먼저 무너지고 버지니아는 받지 않는다', () => {
+    expect(outcomes.failover.firstDown).toBe('seoul-db')
+    expect([...outcomes.failover.down].sort()).toEqual(['seoul-api', 'seoul-db'])
+    expect(elementOf(outcomes.failover.end, 'virginia-alb').incoming).toBe(0)
   })
 })

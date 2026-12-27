@@ -54,6 +54,16 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 | VPC | Amazon VPC 란, VPC CIDR 블록, VPC 할당량 | 논리적으로 격리된 가상 네트워크. IPv4 CIDR 은 /16 ~ /28. 처음 만든 블록은 떼어 낼 수 없고 있는 블록의 크기를 늘리거나 줄일 수 없다, 보조 블록을 더할 수 있다. 리전마다 VPC 기본 5(늘릴 수 있음) | "리전의 모든 영역에 걸친다"는 문장을 못 찾아 글에서 뺐다. VPC 를 나누는 때, VPC 엔드포인트, 주소가 빨리 준다는 것은 풀어 쓴 것 |
 | 서브넷 | VPC 의 서브넷, 서브넷 크기, EKS 네트워크 요구 사항 | 서브넷은 영역 하나 안에만 있고 걸칠 수 없다. 인터넷 게이트웨이로 바로 가는 경로가 있으면 퍼블릭, 없으면 프라이빗, VPC 밖으로 가는 경로가 없으면 isolated. 프라이빗의 리소스가 인터넷으로 나가려면 NAT 장치. 블록마다 앞의 넷과 마지막 하나는 쓸 수 없다(BYOIP 범위는 예외). EKS 의 서브넷에는 노드와 쿠버네티스 리소스를 놓을 주소가 넉넉해야 한다 | "만든 뒤에 크기를 바꿀 수 없다"는 서브넷에 대한 문장을 못 찾아 글에서 뺐다. 층을 가르는 구성, "파드가 뜨지 못한다"는 풀어 쓴 것. "이 앱에서는"의 Lambda(VPC 에 붙이지 않는 일이 더 흔하다)는 문서가 아니라 SPEC-016 의 결정이다 |
 
+## 4차 — 2026-12-27 (SPEC-019 의 글 둘: Route 53 · 라우팅 정책, 리전의 "이 앱에서는")
+
+사실은 조사 `docs/ideas/multi-region.md`(2026-12-26)에서 왔고, 문장은 같은 문서를 다시 열어 견줬다. "이 앱에서는"은 SPEC-018 · 019 와 `src/sim/regions.ts` · `src/sim/routes.ts` 와 견줬다.
+
+| 항목 | 본 곳 | 문서에서 본 것 | 풀어 쓴 것 · 못 본 것 |
+|---|---|---|---|
+| 리전 · 이 앱에서는 | 조사 7절(공개 측정) | 리전 사이의 값은 AWS 가 아닌 곳의 측정 중앙값이다 | 나머지는 앱의 동작만 |
+| Route 53 | What is Amazon Route 53?, How internet traffic is routed, 별칭 레코드 고르기, FAQ | DNS 서비스이고 도메인 이름과 IP 주소를 잇는다. 이름 서버는 값(IP 주소)을 리졸버에 돌려준다("returns the IP address to the DNS resolver"). 별칭 레코드는 ELB 같은 AWS 자원을 가리키고, 질의에는 그 자원의 값으로 답한다. 리졸버는 TTL 동안 답을 캐시하고 Route 53 이 어쩔 수 없다("outside the control"). 별칭이 AWS 자원을 가리키면 TTL 을 정할 수 없다, ELB 는 "fixed TTL of 60 seconds" | "요청은 지나가지 않는다"는 답을 돌려준다는 설명을 풀어 쓴 것. 클라이언트도 캐시한다는 것과 TTL 을 지키지 않는 리졸버가 있다는 것은 본 문서에 문장이 없다(조사 5절의 단서) |
+| 라우팅 정책 | Choosing a routing policy, Latency-based · Weighted · Failover routing, Active-active and active-passive failover, 상태 확인과 레코드 고르기(조사 2절) | 지연 기반은 레코드를 둔 리전 가운데 지연이 가장 낮은 곳("the lowest latency"), 데이터는 사용자와 AWS 데이터 센터 사이를 일정 기간 모은 것이라 바뀐다. 가중치는 레코드의 가중치 ÷ 전체 합(1 과 255 의 예). 0 은 보내지 않는 것이지만 "might still receive traffic" — 0 보다 큰 레코드가 모두 건강하지 않을 때다. 장애 조치는 active-passive 에 쓴다. 상태 확인이 없는 레코드는 늘 건강한 것으로 친다 | 지연 기반이 "지리적으로 가까운 곳이 아니다"는 런던의 예를 풀어 쓴 것. 가중치를 언제 쓰는지(새 버전, 크기가 다른 리전)는 비율로 나눈다는 설명을 풀어 쓴 것. 가중치의 최댓값이 255 라는 문장은 못 봤다(문서의 예가 255) |
+
 ## 본 문서의 주소
 
 글마다의 링크는 원고에 있다. 그 밖에 견준 문서:
@@ -86,3 +96,11 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 - https://karpenter.sh/docs/
 - https://karpenter.sh/docs/reference/settings/
 - https://karpenter.sh/docs/concepts/disruption/
+- https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html
+- https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html
+- https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-latency.html
+- https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html
+- https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-failover.html
+- https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html
+- https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html
+- https://aws.amazon.com/route53/faqs/

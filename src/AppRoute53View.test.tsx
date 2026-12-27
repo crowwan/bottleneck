@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
+import { ENTRY_BY_ID } from './learn/entries'
 import type { Architecture } from './sim/architecture'
 import { routedRegions } from './test/architectures'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
@@ -116,14 +117,30 @@ describe('SPEC-019 보기 — Route 53 의 카드', () => {
     expect(weight('서울')).toHaveValue('30')
   })
 
-  it('AC-10 정책 → 리전마다의 줄 → 상태 확인 차례이고, 블록과 그래프 판에 있는 지나가는 양은 카드에 되풀이하지 않는다: 지금 구역도 그래프도 없다', () => {
+  it('AC-10 정책 → 리전마다의 줄 → 상태 확인 → 알아보기 차례이고, 블록과 그래프 판에 있는 지나가는 양은 카드에 되풀이하지 않는다: 지금 구역도 그래프도 없다', () => {
     openRoute53(routedRegions())
     const check = card().getByRole('button', { name: '상태 확인' })
     expect(rows()[1].compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(check.compareDocumentPosition(card().getByRole('button', { name: '알아보기' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(block('Route 53')).toHaveAccessibleName(/초당 500, 고름$/)
     expect(card().queryByRole('group', { name: '지금' })).not.toBeInTheDocument()
     expect(card().queryByText('지나가는 양')).not.toBeInTheDocument()
     expect(card().queryByRole('group', { name: '그래프' })).not.toBeInTheDocument()
+  })
+
+  it('AC-15 묶음 "알아보기"는 "Route 53" 글이고 "더 보기"로 창이 열린다. 정책 칸 옆 단추는 어느 정책이든 "라우팅 정책" 글을 연다', () => {
+    openRoute53(routedRegions())
+    const learnWindow = () => within(screen.getByRole('dialog', { name: '알아보기' }))
+    const title = () => learnWindow().getByRole('heading', { level: 3 })
+    expect(card().getByRole('button', { name: '알아보기' })).toHaveAccessibleDescription(ENTRY_BY_ID.route53.one)
+    fireEvent.click(card().getByRole('button', { name: '알아보기' }))
+    fireEvent.click(card().getByRole('button', { name: 'Route 53 더 보기' }))
+    expect(title()).toHaveTextContent('Route 53')
+    fireEvent.click(learnWindow().getByRole('button', { name: '닫기' }))
+
+    fireEvent.change(card().getByRole('combobox', { name: '정책' }), { target: { value: 'failover' } })
+    fireEvent.click(card().getByRole('button', { name: '라우팅 정책 알아보기' }))
+    expect(title()).toHaveTextContent('라우팅 정책')
   })
 
   it('나가는 연결이 없으면 줄이 없다', () => {

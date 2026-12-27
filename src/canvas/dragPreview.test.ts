@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { shiftElements } from '../edit/fit'
 import { FIRST_REGION_ID } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { SECOND_REGION_ID, splitRegions, twoRegions } from '../test/architectures'
+import { routedRegions, SECOND_REGION_ID, twoRegions } from '../test/architectures'
 import type { DiagramFrameKind } from '../frames/diagramRects'
 import { dragPreviewOf } from './dragPreview'
 
@@ -58,9 +58,9 @@ describe('SPEC-018 리전마다 그리기 — 끄는 동안의 표시', () => {
   })
 
   it('AC-13 Route 53 이 이미 이어진 리전으로는 옮겨지지 않는다: 들 틀은 제 리전이고 옮겨질 자리는 끌기 전 자리다', () => {
-    const over = crossing(['virginia-alb'], { x: 0, y: -260 }, splitRegions())
+    const over = crossing(['virginia-alb'], { x: 0, y: -260 }, routedRegions())
     expect(over.homes).toEqual([home('public', SECOND_REGION_ID)])
-    expect(over.spots).toEqual([expect.objectContaining({ id: 'virginia-alb', x: 220, y: 360 })])
+    expect(over.spots).toEqual([expect.objectContaining({ id: 'virginia-alb', x: 420, y: 360 })])
   })
 
   it('AC-12 놓기 조각에서 끌어온 종류도 그 자리의 리전이다', () => {
