@@ -190,7 +190,7 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await expect(panelOf(page).getByRole('textbox', { name: '동시 처리 수' })).toHaveValue('8')
   })
 
-  test('AC-31 놓기 줄의 종류 일곱 개와 되돌리기·다시 하기·알아보기·단축키에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
+  test('AC-31 놓기 줄의 종류 여덟 개와 되돌리기·다시 하기·알아보기·단축키에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     // 되돌리기·다시 하기를 둘 다 켜 둔다(꺼진 단추는 탭 순서에 없다): 두 번 놓고 한 번 되돌린다
     await paletteOf(page).getByRole('button', { name: '캐시' }).click()
     await paletteOf(page).getByRole('button', { name: 'DB' }).click()
@@ -201,12 +201,12 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await page.keyboard.press('Escape')
     await paletteOf(page).getByRole('button', { name: '발생원' }).focus()
     const names: string[] = []
-    for (let count = 0; count < 11; count += 1) {
+    for (let count = 0; count < 12; count += 1) {
       names.push(await expectVisibleFocus(page))
       await page.keyboard.press('Tab')
     }
 
-    expect(names.slice(7)).toEqual(['되돌리기', '다시 하기', '알아보기', '단축키'])
+    expect(names.slice(8)).toEqual(['되돌리기', '다시 하기', '알아보기', '단축키'])
     // 놓기 줄 다음은 구성도 틀의 이름표 여섯(SPEC-016), 클러스터 틀의 머리(SPEC-010)와 들어가기 단추(SPEC-017), 영역 띠, 그다음이 캔버스의 첫 블록
     for (const name of ['리전 ap-northeast-2', 'VPC', '가용 영역 2a · 2b · 2c', '퍼블릭 서브넷', '프라이빗 서브넷', '데이터 서브넷']) {
       await expect(canvasOf(page).getByRole('button', { name, exact: true })).toBeFocused()

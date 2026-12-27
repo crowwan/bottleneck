@@ -16,7 +16,7 @@ type PaletteProps = {
   canRedo: boolean
   onUndo(): void
   onRedo(): void
-  // 종류 단추에 숫자 키 1~7 을 보인다(SPEC-009). 차례는 줄 그대로다
+  // 종류 단추에 숫자 키 1~8 을 보인다(SPEC-009). 차례는 줄 그대로다
   showDigits?: boolean
   // ? 위의 알아보기 단추를 누름(SPEC-011). ? 처럼 부르기 전에 단추가 포커스를 받는다. 없으면 단추가 없다
   onShowLearn?(): void
@@ -24,7 +24,7 @@ type PaletteProps = {
   onShowShortcuts?(): void
 }
 
-// 놓기 줄: 놓기 조각의 안(SPEC-014 "화면 틀", 폭 --rail-w). 종류 일곱 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기·알아보기(SPEC-011)와 ?(단축키, SPEC-009).
+// 놓기 줄: 놓기 조각의 안(SPEC-014 "화면 틀", 폭 --rail-w). 종류 여덟 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기·알아보기(SPEC-011)와 ?(단축키, SPEC-009).
 // 길이가 화면보다 길면 종류만 세로로 스크롤한다
 export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUndo, onRedo, showDigits = false, onShowLearn, onShowShortcuts }: PaletteProps) {
   return (

@@ -1,8 +1,10 @@
 import { useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { onlyElementId, selectedElementIds, type Selection } from '../canvas/selection'
+import { WARNING_TEXTS } from '../canvas/problemText'
 import type { EntryId } from '../learn/entries'
 import { firstRegionOf, regionOf, type Architecture } from '../sim/architecture'
+import { warningsOf } from '../sim/validate'
 import { ClusterPanel } from './ClusterPanel'
 import { ConnectionPanel } from './ConnectionPanel'
 import { ElementPanel } from './ElementPanel'
@@ -48,7 +50,8 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
       // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
       if (element) {
         const { instanceType } = (regionOf(architecture, element) ?? firstRegionOf(architecture)).cluster.nodes
-        return <ElementPanel key={element.id} element={element} badge={badge} now={now} graph={graph} instanceType={instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
+        const warnings = warningsOf(architecture).filter(({ elementId }) => elementId === element.id).map(({ code }) => WARNING_TEXTS[code])
+        return <ElementPanel key={element.id} element={element} badge={badge} now={now} graph={graph} warnings={warnings} instanceType={instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
       }
 
       const ids = selectedElementIds(selection)

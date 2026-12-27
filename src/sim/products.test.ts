@@ -39,6 +39,7 @@ const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
   rdsMedium: { kind: 'db', settings: { concurrency: 16, workTime: 0.02 } },
   rdsLarge: { kind: 'db', settings: { concurrency: 32, workTime: 0.02 } },
   externalAi: { kind: 'externalApi', settings: { limitPerMinute: 1800, workTime: 2 } },
+  route53: { kind: 'dns', settings: { policy: 'latency' } },
 }
 
 describe('SPEC-001 흐름 계산 — 제품', () => {
@@ -77,6 +78,7 @@ describe('SPEC-016 구성도 틀 — 제품의 자리', () => {
   const PLACES: Record<ProductId, NetworkPlace> = {
     user: 'internet',
     externalAi: 'internet',
+    route53: 'internet',
     sqs: 'regional',
     alb: 'public',
     eks: 'private',

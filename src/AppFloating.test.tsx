@@ -61,7 +61,7 @@ describe('SPEC-014 화면 틀 — 넓은 화면', () => {
     expect(summary.getByRole('button', { name: /^비용/ })).toBeInTheDocument()
 
     const palette = within(region('놓기'))
-    expect(within(palette.getByRole('group', { name: '요소 놓기' })).getAllByRole('button')).toHaveLength(7)
+    expect(within(palette.getByRole('group', { name: '요소 놓기' })).getAllByRole('button')).toHaveLength(8)
     for (const name of ['되돌리기', '다시 하기', '알아보기', '단축키']) expect(palette.getByRole('button', { name })).toBeInTheDocument()
 
     const controls = within(region('조작'))

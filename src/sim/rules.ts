@@ -3,7 +3,7 @@
 import type { Connection, SimElement } from './architecture'
 import { sourceRateAt } from './shape'
 
-// 자기 일 시간. 발생원·로드 밸런서·큐는 자기 일이 없다
+// 자기 일 시간. 발생원·로드 밸런서·큐·Route 53 은 자기 일이 없다
 export function workTimeOf(element: SimElement): number {
   switch (element.kind) {
     case 'compute':
@@ -14,16 +14,18 @@ export function workTimeOf(element: SimElement): number {
     case 'source':
     case 'loadBalancer':
     case 'queue':
+    case 'dns':
       return 0
   }
 }
 
-// 처리 한도(초당). null 은 "한도 없음"이다: 발생원과 큐, 그리고 한 건에 걸리는 시간이 0 인 컴퓨트·DB
+// 처리 한도(초당). null 은 "한도 없음"이다: 발생원과 큐와 Route 53, 그리고 한 건에 걸리는 시간이 0 인 컴퓨트·DB
 // count 는 컴퓨트의 지금 개수(계산 중의 상태)다. 다른 종류는 쓰지 않는다
 export function capacityOf(element: SimElement, serviceTime: number, count: number): number | null {
   switch (element.kind) {
     case 'source':
     case 'queue':
+    case 'dns':
       return null
     case 'loadBalancer':
     case 'cache':
@@ -95,6 +97,7 @@ export function handleInflow(element: SimElement, inflow: Inflow): Handled {
     case 'queue':
       // 큐에 쌓기와 꺼내기는 꺼내는 요소의 남는 한도에 달려 있어 step.ts 가 한다. 여기서는 다루지 않는다
       return NOTHING
+    case 'dns': // 한도가 없어 온 것이 그대로 지나간다
     case 'loadBalancer':
     case 'externalApi':
       return rejectOverflow(inflow)

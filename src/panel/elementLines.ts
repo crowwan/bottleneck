@@ -6,12 +6,14 @@ import { nodePriceText, withHourlyPrice } from '../cost/costText'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
+import { POLICY_LABELS } from '../element/kinds'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD } from '../learn/entryOf'
 import {
   INSTANCE_TYPES,
   NODE_SCALE_METHODS,
   POD_SCALE_METHODS,
+  ROUTING_POLICIES,
   SCALE_STEPS,
   type AutoscaleSettings,
   type ComputeElement,
@@ -89,9 +91,9 @@ export function numberLine<Change = KindSettings>({ slider = null, ...spec }: Nu
   return { type: 'number', slider, ...spec }
 }
 
-// 제품은 카드가 줄 앞에 그린다. 발생원과 외부 API 는 제품이 하나뿐이라 그 칸이 없다(SPEC-014 표)
+// 제품은 카드가 줄 앞에 그린다. 발생원 · 외부 API · Route 53 은 제품이 하나뿐이라 그 칸이 없다(SPEC-014 표)
 export function hasProductField(kind: Kind): boolean {
-  return kind !== 'source' && kind !== 'externalApi'
+  return kind !== 'source' && kind !== 'externalApi' && kind !== 'dns'
 }
 
 // 묶음 밖의 줄이 늘 보이는 칸이다(제품까지 셋을 넘지 않는다).
@@ -143,6 +145,17 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
         workGroup(null, settings.workTime, [workTimeLine(settings.workTime, (workTime) => api({ workTime }))]),
       ]
     }
+    case 'dns':
+      return [
+        selectLine({
+          field: 'weight',
+          label: '정책',
+          value: element.settings.policy,
+          values: ROUTING_POLICIES,
+          nameOf: (policy) => POLICY_LABELS[policy],
+          command: (policy) => ({ type: 'setSettings', id: element.id, change: { kind: 'dns', settings: { policy } } }),
+        }),
+      ]
   }
 }
 

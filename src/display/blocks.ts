@@ -3,7 +3,7 @@
 // 여기서 블록 상태(ElementState)와 배지 글자를 붙인다
 import type { ElementBlockProps } from '../element/ElementBlock'
 import type { ElementState } from '../element/kinds'
-import { connectionMode, type Architecture, type SimElement } from '../sim/architecture'
+import { connectionMode, emptyDnsOf, type Architecture, type SimElement } from '../sim/architecture'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatCount, formatPercent } from './format'
 
@@ -17,11 +17,12 @@ type BlockContext = {
   readonly result: SimResult
   // 요소마다 꺼내 오는 큐의 id. 비어 있지 않고 들어오는 연결이 모두 꺼내기면 "큐 뒤의 요소"다
   readonly pulledQueues: ReadonlyMap<string, readonly string[]>
+  readonly emptyDns: ReadonlySet<string> // 나가는 연결이 없는 Route 53 의 id
 }
 
-// 아키텍처의 요소마다 블록 값. 숫자는 하나, 얼마나 찼는가다(SPEC-016 "블록의 숫자"): 막대와 같은 값이고 발생원만 보내는 양이다. 나머지 값은 tips.ts. 결과에 없는 요소(계산 전)는 들어오는 것이 없는 값으로 본다
+// 아키텍처의 요소마다 블록 값. 숫자는 하나, 얼마나 찼는가다(SPEC-016 "블록의 숫자"): 막대와 같은 값이고 발생원은 보내는 양, Route 53 은 지나가는 양이다. 나머지 값은 tips.ts. 결과에 없는 요소(계산 전)는 들어오는 것이 없는 값으로 본다
 export function blocksOf(architecture: Architecture, result: SimResult): Map<string, ElementBlockProps> {
-  const context: BlockContext = { result, pulledQueues: pulledQueuesOf(architecture) }
+  const context: BlockContext = { result, pulledQueues: pulledQueuesOf(architecture), emptyDns: new Set(emptyDnsOf(architecture).map(({ id }) => id)) }
   return new Map(architecture.elements.map((element) => [element.id, blockOf(element, context)] as const))
 }
 
@@ -32,6 +33,10 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
   switch (element.kind) {
     case 'source':
       return { kind: 'source', name, primary: `초당 ${formatCount(result.outgoing)}` }
+    case 'dns': {
+      const primary = `초당 ${formatCount(result.incoming)}`
+      return context.emptyDns.has(element.id) ? { kind: 'dns', name, state: 'warn', badge: '연결 없음', primary } : { kind: 'dns', name, state: 'ok', primary }
+    }
     case 'queue': {
       const queue = context.result.queues.get(element.id) ?? EMPTY_QUEUE
       const usage = queueUsage(queue, element.settings.maxWait)

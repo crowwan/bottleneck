@@ -827,7 +827,7 @@ describe('SPEC-003 설정 패널: 연결 — 값 바꾸기', () => {
     type('재시도', '2')
     enter('재시도')
 
-    expect(connectionOf(store, 'c7')).toEqual({ id: 'c7', from: 'worker', to: 'ai', share: 0.4, timeout: 1.5, retries: 2 })
+    expect(connectionOf(store, 'c7')).toEqual({ id: 'c7', from: 'worker', to: 'ai', share: 0.4, timeout: 1.5, retries: 2, weight: 100, primary: false })
     expect(steps(store)).toBe(3)
   })
 

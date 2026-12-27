@@ -42,6 +42,7 @@ const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   selfConnection: () => '연결이 자기 자신으로 갑니다',
   pairNotAllowed: () => '이을 수 없는 짝이 이어져 있습니다',
   duplicateConnection: () => '같은 두 요소를 잇는 연결이 둘 있습니다',
+  regionTaken: () => 'Route 53 에서 같은 리전으로 가는 연결이 둘 있습니다',
   cycle: () => '연결이 순환을 이룹니다',
   outOfRange: (problem) => `${VALUE_OWNERS[problem.target]}의 값이 범위를 벗어났습니다`,
   minAboveMax: () => '자동 확장의 최소가 최대보다 큽니다',

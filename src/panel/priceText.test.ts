@@ -14,6 +14,7 @@ const TEXTS: Readonly<Record<ProductId, string | null>> = {
   rdsMedium: 'db.m7g.large · 시간당 $0.23',
   rdsLarge: 'db.m7g.xlarge · 시간당 $0.47',
   externalAi: null,
+  route53: null,
 }
 
 describe('SPEC-013 제품의 값 한 줄', () => {

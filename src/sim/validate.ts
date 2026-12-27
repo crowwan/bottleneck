@@ -2,6 +2,7 @@
 // 문제의 종류는 코드로만 나눈다. 사람이 읽는 글자는 화면이 코드와 값 이름을 보고 붙인다
 import {
   DURATIONS,
+  emptyDnsOf,
   isInRegion,
   isLoadShape,
   type Architecture,
@@ -21,6 +22,7 @@ export type ProblemCode =
   | 'selfConnection' // 자기 자신으로 간다
   | 'pairNotAllowed' // "이을 수 있는 짝" 표에 없다
   | 'duplicateConnection' // 같은 앞·뒤 짝의 두 번째 연결이다
+  | 'regionTaken' // 그 Route 53 에서 같은 리전으로 가는 두 번째 연결이다(SPEC-019)
   | 'cycle' // 순환을 이루는 연결이다
   | 'outOfRange' // 설정값이 범위를 벗어났다
   | 'minAboveMax' // 자동 확장의 최소가 최대보다 크다
@@ -36,19 +38,20 @@ export type Problem = {
   readonly code: ProblemCode
   readonly target: 'element' | 'connection' | 'architecture'
   readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이, 리전, 클러스터의 노드)이면 null
-  // 값 이름. 아키텍처는 duration · regions 와 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
+  // 값 이름. 아키텍처는 duration · regions 와 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries·weight, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
   readonly field: string | null
 }
 
 // 이을 수 있는 짝: 앞 종류 → 뒤 종류
 const ALLOWED_TARGETS: { readonly [K in Kind]: readonly Kind[] } = {
-  source: ['loadBalancer', 'compute'],
+  source: ['loadBalancer', 'compute', 'dns'],
   loadBalancer: ['loadBalancer', 'compute'],
   compute: ['loadBalancer', 'compute', 'cache', 'db', 'externalApi', 'queue'],
   cache: ['db'],
   queue: ['compute'],
   db: [],
   externalApi: [],
+  dns: ['loadBalancer', 'compute'], // 사용자가 이을 수 있는 틀 안의 종류와 같다(SPEC-019)
 }
 
 // 값의 범위 (SPEC-001 "설정값의 범위"). 고치는 화면(src/edit)도 이 표로 값 하나를 검사한다
@@ -65,6 +68,7 @@ const CALL_SECONDS: Range = { min: 1, max: 600, integer: false } // 깨우는 �
 const WAIT_SECONDS: Range = { min: 0, max: 3600, integer: false } // 줄이기 전 기다림·빈 노드를 지우기까지
 const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
+const WEIGHT: Range = { min: 0, max: 255, integer: true } // Route 53 의 가중치 레코드와 같다
 
 // 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수(SPEC-006)와 확장 방식의 값(SPEC-008)과 요청량(SPEC-012)은 따로, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
 const RANGE_OF_FIELD = {
@@ -94,6 +98,7 @@ const RANGE_OF_FIELD = {
   share: RATIO,
   timeout: TIMEOUT,
   retries: RETRIES,
+  weight: WEIGHT,
 } as const satisfies Record<string, Range>
 
 export type ValueField = keyof typeof RANGE_OF_FIELD
@@ -106,12 +111,12 @@ type CheckedValue = readonly [field: ValueField, value: number]
 
 export function validateArchitecture(architecture: Architecture): readonly Problem[] {
   const { elements, connections } = architecture
-  const kindOf = new Map<string, Kind>()
+  const elementOf = new Map<string, SimElement>()
   for (const element of elements) {
-    if (!kindOf.has(element.id)) kindOf.set(element.id, element.kind)
+    if (!elementOf.has(element.id)) elementOf.set(element.id, element)
   }
   // 앞·뒤가 모두 있는 연결만 짝과 순환을 본다
-  const linked = connections.filter((connection) => kindOf.has(connection.from) && kindOf.has(connection.to))
+  const linked = connections.filter((connection) => elementOf.has(connection.from) && elementOf.has(connection.to))
 
   return [
     ...durationProblems(architecture.duration),
@@ -120,9 +125,19 @@ export function validateArchitecture(architecture: Architecture): readonly Probl
     ...duplicateIds('element', elements),
     ...elements.flatMap(elementProblems),
     ...duplicateIds('connection', connections),
-    ...connections.flatMap((connection) => connectionProblems(connection, kindOf, connections)),
+    ...connections.flatMap((connection) => connectionProblems(connection, elementOf, connections)),
     ...cycleConnections(linked).map((connection) => problemOf('cycle', 'connection', connection.id)),
   ]
+}
+
+// 막지 않는 문제. 놓고 잇는 동안 으레 지나가는 모양이라 계산 · 저장 · 열기는 그대로 되고, 화면이 그 요소에 알린다(SPEC-019 AC-3)
+export type Warning = {
+  readonly code: 'emptyDns' // 나가는 연결이 없는 Route 53
+  readonly elementId: string
+}
+
+export function warningsOf(architecture: Architecture): readonly Warning[] {
+  return emptyDnsOf(architecture).map(({ id }) => ({ code: 'emptyDns', elementId: id }))
 }
 
 function problemOf(code: ProblemCode, target: Problem['target'], id: string | null, field: string | null = null): Problem {
@@ -219,6 +234,8 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
         ['workTime', workTime],
       ]
     }
+    case 'dns':
+      return []
   }
 }
 
@@ -254,14 +271,15 @@ export function isInRange(value: number, range: Range): boolean {
 // 연결 하나의 짝 문제(가장 앞선 하나)와 범위 문제
 function connectionProblems(
   connection: Connection,
-  kindOf: ReadonlyMap<string, Kind>,
+  elementOf: ReadonlyMap<string, SimElement>,
   connections: readonly Connection[],
 ): Problem[] {
-  const pairProblem = pairProblemOf(connection, kindOf, connections)
+  const pairProblem = pairProblemOf(connection, elementOf, connections)
   const values: readonly CheckedValue[] = [
     ['share', connection.share],
     ['timeout', connection.timeout],
     ['retries', connection.retries],
+    ['weight', connection.weight],
   ]
   return [
     ...(pairProblem === null ? [] : [pairProblem]),
@@ -273,17 +291,24 @@ function connectionProblems(
 
 function pairProblemOf(
   connection: Connection,
-  kindOf: ReadonlyMap<string, Kind>,
+  elementOf: ReadonlyMap<string, SimElement>,
   connections: readonly Connection[],
 ): Problem | null {
-  const fromKind = kindOf.get(connection.from)
-  const toKind = kindOf.get(connection.to)
-  if (fromKind === undefined) return problemOf('unknownElement', 'connection', connection.id, 'from')
-  if (toKind === undefined) return problemOf('unknownElement', 'connection', connection.id, 'to')
+  const from = elementOf.get(connection.from)
+  const to = elementOf.get(connection.to)
+  if (from === undefined) return problemOf('unknownElement', 'connection', connection.id, 'from')
+  if (to === undefined) return problemOf('unknownElement', 'connection', connection.id, 'to')
   if (connection.from === connection.to) return problemOf('selfConnection', 'connection', connection.id)
-  if (!ALLOWED_TARGETS[fromKind].includes(toKind)) return problemOf('pairNotAllowed', 'connection', connection.id)
+  if (!ALLOWED_TARGETS[from.kind].includes(to.kind)) return problemOf('pairNotAllowed', 'connection', connection.id)
   const first = connections.find((other) => other.from === connection.from && other.to === connection.to)
   if (first !== connection) return problemOf('duplicateConnection', 'connection', connection.id)
+  if (from.kind === 'dns' && isInRegion(to)) {
+    const firstInRegion = connections.find((other) => {
+      const target = elementOf.get(other.to)
+      return other.from === from.id && target !== undefined && isInRegion(target) && target.region === to.region
+    })
+    if (firstInRegion !== connection) return problemOf('regionTaken', 'connection', connection.id)
+  }
   return null
 }
 

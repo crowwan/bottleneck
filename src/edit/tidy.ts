@@ -1,4 +1,4 @@
-// 정리 (SPEC-016 "정리"): 모든 블록을 구성도 모양으로. 열은 왼쪽부터 사용자 | 퍼블릭 | 프라이빗 | 데이터 | 외부 API 이고 SQS 는 VPC 아래 줄이다. 순수 함수.
+// 정리 (SPEC-016 "정리"): 모든 블록을 구성도 모양으로. 열은 왼쪽부터 사용자 | Route 53 | 퍼블릭 | 프라이빗 | 데이터 | 외부 API 이고 SQS 는 VPC 아래 줄이다. 순수 함수.
 // 같은 구성이면 늘 같은 결과이고, 정리한 것을 다시 정리하면 그대로다(왼쪽 위 끝의 자리를 지키고, 열 안의 차례는 지금의 위아래를 따른다)
 import { diagramFramesOf, type DiagramFrameKind } from '../frames/diagramRects'
 import { BADGE_SPACE, blockBoxOf, clusterFrameOf, unionOf } from '../frames/frameRect'
@@ -15,14 +15,15 @@ export const TIDY_ASIDE = 240 // SQS 가 넣는 요소에서 왼쪽으로 비키
 export const TIDY_GAP: Spot = { x: 32, y: 12 } // 나란한 틀 사이. 격자에 맞추느라 조금 더 벌어진다
 
 // 구성도의 열. SQS(regional)는 열이 아니라 VPC 아래 줄이다
-export type Zone = 'source' | 'public' | 'private' | 'data' | 'external' | 'regional'
-export const COLUMNS = ['source', 'public', 'private', 'data', 'external'] as const satisfies readonly Zone[]
+export type Zone = 'source' | 'dns' | 'public' | 'private' | 'data' | 'external' | 'regional'
+export const COLUMNS = ['source', 'dns', 'public', 'private', 'data', 'external'] as const satisfies readonly Zone[]
+const OUTSIDE_ZONES: ReadonlySet<Zone> = new Set(['source', 'dns', 'external'])
 const VPC_COLUMNS = ['public', 'private', 'data'] as const satisfies readonly NetworkPlace[]
 
 export function zoneOf({ product, kind }: Pick<SimElement, 'product' | 'kind'>): Zone {
   const { network } = PRODUCTS[product]
   if (network !== 'internet') return network
-  return kind === 'source' ? 'source' : 'external'
+  return kind === 'source' || kind === 'dns' ? kind : 'external'
 }
 
 export function tidied(architecture: Architecture): Architecture {
@@ -80,6 +81,7 @@ function cellsOf(architecture: Architecture): ReadonlyMap<string, Cell> {
 
   const inZone = (zone: Zone) => order.filter((element) => zoneOf(element) === zone)
   stack(inZone('source'), 0, false)
+  stack(inZone('dns'), 0, true)
   stack(inZone('public'), 0, false)
   // 클러스터 틀이 Lambda 를 품지 않게 Deployment 는 한 덩어리로 모은다. 첫 Deployment 보다 앞선 Lambda 는 그 위에,
   // 반 칸 왼쪽에 놓는다: SQS 로 내려가는 선이 클러스터 틀의 머리를 지나지 않는다
@@ -144,12 +146,18 @@ function spotsOf(architecture: Architecture, cells: ReadonlyMap<string, Cell>, e
   placeQueues(architecture, spots, gap)
 
   // 틀 밖의 것은 리전의 양쪽에
-  const region = framesOf(placedAt(within(architecture, (zone) => zone !== 'source' && zone !== 'external'), spots)).get('region')
-  const sources = boxAround(inZone('source'), spots)
+  const region = framesOf(placedAt(within(architecture, (zone) => !OUTSIDE_ZONES.has(zone)), spots)).get('region')
   const externals = boxAround(inZone('external'), spots)
-  if (sources && region) move('source', snappedDown(region.x - gap.x - (sources.x + sources.width)))
-  const left = region ?? sources
-  if (externals && left) move('external', snappedUp(left.x + left.width + gap.x - externals.x))
+  let left = region
+  for (const zone of ['dns', 'source'] as const) {
+    const box = boxAround(inZone(zone), spots)
+    if (box === null) continue
+    const by = left === undefined ? 0 : snappedDown(left.x - gap.x - (box.x + box.width))
+    move(zone, by)
+    left = { ...box, x: box.x + by }
+  }
+  const last = region ?? boxAround([...inZone('source'), ...inZone('dns')], spots)
+  if (externals && last) move('external', snappedUp(last.x + last.width + gap.x - externals.x))
   return spots
 }
 

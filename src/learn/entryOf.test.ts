@@ -5,7 +5,7 @@ import { isProductId, PRODUCTS } from '../sim/products'
 import { ENTRY_BY_ID, type EntryId } from './entries'
 import { ENTRY_OF_CLUSTER, ENTRY_OF_FRAME, ENTRY_OF_MODE, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_PRODUCT, ENTRY_OF_ZONE } from './entryOf'
 
-const nameOf = (id: EntryId) => ENTRY_BY_ID[id].name
+const nameOf = (id: EntryId | null) => id && ENTRY_BY_ID[id].name
 
 // 제품 표의 차례대로 [종류, 제품 이름, 항목 이름]
 const PRODUCT_ROWS = Object.keys(PRODUCTS)
@@ -26,6 +26,7 @@ describe('SPEC-011 요소 알아보기 — 가리키기', () => {
       ['db', 'RDS 보통', 'DB · RDS'],
       ['db', 'RDS 크게', 'DB · RDS'],
       ['externalApi', '외부 AI API', '외부 API'],
+      ['dns', 'Route 53', null], // 글은 SPEC-019 AC-15 에서
     ])
   })
 

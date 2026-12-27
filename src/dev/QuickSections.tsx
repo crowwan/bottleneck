@@ -15,14 +15,14 @@ const noop = () => undefined
 
 const TWO_KINDS: readonly Kind[] = ['compute', 'queue', 'compute']
 const ALL_KINDS: readonly Kind[] = [
-  'source', 'loadBalancer', 'loadBalancer', 'compute', 'compute', 'compute', 'compute', 'queue', 'cache', 'db', 'db', 'externalApi',
+  'source', 'loadBalancer', 'loadBalancer', 'compute', 'compute', 'compute', 'compute', 'queue', 'cache', 'db', 'db', 'externalApi', 'dns',
 ]
 
 export function QuickSections() {
   return (
     <>
       <Section title="종류 단추의 숫자와 ? 단추">
-        <p className="catalog-caption">놓기 줄의 종류 단추 오른쪽 위에 1~7, 맨 아래에 ?. 올리면 테두리가 진해지고, Tab 으로 포커스 링</p>
+        <p className="catalog-caption">놓기 줄의 종류 단추 오른쪽 위에 1~8, 맨 아래에 ?. 올리면 테두리가 진해지고, Tab 으로 포커스 링</p>
         <div className="catalog-floor catalog-edit">
           <div className="catalog-rail">
             <Palette onPick={noop} canUndo canRedo={false} onUndo={noop} onRedo={noop} showDigits onShowLearn={noop} onShowShortcuts={noop} />
@@ -31,7 +31,7 @@ export function QuickSections() {
       </Section>
 
       <Section title="여럿을 고른 패널">
-        <p className="catalog-caption">두 종류 / 일곱 종류(수가 감긴다). 종류의 차례는 놓기 줄 그대로</p>
+        <p className="catalog-caption">두 종류 / 여덟 종류(수가 감긴다). 종류의 차례는 놓기 줄 그대로</p>
         <div className="catalog-floor catalog-edit">
           {[TWO_KINDS, ALL_KINDS].map((kinds) => (
             <div key={kinds.length} className="catalog-panel-frame catalog-panel-low">
