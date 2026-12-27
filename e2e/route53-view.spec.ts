@@ -3,7 +3,7 @@ import { createConnection, type Architecture, type RoutingPolicy } from '../src/
 import { serializeArchitecture } from '../src/sim/format'
 import { createElement, DEFAULT_CLUSTER } from '../src/sim/products'
 import { routedRegions } from '../src/test/architectures'
-import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, importFile, nameButtonOf, opened } from './docPage'
+import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, importFile, nameButtonOf, opened, openFromMenu } from './docPage'
 import { countText, FRAMES } from './typeCount'
 
 // SPEC-019 보기(#365) 가운데 실제 배치와 포인터가 있어야 확인되는 것: 카드의 높이와 줄의 폭, 나가는 선의 굵기와 뜨는 정보, 사용자의 "가는 곳".
@@ -50,15 +50,15 @@ async function hoverMiddle(page: Page, line: Locator): Promise<void> {
 
 test.describe('SPEC-019 리전에 나누기 — 보기', () => {
   for (const policy of ['latency', 'weighted', 'failover'] as const) {
-    test(`AC-10 리전 셋이어도 1280×720 에서 접힌 상태 확인까지 카드가 스크롤 없이 들고 줄이 넘치지 않는다: ${policy}`, async ({ page }) => {
+    test(`AC-10 리전 셋이어도 1280×720 에서 접힌 상태 확인과 알아보기까지 카드가 스크롤 없이 들고 줄이 넘치지 않는다: ${policy}`, async ({ page }) => {
       await open(page, threeRegions(policy))
       await blockNamed(page, 'Route 53').click()
       await expect(rowsOf(page)).toHaveCount(3)
-      await expect(cardOf(page).getByRole('button', { name: '상태 확인' })).toHaveAttribute('aria-expanded', 'false')
+      for (const title of ['상태 확인', '알아보기']) await expect(cardOf(page).getByRole('button', { name: title, exact: true })).toHaveAttribute('aria-expanded', 'false')
+      await expect(cardOf(page).getByRole('button', { name: '알아보기', exact: true })).toBeInViewport({ ratio: 1 })
       expect(await cardBodyOf(page).evaluate((body) => [body.scrollHeight - body.clientHeight, body.scrollWidth - body.clientWidth])).toEqual([0, 0])
-      // "알아보기"의 글은 아직 없다(#366). 접힌 묶음 하나(44)가 더 들 자리가 조작 조각 위에 남아 있다
       const [card, controls] = [await boxOf(cardOf(page)), await boxOf(page.getByRole('region', { name: '조작', exact: true }))]
-      expect(card.y + card.height + 44).toBeLessThanOrEqual(controls.y - 12)
+      expect(card.y + card.height).toBeLessThanOrEqual(controls.y - 12)
       const body = await boxOf(cardBodyOf(page))
       for (const row of await rowsOf(page).all()) {
         const box = await boxOf(row)
@@ -85,6 +85,24 @@ test.describe('SPEC-019 리전에 나누기 — 보기', () => {
       expect(bold.length, report).toBeLessThanOrEqual(16)
     })
   }
+
+  test('AC-15 예시 "두 리전에 나눈 서비스"를 열어 정책 칸 옆 단추로 "라우팅 정책", 묶음 "알아보기"의 "더 보기"로 "Route 53" 글을 열고, 닫으면 포커스가 누른 단추로 돌아온다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/')
+    await opened(page)
+    await openFromMenu(page, '두 리전에 나눈 서비스')
+    await blockNamed(page, 'Route 53').click()
+    const expectOpens = async (button: Locator, entry: string): Promise<void> => {
+      await button.click()
+      await expect(page.getByRole('dialog', { name: '알아보기' }).getByRole('heading', { level: 3 })).toHaveText(entry)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('dialog')).toHaveCount(0)
+      await expect(button).toBeFocused()
+    }
+    await expectOpens(cardOf(page).getByRole('button', { name: '라우팅 정책 알아보기' }), '라우팅 정책')
+    await cardOf(page).getByRole('button', { name: '알아보기', exact: true }).click()
+    await expectOpens(cardOf(page).getByRole('button', { name: 'Route 53 더 보기' }), 'Route 53')
+  })
 
   test('AC-11 나가는 선의 굵기가 지나가는 양을 따르고, 올리면 그 길로 가는 사용자와 양이 뜬다', async ({ page }) => {
     await open(page, routedRegions())

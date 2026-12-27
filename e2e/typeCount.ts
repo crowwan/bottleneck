@@ -80,13 +80,14 @@ export async function countText(page: Page): Promise<Count> {
   }, REGIONS)
 }
 
-export type Limits = { pieces: number; bold: number; covered: number }
+// frames: 따로 세는 구성도 틀의 글자. 적지 않으면 리전 하나의 것이다
+export type Limits = { pieces: number; bold: number; covered: number; frames?: number }
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0)
 
 // 상한과 견준다. 넘으면 실패 글에 조각마다의 수와 글자가 나와, 다음에 무엇이 늘었는지 알 수 있다
 export function expectWithin(count: Count, limits: Limits, when: string): void {
-  // 구성도 틀의 이름표 여섯과 영역 띠의 이름 셋은 상한과 따로 센다(SPEC-016 "블록의 숫자")
+  // 구성도 틀의 이름표 여섯과 영역 띠의 이름 셋(리전마다)은 상한과 따로 센다(SPEC-016 "블록의 숫자")
   const counted = count.pieces.filter((piece) => piece.region !== FRAMES)
   const frames = count.pieces.length - counted.length
   const measured = { pieces: counted.length, bold: counted.filter((piece) => piece.bold).length, covered: sum(Object.values(count.covered)) }
@@ -95,13 +96,14 @@ export function expectWithin(count: Count, limits: Limits, when: string): void {
     const texts = inside.map(({ text, bold }) => (bold ? `**${text}**` : text)).join(' | ')
     return `  ${name} ${inside.length}(굵게 ${inside.filter((piece) => piece.bold).length}, 가림 ${(count.covered[name] ?? 0).toFixed(2)}%): ${texts}`
   })
+  const maxFrames = limits.frames ?? FRAME_NAMES
   const report = [
-    `${when}: 글자 조각 ${measured.pieces}/${limits.pieces}, 굵은 글씨 ${measured.bold}/${limits.bold}, 가리는 넓이 ${measured.covered.toFixed(2)}/${limits.covered}% (구성도 틀의 이름표 ${frames}/${FRAME_NAMES} 는 따로). 넘으면 상한을 올리지 말고 글자를 줄인다`,
+    `${when}: 글자 조각 ${measured.pieces}/${limits.pieces}, 굵은 글씨 ${measured.bold}/${limits.bold}, 가리는 넓이 ${measured.covered.toFixed(2)}/${limits.covered}% (구성도 틀의 이름표 ${frames}/${maxFrames} 는 따로). 넘으면 상한을 올리지 말고 글자를 줄인다`,
     ...lines,
   ].join('\n')
   // 아무것도 못 세고 지나가지 않게: 조각 넷은 늘 있다
   expect(Object.keys(count.covered), report).toEqual(expect.arrayContaining(['문서', '요약', '놓기', '조작']))
-  expect(frames, report).toBeLessThanOrEqual(FRAME_NAMES)
+  expect(frames, report).toBeLessThanOrEqual(maxFrames)
   expect(measured.pieces, report).toBeLessThanOrEqual(limits.pieces)
   expect(measured.bold, report).toBeLessThanOrEqual(limits.bold)
   expect(measured.covered, report).toBeLessThanOrEqual(limits.covered)

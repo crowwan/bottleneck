@@ -5,7 +5,7 @@ import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAr
 // 고르면 캔버스가 밀리는지, 놓는 자리, ＋ 의 종류 판과 올리면 뜨는 정보가 조각에 가려지지 않는지. 네모의 계산은 src/canvas/innerArea.test.ts · viewport.test.ts
 
 const FIRST_NAME = '큐로 나눈 비동기 작업' // 처음에 열려 있는 것
-const EXAMPLES = [FIRST_NAME, 'API 서버 + DB', '캐시를 둔 API', '자동 확장하는 API', '쉬다가 깨어나는 워커', '노드를 나눠 쓰는 API 와 워커', '메모리가 먼저 차는 워커']
+const EXAMPLES = [FIRST_NAME, 'API 서버 + DB', '캐시를 둔 API', '자동 확장하는 API', '쉬다가 깨어나는 워커', '노드를 나눠 쓰는 API 와 워커', '메모리가 먼저 차는 워커', '두 리전에 나눈 서비스']
 const BLOCK_W = 116 // --block-w
 const GRID = 20
 
@@ -27,18 +27,17 @@ function expectWithin(outer: Box, inner: Box, what: string): void {
 }
 
 // 블록과 그 아래 이름표
-async function partsOf(page: Page, name: string): Promise<Box[]> {
-  const block = blockNamed(page, name)
+async function partsOf(block: Locator, name: string): Promise<Box[]> {
   return [await boxOf(block), await boxOf(block.getByText(name, { exact: true }))]
 }
 
 async function expectAllWithin(page: Page, area: Box): Promise<void> {
   await expect(async () => {
-    const labels = await (await shownBlocksOf(page)).evaluateAll((blocks) => blocks.map((block) => block.getAttribute('aria-label') ?? ''))
-    expect(labels.length).toBeGreaterThan(0)
-    for (const label of labels) {
-      const name = label.split(',')[0]
-      for (const part of await partsOf(page, name)) expectWithin(area, part, name)
+    const blocks = await (await shownBlocksOf(page)).all()
+    expect(blocks.length).toBeGreaterThan(0)
+    for (const block of blocks) {
+      const name = ((await block.getAttribute('aria-label')) ?? '').split(',')[0]
+      for (const part of await partsOf(block, name)) expectWithin(area, part, name) // 리전이 둘이면 같은 이름이 둘이라 블록마다 잰다
     }
   }).toPass({ timeout: 5000 })
 }
@@ -125,7 +124,7 @@ test.describe('SPEC-014 가려지지 않게 — 카드에 가려지는 블록', 
     await blockNamed(page, '사용자').click()
 
     await expect(async () => {
-      for (const part of await partsOf(page, '사용자')) {
+      for (const part of await partsOf(blockNamed(page, '사용자'), '사용자')) {
         expect(overlaps(part, await boxOf(cardOf(page)))).toBe(false)
         expectWithin(innerAreaOf(page, { card: true }), part, '사용자')
       }
@@ -201,7 +200,7 @@ test.describe('SPEC-014 가려지지 않게 — 놓기', () => {
       await page.keyboard.press('3')
       await expect(blockNamed(page, name)).toBeFocused()
       await expect(async () => {
-        for (const part of await partsOf(page, name)) expectWithin(innerAreaOf(page, { card: true }), part, name)
+        for (const part of await partsOf(blockNamed(page, name), name)) expectWithin(innerAreaOf(page, { card: true }), part, name)
       }).toPass()
     }
   })

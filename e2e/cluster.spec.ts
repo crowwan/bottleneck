@@ -3,12 +3,12 @@ import { clusterOf, hiddenHeight, middleOf, openCluster, outsideOf, pageWidth, p
 import { blockNamed, blocksOf, boxOf, canvasOf, cardBodyOf, cardOf, exportFile, importFile, nameButtonOf, opened, openFromMenu, openGraph } from './docPage'
 
 // 클러스터 칸의 실제 배치(SPEC-006 #141): 넓은 화면은 카드의 묶음 안(SPEC-014 #308), 색과 대비,
-// 폭 390 은 그래프 아래(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 예시 일곱의 블록.
+// 폭 390 은 그래프 아래(띠를 펼칠 때 블록의 자리도), 칸이 있을 때 리전이 하나인 예시 일곱의 블록.
 // 노드 상자가 몇이나 드는지, 넘칠 때, 넓은 글꼴은 e2e/cluster-size.spec.ts.
 // 예시의 정확한 시각에 기대지 않고 그 모습이 되기를 기다린다
 
 const AUTOSCALE = '자동 확장하는 API'
-// EKS 컴퓨트를 가진 예시 일곱과 요소의 수, 고를 컴퓨트의 이름
+// EKS 컴퓨트를 가진 예시 가운데 리전이 하나인 일곱(둘인 것은 regions.spec.ts)과 요소의 수, 고를 컴퓨트의 이름
 const EXAMPLE_SIZES = [
   ['큐로 나눈 비동기 작업', 8, 'API 서버'],
   ['API 서버 + DB', 4, 'API 서버'],
@@ -214,7 +214,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(await boxOf(user)).toEqual(moved)
   })
 
-  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 예시 일곱의 블록이 처음 화면에 다 있다', async ({ page }) => {
+  test('AC-41 1280×720 에서 EKS 컴퓨트를 고른 채 리전이 하나인 예시 일곱의 블록이 처음 화면에 다 있다', async ({ page }) => {
     await visit(page, 1280, 720)
     for (const [name, count, compute] of EXAMPLE_SIZES) {
       if (name !== '큐로 나눈 비동기 작업') await openFromMenu(page, name) // 처음에 열려 있는 것

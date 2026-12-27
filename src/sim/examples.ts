@@ -1,12 +1,12 @@
-// 예시 일곱과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
+// 예시 여덟과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
-import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type ClusterSettings, type SimElement } from './architecture'
+import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type ClusterSettings, type SimElement, type UserLocation } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 
-export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker'
+export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker' | 'twoRegions'
 
 export type Example = {
   readonly id: ExampleId
@@ -237,6 +237,42 @@ const MEMORY_WORKER: Architecture = {
   ],
 }
 
+// 사용자 둘 → Route 53(지연 기반) → 서울과 버지니아에 같은 구성(ALB → API 서버(EKS) → DB(RDS 작게)). SPEC-019 "예시 여덟째"
+// 처리 한도는 리전마다 DB 초당 400 이다. 지연 기반이면 서울 300(75%) · 버지니아 200(50%)으로 저마다 곁의 리전이 받는다
+// 가중치(같은 값)면 250 씩이라 무너지지 않지만 사용자마다 절반이 177ms 를 건넌다. 장애 조치면 500 이 모두 서울로 가 DB 가 넘친다
+const VIRGINIA_ID = 'r1'
+
+function regionalUser(id: string, name: string, location: UserLocation, requestsPerSecond: number, y: number): SimElement {
+  return { id, name, x: 0, y, product: 'user', kind: 'source', settings: { requestsPerSecond, shape: 'flat', location } }
+}
+
+function apiRow(id: string, region: string, y: number): SimElement[] {
+  return [
+    createElement('alb', { id: `${id}-alb`, name: 'ALB', x: 420, y }, region),
+    createElement('eks', { id: `${id}-api`, name: 'API 서버', x: 680, y }, region),
+    createElement('rdsSmall', { id: `${id}-db`, name: 'DB', x: 940, y }, region),
+  ]
+}
+
+const TWO_REGIONS: Architecture = {
+  duration: DEFAULT_DURATION,
+  regions: [...seoulOnly(), { id: VIRGINIA_ID, code: 'us-east-1', cluster: DEFAULT_CLUSTER }],
+  elements: [
+    regionalUser('korea', '한국 사용자', 'korea', 300, 100),
+    regionalUser('us', '미국 사용자', 'usEast', 200, 280),
+    createElement('route53', { id: 'dns', name: 'Route 53', x: 200, y: 180 }),
+    ...apiRow('seoul', FIRST_REGION_ID, 0),
+    ...apiRow('virginia', VIRGINIA_ID, 360),
+  ],
+  connections: [
+    createConnection('c-korea', 'korea', 'dns'),
+    createConnection('c-us', 'us', 'dns'),
+    createConnection('c-to-seoul', 'dns', 'seoul-alb'),
+    createConnection('c-to-virginia', 'dns', 'virginia-alb'),
+    ...['seoul', 'virginia'].flatMap((id) => [createConnection(`c-${id}-api`, `${id}-alb`, `${id}-api`), createConnection(`c-${id}-db`, `${id}-api`, `${id}-db`)]),
+  ],
+}
+
 export const EXAMPLES: readonly Example[] = [
   { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: API_DB },
   { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다', architecture: CACHED_API },
@@ -269,6 +305,12 @@ export const EXAMPLES: readonly Example[] = [
     name: '메모리가 먼저 차는 워커',
     description: 'CPU 는 남는데 노드가 는다',
     architecture: MEMORY_WORKER,
+  },
+  {
+    id: 'twoRegions',
+    name: '두 리전에 나눈 서비스',
+    description: '가중치 · 장애 조치로 바꿔 본다',
+    architecture: TWO_REGIONS,
   },
 ]
 

@@ -1,6 +1,7 @@
 // @vitest-environment node
 // SPEC-018 앞 판과 같은가: 리전이 하나이고 지연이 없던 계산이 낸 걸음마다의 결과(src/test/v6Runs.ts)와 견준다
 import { describe, expect, it } from 'vitest'
+import { EXAMPLES_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { recordRun, recordSources } from '../test/recordRun'
 import { V6_EXAMPLE_TEXTS, V6_STORED_CURRENT, V6_STORED_KEPT } from '../test/savedV6'
 import { memoryStorage } from '../test/storage'
@@ -8,9 +9,10 @@ import { V6_RUNS } from '../test/v6Runs'
 import { documentFromExample, documentFromFile, isOpenUntouched, type WorkDocument } from '../workspace/document'
 import { CURRENT_KEY, KEPT_KEY, loadWorkspace, saveWorkspace } from '../workspace/storage'
 import { FIRST_REGION_ID, isInRegion, type Architecture } from './architecture'
-import { exampleById, EXAMPLES } from './examples'
+import { exampleById } from './examples'
 
-const CASES = EXAMPLES.map((example) => [example.name, example.id, example] as const)
+// 판 6 에 있던 예시 일곱. 그 뒤에 생긴 예시에는 견줄 기록이 없다
+const CASES = EXAMPLES_BEFORE_FRAMES.map(({ id, name }) => [name, id, exampleById(id)] as const)
 
 function opened(text: string): WorkDocument {
   const file = documentFromFile(text, '파일.json')

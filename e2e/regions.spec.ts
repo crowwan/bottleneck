@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { serializeArchitecture } from '../src/sim/format'
 import type { Architecture } from '../src/sim/architecture'
-import { splitRegions, twentyInTwoRegions, twoRegions } from '../src/test/architectures'
+import { routedRegions, twentyInTwoRegions, twoRegions } from '../src/test/architectures'
 import { blocksOf, boxOf, canvasOf, cardOf, elapsedSeconds, importFile, innerAreaOf, nameButtonOf, noticeOf, opened, openGraph, paletteButton, type Box } from './docPage'
 import { expectSmooth, measureDragging, measureFrames } from './frameMeter'
 import { countText, FRAMES } from './typeCount'
@@ -215,7 +215,7 @@ test.describe('SPEC-018 놓기와 옮기기', () => {
   })
 
   test('AC-13 Route 53 이 두 리전에 이어져 있으면 버지니아의 ALB 는 서울로 옮겨지지 않는다: 제자리로 돌아가고 까닭을 알린다', async ({ page }) => {
-    await openTwoRegions(page, { architecture: splitRegions() })
+    await openTwoRegions(page, { architecture: routedRegions() })
     const start = await boxOf(blockAt(page, 'ALB', 1))
     await grab(page, blockAt(page, 'ALB', 1), centerOf(await boxOf(blockAt(page, 'ALB', 0))))
     await expect(frameOf(page, '퍼블릭 서브넷', 1)).toHaveAttribute('data-home')
