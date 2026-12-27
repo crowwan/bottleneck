@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { regionFramesOf } from '../frames/diagramRects'
 import { createConnection, FIRST_REGION_ID, KINDS, regionIdOf, type Architecture } from '../sim/architecture'
 import { createElement } from '../sim/products'
+import { readResult, type SimState } from '../sim/step'
+import { ONE_SECOND, run } from '../sim/testing'
 import { validateArchitecture } from '../sim/validate'
 import { SECOND_REGION_ID, splitRegions, twentyInTwoRegions, twoRegions } from '../test/architectures'
 import { applyCommand, type EditCommand } from './commands'
@@ -25,7 +27,7 @@ const regionIn = (architecture: Architecture, id: string | null) => regionIdOf(f
 function apply(command: EditCommand, architecture = TWO) {
   const result = applyCommand(architecture, command, 100)
   if (!result.ok) throw new Error(result.reason)
-  return { architecture: result.architecture, region: regionIn(result.architecture, result.created.elementId), id: result.created.elementId }
+  return { architecture: result.architecture, region: result.created.elementId === null ? null : regionIn(result.architecture, result.created.elementId), id: result.created.elementId }
 }
 
 // 끌어 놓기 한 번
@@ -173,5 +175,30 @@ describe('SPEC-018 놓기와 옮기기 — 다른 리전으로', () => {
     if (!result.ok) throw new Error('정리는 늘 받는다')
     expect(result.editor.present.elements.map(regionIdOf)).toEqual(messy.elements.map(regionIdOf))
     expect(undo(result.editor).present).toBe(messy)
+  })
+
+  it('AC-13 장애를 건 리전이 비어 사라져도 되돌리면 장애까지 돌아온다(SPEC-020)', () => {
+    const outage = { start: 60, length: 60 }
+    const ids = ['virginia-alb', 'virginia-api', 'virginia-db']
+    const broken = apply({ type: 'setOutage', region: VIRGINIA, outage }, TWO).architecture
+    const { editor } = drag(broken, ids, 220, 100)
+    expect(editor.present.regions.map(({ id }) => id)).toEqual([SEOUL])
+    expect(undo(editor).present.regions[1]).toMatchObject({ id: VIRGINIA, outage })
+  })
+
+  it('AC-13 장애 중인 리전으로 끌어 넣으면 그 걸음부터 멈추고, 끌어 빼면 다시 처리한다(SPEC-020)', () => {
+    const broken = apply({ type: 'setOutage', region: SEOUL, outage: { start: 60, length: null } }, TWO).architecture
+    const flowOf = (state: SimState) => readResult(state).elements.get('virginia-api')?.outgoing
+    const before = run(broken, 70 * ONE_SECOND)
+    expect(flowOf(before)).toBeGreaterThan(0)
+
+    const into = drag(broken, ['virginia-api'], 480, 100).editor.present
+    expect(regionIn(into, 'virginia-api')).toBe(SEOUL)
+    const stopped = run(into, 5 * ONE_SECOND, before)
+    expect(flowOf(stopped)).toBe(0)
+
+    const out = drag(into, ['virginia-api'], 480, 420).editor.present
+    expect(regionIn(out, 'virginia-api')).toBe(VIRGINIA)
+    expect(flowOf(run(out, 60 * ONE_SECOND, stopped))).toBeGreaterThan(0)
   })
 })

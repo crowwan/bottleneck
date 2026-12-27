@@ -525,7 +525,7 @@ function setNodes(architecture: Architecture, regionId: string, change: (nodes: 
 }
 
 function setOutage(architecture: Architecture, regionId: string, outage: Outage | null, nextId: number): CommandResult {
-  if (!architecture.regions.some(({ id }) => id === regionId)) return rejected('unknownRegion')
+  if (!hasRegion(architecture, regionId)) return rejected('unknownRegion')
   const regions = architecture.regions.map((region) => (region.id === regionId ? withOutage(region, outage) : region))
   return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
 }
