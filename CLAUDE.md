@@ -20,8 +20,10 @@
 - 지금 마일스톤: v0.5 "여러 리전" — 같은 서비스를 여러 리전에 두는 구성을 그려 본다. 시안 `docs/sian/region-v1.html`, 값의 조사 `docs/ideas/multi-region.md`. 스펙 셋(approved 2026-12-27): 리전 여럿(SPEC-018) → 리전에 나누기 · Route 53(SPEC-019) → 리전 장애와 넘어가기(SPEC-020). 예시의 리전과 값은 일반적인 구성이다. README(#296, PR #297)는 그림을 v0.4 화면으로 다시 찍어 두었고 글을 맞춘 뒤 머지한다
 - 진행 중인 스펙(v0.5, 이슈는 스펙의 절 하나 크기)
   - SPEC-018 리전 여럿 (`docs/specs/SPEC-018-regions.md`, 상위 #358): #359 값과 계산 → #360 리전마다 그리기 → #361 복제하고 고치기 · #362 놓기와 옮기기 · 정리
+    - #359(PR #374): 리전의 값과 계산(화면은 그대로). `Architecture.regions`(`{ id, code, cluster }`, 처음 리전의 id 는 `FIRST_REGION_ID` 'r0')가 앞의 `cluster` 를 대신하고, 틀 안에 드는 종류의 요소에만 `region`(리전의 id)이 있다 — 타입이 종류로 갈려 `isInRegion` 으로 좁힌다(제품 표의 `network` 와 어긋나면 컴파일이 안 된다). 발생원의 `location`(korea · japan · usEast · centralEurope). 저장 형식 판 7(`fromVersion6`: 서울 리전 하나 · 사용자는 한국). 리전과 지연의 표는 `src/sim/regions.ts`(`REGION_INFO` · `placeOf` · `latencyMsBetween`, 끝은 `MAX_REGIONS` 3), 연결마다의 지연은 `topology.ts` 의 `latencyOf`, 응답 시간에 더하는 곳은 `calls.ts` 의 `callOutcome`. 리전을 건너는 호출은 지연 + 받는 요소의 한 건 시간이 타임아웃을 넘으면 모두 실패하고, 받는 요소의 기다림 한계는 "타임아웃 − 지연" 가운데 가장 짧은 것이다(`waitLimitOf`). 같은 곳의 호출은 앞 버전 그대로다. 클러스터는 리전마다 따로 돈다(`autoscale.ts` 의 `initialClusters` · `nextClusters`, 결과는 `SimResult.clusters`: 리전의 id → `ClusterResult`, Deployment 가 없는 리전은 없다). 요소를 지워 빈 리전은 없어진다(`withoutEmptyRegions`, 마지막 하나는 남는다). **화면과 명령은 아직 `firstRegionOf` 를 문서의 리전으로 본다 — 이 이름을 찾으면 뒤 이슈가 고칠 곳이 나온다.** 앞 판과 같은지는 `src/test/v6Runs.ts` 와 견준다(고치기 전의 계산으로 뽑은 것 — 다시 만들지 않는다), 판 6 글자는 `src/test/savedV6.ts`
   - SPEC-019 리전에 나누기 (`docs/specs/SPEC-019-route53.md`, 상위 #363): #364 Route 53 블록과 정책 셋의 계산 → #365 보기 → #366 예시 여덟째와 알아보기
   - SPEC-020 리전 장애 (`docs/specs/SPEC-020-region-outage.md`, 상위 #367): #368 장애와 상태 확인의 계산 → #370 보기 → #371 예시 아홉째와 알아보기
+    - 먼저 떼어 낸 조각 둘(값에 기대지 않아 #359 와 같이 했다, 앱에는 아직 이어지지 않았다): 넘어가기의 시간 계산 `src/sim/failover.ts`(PR #372, `Refs #368` — `isOutageAt` · `healthAt` · `shiftedRatioAt` · `failoverMomentsOf` · `failoverSecondsOf`. 장애는 제 길이대로 가고 시험 길이는 세로선의 시각을 거를 때만 받는다), 그래프의 장애 구간과 세로선 부품(PR #373, `Refs #370` — `OverviewData.outage`, `src/graph` 의 `OutageBands` · `OutageMarks` · `outagePlace.ts` · `outageText.ts`, 카탈로그 "그래프의 장애". 그리는 쪽이 구간을 시험 끝에서 자른다. 세로선은 단추라 앱에 이으면 탭 멈춤이 는다)
 - 끝난 스펙: SPEC-014 뜬 화면 틀 (`docs/specs/SPEC-014-floating-layout.md`, done 2026-12-24, 상위 이슈 #302, 하위 #303~#310). 넓은 화면에서 캔버스가 창 전체이고 나머지는 뜬 조각 넷(문서 · 요약 · 놓기 · 조작), 고르면 왼쪽에 카드 하나(지금 → 그래프 → 설정 → 알아보기). 글자 조각 60 · 95, 굵은 글씨 16 이 상한이다
   - 순서: #303 조각 부품과 토큰 → #304 화면 틀 바꾸기 → (#305 안쪽 영역과 가려짐 · #306 요약 · 조작 조각과 트래픽 판 · #308 카드의 구역) → #307 그래프 나누기 → #309 글자의 위계와 세는 테스트 → #310 마무리(구현은 여기까지 다 됨)
   - #303: 부품과 토큰(모양만, 카탈로그 `src/dev/FloatingSections` — 창 1280 · 1024 · 760 의 견본). `src/layout` 의 조각 `Piece`(`place` 가 자리와 이름) · 카드 `Card`(구역 `now` · `graph` · `settings` · `learn`) · 판 `Sheet`(`graph` 는 틀에, `traffic` 은 조작 조각 안에)와 `Floating.css`(틀 `.floating-area`, 캔버스를 까는 `.floating-floor`). 토큰은 `--piece-*` · `--card-*` · `--sheet-*` 이고 안쪽 영역을 구하는 법은 `docs/design.md` "뜬 화면 틀"(px 로만 적는다). 조각에는 `z-index` 를 주지 않는다(안에서 펼친 메뉴가 카드 아래로 깔린다)
@@ -322,18 +324,19 @@ src/
     fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
   dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)·SizingSections(SPEC-012 설정 패널의 줄)·CostSections(SPEC-013 견본)·FloatingSections(SPEC-014 견본)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
-    architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값
+    architecture.ts  값의 타입(아키텍처·리전·요소·연결, 종류마다 설정값), 종류 목록, 리전 코드·사용자의 위치 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값, 요소의 리전(isInRegion·regionOf·firstRegionOf)
+    regions.ts       리전의 표(이름·가용 영역)와 리전 사이의 왕복 지연(SPEC-018), 요소가 있는 곳 placeOf. 출처는 docs/ideas/multi-region.md
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다
     products.ts      제품 표(값마다 출처), 제품으로 요소 만들기
     methods.ts       확장 방식(파드·노드)의 기본값 표와 값마다의 출처(SPEC-008)
-    format.ts        저장 형식(판 번호 6 JSON(판 5 는 클러스터의 노드, 판 6 은 요청량 · 인스턴스 종류. 아래는 판 4 까지의 것) — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes·확장 방식과 그 값, 판 1·2·3 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
+    format.ts        저장 형식(판 번호 7 JSON(판 5 는 클러스터의 노드, 판 6 은 요청량 · 인스턴스 종류, 판 7 은 리전 · 요소의 리전 · 사용자의 위치. 아래는 판 4 까지의 것) — 이름 name·시험 길이 duration·발생원의 shape·컴퓨트의 nodes·확장 방식과 그 값, 판 1·2·3 은 읽어서 옮김) 내보내기·읽기. 쓸 때 요소·연결 안 필드는 이름 순서(같은 값이면 같은 글자). 읽기는 단언 없이 모양을 확인하고 실패를 값(종류 코드)으로 돌려준다
     examples.ts      예시 일곱(EXAMPLES·exampleById)과 빈 캔버스. 처음 트래픽은 examples-run.test.ts 가 고정
     validate.ts      검사: 아키텍처 → 문제 목록(코드·요소/연결·id·값 이름). 글자는 화면이 붙인다
     baseline.ts      기준 예시(SPEC-001) — 요소 여덟 개·연결 일곱 개·자리. 뒤 이슈의 테스트와 SPEC-002 첫 화면이 쓴다
     step.ts          한 걸음: 처음 상태 만들기·한 걸음(아키텍처, 상태) → 상태·결과 꺼내기 셋과, 고리가 쓰는 지운 요소의 상태 빼기(withoutRemoved)만 밖에 낸다. 걸음 0.05초 상수, 상태는 새 값으로 돌려준다. 큐 맞추기·발생원 결과도 여기
     rules.ts         종류 규칙: 자기 일 시간, 처리 한도(없음은 null), 나가는 연결마다 몫, 대기열·거절
-    topology.ts      연결 방향 순서와 들어오고 나가는 연결·방식. 아키텍처 객체마다 한 번만 구한다
-    calls.ts         호출의 규칙: 호출에 걸리는 시간(타임아웃에서 자름), 재시도 배수와 끝내 실패하는 비율, 실패 비율 합치기
+    topology.ts      연결 방향 순서와 들어오고 나가는 연결·방식, 호출마다의 리전 사이 지연. 아키텍처 객체마다 한 번만 구한다
+    calls.ts         호출의 규칙: 호출에 걸리는 시간(리전 사이의 지연을 더해 타임아웃에서 자름), 재시도 배수와 끝내 실패하는 비율, 실패 비율 합치기, 기다림 한계
     autoscale.ts     자동 확장: 노드가 있는 컴퓨트(EKS)의 파드·노드를 걸음마다 맞추는 차례(설정 맞추기 → 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기). 파드 수 확인은 원하는 수 → 한 번에 늘리기 → 줄이기 창(checkPods), 0개면 깨우는 주기로. 노드는 부르기까지의 간격마다 부른다. 걸음 수로 센다(배수가 아니면 올림)
     cluster.ts       파드·노드의 상태, 처음 상태, 놓기·노드 늘리기·줄이기, 화면이 읽을 ClusterResult. 부르는 차례는 autoscale.ts
     instances.ts     인스턴스 표(SPEC-012): 종류마다 vCPU · 메모리 · 줄 수 있는 양 · 파드 수 상한과 값마다의 출처. SPEC-013 이 요금을 더한다
