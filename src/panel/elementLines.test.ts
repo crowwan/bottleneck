@@ -18,6 +18,7 @@ function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
   return lines.flatMap((line) => {
     if (line.type === 'group') return [`[${line.title}]`, ...shown(line.lines)]
     if (line.type === 'note') return line.text
+    if (line.type === 'routes') return '(리전마다의 줄)'
     if (line.type === 'switch') return `${line.label} ${line.checked ? '켬' : '끔'}`
     if (line.type === 'select') return `${line.label} ${line.options.find((option) => option.value === line.value)?.label}`
     return [line.label, screenText(line.value, line.unit), line.unit].filter(Boolean).join(' ')
@@ -221,6 +222,12 @@ describe('SPEC-008 설정 패널의 확장 묶음 — 줄 목록', () => {
       change: { kind: 'compute', settings: { ...AUTOSCALE_ON.settings, autoscale: { ...AUTOSCALE, step: 'one' } } },
     })
     expect(pods.command('karpenter')).toBeNull()
+  })
+})
+
+describe('SPEC-019 보기 — Route 53 의 카드의 줄', () => {
+  it('AC-10 정책 → 리전마다의 줄 차례다', () => {
+    expect(shown(linesFor(createElement('route53', { id: 'dns', name: 'Route 53', x: 0, y: 0 })))).toEqual(['정책 지연 기반', '(리전마다의 줄)'])
   })
 })
 

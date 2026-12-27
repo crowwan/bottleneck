@@ -93,6 +93,7 @@ import { LiveClusterLists } from './panel/LiveClusterLists'
 import { LiveNodePanel } from './panel/LiveNodePanel'
 import { LivePodCap } from './panel/LivePodCap'
 import { LiveBadge, LiveNow } from './panel/LiveNow'
+import { LiveRouteRows } from './panel/LiveRouteRows'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { createTipStore } from './tip/tipStore'
@@ -929,6 +930,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
                 </>
               }
               graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
+              routes={picked?.kind === 'dns' && <LiveRouteRows loop={loop} architecture={architecture} dnsId={picked.id} actions={panelActions} />}
               clusterCounts={clusterRegion !== null && <LiveClusterCounts loop={loop} region={clusterRegion} deployments={deploymentsIn(architecture, clusterRegion).length} />}
               onPickCluster={() => {
                 if (inside) setInsidePick(CLUSTER_PICK)

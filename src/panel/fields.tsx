@@ -286,7 +286,7 @@ function NumberInput({ ids, unit, hintId, field }: { ids: FieldIds; unit?: strin
 }
 
 // 칸 아래 알림 한 줄: 빨강을 쓰지 않고 기호와 문장으로 알린다(요소의 무너짐과 헷갈리지 않게, design.md 오버라이드)
-function FieldAlert({ id, alert }: { id: string; alert?: string | null }) {
+export function FieldAlert({ id, alert }: { id: string; alert?: string | null }) {
   if (!alert) return null
   return (
     <p className="panel-alert">

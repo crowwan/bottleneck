@@ -13,6 +13,7 @@ import { LiveClusterGroup } from '../panel/LiveClusterGroup'
 import { LiveClusterLists } from '../panel/LiveClusterLists'
 import { LiveNodePanel } from '../panel/LiveNodePanel'
 import { LiveBadge, LiveNow } from '../panel/LiveNow'
+import { LiveRouteRows } from '../panel/LiveRouteRows'
 import { createPanelActions } from '../panel/panelActions'
 import { SelectedPanel } from '../panel/SelectedPanel'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
@@ -101,6 +102,7 @@ export function PickedCard({ selection, inside = false, architecture = EXAMPLE }
           {!inside && (selection.type === 'cluster' || deployment !== null) && <LiveClusterGroup loop={loop} region={FIRST_REGION_ID} picked={deployment} folds={folds} />}
         </>
       }
+      routes={id !== null && <LiveRouteRows loop={loop} architecture={present} dnsId={id} actions={actions} />}
       clusterCounts={clusterCountsText(1, 16)}
       onPickCluster={noop}
       onLearn={noop}

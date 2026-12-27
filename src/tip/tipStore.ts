@@ -3,12 +3,13 @@
 import type { BlockStore } from '../canvas/blockStore'
 import { latencyLineOf } from '../display/latency'
 import { flowLineOf } from '../display/road'
+import { userLinesOf } from '../display/routes'
 import { tipOf, withBlockState, type Tip, type TipRow } from '../display/tips'
 import { MODE_LABELS } from '../element/kinds'
 import type { SimLoop } from '../loop/simLoop'
 import { connectionMode } from '../sim/architecture'
 
-// 연결의 내용: 앞·뒤 요소의 이름, 방식의 화면 이름, 흐르는 양의 한 줄(SPEC-015), 리전을 건너면 지연의 한 줄(SPEC-018), Service 가 있으면 그 한 줄(SPEC-010)
+// 연결의 내용: 앞·뒤 요소의 이름, 방식의 화면 이름, 흐르는 양의 한 줄(SPEC-015), Route 53 에서 나가면 그 길로 가는 사용자마다 한 줄(SPEC-019), 리전을 건너면 지연의 한 줄(SPEC-018), Service 가 있으면 그 한 줄(SPEC-010)
 type ConnectionText = { readonly from: string; readonly to: string; readonly mode: string; readonly lines: readonly string[] }
 
 // 뜬 것의 내용: 요소의 값 목록, 또는 연결의 줄들
@@ -38,11 +39,12 @@ export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
     if (connection === undefined || from === undefined || to === undefined) return null
     const latency = latencyLineOf(architecture, connection)
     const service = blocks.getService(connectionId)
+    const result = loop.getResult()
     return {
       from: from.name,
       to: to.name,
       mode: MODE_LABELS[connectionMode(from.kind, to.kind)],
-      lines: [flowLineOf(architecture, loop.getResult(), connectionId), ...(latency ? [latency] : []), ...(service ? [service.line] : [])],
+      lines: [flowLineOf(architecture, result, connectionId), ...userLinesOf(architecture, result, connectionId), ...(latency ? [latency] : []), ...(service ? [service.line] : [])],
     }
   }
 
