@@ -39,7 +39,8 @@ function inRegion(element: SimElement, region: string | undefined): SimElement {
   return region !== undefined && isInRegion(element) ? { ...element, region } : element
 }
 
-function regionRectsOf(architecture: Architecture): { readonly region: string; readonly rect: Rect }[] {
+// 리전마다 가장 바깥의 틀. 요소가 없는 리전은 없다
+export function regionRectsOf(architecture: Pick<Architecture, 'regions' | 'elements' | 'connections'>): { readonly region: string; readonly rect: Rect }[] {
   return regionFramesOf(architecture).map(({ region, frames }) => ({ region, rect: frames[0].rect }))
 }
 

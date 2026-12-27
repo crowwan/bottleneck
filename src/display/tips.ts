@@ -9,6 +9,7 @@ import { PRODUCTS } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatDuration, formatErrorRate, formatPercent, formatWait } from './format'
 import { K8S_WORDS, kindWordOf } from './k8sWords'
+import { LOCATION_LABELS } from './locations'
 import { destinationsOf } from './routes'
 import { formatAmount, formatUsage, formatWhole } from './tipFormat'
 
@@ -74,6 +75,7 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
         ['보내는 양', perSecond(values.outgoing)],
         ['응답 시간', formatDuration(source?.responseTime ?? 0)],
         ['오류율', formatErrorRate(source?.errorRate ?? 0)],
+        ['위치', LOCATION_LABELS[element.settings.location]],
       ]
     }
     case 'dns':

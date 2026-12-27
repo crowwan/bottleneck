@@ -19,6 +19,7 @@ import {
   type NodeSettings,
   type PodScaleMethod,
   type Region,
+  type RegionCode,
   type SimElement,
 } from '../sim/architecture'
 import type { Outage } from '../sim/failover'
@@ -29,6 +30,7 @@ import { GRID, isAllKnown, misfitsOf, nearestFit, shiftElements, shifted, snap, 
 import { freeSpot, overlapsAny, type Spot } from './footprint'
 import { homeSpot } from './home'
 import { connectionId, elementId, firstUnusedNumber } from './ids'
+import { withRegionCopy } from './regionCopy'
 import { regionAt, withRegions } from './regions'
 import { tidied, TIDY_COLUMN, TIDY_ROW } from './tidy'
 
@@ -84,6 +86,13 @@ export type EditCommand =
   // 정책에 딸린 값(SPEC-019). 둘 다 Route 53 에서 나가는 연결에만, 아니면 kindMismatch. 정책 자체는 setSettings 로 바꾼다
   | { readonly type: 'setWeight'; readonly id: string; readonly weight: number }
   | { readonly type: 'setPrimary'; readonly id: string } // 이 연결의 리전을 주로. 같은 Route 53 의 나머지는 예비가 된다
+  // 리전 복제(SPEC-018): 요소와 그 사이의 연결, 외부 API 로 가는 연결, Route 53 에서 들어오는 연결(예비로, SPEC-019), 클러스터의 설정이 이 코드의 새 리전에 생긴다.
+  // 마지막 리전의 틀 아래에 같은 모양으로 놓인다(regionCopy.ts). 쓰고 있는 코드면 duplicateRegion, 이미 셋이면 regionCount
+  | { readonly type: 'copyRegion'; readonly region: string; readonly code: RegionCode }
+  // 리전 지우기: 그 리전의 요소와 닿은 연결 모두. 하나뿐이면 regionCount
+  | { readonly type: 'removeRegion'; readonly region: string }
+  // 리전의 코드 바꾸기: 요소와 자리는 그대로. 쓰고 있는 코드면 duplicateRegion
+  | { readonly type: 'setRegionCode'; readonly region: string; readonly code: RegionCode }
   // 리전(id)의 장애(SPEC-020). 통째로 주고, 끄면 null. 상태 확인의 값은 setSettings(Route 53)로 바꾼다
   | { readonly type: 'setOutage'; readonly region: string; readonly outage: Outage | null }
 
@@ -95,6 +104,7 @@ export type Created = {
   readonly elementId: string | null
   readonly connectionId: string | null
   readonly duplicatedIds: readonly string[] // 복제로 생긴 요소들. 아키텍처에 있는 차례
+  readonly regionId: string | null // 리전 복제로 생긴 리전
 }
 
 export type CommandResult =
@@ -107,7 +117,7 @@ const DUPLICATE_STEP = { x: 40, y: 40 } // 복제한 것을 옮기는 한 칸
 const PLUS_COLUMN = TIDY_COLUMN // ＋ 로 놓는 오른쪽 한 칸
 const PLUS_ROW = TIDY_ROW // ＋ 자리가 겹치면 내려가는 한 줄
 
-const NOTHING_CREATED: Created = { elementId: null, connectionId: null, duplicatedIds: [] }
+const NOTHING_CREATED: Created = { elementId: null, connectionId: null, duplicatedIds: [], regionId: null }
 
 export function applyCommand(architecture: Architecture, command: EditCommand, nextId: number): CommandResult {
   switch (command.type) {
@@ -165,6 +175,12 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       return updateRoutes(architecture, command.id, (connection) => (connection.id === command.id ? { ...connection, weight: command.weight } : connection), nextId)
     case 'setPrimary':
       return updateRoutes(architecture, command.id, (connection) => ({ ...connection, primary: connection.id === command.id }), nextId)
+    case 'copyRegion':
+      return copyRegion(architecture, command.region, command.code, nextId)
+    case 'removeRegion':
+      return removeRegion(architecture, command.region, nextId)
+    case 'setRegionCode':
+      return setRegionCode(architecture, command.region, command.code, nextId)
     case 'setOutage':
       return setOutage(architecture, command.region, command.outage, nextId)
   }
@@ -521,6 +537,35 @@ function withNodeMethod(nodes: NodeSettings, method: NodeScaleMethod): NodeSetti
 function setNodes(architecture: Architecture, regionId: string, change: (nodes: NodeSettings) => NodeSettings, nextId: number): CommandResult {
   if (!hasRegion(architecture, regionId)) return rejected('unknownRegion')
   const regions = architecture.regions.map((region) => (region.id === regionId ? { ...region, cluster: { ...region.cluster, nodes: change(region.cluster.nodes) } } : region))
+  return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
+}
+
+function copyRegion(architecture: Architecture, id: string, code: RegionCode, nextId: number): CommandResult {
+  const source = architecture.regions.find((region) => region.id === id)
+  if (source === undefined) return rejected('unknownRegion')
+  if (!architecture.elements.some((element) => regionIdOf(element) === id)) return rejected('unknownElement')
+  const copy = withRegionCopy(architecture, source, code, nextId)
+  return checked(copy.architecture, 'architecture', null, { ...NOTHING_CREATED, regionId: copy.region }, copy.nextId)
+}
+
+function removeRegion(architecture: Architecture, id: string, nextId: number): CommandResult {
+  if (!hasRegion(architecture, id)) return rejected('unknownRegion')
+  const regions = architecture.regions.filter((region) => region.id !== id)
+  if (regions.length === 0) return rejected('regionCount')
+  const removed = new Set(architecture.elements.filter((element) => regionIdOf(element) === id).map((element) => element.id))
+  const left = {
+    ...architecture,
+    regions,
+    elements: architecture.elements.filter((element) => !removed.has(element.id)),
+    connections: architecture.connections.filter(({ from, to }) => !removed.has(from) && !removed.has(to)),
+  }
+  return changed(left, NOTHING_CREATED, nextId)
+}
+
+function setRegionCode(architecture: Architecture, id: string, code: RegionCode, nextId: number): CommandResult {
+  if (!hasRegion(architecture, id)) return rejected('unknownRegion')
+  // 펼쳐서 코드만 바꾼다: 같은 리전이라 클러스터의 설정과 걸린 장애(SPEC-020)가 그대로 남는다
+  const regions = architecture.regions.map((region) => (region.id === id ? { ...region, code } : region))
   return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
 }
 

@@ -149,10 +149,11 @@ describe('SPEC-003 설정 패널: 요소 — 보이는 것', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '70%')
   })
 
-  it('AC-22 발생원의 카드에는 고칠 값이 없고 설정 구역도 없다(SPEC-014: 안내는 알아보기에)', () => {
+  it('AC-22 발생원의 카드에서 고치는 것은 위치뿐이다(SPEC-018. 트래픽은 조작 조각에서)', () => {
     renderPanel('user')
 
-    expect(within(panel()).queryByRole('group', { name: '설정' })).not.toBeInTheDocument()
+    expect(within(panel()).getAllByRole('combobox')).toHaveLength(1)
+    expect(within(panel()).getByRole('combobox', { name: '위치' })).toHaveValue('korea')
     expect(numberFields()).toEqual([])
     expect(within(panel()).queryByRole('slider')).not.toBeInTheDocument()
   })

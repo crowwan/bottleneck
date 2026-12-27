@@ -17,8 +17,9 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useCallback, useContext, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
-import { type Architecture, type Kind, type SimElement } from '../sim/architecture'
+import { type Architecture, type Kind, type RegionCode, type SimElement } from '../sim/architecture'
 import { regionLabelOf } from '../sim/regions'
+import { RegionCopy } from '../region/RegionCopy'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
@@ -101,6 +102,8 @@ type CanvasProps = {
   cover?: Cover
   // 그 리전(id)의 클러스터 안으로 들어간다(SPEC-017). 없으면(좁은 화면) 틀의 머리에 단추가 없다
   onEnterCluster?(region: string): void
+  // 그 리전(id)을 이 코드로 복제한다(SPEC-018). 없으면(좁은 화면) 이름표 곁에 단추가 없다
+  onCopyRegion?(region: string, code: RegionCode): void
   // 안쪽 화면에 덮였는가(SPEC-017). 자리 · 배율 · 고른 것을 잃지 않게 그대로 두되 누르거나 읽히지 않는다
   covered?: boolean
   // "전체 보기" 옆의 정리 단추(SPEC-016). 넓은 화면은 화면 틀이 같은 단추를 띄우므로 좁은 화면에서만 받는다
@@ -120,7 +123,7 @@ type CanvasProps = {
 // 누르기·네모는 처리기로 넘겨 앱이 명령과 고른 것으로 바꾼다. React Flow 안의 상태를 기준으로 삼지 않는다(ADR 001)
 // 블록 값은 계산 고리(loop)에서 요소마다 따로 읽는다(BlockContext). 캔버스 자체는 걸음마다 다시 그리지 않는다
 // 흐르는 점은 연결 선마다 붙고(ConnectionDots) 점을 그리는 쪽(dots)이 프레임마다 원을 고친다. 선의 굵기는 연결마다 따로 읽는다(RoadContext)
-export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources, editActions = null, selection = null, cover = 'none', onEnterCluster, covered = false, onTidy, onShowLearn, ref, children }: CanvasProps) {
+export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources, editActions = null, selection = null, cover = 'none', onEnterCluster, onCopyRegion, covered = false, onTidy, onShowLearn, ref, children }: CanvasProps) {
   const editable = editActions !== null
   // 네모를 그리는 동안 걸친 요소. 블록에는 고른 것처럼 보이지만 고른 것은 놓을 때 바뀐다(그동안 패널·그래프는 그대로다)
   const [boxed, setBoxed] = useState<readonly string[] | null>(null)
@@ -232,7 +235,17 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
             <EdgeLabelRenderer>
               <GoneRoads />
               {drawnRegions.map(({ region, regionName, frames }) => (
-                <DiagramFrames key={region.id} frames={frames} regionCode={region.code} regionName={regionName} homes={homesIn(region.id)} />
+                <DiagramFrames
+                  key={region.id}
+                  frames={frames}
+                  region={region.id}
+                  regionCode={region.code}
+                  regionName={regionName}
+                  homes={homesIn(region.id)}
+                  selected={shown?.type === 'region' && shown.id === region.id}
+                  onSelect={editActions ? () => editActions.select({ type: 'region', id: region.id }) : undefined}
+                  copy={onCopyRegion && <RegionCopy inFrame code={region.code} used={architecture.regions.map(({ code }) => code)} onCopy={(code) => onCopyRegion(region.id, code)} />}
+                />
               ))}
               <LandingSpots spots={preview.spots} />
               <TraceLabels architecture={layout} />
@@ -385,6 +398,14 @@ function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting, o
     function clusterPart(region: string, inside: string): HTMLElement | null {
       return section.current?.querySelector<HTMLElement>(`.cluster-frame[data-region="${CSS.escape(region)}"] ${inside}`) ?? null
     }
+    function regionLabel(region: string): HTMLElement | null {
+      return section.current?.querySelector<HTMLElement>(`.diagram-frame[data-region="${CSS.escape(region)}"] > .frame-word`) ?? null
+    }
+    // 고른 틀의 단추: 클러스터 틀의 머리, 리전의 이름표. 틀을 고른 것이 아니면 null
+    function frameButton(selection: Selection): HTMLElement | null {
+      if (selection.type === 'cluster') return clusterPart(selection.region, 'button.cluster-frame-head')
+      return selection.type === 'region' ? regionLabel(selection.id) : null
+    }
     function spotAt(element: HTMLElement, x: number, y: number) {
       return blockSpotAround(screenToFlowPosition({ x, y }, { snapToGrid: false }), blockSize(element))
     }
@@ -422,18 +443,17 @@ function PlacementHandle({ ref, frame, section, focusRequest, tips, inserting, o
       focusElement: focusRequest.request,
       focusSelection(selection) {
         const elementId = onlyElementId(selection)
-        const head = selection.type === 'cluster' ? clusterPart(selection.region, 'button.cluster-frame-head') : null
         if (elementId !== null) focusRequest.request(elementId)
-        else (head ?? section.current)?.focus()
+        else wordTips.quietly(() => (frameButton(selection) ?? section.current)?.focus())
       },
       focusPicked(selection) {
         const elementId = onlyElementId(selection)
-        const head = selection.type === 'cluster' ? clusterPart(selection.region, 'button.cluster-frame-head') : null
         const block = elementId === null ? null : section.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(elementId)}"] .element-block`)
-        tips.quietly(() => (block ?? head)?.focus())
+        tips.quietly(() => (block ?? frameButton(selection))?.focus())
       },
       clusterBox: (region) => clusterPart(region, '')?.getBoundingClientRect() ?? null,
       focusEnter: (region) => clusterPart(region, '.cluster-frame-enter')?.focus(),
+      focusRegion: (region) => wordTips.quietly(() => regionLabel(region)?.focus()),
       fitView: () => fitView(section.current),
       reveal(spots) {
         const element = section.current

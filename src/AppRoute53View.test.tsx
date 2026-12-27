@@ -72,6 +72,25 @@ describe('SPEC-019 보기 — Route 53 의 카드', () => {
     expect(row(1).getByText('50%')).toBeInTheDocument()
   })
 
+  it.each(['weighted', 'failover'] as const)('AC-13 리전을 복제하면(%s) 새 리전이 카드의 줄로 바로 보인다: 가중치는 같고 비율이 다시 나뉘며, 장애 조치면 예비다', (policy) => {
+    const frames = openRoute53(routedRegions(policy))
+    fireEvent.click(canvas().getByRole('button', { name: '서울 리전 복제' }))
+    fireEvent.click(screen.getByRole('button', { name: 'eu-central-1 · 프랑크푸르트' }))
+    fireEvent.click(block('Route 53'))
+    expect(rows()).toHaveLength(3)
+    expect(row(2).getByText('프랑크푸르트')).toBeInTheDocument()
+    if (policy === 'weighted') {
+      for (const region of ['서울', '버지니아', '프랑크푸르트']) expect(weight(region)).toHaveValue('100')
+      expect(row(0).getByText('33%')).toBeInTheDocument()
+      expect(row(2).getByText('33%')).toBeInTheDocument()
+    } else {
+      expect(row(0).getByText('주')).toBeInTheDocument()
+      expect(row(2).getByRole('button', { name: '프랑크푸르트 주로' })).toBeInTheDocument()
+    }
+    runOneSecond(frames)
+    expect(row(2).getByText(policy === 'weighted' ? '초당 167' : '초당 0')).toBeInTheDocument()
+  })
+
   it('AC-10 가중치는 0~255 의 정수만 받고, 받지 않으면 칸 아래에 알린다', () => {
     openRoute53(routedRegions('weighted'))
     for (const typed of ['256', '1.5']) {

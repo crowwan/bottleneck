@@ -30,7 +30,7 @@ type ElementPanelProps = {
 }
 
 // 요소를 골랐을 때의 카드(SPEC-003 "설정 패널: 요소", SPEC-014 "카드"): 종류 그림·이름(고칠 수 있음)·종류·배지·지우기, 지금 값, 요소 그래프, 제품과 그 값의 한 줄(SPEC-013)과 종류마다의 줄,
-// 묶음 "알아보기"(제품의 항목이라 제품을 바꾸면 글도 바뀐다). 발생원은 고칠 것이 없어 설정 구역이 없다.
+// 묶음 "알아보기"(제품의 항목이라 제품을 바꾸면 글도 바뀐다). 발생원은 제품 칸이 없고 위치만 고친다(SPEC-018).
 // 부르는 쪽이 요소 id 를 key 로 준다: 다른 요소를 고르면 치던 글자·슬라이더의 끝이 새 요소의 것으로 처음부터 정해진다
 export function ElementPanel({ element, badge, now, graph, routes, warnings = [], instanceType, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
   const { id } = element

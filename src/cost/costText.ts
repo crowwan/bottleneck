@@ -25,9 +25,13 @@ export function costButtonName(hourly: number, monthly: number): string {
   return `비용 시간당 ${formatHourly(hourly)}, 한 달 ${formatMonthly(monthly)}. 내역 보기`
 }
 
+export function hourlyText(hourly: number): string {
+  return `시간당 ${formatHourly(hourly)}`
+}
+
 // 내역의 합
 export function totalText(hourly: number, monthly: number): string {
-  return `시간당 ${formatHourly(hourly)} · 한 달 ${formatMonthly(monthly)}`
+  return `${hourlyText(hourly)} · 한 달 ${formatMonthly(monthly)}`
 }
 
 // ── 내역의 줄마다 어떻게 센 것인지 ──

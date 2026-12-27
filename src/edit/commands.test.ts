@@ -53,7 +53,7 @@ function applyAll(architecture: Architecture, commands: readonly EditCommand[]) 
   let current: { architecture: Architecture; nextId: number; created: Created } = {
     architecture,
     nextId: NEXT,
-    created: { elementId: null, connectionId: null, duplicatedIds: [] },
+    created: { elementId: null, connectionId: null, duplicatedIds: [], regionId: null },
   }
   for (const command of commands) current = succeeded(applyCommand(current.architecture, command, current.nextId))
   return current
@@ -137,7 +137,7 @@ describe('SPEC-003 요소 놓기', () => {
 
   it('놓은 요소는 새 id 를 받고, 결과에 그 id 가 담긴다(연결은 없음)', () => {
     const result = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'queue', x: 0, y: 600 }, NEXT))
-    expect(result.created).toEqual({ elementId: `e${NEXT}`, connectionId: null, duplicatedIds: [] })
+    expect(result.created).toEqual({ elementId: `e${NEXT}`, connectionId: null, duplicatedIds: [], regionId: null })
     expect(result.nextId).toBe(NEXT + 1)
     expect(result.architecture.elements).toHaveLength(BASE.elements.length + 1)
   })
@@ -185,7 +185,7 @@ describe('SPEC-003 잇기', () => {
   it('AC-10 끈 요소에서 놓은 요소로 가는 연결이 비율 100%·타임아웃 3초·재시도 0번으로 생긴다', () => {
     const added = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'compute', x: 1000, y: 0 }, NEXT))
     const result = succeeded(applyCommand(added.architecture, { type: 'connect', from: 'alb', to: `e${NEXT}` }, added.nextId))
-    expect(result.created).toEqual({ elementId: null, connectionId: `c${NEXT + 1}`, duplicatedIds: [] })
+    expect(result.created).toEqual({ elementId: null, connectionId: `c${NEXT + 1}`, duplicatedIds: [], regionId: null })
     expect(result.architecture.connections.at(-1)).toEqual({
       id: `c${NEXT + 1}`,
       from: 'alb',
@@ -268,7 +268,7 @@ describe('SPEC-003 놓으면서 잇는 ＋', () => {
     ])
     const added = elementById(result.architecture, result.created.elementId)
     expect(added).toMatchObject({ kind: 'compute', product: 'eks', name: 'EKS 2', x: 1200, y: 400 })
-    expect(result.created).toEqual({ elementId: `e${NEXT + 1}`, connectionId: `c${NEXT + 2}`, duplicatedIds: [] })
+    expect(result.created).toEqual({ elementId: `e${NEXT + 1}`, connectionId: `c${NEXT + 2}`, duplicatedIds: [], regionId: null })
     expect(result.architecture.connections.at(-1)).toMatchObject({ from: `e${NEXT}`, to: added.id, share: 1, timeout: 3, retries: 0 })
   })
 
@@ -501,7 +501,7 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
     const { architecture, created, nextId } = succeeded(setNodes({ startupTime: 20 }))
     expect(architecture).toEqual(withNodes(BASE, { startupTime: 20 }))
     expect(architecture.elements).toBe(BASE.elements)
-    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
+    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [], regionId: null })
     expect(nextId).toBe(NEXT)
   })
 
@@ -608,7 +608,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
       },
     })
     expect(nodesOf(architecture)).toEqual(EDITED_NODES)
-    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
+    expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [], regionId: null })
     expect(nextId).toBe(NEXT)
   })
 

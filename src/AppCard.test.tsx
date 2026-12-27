@@ -91,10 +91,10 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
     }
   })
 
-  it('AC-25 고칠 것이 없는 발생원 · 꺼내기와 읽을 것이 없는 연결은 그 구역을 건너뛴다', () => {
+  it('AC-25 그래프가 없는 발생원, 고칠 것이 없는 꺼내기, 읽을 것이 없는 연결은 그 구역을 건너뛴다', () => {
     renderApp('asyncQueue')
     pick('사용자')
-    expect(sections()).toEqual(['지금', '알아보기'])
+    expect(sections()).toEqual(['지금', '설정', '알아보기'])
     pickConnection(/^꺼내기: /)
     expect(sections()).toEqual(['알아보기'])
     pickConnection(/^넣기: /)
@@ -146,7 +146,7 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
   it('AC-26 종류마다 늘 보이는 칸이 표와 같고, 나머지는 요약이 있는 접힌 묶음이다', () => {
     renderApp('autoscaleApi')
     pick('사용자')
-    expect(settings()).toEqual({ fields: [], groups: [] })
+    expect(settings()).toEqual({ fields: ['위치'], groups: [] })
     pick('ALB')
     expect(settings()).toEqual({ fields: ['제품', '초당 한도'], groups: [] })
     pick('API 서버')

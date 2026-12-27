@@ -194,7 +194,7 @@ describe('SPEC-003 한 단계의 크기', () => {
 
   it('AC-25 ＋로 같이 생긴 요소와 연결은 한 단계로 되돌려진다', () => {
     const result = succeeded(edit(createEditor(BASE), { type: 'addConnected', from: 'cache', kind: 'db' }))
-    expect(result.created).toEqual({ elementId: 'e8', connectionId: 'c9', duplicatedIds: [] })
+    expect(result.created).toEqual({ elementId: 'e8', connectionId: 'c9', duplicatedIds: [], regionId: null })
     expect(undo(result.editor).present).toBe(BASE)
   })
 })
