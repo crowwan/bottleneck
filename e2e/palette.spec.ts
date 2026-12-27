@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { emptyFloorPoint, expectInView, innerAreaOf, openBlank, opened, openTraffic, shownBlocksOf, trafficSheetOf } from './docPage'
+import { emptyFloorPoint, expectInView, innerAreaOf, menuOf, nameButtonOf, openBlank, opened, openFromMenu, openTraffic, shownBlocksOf, trafficSheetOf } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -238,6 +238,57 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
   })
 })
 
+// 캔버스가 지금 놓인 자리와 배율. 요소가 없는 캔버스에도 있는 값이라 놓기 전후를 견준다(역할이 없어 클래스로 찾는다)
+function viewportOf(page: Page): Promise<string> {
+  return page.locator('.react-flow__viewport').evaluate((element) => getComputedStyle(element).transform)
+}
+
+test.describe('빈 문서의 첫 요소(#357)', () => {
+  test('SPEC-016 빈 문서의 구석에 첫 요소를 끌어 놓으면 놓은 자리에 그대로 보이고 화면이 움직이지 않는다', async ({ page }) => {
+    await openBlank(page)
+    const before = await viewportOf(page)
+    const corner = { x: 1080, y: 180 } // 오른쪽 위. 놓으면 왼쪽에 뜨는 카드에 가려지지 않는다
+    await startDrag(page, '컴퓨트', corner)
+    await page.mouse.up()
+
+    await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
+    expect(await viewportOf(page)).toBe(before)
+    const placed = await boxOf(blockNamed(page, 'EKS'))
+    expect(Math.abs(centerOf(placed).x - corner.x)).toBeLessThanOrEqual(GRID / 2 + 1)
+    expect(Math.abs(centerOf(placed).y - corner.y)).toBeLessThanOrEqual(GRID / 2 + 1)
+  })
+
+  test('SPEC-009 빈 문서에서 숫자 키로 놓은 첫 요소가 이미 다 보이면 화면이 움직이지 않는다', async ({ page }) => {
+    await openBlank(page)
+    const before = await viewportOf(page)
+
+    await page.keyboard.press('3')
+
+    await expect(blockNamed(page, 'EKS')).toBeFocused()
+    expect(await viewportOf(page)).toBe(before)
+  })
+
+  test('SPEC-004 빈 문서에서 예시를 열거나 방금 것으로 되돌리면 처음 보이는 자리로 맞춰진다', async ({ page }) => {
+    const first = await viewportOf(page)
+    await openBlank(page)
+    expect(await viewportOf(page)).not.toBe(first)
+    await openFromMenu(page, '큐로 나눈 비동기 작업')
+    await settled(page)
+    expect(await viewportOf(page)).toBe(first)
+
+    // 고친 문서에서 빈 캔버스를 열면 고친 것이 방금 것 칸에 남는다
+    await blockNamed(page, 'DB').click()
+    await page.keyboard.press('Delete')
+    await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT - 1)
+    await openBlank(page)
+    const blank = await viewportOf(page)
+    await nameButtonOf(page).click()
+    await menuOf(page).getByRole('button', { name: /방금/ }).click()
+    await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT - 1)
+    expect(await viewportOf(page)).not.toBe(blank)
+  })
+})
+
 test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
   test('AC-5 빈 캔버스에서 종류를 누르면 보이는 곳의 가운데에 요소가 생기고 고른 상태가 된다(요소가 있으면 제 틀의 곁이다, SPEC-016)', async ({ page }) => {
     await openBlank(page)
@@ -251,12 +302,7 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
 
   test('AC-5 캔버스를 밀고 확대한 뒤 Enter 를 눌러도 지금 보이는 곳의 가운데에 생긴다', async ({ page }) => {
     const canvas = await boxOf(canvasOf(page))
-    // 처음 놓은 요소에 화면이 한 번 맞춰지므로, 놓았다가 지운 빈 캔버스에서 본다
     await openBlank(page)
-    await paletteButton(page, '발생원').click()
-    await expect(blockNamed(page, '사용자')).toHaveAccessibleName(/, 고름$/)
-    await page.keyboard.press('Delete')
-    await expect(blocksOf(page)).toHaveCount(0)
     // 요소가 없으므로 바닥의 점 격자로 배율을 본다
     const gapOf = () => page.locator('.react-flow__background pattern').getAttribute('width').then(Number)
     await panBy(page, 160, 380)
