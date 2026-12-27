@@ -464,3 +464,8 @@
   min-height: var(--touch-min);
   padding: 0 var(--space-gutter);
 }
+
+/* 그래프의 장애(SPEC-020): 좁은 화면의 띠. 폭은 견본이 준다 */
+.catalog-outage-strip {
+  max-width: 100%;
+}

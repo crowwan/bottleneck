@@ -38,6 +38,7 @@ describe('디자인 카탈로그', () => {
       '작은 그래프',
       '요소 그래프',
       '그래프 띠',
+      '그래프의 장애',
       '클러스터 칸',
       '그래프 띠의 클러스터 칸',
       '그래프의 노드가 뜬 시각',
@@ -172,6 +173,15 @@ describe('디자인 카탈로그', () => {
     for (const graphs of [sheets, elements]) expect(graphs.queryByRole('list', { name: '범례' })).not.toBeInTheDocument()
     expect(strips.getAllByRole('button', { name: '그래프' }).map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     expect(strips.getAllByRole('img')).toHaveLength(1)
+  })
+
+  it('SPEC-020 그래프의 장애를 끝까지 · 돌아옴 · 넷 다 · 짧은 것 · 돌리기 전 · 낮은 트래픽과 좁은 띠로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '그래프의 장애' }))
+
+    expect(section.getAllByRole('img').map((graph) => within(graph).getAllByText('장애').length)).toEqual(Array<number>(8).fill(1))
+    // 짧은 장애와 돌리기 전에는 세로선이 없다
+    expect(section.getAllByRole('group', { name: '장애의 시각' }).map((marks) => within(marks).getAllByRole('button').length)).toEqual([2, 3, 4, 2, 2, 4])
   })
 
   it('SPEC-006 SPEC-010 SPEC-012 클러스터 칸을 노드 하나 · 섞인 파드 · 노드 12 · 노드보다 큰 파드로, 띠의 아래 · 좁은 폭 · 넓은 글꼴로 보인다', () => {

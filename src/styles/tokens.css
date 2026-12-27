@@ -57,6 +57,8 @@
 
   /* 못 따라간 동안의 면(SPEC-005). 무너짐 빨강을 흰 면에 20% 섞은 단색. 옅어서 3:1 은 둘레의 --color-down 선이 지킨다 */
   --color-behind: #F4D2D2;
+  /* 장애의 구간의 면(SPEC-020). 무너짐 빨강을 흰 면에 8% 섞은 단색. 빗금은 --color-behind, 3:1 은 위 끝의 --color-down 선이 지킨다 */
+  --color-outage: #FBEDED;
 
   /* 뜬 창의 뒤 가림(SPEC-007): 먹을 28% 로 깐 막. 글자색이 아니라 뒤를 덮는 막이라 투명도를 쓴다 */
   --color-scrim: rgba(28, 30, 33, 0.28);
@@ -192,6 +194,9 @@
   --graph-dash-previous: 2px 4px;
   --graph-key-w: 20px;
   --shape-glyph-w: 28px;
+  /* 장애의 구간(SPEC-020)의 빗금: 줄의 굵기 / 되풀이 */
+  --outage-hatch-w: 2px;
+  --outage-hatch-step: 8px;
   /* 요소 그래프(카드 안, SPEC-014)의 높이(시각·눈금 글자 포함), 작은 그래프의 선이 그려지는 높이 · 먼저 무너진 동안의 빨간 줄의 굵기 · 자리가 모자라기 전의 폭 · 가장 작은 폭 */
   --graph-card-h: 104px;
   --mini-graph-h: 20px;
