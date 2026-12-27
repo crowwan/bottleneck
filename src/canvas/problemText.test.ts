@@ -35,6 +35,9 @@ describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
       { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' },
       '아키텍처의 duration: 고를 수 없는 시험 길이다',
     ],
+    [{ code: 'regionCount', target: 'architecture', id: null, field: 'regions' }, '아키텍처의 regions: 리전의 수가 1~3 밖이다'],
+    [{ code: 'duplicateRegion', target: 'architecture', id: null, field: 'regions' }, '아키텍처의 regions: 같은 리전이 둘이다'],
+    [{ code: 'unknownRegion', target: 'element', id: 'db', field: 'region' }, '요소 db 의 region: 없는 리전을 가리킨다'],
   ])('AC-25 문제 %o 는 "%s" 로 읽힌다', (problem, text) => {
     expect(problemText(problem)).toBe(text)
   })

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { Architecture, SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { BLANK_ARCHITECTURE, BLANK_NAME, EXAMPLES, exampleById, type Example } from './examples'
-import { DEFAULT_CLUSTER, isDeployment, PRODUCTS } from './products'
+import { isDeployment, PRODUCTS, seoulOnly } from './products'
+import { nodesOf } from './testing'
 import { validateArchitecture } from './validate'
 
 // 연결을 "앞 이름(제품) → 뒤 이름(제품)" 글자로
@@ -93,7 +94,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
   })
 
   it('AC-21 빈 캔버스는 요소·연결이 없고 이름은 "이름 없는 아키텍처"다', () => {
-    expect(BLANK_ARCHITECTURE).toEqual({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] })
+    expect(BLANK_ARCHITECTURE).toEqual({ duration: 300, regions: seoulOnly(), elements: [], connections: [] })
     expect(BLANK_NAME).toBe('이름 없는 아키텍처')
     expect(validateArchitecture(BLANK_ARCHITECTURE)).toEqual([])
   })
@@ -107,7 +108,7 @@ describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
   })
 
   it('AC-41 사용자의 모양은 "갑자기", 꼭대기는 초당 600, 시험 길이는 5분이다', () => {
-    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 600, shape: 'spike' })
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 600, shape: 'spike', location: 'korea' })
     expect(example.architecture.duration).toBe(300)
   })
 
@@ -136,7 +137,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
   })
 
   it('AC-31 사용자의 모양은 "몰아서", 꼭대기는 초당 300, 시험 길이는 5분이다', () => {
-    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 300, shape: 'burst' })
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 300, shape: 'burst', location: 'korea' })
     expect(example.architecture.duration).toBe(300)
   })
 
@@ -167,7 +168,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () =
   it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다. EKS 는 다섯째와 여섯째만 둘이다', () => {
     const DEFAULT_NODES = { method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 }
     for (const { id, architecture } of EXAMPLES) {
-      expect(architecture.cluster.nodes, id).toEqual(id === 'idleWorker' ? { ...DEFAULT_NODES, min: 3, max: 20 } : DEFAULT_NODES)
+      expect(nodesOf(architecture), id).toEqual(id === 'idleWorker' ? { ...DEFAULT_NODES, min: 3, max: 20 } : DEFAULT_NODES)
       expect(architecture.elements.filter(isDeployment), id).toHaveLength(id === 'idleWorker' || id === 'sharedNodes' ? 2 : 1)
     }
   })
@@ -181,7 +182,7 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 예시 여섯�
   })
 
   it('AC-40 사용자의 모양은 "갑자기", 꼭대기는 초당 500, 시험 길이는 5분이다', () => {
-    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 500, shape: 'spike' })
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 500, shape: 'spike', location: 'korea' })
     expect(example.architecture.duration).toBe(300)
   })
 
@@ -200,7 +201,7 @@ describe('SPEC-012 노드의 크기 — 예시 일곱째의 구성', () => {
   })
 
   it('AC-28 사용자의 모양은 "갑자기", 꼭대기는 초당 1,000, 시험 길이는 5분이다', () => {
-    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 1000, shape: 'spike' })
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 1000, shape: 'spike', location: 'korea' })
     expect(example.architecture.duration).toBe(300)
   })
 

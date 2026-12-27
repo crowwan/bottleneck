@@ -5,6 +5,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS } from '../sim/products'
 import { clusterLines, linesOf, nodeSummary, podSummary, productOptions, type FieldLine, type GroupLine, type PanelLine } from './elementLines'
 import { screenText } from './units'
+import { FIRST_REGION_ID } from '../sim/architecture'
 
 function baseline(id: string): SimElement {
   const element = BASELINE_ARCHITECTURE.elements.find((candidate) => candidate.id === id)
@@ -44,6 +45,7 @@ const AUTOSCALE_ON = {
   name: 'API 서버',
   x: 0,
   y: 0,
+  region: FIRST_REGION_ID,
   kind: 'compute',
   settings: { count: 16, concurrency: 8, workTime: 0.06, requests: PRODUCTS.eks.settings.requests, autoscale: AUTOSCALE },
 } as const satisfies SimElement

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture, type ConnectionMode } from '../sim/architecture'
 import { exampleById, type ExampleId } from '../sim/examples'
-import { createElement, DEFAULT_CLUSTER } from '../sim/products'
+import { createElement, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type ElementResult, type SimResult } from '../sim/step'
 import { flowLineOf, roadOf, roadsOf, type RoadEnds } from './road'
 
@@ -78,7 +78,7 @@ function scene(passed: Readonly<Record<string, Passed>>, lines: readonly Line[],
   const ids = [...new Set(lines.flatMap(([from, to]) => [from, to]))]
   const architecture: Architecture = {
     duration: 300,
-    cluster: DEFAULT_CLUSTER,
+    regions: seoulOnly(),
     elements: ids.map((id) => createElement('alb', { id, name: id, x: 0, y: 0 })),
     connections: lines.map(([from, to]) => createConnection(`${from}-${to}`, from, to)),
   }

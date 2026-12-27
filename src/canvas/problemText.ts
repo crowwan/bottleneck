@@ -4,6 +4,7 @@ import { K8S_WORDS } from '../display/k8sWords'
 import type { RejectReason } from '../edit/commands'
 import { KIND_LABELS } from '../element/kinds'
 import type { Kind } from '../sim/architecture'
+import { MAX_REGIONS } from '../sim/regions'
 import type { Problem, ProblemCode } from '../sim/validate'
 
 // 코드마다 하나. Record 라 코드가 늘면 타입 검사가 문장을 빠뜨린 곳을 알린다
@@ -20,6 +21,9 @@ const SENTENCES: Record<ProblemCode, string> = {
   nodeMinAboveMax: '노드 최소가 노드 최대보다 크다',
   unknownShape: '없는 모양이다',
   unknownDuration: '고를 수 없는 시험 길이다',
+  regionCount: `리전의 수가 1~${MAX_REGIONS} 밖이다`,
+  duplicateRegion: '같은 리전이 둘이다',
+  unknownRegion: '없는 리전을 가리킨다',
 }
 
 const TARGETS: Record<Problem['target'], string> = { element: '요소', connection: '연결', architecture: '아키텍처' }

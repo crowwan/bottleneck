@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { blocksOf } from '../display/blocks'
 import type { Architecture, AutoscaleSettings, InstanceType, NodeSettings, PodRequests, SimElement } from './architecture'
-import { DEFAULT_CLUSTER, PRODUCTS } from './products'
+import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 import { createState, readResult, step, type SimState } from './step'
 import { clusterOf, compute, connect, elementOf, HUNDRED, ONE_SECOND, run, source } from './testing'
 
@@ -27,7 +27,7 @@ function cluster(sizes: Record<string, Size>, nodes: Partial<NodeSettings> = {},
   const ids = Object.keys(sizes)
   return {
     duration: 300,
-    cluster: { nodes: { ...NODES, ...nodes } },
+    regions: seoulOnly({ nodes: { ...NODES, ...nodes } }),
     elements: [...ids.map((id) => source(`s-${id}`, rate)), ...ids.map((id) => deployment(id, sizes[id]))],
     connections: ids.map((id) => connect(`s-${id}`, id, { timeout: 60 })),
   }

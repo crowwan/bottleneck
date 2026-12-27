@@ -20,5 +20,5 @@ export function LiveNodePanel({ loop, number, ...panel }: LiveNodePanelProps) {
   const [read] = useState(createClusterReader)
   const data = useSimValue(loop, (result) => read(null, clusterArchitecturesOf(loop), result))
   const node = data?.nodes.find((candidate) => candidate.number === number)
-  return data && node ? <NodePanel node={node} instanceType={data.instanceType} {...panel} /> : null
+  return data && node ? <NodePanel node={node} regionCode={data.regionCode} instanceType={data.instanceType} {...panel} /> : null
 }

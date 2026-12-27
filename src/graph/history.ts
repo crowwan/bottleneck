@@ -4,7 +4,8 @@
 // 값은 계산의 단위 그대로다(초당 양, 건, 초, 0~1). 그릴 값(GraphData)으로 바꾸는 것은 읽는 쪽이 한다
 import type { SimLoop } from '../loop/simLoop'
 import type { Architecture } from '../sim/architecture'
-import { isDeployment } from '../sim/products'
+import type { ClusterResult } from '../sim/cluster'
+import { deploymentsIn } from '../sim/products'
 import type { ElementResult, SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
 
@@ -51,8 +52,8 @@ export type GraphHistory = {
   readPoints(from: number, to: number): readonly HistoryPoint[]
   // 요소 하나의 점. 점이 없는 요소는 빈 목록
   readElement(elementId: string, from: number, to: number): readonly ElementPoint[]
-  // 클러스터의 노드가 뜬 시각(SPEC-010), 시각 순서(같으면 번호 순서). 없으면 빈 목록
-  readNodeUps(from: number, to: number): readonly NodeUp[]
+  // 그 리전의 클러스터의 노드가 뜬 시각(SPEC-010·018), 시각 순서(같으면 번호 순서). 없으면 빈 목록
+  readNodeUps(regionId: string, from: number, to: number): readonly NodeUp[]
   // 앞 시험(SPEC-008: 처음부터 다시 시작하기 바로 전의 기록)에서 요소 하나의 점 모두, 시각 순서.
   // 앞 시험이 없거나 그 요소가 없었으면 빈 목록. 앞 시험이 끝난 뒤 지웠다 되살린 요소의 것은 남아 있다
   readPrevious(elementId: string): readonly ElementPoint[]
@@ -70,7 +71,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
   let architecture = loop.getArchitecture()
   let last = loop.getResult().time // 앞 알림의 시각
   let points: HistoryPoint[] = []
-  let nodeUps: NodeUp[] = []
+  let nodeUps = new Map<string, readonly NodeUp[]>() // 리전마다
   let elements = new Map<string, readonly ElementPoint[]>()
   let previousElements: ReadonlyMap<string, readonly ElementPoint[]> = new Map() // 앞 시험. 하나만 둔다
   let revision = 0
@@ -88,7 +89,9 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     const ids = new Set(next.elements.map((element) => element.id))
     const removed = [...elements.keys()].filter((id) => !ids.has(id))
     for (const id of removed) elements.delete(id)
-    if (!next.elements.some(isDeployment)) nodeUps = [] // 클러스터가 없어졌다
+    for (const region of [...nodeUps.keys()]) {
+      if (deploymentsIn(next, region).length === 0) nodeUps.delete(region) // 클러스터가 없어졌다
+    }
     return removed.length > 0
   }
 
@@ -97,7 +100,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     if (points.length === 0) return false
     if (elapsed >= MIN_PREVIOUS_SECONDS) previousElements = elements
     points = []
-    nodeUps = []
+    nodeUps = new Map()
     elements = new Map()
     return true
   }
@@ -107,7 +110,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     const oldest = at - architecture.duration
     const before = points.at(-1)?.at ?? 0
     points = appended(points, [{ at, ...connectedLoadOf(architecture, result), down: result.firstDown !== null }], oldest)
-    nodeUps = appended(nodeUps, nodeUpsIn(result, before, at), oldest)
+    for (const [region, cluster] of result.clusters) nodeUps.set(region, appended(nodeUps.get(region) ?? [], nodeUpsIn(cluster, before, at), oldest))
     for (const { id } of architecture.elements) {
       const element = result.elements.get(id)
       if (element === undefined) continue
@@ -136,7 +139,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     getRevision: () => revision,
     readPoints: (from, to) => between(points, from, to),
     readElement: (elementId, from, to) => between(elements.get(elementId) ?? [], from, to),
-    readNodeUps: (from, to) => between(nodeUps, from, to),
+    readNodeUps: (regionId, from, to) => between(nodeUps.get(regionId) ?? [], from, to),
     readPrevious: (elementId) => previousElements.get(elementId) ?? [],
     setArchitecture(next) {
       if (adopt(next)) publish()
@@ -146,9 +149,8 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
 
 // 앞 점의 시각(before) 뒤부터 이번 점의 시각까지 뜬 노드. 뜬 시각은 계산이 준 것이라 한 프레임에 여러 걸음을 걸어도 어긋나지 않는다.
 // 처음 상태의 노드는 시각이 0 이라 걸리지 않는다
-function nodeUpsIn({ cluster }: SimResult, before: number, at: number): NodeUp[] {
-  if (cluster === null) return []
-  return cluster.nodes
+function nodeUpsIn({ nodes }: ClusterResult, before: number, at: number): NodeUp[] {
+  return nodes
     .filter(({ upAt }) => upAt > before && upAt <= at)
     .map(({ number, upAt }) => ({ at: upAt, number }))
     .sort((a, b) => a.at - b.at)

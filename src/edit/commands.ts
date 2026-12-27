@@ -3,7 +3,11 @@
 // 이을 수 있는지·값의 범위는 src/sim/validate.ts 가 기준이다: 바꾼 아키텍처를 검사해 바꾼 요소·연결의 첫 문제를 이유로 쓴다
 import {
   createConnection,
+  firstRegionOf,
+  isInRegion,
   KINDS,
+  regionOf,
+  withoutEmptyRegions,
   type Architecture,
   type ComputeSettings,
   type Connection,
@@ -51,7 +55,7 @@ export type EditCommand =
   // 끼워 넣기(SPEC-015): 연결 A → B 를 지우고 A → 요소 → B 로 잇는다. 앞쪽 연결이 있던 연결의 값을 물려받고 뒤쪽은 기본값이다.
   // 자리는 앞뒤 블록의 한가운데다. 겹치면 연결과 수직인 쪽(아래나 오른쪽)으로 20px 씩 비키고, 틀이 어긋나면 가장 가까운 맞는 자리로(SPEC-016)
   | { readonly type: 'insertElement'; readonly connection: string; readonly element: Insertable }
-  // 같이 지우기: 닿은 연결도
+  // 같이 지우기: 닿은 연결도, 요소가 하나도 남지 않은 리전도(마지막 하나는 남는다, SPEC-018)
   | { readonly type: 'removeElements'; readonly ids: readonly string[] }
   | { readonly type: 'removeConnection'; readonly id: string }
   // 복제: 요소와 그 사이의 연결을 설정째. 전체를 (40, 40) 옮기고 이미 있는 블록과 겹치면 (40, 40)씩 더. 틀이 어긋나면 묶음째 가장 가까운 맞는 자리로(SPEC-016)
@@ -134,9 +138,9 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
     case 'setScaleMethod':
       return command.target === 'pods'
         ? setPodMethod(architecture, command.id, command.method, nextId)
-        : setNodes(architecture, withNodeMethod(architecture.cluster.nodes, command.method), nextId)
+        : setNodes(architecture, withNodeMethod(firstRegionOf(architecture).cluster.nodes, command.method), nextId)
     case 'setInstanceType':
-      return setNodes(architecture, { ...architecture.cluster.nodes, instanceType: command.instanceType }, nextId)
+      return setNodes(architecture, { ...firstRegionOf(architecture).cluster.nodes, instanceType: command.instanceType }, nextId)
     case 'setNodes':
       return setNodes(architecture, command.nodes, nextId)
     case 'setDuration':
@@ -254,7 +258,7 @@ export function newElementName(architecture: Architecture, kind: Kind): string {
 function placeElement(architecture: Architecture, kind: Kind, spot: Spot, nextId: number) {
   const product = firstProductOf(kind)
   const id = elementId(nextId)
-  const element = createElement(product, { id, name: newElementName(architecture, kind), ...spot })
+  const element = createElement(product, { id, name: newElementName(architecture, kind), ...spot }, firstRegionOf(architecture).id)
   return { id, architecture: { ...architecture, elements: [...architecture.elements, element] } }
 }
 
@@ -350,15 +354,12 @@ function moveElements(architecture: Architecture, ids: readonly string[], by: Sp
 
 function removeElements(architecture: Architecture, ids: readonly string[], nextId: number): CommandResult {
   if (!allExist(architecture, ids)) return rejected('unknownElement')
-  return changed(
-    {
-      ...architecture,
-      elements: architecture.elements.filter((element) => !ids.includes(element.id)),
-      connections: architecture.connections.filter(({ from, to }) => !ids.includes(from) && !ids.includes(to)),
-    },
-    NOTHING_CREATED,
-    nextId,
-  )
+  const left = {
+    ...architecture,
+    elements: architecture.elements.filter((element) => !ids.includes(element.id)),
+    connections: architecture.connections.filter(({ from, to }) => !ids.includes(from) && !ids.includes(to)),
+  }
+  return changed(withoutEmptyRegions(left), NOTHING_CREATED, nextId)
 }
 
 // 요소·연결이 한 번에 생긴다(되돌리기 한 단계). id 는 요소부터 차례로 받는다
@@ -436,16 +437,23 @@ function changeProduct(architecture: Architecture, id: string, productId: Produc
   if (element.product === productId) return changed(architecture, NOTHING_CREATED, nextId)
   const otherNames = architecture.elements.filter((other) => other.id !== id).map((other) => other.name)
   const name = isProductName(element.name, PRODUCTS[element.product].name) ? uniqueName(otherNames, product.name) : element.name
-  const next = createElement(productId, { id, name, x: element.x, y: element.y })
+  const next = createElement(productId, { id, name, x: element.x, y: element.y }, regionOf(architecture, element)?.id)
   return changed(replaceElement(architecture, next), NOTHING_CREATED, nextId)
 }
 
 function setSettings(architecture: Architecture, id: string, change: KindSettings, nextId: number): CommandResult {
   const element = architecture.elements.find((candidate) => candidate.id === id)
   if (element === undefined) return rejected('unknownElement')
-  if (element.kind !== change.kind) return rejected('kindMismatch')
-  const { product, name, x, y } = element
-  return checked(replaceElement(architecture, { id, product, name, x, y, ...change }), 'element', id, NOTHING_CREATED, nextId)
+  const next = withSettings(element, change)
+  if (next === null) return rejected('kindMismatch')
+  return checked(replaceElement(architecture, next), 'element', id, NOTHING_CREATED, nextId)
+}
+
+// 설정값만 바꾼 요소. 리전도 그대로다. 종류가 다르면 null
+function withSettings(element: SimElement, change: KindSettings): SimElement | null {
+  if (element.kind !== change.kind) return null
+  if (isInRegion(element)) return isInRegion(change) ? { ...element, ...change } : null
+  return isInRegion(change) ? null : { ...element, ...change }
 }
 
 function setPodMethod(architecture: Architecture, id: string, method: PodScaleMethod, nextId: number): CommandResult {
@@ -470,8 +478,11 @@ function withNodeMethod(nodes: NodeSettings, method: NodeScaleMethod): NodeSetti
   return nodes.method === method ? nodes : { ...nodes, ...NODE_METHOD_DEFAULTS[method].values, method }
 }
 
+// 리전이 여럿인 문서를 고치는 화면은 아직 없어 첫 리전의 클러스터를 고친다(SPEC-018)
 function setNodes(architecture: Architecture, nodes: NodeSettings, nextId: number): CommandResult {
-  return checked({ ...architecture, cluster: { ...architecture.cluster, nodes } }, 'architecture', null, NOTHING_CREATED, nextId)
+  const target = firstRegionOf(architecture)
+  const regions = architecture.regions.map((region) => (region === target ? { ...region, cluster: { ...region.cluster, nodes } } : region))
+  return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
 }
 
 function setConnectionValues(architecture: Architecture, id: string, values: ConnectionValues, nextId: number): CommandResult {

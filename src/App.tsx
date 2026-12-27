@@ -975,14 +975,14 @@ function openedNotice(name: string, kept: boolean): string {
   return kept ? `${name} 열림 · 방금 것은 메뉴에 남았습니다` : `${name} 열림`
 }
 
-// 발생원의 초당 양(꼭대기)을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다). 모양은 그대로 둔다
-function trafficCommand({ id, shape }: TrafficSource, requestsPerSecond: number): EditCommand {
-  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape } } }
+// 발생원의 초당 양(꼭대기)을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다). 모양과 위치는 그대로 둔다
+function trafficCommand({ id, shape, location }: TrafficSource, requestsPerSecond: number): EditCommand {
+  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape, location } } }
 }
 
-// 발생원의 모양을 바꾸는 명령. 꼭대기는 그대로 둔다
-function shapeCommand({ id, requestsPerSecond }: TrafficSource, shape: LoadShape): EditCommand {
-  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape } } }
+// 발생원의 모양을 바꾸는 명령. 꼭대기와 위치는 그대로 둔다
+function shapeCommand({ id, requestsPerSecond, location }: TrafficSource, shape: LoadShape): EditCommand {
+  return { type: 'setSettings', id, change: { kind: 'source', settings: { requestsPerSecond, shape, location } } }
 }
 
 // 명령 하나를 적용한다. 받지 않은 명령은 편집 상태 그대로

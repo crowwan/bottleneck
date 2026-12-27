@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { exampleById, type ExampleId } from './sim/examples'
+import { withNodes } from './sim/testing'
 import { graphButton, queryCard } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { memoryStorage } from './test/storage'
@@ -192,7 +193,7 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
   it('AC-27 걸린 까닭이 있으면 접힌 한 줄의 뒤에 붙는다', () => {
     const frames = renderApp('autoscaleApi', (document) => ({
       ...document,
-      architecture: { ...document.architecture, cluster: { nodes: { ...document.architecture.cluster.nodes, max: 1 } } },
+      architecture: withNodes(document.architecture, { max: 1 }),
     }))
     pick('API 서버')
     const line = () => within(card()).getByRole('button', { name: '클러스터' })

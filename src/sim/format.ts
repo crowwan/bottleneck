@@ -2,12 +2,16 @@
 // 읽을 때는 타입 단언 없이 모양을 하나씩 확인하고, 실패는 던지지 않고 값으로 돌려준다
 import {
   DEFAULT_DURATION,
+  FIRST_REGION_ID,
   INSTANCE_TYPES,
+  isInRegion,
   isLoadShape,
   KINDS,
   NODE_SCALE_METHODS,
   POD_SCALE_METHODS,
+  REGION_CODES,
   SCALE_STEPS,
+  USER_LOCATIONS,
   type Architecture,
   type AutoscaleSettings,
   type InstanceType,
@@ -17,6 +21,7 @@ import {
   type LoadShape,
   type NodeSettings,
   type PodRequests,
+  type Region,
   type SettingsByKind,
   type SimElement,
 } from './architecture'
@@ -30,15 +35,16 @@ import { rangeOf, unknownShape, type Problem } from './validate'
 // 판 4(SPEC-008): 자동 확장과 노드의 방식(method)과 방식마다의 값
 // 판 5(SPEC-010): 맨 위 cluster(클러스터 하나의 노드 설정). 컴퓨트의 nodes 는 없어짐
 // 판 6(SPEC-012): 컴퓨트 설정값의 requests(요청량), 클러스터 노드 설정의 instanceType(인스턴스 종류). 노드 설정의 podsPerNode 는 없어짐
-// 앞 판은 읽을 때 1 → 2 → 3 → 4 → 5 → 6 을 차례로 옮긴다(MIGRATIONS)
-export const FORMAT_VERSION = 6
+// 판 7(SPEC-018): 맨 위 regions(리전마다 코드와 cluster), 틀 안에 드는 요소의 region, 발생원 설정값의 location(위치). 맨 위 cluster 는 없어짐
+// 앞 판은 읽을 때 1 → 2 → 3 → 4 → 5 → 6 → 7 을 차례로 옮긴다(MIGRATIONS)
+export const FORMAT_VERSION = 7
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~5)도 아니다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~6)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -49,7 +55,7 @@ export type ParseResult =
   // 모양은 저장 형식이지만 값에 문제가 있다: 넷 밖의 모양(shape). 타입에 담을 수 없는 값이라 검사 대신 여기서 같은 문제로 알린다
   | { readonly ok: false; readonly code: 'invalid'; readonly problems: readonly Problem[]; readonly errors: readonly string[] }
 
-// 같은 아키텍처는 늘 같은 글자가 된다: 맨 위는 판 번호·이름·시험 길이·클러스터·요소·연결 순서, 그 안의 필드는 이름 순서(SPEC-004 #92).
+// 같은 아키텍처는 늘 같은 글자가 된다: 맨 위는 판 번호·이름·시험 길이·리전·요소·연결 순서, 그 안의 필드는 이름 순서(SPEC-004 #92).
 // 값을 만든 길(예시·명령·읽기)마다 필드 순서가 달라도 글자가 같아, 글자로 같은 문서인지 견줄 수 있다(isOpenUntouched).
 // 읽기는 순서를 보지 않으므로 예전 순서로 쓴 저장 값·파일도 그대로 읽힌다
 export function serializeArchitecture(architecture: Architecture, name: string): string {
@@ -57,7 +63,7 @@ export function serializeArchitecture(architecture: Architecture, name: string):
     version: FORMAT_VERSION,
     name,
     duration: architecture.duration,
-    cluster: sortedFields(architecture.cluster),
+    regions: architecture.regions.map(sortedFields),
     elements: architecture.elements.map(sortedFields),
     connections: architecture.connections.map(sortedFields),
   }
@@ -94,7 +100,7 @@ export function parseArchitecture(text: string): ParseResult {
   const name = readName(saved.name, errors)
   const { duration } = saved
   if (!isFiniteNumber(duration)) errors.push('duration: 수가 아니다')
-  const nodes = readNodes(fieldsOf(saved.cluster, 'cluster', errors).object('nodes'))
+  const regions = listOf(saved.regions, 'regions', errors).map((item, index) => readRegion(fieldsOf(item, `regions[${index}]`, errors)))
   const elements = listOf(saved.elements, 'elements', errors).flatMap(
     (item, index) => readElement(fieldsOf(item, `elements[${index}]`, errors), errors, problems) ?? [],
   )
@@ -103,7 +109,7 @@ export function parseArchitecture(text: string): ParseResult {
   )
   if (errors.length > 0 || !isFiniteNumber(duration)) return failure('wrongShape', errors)
   if (problems.length > 0) return { ok: false, code: 'invalid', problems, errors }
-  return { ok: true, name, architecture: { duration, cluster: { nodes }, elements, connections } }
+  return { ok: true, name, architecture: { duration, regions, elements, connections } }
 }
 
 // 판 n 을 다음 판으로 옮기는 함수가 n - 1 번째에 있다
@@ -113,6 +119,7 @@ const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string
   fromVersion3,
   fromVersion4,
   fromVersion5,
+  fromVersion6,
 ]
 
 // 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
@@ -236,6 +243,19 @@ function sizeForPodsPerNode(podsPerNode: unknown): { readonly instanceType: Inst
   return { instanceType, requests: { cpu: Math.floor(INSTANCES[instanceType].allocatable.cpu / podsPerNode), memory: OLD_MEMORY } }
 }
 
+// 판 6(SPEC-012) → 판 7: 하나이던 클러스터가 서울 리전의 것이 되고, 틀 안에 드는 요소는 모두 그 리전에 들고, 사용자는 한국에 있다
+// 판 6 에는 없던 필드라 regions·region·location 이 들어 있어도 보지 않는다
+function fromVersion6(data: Record<string, unknown>): Record<string, unknown> {
+  const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withFirstRegion) : data.elements
+  return { ...data, regions: [{ id: FIRST_REGION_ID, code: 'ap-northeast-2', cluster: data.cluster }], elements }
+}
+
+function withFirstRegion(element: unknown): unknown {
+  if (!isRecord(element) || typeof element.kind !== 'string' || !isKind(element.kind)) return element
+  if (isInRegion({ kind: element.kind })) return { ...element, region: FIRST_REGION_ID }
+  return element.kind === 'source' && isRecord(element.settings) ? { ...element, settings: { ...element.settings, location: 'korea' } } : element
+}
+
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
   return { ok: false, code, errors }
 }
@@ -268,13 +288,17 @@ function readElement(fields: Fields, errors: string[], problems: Problem[]): Sim
   const id = fields.string('id')
   const settings = fields.object('settings')
   if (kind === 'source' && !isLoadShape(settings.string('shape'))) problems.push(unknownShape(id))
+  const base = { id, product, name: fields.string('name'), x: fields.number('x'), y: fields.number('y') }
+  const values: KindSettings = readKindSettings(kind, settings)
+  return isInRegion(values) ? { ...base, ...values, region: fields.string('region') } : { ...base, ...values }
+}
+
+// 코드의 겹침과 리전의 수는 검사(validate.ts)가 본다
+function readRegion(fields: Fields): Region {
   return {
-    id,
-    product,
-    name: fields.string('name'),
-    x: fields.number('x'),
-    y: fields.number('y'),
-    ...readKindSettings(kind, settings),
+    id: fields.string('id'),
+    code: fields.oneOf('code', REGION_CODES),
+    cluster: { nodes: readNodes(fields.object('cluster').object('nodes')) },
   }
 }
 
@@ -291,7 +315,7 @@ function readConnection(fields: Fields): Connection {
 
 // 종류마다 설정값을 읽는 법 (SPEC-001 "종류 일곱 개" 표)
 const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKind[K] } = {
-  source: (f) => ({ requestsPerSecond: f.number('requestsPerSecond'), shape: readShape(f.raw('shape')) }),
+  source: (f) => ({ requestsPerSecond: f.number('requestsPerSecond'), shape: readShape(f.raw('shape')), location: f.oneOf('location', USER_LOCATIONS) }),
   loadBalancer: (f) => ({ limit: f.number('limit') }),
   compute: (f) => ({
     count: f.number('count'),

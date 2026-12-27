@@ -6,6 +6,7 @@ import { App } from './App'
 import type { Architecture, ComputeSettings, SimElement } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
 import { createElement } from './sim/products'
+import { withNodes } from './sim/testing'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { openGraph, openGroup } from './test/frame'
 import { memoryStorage } from './test/storage'
@@ -41,7 +42,7 @@ function withPodMax(max: number) {
 }
 
 function withNodeMax(max: number) {
-  return (architecture: Architecture): Architecture => ({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, max } } })
+  return (architecture: Architecture): Architecture => (withNodes(architecture, { max }))
 }
 
 // 16배로 계산의 시각 seconds 초(0.6 의 배수로 올림)가 지나게 한다. 한 프레임 37.5ms = 12걸음(상한)
@@ -469,7 +470,7 @@ describe('SPEC-010 클러스터를 골랐을 때 — 앱', () => {
     const frames = renderApp({
       id: 'idleWorker',
       compute: (settings) => ({ ...settings, count: 8 }),
-      change: (architecture) => ({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, min: 1 } } }),
+      change: (architecture) => (withNodes(architecture, { min: 1 })),
     })
     pickCluster()
     openGroup('노드 확장')

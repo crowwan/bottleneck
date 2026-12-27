@@ -1,7 +1,8 @@
 import { memo, useLayoutEffect, useMemo, useState, type CSSProperties, type Ref } from 'react'
 import type { ClusterNode, ResourceUsage } from '../cluster/clusterData'
-import { CAP_LABELS, NO_NODES_LABEL, NODE_WAIT_LABEL, nodeLabelOf, REGION_PREFIX, shareOf } from '../cluster/clusterText'
+import { CAP_LABELS, NO_NODES_LABEL, NODE_WAIT_LABEL, fullZoneNameOf, nodeLabelOf, shareOf } from '../cluster/clusterText'
 import { formatWhole } from '../display/tipFormat'
+import type { RegionCode } from '../sim/architecture'
 import { placeInside, type InsidePlaces, type PlacedBand, type PlacedNode, type PlacedPod, type PlacedPods } from './insidePlace'
 import { BAR_FROM, BAR_GAP, BAR_H, FILL_STEP, HATCH_STEP, PLATE_H, POD, RING_GAP, SIDE_PAD, ZONE_LABEL_GAP } from './insideSize'
 import type { InsideData, WaitingFor } from './insideView'
@@ -31,7 +32,7 @@ export function InsideCluster({ data: { cluster, utilizations, waitingFor }, pic
   const style: CSSProperties = { ...fills, ...levels, transitionProperty: Object.keys(fills).join(', '), left: x, top: y }
   return (
     <svg ref={ref} className="inside" role="img" tabIndex={-1} aria-label={summary} viewBox={`${x} ${y} ${width} ${height}`} width={width} height={height} style={style}>
-      <Picture places={places} deployments={deployments} settled={settled} pickedNode={pickedNode} reason={waitingFor && WAITING_LABELS[waitingFor]} />
+      <Picture places={places} regionCode={cluster.regionCode} deployments={deployments} settled={settled} pickedNode={pickedNode} reason={waitingFor && WAITING_LABELS[waitingFor]} />
     </svg>
   )
 }
@@ -67,10 +68,10 @@ function useSettled(nodes: readonly ClusterNode[]): Settled {
   return settled
 }
 
-type PictureProps = { places: InsidePlaces; deployments: readonly string[]; settled: Settled; pickedNode: number | null; reason: string | null }
+type PictureProps = { places: InsidePlaces; regionCode: RegionCode; deployments: readonly string[]; settled: Settled; pickedNode: number | null; reason: string | null }
 
 // 바닥 → 노드와 파드 → Pending → 글자. 상자의 차례는 placeInside 가 정한 그대로다
-const Picture = memo(function Picture({ places: { bands, nodes, pending, reasonAt, middle }, deployments, settled, pickedNode, reason }: PictureProps) {
+const Picture = memo(function Picture({ places: { bands, nodes, pending, reasonAt, middle }, regionCode, deployments, settled, pickedNode, reason }: PictureProps) {
   return (
     <>
       {bands.map((band) => (
@@ -93,7 +94,7 @@ const Picture = memo(function Picture({ places: { bands, nodes, pending, reasonA
       <Pods placed={pending} deployments={deployments} faded={pickedNode !== null} />
       {reason !== null && <Label at={reasonAt}>{reason}</Label>}
       {bands.map((band) => (
-        <BandLabels key={band.zone} band={band} />
+        <BandLabels key={band.zone} band={band} regionCode={regionCode} />
       ))}
       {nodes.length === 0 && (
         <Label at={middle} middle>
@@ -110,11 +111,11 @@ function ringOf({ x, y, w, d, ...height }: Box): string {
   return pathOf([around])
 }
 
-function BandLabels({ band: { zone, labelAt, more, moreAt } }: { band: PlacedBand }) {
+function BandLabels({ band: { zone, labelAt, more, moreAt }, regionCode }: { band: PlacedBand; regionCode: RegionCode }) {
   const label = project(labelAt)
   return (
     <>
-      <text className="inside-note" x={label.x - ZONE_LABEL_GAP} y={label.y} textAnchor="end">{`${REGION_PREFIX}2${zone}`}</text>
+      <text className="inside-note" x={label.x - ZONE_LABEL_GAP} y={label.y} textAnchor="end">{fullZoneNameOf(regionCode, zone)}</text>
       {more > 0 && <Label at={moreAt}>{`+${formatWhole(more)} 노드`}</Label>}
     </>
   )

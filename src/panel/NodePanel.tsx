@@ -3,7 +3,7 @@ import { nodeNameOf, nodePlaceText, podsPerDeployment, usageAmountOf } from '../
 import { RESOURCE_LABELS } from '../display/resourceText'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE } from '../learn/entryOf'
-import type { InstanceType } from '../sim/architecture'
+import type { InstanceType, RegionCode } from '../sim/architecture'
 import { CLUSTER_SETTINGS_LABEL } from './elementLines'
 import { LearnGroup } from './LearnGroup'
 import { SettingsPanel } from './SettingsPanel'
@@ -11,6 +11,7 @@ import type { GroupFolds } from './useGroupFolds'
 
 type NodePanelProps = {
   node: ClusterNode
+  regionCode: RegionCode
   instanceType: InstanceType
   folds: GroupFolds
   onPickCluster(): void // 클러스터를 고른다. 노드의 설정(인스턴스 종류 · 노드 확장)이 거기 있다
@@ -18,7 +19,7 @@ type NodePanelProps = {
 }
 
 // 노드를 골랐을 때의 카드(SPEC-017). 클러스터 안에서만 고른다. 노드 하나를 고치는 것은 없어 값만 있고, 키보드로 돌아갈 길로 "클러스터 설정"이 있다
-export function NodePanel({ node, instanceType, folds, onPickCluster, onLearn }: NodePanelProps) {
+export function NodePanel({ node, regionCode, instanceType, folds, onPickCluster, onLearn }: NodePanelProps) {
   const { number, usage, pods } = node
   const placed = podsPerDeployment(pods)
   const rows = [
@@ -32,7 +33,7 @@ export function NodePanel({ node, instanceType, folds, onPickCluster, onLearn }:
       <h2 className="panel-title" tabIndex={-1}>
         {nodeNameOf(number)}
       </h2>
-      <span className="panel-kind">{nodePlaceText(node)}</span>
+      <span className="panel-kind">{nodePlaceText(node, regionCode)}</span>
     </div>
   )
   const now = (

@@ -8,6 +8,7 @@ import { ENTRY_BY_ID } from './learn/entries'
 import type { Architecture } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
 import { createElement } from './sim/products'
+import { withNodes } from './sim/testing'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { queryCard } from './test/frame'
 import { memoryStorage } from './test/storage'
@@ -74,7 +75,7 @@ function runUntil(frames: ManualFrames, condition: () => boolean): void {
 }
 
 function withNodeMax(max: number) {
-  return (architecture: Architecture): Architecture => ({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, max } } })
+  return (architecture: Architecture): Architecture => (withNodes(architecture, { max }))
 }
 
 describe('SPEC-016 클러스터 틀의 영역 띠 — 앱', () => {

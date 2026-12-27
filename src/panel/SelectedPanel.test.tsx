@@ -6,7 +6,8 @@ import { createEditor, undo } from '../edit/editor'
 import { createEditorStore, type EditorStore } from '../edit/editorStore'
 import { createConnection, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement, PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
+import { createElement, PRODUCTS, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
+import { nodesOf } from '../sim/testing'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
 import { useGroupFolds, type GroupFolds } from './useGroupFolds'
@@ -383,12 +384,12 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     ['노드가 뜨는 시간', 'abc', '0 이상의 값만 받습니다'],
   ])('AC-32 %s 에 "%s" 를 넣으면 받지 않고 친 글자를 둔 채 "%s" 가 보인다', (label, text, alert) => {
     const { store } = renderPanel(CLUSTER)
-    const before = store.get().present.cluster
+    const before = store.get().present.regions
 
     type(label, text)
     enter(label)
 
-    expect(store.get().present.cluster).toEqual(before)
+    expect(store.get().present.regions).toEqual(before)
     expect(steps(store)).toBe(0)
     expect(textbox(label)).toHaveValue(text)
     expect(textbox(label)).toHaveAttribute('aria-invalid', 'true')
@@ -402,12 +403,12 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
     const { store } = renderPanel(CLUSTER)
     type('노드 최소', '3')
     enter('노드 최소')
-    const before = store.get().present.cluster
+    const before = store.get().present.regions
 
     type(label, text)
     enter(label)
 
-    expect(store.get().present.cluster).toEqual(before)
+    expect(store.get().present.regions).toEqual(before)
     expect(textbox(label)).toHaveValue(text)
     expect(textbox(label)).toHaveAccessibleDescription('노드 최소는 노드 최대보다 클 수 없습니다')
 
@@ -429,7 +430,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
       enter(label)
       expect(steps(store)).toBe(index + 1)
     }
-    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, min: 2, max: 20, startupTime: 15.5 })
+    expect(nodesOf(store.get().present)).toEqual({ ...DEFAULT_CLUSTER.nodes, min: 2, max: 20, startupTime: 15.5 })
 
     const before = new Map(NODE_FIELDS)
     for (const index of [2, 1, 0]) {
@@ -437,7 +438,7 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
       expect(textbox(changed[index][0])).toHaveValue(before.get(changed[index][0]))
       expect(steps(store)).toBe(index)
     }
-    expect(store.get().present.cluster.nodes).toEqual({ ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 })
+    expect(nodesOf(store.get().present)).toEqual({ ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 })
   })
 })
 
@@ -743,7 +744,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
 // 기준 예시에 ALB 에서 나가는 호출을 둘 더한 것(ALB → API 서버 셋)
 const ALB_TO_THREE: Architecture = {
   duration: 300,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     ...BASELINE_ARCHITECTURE.elements,
     createElement('eks', { id: 'api2', name: 'API 서버 2', x: 400, y: 360 }),
@@ -1041,7 +1042,7 @@ describe('SPEC-012 설정 패널의 노드의 크기', () => {
 
   it('AC-15 클러스터의 카드에 인스턴스 종류 여섯과 줄 수 있는 양이 있고 "노드당 파드 수"는 없다. 고르는 것이 되돌리기 한 단계다', () => {
     const { store } = renderPanel(CLUSTER)
-    const nodes = store.get().present.cluster.nodes
+    const nodes = nodesOf(store.get().present)
     expect(instance()).toHaveValue('m7g.large')
     expect(within(instance()).getAllByRole('option').map((option) => option.textContent)).toEqual([
       't4g.medium · 2 vCPU · 4 GiB · $0.04',
@@ -1055,7 +1056,7 @@ describe('SPEC-012 설정 패널의 노드의 크기', () => {
     expect(within(panel()).queryByText('노드당 파드 수')).not.toBeInTheDocument()
 
     fireEvent.change(instance(), { target: { value: 'm7g.xlarge' } })
-    expect(store.get().present.cluster.nodes).toEqual({ ...nodes, instanceType: 'm7g.xlarge' })
+    expect(nodesOf(store.get().present)).toEqual({ ...nodes, instanceType: 'm7g.xlarge' })
     expect(steps(store)).toBe(1)
     expect(note('줄 수 있는 양 CPU 3,920m · 메모리 15,391Mi · 파드 58개까지')).toBeVisible()
 

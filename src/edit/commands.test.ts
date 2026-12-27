@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createConnection,
+  isInRegion,
   KINDS,
   type Architecture,
   type AutoscaleSettings,
@@ -12,8 +13,9 @@ import {
   type SimElement,
 } from '../sim/architecture'
 import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
-import { createElement, PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
+import { createElement, PRODUCTS, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 import { EXAMPLES, exampleById } from '../sim/examples'
+import { nodesOf, withNodes } from '../sim/testing'
 import { validateArchitecture } from '../sim/validate'
 import {
   applyCommand,
@@ -59,7 +61,7 @@ function elementById(architecture: Architecture, id: string | null): SimElement 
 }
 
 // (0, 0) 에 블록 하나만 있는 아키텍처
-const ONE_AT_ORIGIN: Architecture = { duration: 300, cluster: DEFAULT_CLUSTER, elements: [{ ...elementById(BASE, 'api'), x: 0, y: 0 }], connections: [] }
+const ONE_AT_ORIGIN: Architecture = { duration: 300, regions: seoulOnly(), elements: [{ ...elementById(BASE, 'api'), x: 0, y: 0 }], connections: [] }
 
 function namesOf(architecture: Architecture): string[] {
   return architecture.elements.map((element) => element.name)
@@ -77,7 +79,7 @@ describe('SPEC-003 요소 놓기', () => {
       externalApi: 'externalAi',
     }
     for (const kind of KINDS) {
-      const result = succeeded(applyCommand({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
+      const result = succeeded(applyCommand({ duration: 300, regions: seoulOnly(), elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
       const element = elementById(result.architecture, result.created.elementId)
       const product = PRODUCTS[firstProducts[kind]]
       expect(element).toMatchObject({ kind, product: firstProducts[kind], name: product.name, settings: product.settings })
@@ -361,17 +363,17 @@ describe('SPEC-003 설정값 바꾸기', () => {
 
   it('발생원의 초당 양을 바꾼다(아래 조작 줄의 트래픽)', () => {
     const result = succeeded(
-      applyCommand(BASE, { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 1505, shape: 'flat' } } }, NEXT),
+      applyCommand(BASE, { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 1505, shape: 'flat', location: 'korea' } } }, NEXT),
     )
-    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 1505, shape: 'flat' })
+    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 1505, shape: 'flat', location: 'korea' })
   })
 
   it('요소의 종류와 다른 종류의 설정값은 받지 않는다', () => {
     expect(
-      applyCommand(BASE, { type: 'setSettings', id: 'db', change: { kind: 'source', settings: { requestsPerSecond: 1, shape: 'flat' } } }, NEXT),
+      applyCommand(BASE, { type: 'setSettings', id: 'db', change: { kind: 'source', settings: { requestsPerSecond: 1, shape: 'flat', location: 'korea' } } }, NEXT),
     ).toMatchObject({ ok: false, reason: 'kindMismatch' })
     expect(
-      applyCommand(BASE, { type: 'setSettings', id: 'nope', change: { kind: 'source', settings: { requestsPerSecond: 1, shape: 'flat' } } }, NEXT),
+      applyCommand(BASE, { type: 'setSettings', id: 'nope', change: { kind: 'source', settings: { requestsPerSecond: 1, shape: 'flat', location: 'korea' } } }, NEXT),
     ).toMatchObject({ ok: false, reason: 'unknownElement' })
   })
 })
@@ -388,9 +390,9 @@ describe('SPEC-005 모양과 시험 길이 바꾸기', () => {
   })
 
   it('AC-12 발생원의 모양은 설정값 바꾸기로 바뀐다', () => {
-    const change = { kind: 'source', settings: { requestsPerSecond: 500, shape: 'spike' } } as const
+    const change = { kind: 'source', settings: { requestsPerSecond: 500, shape: 'spike', location: 'korea' } } as const
     const result = succeeded(applyCommand(BASE, { type: 'setSettings', id: 'user', change }, NEXT))
-    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 500, shape: 'spike' })
+    expect(elementById(result.architecture, 'user').settings).toEqual({ requestsPerSecond: 500, shape: 'spike', location: 'korea' })
   })
 
   it('요소를 놓고 지워도 시험 길이는 그대로다', () => {
@@ -483,11 +485,11 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
   const DEFAULT_NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
 
   const setNodes = (change: Partial<NodeSettings>, architecture = BASE): CommandResult =>
-    applyCommand(architecture, { type: 'setNodes', nodes: { ...architecture.cluster.nodes, ...change } }, NEXT)
+    applyCommand(architecture, { type: 'setNodes', nodes: { ...nodesOf(architecture), ...change } }, NEXT)
 
   it('노드 설정 하나를 바꾸면 클러스터의 그 값만 바뀌고 요소와 연결은 같은 객체다', () => {
     const { architecture, created, nextId } = succeeded(setNodes({ startupTime: 20 }))
-    expect(architecture).toEqual({ ...BASE, cluster: { nodes: { ...DEFAULT_NODES, startupTime: 20 } } })
+    expect(architecture).toEqual(withNodes(BASE, { startupTime: 20 }))
     expect(architecture.elements).toBe(BASE.elements)
     expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
     expect(nextId).toBe(NEXT)
@@ -501,7 +503,7 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
       { type: 'removeElements', ids: ['api'] },
       { type: 'duplicate', ids: ['api'] },
     ] as const) {
-      expect(applyAll(edited, [command]).architecture.cluster, command.type).toEqual({ nodes: { ...DEFAULT_NODES, instanceType: 'r7g.large', max: 20 } })
+      expect(nodesOf(applyAll(edited, [command]).architecture), command.type).toEqual({ ...DEFAULT_NODES, instanceType: 'r7g.large', max: 20 })
     }
   })
 
@@ -515,7 +517,7 @@ describe('SPEC-010 클러스터의 노드 설정과 명령', () => {
 describe('SPEC-012 인스턴스 종류의 명령', () => {
   it('인스턴스 종류를 바꾸면 클러스터의 그 값만 바뀌고 요소는 같은 객체다', () => {
     const { architecture } = succeeded(applyCommand(BASE, { type: 'setInstanceType', instanceType: 'r7g.large' }, NEXT))
-    expect(architecture).toEqual({ ...BASE, cluster: { nodes: { ...BASE.cluster.nodes, instanceType: 'r7g.large' } } })
+    expect(architecture).toEqual(withNodes(BASE, { instanceType: 'r7g.large' }))
     expect(architecture.elements).toBe(BASE.elements)
   })
 })
@@ -570,7 +572,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
         startupTime: 12,
       },
     })
-    expect(architecture.cluster).toEqual({ nodes: EDITED_NODES })
+    expect(nodesOf(architecture)).toEqual(EDITED_NODES)
     expect(created).toEqual({ elementId: null, connectionId: null, duplicatedIds: [] })
     expect(nextId).toBe(NEXT)
   })
@@ -592,7 +594,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
         startupTime: 12,
       },
     })
-    expect(architecture.cluster).toEqual({ nodes: EDITED_NODES })
+    expect(nodesOf(architecture)).toEqual(EDITED_NODES)
   })
 
   it.each([
@@ -600,7 +602,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     ['karpenter', 'clusterAutoscaler', { callInterval: 1, startupTime: 60, emptyWait: 0 }],
   ] as const)('AC-16 노드 방식을 %s 로 바꾸면 세 값만 기본값이 되고, 인스턴스 종류·노드 최소·최대와 자동 확장은 그대로다', (method, from, values) => {
     const { architecture } = changed(apiWith({}, { method: from }), { target: 'nodes', method })
-    expect(architecture.cluster).toEqual({ nodes: { method, instanceType: 'r7g.large', min: 2, max: 20, ...values } })
+    expect(nodesOf(architecture)).toEqual({ method, instanceType: 'r7g.large', min: 2, max: 20, ...values })
     expect(elementById(architecture, 'api').settings).toMatchObject({ autoscale: EDITED_AUTOSCALE })
   })
 
@@ -723,7 +725,7 @@ describe('SPEC-009 같이 지우기', () => {
 
   it('모두 지우면 빈 아키텍처가 된다', () => {
     const { architecture } = succeeded(applyCommand(BASE, { type: 'removeElements', ids: BASE.elements.map(({ id }) => id) }, NEXT))
-    expect(architecture).toEqual({ duration: BASE.duration, cluster: DEFAULT_CLUSTER, elements: [], connections: [] })
+    expect(architecture).toEqual({ duration: BASE.duration, regions: seoulOnly(), elements: [], connections: [] })
   })
 
   it('없는 요소가 하나라도 섞이거나 목록이 비면 아무것도 지우지 않고 이유를 돌려준다', () => {
@@ -1025,5 +1027,46 @@ describe('SPEC-015 끼워 넣기', () => {
     const undone = undo(dragged)
     expect(undone.present).toEqual(start.present)
     expect(canUndo(undone)).toBe(false)
+  })
+})
+
+describe('SPEC-018 리전 여럿 — 명령과 요소의 리전', () => {
+  // API 서버와 DB 는 버지니아(둘째 리전), 나머지는 서울에 있다
+  const VIRGINIA = { ...BASE.regions[0], id: 'r8', code: 'us-east-1' } as const
+  const TWO: Architecture = {
+    ...BASE,
+    regions: [...BASE.regions, VIRGINIA],
+    elements: BASE.elements.map((element) => (isInRegion(element) && ['api', 'db'].includes(element.id) ? { ...element, region: VIRGINIA.id } : element)),
+  }
+  const apply = (command: EditCommand, to: Architecture = TWO) => succeeded(applyCommand(to, command, NEXT))
+  const regionIdOf = (architecture: Architecture, id: string | null) => {
+    const element = architecture.elements.find((candidate) => candidate.id === id)
+    return element && isInRegion(element) ? element.region : null
+  }
+
+  it('AC-11 리전의 마지막 요소를 지우면 그 리전도 사라지고, 문서의 마지막 리전은 남는다', () => {
+    expect(apply({ type: 'removeElements', ids: ['api'] }).architecture.regions).toBe(TWO.regions)
+    expect(apply({ type: 'removeElements', ids: ['api', 'db'] }).architecture.regions).toEqual(BASE.regions)
+    expect(apply({ type: 'removeElements', ids: BASE.elements.map(({ id }) => id) }, BASE).architecture.regions).toBe(BASE.regions)
+  })
+
+  it('설정값 · 제품 · 이름을 바꾸거나 옮기거나 복제해도 요소의 리전은 그대로다', () => {
+    const settings = PRODUCTS.rdsSmall.settings
+    const commands: readonly EditCommand[] = [
+      { type: 'setSettings', id: 'db', change: { kind: 'db', settings } },
+      { type: 'changeProduct', id: 'db', product: 'rdsLarge' },
+      { type: 'rename', id: 'db', name: '주문' },
+      { type: 'moveElements', ids: ['db'], dx: 20, dy: 0 },
+    ]
+    for (const command of commands) expect(regionIdOf(apply(command).architecture, 'db'), command.type).toBe(VIRGINIA.id)
+    const { architecture, created } = apply({ type: 'duplicate', ids: ['db'] })
+    expect(regionIdOf(architecture, created.duplicatedIds[0])).toBe(VIRGINIA.id)
+  })
+
+  it('새 요소는 문서의 첫 리전에 들고, 그 id 가 무엇이든 검사를 통과한다', () => {
+    const only = { ...TWO, regions: [VIRGINIA], elements: TWO.elements.map((element) => (isInRegion(element) ? { ...element, region: VIRGINIA.id } : element)) }
+    const added = apply({ type: 'addElement', kind: 'cache', x: 0, y: 900 }, only)
+    expect(regionIdOf(added.architecture, added.created.elementId)).toBe(VIRGINIA.id)
+    expect(validateArchitecture(added.architecture)).toEqual([])
   })
 })

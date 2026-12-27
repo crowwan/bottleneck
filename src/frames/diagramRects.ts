@@ -1,7 +1,7 @@
 // 구성도 틀의 네모 (SPEC-016 "틀과 그 안에 드는 것"): 리전 ⊃ VPC ⊃ 서브넷 셋. 드는 자리는 제품 표(src/sim/products.ts)의 값이 정한다.
 // 클러스터 틀처럼 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다. 자리가 어긋나 틀끼리 겹쳐도 그대로 돌려준다
 import type { Rect } from '../edit/footprint'
-import type { SimElement } from '../sim/architecture'
+import type { RegionCode, SimElement } from '../sim/architecture'
 import { PRODUCTS, type NetworkPlace } from '../sim/products'
 import { blockBoxOf, FRAME_PAD, unionOf } from './frameRect'
 
@@ -11,12 +11,16 @@ export type DiagramFrameKind = 'region' | 'vpc' | (typeof SUBNETS)[number]
 
 export type DiagramFrame = { readonly kind: DiagramFrameKind; readonly rect: Rect }
 
-export const DIAGRAM_FRAME_NAMES: Record<DiagramFrameKind, string> = {
-  region: '리전 ap-northeast-2',
+const FRAME_NAMES: Record<Exclude<DiagramFrameKind, 'region'>, string> = {
   vpc: 'VPC',
   public: '퍼블릭 서브넷',
   private: '프라이빗 서브넷',
   data: '데이터 서브넷',
+}
+
+// 틀의 이름표. 리전의 틀은 제 코드를 적는다(SPEC-018)
+export function diagramFrameNameOf(kind: DiagramFrameKind, regionCode: RegionCode): string {
+  return kind === 'region' ? `리전 ${regionCode}` : FRAME_NAMES[kind]
 }
 
 // 블록 하나의 상자(배지 · 이름표까지)와 드는 자리

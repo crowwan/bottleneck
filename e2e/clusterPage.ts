@@ -6,7 +6,7 @@ import { blockNamed, blocksOf, exportFile, importFile, nameButtonOf, openFromMen
 
 type Requests = { cpu: number; memory: number }
 type ComputeChange = { count?: number; requests?: Requests; nodeMax?: number }
-type SavedFile = { name: string; cluster: { nodes: { max: number } }; elements: Array<{ id: string; settings: { count: number; requests: Requests } }> }
+type SavedFile = { name: string; regions: Array<{ cluster: { nodes: { max: number } } }>; elements: Array<{ id: string; settings: { count: number; requests: Requests } }> }
 
 export function stripOf(page: Page): Locator {
   return page.getByRole('region', { name: '그래프' })
@@ -48,7 +48,7 @@ export async function openCluster(page: Page, { count, requests, nodeMax }: Comp
   if (api === undefined) throw new Error('API 서버가 없다')
   api.settings.count = count ?? api.settings.count
   api.settings.requests = requests ?? api.settings.requests
-  const { nodes } = saved.cluster
+  const { nodes } = saved.regions[0].cluster
   nodes.max = nodeMax ?? nodes.max
   // 요소의 수가 앞 문서와 같아, 이름이 바뀐 것으로 열렸는지 안다
   saved.name = '클러스터 시험'

@@ -115,7 +115,7 @@ describe('SPEC-013 비용을 다시 세는 때', () => {
 
   it('AC-10 멈춘 동안 트래픽을 반으로 줄이면 흐름의 끝까지 쓴 만큼 내는 몫이 바로 반이 된다', () => {
     const { edit, hourly } = paused()
-    edit({ type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 250, shape: 'flat' } } })
+    edit({ type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 250, shape: 'flat', location: 'korea' } } })
     expect(hourly()).toBeCloseTo((IDLE + FLOWING) / 2, 3)
   })
 

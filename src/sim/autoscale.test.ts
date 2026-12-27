@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } from './architecture'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
-import { DEFAULT_CLUSTER, PRODUCTS } from './products'
+import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 import { createState, readResult, step, type SimState } from './step'
 import { clusterOf, compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, requestsFor, run, source, ROOMY_CLUSTER } from './testing'
 
@@ -24,7 +24,7 @@ const AUTOSCALE: AutoscaleSettings = {
 function scaled(requestsPerSecond: number, settings: Partial<ComputeSettings> = {}, autoscale: Partial<AutoscaleSettings> = {}, cluster = ROOMY_CLUSTER) {
   const architecture: Architecture = {
     duration: 300,
-    cluster,
+    regions: seoulOnly(cluster),
     elements: [source('s', requestsPerSecond), compute('c', { ...HUNDRED, ...settings, autoscale: { ...AUTOSCALE, ...autoscale } })],
     connections: [connect('s', 'c', { timeout: 60 })],
   }
@@ -166,7 +166,7 @@ describe('SPEC-001 흐름 계산 — 자동 확장', () => {
   it('자동 확장이 없는 제품(Lambda)은 개수가 설정값 그대로다', () => {
     const architecture: Architecture = {
       duration: 300,
-      cluster: ROOMY_CLUSTER,
+      regions: seoulOnly(ROOMY_CLUSTER),
       elements: [source('s', 1000), compute('w', { count: 30, concurrency: 1, workTime: 0.2 }, 'lambda')],
       connections: [connect('s', 'w', { timeout: 60 })],
     }
@@ -315,11 +315,11 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 파드와 노드의 계산', (
   it('모습이 바뀌지 않은 걸음에는 앞 걸음과 같은 객체를 준다', () => {
     const changesOver = (architecture: Architecture, time: number) => {
       let state = createState(architecture)
-      let last = readResult(state).cluster
+      let last = clusterOf(readResult(state))
       const changes: number[] = []
       for (let i = 1; i <= seconds(time); i += 1) {
         state = step(architecture, state)
-        const { cluster } = readResult(state)
+        const cluster = clusterOf(readResult(state))
         if (cluster !== last) changes.push(i / ONE_SECOND)
         last = cluster
       }
@@ -460,7 +460,7 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
       const settings = { ...pod, count, autoscale: { ...AUTOSCALE, ...POD_RULES, ...KEDA, ...autoscale } }
       return {
         duration: 300,
-        cluster: { nodes: ROOMY },
+        regions: seoulOnly({ nodes: ROOMY }),
         elements: [source('s', requestsPerSecond), compute('in', { count: 1000, concurrency: 1, workTime: 0.01 }, 'lambda'), queue('q'), compute('c', settings)],
         connections: [connect('s', 'in'), connect('in', 'q'), connect('q', 'c')],
       }
@@ -549,7 +549,7 @@ describe('SPEC-008 확장 방식 설정 — 파드 확장의 계산', () => {
         status: 'ok',
         unplaced: 0,
       })
-      expect(result.cluster).toMatchObject({ pending: [], nodes: [{ number: 1, up: true, pods: [] }] })
+      expect(clusterOf(result)).toMatchObject({ pending: [], nodes: [{ number: 1, up: true, pods: [] }] })
       expect(elementOf(result, 'c').responseTime).toBeCloseTo(0.1, 10)
       // 파드 최소가 1 이면 하나가 남는다
       expect(totalsAt(worker(0, 4, { min: 1, scaleDownWait: 5 }), 6)).toEqual([4, 4, 4, 4, 1, 1])

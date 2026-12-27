@@ -83,7 +83,7 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
         [PILED_TERM, `${formatWhole(values.queue)}건`],
         ['응답 시간', formatDuration(values.responseTime)],
         ...when(values.timedOut, ['타임아웃', perSecond(values.timedOut)]),
-        ...podRows(values, result.cluster),
+        ...podRows(values, result.clusters.get(element.region)),
       ]
     case 'queue': {
       const queue = result.queues.get(element.id) ?? EMPTY_QUEUE
@@ -156,8 +156,8 @@ function usageOf(values: ElementResult): string {
 
 // Deployment 의 파드와 클러스터의 노드(SPEC-006 "올리면 뜨는 정보", SPEC-010). 앞의 수는 Running 인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
 // 클러스터에 없는 컴퓨트(Lambda, 계산 전)는 줄이 없다
-function podRows({ count, starting, unplaced }: ElementResult, cluster: ClusterResult | null): TipRow[] {
-  if (unplaced === null || cluster === null) return []
+function podRows({ count, starting, unplaced }: ElementResult, cluster: ClusterResult | undefined): TipRow[] {
+  if (unplaced === null || cluster === undefined) return []
   const upNodes = cluster.nodes.filter(({ up }) => up).length
   return [
     ['파드', countsOf(count ?? 0, [K8S_WORDS.containerCreating.word, starting ?? 0], [K8S_WORDS.pending.word, unplaced])],

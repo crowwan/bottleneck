@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
-import { createElement, DEFAULT_CLUSTER } from '../sim/products'
+import { createElement, seoulOnly } from '../sim/products'
+import { nodesOf, withNodes } from '../sim/testing'
 import { isTraced, traceBetween, type Snapshot } from './trace'
 
 // 사용자 → 문 → 서버 → DB. 양과 막대는 테스트가 손으로 준다
@@ -11,7 +12,7 @@ function snapshot(lines: Lines, usages: Readonly<Record<string, number | null>> 
   const ids = [...new Set(Object.values(lines).flatMap(([from, to]) => [from, to]))]
   const architecture: Architecture = {
     duration: 300,
-    cluster: DEFAULT_CLUSTER,
+    regions: seoulOnly(),
     elements: ids.map((id, index) => createElement('eks', { id, name: id, x: index * 200, y: 0 })),
     connections: Object.entries(lines).map(([id, [from, to]]) => createConnection(id, from, to)),
   }
@@ -92,12 +93,11 @@ describe('SPEC-015 바꾼 흔적 — 남기는 것', () => {
 
   it('AC-24 옮기기 · 이름 바꾸기 · 트래픽의 양과 모양 · 시험 길이는 흔적의 거리가 아니다', () => {
     if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
-    const louder: Architecture = { ...base, elements: [{ ...user, settings: { requestsPerSecond: 9, shape: 'spike' } }, ...base.elements.slice(1)] }
+    const louder: Architecture = { ...base, elements: [{ ...user, settings: { requestsPerSecond: 9, shape: 'spike', location: 'korea' } }, ...base.elements.slice(1)] }
     for (const next of [changedFirst({ x: 20 }), changedFirst({ name: '손님' }), louder, { ...base, duration: 600 }]) expect(isTraced(base, next)).toBe(false)
   })
 
   it('요소 · 연결 · 클러스터가 달라지면 흔적의 거리다', () => {
-    const nodes = { ...base.cluster.nodes, max: base.cluster.nodes.max + 1 }
-    for (const next of [{ ...base, elements: base.elements.slice(1) }, { ...base, connections: [] }, { ...base, cluster: { nodes } }]) expect(isTraced(base, next)).toBe(true)
+    for (const next of [{ ...base, elements: base.elements.slice(1) }, { ...base, connections: [] }, withNodes(base, { max: nodesOf(base).max + 1 })]) expect(isTraced(base, next)).toBe(true)
   })
 })

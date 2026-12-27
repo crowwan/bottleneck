@@ -21,6 +21,7 @@ function waitingPods(count: number): ClusterPod[] {
 }
 
 const DATA: ClusterData = {
+  regionCode: 'ap-northeast-2',
   name: 'API 서버',
   running: 5,
   readyNodes: 2,

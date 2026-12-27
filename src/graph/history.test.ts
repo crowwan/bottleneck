@@ -6,19 +6,20 @@ import { createSimLoop } from '../loop/simLoop'
 import type { Architecture } from '../sim/architecture'
 import { sourceRateAt } from '../sim/shape'
 import { exampleById } from '../sim/examples'
-import { PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
+import { PRODUCTS, seoulOnly } from '../sim/products'
 import { readResult } from '../sim/step'
-import { compute, connect, db, HUNDRED, LARGE, ONE_SECOND, queue, run, source } from '../sim/testing'
+import { clusterOf, compute, connect, db, HUNDRED, LARGE, ONE_SECOND, queue, run, source, withNodes } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { createGraphHistory } from './history'
+import { FIRST_REGION_ID } from '../sim/architecture'
 
 const FRAME = 50 // 1배에서 한 걸음
 
 // 사용자 → 서버(처리 한도 초당 100)
 function userAndServer(user = source('사용자', 50)): Architecture {
-  return { duration: 300, cluster: DEFAULT_CLUSTER, elements: [user, compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
+  return { duration: 300, regions: seoulOnly(), elements: [user, compute('서버', HUNDRED)], connections: [connect('사용자', '서버')] }
 }
 
 function without(architecture: Architecture, id: string): Architecture {
@@ -49,7 +50,7 @@ function setup(architecture: Architecture, speed = 1) {
     },
     all: () => history.readPoints(0, Infinity),
     of: (id: string) => history.readElement(id, 0, Infinity),
-    nodeUps: () => history.readNodeUps(0, Infinity),
+    nodeUps: () => history.readNodeUps(FIRST_REGION_ID, 0, Infinity),
   }
 }
 
@@ -84,7 +85,7 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
   it('점의 값은 그 시각까지 걸은 결과의 값이다(들어오는 양·처리 한도·개수·뜨는 중·쌓인 것)', () => {
     const architecture: Architecture = {
       duration: 300,
-      cluster: DEFAULT_CLUSTER,
+      regions: seoulOnly(),
       elements: [
         source('사용자', 500),
         compute('서버', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 5, startupTime: 10 } }),
@@ -134,7 +135,7 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
     const flat = source('일정', 30)
     const { pass, all } = setup({
       duration: 300,
-      cluster: DEFAULT_CLUSTER,
+      regions: seoulOnly(),
       elements: [spike, flat, source('혼자', 1000), compute('서버', LARGE)],
       connections: [connect('갑자기', '서버'), connect('일정', '서버')],
     })
@@ -330,14 +331,14 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
     expect(nodeUps()).toEqual(NODE_UPS.slice(0, 1))
     pass(155)
     expect(nodeUps()).toEqual(NODE_UPS)
-    expect(history.readNodeUps(136, 150)).toEqual(NODE_UPS.slice(1))
+    expect(history.readNodeUps(FIRST_REGION_ID, 136, 150)).toEqual(NODE_UPS.slice(1))
   })
 
   it.each([
     ['1배', 50, 1],
     ['16배, 걸음 상한에 걸리는 초당 10프레임', 100, 16],
   ])('AC-29 초 사이에 뜬 노드도 뜬 걸음의 시각이다(%s)', (_, frame, speed) => {
-    const { loop, frames, nodeUps } = setup({ ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, startupTime: 12.35 } } }, speed)
+    const { loop, frames, nodeUps } = setup(withNodes(architecture, { startupTime: 12.35 }), speed)
     while (loop.getResult().time < 110) frames.advance(frame)
 
     // 1:15 와 1:30 에 띄운다
@@ -380,7 +381,7 @@ describe('SPEC-006 그래프의 기록 — 자리 없는 파드와 노드가 뜬
     pass(5)
 
     // 뜨는 중이던 노드 3 은 그대로이고(SPEC-010), 모자란 만큼 노드 4 가 이미 뜬 것으로 생겼다
-    expect(loop.getResult().cluster?.nodes.map(({ number, up }) => [number, up])).toEqual([[1, true], [2, true], [3, false], [4, true]])
+    expect(clusterOf(loop.getResult()).nodes.map(({ number, up }) => [number, up])).toEqual([[1, true], [2, true], [3, false], [4, true]])
     expect(nodeUps()).toEqual(NODE_UPS.slice(0, 1))
   })
 

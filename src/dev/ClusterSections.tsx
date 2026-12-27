@@ -56,6 +56,7 @@ function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, oth
   const workloads = [API, WORKER].map((workload) => ({ id: workload, name: workload, running: count('running', workload), starting: count('starting', workload), waiting: workload === API ? waiting : othersWaiting }))
   const shown = workloads.filter(({ running, starting, waiting: pending }) => running + starting + pending > 0)
   return {
+    regionCode: 'ap-northeast-2',
     name,
     running: pods.filter(({ state, other }) => state === 'running' && !other).length,
     readyNodes: ready.length,

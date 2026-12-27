@@ -5,26 +5,43 @@ import type { Connection } from './architecture'
 // 뒤 요소에서 읽는 앞 걸음의 값
 export type Downstream = {
   readonly responseTime: number
+  readonly serviceTime: number // 응답 시간에서 대기열에서 기다린 시간을 뺀 값
   readonly failureRate: number
 }
 
 // 호출 하나의 결과
 export type CallOutcome = {
-  readonly time: number // 호출에 걸리는 시간 = min(뒤 요소의 응답 시간, 타임아웃)
+  readonly time: number // 호출에 걸리는 시간 = min(뒤 요소의 응답 시간 + 리전을 건너는 지연, 타임아웃)
   readonly multiplier: number // 재시도 배수 = 1 + f + f² + … + f^r. 그 호출에 흐르는 양에 곱한다
   readonly failure: number // 끝내 실패하는 비율 = f^(r+1)
 }
 
+// latency: 두 끝 사이의 왕복 지연(초, topology.ts 의 latencyOf). 같은 곳이면 0
 // 재시도해도 걸리는 시간은 늘리지 않는다(스펙에 없다. 단순한 쪽)
-export function callOutcome(connection: Connection, downstream: Downstream): CallOutcome {
-  const f = downstream.failureRate
+export function callOutcome(connection: Connection, downstream: Downstream, latency: number): CallOutcome {
+  const f = isAlwaysLate(connection, downstream, latency) ? 1 : downstream.failureRate
   let multiplier = 0
   for (let attempt = 0; attempt <= connection.retries; attempt += 1) multiplier += f ** attempt
   return {
-    time: Math.min(downstream.responseTime, connection.timeout),
+    time: Math.min(downstream.responseTime + latency, connection.timeout),
     multiplier,
     failure: f ** (connection.retries + 1),
   }
+}
+
+// 리전을 건너는 호출이 한 건도 제때 돌아오지 못하는가(SPEC-018 "타임아웃"): 대기열이 비어 있어도 지연과 한 건에 걸리는 시간이 타임아웃을 넘는다
+// 대기열에서 기다리다 늦는 것은 여기서 세지 않는다. 기다림 한계(waitLimitOf)가 지연만큼 짧아 넘친 양이 그 요소의 타임아웃이 된다
+// 같은 곳의 호출(지연 0)은 앞 버전과 같이 뒤 요소의 한 건이 타임아웃보다 길어도 실패로 세지 않는다
+function isAlwaysLate(connection: Connection, downstream: Downstream, latency: number): boolean {
+  return latency > 0 && latency + downstream.serviceTime > connection.timeout
+}
+
+// 기다림 한계 = 들어오는 호출마다 타임아웃에서 지연을 뺀 것(요청이 도착해서 기다릴 수 있는 시간) 가운데 가장 짧은 것
+// 지연만으로 타임아웃이 다 가는 호출은 어차피 모두 실패하므로, 다른 호출이 기다릴 자리를 없애지 않게 뺀다
+// 들어오는 호출이 없으면 0: 대기열을 쌓지 않는다(호출로 기다리는 쪽이 없다)
+export function waitLimitOf(calls: readonly { readonly timeout: number; readonly latency: number }[]): number {
+  const limits = calls.map(({ timeout, latency }) => timeout - latency).filter((limit) => limit > 0)
+  return limits.length > 0 ? Math.min(...limits) : 0
 }
 
 // 자기 실패 비율 = (거절 + 타임아웃) ÷ 들어오는 양. 들어오는 것이 없으면 0

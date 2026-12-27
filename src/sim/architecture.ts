@@ -7,6 +7,22 @@ export const KINDS = ['source', 'loadBalancer', 'compute', 'queue', 'cache', 'db
 
 export type Kind = (typeof KINDS)[number]
 
+// 틀 밖의 종류: 어느 리전에도 속하지 않는다(SPEC-018). 제품 표의 network 가 이것과 어긋나면 컴파일이 되지 않는다
+const OUTSIDE_KINDS = ['source', 'externalApi'] as const satisfies readonly Kind[]
+
+export type OutsideKind = (typeof OUTSIDE_KINDS)[number]
+export type RegionalKind = Exclude<Kind, OutsideKind>
+
+// 고를 수 있는 리전(SPEC-018). 이름 · 가용 영역 · 지연은 regions.ts
+export const REGION_CODES = ['ap-northeast-2', 'ap-northeast-1', 'us-east-1', 'eu-central-1'] as const
+
+export type RegionCode = (typeof REGION_CODES)[number]
+
+// 사용자의 위치(SPEC-018): 한국 · 일본 · 미국 동부 · 유럽 중부. 이름은 저장 형식과 같다. 곁의 리전은 regions.ts
+export const USER_LOCATIONS = ['korea', 'japan', 'usEast', 'centralEurope'] as const
+
+export type UserLocation = (typeof USER_LOCATIONS)[number]
+
 // 부하 테스트의 모양(SPEC-005): 일정 · 서서히 · 갑자기 · 계단 · 몰아서. 이름은 저장 형식과 같다. 시각마다의 값은 shape.ts
 export const SHAPES = ['flat', 'ramp', 'spike', 'step', 'burst'] as const
 
@@ -25,6 +41,7 @@ export const DEFAULT_DURATION = DURATIONS[0]
 export type SourceSettings = {
   readonly requestsPerSecond: number // 꼭대기: 모양에서 가장 높은 값. 일정이면 늘 이만큼 보낸다
   readonly shape: LoadShape
+  readonly location: UserLocation
 }
 
 // 로드 밸런서: 넘치면 바로 거절
@@ -93,11 +110,21 @@ export type ComputeSettings = {
   readonly autoscale: AutoscaleSettings | null // 자동 확장이 없는 제품(Lambda)은 null
 }
 
-// 클러스터(SPEC-010): 문서에 하나. 제품이 EKS 인 컴퓨트(Deployment, products.ts 의 isDeployment)가 모두 여기에 속한다
+// 클러스터(SPEC-010): 리전마다 하나(SPEC-018). 그 리전의 요소 가운데 제품이 EKS 인 컴퓨트(Deployment, products.ts 의 isDeployment)가 모두 여기에 속한다
 // Deployment 가 없어도 값은 남는다
 export type ClusterSettings = {
   readonly nodes: NodeSettings
 }
+
+// 리전(SPEC-018). 요소는 코드가 아니라 id 로 제 리전을 가리킨다: 코드를 바꿔도 요소는 그대로다
+export type Region = {
+  readonly id: string
+  readonly code: RegionCode
+  readonly cluster: ClusterSettings
+}
+
+// 문서에 처음부터 있는 리전의 id. 앞 판의 문서를 옮길 때도 이것이다. 새 id 는 1 부터 세므로(src/edit/ids.ts) 겹치지 않는다
+export const FIRST_REGION_ID = 'r0'
 
 // 큐: 쌓이기만 한다
 export type QueueSettings = {
@@ -139,14 +166,21 @@ export type KindSettings<K extends Kind = Kind> = {
   [P in K]: { readonly kind: P; readonly settings: SettingsByKind[P] }
 }[K]
 
-// 요소. 제품은 제품 표(products.ts)의 열쇠다
-export type SimElement = {
+// 요소. 제품은 제품 표(products.ts)의 열쇠다. 틀 안에 드는 종류에만 리전(id)이 있다
+export type SimElement = ElementBase & (KindSettings<OutsideKind> | (KindSettings<RegionalKind> & { readonly region: string }))
+
+type ElementBase = {
   readonly id: string
   readonly product: ProductId
   readonly name: string
   readonly x: number
   readonly y: number
-} & KindSettings
+}
+
+// 틀 안에 드는 것인가. 요소면 region 이 있는 쪽으로, 종류와 설정값의 짝이면 틀 안의 종류로 좁혀진다
+export function isInRegion<T extends { readonly kind: Kind }>(value: T): value is Extract<T, { readonly kind: RegionalKind }> {
+  return !OUTSIDE_KINDS.some((kind) => kind === value.kind)
+}
 
 // 연결. 방식(호출·넣기·꺼내기)은 적지 않고 끝의 종류에서 구한다(connectionMode)
 export type Connection = {
@@ -160,13 +194,32 @@ export type Connection = {
 
 export type Architecture = {
   readonly duration: number // 시험 길이. DURATIONS 가운데 하나(아니면 검사가 문제로 알린다)
-  readonly cluster: ClusterSettings
+  readonly regions: readonly Region[] // 하나에서 셋까지(MAX_REGIONS), 만든 차례
   readonly elements: readonly SimElement[]
   readonly connections: readonly Connection[]
 }
 
 export type SourceElement = Extract<SimElement, { readonly kind: 'source' }>
 export type ComputeElement = Extract<SimElement, { readonly kind: 'compute' }>
+
+// 첫 리전. 리전을 고르는 화면이 생기기 전까지(SPEC-018) 화면과 명령은 이것을 문서의 리전으로 본다
+export function firstRegionOf({ regions }: Architecture): Region {
+  return regions[0]
+}
+
+// 요소의 리전. 틀 밖의 것은 null
+export function regionOf({ regions }: Architecture, element: SimElement): Region | null {
+  return isInRegion(element) ? (regions.find(({ id }) => id === element.region) ?? null) : null
+}
+
+// 요소가 하나도 없는 리전을 뺀다. 마지막 하나는 남는다. 뺄 것이 없으면 받은 객체 그대로다
+export function withoutEmptyRegions(architecture: Architecture): Architecture {
+  const used = new Set(architecture.elements.filter(isInRegion).map(({ region }) => region))
+  const kept = architecture.regions.filter(({ id }) => used.has(id))
+  if (kept.length === architecture.regions.length) return architecture
+  const regions = kept.length > 0 ? kept : architecture.regions.slice(0, 1)
+  return regions.length === architecture.regions.length ? architecture : { ...architecture, regions }
+}
 
 // 이어진(나가는 연결이 있는) 발생원. 보낼 곳이 없는 발생원은 트래픽으로 세지 않는다
 export function connectedSourcesOf({ elements, connections }: Architecture): SourceElement[] {

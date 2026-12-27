@@ -6,9 +6,9 @@ import { V02_RUNS, type RecordedRun } from '../test/v02Runs'
 import type { Architecture, AutoscaleSettings, NodeSettings, SimElement } from './architecture'
 import { exampleById } from './examples'
 import { NODE_METHOD_DEFAULTS } from './methods'
-import { DEFAULT_CLUSTER, isDeployment, PRODUCTS } from './products'
+import { DEFAULT_CLUSTER, isDeployment, PRODUCTS, seoulOnly } from './products'
 import { createState, readResult, step, withoutRemoved, type SimResult, type SimState } from './step'
-import { clusterOf, compute, connect, elementOf, HUNDRED, ONE_SECOND, run, source } from './testing'
+import { clusterOf, compute, connect, elementOf, HUNDRED, nodesOf, ONE_SECOND, run, source } from './testing'
 
 // 확인 5초마다 원하는 수까지, 파드가 뜨는 시간 2초. 노드는 부르기까지 1초·뜨는 시간 10초·빈 뒤 5초
 const PODS: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 5, scaleDownWait: 0, startupTime: 2 }
@@ -23,7 +23,7 @@ function deployment(id: string, count: number, autoscale: Partial<AutoscaleSetti
 function shared(a: SimElement, b: SimElement, rates: readonly [number, number] = [0, 0], nodes: Partial<NodeSettings> = {}): Architecture {
   return {
     duration: 300,
-    cluster: { nodes: { ...NODES, ...nodes } },
+    regions: seoulOnly({ nodes: { ...NODES, ...nodes } }),
     elements: [source('sa', rates[0]), source('sb', rates[1]), a, b],
     connections: [connect('sa', 'a', { timeout: 60 }), connect('sb', 'b', { timeout: 60 })],
   }
@@ -143,8 +143,8 @@ describe('SPEC-010 클러스터 하나의 계산 — 한 걸음', () => {
     expect(shapeOf(step(removed, before))).toBe('aaaa aa ~')
     expect(shapeOf(withoutRemoved(removed, before))).toBe('aaaa - ~ a2')
     const empty: Architecture = { ...architecture, elements: [], connections: [] }
-    expect(readResult(withoutRemoved(empty, before)).cluster).toBeNull()
-    expect(readResult(step(empty, before)).cluster).toBeNull()
+    expect(readResult(withoutRemoved(empty, before)).clusters.size).toBe(0)
+    expect(readResult(step(empty, before)).clusters.size).toBe(0)
   })
 })
 
@@ -314,7 +314,7 @@ describe('SPEC-010 EKS 컴퓨트가 하나뿐인 문서는 v0.2 와 같다', () 
   const autoscaleApi = exampleById('autoscaleApi').architecture
   const withClusterAutoscaler: Architecture = {
     ...autoscaleApi,
-    cluster: { nodes: { ...autoscaleApi.cluster.nodes, method: 'clusterAutoscaler', ...NODE_METHOD_DEFAULTS.clusterAutoscaler.values } },
+    regions: seoulOnly({ nodes: { ...nodesOf(autoscaleApi), method: 'clusterAutoscaler', ...NODE_METHOD_DEFAULTS.clusterAutoscaler.values } }),
   }
 
   it.each([

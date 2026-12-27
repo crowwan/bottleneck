@@ -25,7 +25,7 @@ function intersects(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
-type SavedFile = { version: number; name: string; cluster: { nodes: Record<string, unknown> }; elements: SavedElement[] }
+type SavedFile = { version: number; name: string; regions: Array<{ cluster: { nodes: Record<string, unknown> } }>; elements: SavedElement[] }
 type SavedElement = { name: string; x: number; y: number; settings: Record<string, unknown> }
 
 // 저장소에 쓰인 지금 문서의 저장 형식(없으면 null)
@@ -296,7 +296,7 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
       await fieldOf(page, name).fill(value)
       await fieldOf(page, name).press('Enter')
     }
-    const savedNodes = async () => (await savedFile(page))?.cluster.nodes
+    const savedNodes = async () => (await savedFile(page))?.regions[0].cluster.nodes
     await expect.poll(savedNodes).toMatchObject(changed)
 
     await page.reload()
@@ -305,8 +305,8 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
 
     const exported = await exportFile(page)
     const file: SavedFile = JSON.parse(exported.text)
-    expect(file.version).toBe(6)
-    expect(file.cluster.nodes).toMatchObject(changed)
+    expect(file.version).toBe(7)
+    expect(file.regions[0].cluster.nodes).toMatchObject(changed)
 
     await openFromMenu(page, '빈 캔버스')
     await expect(blocksOf(page)).toHaveCount(0)

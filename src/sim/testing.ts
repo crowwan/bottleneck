@@ -2,6 +2,8 @@
 // 값은 제품 기본값에서 필요한 것만 바꾼다
 import {
   createConnection,
+  FIRST_REGION_ID,
+  firstRegionOf,
   type Architecture,
   type CacheSettings,
   type ClusterSettings,
@@ -27,7 +29,7 @@ function place(id: string) {
 export function source(id: string, requestsPerSecond: number, shape: LoadShape = 'flat'): SimElement {
   const element = createElement('user', place(id))
   if (element.kind !== 'source') throw new Error('사용자는 발생원이다')
-  return { ...element, settings: { requestsPerSecond, shape } }
+  return { ...element, settings: { ...element.settings, requestsPerSecond, shape } }
 }
 
 export function loadBalancer(id: string, limit: number): SimElement {
@@ -89,6 +91,17 @@ export function clusterWith(nodes: Partial<NodeSettings>): ClusterSettings {
   return { nodes: { ...DEFAULT_CLUSTER.nodes, ...nodes } }
 }
 
+// 첫 리전의 노드 설정
+export function nodesOf(architecture: Architecture): NodeSettings {
+  return firstRegionOf(architecture).cluster.nodes
+}
+
+// 첫 리전의 노드 설정 몇 개만 바꾼 아키텍처
+export function withNodes(architecture: Architecture, change: Partial<NodeSettings>): Architecture {
+  const [first, ...others] = architecture.regions
+  return { ...architecture, regions: [{ ...first, cluster: { nodes: { ...first.cluster.nodes, ...change } } }, ...others] }
+}
+
 // 기본 인스턴스(m7g.large) 하나에 꼭 count 개가 놓이는 요청량. CPU 가 먼저 찬다
 export function requestsFor(count: number): PodRequests {
   return { cpu: Math.floor(INSTANCES['m7g.large'].allocatable.cpu / count), memory: 16 }
@@ -109,9 +122,10 @@ export function elementOf(result: SimResult, id: string): ElementResult {
   return found
 }
 
-// 클러스터의 모습. Deployment 가 없으면 던진다
-export function clusterOf({ cluster }: SimResult): ClusterResult {
-  if (cluster === null) throw new Error('클러스터가 없다')
+// 그 리전(id)의 클러스터의 모습. Deployment 가 없으면 던진다
+export function clusterOf({ clusters }: SimResult, regionId: string = FIRST_REGION_ID): ClusterResult {
+  const cluster = clusters.get(regionId)
+  if (cluster === undefined) throw new Error('클러스터가 없다')
   return cluster
 }
 

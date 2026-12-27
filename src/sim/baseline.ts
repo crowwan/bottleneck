@@ -7,12 +7,12 @@
 //               ┊     작업 처리(Lambda) ─────────────▶ 외부 AI API
 //               ▼     ▲
 //            큐(SQS) ┄┘
-import { createConnection, DEFAULT_DURATION, type Architecture } from './architecture'
-import { createElement, DEFAULT_CLUSTER, PRODUCTS } from './products'
+import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture } from './architecture'
+import { createElement, PRODUCTS, seoulOnly } from './products'
 
 export const BASELINE_ARCHITECTURE: Architecture = {
   duration: DEFAULT_DURATION,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     createElement('user', { id: 'user', name: '사용자', x: 0, y: 0 }),
     createElement('alb', { id: 'alb', name: 'ALB', x: 220, y: 0 }),
@@ -23,6 +23,7 @@ export const BASELINE_ARCHITECTURE: Architecture = {
       x: 480,
       y: 0,
       product: 'eks',
+      region: FIRST_REGION_ID,
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 16 },
     },
@@ -36,6 +37,7 @@ export const BASELINE_ARCHITECTURE: Architecture = {
       x: 480,
       y: 180,
       product: 'lambda',
+      region: FIRST_REGION_ID,
       kind: 'compute',
       settings: { ...PRODUCTS.lambda.settings, count: 30, workTime: 0 },
     },

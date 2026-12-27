@@ -1,9 +1,9 @@
 // 결과의 클러스터 → 클러스터 칸이 그릴 값 (SPEC-006·SPEC-012 "클러스터 칸"). React 를 모르는 순수 함수.
 // 어느 Deployment 를 골랐는지, 걸린 까닭, 요약 문장도 여기서 정한다
-import type { Architecture, ComputeElement, PodRequests, SimElement } from '../sim/architecture'
+import type { Architecture, ComputeElement, PodRequests, RegionCode, SimElement } from '../sim/architecture'
 import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
 import { INSTANCES } from '../sim/instances'
-import { isDeployment } from '../sim/products'
+import { deploymentsIn, isDeployment } from '../sim/products'
 import type { SimResult } from '../sim/step'
 import { CLUSTER_NAME } from '../display/clusterHead'
 import { createShownClusterReader, isNodeCapped, oversizedIn, type ClusterArchitectures, type ShownCluster } from '../display/shownCluster'
@@ -33,21 +33,21 @@ export function createClusterReader(): (picked: ComputeElement | null, architect
     const shown = readShown(pickedId, architectures, result)
     if (shown === null) return null
 
-    const { cluster, drawn } = shown
-    const deployment = drawn.elements.filter(isDeployment).find(({ id }) => id === pickedId)
+    const { cluster, region, drawn } = shown
+    const deployment = deploymentsIn(drawn, region.id).find(({ id }) => id === pickedId)
     const cappedBy = cappedByOf(shown, deployment, (deployment && result.elements.get(deployment.id)?.utilization) ?? null)
-    const workloads = workloadsOf(drawn, architectures.current, result)
-    const same = last !== null && last.pickedId === pickedId && last.cluster === cluster && last.data.cappedBy === cappedBy && sameWorkloads(last.workloads, workloads, pickedId)
-    const data = last !== null && same ? last.data : clusterDataOf(cluster, workloads, pickedId, cappedBy)
+    const workloads = workloadsOf(shown, architectures.current, result)
+    const same = last !== null && last.pickedId === pickedId && last.cluster === cluster && last.data.cappedBy === cappedBy && last.data.regionCode === region.code && sameWorkloads(last.workloads, workloads, pickedId)
+    const data = last !== null && same ? last.data : clusterDataOf(cluster, workloads, pickedId, cappedBy, region.code)
     last = { pickedId, cluster, workloads, data }
     return data
   }
 }
 
 // 그리는 클러스터의 Deployment 들, 요소 목록의 차례. 이름은 멈춘 동안 바꿔도 바로 바뀐다. 멈춘 동안 지운 것은 앞의 이름이다
-function workloadsOf(drawn: Architecture, current: Architecture, result: SimResult): Workload[] {
+function workloadsOf({ drawn, region }: ShownCluster, current: Architecture, result: SimResult): Workload[] {
   const names = new Map(current.elements.map(({ id, name }) => [id, name]))
-  return drawn.elements.filter(isDeployment).map(({ id, name, settings: { requests } }) => ({ id, name: names.get(id) ?? name, down: result.elements.get(id)?.status === 'down', requests }))
+  return deploymentsIn(drawn, region.id).map(({ id, name, settings: { requests } }) => ({ id, name: names.get(id) ?? name, down: result.elements.get(id)?.status === 'down', requests }))
 }
 
 // 그릴 값이 같을 것인가. 모두 자리가 없는 Deployment 는 요청량을 바꿔도 클러스터의 모습이 그대로라 요청량도 묻는다. Deployment 를 골랐으면 고르지 않은 것의 무너짐은 칸에 보이지 않아 묻지 않는다
@@ -57,7 +57,7 @@ function sameWorkloads(before: readonly Workload[], after: readonly Workload[], 
 
 // picked: 고른 Deployment 의 id. 그 파드만 진하고 나머지는 옅다(머리의 파드 수도 그것의 것). null(클러스터를 고름)이면 모두 진하다.
 // 노드 수·자리 없는 묶음·요약 문장은 늘 클러스터의 것이다(SPEC-010)
-export function clusterDataOf(cluster: ClusterResult, workloads: readonly Workload[], picked: string | null, cappedBy: CappedBy | null): ClusterData {
+export function clusterDataOf(cluster: ClusterResult, workloads: readonly Workload[], picked: string | null, cappedBy: CappedBy | null, regionCode: RegionCode): ClusterData {
   const { instanceType, nodes, pending } = cluster
   const { allocatable } = INSTANCES[instanceType]
   const ready = nodes.filter(({ up }) => up)
@@ -76,6 +76,7 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
     readyNodes,
     usage,
     cappedBy,
+    regionCode,
     instanceType,
     nodes: nodes.map(({ number, up, used, pods }) => ({
       number,

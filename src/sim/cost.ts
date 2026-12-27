@@ -1,7 +1,8 @@
 // 비용 계산 (SPEC-013 "세는 법"): (아키텍처, 결과) → 줄 목록과 합. 지금 이대로 한 시간이 이어질 때의 값(달러)이다
 // 줄에는 센 것의 수를 그대로 담는다. 글자로 바꾸는 것은 화면 쪽(src/cost/costText.ts)이 한다
-import type { Architecture, InstanceType, SimElement } from './architecture'
+import { regionOf, type Architecture, type InstanceType, type Region, type SimElement } from './architecture'
 import { INSTANCES } from './instances'
+import { isDeployment } from './products'
 import { PRICES, type ClusterPrice, type ProductPrice } from './prices'
 import type { ElementResult } from './step'
 
@@ -23,10 +24,11 @@ export type ElementCostLine = { readonly id: string; readonly hourly: number } &
   | { readonly unit: 'queue'; readonly perSecond: number; readonly requestsPerMessage: number }
 )
 
-// EKS 클러스터의 줄. 노드를 나눠 쓰므로 Deployment 가 여럿이어도 하나고, 어느 요소의 것도 아니라 id 가 없다
+// EKS 클러스터의 줄, 리전마다 하나(SPEC-018). 노드를 나눠 쓰므로 Deployment 가 여럿이어도 하나고, 어느 요소의 것도 아니라 id 가 없다
 export type ClusterCostLine = {
   readonly id: null
   readonly unit: 'cluster'
+  readonly region: string // 어느 리전(id)의 클러스터인가
   readonly hourly: number
   readonly clusterPrice: number
   readonly instanceType: InstanceType
@@ -36,7 +38,7 @@ export type ClusterCostLine = {
 export type CostLine = ElementCostLine | ClusterCostLine
 
 export type Cost = {
-  readonly lines: readonly CostLine[] // 값을 세는 요소, 요소 목록의 차례. 양이 0 이라 값이 0 인 줄도 있다. 클러스터는 첫 Deployment 의 자리다
+  readonly lines: readonly CostLine[] // 값을 세는 요소, 요소 목록의 차례. 양이 0 이라 값이 0 인 줄도 있다. 클러스터는 그 리전의 첫 Deployment 의 자리다
   readonly hourly: number
   readonly monthly: number
 }
@@ -44,7 +46,7 @@ export type Cost = {
 // 비용이 읽는 결과. 멈춘 동안 놓아 아직 결과에 없는 요소는 양이 0 이다
 export type CostSource = {
   readonly elements: ReadonlyMap<string, Pick<ElementResult, 'incoming' | 'outgoing' | 'serviceTime'>>
-  readonly cluster: { readonly nodes: readonly unknown[] } | null
+  readonly clusters: ReadonlyMap<string, { readonly nodes: readonly unknown[] }>
 }
 
 export function costOf(architecture: Architecture, result: CostSource): Cost {
@@ -53,7 +55,10 @@ export function costOf(architecture: Architecture, result: CostSource): Cost {
     const price: ProductPrice | null = PRICES[element.product]
     if (price === null) continue
     if (price.unit !== 'cluster') lines.push(elementLineOf(element, price, result))
-    else if (!lines.some((line) => line.unit === 'cluster')) lines.push(clusterLineOf(architecture, price, result))
+    else if (isDeployment(element) && !lines.some((line) => line.unit === 'cluster' && line.region === element.region)) {
+      const region = regionOf(architecture, element)
+      if (region !== null) lines.push(clusterLineOf(region, price, result))
+    }
   }
   const hourly = lines.reduce((total, line) => total + line.hourly, 0)
   return { lines, hourly, monthly: hourly * HOURS_PER_MONTH }
@@ -81,8 +86,8 @@ function elementLineOf({ id }: SimElement, price: Exclude<ProductPrice, ClusterP
 }
 
 // 뜨는 중인 노드도 인스턴스는 이미 켜져 있어 센다
-function clusterLineOf({ cluster }: Architecture, price: ClusterPrice, result: CostSource): ClusterCostLine {
+function clusterLineOf({ id: region, cluster }: Region, price: ClusterPrice, result: CostSource): ClusterCostLine {
   const { instanceType } = cluster.nodes
-  const nodes = result.cluster?.nodes.length ?? 0
-  return { id: null, unit: price.unit, hourly: price.hourly + nodes * INSTANCES[instanceType].hourlyPrice, clusterPrice: price.hourly, instanceType, nodes }
+  const nodes = result.clusters.get(region)?.nodes.length ?? 0
+  return { id: null, unit: price.unit, region, hourly: price.hourly + nodes * INSTANCES[instanceType].hourlyPrice, clusterPrice: price.hourly, instanceType, nodes }
 }

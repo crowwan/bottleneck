@@ -2,12 +2,13 @@
 import { describe, expect, it } from 'vitest'
 import { createElement, DEFAULT_CLUSTER, isDeployment, isProductId, PRODUCTS, type NetworkPlace, type Product, type ProductId } from './products'
 import { emptyRoomOf, fitOf } from './room'
+import { FIRST_REGION_ID } from './architecture'
 
 const PLACE = { id: 'e1', name: '요소', x: 10, y: 20 }
 
 // 스펙 "제품 (v0.1)" 표와 SPEC-006 "노드 설정", SPEC-008 "파드 확장"·"노드 확장" 표 그대로. 시간은 초, 비율은 0~1
 const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
-  user: { kind: 'source', settings: { requestsPerSecond: 500, shape: 'flat' } },
+  user: { kind: 'source', settings: { requestsPerSecond: 500, shape: 'flat', location: 'korea' } },
   alb: { kind: 'loadBalancer', settings: { limit: 5000 } },
   eks: {
     kind: 'compute',
@@ -41,9 +42,9 @@ const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
 }
 
 describe('SPEC-001 흐름 계산 — 제품', () => {
-  it.each(Object.entries(SPEC_TABLE))('AC-6 제품 %s 를 골라 요소를 만들면 그 제품의 기본 설정값을 갖는다', (productId, expected) => {
+  it.each(Object.entries(SPEC_TABLE))('AC-6 제품 %s 를 골라 요소를 만들면 그 제품의 기본 설정값을 갖고, 틀 안에 드는 것은 첫 리전에 든다(SPEC-018)', (productId, expected) => {
     if (!isProductId(productId)) throw new Error(`제품 표에 ${productId} 가 없다`)
-    expect(createElement(productId, PLACE)).toEqual({ ...PLACE, product: productId, ...expected })
+    expect(createElement(productId, PLACE)).toEqual({ ...PLACE, product: productId, ...expected, ...(PRODUCTS[productId].network === 'internet' ? {} : { region: FIRST_REGION_ID }) })
   })
 
   it('SPEC-010 클러스터의 기본값은 SPEC-006·008 의 노드 설정 표 그대로이고, 클러스터에 속하는 것은 EKS 컴퓨트뿐이다', () => {

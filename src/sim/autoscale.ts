@@ -1,5 +1,5 @@
 // 자동 확장 (SPEC-001 "한 걸음" 6, SPEC-006 "한 걸음에서", SPEC-008 "파드 확장"·"노드 확장", SPEC-010 "한 걸음에서"). 파드·노드는
-// 계산 중의 상태이고, 아키텍처의 설정값(개수)은 고치지 않는다. 클러스터 하나에 모든 Deployment(EKS)의 파드가 놓인다. Lambda 는 상태가 없고 개수가 설정값 그대로다
+// 계산 중의 상태이고, 아키텍처의 설정값(개수)은 고치지 않는다. 클러스터는 리전마다 하나이고(SPEC-018) 서로 모른다: 한 클러스터에 그 리전의 모든 Deployment(EKS)의 파드가 놓인다. Lambda 는 상태가 없고 개수가 설정값 그대로다
 //
 // 파드 수 확인은 Deployment 마다(요소 목록의 차례) 세 단계다: 원하는 수 구하기(desiredPods) → 한 번에 늘리기로 자르기 → 줄이기 창으로 자르기(checkPods)
 //
@@ -19,7 +19,7 @@
 //   방식이나 그 밖의 값이 바뀌면 아무것도 맞추지 않고 다음 확인부터 새 값을 쓴다. 줄이기 창의 기록도 이어진다
 // - 자동 확장을 끈 Deployment 는 파드 수를 확인하지 않을 뿐이다. 노드 확장은 클러스터의 것이라 모두 꺼도 돈다
 //   모두 끄고 설정값이 그대로인 동안에는 부를 노드도 지울 노드도 없어 처음 상태 그대로다
-import type { Architecture, AutoscaleSettings, ComputeElement, ComputeSettings, NodeSettings } from './architecture'
+import type { Architecture, AutoscaleSettings, ClusterSettings, ComputeElement, ComputeSettings, NodeSettings, Region } from './architecture'
 import {
   admitPods,
   createPods,
@@ -40,7 +40,7 @@ import {
   type PodReading,
   type RequestsOf,
 } from './cluster'
-import { isDeployment } from './products'
+import { deploymentsIn } from './products'
 
 // 클러스터 하나의 계산 중 상태
 export type AutoscaleState = {
@@ -50,6 +50,9 @@ export type AutoscaleState = {
   readonly deployments: ReadonlyMap<string, DeploymentState> // 요소 id 마다, 요소 목록의 차례
   readonly result: ClusterResult // 이 걸음의 결과에 나가는 클러스터의 모습
 }
+
+// 리전(id)마다의 클러스터. Deployment 가 없는 리전은 들어 있지 않다
+export type ClusterStates = ReadonlyMap<string, AutoscaleState>
 
 // Deployment 하나의 파드 수 확인
 export type DeploymentState = {
@@ -76,11 +79,29 @@ function enabledAutoscaleOf({ autoscale }: ComputeSettings): AutoscaleSettings |
   return autoscale?.enabled ? autoscale : null
 }
 
-// 처음 상태(SPEC-010 "처음 상태"). Deployment 가 없으면 null
-export function initialAutoscale(architecture: Architecture, clock: Clock, previous: AutoscaleState | null = null): AutoscaleState | null {
-  const { nodes } = architecture.cluster
-  const deployments = architecture.elements.filter(isDeployment)
-  if (deployments.length === 0) return null
+// 모든 리전의 클러스터의 처음 상태
+export function initialClusters(architecture: Architecture, clock: Clock): ClusterStates {
+  return clustersOf(architecture, ({ cluster }, deployments) => initialAutoscale(cluster, deployments, clock, null))
+}
+
+// 모든 리전의 클러스터를 한 걸음 맞춘다. 다른 리전으로 옮긴 Deployment 는 앞 리전에서는 나간 것, 새 리전에서는 새로 들어온 것이다
+export function nextClusters(architecture: Architecture, previous: ClusterStates, clock: Clock, loadOf: LoadOf): ClusterStates {
+  return clustersOf(architecture, ({ id, cluster }, deployments) => nextAutoscale(cluster, deployments, previous.get(id) ?? null, clock, loadOf))
+}
+
+function clustersOf(architecture: Architecture, stateOf: (region: Region, deployments: readonly ComputeElement[]) => AutoscaleState): ClusterStates {
+  return new Map(
+    architecture.regions.flatMap((region) => {
+      const deployments = deploymentsIn(architecture, region.id)
+      return deployments.length === 0 ? [] : [[region.id, stateOf(region, deployments)] as const]
+    }),
+  )
+}
+
+type LoadOf = (element: ComputeElement) => DeploymentLoad
+
+// 클러스터 하나의 처음 상태(SPEC-010 "처음 상태")
+function initialAutoscale({ nodes }: ClusterSettings, deployments: readonly ComputeElement[], clock: Clock, previous: AutoscaleState | null): AutoscaleState {
   const demands = deployments.map(({ id, settings }) => ({ deployment: id, count: initialPodsOf(settings) }))
   const checks = deployments.map(({ id, settings }) => [id, initialChecksOf(settings, clock)] as const)
   return stateOf({ nodes, cluster: initialCluster(demands, nodes, requestsFrom(new Map(checks)), clock.steps), lastCall: clock.steps }, new Map(checks), clock, previous)
@@ -122,16 +143,15 @@ function stateOf(
 }
 
 // 걸음의 처음에 클러스터의 파드와 노드를 맞춘다(SPEC-010 "한 걸음에서"): 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기
-export function nextAutoscale(
-  architecture: Architecture,
+function nextAutoscale(
+  settings: ClusterSettings,
+  deployments: readonly ComputeElement[],
   previous: AutoscaleState | null,
   clock: Clock,
-  loadOf: (element: ComputeElement) => DeploymentLoad,
-): AutoscaleState | null {
-  const deployments = architecture.elements.filter(isDeployment)
-  if (deployments.length === 0) return null
-  const { nodes } = architecture.cluster
-  if (previous === null || previous.nodes.instanceType !== nodes.instanceType) return initialAutoscale(architecture, clock, previous)
+  loadOf: LoadOf,
+): AutoscaleState {
+  const { nodes } = settings
+  if (previous === null || previous.nodes.instanceType !== nodes.instanceType) return initialAutoscale(settings, deployments, clock, previous)
 
   // 앞 상태를 이어 가는 Deployment. 나머지(나간 것, 처음 상태로 맞출 것)의 파드는 먼저 모두 비운다
   const continued = new Map(
@@ -172,10 +192,13 @@ export function nextAutoscale(
 }
 
 // 문서에 없는 요소(ids 밖)의 파드와 확인 기록을 뺀 상태. 걸음 없이 지웠다 되돌릴 때 step.ts 의 withoutRemoved 가 쓴다
-export function withoutDeployments(state: AutoscaleState | null, ids: ReadonlySet<string>, clock: Clock): AutoscaleState | null {
-  if (state === null || [...state.deployments.keys()].every((id) => ids.has(id))) return state
+export function withoutDeployments(clusters: ClusterStates, ids: ReadonlySet<string>, clock: Clock): ClusterStates {
+  return new Map([...clusters].filter(([, { deployments }]) => [...deployments.keys()].some((id) => ids.has(id))).map(([region, state]) => [region, keepIn(state, ids, clock)] as const))
+}
+
+function keepIn(state: AutoscaleState, ids: ReadonlySet<string>, clock: Clock): AutoscaleState {
+  if ([...state.deployments.keys()].every((id) => ids.has(id))) return state
   const checks = new Map([...state.deployments].filter(([id]) => ids.has(id)))
-  if (checks.size === 0) return null
   return stateOf({ ...state, cluster: keepDeployments(state.cluster, (id) => ids.has(id)) }, checks, clock, state)
 }
 

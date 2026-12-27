@@ -49,6 +49,9 @@ const REASONS: Record<ProblemCode, (problem: Problem) => string> = {
   nodeMinAboveMax: () => '노드 최소가 노드 최대보다 큽니다',
   unknownShape: () => '트래픽의 모양이 일정·서서히·갑자기·계단·몰아서 가운데 하나가 아닙니다',
   unknownDuration: () => '시험 길이가 5분이나 10분이 아닙니다',
+  regionCount: () => '리전이 하나도 없거나 셋보다 많습니다',
+  duplicateRegion: () => '같은 리전이 둘 있습니다',
+  unknownRegion: () => '요소가 가리키는 리전이 없습니다',
 }
 
 function problemReason(problem: Problem): string {
