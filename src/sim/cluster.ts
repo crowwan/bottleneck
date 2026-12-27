@@ -66,8 +66,14 @@ export type PodReading = {
 }
 
 export type Clock = {
-  readonly steps: number // 이번 걸음을 마친 뒤의 걸은 수
+  readonly steps: number // 이번 걸음을 마친 뒤의 걸은 수. 리전이 장애로 멈춘 걸음(SPEC-020)은 세지 않는다
   readonly stepSeconds: number
+  readonly pause?: { readonly from: number; readonly steps: number } // 장애로 멈춘 첫 걸음과 멈춘 걸음 수. 걸은 수를 시각으로 바꿀 때 더한다
+}
+
+// 이 시계로 그 걸음이 되는 시각(초). "끝까지" 멈추면 멈춘 뒤의 걸음은 오지 않는다
+function timeOf(step: number, { stepSeconds, pause }: Clock): number {
+  return (pause !== undefined && step >= pause.from ? step + pause.steps : step) * stepSeconds
 }
 
 // 처음 상태: 파드가 다 들어갈 만큼의 노드가 이미 떠 있고, 번호가 낮은 노드부터 처음 들어가는 곳에 담은 파드가 모두 도는 중이다
@@ -231,9 +237,10 @@ export function readCluster(
   state: ClusterState,
   { instanceType }: NodeSettings,
   requestsOf: RequestsOf,
-  { steps, stepSeconds }: Clock,
+  clock: Clock,
   previous: ClusterResult | null,
 ): ClusterResult {
+  const { steps } = clock
   const placed = new Map<number, PlacedPod[]>(state.nodes.map(({ number }) => [number, []]))
   let pending: PendingPods[] = []
   for (const pod of state.pods) {
@@ -245,7 +252,7 @@ export function readCluster(
     return {
       number,
       up: readyAt <= steps,
-      upAt: readyAt * stepSeconds,
+      upAt: timeOf(readyAt, clock),
       used: totalOf(pods, requestsOf),
       pods: pods
         .sort((a, b) => a.placedAt - b.placedAt)

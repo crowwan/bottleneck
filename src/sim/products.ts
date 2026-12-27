@@ -14,6 +14,7 @@ import {
   type SettingsByKind,
   type SimElement,
 } from './architecture'
+import { DEFAULT_HEALTH_CHECK } from './failover'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 
 export type Source = '임의' | '어림' | `https://${string}`
@@ -136,8 +137,8 @@ export const PRODUCTS = {
     kind: 'dns',
     name: 'Route 53',
     network: 'internet',
-    settings: { policy: 'latency' },
-    sources: { policy: '임의' },
+    settings: { policy: 'latency', healthCheck: DEFAULT_HEALTH_CHECK },
+    sources: { policy: '임의', healthCheck: 'https://aws.amazon.com/route53/faqs/' },
   },
 } as const satisfies Record<string, Product>
 
