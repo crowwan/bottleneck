@@ -4,6 +4,9 @@ import { canvasOf, blocksOf, blockNamed, nameButtonOf, menuOf, rowOf, noticeOf, 
 // SPEC-004 이름 메뉴와 예시 열기: 실제 배치(메뉴의 자리·말줄임·위 줄 한 줄), 키보드, 새로 고침으로 본다
 // (AC-8·10·11·12·13·14·15·16·21·28·29·30). 테스트마다 새 컨텍스트라 저장소가 비어 있는 데서 시작한다
 
+// 헤드리스는 스크롤바를 숨긴다. 메뉴가 넘칠 때의 스크롤바까지 보려고 켠다(cluster-size.spec.ts 와 같다)
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
 const FIRST_NAME = '큐로 나눈 비동기 작업'
 const AUTOSCALE_NAME = '자동 확장하는 API'
 const IDLE_NAME = '쉬다가 깨어나는 워커'
@@ -37,6 +40,20 @@ async function rename(page: Page, name: string): Promise<void> {
   await field.fill(name)
   await field.press('Enter')
 }
+
+// 줄이 가장 많을 때: 트래픽을 바꾼 뒤 다른 것을 열어 방금 것 줄을 만든다
+async function openFullMenu(page: Page, size: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize(size)
+  await page.goto('/')
+  await opened(page)
+  await sliderOf(page).press('ArrowRight')
+  await openFromMenu(page, AUTOSCALE_NAME)
+  await nameButtonOf(page).click()
+  await expect(menuOf(page).getByRole('button', { name: '방금 것 되살리기' })).toBeVisible()
+  const menu = await boxOf(menuOf(page))
+  expect(menu.y + menu.height).toBeLessThanOrEqual(size.height - EDGE + 0.5)
+}
+const overflowOf = (page: Page): Promise<number> => menuOf(page).evaluate((element) => element.scrollHeight - element.clientHeight)
 
 test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
   test('AC-16·28·29 예시 여덟을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
@@ -297,31 +314,26 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
     })
   }
 
-  // 줄이 가장 많을 때: 트래픽을 바꾼 뒤 다른 것을 열어 방금 것 줄을 만든다
-  async function openFullMenu(page: Page, size: { width: number; height: number }): Promise<void> {
-    await page.setViewportSize(size)
-    await page.goto('/')
-    await opened(page)
-    await sliderOf(page).press('ArrowRight')
-    await openFromMenu(page, AUTOSCALE_NAME)
-    await nameButtonOf(page).click()
-    await expect(menuOf(page).getByRole('button', { name: '방금 것 되살리기' })).toBeVisible()
-    const menu = await boxOf(menuOf(page))
-    expect(menu.y + menu.height).toBeLessThanOrEqual(size.height - EDGE + 0.5)
-  }
-  const overflowOf = (page: Page): Promise<number> => menuOf(page).evaluate((element) => element.scrollHeight - element.clientHeight)
-
   test('390×844 에서 줄이 가장 많을 때(방금 것까지)도 메뉴가 스크롤 없이 화면 안에 든다', async ({ page }) => {
     await openFullMenu(page, { width: 390, height: 844 })
     expect(await overflowOf(page)).toBeLessThanOrEqual(0)
     await expect(rowOf(page, '파일 불러오기')).toBeInViewport({ ratio: 1 })
   })
+})
 
-  test('SPEC-019 1280×720 에서 줄이 가장 많을 때는 메뉴가 화면 안에서 끝나고 안에서 스크롤된다: 스크롤바가 늘 보이고, 끝까지 내리면 "파일 불러오기"가 다 보인다', async ({ page }) => {
+test.describe('SPEC-019 리전에 나누기 — 이름 메뉴의 스크롤', () => {
+  test('1280×720 에서 줄이 가장 많을 때는 메뉴가 화면 안에서 끝나고 안에서 스크롤된다: 가는 스크롤바가 보이고 설명은 한 줄이며, 끝까지 내리면 "파일 불러오기"가 다 보인다', async ({ page }) => {
     await openFullMenu(page, { width: 1280, height: 720 })
     expect(await overflowOf(page)).toBeGreaterThan(0)
+    // 스크롤바의 폭(--menu-scroll-w) = 상자의 폭 − 테두리 둘 − 안의 폭
+    expect(await menuOf(page).evaluate((menu) => menu.getBoundingClientRect().width - menu.clientWidth - menu.clientLeft * 2)).toBe(4)
+    const heights = new Set<number>()
     // 예시와 빈 캔버스는 내리지 않아도 다 보인다
-    for (const name of [...EXAMPLES.map((example) => example.name), '빈 캔버스']) await expect(rowOf(page, name)).toBeInViewport({ ratio: 1 })
+    for (const name of [...EXAMPLES.map((example) => example.name), '빈 캔버스']) {
+      await expect(rowOf(page, name)).toBeInViewport({ ratio: 1 })
+      heights.add(Math.round((await boxOf(rowOf(page, name))).height))
+    }
+    expect(heights.size).toBe(1)
     await menuOf(page).hover()
     await page.mouse.wheel(0, 500)
     await expect(rowOf(page, '파일 불러오기')).toBeInViewport({ ratio: 1 })
