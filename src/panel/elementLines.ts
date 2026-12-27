@@ -268,8 +268,8 @@ function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompu
   ]
 }
 
-// 클러스터를 고른 카드의 줄(SPEC-010, SPEC-014): 인스턴스 종류와 그 값의 두 줄, 묶음 "노드 확장". 숫자 줄은 값 하나만 바꾼 노드 설정 통째로를 돌려준다
-export function clusterLines(nodes: NodeSettings): PanelLine<NodeSettings>[] {
+// 클러스터를 고른 카드의 줄(SPEC-010, SPEC-014): 인스턴스 종류와 그 값의 두 줄, 묶음 "노드 확장". 숫자 줄은 값 하나만 바꾼 노드 설정 통째로를 돌려준다. region: 어느 리전(id)의 클러스터인가(SPEC-018)
+export function clusterLines(region: string, nodes: NodeSettings): PanelLine<NodeSettings>[] {
   return [
     selectLine({
       field: 'nodes.min',
@@ -277,7 +277,7 @@ export function clusterLines(nodes: NodeSettings): PanelLine<NodeSettings>[] {
       value: nodes.instanceType,
       values: INSTANCE_TYPES,
       nameOf: (instanceType) => withHourlyPrice(instanceLabel(instanceType), INSTANCES[instanceType].hourlyPrice),
-      command: (instanceType) => ({ type: 'setInstanceType', instanceType }),
+      command: (instanceType) => ({ type: 'setInstanceType', region, instanceType }),
     }),
     { type: 'note', text: nodePriceText(INSTANCES[nodes.instanceType].hourlyPrice) },
     { type: 'note', text: allocatableText(nodes.instanceType) },
@@ -293,7 +293,7 @@ export function clusterLines(nodes: NodeSettings): PanelLine<NodeSettings>[] {
           values: NODE_SCALE_METHODS,
           nameOf: (method) => NODE_METHOD_NAMES[method],
           learn: ENTRY_OF_NODE_METHOD[nodes.method],
-          command: (method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
+          command: (method) => ({ type: 'setScaleMethod', target: 'nodes', region, method }),
         }),
         ...NODE_LINES.map(({ key, label, unit }) =>
           numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ ...nodes, [key]: value }) }),

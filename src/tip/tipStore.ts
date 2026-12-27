@@ -1,13 +1,14 @@
 // 떠 있는 요소의 내용 (SPEC-002 "올리면 뜨는 정보"). 고리가 알릴 때마다 그 요소의 내용을 만들고,
 // 값이 그대로면 앞 객체를 돌려줘 떠 있는 층이 다시 그려지지 않는다. 떠 있는 요소 하나만 묻는다(blockStore 처럼 전부를 만들지 않는다)
 import type { BlockStore } from '../canvas/blockStore'
+import { latencyLineOf } from '../display/latency'
 import { flowLineOf } from '../display/road'
 import { tipOf, withBlockState, type Tip, type TipRow } from '../display/tips'
 import { MODE_LABELS } from '../element/kinds'
 import type { SimLoop } from '../loop/simLoop'
 import { connectionMode } from '../sim/architecture'
 
-// 연결의 내용: 앞·뒤 요소의 이름, 방식의 화면 이름, 흐르는 양의 한 줄(SPEC-015)과 Service 가 있으면 그 한 줄(SPEC-010)
+// 연결의 내용: 앞·뒤 요소의 이름, 방식의 화면 이름, 흐르는 양의 한 줄(SPEC-015), 리전을 건너면 지연의 한 줄(SPEC-018), Service 가 있으면 그 한 줄(SPEC-010)
 type ConnectionText = { readonly from: string; readonly to: string; readonly mode: string; readonly lines: readonly string[] }
 
 // 뜬 것의 내용: 요소의 값 목록, 또는 연결의 줄들
@@ -35,12 +36,13 @@ export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
     const from = elements.find(({ id }) => id === connection?.from)
     const to = elements.find(({ id }) => id === connection?.to)
     if (connection === undefined || from === undefined || to === undefined) return null
+    const latency = latencyLineOf(architecture, connection)
     const service = blocks.getService(connectionId)
     return {
       from: from.name,
       to: to.name,
       mode: MODE_LABELS[connectionMode(from.kind, to.kind)],
-      lines: [flowLineOf(architecture, loop.getResult(), connectionId), ...(service ? [service.line] : [])],
+      lines: [flowLineOf(architecture, loop.getResult(), connectionId), ...(latency ? [latency] : []), ...(service ? [service.line] : [])],
     }
   }
 

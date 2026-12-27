@@ -117,6 +117,7 @@ export function clusterCountsText(deployments: number, pods: number): string {
 }
 
 type SummaryCounts = {
+  readonly name?: string // 클러스터의 이름(clusterNameOf). 없으면 리전이 하나일 때의 이름
   readonly readyNodes: number
   readonly startingNodes: number
   readonly usage: ResourceUsage // 클러스터 전체의 채움(SPEC-012)
@@ -125,10 +126,10 @@ type SummaryCounts = {
 }
 
 // 요약 문장. Deployment 는 받은 차례로 넷까지 읽고 나머지는 "외 N개"
-export function summaryOf({ readyNodes, startingNodes, usage, workloads, cappedBy }: SummaryCounts): string {
+export function summaryOf({ name = CLUSTER_NAME, readyNodes, startingNodes, usage, workloads, cappedBy }: SummaryCounts): string {
   const rest = workloads.length - MAX_SUMMARY_WORKLOADS
   return [
-    CLUSTER_NAME,
+    name,
     `노드 ${formatWhole(readyNodes)}${startingNodes > 0 ? `, ${NODE_STARTING_LABEL} ${formatWhole(startingNodes)}` : ''}`,
     usageTexts(usage).join(', '),
     ...workloads.slice(0, MAX_SUMMARY_WORKLOADS).map((workload) => `${workload.name} 파드 ${podCountsText(workload)}`),

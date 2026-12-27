@@ -5,7 +5,7 @@ import type { Selection } from '../canvas/selection'
 import { createEditor } from '../edit/editor'
 import { createEditorStore } from '../edit/editorStore'
 import { ENTRY_BY_ID, type EntryId } from '../learn/entries'
-import type { Architecture } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { failingStorage, memoryStorage } from '../test/storage'
 import type { KeyValueStorage } from '../workspace/storage'
@@ -56,7 +56,7 @@ function renderPanel(selected: Selection, { architecture = BASELINE_ARCHITECTURE
   return { select: (next) => view.rerender(<Harness selection={next} />), onLearn, steps: () => store.get().past.length }
 }
 
-const CLUSTER: Selection = { type: 'cluster' }
+const CLUSTER: Selection = { type: 'cluster', region: FIRST_REGION_ID }
 const element = (id: string): Selection => ({ type: 'elements', ids: [id] })
 
 function connection(from: string, to: string): Selection {

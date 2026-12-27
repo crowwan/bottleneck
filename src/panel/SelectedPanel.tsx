@@ -4,6 +4,7 @@ import { onlyElementId, selectedElementIds, type Selection } from '../canvas/sel
 import { WARNING_TEXTS } from '../canvas/problemText'
 import type { EntryId } from '../learn/entries'
 import { firstRegionOf, regionOf, type Architecture } from '../sim/architecture'
+import { regionLabelOf } from '../sim/regions'
 import { warningsOf } from '../sim/validate'
 import { ClusterPanel } from './ClusterPanel'
 import { ConnectionPanel } from './ConnectionPanel'
@@ -42,13 +43,16 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
   switch (selection?.type) {
     case undefined:
       return null
-    case 'cluster':
-      return <ClusterPanel titleRef={clusterTitle} counts={clusterCounts} now={now} nodes={firstRegionOf(architecture).cluster.nodes} actions={actions} folds={folds} onLearn={onLearn} />
+    case 'cluster': {
+      const region = architecture.regions.find(({ id }) => id === selection.region)
+      return region ? <ClusterPanel key={region.id} titleRef={clusterTitle} counts={clusterCounts} now={now} region={region} regionName={regionLabelOf(architecture, region.id)} actions={actions} folds={folds} onLearn={onLearn} /> : null
+    }
     case 'elements': {
       const elementId = onlyElementId(selection)
       const element = architecture.elements.find((candidate) => candidate.id === elementId)
       // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
       if (element) {
+        // 틀 밖의 것은 이 값을 쓰지 않는다
         const { instanceType } = (regionOf(architecture, element) ?? firstRegionOf(architecture)).cluster.nodes
         const warnings = warningsOf(architecture).filter(({ elementId }) => elementId === element.id).map(({ code }) => WARNING_TEXTS[code])
         return <ElementPanel key={element.id} element={element} badge={badge} now={now} graph={graph} warnings={warnings} instanceType={instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />

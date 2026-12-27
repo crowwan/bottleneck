@@ -216,7 +216,7 @@ export type Architecture = {
 export type SourceElement = Extract<SimElement, { readonly kind: 'source' }>
 export type ComputeElement = Extract<SimElement, { readonly kind: 'compute' }>
 
-// 첫 리전. 리전을 고르는 화면이 생기기 전까지(SPEC-018) 화면과 명령은 이것을 문서의 리전으로 본다
+// 첫 리전. 새 요소를 놓는 명령은 아직 이것을 문서의 리전으로 본다(SPEC-018)
 export function firstRegionOf({ regions }: Architecture): Region {
   return regions[0]
 }
@@ -224,6 +224,11 @@ export function firstRegionOf({ regions }: Architecture): Region {
 // 요소의 리전. 틀 밖의 것은 null
 export function regionOf({ regions }: Architecture, element: SimElement): Region | null {
   return isInRegion(element) ? (regions.find(({ id }) => id === element.region) ?? null) : null
+}
+
+// 요소의 리전의 id. 틀 밖의 것은 null
+export function regionIdOf(element: SimElement): string | null {
+  return isInRegion(element) ? element.region : null
 }
 
 // 요소가 하나도 없는 리전을 뺀다. 마지막 하나는 남는다. 뺄 것이 없으면 받은 객체 그대로다

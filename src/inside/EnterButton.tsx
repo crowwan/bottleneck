@@ -4,14 +4,16 @@ import './EnterButton.css'
 
 type EnterButtonProps = {
   onEnter(): void
+  regionName?: string | null // 리전이 둘 이상이면 이름에 드는 리전(SPEC-018)
   className?: string // 놓이는 곳의 모양(클러스터 틀의 머리)
   ref?: Ref<HTMLButtonElement> // 나올 때 포커스를 돌려받는다
 }
 
 // 클러스터 안으로 들어가는 단추(SPEC-017): 클러스터 틀의 머리와 카드의 묶음 "클러스터"가 같이 쓴다. 그림만 있고 이름은 읽히거나 올리면 보인다
-export function EnterButton({ onEnter, className = 'enter-button', ref }: EnterButtonProps) {
+export function EnterButton({ onEnter, regionName = null, className = 'enter-button', ref }: EnterButtonProps) {
+  const label = regionName === null ? ENTER_LABEL : `${regionName} ${ENTER_LABEL}`
   return (
-    <button ref={ref} type="button" className={className} aria-label={ENTER_LABEL} title={ENTER_LABEL} onClick={onEnter}>
+    <button ref={ref} type="button" className={className} aria-label={label} title={label} onClick={onEnter}>
       <EnterIcon />
     </button>
   )

@@ -1,13 +1,15 @@
 import { ClusterFrame, ClusterFrameHead } from '../canvas/ClusterFrame'
 import { DiagramFrames } from '../canvas/DiagramFrames'
 import { LandingSpot } from '../canvas/LandingSpots'
-import { diagramFramesOf, type DiagramFrameKind } from '../frames/diagramRects'
+import { regionFramesOf, type DiagramFrameKind } from '../frames/diagramRects'
 import { clusterFrameOf } from '../frames/frameRect'
 import { ZoneBand } from '../canvas/ZoneBand'
 import { zoneNodesOf } from '../canvas/zoneNodes'
 import type { ClusterHead } from '../display/clusterHead'
 import { ElementBlock } from '../element/ElementBlock'
-import { createElement } from '../sim/products'
+import { FIRST_REGION_ID, isInRegion, type Region } from '../sim/architecture'
+import { createElement, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
+import { regionLabelOf } from '../sim/regions'
 import { Section } from './Section'
 
 // 클러스터 틀(SPEC-010)의 견본. 네모는 앱과 같은 함수로 구하고, 배지가 붙은 블록 하나를 감싼다(가장 좁은 틀)
@@ -36,43 +38,54 @@ const DIAGRAM = [
   createElement('eks', { id: 'api', name: 'API 서버', x: 240, y: 0 }),
   createElement('rdsSmall', { id: 'db', name: 'DB', x: 480, y: 0 }),
 ]
-const DIAGRAM_CLUSTER = clusterFrameOf({ elements: DIAGRAM, connections: [] })
-const DIAGRAM_FRAMES = diagramFramesOf(DIAGRAM, DIAGRAM_CLUSTER)
 
-const DIAGRAM_SAMPLES: ReadonlyArray<{ caption: string; homes: readonly DiagramFrameKind[]; landing: boolean }> = [
-  { caption: '평소', homes: [], landing: false },
-  { caption: 'DB 를 끄는 동안: 들 틀과 놓이면 옮겨질 자리', homes: ['data'], landing: true },
+const TWO: readonly Region[] = [...seoulOnly(), { id: 'r1', code: 'us-east-1', cluster: DEFAULT_CLUSTER }]
+
+const DIAGRAM_SAMPLES: ReadonlyArray<{ caption: string; regions: readonly Region[]; region?: string; homes: readonly DiagramFrameKind[]; landing: boolean }> = [
+  { caption: '평소', regions: seoulOnly(), homes: [], landing: false },
+  { caption: 'DB 를 끄는 동안: 들 틀과 놓이면 옮겨질 자리', regions: seoulOnly(), homes: ['data'], landing: true },
+  { caption: '리전이 둘 이상인 문서의 리전: 이름이 붙고 영역도 그 리전의 것', regions: TWO, region: 'r1', homes: [], landing: false },
 ]
 
 export function DiagramFrameSection() {
-  const outer = DIAGRAM_FRAMES[0]?.rect
-  if (outer === undefined || DIAGRAM_CLUSTER === null) return null
   return (
     <Section title="구성도 틀">
       <p className="catalog-caption">리전은 긴 점선, VPC 는 실선, 서브넷은 옅은 면. 클러스터 틀(짧은 점선)은 프라이빗 서브넷 안에 있다. 이름표와 영역 띠에 올리거나 포커스를 주면 뜻 한 줄이 뜬다</p>
       <div className="catalog-floor">
-        {DIAGRAM_SAMPLES.map(({ caption, homes, landing }) => (
-          <figure key={caption}>
-            <div className="catalog-frame" style={{ width: outer.width, height: outer.height }}>
-              <div className="catalog-frame-block" style={{ left: -outer.x, top: -outer.y }}>
-                <DiagramFrames frames={DIAGRAM_FRAMES} regionCode="ap-northeast-2" homes={homes} />
-                <ClusterFrame rect={DIAGRAM_CLUSTER} selected={false}>
-                  <ClusterFrameHead head={CALM} selected={false} onSelect={null} />
-                  <ZoneBand zones={zonesOf(CALM)} regionCode="ap-northeast-2" frameWidth={DIAGRAM_CLUSTER.width} />
-                </ClusterFrame>
-                {DIAGRAM.map(({ id, kind, name, x, y }) => (
-                  <div key={id} className="catalog-frame-block" style={{ left: x, top: y }}>
-                    <ElementBlock kind={kind} name={name} state="ok" usage={0.5} primary="50%" />
-                  </div>
-                ))}
-                {landing && <LandingSpot spot={{ x: 360, y: 0 }} />}
-              </div>
-            </div>
-            <figcaption>{caption}</figcaption>
-          </figure>
+        {DIAGRAM_SAMPLES.map((sample) => (
+          <DiagramSample key={sample.caption} {...sample} />
         ))}
       </div>
     </Section>
+  )
+}
+
+function DiagramSample({ caption, regions, region = FIRST_REGION_ID, homes, landing }: (typeof DIAGRAM_SAMPLES)[number]) {
+  const elements = DIAGRAM.map((element) => (isInRegion(element) ? { ...element, region } : element))
+  const drawn = regionFramesOf({ regions, elements, connections: [] })[0]
+  const code = regions.find(({ id }) => id === region)?.code
+  if (drawn === undefined || drawn.cluster === null || code === undefined) return null
+  const outer = drawn.frames[0].rect
+  const regionName = regionLabelOf({ regions }, region)
+  return (
+    <figure>
+      <div className="catalog-frame" style={{ width: outer.width, height: outer.height }}>
+        <div className="catalog-frame-block" style={{ left: -outer.x, top: -outer.y }}>
+          <DiagramFrames frames={drawn.frames} regionCode={code} regionName={regionName} homes={homes} />
+          <ClusterFrame rect={drawn.cluster} region={region} several={regions.length > 1} selected={false}>
+            <ClusterFrameHead head={CALM} regionName={regionName} selected={false} onSelect={null} />
+            <ZoneBand zones={zonesOf(CALM)} regionCode={code} frameWidth={drawn.cluster.width} />
+          </ClusterFrame>
+          {DIAGRAM.map(({ id, kind, name, x, y }) => (
+            <div key={id} className="catalog-frame-block" style={{ left: x, top: y }}>
+              <ElementBlock kind={kind} name={name} state="ok" usage={0.5} primary="50%" />
+            </div>
+          ))}
+          {landing && <LandingSpot spot={{ x: 360, y: 0 }} />}
+        </div>
+      </div>
+      <figcaption>{caption}</figcaption>
+    </figure>
   )
 }
 
@@ -85,7 +98,7 @@ export function FrameSections() {
         {SAMPLES.map(({ caption, head, selected, pressable }) => (
           <figure key={caption}>
             <div className="catalog-frame" style={{ width: FRAME.width, height: FRAME.height }}>
-              <ClusterFrame rect={{ ...FRAME, x: 0, y: 0 }} selected={selected}>
+              <ClusterFrame rect={{ ...FRAME, x: 0, y: 0 }} region={FIRST_REGION_ID} selected={selected}>
                 <ClusterFrameHead head={head} selected={selected} onSelect={pressable ? noop : null} onEnter={pressable ? noop : undefined} />
                 <ZoneBand zones={zonesOf(head)} regionCode="ap-northeast-2" frameWidth={FRAME.width} />
               </ClusterFrame>

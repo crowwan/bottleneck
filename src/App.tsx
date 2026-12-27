@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import type { Architecture, Kind, LoadShape } from './sim/architecture'
-import { isDeployment } from './sim/products'
+import { deploymentsIn } from './sim/products'
+import { regionLabelOf } from './sim/regions'
 import { validateArchitecture, type Problem } from './sim/validate'
 import { createBlockStore } from './canvas/blockStore'
 import { Canvas } from './canvas/Canvas'
@@ -33,7 +34,7 @@ import { TrafficControl } from './controls/TrafficControl'
 import { TrafficPart, type TrafficActions } from './controls/TrafficPart'
 import { useSliderEnds } from './controls/useSliderEnds'
 import { watchPointerHeld, type HistoryKey, type PointerHeld } from './controls/historyKeys'
-import { shortcutOf, usesCommandKey, type DialogKind, type Layer, type Overlay, type ShortcutAction, type OpenedPart } from './controls/shortcuts'
+import { shortcutOf, usesCommandKey, type DialogKind, type Overlay, type ShortcutAction, type OpenedPart } from './controls/shortcuts'
 import { stepSpeed } from './controls/speeds'
 import { sourcesOf, type TrafficSource } from './controls/traffic'
 import { connectableKinds, endsOf, newElementName, type EditCommand } from './edit/commands'
@@ -71,7 +72,7 @@ import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
 import { NoticeLayer } from './notice/NoticeLayer'
 import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
-import { CLUSTER_NAME } from './display/clusterHead'
+import { clusterNameOf } from './display/clusterHead'
 import { DocPath } from './doc/DocPath'
 import { ExampleRows } from './doc/ExampleRows'
 import { FileInput, FileRows } from './doc/FileRows'
@@ -355,8 +356,6 @@ function AppTop({ children }: { children: ReactNode }) {
 // 클러스터 안으로 들어간 길. 나올 때 포커스가 돌아갈 곳을 정한다
 type EnteredBy = 'frame' | 'card' | 'key'
 
-const CLUSTER_SELECTION: Selection = { type: 'cluster' }
-
 type LiveViewProps = {
   // 이 화면의 계산 고리를 App 에 내준다
   loopRef: Ref<SimLoop>
@@ -442,31 +441,32 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   // 편집 상태의 지금 아키텍처를 작업 공간에 넘긴다(같은 객체면 아무 일도 없다 — 고친 것 표시·저장은 작업 공간이 정한다)
   useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
   const [selection, setSelection] = useState<Selection | null>(null)
-  // 층(SPEC-017): 바깥(구성도)인가 클러스터 안인가. 다른 문서를 열면 이 화면을 다시 세우므로 늘 바깥에서 시작하고, 저장하지 않는다
-  const [layer, setLayer] = useState<Layer>('outside')
-  const inside = layer === 'inside'
+  // 층(SPEC-017): 들어가 있는 클러스터의 리전(id, SPEC-018)이고 null 이면 바깥(구성도)이다. 다른 문서를 열면 이 화면을 다시 세우므로 늘 바깥에서 시작하고, 저장하지 않는다
+  const [insideRegion, setInsideRegion] = useState<string | null>(null)
+  const inside = insideRegion !== null
   // 좁은 화면에서는 고르지 않는다. 좁아지면 고른 것을 푼다(다시 넓혀도 앞의 것이 되살아나지 않게).
   // 고른 것이 아키텍처에서 없어지면(되돌리기·다시 하기) 남은 것만 고른 채다. 되살아난 요소는 고르지 않는다
   const remaining = wide ? existingSelection(architecture, selection) : null
   if (remaining !== selection) setSelection(remaining)
-  // 좁은 화면에는 안이 없고, Deployment 가 하나도 없으면 들어갈 곳이 없다. 다시 넓히거나 되살아나도 바깥이다
-  const deployments = architecture.elements.filter(isDeployment).length
-  if (inside && (!wide || deployments === 0)) setLayer('outside')
+  // 좁은 화면에는 안이 없고, 그 리전에 Deployment 가 하나도 없으면 들어갈 곳이 없다. 다시 넓히거나 되살아나도 바깥이다
+  if (insideRegion !== null && (!wide || deploymentsIn(architecture, insideRegion).length === 0)) setInsideRegion(null)
   // 안에서 고른 것은 따로 갖는다: 바깥에서 고른 것은 들어가기 전 그대로 남는다. 안에서는 늘 Deployment 하나 · 노드 하나 · 클러스터 가운데 하나를 고른 채다
   const [insidePick, setInsidePick] = useState<InsidePick>(CLUSTER_PICK)
   // 고른 노드가 사라지면(줄어들거나 처음부터) 클러스터다. 같은 번호의 노드가 다시 떠도 되살리지 않는다
   const [readShownCluster] = useState(createShownClusterReader)
   const pickedNode = inside && insidePick.type === 'node' ? insidePick.number : null
-  const nodeGone = useSimValue(loop, (result) => pickedNode !== null && !readShownCluster(null, clusterArchitecturesOf(loop), result)?.cluster.nodes.some(({ number }) => number === pickedNode))
+  const nodeGone = useSimValue(loop, (result) => insideRegion !== null && pickedNode !== null && !readShownCluster(null, clusterArchitecturesOf(loop, insideRegion), result)?.cluster.nodes.some(({ number }) => number === pickedNode))
   if (nodeGone) setInsidePick(CLUSTER_PICK)
-  const shownPick = remainingPick(architecture, insidePick)
-  const shownSelection = inside ? selectionOfPick(shownPick) : selection
+  const shownPick = insideRegion === null ? insidePick : remainingPick(architecture, insidePick, insideRegion)
+  const shownSelection = insideRegion === null ? selection : selectionOfPick(shownPick, insideRegion)
   // 카드에 그래프를 그릴 고른 요소. 여럿을 고른 동안은 없다. 카드의 클러스터 묶음도 이것을 따른다
   const pickedId = onlyElementId(shownSelection)
   const picked = pickedElementOf(architecture, pickedId)
-  // 클러스터 칸(SPEC-010): 넓은 화면은 Deployment 하나나 클러스터를 고른 카드의 묶음 안(SPEC-014), 좁은 화면은 고르기가 없어 Deployment 가 있으면 그래프 띠 안
+  // 클러스터 칸(SPEC-010): 넓은 화면은 Deployment 하나나 클러스터를 고른 카드의 묶음 안(SPEC-014), 좁은 화면은 고르기가 없어 Deployment 가 있는 리전마다 그래프 띠 안
   const clusterPicked = shownSelection?.type === 'cluster'
   const pickedDeployment = pickedClusterOf(picked)
+  // 카드가 보일 클러스터의 리전: 고른 클러스터의 것이거나 고른 Deployment 가 든 곳. 둘 다 아니면 null
+  const clusterRegion = shownSelection?.type === 'cluster' ? shownSelection.region : (pickedDeployment?.region ?? null)
   // 카드의 지금 값과 배지. 캔버스의 블록 · 올리면 뜨는 정보와 같은 규칙으로 읽는다
   const [blocks] = useState(() => createBlockStore(loop))
   const [tips] = useState(() => createTipStore(loop, blocks))
@@ -475,8 +475,8 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   const [canvasLoop] = useState(() => createGatedLoop(loop))
   useLayoutEffect(() => canvasLoop.setOpen(!inside), [canvasLoop, inside])
   const insideView = useRef<InsideHandle>(null)
-  // 나오는 움직임 동안 안쪽 그림이 남아 있는가. 층은 이미 바깥이다
-  const [leaving, setLeaving] = useState(false)
+  // 나오는 움직임 동안 안쪽 그림이 남아 있는 리전(id). 층은 이미 바깥이다
+  const [leavingRegion, setLeavingRegion] = useState<string | null>(null)
   const enteredBy = useRef<EnteredBy>('key')
   const cardEnter = useRef<HTMLButtonElement>(null)
   // 새로 생기거나 맞는 자리로 옮겨 놓인 요소가 보이는 곳을 벗어났으면 화면이 따라간다(SPEC-009 AC-39·AC-40, SPEC-016). 놓은 자리에 그대로 놓인 것과 되돌리기에는 쓰지 않는다
@@ -647,23 +647,24 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     return () => watch.stop()
   }, [])
 
-  // 클러스터 안으로(SPEC-017). 틀의 머리로 들어가면 클러스터를, 그 밖에는 고른 Deployment 나 클러스터를 고른 채다
-  function enterCluster(by: EnteredBy): void {
+  // 그 리전의 클러스터 안으로(SPEC-017). 틀의 머리로 들어가면 클러스터를, 그 밖에는 고른 Deployment 나 클러스터를 고른 채다
+  function enterCluster(by: EnteredBy, region: string): void {
     enteredBy.current = by
     flushSync(() => {
-      setInsidePick(by === 'frame' ? CLUSTER_PICK : pickOf(architecture, selection))
-      setLeaving(false)
-      setLayer('inside')
+      setInsidePick(by === 'frame' ? CLUSTER_PICK : pickOf(architecture, selection, region))
+      setLeavingRegion(null)
+      setInsideRegion(region)
     })
     insideView.current?.focus()
   }
   // 바깥으로. 층은 바로 바뀌고 그림만 줄어드는 동안 남는다. 포커스는 들어갈 때 누른 단추로, 키로 들어갔으면 고른 것으로
   function leaveCluster(): void {
+    if (insideRegion === null) return
     flushSync(() => {
-      setLeaving(layerDuration() > 0)
-      setLayer('outside')
+      setLeavingRegion(layerDuration() > 0 ? insideRegion : null)
+      setInsideRegion(null)
     })
-    if (enteredBy.current === 'frame') canvas.current?.focusEnter()
+    if (enteredBy.current === 'frame') canvas.current?.focusEnter(insideRegion)
     else if (enteredBy.current === 'card' && cardEnter.current) cardEnter.current.focus()
     else if (selection) canvas.current?.focusPicked(selection)
   }
@@ -757,7 +758,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         return true
       case 'toggleLayer':
         if (inside) leaveCluster()
-        else if ((clusterPicked || pickedDeployment !== null) && !inPlusMenu({ target: document.activeElement })) enterCluster('key')
+        else if (clusterRegion !== null && !inPlusMenu({ target: document.activeElement })) enterCluster('key', clusterRegion)
         else return false
         return true
       case 'leaveCluster':
@@ -797,7 +798,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
 
   // 앱의 단축키. 어떤 키를 언제 받는지(칸의 키인가, 메뉴·창이 떠 있는가, 좁은 화면인가)는 표가 정한다(src/controls/shortcuts)
   const onShortcutKey = useEffectEvent((event: KeyboardEvent) => {
-    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false, clusterPicked, layer })
+    const action = shortcutOf(event, { mac, wide, overlay, pointerHeld: pointer.current?.now() ?? false, clusterPicked, layer: inside ? 'inside' : 'outside' })
     if (action !== null && runShortcut(action)) event.preventDefault()
   })
   useEffect(() => {
@@ -806,8 +807,9 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  const stageRegion = insideRegion ?? leavingRegion // 안쪽 그림이 그리는 리전
   const cover = graphOpen ? 'piecesAndGraph' : 'pieces'
-  const cost = <LiveCost costs={costs} elements={architecture.elements} open={costOpen} onOpenChange={onCostOpenChange} />
+  const cost = <LiveCost costs={costs} architecture={architecture} open={costOpen} onOpenChange={onCostOpenChange} />
   const notice = <NoticeLayer notices={notices} onClosed={onNoticeClosed} />
   if (!wide) {
     return (
@@ -823,7 +825,13 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           </Canvas>
           <GraphStrip open={graphOpen} onToggle={onGraphToggle}>
             <LiveOverview loop={loop} history={history} read={readOverview} architecture={architecture} inStrip />
-            {deployments > 0 && <LiveCluster loop={loop} />}
+            <div className="cluster-regions">
+              {architecture.regions
+                .filter(({ id }) => deploymentsIn(architecture, id).length > 0)
+                .map(({ id }) => (
+                  <LiveCluster key={id} loop={loop} region={id} />
+                ))}
+            </div>
           </GraphStrip>
         </div>
         <footer className="app-controls">
@@ -863,10 +871,10 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         onFocus={editActions.settle}
         inside={inside}
         doc={
-          inside ? (
+          insideRegion !== null ? (
             <>
               <h1>bottleneck</h1>
-              <DocPath ref={nameButton} name={name} place={CLUSTER_NAME} onLeave={leaveCluster} />
+              <DocPath ref={nameButton} name={name} place={clusterNameOf(regionLabelOf(architecture, insideRegion))} onLeave={leaveCluster} />
             </>
           ) : (
             docParts
@@ -900,8 +908,8 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           </>
         }
         card={
-          pickedNode !== null ? (
-            <LiveNodePanel loop={loop} number={pickedNode} folds={folds} onPickCluster={() => pickFromCard(CLUSTER_PICK)} onLearn={onLearnEntry} />
+          insideRegion !== null && pickedNode !== null ? (
+            <LiveNodePanel loop={loop} region={insideRegion} number={pickedNode} folds={folds} onPickCluster={() => pickFromCard(CLUSTER_PICK)} onLearn={onLearnEntry} />
           ) : (
             <SelectedPanel
               architecture={architecture}
@@ -914,15 +922,18 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
                   {pickedId !== null && <LiveNow tips={tips} elementId={pickedId} />}
                   {/* 안에서는 그림이 클러스터의 모습이다. 카드에는 거기서 고르는 목록과, 그림에 없는 까닭 "파드 최대"만 둔다 */}
                   {inside && pickedDeployment !== null && <LivePodCap loop={loop} picked={pickedDeployment} />}
-                  {inside && clusterPicked && <LiveClusterLists loop={loop} folds={folds} onPick={pickFromCard} />}
-                  {!inside && (clusterPicked || pickedDeployment !== null) && (
-                    <LiveClusterGroup loop={loop} picked={pickedDeployment} folds={folds} onEnter={() => enterCluster('card')} enterRef={cardEnter} />
+                  {insideRegion !== null && clusterPicked && <LiveClusterLists loop={loop} region={insideRegion} folds={folds} onPick={pickFromCard} />}
+                  {!inside && clusterRegion !== null && (
+                    <LiveClusterGroup loop={loop} region={clusterRegion} picked={pickedDeployment} folds={folds} onEnter={() => enterCluster('card', clusterRegion)} enterRef={cardEnter} />
                   )}
                 </>
               }
               graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
-              clusterCounts={<LiveClusterCounts loop={loop} deployments={deployments} />}
-              onPickCluster={() => (inside ? setInsidePick(CLUSTER_PICK) : editActions.select(CLUSTER_SELECTION))}
+              clusterCounts={clusterRegion !== null && <LiveClusterCounts loop={loop} region={clusterRegion} deployments={deploymentsIn(architecture, clusterRegion).length} />}
+              onPickCluster={() => {
+                if (inside) setInsidePick(CLUSTER_PICK)
+                else if (clusterRegion !== null) editActions.select({ type: 'cluster', region: clusterRegion })
+              }}
               onLearn={onLearnEntry}
               onDuplicate={duplicateSelected}
               onDelete={inside ? undefined : deleteSelected}
@@ -960,9 +971,9 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         }
         notice={notice}
       >
-        <Canvas ref={canvas} architecture={architecture} loop={canvasLoop} traces={traces} editActions={editActions} selection={selection} cover={cover} onEnterCluster={() => enterCluster('frame')} covered={inside} />
-        {(inside || leaving) && (
-          <LiveInside ref={insideView} loop={loop} picked={pickedDeployment} pickedNode={pickedNode} onPick={setInsidePick} cover={cover} leaving={leaving} frameBox={() => canvas.current?.clusterBox() ?? null} onLeft={() => setLeaving(false)} />
+        <Canvas ref={canvas} architecture={architecture} loop={canvasLoop} traces={traces} editActions={editActions} selection={selection} cover={cover} onEnterCluster={(region) => enterCluster('frame', region)} covered={inside} />
+        {stageRegion !== null && (
+          <LiveInside key={stageRegion} ref={insideView} loop={loop} region={stageRegion} picked={pickedDeployment} pickedNode={pickedNode} onPick={setInsidePick} cover={cover} leaving={!inside} frameBox={() => canvas.current?.clusterBox(stageRegion) ?? null} onLeft={() => setLeavingRegion(null)} />
         )}
       </WideFrame>
       <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
