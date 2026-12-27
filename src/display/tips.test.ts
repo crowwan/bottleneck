@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
-import { PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
+import { PRODUCTS, seoulOnly } from '../sim/products'
 import { readResult } from '../sim/step'
 import { compute, connect, externalApi, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
@@ -28,7 +28,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     it('SPEC-005 발생원의 "보내는 양"은 꼭대기(설정값)가 아니라 그 시각의 양이다', () => {
       const spike: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [source('user', 800, 'spike'), compute('api', LARGE)],
         connections: [connect('user', 'api')],
       }
@@ -135,7 +135,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     it('AC-22 로드 밸런서는 거절이 있을 때만 "거절" 줄이 붙는다', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [source('user', 100), loadBalancer('lb', 10)],
         connections: [connect('user', 'lb')],
       }
@@ -148,7 +148,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
       // 초당 100 이 분당 1,800(초당 30)에 들어온다 → 초당 70 = 분당 4,200 거절
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [source('user', 100), externalApi('ai')],
         connections: [connect('user', 'ai')],
       }
@@ -192,7 +192,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     it('AC-22 사용률은 1,000% 를 넘어도 배로 줄이지 않는다(블록은 "12배")', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [source('user', 1200), loadBalancer('lb', 100)],
         connections: [connect('user', 'lb')],
       }
@@ -203,7 +203,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     it('AC-22 오류율은 위 줄과 같은 표기(10% 아래에서 소수 한 자리, 그 위는 정수)', () => {
       const small: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [source('user', 1000), loadBalancer('lb', 995)],
         connections: [connect('user', 'lb')],
       }
@@ -219,7 +219,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     it('AC-22 처리 한도가 없는 요소는 처리 한도와 사용률이 "없음"', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [source('user', 100), compute('api', { count: 4, workTime: 0 })],
         connections: [connect('user', 'api')],
       }
@@ -232,7 +232,7 @@ describe('SPEC-002 흐름 보기 — 올리면 뜨는 정보의 내용', () => {
     it('AC-22 큐에 쌓였는데 꺼내 가는 요소가 없으면 대기 시간은 "막힘"', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [source('user', 100), compute('api', LARGE), queue('queue')],
         connections: [connect('user', 'api'), connect('api', 'queue')],
       }
@@ -292,7 +292,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보의 파
       count: 6,
       autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled, min: 2, max: 30, targetUtilization: 0.7, interval: 1, step: 'one', startupTime: 30 },
     })
-    return { duration: 300, cluster: DEFAULT_CLUSTER, elements: [source('user', 5000), api], connections: [connect('user', 'api')] }
+    return { duration: 300, regions: seoulOnly(), elements: [source('user', 5000), api], connections: [connect('user', 'api')] }
   }
 
   function clusterRows(rows: readonly TipRow[]): TipRow[] {

@@ -120,7 +120,7 @@ describe('SPEC-015 바꾼 흔적 — 저장소', () => {
     expect(traces.get()).toBe(shown)
     expect(heard).not.toHaveBeenCalled()
 
-    run({ type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 50, shape: 'flat' } } })
+    run({ type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 50, shape: 'flat', location: 'korea' } } })
     expect(traces.get().roads.size).toBe(0)
     expect(timer.pending).toBe(0)
   })

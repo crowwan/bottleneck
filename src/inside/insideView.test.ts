@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ClusterArchitectures } from '../display/shownCluster'
 import type { Architecture, ComputeElement } from '../sim/architecture'
 import { exampleById, type ExampleId } from '../sim/examples'
-import { createElement, isDeployment } from '../sim/products'
+import { createElement, isDeployment, seoulOnly } from '../sim/products'
 import { readResult, step } from '../sim/step'
 import { clusterWith, compute, ONE_SECOND, run } from '../sim/testing'
 import { createInsideReader, type InsideData } from './insideView'
@@ -29,7 +29,7 @@ function insideAt(architecture: Architecture, seconds: number, pickedId: string 
 const example = (id: ExampleId) => exampleById(id).architecture
 
 function clusterOnly(elements: Architecture['elements'], cluster = clusterWith({})): Architecture {
-  return { duration: 360, cluster, elements, connections: [] }
+  return { duration: 360, regions: seoulOnly(cluster), elements, connections: [] }
 }
 
 describe('SPEC-017 안쪽 화면의 그릴 값', () => {
@@ -68,7 +68,7 @@ describe('SPEC-017 안쪽 화면의 그릴 값', () => {
     const state = run(before, 1)
     expect(createInsideReader()(null, same(before), readResult(state))).toBeNull()
     const after = clusterOnly([...before.elements, compute('api', { count: 2 })])
-    const data = createInsideReader()(null, { current: after, stepped: before, nextCluster: () => readResult(step(after, state)).cluster }, readResult(state))
+    const data = createInsideReader()(null, { current: after, stepped: before, nextCluster: (region) => readResult(step(after, state)).clusters.get(region) ?? null }, readResult(state))
     expect(data?.utilizations).toEqual(new Map([['api', 0]]))
     expect(data?.cluster.nodes[0].pods).toHaveLength(2)
   })

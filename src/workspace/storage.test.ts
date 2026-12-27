@@ -5,6 +5,7 @@ import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
+import { nodesOf } from '../sim/testing'
 import { V1_API_DB_TEXT } from '../test/savedV1'
 import { exampleBeforeFrames } from '../test/examplesBeforeFrames'
 import { exampleInV2 } from '../test/examplesInV2'
@@ -72,11 +73,11 @@ describe('SPEC-004 저장과 예시 — 브라우저에 쓰기', () => {
     const saved = recordOf(JSON.parse(storage.items.get(CURRENT_KEY) ?? ''))
     expect(Object.keys(saved).sort()).toEqual(['file', 'modified'])
     const file = recordOf(JSON.parse(String(saved.file)))
-    expect(Object.keys(file).sort()).toEqual(['cluster', 'connections', 'duration', 'elements', 'name', 'version'])
+    expect(Object.keys(file).sort()).toEqual(['connections', 'duration', 'elements', 'name', 'regions', 'version'])
     const elements: unknown = file.elements
     if (!Array.isArray(elements)) throw new Error('elements 가 목록이 아니다')
     const elementKeys = new Set(elements.flatMap((element) => Object.keys(recordOf(element))))
-    expect([...elementKeys].sort()).toEqual(['id', 'kind', 'name', 'product', 'settings', 'x', 'y'])
+    expect([...elementKeys].sort()).toEqual(['id', 'kind', 'name', 'product', 'region', 'settings', 'x', 'y'])
   })
 
   it('방금 것이 없어지면 그 키를 지운다', () => {
@@ -110,7 +111,7 @@ describe('SPEC-004 저장과 예시 — 브라우저에서 읽기', () => {
     ['JSON 이 아님', '이건 JSON 이 아니다'],
     ['모양이 다름', JSON.stringify({ modified: 'yes', file: 3 })],
     ['저장 형식이 JSON 이 아님', JSON.stringify({ modified: true, file: '{' })],
-    ['더 새 판', JSON.stringify({ modified: true, file: JSON.stringify({ version: 7, name: 'x', ...BASELINE_ARCHITECTURE }) })],
+    ['더 새 판', JSON.stringify({ modified: true, file: JSON.stringify({ version: 8, name: 'x', ...BASELINE_ARCHITECTURE }) })],
     ['검사에 걸림(순환)', JSON.stringify({ modified: true, file: serializeArchitecture(CYCLE, '순환') })],
   ])('AC-39 저장된 지금 문서가 %s 이면 읽지 못한 것으로 알리고 기준 예시를 연다(던지지 않는다)', (_, value) => {
     const kept = { ...CACHED_API, modified: true }
@@ -172,11 +173,11 @@ describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', (
     expect(isOpenUntouched(current, CACHED_API)).toBe(false)
   })
 
-  it('판 1 로 저장된 것을 읽어 다시 저장하면 지금 판(6)으로 쓴다', () => {
+  it('판 1 로 저장된 것을 읽어 다시 저장하면 지금 판(7)으로 쓴다', () => {
     const storage = memoryStorage({ [CURRENT_KEY]: v1Value(false) })
     saveWorkspace(storage, loadWorkspace(storage).workspace)
     const saved = recordOf(JSON.parse(storage.items.get(CURRENT_KEY) ?? ''))
-    expect(recordOf(JSON.parse(String(saved.file)))).toMatchObject({ version: 6, duration: 300 })
+    expect(recordOf(JSON.parse(String(saved.file)))).toMatchObject({ version: 7, duration: 300 })
   })
 })
 
@@ -190,7 +191,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
     expect(workspace.current).toEqual(AUTOSCALE_API)
     expect(workspace.kept).toEqual({ ...OLD_ASYNC_QUEUE, name: '고친 비동기 작업', modified: true })
     for (const document of [workspace.current, workspace.kept]) {
-      expect(document?.architecture.cluster.nodes).toMatchObject({ instanceType: 'm7g.large', min: 1, max: 10, startupTime: 60 })
+      expect(document && nodesOf(document.architecture)).toMatchObject({ instanceType: 'm7g.large', min: 1, max: 10, startupTime: 60 })
     }
   })
 
@@ -200,12 +201,12 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
     expect(isOpenUntouched(current, ASYNC_QUEUE)).toBe(false)
   })
 
-  it('판 2 로 저장된 것을 읽어 다시 저장하면 지금 문서와 방금 것 모두 지금 판(6)으로 쓴다', () => {
+  it('판 2 로 저장된 것을 읽어 다시 저장하면 지금 문서와 방금 것 모두 지금 판(7)으로 쓴다', () => {
     const storage = storedV2()
     saveWorkspace(storage, loadWorkspace(storage).workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
-      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(6)
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(7)
     }
   })
 })
@@ -255,9 +256,7 @@ describe('SPEC-008 확장 방식 설정 — SPEC-006 이 저장한 것 읽기', 
         scaleDownWait: 300,
       },
     })
-    expect(workspace.current.architecture.cluster).toEqual({
-      nodes: { instanceType: 'm7g.large', min: 2, max: 20, startupTime: 45, method: 'karpenter', callInterval: 1, emptyWait: 0 },
-    })
+    expect(nodesOf(workspace.current.architecture)).toEqual({ instanceType: 'm7g.large', min: 2, max: 20, startupTime: 45, method: 'karpenter', callInterval: 1, emptyWait: 0 })
   })
 
   it('AC-29 판 3 으로 저장된 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같아 손대지 않은 것으로 본다', () => {
@@ -266,13 +265,13 @@ describe('SPEC-008 확장 방식 설정 — SPEC-006 이 저장한 것 읽기', 
     expect(kept !== null && isOpenUntouched(kept, OLD_ASYNC_QUEUE)).toBe(true)
   })
 
-  it('AC-28 판 3 으로 저장된 것을 읽어 다시 저장하면 지금 판(6)으로 쓰고, 다시 읽으면 같은 값이다', () => {
+  it('AC-28 판 3 으로 저장된 것을 읽어 다시 저장하면 지금 판(7)으로 쓰고, 다시 읽으면 같은 값이다', () => {
     const storage = storedV3()
     const { workspace } = loadWorkspace(storage)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
-      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(6)
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(7)
     }
     expect(loadWorkspace(storage)).toEqual({ workspace, unreadable: false })
   })
@@ -286,19 +285,17 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — v0.2 가 저�
     expect(unreadable).toBe(false)
     expect(workspace.current).toMatchObject({ name: '고친 워커', modified: true })
     // API 서버(첫째)는 노드 최대 12, 워커는 7 이었다
-    expect(workspace.current.architecture.cluster).toEqual({
-      nodes: { method: 'clusterAutoscaler', instanceType: 'm7g.large', min: 2, max: 19, callInterval: 20, startupTime: 90, emptyWait: 300 },
-    })
+    expect(nodesOf(workspace.current.architecture)).toEqual({ method: 'clusterAutoscaler', instanceType: 'm7g.large', min: 2, max: 19, callInterval: 20, startupTime: 90, emptyWait: 300 })
   })
 
-  it('AC-38 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
+  it('AC-38 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(7)으로 쓰고 다시 읽으면 같은 값이다', () => {
     const storage = storedV4()
     const { workspace } = loadWorkspace(storage)
     expect(workspace.kept).toEqual(OLD_ASYNC_QUEUE)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
-      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(6)
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(7)
     }
     expect(loadWorkspace(storage)).toEqual({ workspace, unreadable: false })
   })
@@ -311,19 +308,19 @@ describe('SPEC-012 노드의 크기 — 판 5 로 저장한 것 읽기', () => {
     const { workspace, unreadable } = loadWorkspace(storedV5())
     expect(unreadable).toBe(false)
     expect(workspace.current).toMatchObject({ name: '고친 워커', modified: true })
-    const { cluster, elements } = workspace.current.architecture
-    expect(cluster).toEqual({ nodes: { method: 'clusterAutoscaler', instanceType: 'm7g.large', min: 2, max: 9, callInterval: 20, startupTime: 45, emptyWait: 40 } })
+    const { elements } = workspace.current.architecture
+    expect(nodesOf(workspace.current.architecture)).toEqual({ method: 'clusterAutoscaler', instanceType: 'm7g.large', min: 2, max: 9, callInterval: 20, startupTime: 45, emptyWait: 40 })
     expect(elements.flatMap((element) => (element.kind === 'compute' ? [element.settings.requests] : []))).toEqual([{ cpu: 321, memory: 256 }, { cpu: 321, memory: 256 }])
   })
 
-  it('AC-26 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
+  it('AC-26 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(7)으로 쓰고 다시 읽으면 같은 값이다', () => {
     const storage = storedV5()
     const { workspace } = loadWorkspace(storage)
     expect(workspace.kept !== null && isOpenUntouched(workspace.kept, OLD_ASYNC_QUEUE)).toBe(true)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
-      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(6)
+      expect(recordOf(JSON.parse(String(saved.file))).version, key).toBe(7)
     }
     expect(loadWorkspace(storage)).toEqual({ workspace, unreadable: false })
   })

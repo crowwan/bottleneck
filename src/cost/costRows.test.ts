@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CostLine } from '../sim/cost'
 import { createElement } from '../sim/products'
 import { costRowsOf } from './costRows'
+import { FIRST_REGION_ID } from '../sim/architecture'
 
 const at = { x: 0, y: 0 }
 const ELEMENTS = [
@@ -16,7 +17,7 @@ const ELEMENTS = [
 // 스펙 "내역"의 예시 글자를 내는 줄들
 const LINES: readonly CostLine[] = [
   { id: 'alb', unit: 'loadBalancer', hourly: 0.0657, basePrice: 0.0225, lcu: 5.4, requestKilobytes: 10 },
-  { id: null, unit: 'cluster', hourly: 0.5012, clusterPrice: 0.1, instanceType: 'm7g.large', nodes: 4 },
+  { id: null, unit: 'cluster', region: FIRST_REGION_ID, hourly: 0.5012, clusterPrice: 0.1, instanceType: 'm7g.large', nodes: 4 },
   { id: 'db', unit: 'instance', hourly: 0.4688, instance: 'db.m7g.xlarge', count: 1 },
   { id: 'worker', unit: 'function', hourly: 0.8064, perSecond: 120, gigabytes: 0.5, seconds: 0.2 },
   { id: 'queue', unit: 'queue', hourly: 1.296, perSecond: 300, requestsPerMessage: 3 },

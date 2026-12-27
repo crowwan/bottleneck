@@ -1,6 +1,6 @@
 // 클러스터 칸이 그릴 값의 타입(SPEC-006 "클러스터 칸", SPEC-010, SPEC-012). 칸은 이 값만 받고 계산의 결과를 읽지 않는다.
 // 숫자와 상태만 넘긴다: 화면의 글자는 clusterText.ts 가 만들고, 요약 문장만 받는 쪽(clusterView.ts)이 채운다
-import type { InstanceType, PodRequests } from '../sim/architecture'
+import type { InstanceType, PodRequests, RegionCode } from '../sim/architecture'
 
 // 파드의 세 상태: Running / ContainerCreating / Pending(노드 밖)
 export type PodState = 'running' | 'starting' | 'waiting'
@@ -37,6 +37,7 @@ export type ClusterData = {
   readonly readyNodes: number // 머리의 "노드 N": 클러스터의 뜬 노드 수
   readonly usage: ResourceUsage // 머리의 채움: 뜬 노드에 놓인 파드의 요청량 합과 뜬 노드의 줄 수 있는 양 합
   readonly cappedBy: CappedBy | null
+  readonly regionCode: RegionCode // 클러스터가 있는 리전(SPEC-018). 가용 영역의 이름이 여기서 나온다
   readonly instanceType: InstanceType // 모든 노드가 같다
   readonly nodes: readonly ClusterNode[] // 클러스터의 모든 노드, 번호 차례. 칸은 모든 Deployment 의 파드다(SPEC-010)
   readonly waiting: number // 클러스터의 자리 없는 파드 수(모든 Deployment)

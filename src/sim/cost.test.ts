@@ -1,21 +1,21 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { Architecture, SimElement } from './architecture'
+import { FIRST_REGION_ID, type Architecture, type ClusterSettings, type SimElement } from './architecture'
 import { costOf, type Cost, type CostSource } from './cost'
 import { exampleById } from './examples'
-import { DEFAULT_CLUSTER, PRODUCTS, type ProductId } from './products'
+import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly, type ProductId } from './products'
 import { createState, readResult, type SimState } from './step'
-import { cache, clusterWith, compute, connect, db, externalApi, HUNDRED, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
+import { cache, clusterOf, clusterWith, compute, connect, db, externalApi, HUNDRED, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
 
 function architectureOf(elements: readonly SimElement[], cluster = DEFAULT_CLUSTER): Architecture {
-  return { duration: 300, cluster, elements, connections: [] }
+  return { duration: 300, regions: seoulOnly(cluster), elements, connections: [] }
 }
 
 // 요소마다의 초당 양과 한 건에 걸리는 시간을 적어 만든 결과. nodes 는 노드 수
 function resultOf(flows: Record<string, { incoming?: number; outgoing?: number; serviceTime?: number }> = {}, nodes: number | null = null): CostSource {
   return {
     elements: new Map(Object.entries(flows).map(([id, flow]) => [id, { incoming: 0, outgoing: 0, serviceTime: 0, ...flow }])),
-    cluster: nodes === null ? null : { nodes: Array.from({ length: nodes }) },
+    clusters: new Map(nodes === null ? [] : [[FIRST_REGION_ID, { nodes: Array.from({ length: nodes }) }]]),
   }
 }
 
@@ -51,7 +51,7 @@ describe('SPEC-013 비용 보기 — EKS', () => {
     const { lines } = costOf(architectureOf(elements), resultOf({}, 4))
     expect(lines.map(({ id, unit }) => id ?? unit)).toEqual(['db', 'cluster', 'alb'])
     // 0.10 + 4 × 0.1003
-    expect(lines[1]).toEqual({ id: null, unit: 'cluster', hourly: expect.closeTo(0.5012, 12), clusterPrice: 0.1, instanceType: 'm7g.large', nodes: 4 })
+    expect(lines[1]).toEqual({ id: null, unit: 'cluster', region: FIRST_REGION_ID, hourly: expect.closeTo(0.5012, 12), clusterPrice: 0.1, instanceType: 'm7g.large', nodes: 4 })
   })
 
   it('AC-3 Deployment 가 없으면 클러스터 값도 없다. Lambda 만 있어도 그렇다', () => {
@@ -64,7 +64,7 @@ describe('SPEC-013 비용 보기 — EKS', () => {
     const autoscale = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 8, interval: 1, scaleDownWait: 0, startupTime: 1 }
     const busy: Architecture = {
       duration: 300,
-      cluster: clusterWith({ callInterval: 1, startupTime: 10, emptyWait: 5 }),
+      regions: seoulOnly(clusterWith({ callInterval: 1, startupTime: 10, emptyWait: 5 })),
       elements: [source('user', 1000), compute('api', { ...HUNDRED, count: 4, autoscale })],
       connections: [connect('user', 'api')],
     }
@@ -74,13 +74,13 @@ describe('SPEC-013 비용 보기 — EKS', () => {
     const calling = run(busy, 5 * ONE_SECOND, first)
     const grown = run(busy, 20 * ONE_SECOND, calling)
     const shrunk = run(quiet, 60 * ONE_SECOND, grown)
-    expect([first, calling, grown, shrunk].map((state) => readResult(state).cluster?.nodes.map(({ up }) => up))).toEqual([[true], [true, false], [true, true], [true]])
+    expect([first, calling, grown, shrunk].map((state) => clusterOf(readResult(state)).nodes.map(({ up }) => up))).toEqual([[true], [true, false], [true, true], [true]])
     // 노드 하나 0.10 + 0.1003, 둘 0.10 + 2 × 0.1003
     expect([costAt(busy, first), costAt(busy, calling), costAt(busy, grown), costAt(quiet, shrunk)].map(({ hourly }) => Number(hourly.toFixed(9)))).toEqual([0.2003, 0.3006, 0.3006, 0.2003])
   })
 
   it('AC-4 인스턴스 종류를 바꾸면 노드의 값이 그 인스턴스의 것이 된다', () => {
-    const hourlyWith = (cluster: Architecture['cluster']) => costOf(architectureOf([compute('api')], cluster), resultOf({}, 3)).hourly
+    const hourlyWith = (cluster: ClusterSettings) => costOf(architectureOf([compute('api')], cluster), resultOf({}, 3)).hourly
     expect(hourlyWith(clusterWith({ instanceType: 'm7g.large' }))).toBeCloseTo(0.4009, 12) // 0.10 + 3 × 0.1003
     expect(hourlyWith(clusterWith({ instanceType: 'r7g.large' }))).toBeCloseTo(0.4876, 12) // 0.10 + 3 × 0.1292
     expect(hourlyWith(clusterWith({ instanceType: 'm7g.2xlarge' }))).toBeCloseTo(1.3036, 12) // 0.10 + 3 × 0.4012

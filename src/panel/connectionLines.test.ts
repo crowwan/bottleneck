@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ConnectionValues } from '../edit/commands'
 import { createConnection, type Architecture, type Connection } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement, DEFAULT_CLUSTER } from '../sim/products'
+import { createElement, seoulOnly } from '../sim/products'
 import { connectionLinesOf, type ConnectionLine } from './connectionLines'
 import type { NumberLine } from './elementLines'
 import { screenText } from './units'
@@ -38,7 +38,7 @@ function numbersOf(lines: readonly ConnectionLine[]): NumberLine<ConnectionValue
 // 기준 예시의 ALB 에서 API 서버 셋으로 나가는 호출(c2, c8, c9)
 const ALB_TO_THREE: Architecture = {
   duration: 300,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     ...BASELINE_ARCHITECTURE.elements,
     createElement('eks', { id: 'api2', name: 'API 서버 2', x: 400, y: 360 }),

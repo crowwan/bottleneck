@@ -55,10 +55,10 @@ export function DiagramFrameSection() {
           <figure key={caption}>
             <div className="catalog-frame" style={{ width: outer.width, height: outer.height }}>
               <div className="catalog-frame-block" style={{ left: -outer.x, top: -outer.y }}>
-                <DiagramFrames frames={DIAGRAM_FRAMES} homes={homes} />
+                <DiagramFrames frames={DIAGRAM_FRAMES} regionCode="ap-northeast-2" homes={homes} />
                 <ClusterFrame rect={DIAGRAM_CLUSTER} selected={false}>
                   <ClusterFrameHead head={CALM} selected={false} onSelect={null} />
-                  <ZoneBand zones={zonesOf(CALM)} frameWidth={DIAGRAM_CLUSTER.width} />
+                  <ZoneBand zones={zonesOf(CALM)} regionCode="ap-northeast-2" frameWidth={DIAGRAM_CLUSTER.width} />
                 </ClusterFrame>
                 {DIAGRAM.map(({ id, kind, name, x, y }) => (
                   <div key={id} className="catalog-frame-block" style={{ left: x, top: y }}>
@@ -87,7 +87,7 @@ export function FrameSections() {
             <div className="catalog-frame" style={{ width: FRAME.width, height: FRAME.height }}>
               <ClusterFrame rect={{ ...FRAME, x: 0, y: 0 }} selected={selected}>
                 <ClusterFrameHead head={head} selected={selected} onSelect={pressable ? noop : null} onEnter={pressable ? noop : undefined} />
-                <ZoneBand zones={zonesOf(head)} frameWidth={FRAME.width} />
+                <ZoneBand zones={zonesOf(head)} regionCode="ap-northeast-2" frameWidth={FRAME.width} />
               </ClusterFrame>
               <div className="catalog-frame-block" style={{ left: -FRAME.x, top: -FRAME.y }}>
                 <ElementBlock kind="compute" name="API 서버" state="warn" usage={0.9} primary="90%" />

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createConnection, DEFAULT_DURATION, type Architecture, type AutoscaleSettings, type ComputeElement, type InstanceType, type NodeSettings, type PodRequests } from '../sim/architecture'
+import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type AutoscaleSettings, type ComputeElement, type InstanceType, type NodeSettings, type PodRequests } from '../sim/architecture'
 import type { ClusterResult, PodPhase, PodResult } from '../sim/cluster'
-import { createElement, PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
+import { createElement, PRODUCTS, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type SimResult, type SimState } from '../sim/step'
+import { clusterOf } from '../sim/testing'
 import { createClusterHeadReader } from '../display/clusterHead'
 import type { ShownCluster } from '../display/shownCluster'
 import { MAX_WAITING_PODS, type ClusterData, type ClusterPod } from './clusterData'
@@ -36,7 +37,8 @@ function statesOf(data: ClusterData | null): string[][] {
 
 // 받은 Deployment 들의 문서가 낸 모습
 function shownOf(cluster: ClusterResult, elements: readonly ComputeElement[], nodes: Partial<NodeSettings> = {}): ShownCluster {
-  return { cluster, drawn: { duration: DEFAULT_DURATION, cluster: { nodes: { ...DEFAULT_CLUSTER.nodes, ...nodes } }, elements, connections: [] } }
+  const regions = seoulOnly({ nodes: { ...DEFAULT_CLUSTER.nodes, ...nodes } })
+  return { cluster, region: regions[0], drawn: { duration: DEFAULT_DURATION, regions, elements, connections: [] } }
 }
 
 type Change = { count?: number; requests?: PodRequests; autoscale?: Partial<AutoscaleSettings> }
@@ -47,6 +49,7 @@ function eks(id: string, { count = 3, requests = EKS.requests, autoscale }: Chan
     name: id,
     x: 0,
     y: 0,
+    region: FIRST_REGION_ID,
     product: 'eks',
     kind: 'compute',
     settings: { ...EKS, count, requests, autoscale: { ...EKS.autoscale, enabled: true, ...autoscale } },
@@ -59,7 +62,7 @@ function architectureWith(compute: ComputeElement): Architecture {
   if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
   return {
     duration: DEFAULT_DURATION,
-    cluster: DEFAULT_CLUSTER,
+    regions: seoulOnly(),
     elements: [{ ...user, settings: { ...user.settings, requestsPerSecond: 600 } }, compute],
     connections: [createConnection('c1', 'user', compute.id)],
   }
@@ -83,12 +86,12 @@ function unused(): never {
 const edited = (current: Architecture, stepped: Architecture, state: SimState) => ({
   current,
   stepped,
-  nextCluster: () => readResult(step(current, state)).cluster,
+  nextCluster: (region: string) => readResult(step(current, state)).clusters.get(region) ?? null,
 })
 
 describe('SPEC-006 클러스터 칸의 그릴 값', () => {
   it('AC-18 AC-19·SPEC-012 노드마다 놓인 파드만 있고(빈자리 칸은 없다), 자리 없는 수는 따로다', () => {
-    const data = clusterDataOf(GROWING, [API], 'api', null)
+    const data = clusterDataOf(GROWING, [API], 'api', null, 'ap-northeast-2')
 
     expect(statesOf(data)).toEqual([
       ['running', 'running', 'running', 'running'],
@@ -100,7 +103,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
   })
 
   it('AC-26 요약 문장에 노드와 파드의 수가 있고, 0 인 것은 빼고, 걸린 까닭은 뒤에 붙는다', () => {
-    const summary = (cluster: ClusterResult, cappedBy: ClusterData['cappedBy'] = null) => clusterDataOf(cluster, [API], 'api', cappedBy).summary
+    const summary = (cluster: ClusterResult, cappedBy: ClusterData['cappedBy'] = null) => clusterDataOf(cluster, [API], 'api', cappedBy, 'ap-northeast-2').summary
     expect(summary(GROWING)).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. CPU 82%, 메모리 48%. API 서버 파드 Running 5, ContainerCreating 2, Pending 1')
     expect(summary({ ...GROWING, pending: [], nodes: GROWING.nodes.slice(0, 1) })).toBe('EKS 클러스터. 노드 1. CPU 93%, 메모리 54%. API 서버 파드 Running 4')
     expect(summary({ ...GROWING, pending: [{ deployment: 'api', count: 999_968 }], nodes: [] }, 'nodes')).toBe(
@@ -147,32 +150,32 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     const nodeMarks = (data: ClusterData | null) => data?.nodes.map(({ pods }) => marksOf(pods))
 
     it('AC-24 어느 것을 골라도 모든 Deployment 의 파드가 놓인 노드에 있고, 머리의 파드 수는 고른 것의 것이다', () => {
-      const api = clusterDataOf(SHARED, [API, WORKER], 'api', null)
+      const api = clusterDataOf(SHARED, [API, WORKER], 'api', null, 'ap-northeast-2')
       expect(statesOf(api)).toEqual([
         ['running', 'running', 'running', 'running'],
         ['starting'],
       ])
       expect(api).toMatchObject({ name: 'API 서버', running: 2, readyNodes: 2, waiting: 5, hasOthers: true })
-      const worker = clusterDataOf(SHARED, [API, WORKER], 'worker', null)
+      const worker = clusterDataOf(SHARED, [API, WORKER], 'worker', null, 'ap-northeast-2')
       expect(worker).toMatchObject({ name: '워커', running: 2, waiting: 5, hasOthers: true })
       expect(statesOf(worker)).toEqual(statesOf(api))
     })
 
     it('AC-25 고른 Deployment 의 파드만 진하고 다른 것은 옅다. 자리 없는 파드도 만든 차례 그대로 갈린다', () => {
-      const api = clusterDataOf(SHARED, [API, WORKER], 'api', null)
+      const api = clusterDataOf(SHARED, [API, WORKER], 'api', null, 'ap-northeast-2')
       expect(nodeMarks(api)).toEqual([
         ['API 서버:running', 'API 서버:running', '워커:running-', '워커:running-'],
         ['워커:starting-'],
       ])
       expect(marksOf(api.waitingPods)).toEqual(['API 서버:waiting', 'API 서버:waiting', 'API 서버:waiting', '워커:waiting-', '워커:waiting-'])
 
-      const worker = clusterDataOf(SHARED, [API, WORKER], 'worker', null)
+      const worker = clusterDataOf(SHARED, [API, WORKER], 'worker', null, 'ap-northeast-2')
       expect(nodeMarks(worker)?.[0]).toEqual(['API 서버:running-', 'API 서버:running-', '워커:running', '워커:running'])
       expect(marksOf(worker.waitingPods)).toEqual(['API 서버:waiting-', 'API 서버:waiting-', 'API 서버:waiting-', '워커:waiting', '워커:waiting'])
     })
 
     it('AC-25 고른 Deployment 가 없으면(클러스터를 고름) 모두 진하고, 머리의 파드 수는 모두를 더한 것이다', () => {
-      const data = clusterDataOf(SHARED, [API, WORKER], null, null)
+      const data = clusterDataOf(SHARED, [API, WORKER], null, null, 'ap-northeast-2')
       const pods = [...data.nodes.flatMap((node) => node.pods), ...data.waitingPods]
       expect(pods.some(({ other }) => other)).toBe(false)
       expect(data).toMatchObject({ name: 'EKS 클러스터', running: 4, readyNodes: 2, waiting: 5, hasOthers: false })
@@ -181,7 +184,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     it('문제 색은 진하게 그리는 파드 가운데 무너진 Deployment 의 Running 에만 있다', () => {
       const downWorker = { ...WORKER, down: true }
       const downsOf = (picked: string | null) =>
-        clusterDataOf(SHARED, [API, downWorker], picked, null).nodes.map(({ pods }) => marksOf(pods).filter((mark) => mark.endsWith('!')))
+        clusterDataOf(SHARED, [API, downWorker], picked, null, 'ap-northeast-2').nodes.map(({ pods }) => marksOf(pods).filter((mark) => mark.endsWith('!')))
       expect(downsOf('worker')).toEqual([['워커:running!', '워커:running!'], []])
       expect(downsOf('api')).toEqual([[], []])
       expect(downsOf(null)).toEqual([['워커:running!', '워커:running!'], []])
@@ -189,15 +192,15 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
 
     it(`자리 없는 파드가 아주 많아도 칸으로 그릴 것은 앞의 ${MAX_WAITING_PODS}개까지다`, () => {
       const pending = [{ deployment: 'worker', count: 6 }, { deployment: 'api', count: 1_000_000 }]
-      const data = clusterDataOf({ ...SHARED, pending }, [API, WORKER], 'api', null)
+      const data = clusterDataOf({ ...SHARED, pending }, [API, WORKER], 'api', null, 'ap-northeast-2')
       expect(data.waiting).toBe(1_000_006)
       expect(data.waitingPods.map(({ other }) => other)).toEqual([...Array.from({ length: 6 }, () => true), false, false])
     })
 
     it('AC-30 요약 문장은 고른 것과 상관없이 Deployment 마다의 수를 요소 목록의 차례로 읽는다', () => {
       const text = 'EKS 클러스터. 노드 2. CPU 58%, 메모리 34%. API 서버 파드 Running 2, Pending 3. 워커 파드 Running 2, ContainerCreating 1, Pending 2'
-      for (const picked of ['api', 'worker', null]) expect(clusterDataOf(SHARED, [API, WORKER], picked, null).summary).toBe(text)
-      expect(clusterDataOf(SHARED, [WORKER, API], 'api', 'nodes').summary).toBe(
+      for (const picked of ['api', 'worker', null]) expect(clusterDataOf(SHARED, [API, WORKER], picked, null, 'ap-northeast-2').summary).toBe(text)
+      expect(clusterDataOf(SHARED, [WORKER, API], 'api', 'nodes', 'ap-northeast-2').summary).toBe(
         'EKS 클러스터. 노드 2. CPU 58%, 메모리 34%. 워커 파드 Running 2, ContainerCreating 1, Pending 2. API 서버 파드 Running 2, Pending 3. 노드 최대',
       )
     })
@@ -288,9 +291,9 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
 
     it('AC-20 클러스터의 채움은 뜬 노드만 더한다: 뜨는 중인 노드의 줄 수 있는 양은 들지 않는다. 고른 것과 상관없다', () => {
       for (const picked of ['api', null]) {
-        expect(clusterDataOf(GROWING, [API], picked, null).usage).toEqual({ used: usedBy(7), allocatable: { cpu: 3860, memory: 15_036 } })
+        expect(clusterDataOf(GROWING, [API], picked, null, 'ap-northeast-2').usage).toEqual({ used: usedBy(7), allocatable: { cpu: 3860, memory: 15_036 } })
       }
-      expect(clusterDataOf({ ...GROWING, nodes: [] }, [API], 'api', null).usage).toEqual({ used: usedBy(0), allocatable: usedBy(0) })
+      expect(clusterDataOf({ ...GROWING, nodes: [] }, [API], 'api', null, 'ap-northeast-2').usage).toEqual({ used: usedBy(0), allocatable: usedBy(0) })
     })
 
     it('AC-22 고른 Deployment 의 파드가 빈 노드에도 들어가지 않으면 "노드보다 큰 파드", 클러스터를 골랐으면 그런 것이 하나라도 있을 때다', () => {
@@ -342,7 +345,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
 
     function shared(max: number): Architecture {
       const architecture = architectureWith(api)
-      return { ...architecture, cluster: nodes(max), elements: [...architecture.elements, worker] }
+      return { ...architecture, regions: seoulOnly(nodes(max)), elements: [...architecture.elements, worker] }
     }
 
     it('AC-27 머리는 클러스터의 이름과 모두를 더한 파드 수이고, 걸린 까닭은 노드 최대만이다. 파드 최대는 그 Deployment 를 골랐을 때만 붙는다', () => {
@@ -382,7 +385,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
         return head
       }
       // 노드가 뜨고 노드 최대에 걸리기까지
-      const growing: Architecture = { ...architectureWith(eks('api')), cluster: nodes(2) }
+      const growing: Architecture = { ...architectureWith(eks('api')), regions: seoulOnly(nodes(2)) }
       const seen = new Set<string>()
       let state = createState(growing)
       for (let capped = false; !capped; ) {
@@ -396,10 +399,10 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
 
       const result = readResult(state)
       // 멈춘 채 노드 최대를 올려도 이어 가기 전에는 걸린 채다
-      expect(expectAgree(null, edited({ ...growing, cluster: nodes(5) }, growing, state), result)?.capped).toBe(true)
+      expect(expectAgree(null, edited({ ...growing, regions: seoulOnly(nodes(5)) }, growing, state), result)?.capped).toBe(true)
       // 멈춘 채 놓은 것을 고르면 둘 다 다음 걸음의 모습이다
       const added = eks('added', { count: 6 })
-      const next: Architecture = { ...growing, cluster: nodes(5), elements: [...growing.elements, added] }
+      const next: Architecture = { ...growing, regions: seoulOnly(nodes(5)), elements: [...growing.elements, added] }
       expect(expectAgree(null, edited(next, growing, state), result)).toMatchObject({ up: 1, starting: 1 })
       expect(expectAgree(added, edited(next, growing, state), result)?.up).toBeGreaterThan(1)
     })
@@ -418,8 +421,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       for (let count = 0; count < 150 / 0.05; count += 1) {
         state = step(architecture, state)
         const result = readResult(state)
-        const { cluster } = result
-        if (cluster === null) throw new Error('클러스터가 없다')
+        const cluster = clusterOf(result)
         const data = read(api, same(architecture), result)
         clusters.add(cluster)
         drawn.add(data)
@@ -431,7 +433,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
         expect(data?.waiting).toBe(result.elements.get('api')?.unplaced)
       }
       // 노드가 늘 만큼 돌았고, 새로 만든 것은 모습·걸린 까닭·무너짐이 바뀐 때뿐이다
-      expect(readResult(state).cluster?.nodes.length).toBeGreaterThan(1)
+      expect(clusterOf(readResult(state)).nodes.length).toBeGreaterThan(1)
       expect(drawn.size).toBe(marks.size)
     })
 

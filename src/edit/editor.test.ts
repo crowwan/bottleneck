@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
-import { DEFAULT_CLUSTER } from '../sim/products'
 import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { BLANK_ARCHITECTURE, EXAMPLES } from '../sim/examples'
+import { seoulOnly } from '../sim/products'
+import { nodesOf } from '../sim/testing'
 import { validateArchitecture } from '../sim/validate'
 import type { EditCommand } from './commands'
 import {
@@ -52,7 +53,7 @@ function positionOf(architecture: Architecture, id: string) {
 function ids(architecture: Architecture) {
   return {
     duration: 300,
-    cluster: DEFAULT_CLUSTER,
+    regions: seoulOnly(),
     elements: architecture.elements.map((element) => element.id),
     connections: architecture.connections.map((connection) => connection.id),
   }
@@ -75,10 +76,10 @@ describe('SPEC-003 되돌리기 기록', () => {
     const edited = applyAll(createEditor(BASE), [
       { type: 'addElement', kind: 'compute', x: 1000, y: 0 },
       move('api', 0, 400),
-      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 900, shape: 'flat' } } },
+      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 900, shape: 'flat', location: 'korea' } } },
     ])
     const once = undo(edited)
-    expect(once.present.elements.find((element) => element.id === 'user')?.settings).toEqual({ requestsPerSecond: 500, shape: 'flat' })
+    expect(once.present.elements.find((element) => element.id === 'user')?.settings).toEqual({ requestsPerSecond: 500, shape: 'flat', location: 'korea' })
     expect(positionOf(once.present, 'api')).toEqual({ x: 400, y: 400 })
 
     const thrice = undo(undo(once))
@@ -93,7 +94,7 @@ describe('SPEC-003 되돌리기 기록', () => {
 
   it('SPEC-005 AC-12 모양 바꾸기와 길이 바꾸기가 각각 한 단계이고, 같은 길이를 다시 고르면 단계가 없다', () => {
     const edited = applyAll(createEditor(BASE), [
-      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 500, shape: 'spike' } } },
+      { type: 'setSettings', id: 'user', change: { kind: 'source', settings: { requestsPerSecond: 500, shape: 'spike', location: 'korea' } } },
       { type: 'setDuration', duration: 600 },
       { type: 'setDuration', duration: 600 },
     ])
@@ -258,7 +259,7 @@ describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
     const idOf = (id: string): string => renamed.get(id) ?? id
     const file: Architecture = {
       duration: 300,
-      cluster: DEFAULT_CLUSTER,
+      regions: seoulOnly(),
       elements: BASE.elements.map((element) => ({ ...element, id: idOf(element.id) })),
       connections: BASE.connections.map((connection, index) => ({
         ...connection,
@@ -283,7 +284,7 @@ describe('SPEC-008·SPEC-010 확장 방식·클러스터의 값 바꾸기와 되
   it.each<[string, EditCommand]>([
     ['파드 방식', { type: 'setScaleMethod', id: 'api', target: 'pods', method: 'queue' }],
     ['노드 방식', { type: 'setScaleMethod', target: 'nodes', method: 'clusterAutoscaler' }],
-    ['클러스터의 값', { type: 'setNodes', nodes: { ...BASE.cluster.nodes, max: 20 } }],
+    ['클러스터의 값', { type: 'setNodes', nodes: { ...nodesOf(BASE), max: 20 } }],
   ])('AC-17·SPEC-010 AC-36 %s 을(를) 바꾼 것은 되돌리기 한 단계이고, 되돌리면 값이 모두 앞의 것이다', (_, command) => {
     const start = createEditor(BASE)
     const changed = apply(start, command)

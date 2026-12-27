@@ -7,7 +7,7 @@ import { blockNamed, blocksOf, boxOf, exportFile, importFile, nameButtonOf, open
 
 type Counts = { api: number; worker: number; nodeMax: number; traffic?: number }
 type SavedElement = { id: string; name: string; settings: { count?: number; requestsPerSecond?: number; shape?: string; autoscale?: { enabled: boolean } } }
-type SavedFile = { name: string; cluster: { nodes: { min: number; max: number } }; elements: SavedElement[] }
+type SavedFile = { name: string; regions: Array<{ cluster: { nodes: { min: number; max: number } } }>; elements: SavedElement[] }
 
 // "쉬다가 깨어나는 워커"의 API 서버와 워커를 파드 수가 정해진 Deployment 둘로 바꾼 파일로 연다(노드 하나에 파드 넷)
 async function openShared(page: Page, { api, worker, nodeMax, traffic }: Counts): Promise<void> {
@@ -28,8 +28,8 @@ async function openShared(page: Page, { api, worker, nodeMax, traffic }: Counts)
       settings.shape = 'flat' // 예시는 "몰아서"라 처음 1분은 아무것도 오지 않는다
     }
   }
-  saved.cluster.nodes.min = 1
-  saved.cluster.nodes.max = nodeMax
+  saved.regions[0].cluster.nodes.min = 1
+  saved.regions[0].cluster.nodes.max = nodeMax
   saved.name = '나눠 쓰는 클러스터'
   await importFile(page, { name: 'shared.json', text: JSON.stringify(saved) })
   await expect(nameButtonOf(page)).toContainText(saved.name)

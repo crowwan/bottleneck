@@ -4,6 +4,8 @@ import { formatCount } from '../display/format'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { RESOURCE_LABELS, resourceText, type Resource } from '../display/resourceText'
 import { formatUsage, formatWhole } from '../display/tipFormat'
+import type { RegionCode } from '../sim/architecture'
+import { REGION_INFO, zonePrefixOf } from '../sim/regions'
 import type { CappedBy, ClusterData, ClusterNode, ClusterPod, PodState, ResourceUsage, WorkloadCounts } from './clusterData'
 
 // 파드의 상태. 범례(설명도)·올리면 뜨는 정보·요약 문장·"Pending N" 이 같이 쓴다
@@ -20,14 +22,23 @@ export const NO_NODES_LABEL = '노드가 없습니다'
 
 const NBSP = '\u00a0' // 줄이 바뀌지 않는 빈칸
 const NODE_STARTING_LABEL = '뜨는 중' // 노드의 상태. 파드의 상태와 달리 한글 그대로다
-export const ZONES = ['a', 'b', 'c'] as const
+export const ZONES = ['a', 'b', 'c'] as const // 리전마다 쓰는 영역의 첫째 · 둘째 · 셋째 자리. 화면의 이름은 zoneNameOf
 export type Zone = (typeof ZONES)[number]
-export const REGION_PREFIX = 'ap-northeast-' // 가용 영역의 이름은 이 뒤에 "2a"
 const MAX_SUMMARY_WORKLOADS = 4 // 요약 문장이 수를 읽는 Deployment 의 끝
 
 // 가용 영역은 번호 차례로 돌아간다. 그림만이고 계산에는 쓰지 않는다
 export function zoneOf(number: number): Zone {
   return ZONES[(number - 1) % ZONES.length]
+}
+
+// 가용 영역의 줄인 이름: 서울은 "2a", 도쿄의 둘째는 "1c"(SPEC-018)
+export function zoneNameOf(code: RegionCode, zone: Zone): string {
+  return REGION_INFO[code].zones[ZONES.indexOf(zone)]
+}
+
+// 가용 영역의 온 이름: "ap-northeast-2a"
+export function fullZoneNameOf(code: RegionCode, zone: Zone): string {
+  return `${zonePrefixOf(code)}${zoneNameOf(code, zone)}`
 }
 
 // 노드 상자의 머리: "노드 3"·"뜨는 중". 영역은 묶음의 이름표가 말한다
@@ -41,8 +52,8 @@ export function nodeNameOf(number: number): string {
 }
 
 // 노드의 카드에서 이름 아래: "ap-northeast-2a", 뜨는 중이면 "ap-northeast-2a · 뜨는 중"
-export function nodePlaceText({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>): string {
-  const zone = `${REGION_PREFIX}2${zoneOf(number)}`
+export function nodePlaceText({ number, ready }: Pick<ClusterNode, 'number' | 'ready'>, code: RegionCode): string {
+  const zone = fullZoneNameOf(code, zoneOf(number))
   return ready ? zone : `${zone} · ${NODE_STARTING_LABEL}`
 }
 

@@ -6,13 +6,13 @@
 // 일곱째 "메모리가 먼저 차는 워커" 는 SPEC-012 AC-28(모양 "갑자기"를 끝까지, 인스턴스 종류를 바꿔 한 번 더)
 // 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008·SPEC-010·SPEC-012 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Architecture, InstanceType, NodeSettings } from './architecture'
+import type { Architecture, InstanceType } from './architecture'
 import { exampleById, type ExampleId } from './examples'
 import { INSTANCES } from './instances'
 import { NODE_METHOD_DEFAULTS } from './methods'
 import { emptyRoomOf, fitOf } from './room'
 import { createState, readResult, step, type ElementResult, type QueueResult, type SimResult } from './step'
-import { clusterOf, elementOf, ONE_SECOND, run } from './testing'
+import { clusterOf, elementOf, ONE_SECOND, run, withNodes } from './testing'
 
 // 슬라이더 끝은 처음 값의 4배다(src/controls/traffic.ts 의 sliderMax). src/sim 은 화면 쪽(controls)을 가져올 수 없어 여기에 적는다
 const SLIDER_RANGE = 4
@@ -33,11 +33,6 @@ function withTraffic(architecture: Architecture, requestsPerSecond: number): Arc
       element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond } } : element,
     ),
   }
-}
-
-// 클러스터의 노드 설정값 몇 개만 바꾼 아키텍처
-function withNodes(architecture: Architecture, change: Partial<NodeSettings>): Architecture {
-  return { ...architecture, cluster: { nodes: { ...architecture.cluster.nodes, ...change } } }
 }
 
 function runSixtySeconds(id: ExampleId, requestsPerSecond: number): SimResult {

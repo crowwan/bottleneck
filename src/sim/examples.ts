@@ -1,10 +1,10 @@
 // 예시 일곱과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
-import { createConnection, DEFAULT_DURATION, type Architecture, type ClusterSettings, type SimElement } from './architecture'
+import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type ClusterSettings, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
-import { createElement, DEFAULT_CLUSTER, PRODUCTS } from './products'
+import { createElement, DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 
 export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker'
 
@@ -33,7 +33,7 @@ function withTraffic(element: SimElement, requestsPerSecond: number): SimElement
 // 캐시가 없어 DB 가 모든 요청을 받는다(처리 한도 초당 400). 처음 200 은 사용률 50%, 슬라이더 끝 800 에서 DB 가 먼저 무너진다
 const API_DB: Architecture = {
   duration: DEFAULT_DURATION,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     withTraffic(fromBaseline('user'), 200),
     fromBaseline('alb'),
@@ -47,7 +47,7 @@ const API_DB: Architecture = {
 // DB 로 가는 것은 적중률 70% 에서 남은 30%: 첫 예시의 끝 800 에서도 DB 는 240(60%)
 const CACHED_API: Architecture = {
   duration: DEFAULT_DURATION,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     fromBaseline('user'),
     fromBaseline('alb'),
@@ -70,7 +70,7 @@ const CACHED_API: Architecture = {
 // RDS 보통(800)이면 그 6초에 무너진다. 크게면 그때 50%, 꼭대기에서 37.5% 다
 const AUTOSCALE_API: Architecture = {
   duration: DEFAULT_DURATION,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     {
       id: 'user',
@@ -79,7 +79,7 @@ const AUTOSCALE_API: Architecture = {
       y: 0,
       product: 'user',
       kind: 'source',
-      settings: { requestsPerSecond: 600, shape: 'spike' },
+      settings: { requestsPerSecond: 600, shape: 'spike', location: 'korea' },
     },
     fromBaseline('alb'),
     // 제품 기본값에서 파드 3, 자동 확장 켬
@@ -89,6 +89,7 @@ const AUTOSCALE_API: Architecture = {
       x: 480,
       y: 0,
       product: 'eks',
+      region: FIRST_REGION_ID,
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 3, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true } },
     },
@@ -106,7 +107,7 @@ const AUTOSCALE_API: Architecture = {
 const IDLE_WORKER_CLUSTER: ClusterSettings = { nodes: { ...DEFAULT_CLUSTER.nodes, min: 3, max: 20 } }
 const IDLE_WORKER: Architecture = {
   duration: DEFAULT_DURATION,
-  cluster: IDLE_WORKER_CLUSTER,
+  regions: seoulOnly(IDLE_WORKER_CLUSTER),
   elements: [
     {
       id: 'user',
@@ -115,7 +116,7 @@ const IDLE_WORKER: Architecture = {
       y: 0,
       product: 'user',
       kind: 'source',
-      settings: { requestsPerSecond: 300, shape: 'burst' },
+      settings: { requestsPerSecond: 300, shape: 'burst', location: 'korea' },
     },
     createElement('eks', { id: 'api', name: 'API 서버', x: 420, y: 0 }),
     createElement('sqs', { id: 'queue', name: '큐', x: 180, y: 400 }),
@@ -126,6 +127,7 @@ const IDLE_WORKER: Architecture = {
       x: 420,
       y: 180,
       product: 'eks',
+      region: FIRST_REGION_ID,
       kind: 'compute',
       settings: {
         ...PRODUCTS.eks.settings,
@@ -150,7 +152,7 @@ const IDLE_WORKER: Architecture = {
 // 클러스터는 기본값이다: 노드 최대 10 의 마흔 자리에 api 의 파드 최대 30 과 worker 여섯이 다 들어간다
 const SHARED_NODES: Architecture = {
   duration: DEFAULT_DURATION,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     {
       id: 'user',
@@ -159,7 +161,7 @@ const SHARED_NODES: Architecture = {
       y: 0,
       product: 'user',
       kind: 'source',
-      settings: { requestsPerSecond: 500, shape: 'spike' },
+      settings: { requestsPerSecond: 500, shape: 'spike', location: 'korea' },
     },
     createElement('alb', { id: 'alb', name: 'ALB', x: 220, y: 0 }),
     {
@@ -168,6 +170,7 @@ const SHARED_NODES: Architecture = {
       x: 480,
       y: 0,
       product: 'eks',
+      region: FIRST_REGION_ID,
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 2, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true } },
     },
@@ -178,6 +181,7 @@ const SHARED_NODES: Architecture = {
       x: 480,
       y: 180,
       product: 'eks',
+      region: FIRST_REGION_ID,
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 6 },
     },
@@ -197,7 +201,7 @@ const SHARED_NODES: Architecture = {
 // 앞을 Lambda 로 받는 까닭: Deployment 가 워커 하나라 클러스터의 노드가 모두 워커의 것이고, 메모리가 부른 노드 수가 바로 읽힌다
 const MEMORY_WORKER: Architecture = {
   duration: DEFAULT_DURATION,
-  cluster: DEFAULT_CLUSTER,
+  regions: seoulOnly(),
   elements: [
     {
       id: 'user',
@@ -206,7 +210,7 @@ const MEMORY_WORKER: Architecture = {
       y: 0,
       product: 'user',
       kind: 'source',
-      settings: { requestsPerSecond: 1000, shape: 'spike' },
+      settings: { requestsPerSecond: 1000, shape: 'spike', location: 'korea' },
     },
     createElement('lambda', { id: 'intake', name: '접수', x: 420, y: 0 }),
     createElement('sqs', { id: 'queue', name: '큐', x: 180, y: 400 }),
@@ -216,6 +220,7 @@ const MEMORY_WORKER: Architecture = {
       x: 520,
       y: 180,
       product: 'eks',
+      region: FIRST_REGION_ID,
       kind: 'compute',
       settings: {
         ...PRODUCTS.eks.settings,
@@ -275,4 +280,4 @@ export function exampleById(id: ExampleId): Example {
 
 // 빈 캔버스: 요소가 하나도 없는 문서
 export const BLANK_NAME = '이름 없는 아키텍처'
-export const BLANK_ARCHITECTURE: Architecture = { duration: DEFAULT_DURATION, cluster: DEFAULT_CLUSTER, elements: [], connections: [] }
+export const BLANK_ARCHITECTURE: Architecture = { duration: DEFAULT_DURATION, regions: seoulOnly(), elements: [], connections: [] }

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { PRODUCTS } from '../sim/products'
+import { PRODUCTS, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type SimResult } from '../sim/step'
 import { ROOMY_CLUSTER, clusterWith,
   compute,
@@ -67,7 +67,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
     it('SPEC-005 발생원의 "초당 N" 은 꼭대기(설정값)가 아니라 그 시각에 보내는 양이다', () => {
       const spike: Architecture = {
         duration: 300,
-        cluster: ROOMY_CLUSTER,
+        regions: seoulOnly(ROOMY_CLUSTER),
         elements: [source('user', 800, 'spike'), compute('api', LARGE)],
         connections: [connect('user', 'api')],
       }
@@ -115,7 +115,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
     it('SPEC-016 AC-24 큐에 쌓였는데 꺼내 가는 요소가 없으면 대기 시간이 끝이 없어 "막힘"이고 막대는 꽉 찬다', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: ROOMY_CLUSTER,
+        regions: seoulOnly(ROOMY_CLUSTER),
         elements: [source('user', 100), compute('api', LARGE), queue('queue')],
         connections: [connect('user', 'api'), connect('api', 'queue')],
       }
@@ -127,7 +127,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
       // 자기 일 0, 나가는 호출 없음 → 한 건에 걸리는 시간 0 → 처리 한도 없음(SPEC-001 예외와 경계 상황)
       const architecture: Architecture = {
         duration: 300,
-        cluster: ROOMY_CLUSTER,
+        regions: seoulOnly(ROOMY_CLUSTER),
         elements: [source('user', 100), compute('api', { count: 4, workTime: 0 })],
         connections: [connect('user', 'api')],
       }
@@ -140,7 +140,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
     function computeBlock(count: number): ElementBlockProps {
       const architecture: Architecture = {
         duration: 300,
-        cluster: ROOMY_CLUSTER,
+        regions: seoulOnly(ROOMY_CLUSTER),
         elements: [source('user', 10), compute('api', { ...HUNDRED, count })],
         connections: [connect('user', 'api')],
       }
@@ -180,7 +180,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
       // 꺼내는 요소의 한도 초당 100, 들어오는 양 초당 80 → 80%, 큐는 모두 꺼내져 비어 있다
       const architecture: Architecture = {
         duration: 300,
-        cluster: ROOMY_CLUSTER,
+        regions: seoulOnly(ROOMY_CLUSTER),
         elements: [source('user', 80), compute('api', LARGE), queue('queue'), compute('worker', HUNDRED)],
         connections: [connect('user', 'api'), connect('api', 'queue'), connect('queue', 'worker')],
       }
@@ -205,7 +205,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
       // 두 로드 밸런서가 같은 걸음에 거절로 무너진다. 같은 걸음이면 연결 방향 순서에서 뒤의 것이 먼저 무너진 곳
       const architecture: Architecture = {
         duration: 300,
-        cluster: ROOMY_CLUSTER,
+        regions: seoulOnly(ROOMY_CLUSTER),
         elements: [source('a', 100), source('b', 100), loadBalancer('lbA', 10), loadBalancer('lbB', 10)],
         connections: [connect('a', 'lbA'), connect('b', 'lbB')],
       }
@@ -266,7 +266,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () =>
 
   // 초당 1,000 을 곧장 받는 컴퓨트 하나
   function overloaded(api: Architecture['elements'][number]): Architecture {
-    return { duration: 300, cluster: ROOMY_CLUSTER, elements: [source('user', 1000), api], connections: [connect('user', 'api')] }
+    return { duration: 300, regions: seoulOnly(ROOMY_CLUSTER), elements: [source('user', 1000), api], connections: [connect('user', 'api')] }
   }
 
   function resultAfter(architecture: Architecture, seconds: number): SimResult {
@@ -300,7 +300,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () =>
   })
 
   it('AC-14 노드 최대에 걸려 자리 없는 파드만 남으면 "먼저 무너짐"이다', () => {
-    const architecture = { ...overloaded(growing('api')), cluster: clusterWith({ instanceType: 'c7g.large', max: 1 }) }
+    const architecture = { ...overloaded(growing('api')), regions: seoulOnly(clusterWith({ instanceType: 'c7g.large', max: 1 })) }
     const result = resultAfter(architecture, 6)
 
     expect(elementOf(result, 'api').unplaced).toBeGreaterThan(0)
@@ -311,7 +311,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () =>
     // 같은 걸음에 무너지면 연결 방향 순서에서 뒤의 것(last)이 먼저 무너진 곳이다
     const architecture: Architecture = {
       duration: 300,
-      cluster: ROOMY_CLUSTER,
+      regions: seoulOnly(ROOMY_CLUSTER),
       elements: [source('a', 1000), source('b', 1000), source('c', 1000), growing('full', { max: 1 }), growing('api'), growing('last', { max: 1 })],
       connections: [connect('a', 'full'), connect('b', 'api'), connect('c', 'last')],
     }
@@ -326,7 +326,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () =>
   it('AC-15 따라 무너짐인 컴퓨트는 뜨는 중인 파드가 있어도 "따라 무너짐"이다', () => {
     const architecture: Architecture = {
       duration: 300,
-      cluster: ROOMY_CLUSTER,
+      regions: seoulOnly(ROOMY_CLUSTER),
       elements: [source('user', 1000), growing('api'), db('db', { concurrency: 1 })],
       connections: [connect('user', 'api'), connect('api', 'db')],
     }
@@ -347,7 +347,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () =>
   it('큐 뒤에서 가득 찬 EKS 는 늘어날 것이 있어도 "밀림" 그대로다', () => {
     const architecture: Architecture = {
       duration: 300,
-      cluster: ROOMY_CLUSTER,
+      regions: seoulOnly(ROOMY_CLUSTER),
       elements: [source('user', 1000), compute('api', LARGE), queue('queue'), growing('worker')],
       connections: [connect('user', 'api'), connect('api', 'queue'), connect('queue', 'worker')],
     }
@@ -373,7 +373,7 @@ describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
   // 1:00 에 초당 200 이 몰려온다
   const behindQueue: Architecture = {
     duration: 300,
-    cluster: ROOMY_CLUSTER,
+    regions: seoulOnly(ROOMY_CLUSTER),
     elements: [source('user', 200, 'burst'), compute('api', LARGE), queue('queue'), sleeping('worker')],
     connections: [connect('user', 'api'), connect('api', 'queue'), connect('queue', 'worker')],
   }
@@ -396,7 +396,7 @@ describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
   it('AC-8 호출을 받는 컴퓨트도 0개면 들어오는 것이 없을 때 "쉬는 중", 있으면 "늘리는 중"이다', () => {
     const called: Architecture = {
       duration: 300,
-      cluster: ROOMY_CLUSTER,
+      regions: seoulOnly(ROOMY_CLUSTER),
       elements: [source('user', 50, 'burst'), sleeping('api')],
       connections: [connect('user', 'api')],
     }
@@ -405,8 +405,8 @@ describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
   })
 
   it('도는 파드가 없어도 뜨는 중이거나 자리를 기다리는 파드가 있으면 "쉬는 중"이 아니다', () => {
-    const starting: Architecture = { duration: 300, cluster: ROOMY_CLUSTER, elements: [sleeping('worker')], connections: [] }
-    const raised: Architecture = { duration: 300, cluster: ROOMY_CLUSTER, elements: [sleeping('worker', { min: 1 })], connections: [] }
+    const starting: Architecture = { duration: 300, regions: seoulOnly(ROOMY_CLUSTER), elements: [sleeping('worker')], connections: [] }
+    const raised: Architecture = { duration: 300, regions: seoulOnly(ROOMY_CLUSTER), elements: [sleeping('worker', { min: 1 })], connections: [] }
     const state = run(starting, ONE_SECOND)
     const result = readResult(step(raised, state)) // 파드 최소를 올려 하나가 뜨는 중
 
@@ -419,7 +419,7 @@ describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
   })
 
   it('Lambda 는 개수가 0 이어도 "쉬는 중"이 붙지 않는다', () => {
-    const lambda: Architecture = { duration: 300, cluster: ROOMY_CLUSTER, elements: [compute('api', { count: 0 }, 'lambda')], connections: [] }
+    const lambda: Architecture = { duration: 300, regions: seoulOnly(ROOMY_CLUSTER), elements: [compute('api', { count: 0 }, 'lambda')], connections: [] }
     expect(blockOf(blocksAfter(lambda, 1), 'api')).not.toHaveProperty('badge')
   })
 })

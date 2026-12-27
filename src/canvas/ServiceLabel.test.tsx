@@ -3,9 +3,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { createSimLoop } from '../loop/simLoop'
-import { createConnection, type Architecture, type SimElement } from '../sim/architecture'
+import { createConnection, FIRST_REGION_ID, type Architecture, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { createElement, DEFAULT_CLUSTER, PRODUCTS } from '../sim/products'
+import { createElement, DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from '../sim/products'
 import { manualFrames, manualMotion, manualVisibility } from '../test/frames'
 import { Canvas } from './Canvas'
 
@@ -15,6 +15,7 @@ const GROWING_API: SimElement = {
   name: 'api',
   x: 200,
   y: 0,
+  region: FIRST_REGION_ID,
   product: 'eks',
   kind: 'compute',
   settings: {
@@ -29,7 +30,7 @@ function growing(requestsPerSecond: number): Architecture {
   if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
   return {
     duration: 300,
-    cluster: { nodes: { ...DEFAULT_CLUSTER.nodes, min: 2, max: 2 } },
+    regions: seoulOnly({ nodes: { ...DEFAULT_CLUSTER.nodes, min: 2, max: 2 } }),
     elements: [
       { ...user, settings: { ...user.settings, requestsPerSecond } },
       createElement('lambda', { id: 'hook', name: '웹훅', x: 0, y: 180 }),

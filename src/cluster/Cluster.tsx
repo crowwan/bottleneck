@@ -54,7 +54,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { 
         <span>{usageTexts(usage).join(' · ')}</span>
       </div>
       <div className="cluster-nodes" {...pointer} onScroll={() => onSpot(null)}>
-        <ZoneGroups nodes={nodes} />
+        <ZoneGroups nodes={nodes} regionCode={data.regionCode} />
       </div>
       {/* 노드가 많아도 스크롤 밖에 늘 보인다: 자리 없는 파드와 걸린 까닭 한 줄 */}
       {(waiting > 0 || cappedBy !== null) && (

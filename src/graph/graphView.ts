@@ -139,15 +139,15 @@ export function createOverviewReader(history: GraphHistory): (architecture: Arch
 
 // 기록을 읽어 고른 요소의 그릴 값을 만든다. 기록·시험 길이·고른 요소가 그대로면 앞의 객체를 그대로 준다
 export function createElementReader(history: GraphHistory): (architecture: Architecture, picked: SimElement) => ElementData {
-  let last: { revision: number; duration: number; pickedId: string; showsNodes: boolean; data: ElementData } | null = null
+  let last: { revision: number; duration: number; pickedId: string; region: string | null; data: ElementData } | null = null
   return ({ duration }, picked) => {
     const revision = history.getRevision()
     const pickedId = picked.id
-    const showsNodes = isDeployment(picked) // 고른 채 제품을 바꾸면 달라진다
-    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && last.showsNodes === showsNodes) return last.data
+    const region = isDeployment(picked) ? picked.region : null // 노드를 볼 리전. 고른 채 제품을 바꾸면 달라진다
+    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && last.region === region) return last.data
     const now = history.readPoints(0, Infinity).at(-1)?.at ?? 0
-    const nodeUps = showsNodes ? history.readNodeUps(0, Infinity) : []
-    last = { revision, duration, pickedId, showsNodes, data: elementDataOf(duration, now, picked, history.readElement(pickedId, 0, Infinity), nodeUps, history.readPrevious(pickedId)) }
+    const nodeUps = region !== null ? history.readNodeUps(region, 0, Infinity) : []
+    last = { revision, duration, pickedId, region, data: elementDataOf(duration, now, picked, history.readElement(pickedId, 0, Infinity), nodeUps, history.readPrevious(pickedId)) }
     return last.data
   }
 }

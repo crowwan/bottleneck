@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { onlyElementId, selectedElementIds, type Selection } from '../canvas/selection'
 import type { EntryId } from '../learn/entries'
-import type { Architecture } from '../sim/architecture'
+import { firstRegionOf, regionOf, type Architecture } from '../sim/architecture'
 import { ClusterPanel } from './ClusterPanel'
 import { ConnectionPanel } from './ConnectionPanel'
 import { ElementPanel } from './ElementPanel'
@@ -30,7 +30,6 @@ type SelectedPanelProps = {
 // 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 머리에 "지우기", 맨 아래에 묶음 "알아보기".
 // 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "지우기"와 "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010). 고른 것이 없거나 아키텍처에 없으면 아무것도 그리지 않는다
 export function SelectedPanel({ architecture, selection, actions, folds, badge, now, graph, clusterCounts, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
-  const { nodes } = architecture.cluster
   const clusterTitle = useRef<HTMLHeadingElement>(null)
   // 누른 단추가 앞 패널과 함께 사라지므로, 클러스터의 패널을 바로 그려 그 제목에 포커스를 준다
   function openCluster(): void {
@@ -42,12 +41,15 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
     case undefined:
       return null
     case 'cluster':
-      return <ClusterPanel titleRef={clusterTitle} counts={clusterCounts} now={now} nodes={nodes} actions={actions} folds={folds} onLearn={onLearn} />
+      return <ClusterPanel titleRef={clusterTitle} counts={clusterCounts} now={now} nodes={firstRegionOf(architecture).cluster.nodes} actions={actions} folds={folds} onLearn={onLearn} />
     case 'elements': {
       const elementId = onlyElementId(selection)
       const element = architecture.elements.find((candidate) => candidate.id === elementId)
       // 요소 id 를 key 로: 다른 요소를 고르면 패널의 초안·슬라이더 끝이 그 요소의 것으로 바뀐다
-      if (element) return <ElementPanel key={element.id} element={element} badge={badge} now={now} graph={graph} instanceType={nodes.instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
+      if (element) {
+        const { instanceType } = (regionOf(architecture, element) ?? firstRegionOf(architecture)).cluster.nodes
+        return <ElementPanel key={element.id} element={element} badge={badge} now={now} graph={graph} instanceType={instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
+      }
 
       const ids = selectedElementIds(selection)
       const kinds = architecture.elements.filter(({ id }) => ids.includes(id)).map(({ kind }) => kind)

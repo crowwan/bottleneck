@@ -53,6 +53,9 @@ describe('SPEC-004 저장과 예시 — 파일을 열지 못한 알림의 문장
     ['노드 최소>최대', { code: 'nodeMinAboveMax', target: 'architecture', id: null, field: 'nodes.min' }, '노드 최소가 노드 최대보다 큽니다'],
     ['모양', { code: 'unknownShape', target: 'element', id: 'user', field: 'shape' }, '트래픽의 모양이 일정·서서히·갑자기·계단·몰아서 가운데 하나가 아닙니다'],
     ['시험 길이', { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' }, '시험 길이가 5분이나 10분이 아닙니다'],
+    ['리전의 수', { code: 'regionCount', target: 'architecture', id: null, field: 'regions' }, '리전이 하나도 없거나 셋보다 많습니다'],
+    ['겹친 리전', { code: 'duplicateRegion', target: 'architecture', id: null, field: 'regions' }, '같은 리전이 둘 있습니다'],
+    ['없는 리전', { code: 'unknownRegion', target: 'element', id: 'db', field: 'region' }, '요소가 가리키는 리전이 없습니다'],
   ])('검사에 걸린 문제: %s', (_, problem, reason) => {
     const text = fileFailureText({ code: 'invalid', problems: [problem] })
     expect(text).toBe(`파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(${reason})`)

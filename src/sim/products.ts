@@ -1,6 +1,19 @@
 // 제품 표 (SPEC-001 "제품 (v0.1)"). 제품은 종류의 동작에 기본 설정값만 더한다
 // 시간은 초, 비율은 0~1. 값마다 출처를 적는다: 공개 문서 주소, '임의', '어림'(문서의 숫자에서 어림한 값)
-import type { ClusterSettings, ComputeElement, Kind, KindSettings, PodRequests, SettingsByKind, SimElement } from './architecture'
+import {
+  FIRST_REGION_ID,
+  isInRegion,
+  type Architecture,
+  type ClusterSettings,
+  type ComputeElement,
+  type Kind,
+  type KindSettings,
+  type OutsideKind,
+  type PodRequests,
+  type Region,
+  type SettingsByKind,
+  type SimElement,
+} from './architecture'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 
 export type Source = '임의' | '어림' | `https://${string}`
@@ -16,7 +29,7 @@ export type NetworkPlace =
 type ProductOf<K extends Kind> = {
   readonly kind: K
   readonly name: string
-  readonly network: NetworkPlace
+  readonly network: K extends OutsideKind ? 'internet' : Exclude<NetworkPlace, 'internet'>
   readonly settings: SettingsByKind[K]
   readonly sources: { readonly [Key in keyof SettingsByKind[K]]: Source }
 }
@@ -33,8 +46,8 @@ export const PRODUCTS = {
     kind: 'source',
     name: '사용자',
     network: 'internet',
-    settings: { requestsPerSecond: 500, shape: 'flat' },
-    sources: { requestsPerSecond: '임의', shape: '임의' },
+    settings: { requestsPerSecond: 500, shape: 'flat', location: 'korea' },
+    sources: { requestsPerSecond: '임의', shape: '임의', location: '임의' },
   },
   // ALB 는 공개된 고정 한도가 없다
   alb: {
@@ -132,9 +145,19 @@ export const DEFAULT_CLUSTER: ClusterSettings = {
   nodes: { ...NODE_METHOD_DEFAULTS.karpenter.values, method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10 },
 }
 
+// 처음의 리전: 서울 하나(SPEC-018)
+export function seoulOnly(cluster: ClusterSettings = DEFAULT_CLUSTER): readonly Region[] {
+  return [{ id: FIRST_REGION_ID, code: 'ap-northeast-2', cluster }]
+}
+
 // 클러스터에 속한 워크로드인가(SPEC-010): 제품이 EKS 인 컴퓨트
 export function isDeployment(element: SimElement): element is ComputeElement {
   return element.kind === 'compute' && element.product === 'eks'
+}
+
+// 그 리전의 클러스터에 속한 Deployment 들, 요소 목록의 차례(SPEC-018)
+export function deploymentsIn({ elements }: Architecture, regionId: string): ComputeElement[] {
+  return elements.filter(isDeployment).filter(({ region }) => region === regionId)
 }
 
 // 요소의 자리와 이름. 나머지(종류, 설정값)는 제품에서 온다
@@ -145,9 +168,10 @@ export type ElementPlace = {
   readonly y: number
 }
 
-// 제품을 골라 요소를 만든다. 설정값은 그 제품의 기본값이다
-export function createElement(productId: ProductId, place: ElementPlace): SimElement {
-  return { ...place, product: productId, ...kindSettingsOf(PRODUCTS[productId]) }
+// 제품을 골라 요소를 만든다. 설정값은 그 제품의 기본값이다. region(리전의 id)은 틀 밖의 제품이면 쓰지 않는다
+export function createElement(productId: ProductId, place: ElementPlace, region: string = FIRST_REGION_ID): SimElement {
+  const settings: KindSettings = kindSettingsOf(PRODUCTS[productId])
+  return isInRegion(settings) ? { ...place, product: productId, ...settings, region } : { ...place, product: productId, ...settings }
 }
 
 // 제품에서 종류와 설정값 짝만 꺼낸다. 같은 제품에서 꺼내므로 둘이 어긋나지 않는다

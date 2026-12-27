@@ -2,6 +2,7 @@
 // 문제의 종류는 코드로만 나눈다. 사람이 읽는 글자는 화면이 코드와 값 이름을 보고 붙인다
 import {
   DURATIONS,
+  isInRegion,
   isLoadShape,
   type Architecture,
   type AutoscaleSettings,
@@ -9,8 +10,10 @@ import {
   type Connection,
   type Kind,
   type NodeSettings,
+  type Region,
   type SimElement,
 } from './architecture'
+import { MAX_REGIONS } from './regions'
 
 export type ProblemCode =
   | 'duplicateId' // 같은 id 가 앞에 이미 있다 (요소끼리, 연결끼리 따로 본다)
@@ -25,12 +28,15 @@ export type ProblemCode =
   | 'nodeMinAboveMax' // 노드 최소가 노드 최대보다 크다
   | 'unknownShape' // 발생원의 모양이 다섯(SHAPES) 가운데 하나가 아니다
   | 'unknownDuration' // 시험 길이가 고를 수 있는 것(DURATIONS)이 아니다
+  | 'regionCount' // 리전이 하나도 없거나 셋(MAX_REGIONS)보다 많다(SPEC-018)
+  | 'duplicateRegion' // 같은 코드나 같은 id 의 리전이 둘이다
+  | 'unknownRegion' // 요소가 없는 리전을 가리킨다
 
 export type Problem = {
   readonly code: ProblemCode
   readonly target: 'element' | 'connection' | 'architecture'
-  readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이, 클러스터의 노드)이면 null
-  // 값 이름. 아키텍처는 duration 과 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
+  readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이, 리전, 클러스터의 노드)이면 null
+  // 값 이름. 아키텍처는 duration · regions 와 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
   readonly field: string | null
 }
 
@@ -109,7 +115,8 @@ export function validateArchitecture(architecture: Architecture): readonly Probl
 
   return [
     ...durationProblems(architecture.duration),
-    ...clusterProblems(architecture.cluster),
+    ...regionProblems(architecture),
+    ...architecture.regions.flatMap(({ cluster }) => clusterProblems(cluster)),
     ...duplicateIds('element', elements),
     ...elements.flatMap(elementProblems),
     ...duplicateIds('connection', connections),
@@ -124,6 +131,17 @@ function problemOf(code: ProblemCode, target: Problem['target'], id: string | nu
 
 function durationProblems(duration: number): Problem[] {
   return DURATIONS.some((allowed) => allowed === duration) ? [] : [problemOf('unknownDuration', 'architecture', null, 'duration')]
+}
+
+// 리전의 수와 겹침, 요소가 가리키는 리전(SPEC-018)
+function regionProblems({ regions, elements }: Architecture): Problem[] {
+  const isRepeated = ({ id, code }: Region, index: number) => regions.slice(0, index).some((other) => other.id === id || other.code === code)
+  const ids = new Set(regions.map(({ id }) => id))
+  return [
+    ...(regions.length < 1 || regions.length > MAX_REGIONS ? [problemOf('regionCount', 'architecture', null, 'regions')] : []),
+    ...(regions.some(isRepeated) ? [problemOf('duplicateRegion', 'architecture', null, 'regions')] : []),
+    ...elements.flatMap((element) => (isInRegion(element) && !ids.has(element.region) ? [problemOf('unknownRegion', 'element', element.id, 'region')] : [])),
+  ]
 }
 
 // 클러스터의 값(SPEC-010). Deployment 가 없어도 본다(놓으면 바로 쓰이는 값이다)

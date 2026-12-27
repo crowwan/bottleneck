@@ -21,7 +21,8 @@ describe('SPEC-016 영역 띠', () => {
   })
 
   it('AC-6 읽히는 이름에 영역마다의 노드 수가 있다', () => {
-    expect(zoneBandLabel(zoneNodesOf(nodes(true, true, true, false)))).toBe('가용 영역마다의 노드: 2a 1 뜨는 중 1, 2b 1, 2c 1')
+    expect(zoneBandLabel(zoneNodesOf(nodes(true, true, true, false)), 'ap-northeast-2')).toBe('가용 영역마다의 노드: 2a 1 뜨는 중 1, 2b 1, 2c 1')
+    expect(zoneBandLabel(zoneNodesOf(nodes(true)), 'ap-northeast-1')).toBe('가용 영역마다의 노드: 1a 1, 1c 0, 1d 0') // SPEC-018
   })
 
   it('가장 좁은 틀에도 영역마다 넷까지 들고, 넓으면 더 든다. 넘치면 뒤를 "+N" 의 자리로 비운다', () => {

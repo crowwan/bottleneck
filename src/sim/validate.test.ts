@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, DURATIONS, KINDS, POD_SCALE_METHODS, SHAPES, type Architecture, type AutoscaleSettings, type Connection, type Kind, type NodeSettings, type PodRequests, type SimElement } from './architecture'
+import { createConnection, DURATIONS, isInRegion, KINDS, POD_SCALE_METHODS, SHAPES, type Architecture, type AutoscaleSettings, type Connection, type Kind, type PodRequests, type Region, type RegionCode, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { createElement, DEFAULT_CLUSTER, type ProductId } from './products'
+import { createElement, seoulOnly, type ProductId } from './products'
+import { withNodes } from './testing'
 import { validateArchitecture, type Problem } from './validate'
 
 // 종류마다 아무 제품 하나. 짝 검사는 종류만 본다
@@ -69,7 +70,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it.each(PAIRS)('AC-3 %s → %s 연결은 "이을 수 있는 짝" 표에 있을 때만 통과한다', (fromKind, toKind) => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [elementOf(fromKind, 'a'), elementOf(toKind, 'b')],
         connections: [createConnection('c1', 'a', 'b')],
       }
@@ -90,7 +91,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it('AC-3 방향이 반대인 연결은 같은 짝이 아니다', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [elementOf('compute', 'a'), elementOf('compute', 'b')],
         connections: [createConnection('c1', 'a', 'b'), createConnection('c2', 'b', 'a')],
       }
@@ -102,7 +103,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it('AC-4 두 요소가 서로 부르면 순환을 이루는 연결 둘을 알려 준다', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [elementOf('source', 'user'), elementOf('compute', 'a'), elementOf('compute', 'b')],
         connections: [
           createConnection('in', 'user', 'a'),
@@ -292,7 +293,7 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       ['startupTime', Number.POSITIVE_INFINITY],
       ['startupTime', Number.NaN],
     ] as const)('AC-11 노드의 %s 가 %s 이면 nodes 아래 값 이름으로 알려 준다', (field, value) => {
-      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'architecture', null, `nodes.${field}`)])
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, { [field]: value }))).toEqual([problem('outOfRange', 'architecture', null, `nodes.${field}`)])
     })
 
     // 최소·최대가 저마다 범위 밖이면서 서로 어긋나면 두 문제가 함께 나온다
@@ -300,25 +301,25 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       ['min', 101],
       ['max', 0],
     ] as const)('AC-11 노드의 %s 가 %s 이면 범위와 최소 > 최대를 함께 알려 준다', (field, value) => {
-      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, { [field]: value }))).toEqual([
         problem('outOfRange', 'architecture', null, `nodes.${field}`),
         problem('nodeMinAboveMax', 'architecture', null, 'nodes.min'),
       ])
     })
 
     it('AC-11 노드 최소가 최대보다 크면 자동 확장의 것과 다른 문제로 알려 준다', () => {
-      expect(validateArchitecture(withNodes({ min: 5, max: 4 }))).toEqual([problem('nodeMinAboveMax', 'architecture', null, 'nodes.min')])
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, { min: 5, max: 4 }))).toEqual([problem('nodeMinAboveMax', 'architecture', null, 'nodes.min')])
     })
 
     it.each([
       { min: 1, max: 1, startupTime: 0 },
       { min: 100, max: 100, startupTime: 0.5 },
     ])('AC-11 경계값 %o 은 통과한다', (nodes) => {
-      expect(validateArchitecture(withNodes(nodes))).toEqual([])
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, nodes))).toEqual([])
     })
 
     it('파드 최대가 노드 최대까지 놓이는 수보다 커도 문제가 아니다(걸리는 것을 보는 것이 목적이다)', () => {
-      expect(validateArchitecture(withNodes({ max: 2 }))).toEqual([])
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, { max: 2 }))).toEqual([])
     })
   })
 
@@ -368,14 +369,14 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
       ['emptyWait', -1],
       ['emptyWait', 3601],
     ] as const)('AC-21 노드의 %s 가 %s 이면 nodes 아래 값 이름으로 알려 준다', (field, value) => {
-      expect(validateArchitecture(withNodes({ [field]: value }))).toEqual([problem('outOfRange', 'architecture', null, `nodes.${field}`)])
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, { [field]: value }))).toEqual([problem('outOfRange', 'architecture', null, `nodes.${field}`)])
     })
 
     it('AC-21 경계값은 통과한다', () => {
       expect(validateArchitecture(withAutoscale({ perPod: 1, wakeInterval: 1, scaleDownWait: 0 }))).toEqual([])
       expect(validateArchitecture(withAutoscale({ perPod: 10_000, wakeInterval: 600, scaleDownWait: 3600 }))).toEqual([])
-      expect(validateArchitecture(withNodes({ callInterval: 1, emptyWait: 0 }))).toEqual([])
-      expect(validateArchitecture(withNodes({ callInterval: 600, emptyWait: 3600 }))).toEqual([])
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, { callInterval: 1, emptyWait: 0 }))).toEqual([])
+      expect(validateArchitecture(withNodes(BASELINE_ARCHITECTURE, { callInterval: 600, emptyWait: 3600 }))).toEqual([])
     })
 
     it('AC-9 파드 최소 0 은 사용률 기준이면 자동 확장이 꺼져 있어도 문제이고, 큐 기준이면 통과한다', () => {
@@ -405,12 +406,12 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     it('발생원이 없는 아키텍처는 문제가 아니다', () => {
       const architecture: Architecture = {
         duration: 300,
-        cluster: DEFAULT_CLUSTER,
+        regions: seoulOnly(),
         elements: [elementOf('compute', 'a'), elementOf('db', 'b')],
         connections: [createConnection('c1', 'a', 'b')],
       }
       expect(validateArchitecture(architecture)).toEqual([])
-      expect(validateArchitecture({ duration: 300, cluster: DEFAULT_CLUSTER, elements: [], connections: [] })).toEqual([])
+      expect(validateArchitecture({ duration: 300, regions: seoulOnly(), elements: [], connections: [] })).toEqual([])
     })
   })
 
@@ -470,7 +471,32 @@ function withAutoscale(change: Partial<AutoscaleSettings>): Architecture {
   })
 }
 
-// 클러스터의 노드 설정을 바꾼다
-function withNodes(change: Partial<NodeSettings>): Architecture {
-  return { ...BASELINE_ARCHITECTURE, cluster: { nodes: { ...BASELINE_ARCHITECTURE.cluster.nodes, ...change } } }
-}
+describe('SPEC-018 리전 여럿 — 검사', () => {
+  const [seoul] = BASELINE_ARCHITECTURE.regions
+  const regionsOf = (...codes: readonly RegionCode[]): readonly Region[] => codes.map((code, index) => ({ ...seoul, id: `r${index}`, code }))
+  const withRegions = (regions: readonly Region[]): Architecture => ({ ...BASELINE_ARCHITECTURE, regions })
+
+  it('리전은 하나에서 셋까지다', () => {
+    expect(validateArchitecture(withRegions(regionsOf('ap-northeast-2', 'us-east-1', 'eu-central-1')))).toEqual([])
+    expect(validateArchitecture(withRegions(regionsOf('ap-northeast-2', 'us-east-1', 'eu-central-1', 'ap-northeast-1')))).toEqual([problem('regionCount', 'architecture', null, 'regions')])
+    expect(validateArchitecture({ ...withRegions([]), elements: [], connections: [] })).toEqual([problem('regionCount', 'architecture', null, 'regions')])
+  })
+
+  it('한 문서에서 같은 코드나 같은 id 를 두 번 쓰지 않는다', () => {
+    const [first, second] = regionsOf('ap-northeast-2', 'us-east-1')
+    for (const repeated of [{ ...second, code: first.code }, { ...second, id: first.id }]) {
+      expect(validateArchitecture(withRegions([first, repeated]))).toEqual([problem('duplicateRegion', 'architecture', null, 'regions')])
+    }
+  })
+
+  it('요소가 가리키는 리전이 없으면 문제다. 틀 밖의 것은 리전이 없어 보지 않는다', () => {
+    const inside = BASELINE_ARCHITECTURE.elements.filter(isInRegion).map(({ id }) => id)
+    expect(validateArchitecture(withRegions([{ ...seoul, id: 'r7' }]))).toEqual(inside.map((id) => problem('unknownRegion', 'element', id, 'region')))
+  })
+
+  it('클러스터의 값은 어느 리전의 것이든 본다', () => {
+    const [first, second] = regionsOf('ap-northeast-2', 'us-east-1')
+    const broken = { ...second, cluster: { nodes: { ...second.cluster.nodes, max: 101 } } }
+    expect(validateArchitecture(withRegions([first, broken]))).toEqual([problem('outOfRange', 'architecture', null, 'nodes.max')])
+  })
+})

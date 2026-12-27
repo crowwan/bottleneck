@@ -17,7 +17,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { useCallback, useContext, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
-import type { Architecture, Kind, SimElement } from '../sim/architecture'
+import { firstRegionOf, type Architecture, type Kind, type SimElement } from '../sim/architecture'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
@@ -130,6 +130,7 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
   // 클러스터의 틀(SPEC-010)과 구성도의 틀(SPEC-016). 옮기는 동안 자리를 따라 커지고 줄어든다. 자리·이름·연결이 그대로면 다시 구하지 않는다
   const clusterFrame = useMemo(() => clusterFrameOf(layout), [layout])
   const diagramFrames = useMemo(() => diagramFramesOf(layout.elements, clusterFrame), [layout, clusterFrame])
+  const regionCode = firstRegionOf(architecture).code
   // 가장 바깥의 틀과 모든 블록을 배지 · 이름표까지 감싼 네모. 전체 보기와 처음 자리가 이것에 맞춘다
   const frame = useMemo(() => (layout.elements.length === 0 ? null : unionOf([...layout.elements.map(blockBoxOf), ...diagramFrames.slice(0, 1).map(({ rect }) => rect)])), [layout, diagramFrames])
   const blocks = useMemo(() => createBlockStore(loop), [loop])
@@ -223,11 +224,11 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
             {/* 뷰포트에 붙는 층(까닭은 LiveClusterFrame.tsx) */}
             <EdgeLabelRenderer>
               <GoneRoads />
-              <DiagramFrames frames={diagramFrames} homes={preview.homes} />
+              <DiagramFrames frames={diagramFrames} regionCode={regionCode} homes={preview.homes} />
               <LandingSpots spots={preview.spots} />
               <TraceLabels architecture={layout} />
             </EdgeLabelRenderer>
-            {clusterFrame && <LiveClusterFrame loop={loop} rect={clusterFrame} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} onEnter={onEnterCluster} />}
+            {clusterFrame && <LiveClusterFrame loop={loop} rect={clusterFrame} regionCode={regionCode} pickedId={pickedId} selected={shown?.type === 'cluster'} onSelect={editActions && (() => editActions.select({ type: 'cluster' }))} onEnter={onEnterCluster} />}
             <InitialView refit={!editable} frame={frame} />
             {editable && <UncoverPicked picked={dragging ? null : picked} section={section} />}
             <PlacementHandle ref={ref} frame={frame} section={section} focusRequest={focusRequest} tips={tips} inserting={inserting} onDragOver={setDragged} />

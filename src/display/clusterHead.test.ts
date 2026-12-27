@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
-import { createElement, DEFAULT_CLUSTER } from '../sim/products'
+import { createElement, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type SimState } from '../sim/step'
+import { withNodes } from '../sim/testing'
 import { clusterHeadLabel, clusterHeadOf, createClusterHeadReader } from './clusterHead'
 import type { ClusterArchitectures, ShownCluster } from './shownCluster'
 
@@ -17,13 +18,14 @@ function cluster(ups: readonly boolean[], pending = 0): ClusterResult {
 
 // 노드 최대가 셋인 클러스터의 모습
 function shown(ups: readonly boolean[], pending = 0): ShownCluster {
-  return { cluster: cluster(ups, pending), drawn: { ...architectureWith('api'), cluster: { nodes: { ...DEFAULT_CLUSTER.nodes, max: 3 } } } }
+  const drawn = withNodes(architectureWith('api'), { max: 3 })
+  return { cluster: cluster(ups, pending), region: drawn.regions[0], drawn }
 }
 
 function architectureWith(...ids: string[]): Architecture {
   return {
     duration: 300,
-    cluster: DEFAULT_CLUSTER,
+    regions: seoulOnly(),
     elements: ids.map((id, index) => createElement('eks', { id, name: id, x: index * 200, y: 0 })),
     connections: [],
   }
@@ -31,7 +33,7 @@ function architectureWith(...ids: string[]): Architecture {
 
 // state 는 stepped 로 걸은 상태, current 는 그 뒤에 고친 것
 function readingOf(current: Architecture, stepped: Architecture, state: SimState): ClusterArchitectures {
-  return { current, stepped, nextCluster: () => readResult(step(current, state)).cluster }
+  return { current, stepped, nextCluster: (region) => readResult(step(current, state)).clusters.get(region) ?? null }
 }
 
 describe('SPEC-010 캔버스의 틀 — 머리', () => {

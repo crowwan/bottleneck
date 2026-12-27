@@ -2,6 +2,7 @@
 // 모양 다섯과 발생원이 보내는 양 (SPEC-005 "모양 다섯")
 import { describe, expect, it } from 'vitest'
 import { DURATIONS, SHAPES, type Architecture, type LoadShape } from './architecture'
+import { seoulOnly } from './products'
 import { SHAPE_CORNERS, shapeRatioAt, sourceRateAt } from './shape'
 import { createState, readResult, step, STEP_SECONDS } from './step'
 import { compute, connect, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, run, source, ROOMY_CLUSTER } from './testing'
@@ -50,7 +51,7 @@ const SPEC_POINTS: ReadonlyArray<readonly [LoadShape, number, number]> = [
 const END_RATIOS: Readonly<Record<LoadShape, number>> = { flat: 1, ramp: 0.25, spike: 0.25, step: 0.25, burst: 0 }
 
 function sending(shape: LoadShape, duration: number, peak = 400): Architecture {
-  return { duration, cluster: ROOMY_CLUSTER, elements: [source('s', peak, shape), compute('c', LARGE)], connections: [connect('s', 'c')] }
+  return { duration, regions: seoulOnly(ROOMY_CLUSTER), elements: [source('s', peak, shape), compute('c', LARGE)], connections: [connect('s', 'c')] }
 }
 
 describe('SPEC-005 부하 테스트 모양 — 모양 값', () => {
@@ -63,10 +64,10 @@ describe('SPEC-005 부하 테스트 모양 — 모양 값', () => {
   })
 
   it('그 시각의 양은 꼭대기 × 모양 값이고 반올림하지 않는다', () => {
-    expect(sourceRateAt({ requestsPerSecond: 333, shape: 'spike' }, 300, 0)).toBe(83.25)
-    expect(sourceRateAt({ requestsPerSecond: 333, shape: 'spike' }, 300, 60)).toBe(333)
+    expect(sourceRateAt({ requestsPerSecond: 333, shape: 'spike', location: 'korea' }, 300, 0)).toBe(83.25)
+    expect(sourceRateAt({ requestsPerSecond: 333, shape: 'spike', location: 'korea' }, 300, 60)).toBe(333)
     // 같은 60초도 10분 시험에서는 아직 10% 다
-    expect(sourceRateAt({ requestsPerSecond: 333, shape: 'spike' }, 600, 60)).toBe(83.25)
+    expect(sourceRateAt({ requestsPerSecond: 333, shape: 'spike', location: 'korea' }, 600, 60)).toBe(83.25)
   })
 })
 
@@ -119,7 +120,7 @@ describe('SPEC-005 부하 테스트 모양 — 한 걸음이 보내는 양', () 
   it('AC-4 도는 중에 꼭대기를 바꾸면 다음 걸음부터 새 꼭대기 × 그 시각의 모양 값이고, 시각과 대기열이 이어진다', () => {
     const at = (peak: number): Architecture => ({
       duration: 300,
-      cluster: ROOMY_CLUSTER,
+      regions: seoulOnly(ROOMY_CLUSTER),
       elements: [source('s', peak, 'step'), compute('c', HUNDRED)],
       connections: [connect('s', 'c', { timeout: 60 })],
     })
@@ -136,7 +137,7 @@ describe('SPEC-005 부하 테스트 모양 — 한 걸음이 보내는 양', () 
   it('AC-5 발생원 둘의 모양이 다르면 저마다 제 모양으로 보낸다', () => {
     const architecture: Architecture = {
       duration: 300,
-      cluster: ROOMY_CLUSTER,
+      regions: seoulOnly(ROOMY_CLUSTER),
       elements: [source('a', 100, 'spike'), source('b', 200, 'step'), source('d', 40), compute('c', LARGE)],
       connections: [connect('a', 'c'), connect('b', 'c'), connect('d', 'c')],
     }

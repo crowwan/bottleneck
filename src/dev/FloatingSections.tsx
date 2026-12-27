@@ -27,8 +27,8 @@ const HEIGHT = 720
 const FINE = { responseTime: '68ms', errorRate: '0%', firstDown: null }
 const DOWN = { responseTime: '3.0초', errorRate: '11%', firstDown: 'DB' }
 const SOURCES: readonly TrafficSource[] = [
-  { id: 'user', name: '사용자', requestsPerSecond: 500, shape: 'spike' },
-  { id: 'batch', name: '정산 배치', requestsPerSecond: 200, shape: 'flat' },
+  { id: 'user', name: '사용자', requestsPerSecond: 500, shape: 'spike', location: 'korea' },
+  { id: 'batch', name: '정산 배치', requestsPerSecond: 200, shape: 'flat', location: 'korea' },
 ]
 
 export function FloatingSections() {

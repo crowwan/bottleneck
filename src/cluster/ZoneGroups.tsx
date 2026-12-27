@@ -1,11 +1,13 @@
 import { formatUsage, formatWhole } from '../display/tipFormat'
 import { RESOURCE_LABELS, type Resource } from '../display/resourceText'
+import type { RegionCode } from '../sim/architecture'
+import { zonePrefixOf } from '../sim/regions'
 import { MAX_NODE_PODS, type ClusterNode, type ResourceUsage } from './clusterData'
-import { nodeLabelOf, REGION_PREFIX, shareOf, ZONES, zoneOf } from './clusterText'
+import { nodeLabelOf, shareOf, zoneNameOf, ZONES, zoneOf } from './clusterText'
 import { Pod } from './Pod'
 
 // 가용 영역 셋의 묶음(SPEC-012 "클러스터 칸"): 세로로 나란한 셋, 묶음마다 이름표. 노드는 번호 차례로 돌아가며 놓이고, 노드가 없는 영역도 자리는 남는다
-export function ZoneGroups({ nodes }: { nodes: readonly ClusterNode[] }) {
+export function ZoneGroups({ nodes, regionCode }: { nodes: readonly ClusterNode[]; regionCode: RegionCode }) {
   return (
     <div className="cluster-zones">
       {ZONES.map((zone) => (
@@ -13,9 +15,9 @@ export function ZoneGroups({ nodes }: { nodes: readonly ClusterNode[] }) {
           {/* 줄이 바뀔 수 있는 자리(wbr)에서 넘쳐 앞이 가려지면 "2a" 만 남는다 */}
           <span className="cluster-zone-label">
             <span>
-              <span className="cluster-region">{REGION_PREFIX}</span>
+              <span className="cluster-region">{zonePrefixOf(regionCode)}</span>
               <wbr />
-              {`2${zone}`}
+              {zoneNameOf(regionCode, zone)}
             </span>
           </span>
           <div className="cluster-zone-nodes">

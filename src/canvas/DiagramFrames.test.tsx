@@ -19,7 +19,7 @@ const WORDS: ReadonlyArray<readonly [string, EntryId]> = [
 
 describe('SPEC-016 구성도 틀 — 이름표의 뜻', () => {
   it.each(WORDS)('AC-7 "%s"에 포인터를 올리거나 포커스를 주면 알아보기의 한 줄(%s)이 뜨고, 벗어나면 사라진다', (word, entry) => {
-    render(<DiagramFrames frames={FRAMES} />)
+    render(<DiagramFrames frames={FRAMES} regionCode="ap-northeast-2" />)
     const label = screen.getByRole('button', { name: word })
     expect(screen.queryByRole('tooltip')).toBeNull()
 
@@ -36,8 +36,15 @@ describe('SPEC-016 구성도 틀 — 이름표의 뜻', () => {
   })
 
   it('누른 채 지나가는 동안(끌기 · 고르는 네모)에는 뜨지 않는다', () => {
-    render(<DiagramFrames frames={FRAMES} />)
+    render(<DiagramFrames frames={FRAMES} regionCode="ap-northeast-2" />)
     fireEvent.pointerEnter(screen.getByRole('button', { name: 'VPC' }), { buttons: 1 })
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+describe('SPEC-018 리전 여럿 — 이름표가 읽는 리전', () => {
+  it('리전의 이름표와 가용 영역은 받은 리전의 것이다', () => {
+    render(<DiagramFrames frames={FRAMES} regionCode="ap-northeast-1" />)
+    for (const name of ['리전 ap-northeast-1', '가용 영역 1a · 1c · 1d']) expect(screen.getByRole('button', { name })).toBeInTheDocument()
   })
 })

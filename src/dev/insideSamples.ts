@@ -38,7 +38,7 @@ function clusterOf(lines: readonly NodeLine[], { requests = REQUESTS, pending = 
     pending,
   }
   const workloads = [API, WORKER].map((id): Workload => ({ id, name: id, down: id === down, requests: requests[id] }))
-  return { cluster: clusterDataOf(cluster, workloads, picked, null), utilizations: new Map([[API, utilizations[0]], [WORKER, utilizations[1]]]), waitingFor }
+  return { cluster: clusterDataOf(cluster, workloads, picked, null, 'ap-northeast-2'), utilizations: new Map([[API, utilizations[0]], [WORKER, utilizations[1]]]), waitingFor }
 }
 
 function podOf(line: string): { deployment: string; phase: PodPhase } {
