@@ -1,6 +1,6 @@
 // 계산 결과 → 연결 하나의 길 (SPEC-015 "굵기" · "넘침"). 굵기는 흐르는 양이고, 모든 연결이 같은 자를 쓴다(한 화면 안에서 견준 값이 아니다).
 // 굵기를 구하는 곳은 여기 하나다. 길 위에 얹는 것(못 받는 몫의 줄 등)도 이 굵기에서 나눈다
-import type { Architecture } from '../sim/architecture'
+import { regionIdOf, type Architecture } from '../sim/architecture'
 import { ownFailureOf } from '../sim/calls'
 import type { ConnectionResult, ElementResult, SimResult } from '../sim/step'
 import { formatAmount } from './tipFormat'
@@ -12,6 +12,8 @@ export const MAX_ROAD_WIDTH = 16
 
 export type Road = {
   readonly width: number | null // 길의 굵기(캔버스의 px, 소수 첫째 자리까지). 흐르지 않으면 null = 가는 선
+  // 멈춘 리전으로 가는 길(SPEC-020): failing 은 가서 모두 실패한다, cut 은 Route 53 이 건강하지 않다고 판정해 보내지 않는다(이때 굵기는 null)
+  readonly outage?: 'failing' | 'cut'
   readonly overflow?: Overflow // 넘치는 길에만. 이때 굵기는 흐른 양이 아니라 오려던 양의 것이다
 }
 
@@ -46,9 +48,29 @@ export function roadsOf(architecture: Architecture, result: SimResult): Map<stri
     architecture.connections.map(({ id }) => {
       const road = roadOf(result.connections.get(id), endsOf(id))
       const label = labels.get(id)
+      const outage = outageOf(architecture, result, id)
+      if (outage !== undefined) return [id, { ...road, outage }]
       return [id, road.overflow && label ? { ...road, overflow: { ...road.overflow, label } } : road]
     }),
   )
+}
+
+// 멈춘 리전으로 들어가는 길인가. 무엇이 흐르면 가서 실패하는 것이고, 끊긴 것은 Route 53 의 길에만 있다(장애가 끝나도 다시 건강하다고 판정될 때까지)
+function outageOf({ elements, connections }: Architecture, result: SimResult, connectionId: string): Road['outage'] {
+  const connection = connections.find(({ id }) => id === connectionId)
+  const target = elements.find(({ id }) => id === connection?.to)
+  const region = target && regionIdOf(target)
+  if (!connection || !region) return undefined
+  if ((result.connections.get(connectionId)?.flow ?? 0) > 0) return result.outages.has(region) ? 'failing' : undefined
+  return result.health.get(connection.from)?.get(region)?.kind === 'unhealthy' ? 'cut' : undefined
+}
+
+const OUTAGE_LINES = { failing: '리전 장애 — 가서 모두 실패한다', cut: '건강하지 않다고 판정해 보내지 않는다' } as const
+
+// 그 길에 올리면 뜨는 한 줄. 평소의 길이면 null
+export function outageLineOf(architecture: Architecture, result: SimResult, connectionId: string): string | null {
+  const outage = outageOf(architecture, result, connectionId)
+  return outage === undefined ? null : OUTAGE_LINES[outage]
 }
 
 // 연결마다의 양. 길의 굵기가 재는 값이다: 흐른 양, 넘치는 길은 오려던 양
@@ -74,6 +96,7 @@ export function flowLineOf(architecture: Architecture, result: SimResult, connec
 export function sameRoad(a: Road, b: Road): boolean {
   return (
     a.width === b.width &&
+    a.outage === b.outage &&
     a.overflow?.width === b.overflow?.width &&
     a.overflow?.label?.amount === b.overflow?.label?.amount &&
     a.overflow?.label?.limit === b.overflow?.label?.limit

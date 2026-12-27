@@ -2,11 +2,12 @@
 // 이름, "종류 · 제품 · 주요 설정" 한 줄, 값 목록([이름, 값]). 상태와 배지 글자는 블록 값(blocks.ts)의 것을 그대로 쓴다.
 // 블록의 숫자는 하나(얼마나 찼나)라 나머지 값은 모두 여기에 이름과 함께 있다(SPEC-016)
 import type { ElementBlockProps } from '../element/ElementBlock'
-import { POLICY_LABELS, type ElementState } from '../element/kinds'
+import { OUTAGE_STATE, POLICY_LABELS, type ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { PRODUCTS } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
+import { isStopped } from './blocks'
 import { formatDuration, formatErrorRate, formatPercent, formatWait } from './format'
 import { K8S_WORDS, kindWordOf } from './k8sWords'
 import { LOCATION_LABELS } from './locations'
@@ -62,8 +63,13 @@ export function tipOf(architecture: Architecture, result: SimResult, elementId: 
     description: [kindWordOf(element).word, PRODUCTS[element.product].name, mainSetting(element)]
       .filter((part) => part !== null)
       .join(' · '),
-    rows: [...rowsOf(element, values, result), ...destinationRows(architecture, result, elementId), ...causeRows(values, architecture)],
+    rows: [...(isStopped(element, result) ? stoppedRows(rowsOf(element, values, result)) : rowsOf(element, values, result)), ...destinationRows(architecture, result, elementId), ...causeRows(values, architecture)],
   }
+}
+
+// 멈춘 리전의 요소(SPEC-020): 왜 비었는지가 먼저다. 블록처럼 사용률은 적지 않는다
+function stoppedRows(rows: readonly TipRow[]): TipRow[] {
+  return [[OUTAGE_STATE, '모두 실패'], ...rows.filter(([term]) => term !== USAGE_TERM)]
 }
 
 // 종류마다 값 목록 (표의 순서 그대로)

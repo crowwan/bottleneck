@@ -1,7 +1,7 @@
 import { formatPercent } from '../display/format'
 import { KindIcon } from './KindIcon'
 import type { Kind } from '../sim/architecture'
-import { STATE_LABELS, type ElementState } from './kinds'
+import { OUTAGE_STATE, STATE_LABELS, type ElementState } from './kinds'
 import { StatusBadge } from './StatusBadge'
 import './ElementBlock.css'
 
@@ -35,6 +35,8 @@ interface MeasuredBlockProps {
   primary: string
   // 배지 글자(밀림, 쌓이는 중, 먼저 무너짐 …). 없으면 상태 이름. 괜찮음은 이 글자가 있을 때만 배지가 붙는다(쉬는 중)
   badge?: string
+  // 리전 장애로 멈춘 요소(SPEC-020). 흐리게 그리고, 상태를 판정하지 않으므로 상태 대신 "리전 장애"로 읽힌다. 이때 usage 는 null 이다
+  outage?: boolean
 }
 
 export type ElementBlockProps = SourceBlockProps | DnsBlockProps | MeasuredBlockProps
@@ -57,6 +59,7 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
   const state = props.kind === 'source' ? 'ok' : props.state
   const badge = props.kind === 'source' ? undefined : props.badge
   const label = badge ?? STATE_LABELS[state]
+  const outage = 'outage' in props && props.outage === true
   const reading = readingOf(props)
   const picked = props.selected ? ', 고름' : ''
 
@@ -64,13 +67,14 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
     <div
       role="group"
       tabIndex={0}
-      aria-label={`${props.name}, ${label}, ${reading}${picked}`}
+      aria-label={`${props.name}, ${outage ? OUTAGE_STATE : label}, ${reading}${picked}`}
       aria-describedby={props.describedBy}
       className="element-block"
       data-kind={props.kind}
       data-state={state}
       data-selected={props.selected || undefined}
       data-dimmed={props.dimmed || undefined}
+      data-outage={outage || undefined}
     >
       <KindIcon kind={props.kind} />
       {'usage' in props && <Gauge usage={props.usage} cells={props.cells} before={props.usageBefore} />}

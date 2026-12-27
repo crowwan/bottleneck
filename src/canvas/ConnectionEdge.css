@@ -20,6 +20,15 @@
   stroke-dasharray: var(--road-dash);
 }
 
+/* 멈춘 리전으로 가는 길(SPEC-020). 가서 모두 실패하는 동안은 굵기 그대로 넘침의 색이고, 보내지 않게 되면 가는 점선이다 */
+.connection-line[data-outage='failing'] {
+  stroke: var(--color-down);
+}
+
+.connection-line[data-outage='cut'] {
+  stroke-dasharray: var(--cut-dash);
+}
+
 /* 끄는 것을 놓으면 끼워질 연결(SPEC-015): 굵기와 이어짐 · 끊김은 그대로 두고 파랗게 */
 .connection-line[data-insertable='true'] {
   stroke: var(--color-insert);

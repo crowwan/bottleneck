@@ -96,6 +96,7 @@ import { LiveNodePanel } from './panel/LiveNodePanel'
 import { LivePodCap } from './panel/LivePodCap'
 import { LiveBadge, LiveNow } from './panel/LiveNow'
 import { LiveRouteRows } from './panel/LiveRouteRows'
+import { LiveOutageFailures } from './region/LiveOutageFailures'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { createTipStore } from './tip/tipStore'
@@ -459,6 +460,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   const [readShownCluster] = useState(createShownClusterReader)
   const pickedNode = inside && insidePick.type === 'node' ? insidePick.number : null
   const nodeGone = useSimValue(loop, (result) => insideRegion !== null && pickedNode !== null && !readShownCluster(null, clusterArchitecturesOf(loop, insideRegion), result)?.cluster.nodes.some(({ number }) => number === pickedNode))
+  const insideOutage = useSimValue(loop, ({ outages }) => insideRegion !== null && outages.has(insideRegion)) // 들어가 있는 리전이 장애 중인가(SPEC-020)
   if (nodeGone) setInsidePick(CLUSTER_PICK)
   const shownPick = insideRegion === null ? insidePick : remainingPick(architecture, insidePick, insideRegion)
   const shownSelection = insideRegion === null ? selection : selectionOfPick(shownPick, insideRegion)
@@ -907,7 +909,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           insideRegion !== null ? (
             <>
               <h1>bottleneck</h1>
-              <DocPath ref={nameButton} name={name} place={clusterNameOf(regionLabelOf(architecture, insideRegion))} onLeave={leaveCluster} />
+              <DocPath ref={nameButton} name={name} place={clusterNameOf(regionLabelOf(architecture, insideRegion))} outage={insideOutage} onLeave={leaveCluster} />
             </>
           ) : (
             docParts
@@ -965,6 +967,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
               routes={pickedId !== null && <LiveRouteRows loop={loop} architecture={architecture} dnsId={pickedId} actions={panelActions} />}
               clusterCounts={clusterRegion !== null && <LiveClusterCounts loop={loop} region={clusterRegion} deployments={deploymentsIn(architecture, clusterRegion).length} />}
               regionCost={pickedRegion !== null && <LiveRegionCost costs={costs} architecture={architecture} region={pickedRegion} />}
+              outageFailures={pickedRegion !== null && <LiveOutageFailures history={history} region={pickedRegion} />}
               onCopyRegion={copyRegion}
               onRemoveRegion={removeRegion}
               onPickCluster={() => {

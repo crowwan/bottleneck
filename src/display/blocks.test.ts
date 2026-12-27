@@ -21,7 +21,7 @@ import { ROOMY_CLUSTER, clusterWith,
 } from '../sim/testing'
 import type { ElementBlockProps } from '../element/ElementBlock'
 import { tipOf } from './tips'
-import { baselineAt } from '../test/architectures'
+import { baselineAt, regionOutage } from '../test/architectures'
 import { blocksOf } from './blocks'
 
 // 아키텍처를 seconds 초 돌린 뒤의 블록 값
@@ -455,5 +455,34 @@ describe('SPEC-019 리전에 나누기 — Route 53 의 블록', () => {
     expect(connectedSourcesOf(split())).toEqual([])
     expect(connectedSourcesOf(split(connect('dns', 'alb'))).map(({ id }) => id)).toEqual(['user'])
     expect(connectedSourcesOf(split(connect('user', 'alb'))).map(({ id }) => id)).toEqual(['user'])
+  })
+})
+
+describe('SPEC-020 멈춘 리전의 블록', () => {
+  it('AC-12 장애 동안 그 리전의 블록은 장애 표시에 값이 없고 막대가 빈다. 다른 리전과 틀 밖의 블록은 그대로다', () => {
+    const blocks = blocksAfter(regionOutage(), 70)
+    for (const id of ['seoul-alb', 'seoul-api', 'seoul-db']) expect(blockOf(blocks, id)).toMatchObject({ outage: true, state: 'ok', usage: null, primary: '—' })
+    for (const id of ['virginia-api', 'dns', 'korea']) expect(blockOf(blocks, id)).not.toHaveProperty('outage')
+    expect(blockOf(blocksAfter(regionOutage(), 59), 'seoul-api')).not.toHaveProperty('outage')
+  })
+
+  it('AC-12 멈춘 큐도 막대가 빈다: 쌓인 것은 그대로지만 찬 정도를 재지 않는다', () => {
+    const [region] = seoulOnly()
+    const architecture: Architecture = {
+      duration: 300,
+      regions: [{ ...region, outage: { start: 10, length: null } }],
+      elements: [source('사용자', 100), queue('큐')],
+      connections: [connect('사용자', '큐')],
+    }
+    expect(blockOf(blocksAfter(architecture, 9), '큐')).toMatchObject({ usage: 1, primary: '막힘' })
+    expect(blockOf(blocksAfter(architecture, 12), '큐')).toMatchObject({ outage: true, usage: null, primary: '—' })
+  })
+
+  it('AC-12 올리면 뜨는 정보는 "리전 장애"로 시작하고 사용률을 적지 않는다', () => {
+    const architecture = regionOutage()
+    const rows = tipOf(architecture, readResult(run(architecture, 70 * ONE_SECOND)), 'seoul-alb')?.rows
+    expect(rows?.[0]).toEqual(['리전 장애', '모두 실패'])
+    expect(rows).toContainEqual(['들어오는 양', '초당 300'])
+    expect(rows?.map(([term]) => term)).not.toContain('사용률')
   })
 })

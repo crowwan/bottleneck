@@ -70,6 +70,7 @@ function sameBlock(a: ElementBlockProps, b: ElementBlockProps): boolean {
     a.badge === b.badge &&
     a.usage === b.usage &&
     a.cells === b.cells &&
-    a.primary === b.primary
+    a.primary === b.primary &&
+    a.outage === b.outage
   )
 }

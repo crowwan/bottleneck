@@ -5,13 +5,14 @@
 import { formatDuration, formatErrorRate } from '../display/format'
 import { K8S_WORDS } from '../display/k8sWords'
 import { formatAmount, formatWhole } from '../display/tipFormat'
-import { connectedSourcesOf, connectionMode, type Architecture, type Kind, type SimElement, type SourceSettings } from '../sim/architecture'
+import { connectedSourcesOf, connectionMode, regionIdOf, type Architecture, type Kind, type SimElement, type SourceSettings } from '../sim/architecture'
+import { failoverMomentsOf, type HealthCheck, type Outage } from '../sim/failover'
 import { isDeployment } from '../sim/products'
 import { SHAPE_CORNERS, sourceRateAt } from '../sim/shape'
 import type { SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
 import { axisRatio, nodeUpPlace } from './geometry'
-import type { BehindTime, ElementData, GraphAxis, GraphMarkerData, GraphNodeUp, GraphPoint, GraphSpan, LabelLine, OverviewData, PickedLines } from './graphData'
+import type { BehindTime, ElementData, GraphAxis, GraphMarkerData, GraphNodeUp, GraphPoint, GraphSpan, LabelLine, OutageData, OutageMark, OverviewData, PickedLines } from './graphData'
 import type { ElementPoint, GraphHistory, HistoryPoint, NodeUp } from './history'
 
 const TICK_CELLS = 5
@@ -55,13 +56,55 @@ export function overviewDataOf(architecture: Architecture, points: readonly Hist
   const traffic = points.map(({ at, traffic }): GraphPoint => [at, traffic])
   const upcoming = upcomingOf(connectedSettingsOf(architecture), duration, now)
   const response = responseLinesOf(points)
+  const axis = axisAt(now, duration)
+  const outage = outageDataOf(architecture, points.length > 0, axis.end)
   return {
-    axis: axisAt(now, duration),
+    axis,
     max: scaleOf(traffic, upcoming),
     traffic,
     upcoming,
     response: { lines: response, max: scaleOf(...response), down: spansOf(points, ({ down }) => down) },
+    ...(outage === null ? {} : { outage }),
   }
+}
+
+// 리전의 장애(SPEC-020)의 구간과 세로선. 장애와 상태 확인의 값에서 바로 나와 돌리기 전에도 구간을 안다. 세로선은 도는 동안에만, 그 리전으로 나누는 Route 53 의 것이 선다.
+// end 는 축의 끝: 시험 길이이고, 그 뒤로 이어 돌면 지금이라 그때까지 일어난 것도 선다. 장애를 건 리전이 없으면 null
+function outageDataOf(architecture: Architecture, ran: boolean, end: number): OutageData | null {
+  const outages = architecture.regions.flatMap(({ id, outage }) => (outage === undefined ? [] : [{ id, outage }]))
+  if (outages.length === 0) return null
+  const checks = regionChecksOf(architecture)
+  return {
+    spans: outages.map(({ outage: { start, length } }) => ({ from: start, to: length === null ? Infinity : start + length })),
+    marks: ran ? outages.flatMap(({ id, outage }) => checks.filter(({ region }) => region === id).flatMap(({ check }) => outageMarksOf(outage, check, end))) : [],
+  }
+}
+
+function outageMarksOf(outage: Outage, check: HealthCheck, end: number): OutageMark[] {
+  const { unhealthy, shifted, healthy, returned } = failoverMomentsOf(outage, check, end)
+  const checks = check.threshold
+  return [
+    ...(unhealthy === null ? [] : [{ kind: 'judged', at: unhealthy, checks } as const]),
+    ...(shifted === null ? [] : [{ kind: 'moved', at: shifted } as const]),
+    ...(healthy === null ? [] : [{ kind: 'healthy', at: healthy, checks } as const]),
+    ...(returned === null ? [] : [{ kind: 'returned', at: returned } as const]),
+  ]
+}
+
+// Route 53 이 나누는 리전마다의 상태 확인
+function regionChecksOf({ elements, connections }: Architecture): { readonly region: string; readonly check: HealthCheck }[] {
+  const elementOf = new Map(elements.map((element) => [element.id, element]))
+  return connections.flatMap(({ from, to }) => {
+    const [dns, target] = [elementOf.get(from), elementOf.get(to)]
+    const region = target && regionIdOf(target)
+    return dns?.kind === 'dns' && region ? [{ region, check: dns.settings.healthCheck }] : []
+  })
+}
+
+// 이것들이 그대로면 장애의 구간과 세로선도 그대로다. 장애를 건 리전이 없으면 빈 목록
+function outageSourcesOf(architecture: Architecture): readonly unknown[] {
+  const outages = architecture.regions.flatMap(({ id, outage }) => (outage === undefined ? [] : [id, outage]))
+  return outages.length === 0 ? [] : [...outages, ...regionChecksOf(architecture).flatMap(({ region, check }) => [region, check])]
 }
 
 // now 는 기록의 마지막 시각. pickedPoints 와 previousPoints 는 고른 요소의 지금 시험과 앞 시험의 점, nodeUps 는 클러스터의 노드가 뜬 시각(Deployment 일 때)
@@ -126,14 +169,14 @@ export function elementPointerOf(history: GraphHistory, axis: GraphAxis, ratio: 
   return { at: at ?? second, rate: pickedText(picked, values), response: null, down: false }
 }
 
-// 기록을 읽어 시험 전체의 그릴 값을 만든다. 기록과 올 모양(이어진 발생원의 설정·시험 길이)이 그대로면 앞의 객체를 그대로 준다.
+// 기록을 읽어 시험 전체의 그릴 값을 만든다. 기록과 올 모양(이어진 발생원의 설정·시험 길이), 장애가 그대로면 앞의 객체를 그대로 준다.
 // 그래프 판과 작은 그래프가 하나를 같이 쓴다
 export function createOverviewReader(history: GraphHistory): (architecture: Architecture) => OverviewData {
-  let last: { revision: number; duration: number; sources: readonly SourceSettings[]; data: OverviewData } | null = null
+  let last: { revision: number; duration: number; sources: readonly unknown[]; data: OverviewData } | null = null
   return (architecture) => {
     const revision = history.getRevision()
     const { duration } = architecture
-    const sources = connectedSettingsOf(architecture)
+    const sources = [...connectedSettingsOf(architecture), ...outageSourcesOf(architecture)]
     if (last?.revision === revision && last.duration === duration && sameItems(last.sources, sources)) return last.data
     last = { revision, duration, sources, data: overviewDataOf(architecture, history.readPoints(0, Infinity)) }
     return last.data

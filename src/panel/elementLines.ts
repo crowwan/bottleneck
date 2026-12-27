@@ -48,6 +48,7 @@ export type NumberLine<Change = KindSettings> = {
   // 숫자 칸 위에 슬라이더를 더 두는가: 개수(0 ~ 처음 값의 4배), 비율(0~100%). 없으면 null
   readonly slider: 'count' | 'percent' | null
   readonly value: number // 아키텍처 값
+  readonly max?: number // 표의 범위보다 작은 끝. 문서의 다른 값이 정할 때만(장애의 시작은 시험 길이까지, SPEC-020)
   change(value: number): Change
 }
 

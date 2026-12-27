@@ -3,7 +3,7 @@
 // 여기서 블록 상태(ElementState)와 배지 글자를 붙인다
 import type { ElementBlockProps } from '../element/ElementBlock'
 import type { ElementState } from '../element/kinds'
-import { connectionMode, emptyDnsOf, type Architecture, type SimElement } from '../sim/architecture'
+import { connectionMode, emptyDnsOf, isInRegion, type Architecture, type SimElement } from '../sim/architecture'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatCount, formatPercent } from './format'
 
@@ -29,6 +29,8 @@ export function blocksOf(architecture: Architecture, result: SimResult): Map<str
 function blockOf(element: SimElement, context: BlockContext): ElementBlockProps {
   const result = context.result.elements.get(element.id) ?? IDLE
   const { name } = element
+  // 멈춘 리전의 요소(SPEC-020): 재는 값이 없다. 0% 로 적으면 한가한 것으로 읽힌다
+  if (isInRegion(element) && isStopped(element, context.result)) return { kind: element.kind, name, state: 'ok', outage: true, usage: null, primary: NO_USAGE, cells: cellsOf(result.count) }
 
   switch (element.kind) {
     case 'source':
@@ -63,6 +65,11 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
     case 'externalApi':
       return { kind: element.kind, name, ...stateOf(element, result, context), ...usageOf(result) }
   }
+}
+
+// 리전 장애로 멈춘 요소인가(SPEC-020)
+export function isStopped(element: SimElement, { outages }: SimResult): boolean {
+  return isInRegion(element) && outages.has(element.region)
 }
 
 // 블록 상태와 배지 글자 ("상태와 배지" 표)

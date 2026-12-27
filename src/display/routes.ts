@@ -4,6 +4,7 @@ import { isInRegion, type Architecture } from '../sim/architecture'
 import { REGION_INFO } from '../sim/regions'
 import { routeShares } from '../sim/routes'
 import type { SimResult } from '../sim/step'
+import type { RegionHealth } from '../sim/failover'
 import { topologyOf } from '../sim/topology'
 import { formatDuration, formatPercent } from './format'
 import { LOCATION_LABELS } from './locations'
@@ -41,9 +42,33 @@ export function routeRowsOf(architecture: Architecture, dnsId: string): RouteRow
   return outgoing.map(({ id, to }, index) => ({ connection: id, name: regionNameOf(architecture, to), value: valueOf(index) }))
 }
 
-// 지금 가는 양: "초당 300"
-export function routeAmountOf(result: SimResult, connectionId: string): string {
-  return perSecond(result.connections.get(connectionId)?.flow ?? 0)
+// 카드의 줄의 지금 가는 양과, 건강하지 않으면 그 리전의 건강함(SPEC-020): "초당 300", "초당 300 · 확인 중 2/3", "초당 0 · 건강하지 않음". 건강하면 적지 않는다
+export function routeAmountOf({ elements, connections }: Architecture, result: SimResult, connectionId: string): string {
+  const amount = perSecond(result.connections.get(connectionId)?.flow ?? 0)
+  const connection = connections.find(({ id }) => id === connectionId)
+  const dns = elements.find(({ id }) => id === connection?.from)
+  const target = elements.find(({ id }) => id === connection?.to)
+  if (dns?.kind !== 'dns' || target === undefined || !isInRegion(target)) return amount
+  const health = healthText(result.health.get(dns.id)?.get(target.region), dns.settings.healthCheck.threshold)
+  return health === null ? amount : `${amount} · ${health}`
+}
+
+function healthText(health: RegionHealth | undefined, threshold: number): string | null {
+  switch (health?.kind) {
+    case 'checking':
+      return `확인 중 ${health.failures}/${threshold}`
+    case 'unhealthy':
+      return '건강하지 않음'
+    default:
+      return null
+  }
+}
+
+// Route 53 에서 나가는 연결이 가는 리전의 이름. 리전마다 받는 요소의 이름이 같아 선의 뜨는 정보에서 이것으로 가른다. 리전이 하나거나 그 밖의 연결이면 null
+export function destinationRegionOf(architecture: Architecture, connectionId: string): string | null {
+  const connection = architecture.connections.find(({ id }) => id === connectionId)
+  if (connection === undefined || architecture.regions.length < 2 || architecture.elements.find(({ id }) => id === connection.from)?.kind !== 'dns') return null
+  return regionNameOf(architecture, connection.to)
 }
 
 // Route 53 에서 나가는 연결로 가는 사용자마다 한 줄: "한국 사용자 초당 300". 그 밖의 연결이면 빈 목록

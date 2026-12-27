@@ -543,7 +543,7 @@ describe('디자인 토큰', () => {
 
     it('선은 바닥과 서브넷의 면에서 3:1, 이름표는 두 면에서 4.5:1 을 넘는다', () => {
       const used = (styles: string, property: string) => [...new Set(rules(styles).flatMap(({ body }) => tokensIn(body.get(property))))]
-      expect(used(diagramStyles, 'stroke')).toEqual(['--color-edge', '--color-selected', '--color-home']) // 고른 리전(SPEC-018), 끄는 동안 들 틀
+      expect(used(diagramStyles, 'stroke')).toEqual(['--color-edge', '--color-selected', '--color-down', '--color-home']) // 고른 리전(SPEC-018), 장애 중인 리전(SPEC-020), 끄는 동안 들 틀
       expect(used(frameWordStyles, 'color')).toEqual(['--color-ink-sub', '--color-ink']) // 올리면 먹
       for (const ground of [tokenValue(sheet, '--color-canvas'), subnet()]) {
         expect(contrast(tokenValue(sheet, '--color-edge'), ground)).toBeGreaterThanOrEqual(3)
@@ -551,6 +551,9 @@ describe('디자인 토큰', () => {
         expect(contrast(tokenValue(sheet, '--color-home'), ground)).toBeGreaterThanOrEqual(3)
         expect(contrast(tokenValue(sheet, '--color-ink-sub'), ground)).toBeGreaterThanOrEqual(4.5)
       }
+      expect(used(diagramStyles, 'color')).toEqual(['--color-down-ink']) // 장애 중인 리전의 이름표. 서브넷의 면은 지나지 않는다
+      expect(ratio('--color-down', '--color-canvas')).toBeGreaterThanOrEqual(3)
+      expect(ratio('--color-down-ink', '--color-canvas')).toBeGreaterThanOrEqual(4.5)
     })
 
     it('서브넷의 면 위에서 길이 바닥 위에서보다 묻히지 않는다', () => {

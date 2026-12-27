@@ -25,7 +25,7 @@ import { DotContext } from '../dots/DotContext'
 import { useDotDriver, type DotSources } from '../dots/useDotDriver'
 import { BlockContext } from './BlockContext'
 import { createBlockStore, type BlockStore } from './blockStore'
-import { DiagramFrames } from './DiagramFrames'
+import { LiveDiagramFrames } from './LiveDiagramFrames'
 import { regionFramesOf } from '../frames/diagramRects'
 import { dragPreviewOf, type Dragged } from './dragPreview'
 import { blockBoxOf, unionOf } from '../frames/frameRect'
@@ -235,8 +235,9 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
             <EdgeLabelRenderer>
               <GoneRoads />
               {drawnRegions.map(({ region, regionName, frames }) => (
-                <DiagramFrames
+                <LiveDiagramFrames
                   key={region.id}
+                  loop={loop}
                   frames={frames}
                   region={region.id}
                   regionCode={region.code}

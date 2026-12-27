@@ -35,13 +35,14 @@ const NUMBER_TEXT = /^-?(\d+\.?\d*|\.\d+)$/
 
 export type ScreenCheck = { readonly ok: true; readonly value: number } | { readonly ok: false; readonly alert: string }
 
-// 칸의 글자 → 아키텍처 값. 숫자가 아니거나 범위 밖이면 받는 범위를 화면 단위의 문장으로 돌려준다
-export function checkScreenText(field: ValueField, unit: Unit, text: string): ScreenCheck {
+// 칸의 글자 → 아키텍처 값. 숫자가 아니거나 범위 밖이면 받는 범위를 화면 단위의 문장으로 돌려준다. max 는 표의 범위보다 작은 끝(아키텍처 값)
+export function checkScreenText(field: ValueField, unit: Unit, text: string, max = Number.POSITIVE_INFINITY): ScreenCheck {
   const trimmed = text.trim()
   // 숫자가 아니면 NaN 으로 검사해 범위를 받는다(NaN 은 늘 범위 밖이다)
   const value = NUMBER_TEXT.test(trimmed) ? fromScreen(Number(trimmed), unit) : Number.NaN
-  const check = checkValue(field, value)
-  return check.ok ? { ok: true, value } : { ok: false, alert: rangeText(check.range, unit) }
+  if (checkValue(field, value).ok && value <= max) return { ok: true, value }
+  const range = rangeOf(field)
+  return { ok: false, alert: rangeText({ ...range, max: Math.min(range.max, max) }, unit) }
 }
 
 const NUMBER_FORMAT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 6 })

@@ -1,6 +1,7 @@
 // 테스트·측정용 아키텍처. 앱에는 들어가지 않는다
 import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type RoutingPolicy, type SimElement, type UserLocation } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import type { Outage } from '../sim/failover'
 import { createElement, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 
 // 기준 예시에서 발생원의 초당 요청 수만 바꾼 것(계산·블록 값 테스트와 카탈로그가 쓴다. 화면 테스트는 슬라이더로 바꾼다)
@@ -116,6 +117,12 @@ export function routedRegions(policy: RoutingPolicy = 'latency'): Architecture {
       ...base.connections.filter(({ id }) => !['c-korea', 'c-us', 'c-cross'].includes(id)),
     ],
   }
+}
+
+// 위의 서비스에서 서울이 60초에 멈춰 끝까지 간다(SPEC-020 "예시 아홉째"의 장애의 값). 기본 상태 확인이면 2:30 에 판정되고 3:30 에 다 넘어간다
+export function regionOutage(policy: RoutingPolicy = 'latency', outage: Outage = { start: 60, length: null }): Architecture {
+  const base = routedRegions(policy)
+  return { ...base, regions: base.regions.map((region) => (region.id === FIRST_REGION_ID ? { ...region, outage } : region)) }
 }
 
 function regionRow(id: string, region: string, y: number): SimElement[] {

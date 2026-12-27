@@ -40,6 +40,16 @@
   stroke-dasharray: none;
 }
 
+/* 장애 중인 리전(SPEC-020): 선과 이름표가 무너짐의 색. 고르면 위의 굵은 실선 그대로 색만 빨갛다 */
+.diagram-frame[data-outage] .diagram-frame-line rect {
+  stroke: var(--color-down);
+  stroke-width: var(--select-ring-w);
+}
+
+.diagram-frame[data-outage] > .frame-word {
+  color: var(--color-down-ink);
+}
+
 /* 끌고 있는 것이 들 틀(SPEC-016 "맞는 자리에 놓이기") */
 .diagram-frame[data-home]:not([data-kind='region']) {
   outline: var(--select-ring-w) solid var(--color-home);
