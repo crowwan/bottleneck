@@ -6,6 +6,7 @@ import {
   firstRegionOf,
   isInRegion,
   KINDS,
+  regionIdOf,
   regionOf,
   withoutEmptyRegions,
   type Architecture,
@@ -26,6 +27,7 @@ import { GRID, isAllKnown, misfitsOf, nearestFit, shiftElements, shifted, snap, 
 import { freeSpot, overlapsAny, type Spot } from './footprint'
 import { homeSpot } from './home'
 import { connectionId, elementId, firstUnusedNumber } from './ids'
+import { regionAt, withRegions } from './regions'
 import { tidied, TIDY_COLUMN, TIDY_ROW } from './tidy'
 
 export type ConnectionValues = Pick<Connection, 'share' | 'timeout' | 'retries'>
@@ -40,14 +42,17 @@ export type Insertable = { readonly kind: Kind } | { readonly id: string }
 
 export type EditCommand =
   // 끌어다 놓기: 그 종류의 첫 제품, 이름에 번호, 20px 격자, 이미 있는 블록과 겹치면 (20, 20)씩 비킴.
-  // 구성도 틀이 어긋나면 가장 가까운 맞는 자리로 가고, 가까이 없으면 제 틀의 블록들 곁으로(SPEC-016)
+  // 구성도 틀이 어긋나면 가장 가까운 맞는 자리로 가고, 가까이 없으면 제 틀의 블록들 곁으로(SPEC-016).
+  // 놓은 곳의 리전에 든다(SPEC-018)
   | { readonly type: 'addElement'; readonly kind: Kind; readonly x: number; readonly y: number }
-  // 자리를 정하지 않고 놓기(놓기 줄 누르기 · 숫자 키, SPEC-016): 제 틀의 블록들 곁에. 요소가 하나도 없으면 x, y 에
-  | { readonly type: 'addAtHome'; readonly kind: Kind; readonly x: number; readonly y: number }
+  // 자리를 정하지 않고 놓기(놓기 줄 누르기 · 숫자 키, SPEC-016): 제 틀의 블록들 곁에. 요소가 하나도 없으면 x, y 에.
+  // region: 들 리전(id, SPEC-018). 없으면 첫 리전
+  | { readonly type: 'addAtHome'; readonly kind: Kind; readonly x: number; readonly y: number; readonly region?: string }
   // 정리(SPEC-016): 모든 블록을 구성도 모양으로. 이미 그 모양이면 그대로다
   | { readonly type: 'tidy' }
-  // 같이 옮기기: 첫 id 의 요소가 20px 격자에 맞게, 나머지도 똑같은 차이만큼(서로의 자리 차이는 그대로)
-  | { readonly type: 'moveElements'; readonly ids: readonly string[]; readonly dx: number; readonly dy: number }
+  // 같이 옮기기: 첫 id 의 요소가 20px 격자에 맞게, 나머지도 똑같은 차이만큼(서로의 자리 차이는 그대로).
+  // regions: 옮기며 리전도 바꿀 것(요소의 id → 리전의 id, SPEC-018). 연결은 그대로이고, 비게 된 리전은 사라진다
+  | { readonly type: 'moveElements'; readonly ids: readonly string[]; readonly dx: number; readonly dy: number; readonly regions?: ReadonlyMap<string, string> }
   // 잇기: 방식은 끝의 종류로, 값은 연결 기본값
   | { readonly type: 'connect'; readonly from: string; readonly to: string }
   // ＋: 앞 요소의 오른쪽 한 칸(겹치면 아래로 한 줄씩)에 놓고 앞 요소에서 잇는다. 그 자리에서 틀이 어긋나면 제 틀의 블록들 곁에(SPEC-016)
@@ -107,13 +112,15 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       return changed(placed.architecture, { ...NOTHING_CREATED, elementId: placed.id }, nextId + 1)
     }
     case 'addAtHome': {
-      const placed = placeAtHome(architecture, command.kind, { x: snap(command.x), y: snap(command.y) }, nextId)
+      const region = command.region ?? firstRegionOf(architecture).id
+      if (!hasRegion(architecture, region)) return rejected('unknownRegion')
+      const placed = placeAtHome(architecture, command.kind, region, { x: snap(command.x), y: snap(command.y) }, nextId)
       return changed(placed.architecture, { ...NOTHING_CREATED, elementId: placed.id }, nextId + 1)
     }
     case 'tidy':
       return changed(tidied(architecture), NOTHING_CREATED, nextId)
     case 'moveElements':
-      return moveElements(architecture, command.ids, { x: command.dx, y: command.dy }, nextId)
+      return moveElements(architecture, command.ids, { x: command.dx, y: command.dy }, command.regions ?? NO_REGIONS, nextId)
     case 'connect':
       return connect(architecture, command.from, command.to, nextId)
     case 'addConnected':
@@ -220,15 +227,26 @@ function fittedNear(architecture: Architecture, ids: readonly string[], known: M
 // 놓은 자리에. 틀이 맞으면 겹친 블록만 비키고, 어긋나면 놓은 자리에서 가장 가까운 맞는 자리로. 가까이 없으면 새 요소는 돌아갈 자리가 없으므로 제 틀의 곁에
 function placeNear(architecture: Architecture, kind: Kind, spot: Spot, nextId: number) {
   const known = misfitsOf(architecture)
-  const dropped = placeElement(architecture, kind, spot, nextId)
-  const placed = isAllKnown(misfitsOf(dropped.architecture), known) ? placeElement(architecture, kind, freeSpot(architecture.elements, spot, NUDGE), nextId) : dropped
+  const region = regionAt(architecture, spot)
+  const dropped = placeElement(architecture, kind, region, spot, nextId)
+  const placed = isAllKnown(misfitsOf(dropped.architecture), known) ? placeElement(architecture, kind, region, freeSpot(architecture.elements, spot, NUDGE), nextId) : dropped
   const fitted = fittedNear(placed.architecture, [placed.id], known)
-  return fitted ? { ...placed, architecture: fitted } : placeAtHome(architecture, kind, spot, nextId)
+  return fitted ? { ...placed, architecture: fitted } : placeAtHome(architecture, kind, region, spot, nextId)
 }
 
 // 제 틀의 블록들 곁에 놓는다. empty(앞 요소를 통째로 받기도 해 x · y 만 쓴다. id 까지 옮겨 가면 자리를 찾을 때 그 요소도 같이 움직인다): 요소가 하나도 없을 때의 자리. front: 이어 놓을 앞 요소
-function placeAtHome(architecture: Architecture, kind: Kind, empty: Spot, nextId: number, front: SimElement | null = null) {
-  return placeElement(architecture, kind, homeSpot(architecture, createElement(firstProductOf(kind), { id: '', name: '', x: empty.x, y: empty.y }), front), nextId)
+function placeAtHome(architecture: Architecture, kind: Kind, region: string, empty: Spot, nextId: number, front: SimElement | null = null) {
+  const block = createElement(firstProductOf(kind), { id: '', name: '', x: empty.x, y: empty.y }, region)
+  return placeElement(architecture, kind, region, homeSpot(architecture, block, front), nextId)
+}
+
+// 이어 놓거나 끼운 요소의 리전(SPEC-018): 앞 요소의 리전, 앞이 틀 밖의 것이면 뒤 요소의 리전. 둘 다 아니면 null
+function regionBetween({ from, to }: { readonly from: SimElement; readonly to?: SimElement }): string | null {
+  return regionIdOf(from) ?? (to ? regionIdOf(to) : null)
+}
+
+function hasRegion({ regions }: Architecture, regionId: string): boolean {
+  return regions.some(({ id }) => id === regionId)
 }
 
 // 그 종류를 놓으면 되는 제품
@@ -262,10 +280,11 @@ export function newElementName(architecture: Architecture, kind: Kind): string {
   )
 }
 
-function placeElement(architecture: Architecture, kind: Kind, spot: Spot, nextId: number) {
+// region: 들 리전(id). 틀 밖의 종류면 쓰지 않는다
+function placeElement(architecture: Architecture, kind: Kind, region: string, spot: Spot, nextId: number) {
   const product = firstProductOf(kind)
   const id = elementId(nextId)
-  const element = createElement(product, { id, name: newElementName(architecture, kind), ...spot }, firstRegionOf(architecture).id)
+  const element = createElement(product, { id, name: newElementName(architecture, kind), ...spot }, region)
   return { id, architecture: { ...architecture, elements: [...architecture.elements, element] } }
 }
 
@@ -282,9 +301,10 @@ function addConnected(architecture: Architecture, fromId: string, kind: Kind, ne
   const connection = connectionId(nextId + 1)
   const linked = withConnections(architecture, createConnection(connection, fromId, elementId(nextId)))
   const spot = freeSpot(linked.elements, { x: from.x + PLUS_COLUMN, y: from.y }, { x: 0, y: PLUS_ROW })
-  const beside = placeElement(linked, kind, spot, nextId)
+  const region = regionBetween({ from }) ?? firstRegionOf(architecture).id
+  const beside = placeElement(linked, kind, region, spot, nextId)
   const fits = isAllKnown(misfitsOf(beside.architecture), misfitsOf(linked))
-  const placed = fits ? beside : placeAtHome(linked, kind, spot, nextId, from)
+  const placed = fits ? beside : placeAtHome(linked, kind, region, spot, nextId, from)
   return checked(placed.architecture, 'connection', connection, { ...NOTHING_CREATED, elementId: placed.id, connectionId: connection }, nextId + 2)
 }
 
@@ -307,7 +327,9 @@ function insertElement(architecture: Architecture, connection: string, what: Ins
     createConnection(back, id, replaced.to),
   )
 
-  const placed = 'kind' in what ? placeElement(opened, what.kind, spotBetween(opened, ends), nextId) : moveBetween(opened, ends, what.id)
+  const between = regionBetween(ends)
+  const region = between ?? firstRegionOf(architecture).id
+  const placed = 'kind' in what ? placeElement(opened, what.kind, region, spotBetween(opened, ends), nextId) : moveBetween(opened, ends, what.id, between)
   if (placed === null) return rejected('unknownElement')
   // 이어진 것이 하나도 없는 블록만 끼운다. 새 요소에는 이어진 것이 없다
   if (architecture.connections.some(({ from, to }) => from === id || to === id)) return rejected('alreadyConnected')
@@ -317,7 +339,7 @@ function insertElement(architecture: Architecture, connection: string, what: Ins
   const others = { ...opened, elements: opened.elements.filter((element) => element.id !== id) }
   const fitted =
     fittedNear(placed.architecture, [id], misfitsOf(others)) ??
-    ('kind' in what ? placeAtHome(opened, what.kind, ends.from, nextId, ends.from).architecture : placed.architecture)
+    ('kind' in what ? placeAtHome(opened, what.kind, region, ends.from, nextId, ends.from).architecture : placed.architecture)
 
   const checkedFront = checked(fitted, 'connection', front, NOTHING_CREATED, nextId)
   if (!checkedFront.ok) return checkedFront
@@ -332,12 +354,13 @@ function spotBetween(architecture: Architecture, { from, to }: ConnectionEnds): 
   return freeSpot(architecture.elements, middle, isSideways ? { x: 0, y: GRID } : { x: GRID, y: 0 })
 }
 
-// 캔버스에 있던 블록을 앞뒤 사이로 옮긴다. 자기 자신은 비키지 않는다. 없는 블록이면 null
-function moveBetween(architecture: Architecture, ends: ConnectionEnds, id: string) {
+// 캔버스에 있던 블록을 앞뒤 사이로, 그 리전(region)으로 옮긴다. 앞뒤가 모두 틀 밖이면(null) 제 리전에 남는다. 자기 자신은 비키지 않는다. 없는 블록이면 null
+function moveBetween(architecture: Architecture, ends: ConnectionEnds, id: string, region: string | null) {
   const block = architecture.elements.find((element) => element.id === id)
   if (block === undefined) return null
   const others = { ...architecture, elements: architecture.elements.filter((element) => element !== block) }
-  return { id, architecture: replaceElement(architecture, { ...block, ...spotBetween(others, ends) }) }
+  const moved = replaceElement(architecture, { ...block, ...spotBetween(others, ends) })
+  return { id, architecture: region === null ? moved : withoutEmptyRegions(withRegions(moved, new Map([[id, region]]))) }
 }
 
 // 여럿짜리 명령이 받는 목록인가: 하나 이상이고 모두 있는 요소다. 아니면 명령은 아무것도 고치지 않는다
@@ -346,17 +369,21 @@ function allExist(architecture: Architecture, ids: readonly string[]): boolean {
 }
 
 // 저마다 격자에 맞추면 격자를 벗어난 자리(파일에서 온 값)에서 서로의 차이가 달라지므로, 첫 요소만 맞추고 나머지는 그 차이를 따른다
-function moveElements(architecture: Architecture, ids: readonly string[], by: Spot, nextId: number): CommandResult {
+function moveElements(architecture: Architecture, ids: readonly string[], by: Spot, regions: ReadonlyMap<string, string>, nextId: number): CommandResult {
   const anchor = architecture.elements.find((element) => element.id === ids[0])
   if (anchor === undefined || !allExist(architecture, ids)) return rejected('unknownElement')
+  if (![...regions.values()].every((region) => hasRegion(architecture, region))) return rejected('unknownRegion')
   const target = { x: snap(anchor.x + by.x), y: snap(anchor.y + by.y) }
   const elements = architecture.elements.map((element) =>
     ids.includes(element.id)
       ? { ...element, x: element.x - anchor.x + target.x, y: element.y - anchor.y + target.y }
       : element,
   )
-  return changed({ ...architecture, elements }, NOTHING_CREATED, nextId)
+  const moved = { ...architecture, elements }
+  return changed(regions.size === 0 ? moved : withoutEmptyRegions(withRegions(moved, regions)), NOTHING_CREATED, nextId)
 }
+
+const NO_REGIONS: ReadonlyMap<string, string> = new Map()
 
 function removeElements(architecture: Architecture, ids: readonly string[], nextId: number): CommandResult {
   if (!allExist(architecture, ids)) return rejected('unknownElement')
@@ -486,7 +513,7 @@ function withNodeMethod(nodes: NodeSettings, method: NodeScaleMethod): NodeSetti
 
 // 그 리전(id)의 클러스터의 노드 설정만 바꾼다(SPEC-018)
 function setNodes(architecture: Architecture, regionId: string, change: (nodes: NodeSettings) => NodeSettings, nextId: number): CommandResult {
-  if (!architecture.regions.some(({ id }) => id === regionId)) return rejected('unknownRegion')
+  if (!hasRegion(architecture, regionId)) return rejected('unknownRegion')
   const regions = architecture.regions.map((region) => (region.id === regionId ? { ...region, cluster: { ...region.cluster, nodes: change(region.cluster.nodes) } } : region))
   return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
 }

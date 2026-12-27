@@ -52,6 +52,27 @@ describe('SPEC-018 리전 여럿 — 보일 클러스터', () => {
     expect(data?.summary).toMatch(/^버지니아 · EKS 클러스터\. 노드 1\. /)
   })
 
+  it('AC-13 멈춘 동안 옮긴 Deployment 는 새 리전의 결과에 아직 없다: 그것을 고르면, 그리고 떠난 리전은 다음 한 걸음의 모습이다', () => {
+    const elements = [...TWO.elements, deployment('usWorker', 1, 'r1')]
+    const before: Architecture = { ...TWO, elements }
+    const moved: Architecture = { ...before, elements: elements.map((element) => (isDeployment(element) && element.id === 'usApi' ? { ...element, region: SEOUL.id } : element)) }
+    const result = readResult(createState(before))
+    const next = readResult(createState(moved))
+    const read = createShownClusterReader()
+    const shownOf = (regionId: string, pickedId: string | null) => read(pickedId, { regionId, current: moved, stepped: before, nextCluster: (id) => next.clusters.get(id) ?? null }, result)
+    const deploymentsOf = (regionId: string, pickedId: string | null) => {
+      const shown = shownOf(regionId, pickedId)
+      if (shown === null) throw new Error('클러스터가 없다')
+      expect(shown.drawn).toBe(moved)
+      return [...new Set(shown.cluster.nodes.flatMap(({ pods }) => pods.map((pod) => pod.deployment)))].sort()
+    }
+    expect(deploymentsOf(SEOUL.id, 'usApi')).toEqual(['api', 'usApi'])
+    expect(deploymentsOf('r1', null)).toEqual(['usWorker'])
+    expect(deploymentsOf('r1', 'usWorker')).toEqual(['usWorker'])
+    // 원래 있던 것만 보는 리전은 지금 결과 그대로다
+    expect(shownOf(SEOUL.id, 'api')?.drawn).toBe(before)
+  })
+
   it('요소를 다른 리전으로 옮기거나 리전의 값을 바꾸면 계산이 달라진 것이다', () => {
     expect(runsSame(TWO, { ...TWO, regions: [...TWO.regions] })).toBe(false)
     expect(runsSame(TWO, { ...TWO, elements: TWO.elements.map((element) => ({ ...element, x: element.x + 20 })) })).toBe(true)

@@ -82,6 +82,7 @@ export function insertReasonText({ from, to }: EndNames, kind: Kind): string {
 
 // 맞는 자리가 가까이 없을 때의 알림(SPEC-016): 끌던 블록 · 화살표
 export const RETURNED_TEXT = '가까이에 맞는 자리가 없어 제자리로 돌아갔습니다'
+export const TAKEN_TEXT = 'Route 53 이 그 리전에 이미 이어져 있어 제자리로 돌아갔습니다' // 끌어서 리전을 넘길 때(SPEC-018)
 export const BLOCKED_TEXT = '그쪽 가까이에는 맞는 자리가 없습니다'
 
 // 전에 저장한 문서의 틀이 어긋나 있을 때의 알림과 단추(SPEC-016 "정리")

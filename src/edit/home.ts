@@ -1,5 +1,5 @@
 // 자리를 정하지 않고 놓은 요소의 자리 (SPEC-016 "맞는 자리에 놓이기"): 제 틀의 블록들 곁. 순수 함수
-import type { Architecture, SimElement } from '../sim/architecture'
+import { regionIdOf, type Architecture, type SimElement } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
 import { fitToward, GRID, misfitsOf, nearestFit, REACH, shifted, type Misfits } from './fit'
 import { freeSpot, type Spot } from './footprint'
@@ -14,10 +14,10 @@ const FAR = 10_000 // 이웃한 틀 너머로 가는 거리. 틀이 아무리 �
 type Way = { readonly start: Spot; readonly step: Spot; readonly reach?: number }
 
 // 제 틀에 블록이 있으면 그 마지막 블록 아래, 없으면 틀의 차례로 이웃한 틀의 곁.
-// block 은 놓을 요소이고, 그 자리(x, y)는 요소가 하나도 없을 때의 자리다. front(앞 요소)를 주면 이웃한 틀의 곁에 놓일 때 그 줄에 맞춘다
+// block 은 놓을 요소이고, 그 자리(x, y)는 요소가 하나도 없을 때의 자리다. 리전이 여럿이면 제 리전의 틀과 틀 밖의 것만 보고 찾는다(SPEC-018). front(앞 요소)를 주면 이웃한 틀의 곁에 놓일 때 그 줄에 맞춘다
 export function homeSpot(architecture: Architecture, block: SimElement, front: SimElement | null = null): Spot {
   if (architecture.elements.length === 0) return { x: block.x, y: block.y }
-  const { start: beside, step, reach } = wayHome(architecture.elements, block, front)
+  const { start: beside, step, reach } = wayHome(...nearHome(architecture.elements, block, front))
   const start = freeSpot(architecture.elements, beside, step) // 어디에도 맞는 자리가 없어 여기에 두게 되더라도 다른 블록에 겹치지 않게
   const placed = { ...architecture, elements: [...architecture.elements, { ...block, ...start }] }
   const roomy = fitToward(placed, [block.id], step, { known: misfitsOf(architecture, TIDY_GAP), gap: TIDY_GAP }, reach)
@@ -25,6 +25,16 @@ export function homeSpot(architecture: Architecture, block: SimElement, front: S
   // 그쪽이 막혔으면(아래에 SQS 가 있어 VPC 가 더 커질 수 없는 때) 가까운 데 아무 쪽이나. 다른 블록을 밀지 않고는 놓을 데가 없으면 그 자리에 둔다
   const shift = roomy ?? nearestFit(placed, [block.id], { known }) ?? nearestFit(placed, [block.id], { known }, REACH * 3) ?? { x: 0, y: 0 }
   return shifted(start, shift)
+}
+
+// 다른 리전의 것을 뺀 요소들과, 줄을 맞출 앞 요소. 다른 리전이 있으면 틀 밖의 것(사용자)이 어느 리전의 높이에 있는지 알 수 없어 줄을 맞추지 않는다
+function nearHome(elements: readonly SimElement[], block: SimElement, front: SimElement | null): [readonly SimElement[], SimElement, SimElement | null] {
+  const region = regionIdOf(block)
+  const isOther = (element: SimElement) => region !== null && regionIdOf(element) !== null && regionIdOf(element) !== region
+  if (!elements.some(isOther)) return [elements, block, front]
+  const own = elements.filter((element) => regionIdOf(element) === region)
+  const rowFront = front !== null && regionIdOf(front) === region ? front : null
+  return [elements.filter((element) => !isOther(element)), block, rowFront ?? own.reduce<SimElement | null>((top, element) => (top === null || element.y < top.y ? element : top), null)]
 }
 
 function wayHome(elements: readonly SimElement[], block: SimElement, front: SimElement | null): Way {

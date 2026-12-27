@@ -128,8 +128,13 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
   // React Flow 가 잰 블록의 크기. 요소를 새로 만들어 넘길 때(고르기 · 옮기기) 같이 실어, 다시 재는 동안 블록이 숨지 않게 한다(toFlow 의 sizes)
   const [sizes, setSizes] = useState<BlockSizes>(NO_SIZES)
   const { nodes, edges, layout } = useFlow(architecture, editable, shown, sizes)
-  // 리전마다의 클러스터 틀(SPEC-010)과 구성도의 틀(SPEC-016). 옮기는 동안 자리를 따라 커지고 줄어든다. 자리·이름·연결이 그대로면 다시 구하지 않는다
-  const regionFrames = useMemo(() => regionFramesOf(layout), [layout])
+  // 끌고 있는 것과, 놓으면 들 틀 · 옮겨질 자리(SPEC-016)
+  const [dragged, setDragged] = useState<Dragged | null>(null)
+  const preview = useMemo(() => dragPreviewOf(layout, dragged), [layout, dragged])
+  // 리전마다의 클러스터 틀(SPEC-010)과 구성도의 틀(SPEC-016). 옮기는 동안 자리를 따라 커지고 줄어들고, 다른 리전 위에서는 놓으면 들 리전의 틀이 끌고 있는 것을 품는다(SPEC-018).
+  // 자리·이름·연결이 그대로면 다시 구하지 않는다
+  const framed = preview.layout
+  const regionFrames = useMemo(() => regionFramesOf(framed), [framed])
   // 리전의 코드는 자리와 상관없이 바뀌므로 지금 아키텍처에서 읽는다
   const drawnRegions = regionFrames.flatMap((drawn) => {
     const region = architecture.regions.find(({ id }) => id === drawn.region)
@@ -151,9 +156,6 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
   const connecting = useConnecting(architecture, editActions, tips)
   // 키보드로 만든 새 요소(＋ 판 #60, 숫자 키 #185, 복제 #187)에 포커스를 넘기는 길
   const focusRequest = useMemo(() => createFocusRequest(), [])
-  // 끌고 있는 것과, 놓으면 들 틀 · 옮겨질 자리(SPEC-016)
-  const [dragged, setDragged] = useState<Dragged | null>(null)
-  const preview = useMemo(() => dragPreviewOf(layout, dragged), [layout, dragged])
   const homesIn = (regionId: string) => preview.homes.filter(({ region }) => region === regionId).map(({ kind }) => kind)
   // 블록을 끄는 동안에는 고른 블록이 카드에 가려져도 캔버스를 밀지 않는다(포인터 밑에서 달아난다). 놓은 뒤에 민다
   const [dragging, setDragging] = useState(false)
