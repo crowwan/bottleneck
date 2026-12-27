@@ -1,4 +1,4 @@
-import type { ConnectionMode, Kind, RoutingPolicy } from '../sim/architecture'
+import type { ConnectionMode, Kind, RoutingPolicy, UserLocation } from '../sim/architecture'
 
 // 종류의 화면 이름. 종류 목록(KINDS, Kind)은 계산 쪽(src/sim/architecture.ts)이 기준이다
 export const KIND_LABELS: Record<Kind, string> = {
@@ -28,3 +28,6 @@ export const MODE_LABELS: Record<ConnectionMode, string> = { call: '호출', enq
 
 // 라우팅 정책의 화면 이름(SPEC-019). 카드의 고르는 칸과 올리면 뜨는 정보가 쓴다
 export const POLICY_LABELS: Record<RoutingPolicy, string> = { latency: '지연 기반', weighted: '가중치', failover: '장애 조치' }
+
+// 사용자의 위치의 화면 이름(SPEC-018). 카드의 고르는 칸과 올리면 뜨는 정보가 쓴다
+export const LOCATION_LABELS: Record<UserLocation, string> = { korea: '한국', japan: '일본', usEast: '미국 동부', centralEurope: '유럽 중부' }

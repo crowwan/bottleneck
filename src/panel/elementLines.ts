@@ -6,7 +6,7 @@ import { nodePriceText, withHourlyPrice } from '../cost/costText'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
-import { POLICY_LABELS } from '../element/kinds'
+import { LOCATION_LABELS, POLICY_LABELS } from '../element/kinds'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD } from '../learn/entryOf'
 import {
@@ -15,6 +15,7 @@ import {
   POD_SCALE_METHODS,
   ROUTING_POLICIES,
   SCALE_STEPS,
+  USER_LOCATIONS,
   type AutoscaleSettings,
   type ComputeElement,
   type ComputeSettings,
@@ -100,8 +101,18 @@ export function hasProductField(kind: Kind): boolean {
 // instanceType 은 클러스터의 것이다: Deployment 의 요청량이 노드 하나에 몇 개 놓이는지 말하는 데 쓴다
 export function linesOf(element: SimElement, instanceType: InstanceType): PanelLine[] {
   switch (element.kind) {
+    // 트래픽의 양과 모양은 조작 조각에서 고친다(SPEC-014)
     case 'source':
-      return []
+      return [
+        selectLine({
+          field: 'requestsPerSecond',
+          label: '위치',
+          value: element.settings.location,
+          values: USER_LOCATIONS,
+          nameOf: (location) => LOCATION_LABELS[location],
+          command: (location) => ({ type: 'setSettings', id: element.id, change: { kind: 'source', settings: { ...element.settings, location } } }),
+        }),
+      ]
     case 'loadBalancer': {
       const { settings } = element
       return [

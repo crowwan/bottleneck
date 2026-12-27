@@ -12,6 +12,7 @@ import type { Rect, Spot } from './footprint'
 export const TIDY_ROW = 180 // 위아래 블록의 간격
 export const TIDY_COLUMN = 200 // 같은 틀 안에서 옆으로 이어진 블록의 간격
 export const TIDY_ASIDE = 240 // SQS 가 넣는 요소에서 왼쪽으로 비키는 거리. 아랫줄의 Deployment 로 올라가는 선이 옆면에 닿는다
+export const TIDY_REGION_GAP = 40 // 위아래 리전의 틀 사이(SPEC-018)
 export const TIDY_GAP: Spot = { x: 32, y: 12 } // 나란한 틀 사이. 격자에 맞추느라 조금 더 벌어진다
 
 // 구성도의 열. SQS(regional)는 열이 아니라 VPC 아래 줄이다

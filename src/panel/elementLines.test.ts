@@ -115,8 +115,8 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
     expect(shown(linesFor(baseline('ai')))).toEqual(['분당 한도 1800', '[처리]', '자기 일 시간 2000 ms'])
   })
 
-  it('AC-22 발생원은 줄이 없다(SPEC-014: 안내는 알아보기에)', () => {
-    expect(shown(linesFor(baseline('user')))).toEqual([])
+  it('AC-22 발생원의 줄은 위치뿐이다(SPEC-018. 트래픽은 조작 조각에서)', () => {
+    expect(shown(linesFor(baseline('user')))).toEqual(['위치 한국'])
   })
 
   it('AC-18 슬라이더를 두는 줄은 컴퓨트의 replicas 와 캐시의 적중률뿐이다', () => {

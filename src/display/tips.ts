@@ -2,7 +2,7 @@
 // 이름, "종류 · 제품 · 주요 설정" 한 줄, 값 목록([이름, 값]). 상태와 배지 글자는 블록 값(blocks.ts)의 것을 그대로 쓴다.
 // 블록의 숫자는 하나(얼마나 찼나)라 나머지 값은 모두 여기에 이름과 함께 있다(SPEC-016)
 import type { ElementBlockProps } from '../element/ElementBlock'
-import { POLICY_LABELS, type ElementState } from '../element/kinds'
+import { LOCATION_LABELS, POLICY_LABELS, type ElementState } from '../element/kinds'
 import type { Architecture, SimElement } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { PRODUCTS } from '../sim/products'
@@ -73,6 +73,7 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
         ['보내는 양', perSecond(values.outgoing)],
         ['응답 시간', formatDuration(source?.responseTime ?? 0)],
         ['오류율', formatErrorRate(source?.errorRate ?? 0)],
+        ['위치', LOCATION_LABELS[element.settings.location]],
       ]
     }
     case 'dns':

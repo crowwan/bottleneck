@@ -171,6 +171,7 @@ test.describe('SPEC-016 구성도 틀', () => {
     await canvasOf(page).focus()
     for (const [name, id] of [[REGION, 'region'], ['VPC', 'vpc'], [ZONES, 'availabilityZone'], [PUBLIC, 'subnet']] as const) {
       await page.keyboard.press('Tab')
+      if (name === 'VPC') await page.keyboard.press('Tab') // 리전의 이름표 뒤의 복제 단추(SPEC-018)를 지나서
       await expect(canvasOf(page).getByRole('button', { name, exact: true })).toBeFocused()
       await expect(page.getByRole('tooltip')).toHaveText(ENTRY_BY_ID[id].one)
     }
@@ -210,7 +211,7 @@ test.describe('SPEC-016 구성도 틀', () => {
     await expect(cardOf(page)).toBeVisible()
     await canvasOf(page).getByRole('button', { name: PUBLIC }).click()
     await expect(cardOf(page)).toHaveCount(0)
-    for (const name of ALL) expect(await frameNamed(page, name).locator('button, a, input, [tabindex]').allTextContents(), name).toEqual(name === 'VPC' ? ['VPC', ZONES] : [name])
+    for (const name of ALL) expect(await frameNamed(page, name).locator('button, a, input, [tabindex]').allTextContents(), name).toEqual(name === 'VPC' ? ['VPC', ZONES] : name === REGION ? [REGION, ''] : [name]) // 리전의 이름표 뒤는 그림뿐인 복제 단추(SPEC-018)
   })
 
   test('AC-9 틀 위에서 Shift 를 누른 채 끌면 고르는 네모가 그려지고 걸친 블록이 골라진다. 그냥 끌면 화면이 밀린다', async ({ page }) => {

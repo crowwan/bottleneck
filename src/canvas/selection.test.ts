@@ -90,3 +90,19 @@ describe('SPEC-018 리전마다 그리기 — 클러스터를 고른 것', () =>
     expect(existingSelection({ ...two, elements: two.elements.filter(({ id }) => id !== 'virginia-api') }, VIRGINIA)).toBeNull()
   })
 })
+
+describe('SPEC-018 리전을 고르고 고치기 — 고른 것', () => {
+  const VIRGINIA: Selection = { type: 'region', id: SECOND_REGION_ID }
+
+  it('같은 리전인지는 id 로 견주고, 그 리전의 클러스터와는 다른 것이다', () => {
+    expect(isSameSelection(VIRGINIA, { type: 'region', id: SECOND_REGION_ID })).toBe(true)
+    expect(isSameSelection(VIRGINIA, { type: 'region', id: FIRST_REGION_ID })).toBe(false)
+    expect(isSameSelection(VIRGINIA, { type: 'cluster', region: SECOND_REGION_ID })).toBe(false)
+  })
+
+  it('AC-11 리전에 요소가 하나도 없으면(문서의 마지막 리전이어도 틀이 없다) 풀린다', () => {
+    const two = twoRegions()
+    expect(existingSelection(two, VIRGINIA)).toBe(VIRGINIA)
+    expect(existingSelection({ ...two, elements: two.elements.filter(({ id }) => !id.startsWith('virginia')) }, VIRGINIA)).toBeNull()
+  })
+})

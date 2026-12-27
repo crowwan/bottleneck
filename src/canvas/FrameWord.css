@@ -19,6 +19,22 @@
   color: var(--color-ink);
 }
 
+/* 누르면 고르는 이름표(리전). 위로는 다른 글자가 없어 누르는 곳을 넓힌다. 아래는 VPC 의 이름표다 */
+.frame-word[data-pickable] {
+  position: relative;
+  cursor: pointer;
+}
+
+.frame-word[data-pickable]::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--frame-pad) - var(--touch-min)) 0 0;
+}
+
+.frame-word[data-pickable]:hover {
+  text-decoration: underline;
+}
+
 /* Shift 를 누른 동안(고르는 네모)에는 비킨다: React Flow 는 빈 곳에서 시작한 끌기만 네모로 받는다 */
 .react-flow__pane.selection .frame-word {
   pointer-events: none;

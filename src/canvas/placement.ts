@@ -24,7 +24,7 @@ export type CanvasPlacement = {
   focus(): void
   // 새 요소의 블록에 포커스를 넘긴다(숫자 키로 놓기 · 복제, SPEC-009. ＋ 판은 캔버스 안에서 바로 넘긴다). 아직 그려지지 않았으면 그려진 뒤에 받는다
   focusElement(id: string): void
-  // 풀 것으로 포커스를 돌려보낸다: 요소 하나는 그 블록, 클러스터는 틀의 머리, 그 밖(연결 · 여럿)은 캔버스.
+  // 풀 것으로 포커스를 돌려보낸다: 요소 하나는 그 블록, 클러스터는 틀의 머리, 리전은 이름표, 그 밖(연결 · 여럿)은 캔버스.
   // 카드나 ＋ 는 풀면 사라져 그 안에 있던 포커스가 갈 곳이 없다(SPEC-014). 풀기 바로 앞에 부른다
   focusSelection(selection: Selection): void
   // 고른 것은 그대로 두고 그것에 포커스를 준다(E 로 들어갔다가 나올 때, SPEC-017). focusSelection 은 풀면서 다시 그려지는 블록을 기다리는데,
@@ -34,6 +34,8 @@ export type CanvasPlacement = {
   clusterBox(region: string): DOMRect | null
   // 그 리전의 틀의 머리에 있는 들어가기 단추에 포커스를 준다(그 단추로 들어갔다가 나올 때, SPEC-017)
   focusEnter(region: string): void
+  // 리전(id)의 이름표에 포커스를 준다. 뜻 한 줄은 뜨지 않는다(리전 복제, SPEC-018)
+  focusRegion(region: string): void
   // 캔버스 단추 "전체 보기"와 같다(F 키, SPEC-009)
   fitView(): void
   // 이 자리의 블록들이 보이는 곳을 벗어났으면 보이게 화면을 민다(새로 놓거나 복제한 것, SPEC-009). 다 보이면 그대로.

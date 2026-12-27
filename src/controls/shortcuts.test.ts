@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { KINDS } from '../sim/architecture'
 import { shortcutGroups, shortcutOf, usesCommandKey, type KeyPress, type ShortcutContext } from './shortcuts'
 
-const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false, clusterPicked: false, layer: 'outside' }
+const WIDE: ShortcutContext = { mac: true, wide: true, overlay: null, pointerHeld: false, framePicked: false, layer: 'outside' }
 
 function press(code: string, change: Partial<KeyPress> = {}): KeyPress {
   return { code, key: '', metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, repeat: false, target: document.body, ...change }
@@ -215,7 +215,7 @@ describe('SPEC-009 단축키의 표 — 목록에 보이는 줄', () => {
 })
 
 describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 동안의 키', () => {
-  const clusterPicked = { clusterPicked: true }
+  const framePicked = { framePicked: true }
 
   it('AC-19 Delete·Backspace·⌘D·화살표·숫자 키를 받지 않는다', () => {
     const keys: ReadonlyArray<[string, Partial<KeyPress>]> = [
@@ -228,15 +228,15 @@ describe('SPEC-010 캔버스의 틀 — 클러스터를 고른 동안의 키', (
     ]
     for (const [code, change] of keys) {
       expect(actionOf(code, change), code).not.toBeNull()
-      expect(actionOf(code, change, clusterPicked), code).toBeNull()
+      expect(actionOf(code, change, framePicked), code).toBeNull()
     }
   })
 
   it('AC-17 Esc·⌘A·되돌리기와 보는 키는 그대로 받는다', () => {
-    expect(actionOf('Escape', { key: 'Escape' }, clusterPicked)).toBe('unselect')
-    expect(actionOf('KeyA', { metaKey: true }, clusterPicked)).toBe('selectAll')
-    expect(actionOf('KeyZ', { key: 'z', metaKey: true }, clusterPicked)).toBe('undo')
-    for (const [code, change, action] of VIEW_KEYS) expect(actionOf(code, change, clusterPicked)).toBe(action)
+    expect(actionOf('Escape', { key: 'Escape' }, framePicked)).toBe('unselect')
+    expect(actionOf('KeyA', { metaKey: true }, framePicked)).toBe('selectAll')
+    expect(actionOf('KeyZ', { key: 'z', metaKey: true }, framePicked)).toBe('undo')
+    for (const [code, change, action] of VIEW_KEYS) expect(actionOf(code, change, framePicked)).toBe(action)
   })
 })
 

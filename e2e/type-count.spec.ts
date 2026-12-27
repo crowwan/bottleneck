@@ -73,6 +73,23 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expect(await frameTexts()).toEqual(NAMES)
   })
 
+  test('SPEC-018 리전이나 사용자를 고른 뒤에도 고른 뒤의 상한을 지킨다', async ({ page }) => {
+    await openAutoscale(page)
+    const floor = async () => {
+      await page.mouse.move(640, 640)
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+    }
+    await canvasOf(page).getByRole('button', { name: '리전 ap-northeast-2', exact: true }).click()
+    await expect(cardOf(page).getByRole('heading', { name: '서울' })).toBeVisible()
+    await floor()
+    expectWithin(await countText(page), PICKED, '리전을 고른 뒤')
+    await page.keyboard.press('Escape')
+    await blockNamed(page, '사용자').click()
+    await expect(cardOf(page).getByRole('combobox', { name: '위치' })).toBeVisible()
+    await floor()
+    expectWithin(await countText(page), PICKED, '사용자를 고른 뒤')
+  })
+
   test('SPEC-017 클러스터 안은 늘 카드가 떠 있어 고른 뒤의 상한을 쓴다: 클러스터 · 노드 · Deployment 를 고른 때, 들어간 직후와 무너진 뒤', async ({ page }) => {
     // 그림에서 눌러 고르고 센다. 그림 안에는 역할이 없어 data 속성으로 찾는다
     const countPicks = async (when: string): Promise<void> => {

@@ -48,7 +48,7 @@ export type ShortcutContext = {
   readonly wide: boolean // 고칠 수 있는 넓은 화면인가. 좁으면 보기 묶음만
   readonly overlay: Overlay | null
   readonly pointerHeld: boolean // 포인터를 누른 손동작 중인가
-  readonly clusterPicked: boolean // 클러스터를 골랐는가(SPEC-010)
+  readonly framePicked: boolean // 틀(클러스터 SPEC-010, 리전 SPEC-018)을 골랐는가
   readonly layer: Layer
 }
 
@@ -60,7 +60,7 @@ type Rule = {
   during: readonly Overlay[] // 이것이 떠 있어도 받는다
   repeats: boolean // 누르고 있으면 되풀이하는가
   whileHeld: boolean // 포인터를 누른 손동작 중에도 받는가
-  onCluster: boolean // 클러스터를 고른 동안에도 받는가. 요소를 놓고 옮기고 지우는 키는 받지 않는다(SPEC-010)
+  onFrame: boolean // 틀을 고른 동안에도 받는가. 요소를 놓고 옮기고 지우는 키는 받지 않는다(SPEC-010). 리전도 Delete 로 지워지지 않는다(SPEC-018)
   layers: readonly Layer[] // 어디에서 받는가. 안에서는 놓지 않으므로 고치는 키는 바깥의 것이다(SPEC-017)
 }
 
@@ -77,11 +77,11 @@ const BOTH: readonly Layer[] = ['outside', 'inside']
 
 // 앞 스펙의 키(Esc · Delete · 되돌리기). 이름 메뉴나 비용 내역, 트래픽 판이 열려 있어도 받는다: 그 안에서 누른 Esc · Delete 는 거기서 멈춰 여기까지 오지 않고,
 // 되돌리기는 그대로 된다(SPEC-004)
-const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld' | 'onCluster' | 'layers'> = { during: ['nameMenu', 'cost', 'traffic'], repeats: true, whileHeld: true, onCluster: true, layers: OUTSIDE }
+const EARLIER: Pick<Rule, 'during' | 'repeats' | 'whileHeld' | 'onFrame' | 'layers'> = { during: ['nameMenu', 'cost', 'traffic'], repeats: true, whileHeld: true, onFrame: true, layers: OUTSIDE }
 
 // SPEC-009 의 키: 글자 칸·숫자 칸에서는 칸의 것, 무엇이든 떠 있으면 받지 않고, 누르고 있어도 한 번이다
 function newKey(match: Rule['match'], change: Partial<Rule> = {}): Rule {
-  return { match, ownedBy: isTextField, during: [], repeats: false, whileHeld: true, onCluster: true, layers: BOTH, ...change }
+  return { match, ownedBy: isTextField, during: [], repeats: false, whileHeld: true, onFrame: true, layers: BOTH, ...change }
 }
 
 // 자판의 자리(code)로 가린다: 한글 입력 상태의 "ㄱ"도 R 자리다. 다른 키를 같이 누르면 그 키가 아니다(⌘R 은 브라우저의 새로 고침)
@@ -129,23 +129,23 @@ const DIGITS = `1~${KINDS.length}`
 
 const EDIT: readonly Shortcut[] = [
   // 끄는 중에 놓으면 끌던 것이 두 단계로 갈리고 고른 것이 바뀌어 손동작 중에는 받지 않는다(되돌리기와 같다)
-  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onCluster: false, layers: OUTSIDE }) },
+  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onFrame: false, layers: OUTSIDE }) },
   { label: '끼워 넣기(연결을 고른 채)', keys: () => [[DIGITS]] },
   { label: '가운데에 놓기(고른 것이 없을 때)', keys: () => [[DIGITS]] },
   { label: '네모로 고르기', keys: () => [['Shift', '끌기']] },
   { label: '더하고 빼기', keys: () => [['Shift', '누르기']] },
   { label: '모두 고르기', keys: (mac) => [[commandKey(mac), 'A']], rule: newKey(command('KeyA', 'selectAll'), { layers: OUTSIDE }) },
-  { label: '복제', keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate'), { onCluster: false, layers: OUTSIDE }) },
+  { label: '복제', keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate'), { onFrame: false, layers: OUTSIDE }) },
   {
     label: '지우기',
     keys: () => [['Delete'], ['Backspace']],
-    rule: { ...EARLIER, match: keyNamed(['Delete', 'Backspace'], 'deleteSelected'), ownedBy: isTypingTarget, onCluster: false },
+    rule: { ...EARLIER, match: keyNamed(['Delete', 'Backspace'], 'deleteSelected'), ownedBy: isTypingTarget, onFrame: false },
   },
   {
     label: '옮기기',
     keys: () => [['←', '↑', '↓', '→']],
     // 끄는 중에 옮기면 끌던 것과 한 묶음이 되어 손동작 중에는 받지 않는다
-    rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false, onCluster: false, layers: OUTSIDE },
+    rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false, onFrame: false, layers: OUTSIDE },
   },
   // 설정 패널 칸의 Esc 는 칸에서 멈춰 여기까지 오지 않는다(친 글자만 버린다)
   // 클러스터 안에서는 나온다(SPEC-017). 무엇이든 떠 있으면 그것이 먼저라 받지 않는다
@@ -180,12 +180,12 @@ const viewOf = (wide: boolean): readonly Shortcut[] => VIEW.filter(({ wideOnly =
 const shortcutsOf = (wide: boolean): readonly Shortcut[] => [...(wide ? EDIT : []), ...viewOf(wide)]
 
 // 지금 이 키가 하는 일. 단축키가 아니거나 지금 받지 않는 것이면 null
-export function shortcutOf(press: KeyPress, { mac, wide, overlay, pointerHeld, clusterPicked, layer }: ShortcutContext): ShortcutAction | null {
+export function shortcutOf(press: KeyPress, { mac, wide, overlay, pointerHeld, framePicked, layer }: ShortcutContext): ShortcutAction | null {
   for (const { rule: outsideRule, insideRule } of shortcutsOf(wide)) {
     const rule = (layer === 'inside' && insideRule) || outsideRule
     const action = rule?.layers.includes(layer) ? rule.match(press, mac) : null
     if (!rule || !action) continue
-    if (rule.ownedBy(press.target) || (overlay !== null && !rule.during.includes(overlay)) || (pointerHeld && !rule.whileHeld) || (clusterPicked && !rule.onCluster)) return null
+    if (rule.ownedBy(press.target) || (overlay !== null && !rule.during.includes(overlay)) || (pointerHeld && !rule.whileHeld) || (framePicked && !rule.onFrame)) return null
     return press.repeat && !rule.repeats ? { type: 'held' } : action
   }
   return null
