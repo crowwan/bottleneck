@@ -20,6 +20,7 @@ function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
   return lines.flatMap((line) => {
     if (line.type === 'group') return [`[${line.title}]`, ...shown(line.lines)]
     if (line.type === 'note') return line.text
+    if (line.type === 'routes') return '(리전마다의 줄)'
     if (line.type === 'switch') return `${line.label} ${line.checked ? '켬' : '끔'}`
     if (line.type === 'select') return `${line.label} ${line.options.find((option) => option.value === line.value)?.label}`
     return [line.label, screenText(line.value, line.unit), line.unit].filter(Boolean).join(' ')
@@ -245,8 +246,8 @@ describe('SPEC-020 리전 장애 — Route 53 의 카드의 상태 확인', () =
   const checking = (change: Partial<HealthCheck> = {}) => dns('dns', { policy: 'weighted', healthCheck: { ...DEFAULT_HEALTH_CHECK, ...change } })
   const settingsWith = (change: Partial<HealthCheck>) => ({ kind: 'dns', settings: { policy: 'weighted', healthCheck: { ...DEFAULT_HEALTH_CHECK, ...change } } })
 
-  it('AC-4 정책 아래에 묶음 "상태 확인"이 있고, 켜져 있으면 간격과 실패 임계값과 넘어가는 데 걸리는 시간의 식이 있다', () => {
-    expect(shown(linesFor(checking()))).toEqual(['정책 가중치', '[상태 확인]', '상태 확인 켬', '간격 30초', '실패 임계값 3 번', '넘어가는 데 150초 = 30초 × 3번 + TTL 60초'])
+  it('AC-4 SPEC-019 AC-10 정책과 리전마다의 줄 아래에 묶음 "상태 확인"이 있고, 켜져 있으면 간격과 실패 임계값과 넘어가는 데 걸리는 시간의 식이 있다', () => {
+    expect(shown(linesFor(checking()))).toEqual(['정책 가중치', '(리전마다의 줄)', '[상태 확인]', '상태 확인 켬', '간격 30초', '실패 임계값 3 번', '넘어가는 데 150초 = 30초 × 3번 + TTL 60초'])
     expect(shown(linesFor(checking({ interval: 10, threshold: 5 }))).at(-1)).toBe('넘어가는 데 110초 = 10초 × 5번 + TTL 60초')
   })
 

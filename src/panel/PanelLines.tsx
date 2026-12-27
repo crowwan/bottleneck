@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react'
 import type { ConnectionValues, EditCommand } from '../edit/commands'
 import type { EntryId } from '../learn/entries'
 import type { KindSettings, NodeSettings } from '../sim/architecture'
@@ -13,11 +14,12 @@ type PanelLinesProps<Change> = {
   commandOf(change: Change): EditCommand // 줄이 돌려준 값 → 고치는 명령
   actions: PanelActions
   folds: GroupFolds
+  routes?: ReactNode // Route 53 의 리전마다의 줄(LiveRouteRows). 줄 목록의 'routes' 자리에 온다
   onLearn(id: EntryId): void // 방식 옆 단추: 알아보기 창을 그 항목으로 연다
 }
 
 // 줄 목록을 그린다(요소 · 클러스터 · 연결의 카드가 같이 쓴다)
-export function PanelLines<Change extends KindSettings | NodeSettings | ConnectionValues>({ lines, commandOf, actions, folds, onLearn }: PanelLinesProps<Change>) {
+export function PanelLines<Change extends KindSettings | NodeSettings | ConnectionValues>({ lines, commandOf, actions, folds, routes, onLearn }: PanelLinesProps<Change>) {
   const renderLine = (line: PanelLine<Change>) => {
     if (line.type === 'group') {
       return (
@@ -30,6 +32,7 @@ export function PanelLines<Change extends KindSettings | NodeSettings | Connecti
         </FieldGroup>
       )
     }
+    if (line.type === 'routes') return <Fragment key="routes">{routes}</Fragment>
     if (line.type === 'note') return <PanelNote key={line.text}>{line.text}</PanelNote>
     if (line.type === 'switch') {
       return <SwitchField key={line.label} label={line.label} checked={line.checked} onChange={(checked) => actions.edit(commandOf(line.change(checked)))} />

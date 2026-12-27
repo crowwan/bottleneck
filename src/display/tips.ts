@@ -10,6 +10,7 @@ import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatDuration, formatErrorRate, formatPercent, formatWait } from './format'
 import { K8S_WORDS, kindWordOf } from './k8sWords'
 import { LOCATION_LABELS } from './locations'
+import { destinationsOf } from './routes'
 import { formatAmount, formatUsage, formatWhole } from './tipFormat'
 
 export type TipRow = readonly [string, string]
@@ -61,7 +62,7 @@ export function tipOf(architecture: Architecture, result: SimResult, elementId: 
     description: [kindWordOf(element).word, PRODUCTS[element.product].name, mainSetting(element)]
       .filter((part) => part !== null)
       .join(' · '),
-    rows: [...rowsOf(element, values, result), ...causeRows(values, architecture)],
+    rows: [...rowsOf(element, values, result), ...destinationRows(architecture, result, elementId), ...causeRows(values, architecture)],
   }
 }
 
@@ -120,6 +121,12 @@ function loadRows(values: ElementResult): TipRow[] {
     ['처리 한도', values.capacity === null ? NONE : perSecond(values.capacity)],
     [USAGE_TERM, usageOf(values)],
   ]
+}
+
+// Route 53 에 이어진 사용자: 어느 리전으로 얼마나 가는가(SPEC-019)
+function destinationRows(architecture: Architecture, result: SimResult, elementId: string): TipRow[] {
+  const destinations = destinationsOf(architecture, result, elementId)
+  return destinations === null ? [] : [['가는 곳', destinations]]
 }
 
 // 따라 무너진 요소: 끝에 "원인"(기대는 요소 가운데 무너진 원인들의 이름)

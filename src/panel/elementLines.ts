@@ -76,7 +76,10 @@ export type GroupLine<Change = KindSettings> = { readonly type: 'group'; readonl
 
 export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<Change> | SelectLine | NoteLine
 
-export type PanelLine<Change = KindSettings> = FieldLine<Change> | GroupLine<Change>
+// Route 53 의 리전마다의 줄(SPEC-019)이 놓이는 자리. 가는 양이 도는 계산의 것이라 줄은 받는 쪽이 그린다(LiveRouteRows). 여기서는 다른 줄과의 차례만 정한다
+export type RoutesLine = { readonly type: 'routes' }
+
+export type PanelLine<Change = KindSettings> = FieldLine<Change> | GroupLine<Change> | RoutesLine
 
 // Deployment 의 패널에서 노드 설정이 어디 있는지 알리는 줄과 단추(SPEC-010)
 export const NODES_NOTE = '노드 — 클러스터에서 정합니다'
@@ -172,6 +175,7 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
           nameOf: (policy) => POLICY_LABELS[policy],
           command: (policy) => ({ type: 'setSettings', id: element.id, change: dns({ policy }) }),
         }),
+        { type: 'routes' },
         checkGroup(element.id, settings.healthCheck, (healthCheck) => dns({ healthCheck })),
       ]
     }
