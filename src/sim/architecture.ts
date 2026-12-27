@@ -219,7 +219,7 @@ export type Architecture = {
 export type SourceElement = Extract<SimElement, { readonly kind: 'source' }>
 export type ComputeElement = Extract<SimElement, { readonly kind: 'compute' }>
 
-// 첫 리전. 새 요소를 놓는 명령은 아직 이것을 문서의 리전으로 본다(SPEC-018)
+// 첫 리전. 새 요소의 리전을 정할 것이 없을 때 이것이다(SPEC-018 "놓기와 옮기기")
 export function firstRegionOf({ regions }: Architecture): Region {
   return regions[0]
 }

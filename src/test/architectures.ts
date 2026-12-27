@@ -131,3 +131,60 @@ function userAt(id: string, name: string, location: UserLocation, requestsPerSec
   if (user.kind !== 'source') throw new Error('사용자는 발생원이다')
   return { ...user, settings: { ...user.settings, requestsPerSecond, location } }
 }
+
+// 리전 둘에 요소 스물(SPEC-018 AC-21 의 프레임을 잰다). 리전마다 ALB → API · 관리자 → 캐시 → DB, API ┄▶ 큐 ┄▶ 작업 처리 → 외부 API 이고 Lambda 하나가 더 있다.
+// 자리는 어림으로 놓은 두 덩어리다. 틀이 맞는 자리는 "정리"가 낸다
+export function twentyInTwoRegions(): Architecture {
+  const [{ cluster }] = seoulOnly()
+  const rows = [
+    { id: 'seoul', region: FIRST_REGION_ID, user: userAt('korea', '한국 사용자', 'korea', 1500, 0), y: 0 },
+    { id: 'virginia', region: SECOND_REGION_ID, user: userAt('us', '미국 사용자', 'usEast', 1000, 1000), y: 1000 },
+  ]
+  return {
+    duration: DEFAULT_DURATION,
+    regions: [...seoulOnly(), { id: SECOND_REGION_ID, code: 'us-east-1', cluster }],
+    elements: rows.flatMap(({ id, region, user, y }) => [
+      user,
+      createElement('alb', { id: `${id}-alb`, name: 'ALB', x: 220, y }, region),
+      createElement('eks', { id: `${id}-api`, name: 'API 서버', x: 480, y }, region),
+      createElement('eks', { id: `${id}-admin`, name: '관리자', x: 480, y: y + ROW }, region),
+      createElement('eks', { id: `${id}-worker`, name: '작업 처리', x: 480, y: y + ROW * 2 }, region),
+      createElement('lambda', { id: `${id}-image`, name: '이미지', x: 480, y: y + ROW * 3 }, region),
+      createElement('elasticache', { id: `${id}-cache`, name: '캐시', x: 740, y }, region),
+      createElement('rdsSmall', { id: `${id}-db`, name: 'DB', x: 940, y }, region),
+      createElement('sqs', { id: `${id}-queue`, name: '큐', x: 220, y: y + ROW * 4 }, region),
+      createElement('externalAi', { id: `${id}-ai`, name: '외부 AI API', x: 1200, y }),
+    ]),
+    connections: rows.flatMap(({ id, user }) => {
+      const link = (from: string, to: string, share = 1) => ({ ...createConnection(`${id}-${from}-${to}`, `${id}-${from}`, `${id}-${to}`), share })
+      return [
+        createConnection(`${id}-user`, user.id, `${id}-alb`),
+        link('alb', 'api', 0.8),
+        link('alb', 'admin', 0.1),
+        link('alb', 'image', 0.1),
+        link('api', 'cache'),
+        link('cache', 'db'),
+        link('admin', 'db'),
+        link('api', 'queue', 0.02),
+        link('queue', 'worker'),
+        link('worker', 'ai'),
+      ]
+    }),
+  }
+}
+
+// twoRegions 의 사용자 둘이 Route 53 하나를 지나 두 리전으로 간다
+export function splitRegions(): Architecture {
+  const two = twoRegions()
+  return {
+    ...two,
+    elements: [...two.elements, createElement('route53', { id: 'dns', name: 'Route 53', x: 0, y: 180 })],
+    connections: [
+      ...two.connections.filter(({ id }) => id !== 'c-korea' && id !== 'c-us'),
+      createConnection('c-korea-dns', 'korea', 'dns'),
+      createConnection('c-us-dns', 'us', 'dns'),
+      createConnection('c-dns-seoul', 'dns', 'seoul-alb'),
+      createConnection('c-dns-virginia', 'dns', 'virginia-alb'),
+    ],
+  }
+}

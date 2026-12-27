@@ -12,7 +12,8 @@ import type { EditActions } from './canvas/EditContext'
 import type { CanvasPlacement, DropPlace } from './canvas/placement'
 import { inPlusMenu } from './canvas/inPlusMenu'
 import { ProblemList } from './canvas/ProblemList'
-import { BLOCKED_TEXT, insertReasonText, MISFIT_TEXT, placeAfterReasonText, RETURNED_TEXT, TIDY } from './canvas/problemText'
+import { pickedRegionOf } from './canvas/pickedRegion'
+import { BLOCKED_TEXT, insertReasonText, MISFIT_TEXT, placeAfterReasonText, RETURNED_TEXT, TAKEN_TEXT, TIDY } from './canvas/problemText'
 import {
   addElements,
   elementsSelection,
@@ -516,6 +517,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         editorStore.update(() => landed)
         if (landing === 'moved') revealCreated(ids)
         if (landing === 'returned') notices.show(RETURNED_TEXT)
+        if (landing === 'taken') notices.show(TAKEN_TEXT)
       },
       moveBy(ids, dx, dy) {
         const { editor: moved, blocked } = nudge(editorStore.get(), ids, dx, dy)
@@ -550,13 +552,13 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     },
     [placeBy, insertInto],
   )
-  // 놓기 줄을 누르기·고른 것 없이 숫자 키: 제 틀의 블록들 곁에(SPEC-016). 빈 캔버스면 보이는 곳의 가운데에
+  // 놓기 줄을 누르기·고른 것 없이 숫자 키: 고른 것의 리전(SPEC-018)에서 제 틀의 블록들 곁에(SPEC-016). 빈 캔버스면 보이는 곳의 가운데에
   const placeAtHome = useCallback(
     (kind: Kind): string | null => {
       const spot = canvas.current?.centerSpot()
-      return spot ? placeBy({ type: 'addAtHome', kind, ...spot }) : null
+      return spot ? placeBy({ type: 'addAtHome', kind, ...spot, region: pickedRegionOf(editorStore.get().present, selection) ?? undefined }) : null
     },
-    [placeBy],
+    [editorStore, placeBy, selection],
   )
   // 모든 블록을 구성도 모양으로 놓고 다 보이게 맞춘다(SPEC-016 "정리"). 이미 그 모양이면 되돌리기에 쌓이지 않는다
   const tidy = useCallback(() => {
