@@ -56,7 +56,9 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
         // 틀 밖의 것은 이 값을 쓰지 않는다
         const { instanceType } = (regionOf(architecture, element) ?? firstRegionOf(architecture)).cluster.nodes
         const warnings = warningsOf(architecture).filter(({ elementId }) => elementId === element.id).map(({ code }) => WARNING_TEXTS[code])
-        return <ElementPanel key={element.id} element={element} badge={badge} now={now} graph={graph} routes={routes} warnings={warnings} instanceType={instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
+        // Route 53 의 "지금"은 지나가는 양 하나인데 블록에 있고, 카드에는 리전마다의 양이 있다. 카드에 되풀이하지 않는다(SPEC-019)
+        const nowOf = element.kind === 'dns' ? undefined : now
+        return <ElementPanel key={element.id} element={element} badge={badge} now={nowOf} graph={graph} routes={routes} warnings={warnings} instanceType={instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
       }
 
       const ids = selectedElementIds(selection)

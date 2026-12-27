@@ -107,7 +107,7 @@ export function routedRegions(policy: RoutingPolicy = 'latency'): Architecture {
   if (dns.kind !== 'dns') throw new Error('Route 53 은 나누는 곳이다')
   return {
     ...base,
-    elements: [...base.elements.map((element) => (element.kind === 'source' ? element : { ...element, x: element.x + 260 })), { ...dns, settings: { policy } }],
+    elements: [...base.elements.map((element) => (element.kind === 'source' ? element : { ...element, x: element.x + 260 })), { ...dns, settings: { ...dns.settings, policy } }],
     connections: [
       createConnection('c-korea', 'korea', 'dns'),
       createConnection('c-us', 'us', 'dns'),

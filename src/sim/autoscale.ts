@@ -80,14 +80,21 @@ function enabledAutoscaleOf({ autoscale }: ComputeSettings): AutoscaleSettings |
 }
 
 // 모든 리전의 클러스터의 처음 상태
-export function initialClusters(architecture: Architecture, clock: Clock): ClusterStates {
-  return clustersOf(architecture, ({ cluster }, deployments) => initialAutoscale(cluster, deployments, clock, null))
+export function initialClusters(architecture: Architecture, clockOf: ClockOf): ClusterStates {
+  return clustersOf(architecture, ({ id, cluster }, deployments) => initialAutoscale(cluster, deployments, clockOf(id), null))
 }
 
 // 모든 리전의 클러스터를 한 걸음 맞춘다. 다른 리전으로 옮긴 Deployment 는 앞 리전에서는 나간 것, 새 리전에서는 새로 들어온 것이다
-export function nextClusters(architecture: Architecture, previous: ClusterStates, clock: Clock, loadOf: LoadOf): ClusterStates {
-  return clustersOf(architecture, ({ id, cluster }, deployments) => nextAutoscale(cluster, deployments, previous.get(id) ?? null, clock, loadOf))
+// 장애 중인 리전(outages, SPEC-020)은 건너뛴다: 앞의 것 그대로이고, 그동안 고친 설정은 장애가 끝난 걸음부터 쓴다
+export function nextClusters(architecture: Architecture, previous: ClusterStates, clockOf: ClockOf, loadOf: LoadOf, outages: ReadonlySet<string>): ClusterStates {
+  return clustersOf(architecture, ({ id, cluster }, deployments) => {
+    const before = previous.get(id) ?? null
+    return before !== null && outages.has(id) ? before : nextAutoscale(cluster, deployments, before, clockOf(id), loadOf)
+  })
 }
+
+// 리전(id)마다의 시계. 장애로 멈췄던 리전은 그만큼 늦다(outage.ts 의 regionClock)
+type ClockOf = (regionId: string) => Clock
 
 function clustersOf(architecture: Architecture, stateOf: (region: Region, deployments: readonly ComputeElement[]) => AutoscaleState): ClusterStates {
   return new Map(
@@ -192,8 +199,8 @@ function nextAutoscale(
 }
 
 // 문서에 없는 요소(ids 밖)의 파드와 확인 기록을 뺀 상태. 걸음 없이 지웠다 되돌릴 때 step.ts 의 withoutRemoved 가 쓴다
-export function withoutDeployments(clusters: ClusterStates, ids: ReadonlySet<string>, clock: Clock): ClusterStates {
-  return new Map([...clusters].filter(([, { deployments }]) => [...deployments.keys()].some((id) => ids.has(id))).map(([region, state]) => [region, keepIn(state, ids, clock)] as const))
+export function withoutDeployments(clusters: ClusterStates, ids: ReadonlySet<string>, clockOf: ClockOf): ClusterStates {
+  return new Map([...clusters].filter(([, { deployments }]) => [...deployments.keys()].some((id) => ids.has(id))).map(([region, state]) => [region, keepIn(state, ids, clockOf(region))] as const))
 }
 
 function keepIn(state: AutoscaleState, ids: ReadonlySet<string>, clock: Clock): AutoscaleState {

@@ -15,7 +15,7 @@ type LiveRouteRowsProps = {
   actions: PanelActions
 }
 
-// Route 53 의 카드의 리전마다의 줄(SPEC-019): 왼쪽에 리전의 이름과 그 아래 지금 가는 양, 오른쪽에 정책에 딸린 값(지연 / 가중치 칸과 비율 / 주 · 예비와 "주로").
+// Route 53 의 카드의 리전마다의 줄(SPEC-019): 왼쪽에 리전의 이름과 그 아래 지금 가는 양, 오른쪽에 정책에 딸린 값(지연 / 가중치 칸과 비율 / 주인 줄에 "주", 예비인 줄에 "주로" 단추).
 // 도는 계산을 읽는 것은 가는 양뿐이라, 글자가 바뀐 줄의 그 글자만 다시 그린다. 나가는 연결이 없으면 아무것도 그리지 않는다
 export function LiveRouteRows({ loop, architecture, dnsId, actions }: LiveRouteRowsProps) {
   const rows = routeRowsOf(architecture, dnsId)
@@ -72,6 +72,7 @@ function WeightField({ connectionId, name, weight, share, actions }: WeightField
   )
 }
 
+// 예비인 줄: 단추가 곧 예비라는 표시라 "예비"를 따로 적지 않는다
 function StandbyField({ connectionId, name, actions }: { connectionId: string; name: string; actions: PanelActions }) {
   // 누른 단추는 사라진다(그 줄이 주가 된다). 키보드의 자리를 잃지 않게 줄이 포커스를 받는다
   function makePrimary(event: MouseEvent<HTMLButtonElement>): void {
@@ -79,11 +80,8 @@ function StandbyField({ connectionId, name, actions }: { connectionId: string; n
     actions.edit({ type: 'setPrimary', id: connectionId })
   }
   return (
-    <span className="panel-route-standby">
-      예비
-      <button type="button" className="panel-button" aria-label={`${name} 주로`} onClick={makePrimary}>
-        주로
-      </button>
-    </span>
+    <button type="button" className="panel-button" aria-label={`${name} 주로`} onClick={makePrimary}>
+      주로
+    </button>
   )
 }

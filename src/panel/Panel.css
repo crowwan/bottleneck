@@ -508,8 +508,7 @@ button.panel-kind {
   text-align: right;
 }
 
-.panel-route-weight,
-.panel-route-standby {
+.panel-route-weight {
   display: flex;
   align-items: center;
   gap: var(--space-stack);

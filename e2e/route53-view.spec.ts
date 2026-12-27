@@ -50,11 +50,15 @@ async function hoverMiddle(page: Page, line: Locator): Promise<void> {
 
 test.describe('SPEC-019 리전에 나누기 — 보기', () => {
   for (const policy of ['latency', 'weighted', 'failover'] as const) {
-    test(`AC-10 리전 셋이어도 1280×720 에서 카드가 스크롤 없이 들고 줄이 넘치지 않는다: ${policy}`, async ({ page }) => {
+    test(`AC-10 리전 셋이어도 1280×720 에서 접힌 상태 확인까지 카드가 스크롤 없이 들고 줄이 넘치지 않는다: ${policy}`, async ({ page }) => {
       await open(page, threeRegions(policy))
       await blockNamed(page, 'Route 53').click()
       await expect(rowsOf(page)).toHaveCount(3)
+      await expect(cardOf(page).getByRole('button', { name: '상태 확인' })).toHaveAttribute('aria-expanded', 'false')
       expect(await cardBodyOf(page).evaluate((body) => [body.scrollHeight - body.clientHeight, body.scrollWidth - body.clientWidth])).toEqual([0, 0])
+      // "알아보기"의 글은 아직 없다(#366). 접힌 묶음 하나(44)가 더 들 자리가 조작 조각 위에 남아 있다
+      const [card, controls] = [await boxOf(cardOf(page)), await boxOf(page.getByRole('region', { name: '조작', exact: true }))]
+      expect(card.y + card.height + 44).toBeLessThanOrEqual(controls.y - 12)
       const body = await boxOf(cardBodyOf(page))
       for (const row of await rowsOf(page).all()) {
         const box = await boxOf(row)

@@ -1,8 +1,9 @@
 // @vitest-environment node
 // SPEC-019 리전에 나누기: Route 53 의 카드의 줄, 나가는 선과 사용자의 뜨는 정보에 적는 글자
 import { describe, expect, it } from 'vitest'
-import type { Architecture, Connection, RoutingPolicy } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture, type Connection, type RoutingPolicy } from '../sim/architecture'
 import { readResult, type SimResult } from '../sim/step'
+import { applyCommand } from '../edit/commands'
 import { validateArchitecture } from '../sim/validate'
 import { ONE_SECOND, run } from '../sim/testing'
 import { routedRegions } from '../test/architectures'
@@ -100,6 +101,19 @@ describe('SPEC-019 보기 — 뜨는 정보', () => {
     const second = architecture.elements.flatMap((element) => (element.id === 'dns' ? [{ ...element, id: 'dns2' }] : []))
     const both = { ...architecture, elements: [...architecture.elements, ...second], connections: [...architecture.connections, { ...architecture.connections[0], id: 'c2', to: 'dns2' }, { ...architecture.connections[3], id: 'c3', from: 'dns2' }] }
     expect(plain(destinationsOf(both, after(both), 'korea') ?? '')).toBe('서울 50% · 버지니아 50%')
+  })
+
+  it('AC-12 SPEC-020 서울에 장애를 걸면 넘어간 뒤 "가는 곳"과 나가는 선의 사용자가 버지니아로 바뀐다. 카드의 비율은 적어 둔 값 그대로다', () => {
+    const struck = applyCommand(routedRegions('weighted'), { type: 'setOutage', region: FIRST_REGION_ID, outage: { start: 10, length: 200 } }, 1)
+    if (!struck.ok) throw new Error('장애를 걸지 못했다')
+    const { architecture } = struck
+    const goesAt = (seconds: number) => plain(destinationsOf(architecture, after(architecture, seconds), 'korea') ?? '')
+    expect(goesAt(9)).toBe('서울 50% · 버지니아 50%')
+    // 넘어가는 데 30초 × 3번 + TTL 60초
+    const moved = after(architecture, 10 + 150 + 10)
+    expect(plain(destinationsOf(architecture, moved, 'korea') ?? '')).toBe('버지니아 100%')
+    expect(userLinesOf(architecture, moved, 'c-to-seoul')).toEqual([])
+    expect(rowsOf(architecture)).toEqual([['서울', { type: 'weighted', weight: 100, share: '50%' }], ['버지니아', { type: 'weighted', weight: 100, share: '50%' }]])
   })
 
   it('AC-12 요소의 내용의 끝 줄이 "가는 곳"이고, Route 53 에 이어지지 않은 사용자에게는 없다', () => {

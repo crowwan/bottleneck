@@ -7,6 +7,9 @@ export interface Outage {
   readonly length: number | null // null 은 "끝까지"(시험 끝을 넘겨 이어 돌려도 끝나지 않는다)
 }
 
+// 장애를 켜면 넣는 값. 넘어가고 돌아오는 것을 5분 안에 거의 다 본다(SPEC-020 "장애를 걸기")
+export const DEFAULT_OUTAGE: Outage = { start: 60, length: 120 }
+
 // 요청 간격: 기본 30초, 빠른 확인 10초 (multi-region.md 3번)
 export const CHECK_INTERVALS = [30, 10] as const
 export type CheckInterval = (typeof CHECK_INTERVALS)[number]

@@ -87,12 +87,14 @@ describe('SPEC-019 보기 — Route 53 의 카드', () => {
   it('AC-10 장애 조치: 예비 줄의 "주로"를 누르면 주가 바뀌고, 다음 걸음부터 그리로 간다. 되돌리면 돌아온다', () => {
     const frames = openRoute53(routedRegions('failover'))
     expect(row(0).getByText('주')).toBeInTheDocument()
-    expect(row(1).getByText('예비')).toBeInTheDocument()
+    expect(row(0).queryByRole('button')).not.toBeInTheDocument()
+    expect(row(1).queryByText('주')).not.toBeInTheDocument()
     expect(row(1).getByText('초당 0')).toBeInTheDocument()
     expect(card().getAllByRole('button', { name: /주로$/ })).toHaveLength(1)
 
     fireEvent.click(card().getByRole('button', { name: '버지니아 주로' }))
-    expect(row(0).getByText('예비')).toBeInTheDocument()
+    expect(row(0).queryByText('주')).not.toBeInTheDocument()
+    expect(row(0).getByRole('button', { name: '서울 주로' })).toBeInTheDocument()
     expect(row(1).getByText('주')).toBeInTheDocument()
     // 누른 단추가 사라져도 키보드의 자리를 잃지 않는다
     expect(rows()[1]).toHaveFocus()
@@ -112,6 +114,15 @@ describe('SPEC-019 보기 — Route 53 의 카드', () => {
     expect(card().queryByRole('textbox', { name: '서울 가중치' })).not.toBeInTheDocument()
     fireEvent.change(policy, { target: { value: 'weighted' } })
     expect(weight('서울')).toHaveValue('30')
+  })
+
+  it('AC-10 정책 → 리전마다의 줄 → 상태 확인 차례이고, 블록에 있는 지나가는 양은 카드에 다시 적지 않는다', () => {
+    openRoute53(routedRegions())
+    const check = card().getByRole('button', { name: '상태 확인' })
+    expect(rows()[1].compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(block('Route 53')).toHaveAccessibleName(/초당 500, 고름$/)
+    expect(card().queryByRole('group', { name: '지금' })).not.toBeInTheDocument()
+    expect(card().queryByText('지나가는 양')).not.toBeInTheDocument()
   })
 
   it('나가는 연결이 없으면 줄이 없다', () => {

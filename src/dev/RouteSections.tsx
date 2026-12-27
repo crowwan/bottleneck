@@ -52,7 +52,7 @@ export function RouteSections() {
         </CardFrame>
       </div>
       <p className="catalog-caption">
-        카드의 리전마다의 줄: 지연 기반(사용자 위치마다의 지연) · 가중치(칸과 비율) · 장애 조치(주 · 예비와 "주로"). 정책을 바꿔도 줄의 높이가 같다. 멈춘 계산이라 가는 양은 0 이다
+        카드의 리전마다의 줄: 지연 기반(사용자 위치마다의 지연) · 가중치(칸과 비율) · 장애 조치(주인 줄에 "주", 예비인 줄에 "주로" 단추). 정책을 바꿔도 줄의 높이가 같다. 멈춘 계산이라 가는 양은 0 이다
       </p>
       <div className="catalog-floor catalog-edit">
         {POLICIES.map((policy) => (

@@ -51,7 +51,7 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
 
     expect(file.name).toBe(`${FIRST_NAME}.json`)
     const saved = parsed(file.text)
-    expect(saved.version).toBe(8)
+    expect(saved.version).toBe(9)
     expect(saved.name).toBe(FIRST_NAME)
     expect(saved.elements).toHaveLength(FIRST_ELEMENTS)
     await expect(menuOf(page)).toHaveCount(0)
@@ -98,14 +98,14 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
     await expect(noticeOf(page)).toHaveText('주문 서버 열림')
   })
 
-  test('SPEC-005 AC-39·SPEC-006 AC-36·SPEC-008 AC-29·SPEC-010 AC-38 v0.1.0 이 쓴 판 1 파일이 알림에 문제 없이 열리고, 다시 내보내면 판 8·일정·5분·방식의 기본값이고 EKS 넷의 노드 최대가 클러스터 하나에 더해져 있다', async ({ page }) => {
+  test('SPEC-005 AC-39·SPEC-006 AC-36·SPEC-008 AC-29·SPEC-010 AC-38 v0.1.0 이 쓴 판 1 파일이 알림에 문제 없이 열리고, 다시 내보내면 판 9·일정·5분·방식의 기본값이고 EKS 넷의 노드 최대가 클러스터 하나에 더해져 있다', async ({ page }) => {
     await visit(page)
     await importFile(page, { name: 'thirty-elements.json', text: readFileSync('docs/qa/thirty-elements.json', 'utf8') })
     await expect(noticeOf(page)).toHaveText('요소 30개 열림')
     await expect.poll(() => blocksOf(page).count()).toBe(30)
 
     const again = JSON.parse((await exportFile(page)).text)
-    expect(again).toMatchObject({ version: 8, duration: 300 })
+    expect(again).toMatchObject({ version: 9, duration: 300 })
     expect(again.elements[0].settings).toEqual({ requestsPerSecond: 2000, shape: 'flat', location: 'korea' })
     expect(again.regions[0].cluster.nodes).toEqual({
       method: 'karpenter',
@@ -143,7 +143,7 @@ test.describe('SPEC-004 파일로 내보내기와 불러오기', () => {
     const loop = { ...exported.connections[0], id: 'loop', from: 'worker', to: 'api' }
     const cases = [
       { file: { name: 'memo.json', text: '메모 아님' }, sentence: NOT_OURS },
-      { file: { name: 'newer.json', text: JSON.stringify({ ...exported, version: 9 }) }, sentence: NEWER },
+      { file: { name: 'newer.json', text: JSON.stringify({ ...exported, version: 10 }) }, sentence: NEWER },
       {
         file: { name: 'cycle.json', text: JSON.stringify({ ...exported, connections: [...exported.connections, loop] }) },
         sentence: '파일을 열지 못했습니다 — 아키텍처에 문제가 있습니다(연결이 순환을 이룹니다)',

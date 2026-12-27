@@ -20,13 +20,13 @@ export type RouteRow = { readonly connection: string; readonly name: string; rea
 
 const NBSP = '\u00a0' // 이름과 값이 줄이 바뀌어도 떨어지지 않게
 
-// 이은 차례대로. 값은 정해 둔 것이라 멈춘 동안에도 고치면 바로 바뀐다(가는 양만 도는 계산의 것이다)
+// 이은 차례대로. 값은 정해 둔 것이라 멈춘 동안에도 고치면 바로 바뀐다(가는 양만 도는 계산의 것이다). 리전의 장애와도 무관하다: 모두 건강한 때의 몫을 적는다
 export function routeRowsOf(architecture: Architecture, dnsId: string): RouteRow[] {
   const dns = architecture.elements.find(({ id }) => id === dnsId)
   if (dns?.kind !== 'dns') return []
   const { policy } = dns.settings
   const outgoing = topologyOf(architecture).outgoing(dnsId)
-  const shares = routeShares(policy, outgoing.map(({ weight, primary }) => ({ latencyMs: 0, weight, primary, shifted: 0 })))
+  const shares = routeShares(policy, outgoing.map(({ weight, primary }) => ({ latencyMs: 0, weight, primary, healthy: true, shifted: 0 })))
   const valueOf = (index: number): RouteValue => {
     const { id, weight } = outgoing[index]
     switch (policy) {
@@ -73,7 +73,7 @@ export function destinationsOf(architecture: Architecture, result: SimResult, so
 function latencyTextOf(architecture: Architecture, connectionId: string): string | null {
   const locations = new Map(architecture.elements.flatMap((element) => (element.kind === 'source' ? [[element.id, LOCATION_LABELS[element.settings.location]] as const] : [])))
   const parts = topologyOf(architecture)
-    .routes.filter(({ back }) => back.id === connectionId)
+    .routes.all.filter(({ back }) => back.id === connectionId)
     .map(({ source, latency }) => `${locations.get(source)?.replaceAll(' ', NBSP)}${NBSP}${latency > 0 ? formatDuration(latency) : `같은${NBSP}곳`}`)
   return parts.length === 0 ? null : [...new Set(parts)].join(' · ')
 }

@@ -17,11 +17,14 @@ import { V3_EXAMPLE_TEXTS } from '../test/savedV3'
 import { V4_EXAMPLE_TEXTS } from '../test/savedV4'
 import { V5_EXAMPLE_TEXTS, v5TextWith } from '../test/savedV5'
 import { V7_CURRENT_RUN, V7_STORED_CURRENT, V7_STORED_KEPT } from '../test/savedV7'
+import { V8_CURRENT_RUN, V8_STORED_CURRENT, V8_STORED_KEPT } from '../test/savedV8'
 import { recordRun, recordSources } from '../test/recordRun'
 import { memoryStorage } from '../test/storage'
 import { documentFromExample } from '../workspace/document'
 import { CURRENT_KEY, KEPT_KEY, loadWorkspace, saveWorkspace } from '../workspace/storage'
-import { connect, dns } from './testing'
+import { DEFAULT_HEALTH_CHECK } from './failover'
+import { readResult } from './step'
+import { connect, dns, ONE_SECOND, run } from './testing'
 
 // 종류 일곱 개가 다 들어간 아키텍처. 기본값에서 바꾼 연결도 하나 둔다
 const ARCHITECTURE: Architecture = {
@@ -63,15 +66,15 @@ describe('SPEC-001 흐름 계산 — 저장 형식', () => {
     expect(result).toEqual({ ok: true, name: NAME, architecture: ARCHITECTURE })
   })
 
-  it('AC-7 내보낸 JSON 의 판 번호가 8 이다', () => {
+  it('AC-7 내보낸 JSON 의 판 번호가 9 이다', () => {
     const saved = JSON.parse(serializeArchitecture(ARCHITECTURE, NAME))
-    expect(saved.version).toBe(8)
-    // 이름(name)은 SPEC-004 에서, 시험 길이(duration)와 판 2 는 SPEC-005 에서, 판 3(노드 설정)은 SPEC-006 에서, 판 4(확장 방식)는 SPEC-008 에서, 판 5(클러스터)는 SPEC-010 에서, 판 6(요청량·인스턴스 종류)은 SPEC-012 에서, 판 7(리전)은 SPEC-018 에서, 판 8(Route 53 과 연결의 가중치·주)은 SPEC-019 에서 더했다
+    expect(saved.version).toBe(9)
+    // 이름(name)은 SPEC-004 에서, 시험 길이(duration)와 판 2 는 SPEC-005 에서, 판 3(노드 설정)은 SPEC-006 에서, 판 4(확장 방식)는 SPEC-008 에서, 판 5(클러스터)는 SPEC-010 에서, 판 6(요청량·인스턴스 종류)은 SPEC-012 에서, 판 7(리전)은 SPEC-018 에서, 판 8(Route 53 과 연결의 가중치·주)은 SPEC-019 에서, 판 9(리전의 장애와 상태 확인)는 SPEC-020 에서 더했다
     expect(Object.keys(saved)).toEqual(['version', 'name', 'duration', 'regions', 'elements', 'connections'])
   })
 
-  it('AC-7 판 번호가 1~8 이 아니면 읽지 않는다', () => {
-    const result = parseArchitecture(withChange((saved) => (saved.version = 9)))
+  it('AC-7 판 번호가 1~9 가 아니면 읽지 않는다', () => {
+    const result = parseArchitecture(withChange((saved) => (saved.version = 10)))
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.errors.join('\n')).toContain('판 번호')
   })
@@ -164,11 +167,11 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 이름과 실패의 종
   })
 
   it('AC-34 판 번호가 더 크면 실패의 종류는 newerVersion 이다', () => {
-    expect(failureCodeOf(withChange((saved) => (saved.version = 9)))).toBe('newerVersion')
-    expect(failureCodeOf(withChange((saved) => (saved.version = 8.5)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 10)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 9.5)))).toBe('newerVersion')
   })
 
-  it('AC-34 판 번호가 수이지만 더 크지 않고 1~8 도 아니면 실패의 종류는 otherVersion 이다', () => {
+  it('AC-34 판 번호가 수이지만 더 크지 않고 1~9 도 아니면 실패의 종류는 otherVersion 이다', () => {
     expect(failureCodeOf(withChange((saved) => (saved.version = 0)))).toBe('otherVersion')
     expect(failureCodeOf(withChange((saved) => (saved.version = -1)))).toBe('otherVersion')
     expect(failureCodeOf(withChange((saved) => (saved.version = 1.5)))).toBe('otherVersion')
@@ -214,7 +217,7 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험
   it('AC-38 쓴 글자에 모양·길이가 들어 있으며, 다시 읽으면 같은 값이다', () => {
     const text = serializeArchitecture(SPIKE, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(8)
+    expect(saved.version).toBe(9)
     expect(saved.duration).toBe(600)
     expect(saved.elements[0].settings).toEqual({ requestsPerSecond: 500, shape: 'spike', location: 'korea' })
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: SPIKE })
@@ -224,7 +227,7 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험
     const { name, architecture } = exampleById('idleWorker')
     const text = serializeArchitecture(architecture, name)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(8)
+    expect(saved.version).toBe(9)
     expect(saved.elements[0].settings).toEqual({ requestsPerSecond: 300, shape: 'burst', location: 'korea' })
     expect(parseArchitecture(text)).toEqual({ ok: true, name, architecture })
   })
@@ -276,7 +279,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 저장 형식의 노드 설정
     const edited: Architecture = { ...ARCHITECTURE, regions: seoulOnly({ nodes }) }
     const text = serializeArchitecture(edited, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(8)
+    expect(saved.version).toBe(9)
     expect(saved.regions).toEqual(seoulOnly({ nodes }))
     for (const index of [2, 6]) expect(saved.elements[index].settings).not.toHaveProperty('nodes')
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: edited })
@@ -380,7 +383,7 @@ describe('SPEC-008 확장 방식 설정 — 저장 형식 판 4', () => {
     }
     const text = serializeArchitecture(edited, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(8)
+    expect(saved.version).toBe(9)
     expect(saved.elements[2].settings).toMatchObject({ autoscale: AUTOSCALE })
     expect(saved.regions).toEqual(seoulOnly({ nodes: NODES }))
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: edited })
@@ -505,7 +508,7 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 저장 형식 
     const architecture = architectureIn(old)
     expect(validateArchitecture(architecture)).toEqual([])
     const text = serializeArchitecture(architecture, NAME)
-    expect(JSON.parse(text).version).toBe(8)
+    expect(JSON.parse(text).version).toBe(9)
     expect(architectureIn(text)).toEqual(architecture)
   })
 
@@ -542,7 +545,7 @@ describe('SPEC-012 노드의 크기 — 저장 형식 판 6', () => {
     }
     const text = serializeArchitecture(edited, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(8)
+    expect(saved.version).toBe(9)
     expect(saved.regions[0].cluster.nodes).toMatchObject({ instanceType: 'r7g.large' })
     expect(saved.regions[0].cluster.nodes).not.toHaveProperty('podsPerNode')
     expect(saved.elements[2].settings.requests).toEqual(requests)
@@ -694,6 +697,62 @@ describe('SPEC-019 리전에 나누기 — 저장 형식 판 8', () => {
     expect(architecture.regions.map(({ code }) => code)).toEqual(['ap-northeast-2', 'us-east-1'])
     expect(architecture.connections[0]).toEqual({ id: 'c1', from: 'user', to: 'alb', share: 1, timeout: 2, retries: 1, weight: 100, primary: false })
     expect({ run: recordRun(architecture, 60), sources: recordSources(architecture, 60) }).toEqual(V7_CURRENT_RUN)
+    expect(workspace.kept).toEqual(documentFromExample(exampleById('asyncQueue')))
+
+    // 다시 저장하고 읽어도 같다
+    saveWorkspace(storage, workspace)
+    expect(loadWorkspace(storage)).toEqual({ workspace, unreadable: false })
+  })
+})
+
+describe('SPEC-020 리전 장애 — 저장 형식 판 9', () => {
+  const [SEOUL] = seoulOnly()
+  const STRUCK: Architecture = {
+    duration: 300,
+    regions: [{ ...SEOUL, outage: { start: 60, length: null } }, { id: 'r1', code: 'us-east-1', cluster: DEFAULT_CLUSTER, outage: { start: 0, length: 10 } }, { id: 'r2', code: 'ap-northeast-1', cluster: DEFAULT_CLUSTER }],
+    elements: [{ ...dns('dns', { healthCheck: { enabled: false, interval: 10, threshold: 5 } }), name: 'Route 53' }],
+    connections: [],
+  }
+  const TEXT = serializeArchitecture(STRUCK, NAME)
+
+  it('AC-1 내보낸 파일을 다시 불러오면 장애의 시작과 길이("끝까지"도), 상태 확인의 값이 그대로다', () => {
+    expect(validateArchitecture(STRUCK)).toEqual([])
+    expect(parseArchitecture(TEXT)).toEqual({ ok: true, name: NAME, architecture: STRUCK })
+  })
+
+  it('장애를 걸지 않은 리전에는 장애의 자리가 없다', () => {
+    const { regions } = JSON.parse(TEXT)
+    expect(regions.map((region: object) => 'outage' in region)).toEqual([true, true, false])
+  })
+
+  it.each([
+    ['장애의 시작이 수가 아니면', '"start": 60', '"start": "60"', 'regions[0].outage.start: 수가 아니다'],
+    ['장애의 길이가 수도 "끝까지"도 아니면', '"length": 10', '"length": "end"', 'regions[1].outage.length: 수가 아니다'],
+    ['상태 확인이 없으면', '"healthCheck"', '"check"', 'elements[0].settings.healthCheck: 객체가 아니다'],
+    ['모르는 간격이면', '"interval": 10', '"interval": 20', 'elements[0].settings.healthCheck.interval: 30·10 가운데 하나가 아니다'],
+  ])('%s 그 자리와 함께 wrongShape 이다', (_, from, to, place) => {
+    expect(TEXT).toContain(from)
+    const read = parseArchitecture(TEXT.replace(from, to))
+    expect(read).toMatchObject({ ok: false, code: 'wrongShape' })
+    expect(!read.ok && read.errors).toContain(place)
+  })
+
+  it('판 8 에 장애나 상태 확인이 들어 있어도 보지 않는다(판 9 전에는 없던 필드다)', () => {
+    const read = parseArchitecture(TEXT.replace('"version": 9', '"version": 8'))
+    expect(read).toMatchObject({ ok: true })
+    if (!read.ok) return
+    expect(read.architecture.regions.some((region) => 'outage' in region)).toBe(false)
+    expect(read.architecture.elements[0].settings).toEqual({ policy: 'latency', healthCheck: DEFAULT_HEALTH_CHECK })
+  })
+
+  it('판 8 로 브라우저에 저장된 지금 문서와 방금 것이 알림 없이 열리고 상태 확인의 기본값이 채워지며, 돌린 결과가 앞 판과 같다', () => {
+    const storage = memoryStorage({ [CURRENT_KEY]: V8_STORED_CURRENT, [KEPT_KEY]: V8_STORED_KEPT })
+    const { workspace, unreadable } = loadWorkspace(storage)
+    expect(unreadable).toBe(false)
+    expect(workspace.current).toMatchObject({ name: '나눈 두 리전', modified: true })
+    const { architecture } = workspace.current
+    expect(architecture.elements.find(({ id }) => id === 'dns')?.settings).toEqual({ policy: 'weighted', healthCheck: DEFAULT_HEALTH_CHECK })
+    expect({ run: recordRun(architecture, 60), sources: recordSources(architecture, 60), routes: readResult(run(architecture, 60 * ONE_SECOND)).routes }).toEqual(V8_CURRENT_RUN)
     expect(workspace.kept).toEqual(documentFromExample(exampleById('asyncQueue')))
 
     // 다시 저장하고 읽어도 같다

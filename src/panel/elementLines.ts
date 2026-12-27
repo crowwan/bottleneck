@@ -18,6 +18,7 @@ import {
   type AutoscaleSettings,
   type ComputeElement,
   type ComputeSettings,
+  type DnsSettings,
   type InstanceType,
   type Kind,
   type KindSettings,
@@ -28,6 +29,7 @@ import {
   type ScaleStep,
   type SimElement,
 } from '../sim/architecture'
+import { CHECK_INTERVALS, DNS_TTL, failoverSecondsOf, type HealthCheck } from '../sim/failover'
 import { INSTANCES } from '../sim/instances'
 import { isDeployment, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import type { ValueField } from '../sim/validate'
@@ -85,6 +87,7 @@ export const WORK_GROUP_TITLE = '처리'
 export const REQUESTS_GROUP_TITLE = '요청량'
 export const POD_GROUP_TITLE = '파드 확장'
 export const NODE_GROUP_TITLE = '노드 확장'
+export const CHECK_GROUP_TITLE = '상태 확인'
 
 type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'hint' | 'unit' | 'value' | 'change'> & {
   slider?: NumberLine['slider']
@@ -148,19 +151,48 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
         workGroup(null, settings.workTime, [workTimeLine(settings.workTime, (workTime) => api({ workTime }))]),
       ]
     }
-    case 'dns':
+    case 'dns': {
+      const { settings } = element
+      const dns = (change: Partial<DnsSettings>): KindSettings => ({ kind: 'dns', settings: { ...settings, ...change } })
       return [
         selectLine({
           field: 'weight',
           label: '정책',
-          value: element.settings.policy,
+          value: settings.policy,
           values: ROUTING_POLICIES,
           nameOf: (policy) => POLICY_LABELS[policy],
-          command: (policy) => ({ type: 'setSettings', id: element.id, change: { kind: 'dns', settings: { policy } } }),
+          command: (policy) => ({ type: 'setSettings', id: element.id, change: dns({ policy }) }),
         }),
         { type: 'routes' },
+        checkGroup(element.id, settings.healthCheck, (healthCheck) => dns({ healthCheck })),
       ]
+    }
   }
+}
+
+// 묶음 "상태 확인"(SPEC-020): 켬 · 끔, 켜면 간격과 실패 임계값과 넘어가는 데 걸리는 시간의 식
+function checkGroup(id: string, check: HealthCheck, change: (check: HealthCheck) => KindSettings): GroupLine {
+  const { enabled, interval, threshold } = check
+  const judging = `${interval}초 × ${threshold}번`
+  const toggle: SwitchLine = { type: 'switch', label: CHECK_GROUP_TITLE, checked: enabled, change: (next) => change({ ...check, enabled: next }) }
+  if (!enabled) return { type: 'group', title: CHECK_GROUP_TITLE, summary: '꺼짐', lines: [toggle] }
+  const lines: FieldLine[] = [
+    toggle,
+    {
+      type: 'select',
+      field: 'healthCheck.threshold', // 간격은 목록에서만 골라 범위가 없다. 자리만 채우는 이름이고 쓰이지 않는다
+      label: '간격',
+      value: String(interval),
+      options: CHECK_INTERVALS.map((seconds) => ({ value: String(seconds), label: `${seconds}초` })),
+      command(text) {
+        const picked = CHECK_INTERVALS.find((seconds) => String(seconds) === text)
+        return picked === undefined ? null : { type: 'setSettings', id, change: change({ ...check, interval: picked }) }
+      },
+    },
+    numberLine({ field: 'healthCheck.threshold', label: '실패 임계값', unit: '번', value: threshold, change: (next) => change({ ...check, threshold: next }) }),
+    { type: 'note', text: `넘어가는 데 ${failoverSecondsOf(check)}초 = ${judging} + TTL ${DNS_TTL}초` },
+  ]
+  return { type: 'group', title: CHECK_GROUP_TITLE, summary: judging, lines }
 }
 
 function workTimeLine(value: number, change: (workTime: number) => KindSettings): NumberLine {

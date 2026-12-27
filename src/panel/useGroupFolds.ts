@@ -3,7 +3,7 @@ import { LEARN_TITLE } from '../learn/learnText'
 import { getItemSafely, writeSafely, type KeyValueStorage } from '../workspace/storage'
 import { CLUSTER_GROUP_TITLE, NODES_GROUP_TITLE } from '../cluster/clusterText'
 import { CALL_GROUP_TITLE } from './connectionLines'
-import { NODE_GROUP_TITLE, POD_GROUP_TITLE, REQUESTS_GROUP_TITLE, WORK_GROUP_TITLE } from './elementLines'
+import { CHECK_GROUP_TITLE, NODE_GROUP_TITLE, POD_GROUP_TITLE, REQUESTS_GROUP_TITLE, WORK_GROUP_TITLE } from './elementLines'
 
 // 카드에서 펼친 묶음(SPEC-008, SPEC-014). 묶음의 제목마다 하나라 다른 요소를 골라도 이어진다. 화면의 상태일 뿐이라 되돌릴 것을 만들지 않는다
 export type GroupFolds = {
@@ -27,6 +27,7 @@ const FOLD_GROUPS: readonly FoldGroup[] = [
   { title: POD_GROUP_TITLE, savedAs: null },
   { title: NODE_GROUP_TITLE, savedAs: null },
   { title: CALL_GROUP_TITLE, savedAs: null },
+  { title: CHECK_GROUP_TITLE, savedAs: null },
   { title: LEARN_TITLE, savedAs: LEARN_FOLD_KEY },
 ]
 

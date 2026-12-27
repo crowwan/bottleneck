@@ -39,7 +39,7 @@ const SPEC_TABLE: Record<ProductId, { kind: string; settings: object }> = {
   rdsMedium: { kind: 'db', settings: { concurrency: 16, workTime: 0.02 } },
   rdsLarge: { kind: 'db', settings: { concurrency: 32, workTime: 0.02 } },
   externalAi: { kind: 'externalApi', settings: { limitPerMinute: 1800, workTime: 2 } },
-  route53: { kind: 'dns', settings: { policy: 'latency' } },
+  route53: { kind: 'dns', settings: { policy: 'latency', healthCheck: { enabled: true, interval: 30, threshold: 3 } } },
 }
 
 describe('SPEC-001 흐름 계산 — 제품', () => {
