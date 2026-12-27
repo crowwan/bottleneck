@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import type { Architecture, LoadShape } from '../sim/architecture'
 import { PRODUCTS, seoulOnly } from '../sim/products'
-import { connect, compute, HUNDRED, source } from '../sim/testing'
+import { DEFAULT_HEALTH_CHECK, type HealthCheck, type Outage } from '../sim/failover'
+import { connect, compute, dns, HUNDRED, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { createSimLoop, MAX_STEPS_PER_FRAME } from './simLoop'
@@ -521,5 +522,47 @@ describe('SPEC-005 부하 테스트 — 모양이 끝나면 멈추는 고리', (
 
     expect(loop.getResult().time).toBeCloseTo(100)
     expect(loop.getResult().elements.get('api')?.queue).toBe(queue)
+  })
+})
+
+describe('SPEC-020 리전 장애 — 도는 동안 바꾸기', () => {
+  const [SEOUL] = seoulOnly()
+  const [USER, API, DNS] = [source('user', 100), compute('api', HUNDRED), dns('dns')]
+  const withOutage = (outage?: Outage): Architecture => ({ duration: 300, regions: [{ ...SEOUL, ...(outage && { outage }) }], elements: [USER, DNS, API], connections: [connect('user', 'dns'), connect('dns', 'api')] })
+  const withCheck = (healthCheck: HealthCheck): Architecture => {
+    const architecture = withOutage({ start: 60, length: 120 })
+    return { ...architecture, elements: [USER, dns('dns', { healthCheck }), API] }
+  }
+
+  // 1초 돌린 뒤 아키텍처를 바꾸고, 그 시각을 돌려준다
+  function timeAfterChange(before: Architecture, after: Architecture): number {
+    const frames = manualFrames()
+    const loop = createSimLoop(before, { frames, visibility: manualVisibility() })
+    loop.start()
+    frames.advance(0)
+    for (let count = 0; count < 10; count += 1) frames.advance(100)
+    expect(loop.getResult().time).toBeCloseTo(1)
+    loop.setArchitecture(after)
+    return loop.getResult().time
+  }
+
+  it.each<[string, Architecture, Architecture]>([
+    ['장애를 켜면', withOutage(), withOutage({ start: 60, length: 120 })],
+    ['장애를 끄면', withOutage({ start: 60, length: 120 }), withOutage()],
+    ['시작을 바꾸면', withOutage({ start: 60, length: 120 }), withOutage({ start: 30, length: 120 })],
+    ['길이를 바꾸면', withOutage({ start: 60, length: 120 }), withOutage({ start: 60, length: null })],
+    ['상태 확인을 끄면', withCheck(DEFAULT_HEALTH_CHECK), withCheck({ ...DEFAULT_HEALTH_CHECK, enabled: false })],
+    ['간격을 바꾸면', withCheck(DEFAULT_HEALTH_CHECK), withCheck({ ...DEFAULT_HEALTH_CHECK, interval: 10 })],
+    ['임계값을 바꾸면', withCheck(DEFAULT_HEALTH_CHECK), withCheck({ ...DEFAULT_HEALTH_CHECK, threshold: 1 })],
+  ])('%s 처음부터 다시 센다', (_, before, after) => {
+    expect(timeAfterChange(before, after)).toBe(0)
+  })
+
+  it('장애의 값이 그대로면 다른 것을 고쳐도, 장애가 걸린 리전의 요소를 지워도 시각이 이어진다', () => {
+    const before = withOutage({ start: 60, length: 120 })
+    const copied = withOutage({ start: 60, length: 120 })
+    const removed: Architecture = { ...before, elements: [USER], connections: [] }
+    const policy: Architecture = { ...before, elements: [USER, dns('dns', { policy: 'failover' }), API] }
+    for (const after of [copied, policy, removed]) expect(timeAfterChange(before, after)).toBeCloseTo(1)
   })
 })

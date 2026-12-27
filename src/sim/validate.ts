@@ -14,6 +14,7 @@ import {
   type Region,
   type SimElement,
 } from './architecture'
+import type { Outage } from './failover'
 import { MAX_REGIONS } from './regions'
 
 export type ProblemCode =
@@ -38,7 +39,7 @@ export type Problem = {
   readonly code: ProblemCode
   readonly target: 'element' | 'connection' | 'architecture'
   readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이, 리전, 클러스터의 노드)이면 null
-  // 값 이름. 아키텍처는 duration · regions 와 클러스터의 노드(nodes.min 처럼), 연결은 from·to·share·timeout·retries·weight, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
+  // 값 이름. 아키텍처는 duration · regions 와 클러스터의 노드(nodes.min 처럼) · 리전의 장애(outage.start), 연결은 from·to·share·timeout·retries·weight, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
   readonly field: string | null
 }
 
@@ -69,6 +70,9 @@ const WAIT_SECONDS: Range = { min: 0, max: 3600, integer: false } // 줄이기 �
 const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
 const WEIGHT: Range = { min: 0, max: 255, integer: true } // Route 53 의 가중치 레코드와 같다
+const HEALTH_THRESHOLD: Range = { min: 1, max: 10, integer: true } // Route 53 의 실패 임계값과 같다
+const OUTAGE_START: Range = { min: 0, max: Math.max(...DURATIONS), integer: true } // 끝은 그 문서의 시험 길이다(outageProblems)
+const OUTAGE_LENGTH: Range = { min: 10, max: Number.POSITIVE_INFINITY, integer: true }
 
 // 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수(SPEC-006)와 확장 방식의 값(SPEC-008)과 요청량(SPEC-012)은 따로, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
 const RANGE_OF_FIELD = {
@@ -99,6 +103,9 @@ const RANGE_OF_FIELD = {
   timeout: TIMEOUT,
   retries: RETRIES,
   weight: WEIGHT,
+  'healthCheck.threshold': HEALTH_THRESHOLD,
+  'outage.start': OUTAGE_START,
+  'outage.length': OUTAGE_LENGTH,
 } as const satisfies Record<string, Range>
 
 export type ValueField = keyof typeof RANGE_OF_FIELD
@@ -121,7 +128,7 @@ export function validateArchitecture(architecture: Architecture): readonly Probl
   return [
     ...durationProblems(architecture.duration),
     ...regionProblems(architecture),
-    ...architecture.regions.flatMap(({ cluster }) => clusterProblems(cluster)),
+    ...architecture.regions.flatMap(({ cluster, outage }) => [...clusterProblems(cluster), ...(outage === undefined ? [] : outageProblems(outage, architecture.duration))]),
     ...duplicateIds('element', elements),
     ...elements.flatMap(elementProblems),
     ...duplicateIds('connection', connections),
@@ -166,6 +173,14 @@ function clusterProblems({ nodes }: ClusterSettings): Problem[] {
     .map(([field]) => problemOf('outOfRange', 'architecture', null, field))
   if (nodes.min > nodes.max) problems.push(problemOf('nodeMinAboveMax', 'architecture', null, 'nodes.min'))
   return problems
+}
+
+// 리전의 장애(SPEC-020). 길이가 null 이면 "끝까지"라 볼 것이 없다
+function outageProblems({ start, length }: Outage, duration: number): Problem[] {
+  return [
+    ...(isInRange(start, rangeOf('outage.start')) && start <= duration ? [] : [problemOf('outOfRange', 'architecture', null, 'outage.start')]),
+    ...(length === null || isInRange(length, rangeOf('outage.length')) ? [] : [problemOf('outOfRange', 'architecture', null, 'outage.length')]),
+  ]
 }
 
 function duplicateIds(target: 'element' | 'connection', items: readonly { readonly id: string }[]): Problem[] {
@@ -235,7 +250,7 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
       ]
     }
     case 'dns':
-      return []
+      return [['healthCheck.threshold', element.settings.healthCheck.threshold]]
   }
 }
 

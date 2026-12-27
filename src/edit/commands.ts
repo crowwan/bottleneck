@@ -18,8 +18,10 @@ import {
   type NodeScaleMethod,
   type NodeSettings,
   type PodScaleMethod,
+  type Region,
   type SimElement,
 } from '../sim/architecture'
+import type { Outage } from '../sim/failover'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from '../sim/methods'
 import { createElement, isProductId, PRODUCTS, type ProductId } from '../sim/products'
 import { validateArchitecture, type Problem, type ProblemCode } from '../sim/validate'
@@ -76,12 +78,14 @@ export type EditCommand =
   | { readonly type: 'setInstanceType'; readonly region: string; readonly instanceType: InstanceType }
   // 그 리전의 클러스터의 노드 설정 바꾸기(SPEC-010). 통째로 준다
   | { readonly type: 'setNodes'; readonly region: string; readonly nodes: NodeSettings }
-  // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 모양은 setSettings(발생원)로 바꾼다
+  // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 그 길이 뒤에 시작하던 장애는 시작을 그 길이로 맞춘다(SPEC-020). 모양은 setSettings(발생원)로 바꾼다
   | { readonly type: 'setDuration'; readonly duration: number }
   | { readonly type: 'setConnectionValues'; readonly id: string; readonly values: ConnectionValues }
   // 정책에 딸린 값(SPEC-019). 둘 다 Route 53 에서 나가는 연결에만, 아니면 kindMismatch. 정책 자체는 setSettings 로 바꾼다
   | { readonly type: 'setWeight'; readonly id: string; readonly weight: number }
   | { readonly type: 'setPrimary'; readonly id: string } // 이 연결의 리전을 주로. 같은 Route 53 의 나머지는 예비가 된다
+  // 리전(id)의 장애(SPEC-020). 통째로 주고, 끄면 null. 상태 확인의 값은 setSettings(Route 53)로 바꾼다
+  | { readonly type: 'setOutage'; readonly region: string; readonly outage: Outage | null }
 
 // 받지 않은 이유. 검사의 문제 코드(짝·이미 이어짐·순환·자기 자신·범위·최소>최대·없는 요소·모양·시험 길이)에 명령의 것을 더한다
 export type RejectReason = ProblemCode | 'unknownConnection' | 'kindMismatch' | 'emptyName' | 'alreadyConnected'
@@ -154,13 +158,15 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
     case 'setNodes':
       return setNodes(architecture, command.region, () => command.nodes, nextId)
     case 'setDuration':
-      return checked({ ...architecture, duration: command.duration }, 'architecture', null, NOTHING_CREATED, nextId)
+      return checked(withDuration(architecture, command.duration), 'architecture', null, NOTHING_CREATED, nextId)
     case 'setConnectionValues':
       return setConnectionValues(architecture, command.id, command.values, nextId)
     case 'setWeight':
       return updateRoutes(architecture, command.id, (connection) => (connection.id === command.id ? { ...connection, weight: command.weight } : connection), nextId)
     case 'setPrimary':
       return updateRoutes(architecture, command.id, (connection) => ({ ...connection, primary: connection.id === command.id }), nextId)
+    case 'setOutage':
+      return setOutage(architecture, command.region, command.outage, nextId)
   }
 }
 
@@ -516,6 +522,26 @@ function setNodes(architecture: Architecture, regionId: string, change: (nodes: 
   if (!hasRegion(architecture, regionId)) return rejected('unknownRegion')
   const regions = architecture.regions.map((region) => (region.id === regionId ? { ...region, cluster: { ...region.cluster, nodes: change(region.cluster.nodes) } } : region))
   return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
+}
+
+function setOutage(architecture: Architecture, regionId: string, outage: Outage | null, nextId: number): CommandResult {
+  if (!architecture.regions.some(({ id }) => id === regionId)) return rejected('unknownRegion')
+  const regions = architecture.regions.map((region) => (region.id === regionId ? withOutage(region, outage) : region))
+  return checked({ ...architecture, regions }, 'architecture', null, NOTHING_CREATED, nextId)
+}
+
+function withOutage({ id, code, cluster }: Region, outage: Outage | null): Region {
+  return outage === null ? { id, code, cluster } : { id, code, cluster, outage }
+}
+
+// 짧아진 길이 뒤에 시작하는 장애는 시작을 그 길이로 맞춘다. 막으면 까닭이 다른 카드에 있어 왜 안 바뀌는지 알 수 없다
+function withDuration(architecture: Architecture, duration: number): Architecture {
+  const isLate = (outage: Outage) => outage.start > duration
+  if (!architecture.regions.some(({ outage }) => outage !== undefined && isLate(outage))) return { ...architecture, duration }
+  const regions = architecture.regions.map((region) =>
+    region.outage !== undefined && isLate(region.outage) ? { ...region, outage: { ...region.outage, start: duration } } : region,
+  )
+  return { ...architecture, duration, regions }
 }
 
 function setConnectionValues(architecture: Architecture, id: string, values: ConnectionValues, nextId: number): CommandResult {

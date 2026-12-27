@@ -71,6 +71,7 @@ export function judgeStatuses(
   readings: Readings,
   previous: Statuses,
   time: number,
+  stopped: ReadonlySet<string> = new Set(), // 장애 중인 리전의 요소(SPEC-020). 판정하지 않는다: 무너져 있던 것도 풀리고, 장애가 끝나면 새로 판정한다
 ): Statuses {
   const topology = topologyOf(architecture)
   const wasDown = (id: string) => previous.elements.get(id)?.status === 'down'
@@ -78,7 +79,7 @@ export function judgeStatuses(
   // 연결 방향 순서로 가른다. 큐는 꺼내는 요소보다 앞에 오므로, 꺼내는 요소 차례에 큐의 상태가 이미 있다
   const statuses = new Map<string, Status>()
   for (const element of topology.order) {
-    statuses.set(element.id, statusOf(element, topology, readings, statuses, wasDown(element.id)))
+    statuses.set(element.id, stopped.has(element.id) ? 'ok' : statusOf(element, topology, readings, statuses, wasDown(element.id)))
   }
 
   // 무너진 요소마다 기대는 요소 가운데 무너진 것(연결 방향 순서대로). 비어 있으면 원인이다
