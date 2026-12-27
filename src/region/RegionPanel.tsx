@@ -8,6 +8,7 @@ import { SettingsPanel } from '../panel/SettingsPanel'
 import type { GroupFolds } from '../panel/useGroupFolds'
 import { REGION_CODES, regionIdOf, type Architecture, type Region, type RegionCode } from '../sim/architecture'
 import { REGION_INFO } from '../sim/regions'
+import { OutageFields } from './OutageFields'
 import { RegionCopy } from './RegionCopy'
 import { regionOptionText, REMOVE_REGION } from './regionText'
 
@@ -15,6 +16,7 @@ type RegionPanelProps = {
   architecture: Architecture
   region: Region
   cost: ReactNode // "시간당 $0.30". 도는 계산의 것이라 받는다
+  outageFailures?: ReactNode // "이 장애로 실패한 요청 약 N건"(SPEC-020). 비용처럼 도는 계산의 것이다
   actions: PanelActions
   folds: GroupFolds
   onLearn(id: EntryId): void
@@ -22,9 +24,9 @@ type RegionPanelProps = {
   onRemove(): void
 }
 
-// 리전을 골랐을 때의 카드(SPEC-018 "리전을 고르고 고치기"): 이름과 코드 → 코드 바꾸기 → 든 것 → 복제 · 지우기 → 알아보기.
-// 설정 구역은 아래의 작은 부품을 차례로 놓은 것이라, 절을 더하려면(SPEC-020 의 장애) 그 사이에 하나를 더 놓는다
-export function RegionPanel({ architecture, region, cost, actions, folds, onLearn, onCopy, onRemove }: RegionPanelProps) {
+// 리전을 골랐을 때의 카드(SPEC-018 "리전을 고르고 고치기"): 이름과 코드 → 코드 바꾸기 → 든 것 → 장애(SPEC-020) → 복제 · 지우기 → 알아보기.
+// 설정 구역은 아래의 작은 부품을 차례로 놓은 것이라, 절을 더하려면 그 사이에 하나를 더 놓는다
+export function RegionPanel({ architecture, region, cost, outageFailures, actions, folds, onLearn, onCopy, onRemove }: RegionPanelProps) {
   const { regions, elements } = architecture
   const used = regions.map(({ code }) => code)
   const head = (
@@ -37,6 +39,7 @@ export function RegionPanel({ architecture, region, cost, actions, folds, onLear
     <SettingsPanel head={head} learn={<LearnGroup entryId={ENTRY_OF_FRAME.region} folds={folds} onLearn={onLearn} />}>
       <CodeField region={region} used={used} actions={actions} />
       <Contents count={elements.filter((element) => regionIdOf(element) === region.id).length} cost={cost} />
+      <OutageFields region={region} duration={architecture.duration} failures={outageFailures} actions={actions} />
       <div className="panel-buttons">
         <RegionCopy code={region.code} used={used} onCopy={onCopy} />
         {regions.length > 1 && (
@@ -64,7 +67,7 @@ function Contents({ count, cost }: { count: number; cost: ReactNode }) {
     <dl className="panel-now">
       <div>
         <dt>요소</dt>
-        <dd>{count}개</dd>
+        <dd>{`${count}개`}</dd>
       </div>
       <div>
         <dt>비용</dt>

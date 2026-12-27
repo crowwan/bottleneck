@@ -22,6 +22,8 @@ describe('SPEC-003 설정 패널의 화면 단위', () => {
   it('AC-17 범위 밖의 값은 받지 않고, 받는 범위를 화면 단위의 문장으로 알린다', () => {
     expect(checkScreenText('hitRate', '%', '120')).toEqual({ ok: false, alert: '0~100 사이의 값만 받습니다' })
     expect(checkScreenText('workTime', 'ms', '-1')).toEqual({ ok: false, alert: '0 이상의 값만 받습니다' })
+    expect(checkScreenText('outage.start', '초', '301', 300)).toEqual({ ok: false, alert: '0~300 사이의 정수만 받습니다' }) // 끝을 문서가 정한다
+    expect(checkScreenText('outage.start', '초', '300', 300)).toEqual({ ok: true, value: 300 })
     expect(checkScreenText('count', null, '2.5')).toEqual({ ok: false, alert: '0 이상의 정수만 받습니다' })
   })
 

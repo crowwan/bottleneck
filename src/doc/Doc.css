@@ -61,6 +61,10 @@
   flex: none;
 }
 
+.doc-path-place[data-outage] {
+  color: var(--color-down-ink);
+}
+
 .doc-name-text {
   min-width: 0;
   overflow: hidden;

@@ -26,6 +26,7 @@ type SelectedPanelProps = {
   routes?: ReactNode // Route 53 의 카드의 리전마다의 줄. 그 자리가 Route 53 의 줄 목록에만 있어 다른 요소에서는 그려지지 않는다
   clusterCounts: ReactNode // 클러스터를 고른 패널의 Deployment 와 파드의 수
   regionCost?: ReactNode // 리전을 고른 카드의 시간당 비용
+  outageFailures?: ReactNode // 리전을 고른 카드의 이 장애로 실패한 요청의 수(SPEC-020)
   onCopyRegion?(region: string, code: RegionCode): void // 리전(id)을 이 코드로 복제한다
   onRemoveRegion?(region: string): void // 리전(id)을 지운다
   onPickCluster(): void // 클러스터를 고른다(Deployment 의 "클러스터 설정")
@@ -37,7 +38,7 @@ type SelectedPanelProps = {
 // 고른 것의 카드(SPEC-014 "카드", 칸의 규칙은 SPEC-003 "설정 패널"). 요소는 이름·종류·지금 값·그래프·제품과 종류마다의 줄(ElementPanel),
 // 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 머리에 "지우기", 맨 아래에 묶음 "알아보기".
 // 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "지우기"와 "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010), 리전은 RegionPanel(SPEC-018). 고른 것이 없거나 아키텍처에 없으면 아무것도 그리지 않는다
-export function SelectedPanel({ architecture, selection, actions, folds, badge, now, graph, routes, clusterCounts, regionCost, onCopyRegion, onRemoveRegion, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
+export function SelectedPanel({ architecture, selection, actions, folds, badge, now, graph, routes, clusterCounts, regionCost, outageFailures, onCopyRegion, onRemoveRegion, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
   const clusterTitle = useRef<HTMLHeadingElement>(null)
   // 누른 단추가 앞 패널과 함께 사라지므로, 클러스터의 패널을 바로 그려 그 제목에 포커스를 준다
   function openCluster(): void {
@@ -60,6 +61,7 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
           architecture={architecture}
           region={region}
           cost={regionCost}
+          outageFailures={outageFailures}
           actions={actions}
           folds={folds}
           onLearn={onLearn}

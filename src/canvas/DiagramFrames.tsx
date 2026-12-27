@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from 'react'
 import { ENTRY_OF_FRAME, ENTRY_OF_ZONE } from '../learn/entryOf'
 import { diagramFrameNameOf, type DiagramFrame, type DiagramFrameKind } from '../frames/diagramRects'
+import { withOutage } from '../region/regionText'
 import { FrameWord } from './FrameWord'
 import type { RegionCode } from '../sim/architecture'
 import { zonesTextOf } from './zoneNodes'
@@ -16,15 +17,18 @@ type DiagramFramesProps = {
   region?: string // 리전의 id. 캔버스가 그 리전의 이름표를 찾는 데 쓴다(Canvas 의 frameButton)
   selected?: boolean // 이 리전을 골랐는가
   onSelect?(): void // 리전의 이름표를 누름. 없으면(보기만 하는 좁은 화면) 고를 수 없다
+  outage?: boolean // 이 리전이 장애 중인가(SPEC-020). 리전의 선과 이름표가 빨강이고 이름표 끝에 "장애"가 붙는다
   copy?: ReactNode // 리전의 이름표 곁의 복제 단추(RegionCopy)
 }
 
-export const DiagramFrames = memo(function DiagramFrames({ frames, regionCode, regionName, homes = [], region, selected = false, onSelect, copy }: DiagramFramesProps) {
+export const DiagramFrames = memo(function DiagramFrames({ frames, regionCode, regionName, homes = [], region, selected = false, onSelect, outage = false, copy }: DiagramFramesProps) {
   return frames.map(({ kind, rect }) => {
     const isRegion = kind === 'region'
-    const name = diagramFrameNameOf(kind, regionCode, regionName)
+    const stopped = isRegion && outage
+    const frameName = diagramFrameNameOf(kind, regionCode, regionName)
+    const name = stopped ? withOutage(frameName) : frameName
     return (
-      <div key={kind} className="diagram-frame" data-kind={kind} data-region={isRegion ? region : undefined} data-selected={(isRegion && selected) || undefined} data-home={homes.includes(kind) || undefined} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
+      <div key={kind} className="diagram-frame" data-kind={kind} data-region={isRegion ? region : undefined} data-selected={(isRegion && selected) || undefined} data-outage={stopped || undefined} data-home={homes.includes(kind) || undefined} style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
         {/* CSS 의 점선은 길이를 정할 수 없어 SVG 로 그린다 */}
         {(kind === 'region' || kind === 'vpc') && (
           <svg className="diagram-frame-line" aria-hidden="true">

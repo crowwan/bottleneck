@@ -10,7 +10,7 @@ import { PRODUCTS, seoulOnly } from '../sim/products'
 import { readResult } from '../sim/step'
 import { clusterOf, compute, connect, db, HUNDRED, LARGE, ONE_SECOND, queue, run, source, withNodes } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
-import { baselineAt } from '../test/architectures'
+import { baselineAt, regionOutage, twoRegions } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { createGraphHistory } from './history'
 import { FIRST_REGION_ID } from '../sim/architecture'
@@ -476,5 +476,40 @@ describe('SPEC-008 그래프의 기록 — 앞 시험', () => {
     }
     expect(history.readPrevious('새 서버')).toEqual([])
     expect(history.readPrevious('서버')).toHaveLength(12)
+  })
+})
+
+describe('SPEC-020 장애로 실패한 요청의 수', () => {
+  const withOutage = (base: Architecture, start: number): Architecture => ({ ...base, regions: base.regions.map((region) => (region.id === FIRST_REGION_ID ? { ...region, outage: { start, length: null } } : region)) })
+
+  it('AC-16 장애 시작부터 다 넘어갈 때까지 그 리전으로 간 요청을 센다: 90초 동안 초당 300, 60초 동안 고르게 준다', () => {
+    const { history, pass } = setup(regionOutage(), 8)
+    pass(59)
+    expect(history.readOutageFailures(FIRST_REGION_ID)).toBe(0)
+    pass(181)
+    const moved = history.readOutageFailures(FIRST_REGION_ID)
+    expect(Math.abs(moved - 300 * (90 + 30))).toBeLessThan(400)
+    expect(history.readOutageFailures('r1')).toBe(0)
+    pass(30)
+    expect(history.readOutageFailures(FIRST_REGION_ID)).toBe(moved)
+  })
+
+  it('AC-16 Route 53 없이 바로 가는 사용자도 세고, 다시 시도한 것은 한 요청이다', () => {
+    const count = (retries: number): number => {
+      const base = withOutage(twoRegions(), 10)
+      const { history, pass } = setup({ ...base, connections: base.connections.map((connection) => (connection.id === 'c-korea' ? { ...connection, retries } : connection)) })
+      pass(19)
+      return history.readOutageFailures(FIRST_REGION_ID)
+    }
+    expect(count(0)).toBeCloseTo(3000)
+    expect(count(2)).toBeCloseTo(3000)
+  })
+
+  it('AC-16 처음부터 다시 돌리면 0 부터 센다', () => {
+    const { history, loop, pass } = setup(withOutage(twoRegions(), 5))
+    pass(10)
+    expect(history.readOutageFailures(FIRST_REGION_ID)).toBeGreaterThan(0)
+    loop.reset()
+    expect(history.readOutageFailures(FIRST_REGION_ID)).toBe(0)
   })
 })

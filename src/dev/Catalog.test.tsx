@@ -39,6 +39,7 @@ describe('디자인 카탈로그', () => {
       '작은 그래프',
       '요소 그래프',
       '그래프 띠',
+      '리전 장애',
       '그래프의 장애',
       '클러스터 칸',
       '그래프 띠의 클러스터 칸',
@@ -176,6 +177,17 @@ describe('디자인 카탈로그', () => {
     for (const graphs of [sheets, elements]) expect(graphs.queryByRole('list', { name: '범례' })).not.toBeInTheDocument()
     expect(strips.getAllByRole('button', { name: '그래프' }).map((button) => button.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     expect(strips.getAllByRole('img')).toHaveLength(1)
+  })
+
+  it('SPEC-020 리전 장애를 틀과 블록(평소 · 고름), 길의 네 모습, 카드의 세 모습, 클러스터 안의 경로로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '리전 장애' }))
+
+    expect(section.getAllByRole('button', { name: /^리전 ap-northeast-2 · 서울 · 장애(, 고름)?$/ })).toHaveLength(2)
+    expect(section.getAllByRole('group', { name: /^API 서버, 리전 장애, 사용률 없음/ })).toHaveLength(2)
+    expect(section.getAllByTestId('connection').map((line) => line.getAttribute('data-outage'))).toEqual([null, 'failing', 'failing', 'cut'])
+    expect(section.getAllByRole('switch', { name: '장애' }).map((toggle) => toggle.matches(':checked'))).toEqual([false, true, true])
+    expect(section.getByText('서울 · EKS 클러스터 · 장애')).toBeInTheDocument()
   })
 
   it('SPEC-020 그래프의 장애를 끝까지 · 돌아옴 · 넷 다 · 짧은 것 · 돌리기 전 · 낮은 트래픽과 좁은 띠로 보인다', () => {

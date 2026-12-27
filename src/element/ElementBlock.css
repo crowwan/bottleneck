@@ -67,6 +67,12 @@
   opacity: var(--opacity-dimmed);
 }
 
+/* 리전 장애로 멈춘 블록(SPEC-020): 테두리와 안의 것만 흐리다. 이름표 · 고른 링 · 포커스 링은 그대로 읽힌다 */
+.element-block[data-outage='true']::before,
+.element-block[data-outage='true'] > :is(.kind-icon, .gauge, .element-block-primary) {
+  opacity: var(--opacity-dimmed);
+}
+
 .element-block .kind-icon {
   flex: none;
   width: var(--icon-kind);

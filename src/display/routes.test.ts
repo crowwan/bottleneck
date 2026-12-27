@@ -6,8 +6,8 @@ import { readResult, type SimResult } from '../sim/step'
 import { applyCommand } from '../edit/commands'
 import { validateArchitecture } from '../sim/validate'
 import { ONE_SECOND, run } from '../sim/testing'
-import { routedRegions } from '../test/architectures'
-import { destinationsOf, routeAmountOf, routeRowsOf, userLinesOf, type RouteValue } from './routes'
+import { regionOutage, routedRegions } from '../test/architectures'
+import { destinationsOf, destinationRegionOf, routeAmountOf, routeRowsOf, userLinesOf, type RouteValue } from './routes'
 import { tipOf } from './tips'
 
 const after = (architecture: Architecture, seconds = 5): SimResult => readResult(run(architecture, seconds * ONE_SECOND))
@@ -66,7 +66,7 @@ describe('SPEC-019 보기 — 카드의 리전마다의 줄', () => {
   })
 
   it('AC-10 줄의 가는 양은 그 연결에 흐르는 양이다', () => {
-    const amounts = (architecture: Architecture) => ['c-to-seoul', 'c-to-virginia'].map((id) => routeAmountOf(after(architecture), id))
+    const amounts = (architecture: Architecture) => ['c-to-seoul', 'c-to-virginia'].map((id) => routeAmountOf(architecture, after(architecture), id))
     expect(amounts(routedRegions())).toEqual(['초당 300', '초당 200'])
     expect(amounts(weighted(100, 100))).toEqual(['초당 250', '초당 250'])
   })
@@ -123,5 +123,27 @@ describe('SPEC-019 보기 — 뜨는 정보', () => {
     expect(rows(without(routedRegions(), 'dns')).map(([term]) => term)).not.toContain('가는 곳')
     // 나가는 연결이 없는 Route 53 이면 갈 곳이 없다
     expect(rows(without(routedRegions(), 'c-to-seoul', 'c-to-virginia')).map(([term]) => term)).not.toContain('가는 곳')
+  })
+})
+
+describe('SPEC-020 보기 — 리전의 건강함', () => {
+  const amounts = (architecture: Architecture, seconds: number): string[] => {
+    const result = after(architecture, seconds)
+    return ['c-to-seoul', 'c-to-virginia'].map((id) => routeAmountOf(architecture, result, id))
+  }
+
+  it('AC-15 가는 양에 이어 적는다: 확인 중이면 실패한 확인의 수, 판정되면 "건강하지 않음". 건강하면 적지 않는다', () => {
+    const architecture = regionOutage()
+    expect(amounts(architecture, 59)).toEqual(['초당 300', '초당 200'])
+    expect(amounts(architecture, 70)).toEqual(['초당 300 · 확인 중 0/3', '초당 200'])
+    expect(amounts(architecture, 125)).toEqual(['초당 300 · 확인 중 2/3', '초당 200'])
+    expect(amounts(architecture, 215)).toEqual(['초당 0 · 건강하지 않음', '초당 500'])
+  })
+
+  it('AC-15 나가는 연결이 가는 리전은 리전이 둘 이상일 때만 이름이 있다. Route 53 밖의 연결에는 없다', () => {
+    const architecture = routedRegions()
+    expect(destinationRegionOf(architecture, 'c-to-virginia')).toBe('버지니아')
+    expect(destinationRegionOf(architecture, 'c-korea')).toBeNull()
+    expect(destinationRegionOf({ ...architecture, regions: architecture.regions.slice(0, 1) }, 'c-to-seoul')).toBeNull()
   })
 })

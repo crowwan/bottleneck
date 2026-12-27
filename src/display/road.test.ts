@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, type Architecture, type ConnectionMode } from '../sim/architecture'
+import { createConnection, FIRST_REGION_ID, type Architecture, type ConnectionMode } from '../sim/architecture'
 import { exampleById, type ExampleId } from '../sim/examples'
 import { createElement, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type ElementResult, type SimResult } from '../sim/step'
-import { flowLineOf, roadOf, roadsOf, type RoadEnds } from './road'
+import { ONE_SECOND, run } from '../sim/testing'
+import { regionOutage, twoRegions } from '../test/architectures'
+import { flowLineOf, outageLineOf, roadOf, roadsOf, type RoadEnds } from './road'
 
 describe('SPEC-015 길의 굵기', () => {
   it.each([
@@ -191,5 +193,46 @@ describe('SPEC-015 넘침 — 계산의 결과로', () => {
     const road = roadsOf(...at).get('c2')
     expect(road?.width).toBe(13.6) // 초당 1,500 그대로
     expect(road?.overflow?.width).toBeCloseTo((13.6 * api.timedOut) / api.incoming, 1)
+  })
+})
+
+describe('SPEC-020 멈춘 리전으로 가는 길', () => {
+  const roadsAfter = (architecture: Architecture, seconds: number) => roadsOf(architecture, readResult(run(architecture, seconds * ONE_SECOND)))
+  const seoulRoad = (architecture: Architecture, seconds: number) => roadsAfter(architecture, seconds).get('c-to-seoul')
+
+  it('AC-13 판정 전에는 평소의 굵기로 가서 실패하고, 넘어가는 동안 가늘어지며, 다 넘어가면 끊긴다. 남은 리전의 길은 그만큼 굵어진다', () => {
+    const architecture = regionOutage()
+    const usual = seoulRoad(architecture, 59)
+    expect(usual).toEqual({ width: 7.2 })
+    expect(seoulRoad(architecture, 70)).toEqual({ width: 7.2, outage: 'failing' })
+    expect(seoulRoad(architecture, 180)).toEqual({ width: 5.7, outage: 'failing' })
+    expect(seoulRoad(architecture, 211)).toEqual({ width: null, outage: 'cut' })
+    expect(roadsAfter(architecture, 70).get('c-to-virginia')).toEqual({ width: 6.2 })
+    expect(roadsAfter(architecture, 211).get('c-to-virginia')?.width).toBe(8.7)
+  })
+
+  it('AC-13 장애가 끝나도 다시 건강하다고 판정될 때까지는 끊긴 채이고, 돌아오는 동안에는 평소의 길이다', () => {
+    const architecture = regionOutage('latency', { start: 10, length: 160 }) // 판정 1:40, 다 넘어감 2:40, 끝 2:50, 다시 건강함 4:20
+    expect(seoulRoad(architecture, 200)).toEqual({ width: null, outage: 'cut' })
+    expect(seoulRoad(architecture, 290)).toEqual({ width: 5.7 })
+  })
+
+  it('멈춘 리전 안의 길에는 흐르는 것이 없다', () => {
+    const roads = roadsAfter(regionOutage(), 70)
+    for (const { id } of regionOutage().connections.filter(({ from }) => from.startsWith('seoul'))) expect(roads.get(id)).toEqual({ width: null })
+  })
+
+  it('Route 53 을 지나지 않고 멈춘 리전으로 가는 길도 가서 실패한다', () => {
+    const base = twoRegions()
+    const architecture: Architecture = { ...base, regions: base.regions.map((region) => (region.id === FIRST_REGION_ID ? { ...region, outage: { start: 5, length: null } } : region)) }
+    const roads = roadsAfter(architecture, 10)
+    expect(roads.get('c-korea')?.outage).toBe('failing')
+    expect(roads.get('c-us')?.outage).toBeUndefined()
+  })
+
+  it('AC-13 올리면 왜 실패하는지 · 왜 가지 않는지가 한 줄로 뜬다', () => {
+    const architecture = regionOutage()
+    const line = (seconds: number) => outageLineOf(architecture, readResult(run(architecture, seconds * ONE_SECOND)), 'c-to-seoul')
+    expect([line(59), line(70), line(211)]).toEqual([null, '리전 장애 — 가서 모두 실패한다', '건강하지 않다고 판정해 보내지 않는다'])
   })
 })

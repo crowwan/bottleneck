@@ -32,7 +32,7 @@ export type OverviewData = {
 
 // 리전의 장애(SPEC-020). 두 리전에 걸 수 있어 목록이고 순서는 상관없다. 축 밖의 것은 그리는 쪽이 자른다
 export type OutageData = {
-  readonly spans: readonly GraphSpan[] // 장애의 구간. "끝까지"면 to 는 시험의 끝. 돌리기 전에도 준다
+  readonly spans: readonly GraphSpan[] // 장애의 구간. "끝까지"면 to 는 Infinity(시험의 끝을 넘겨 돌아도 끝나지 않는다). 돌리기 전에도 준다
   readonly marks: readonly OutageMark[] // 세로선. 돌리기 전이거나 일어나지 않으면(시험의 끝 뒤도) 넣지 않는다
 }
 

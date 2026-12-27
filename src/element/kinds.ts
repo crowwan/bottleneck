@@ -23,6 +23,9 @@ export const STATE_LABELS: Record<ElementState, string> = {
   follow: '따라 무너짐',
 }
 
+// 리전 장애로 멈춘 요소(SPEC-020)에 상태 대신 읽히는 말. 올리면 뜨는 정보의 첫 줄과 같은 이름이다
+export const OUTAGE_STATE = '리전 장애'
+
 // 연결 방식의 화면 이름(GLOSSARY). src/sim 은 방식의 코드만 안다. 연결 선의 이름과 설정 패널의 연결 머리가 쓴다
 export const MODE_LABELS: Record<ConnectionMode, string> = { call: '호출', enqueue: '넣기', dequeue: '꺼내기' }
 

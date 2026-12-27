@@ -133,6 +133,7 @@ export function ConnectionLine({ id, x1, y1, x2, y2, mode, road = THIN_ROAD, sel
         data-mode={mode}
         data-flowing={flowing || undefined}
         data-selected={selected || undefined}
+        data-outage={road.outage}
         data-insertable={insertable || undefined}
         data-testid="connection"
         markerEnd={`url(#${arrow})`}

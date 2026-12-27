@@ -8,6 +8,7 @@ import type { ClusterResult } from '../sim/cluster'
 import { deploymentsIn } from '../sim/products'
 import type { ElementResult, SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
+import { outageFailuresOf } from './outageFailures'
 
 // 전체의 점. 응답 시간과 오류율은 위 줄 요약의 값이고, 보내는 요청이 없으면 null 이다(요약은 "—")
 export type HistoryPoint = {
@@ -57,6 +58,8 @@ export type GraphHistory = {
   // 앞 시험(SPEC-008: 처음부터 다시 시작하기 바로 전의 기록)에서 요소 하나의 점 모두, 시각 순서.
   // 앞 시험이 없거나 그 요소가 없었으면 빈 목록. 앞 시험이 끝난 뒤 지웠다 되살린 요소의 것은 남아 있다
   readPrevious(elementId: string): readonly ElementPoint[]
+  // 처음부터 지금까지 그 리전이 장애 중일 때 그리로 가서 실패한 요청의 수(SPEC-020, 어림). 시험 길이보다 오래 돌아도 버리지 않는다
+  readOutageFailures(regionId: string): number
   // 고친 아키텍처를 바로 알린다. 고리는 걸음이 있어야 알리므로, 멈춘 동안(또는 프레임 사이에) 지웠다 되돌린 것은 이 길로만 안다
   setArchitecture(architecture: Architecture): void
 }
@@ -74,6 +77,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
   let nodeUps = new Map<string, readonly NodeUp[]>() // 리전마다
   let elements = new Map<string, readonly ElementPoint[]>()
   let previousElements: ReadonlyMap<string, readonly ElementPoint[]> = new Map() // 앞 시험. 하나만 둔다
+  let outageFailures = new Map<string, number>() // 리전마다
   let revision = 0
   const listeners = new Set<() => void>()
 
@@ -102,6 +106,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     points = []
     nodeUps = new Map()
     elements = new Map()
+    outageFailures = new Map()
     return true
   }
 
@@ -110,6 +115,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     const oldest = at - architecture.duration
     const before = points.at(-1)?.at ?? 0
     points = appended(points, [{ at, ...connectedLoadOf(architecture, result), down: result.firstDown !== null }], oldest)
+    for (const [region, perSecond] of outageFailuresOf(architecture, result)) outageFailures.set(region, (outageFailures.get(region) ?? 0) + perSecond * (at - before))
     for (const [region, cluster] of result.clusters) nodeUps.set(region, appended(nodeUps.get(region) ?? [], nodeUpsIn(cluster, before, at), oldest))
     for (const { id } of architecture.elements) {
       const element = result.elements.get(id)
@@ -141,6 +147,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     readElement: (elementId, from, to) => between(elements.get(elementId) ?? [], from, to),
     readNodeUps: (regionId, from, to) => between(nodeUps.get(regionId) ?? [], from, to),
     readPrevious: (elementId) => previousElements.get(elementId) ?? [],
+    readOutageFailures: (regionId) => outageFailures.get(regionId) ?? 0,
     setArchitecture(next) {
       if (adopt(next)) publish()
     },

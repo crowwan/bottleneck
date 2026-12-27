@@ -7,6 +7,7 @@ import { exampleById } from '../sim/examples'
 import { seoulOnly } from '../sim/products'
 import { dns, compute, connect, db, HUNDRED, loadBalancer, queue, source } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
+import { regionOutage, routedRegions, twoRegions } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { linePath } from './geometry'
 import type { ElementData, GraphMarkerData, OverviewData } from './graphData'
@@ -670,5 +671,52 @@ describe('SPEC-008 그래프가 그릴 값 — 앞 시험', () => {
       expect(rateAt(90)?.[0]).toBe('들어오는 양 초당 80')
       expect(rateAt(200)).toEqual(['들어오는 양 —'])
     })
+  })
+})
+
+describe('SPEC-020 그래프가 그릴 값 — 장애', () => {
+  const outageOf = (architecture: Architecture, at = 1) => overviewDataOf(architecture, points(1, at)).outage
+  const span = (from: number, to: number) => ({ from, to })
+
+  it('AC-14 구간과 세로선이 장애와 상태 확인의 값에서 바로 나온다: 1:00 ~ 끝, 판정 2:30, 다 넘어감 3:30', () => {
+    expect(outageOf(regionOutage())).toEqual({
+      spans: [span(60, Infinity)],
+      marks: [
+        { kind: 'judged', at: 150, checks: 3 },
+        { kind: 'moved', at: 210 },
+      ],
+    })
+  })
+
+  it('AC-14 끝이 있는 장애는 다시 건강함과 다 돌아옴까지 선다. 시험의 끝 뒤의 것은 없다', () => {
+    const kinds = (length: number) => outageOf(regionOutage('latency', { start: 0, length }))?.marks.map(({ kind, at }) => [kind, at])
+    expect(kinds(150)).toEqual([['judged', 90], ['moved', 150], ['healthy', 240], ['returned', 300]])
+    expect(kinds(160)).toEqual([['judged', 90], ['moved', 150], ['healthy', 250]])
+  })
+
+  it('AC-14 돌리기 전에는 구간만 있다', () => {
+    expect(overviewDataOf(regionOutage(), []).outage).toEqual({ spans: [span(60, Infinity)], marks: [] })
+  })
+
+  it('AC-14 시험의 끝을 넘겨 도는 동안에는 축을 따라 세로선이 더 선다', () => {
+    const architecture = regionOutage('latency', { start: 0, length: 200 }) // 다시 건강함 4:50, 다 돌아옴 5:50
+    expect(outageOf(architecture, 300)?.marks.map(({ kind }) => kind)).not.toContain('returned')
+    expect(outageOf(architecture, 360)?.marks).toContainEqual({ kind: 'returned', at: 350 })
+  })
+
+  it('장애가 없으면 그릴 것이 없고, Route 53 이 없는 리전의 장애에는 세로선이 없다', () => {
+    expect(outageOf(routedRegions())).toBeUndefined()
+    const base = twoRegions()
+    expect(outageOf({ ...base, regions: base.regions.map((region) => ({ ...region, outage: { start: 10, length: 20 } })) })).toEqual({ spans: [span(10, 30), span(10, 30)], marks: [] })
+  })
+
+  it('AC-14 기록이 그대로여도 장애나 상태 확인의 값이 바뀌면 다시 만들고, 그대로면 앞의 객체다', () => {
+    const { history } = setup(routedRegions())
+    const read = createOverviewReader(history)
+    expect(read(routedRegions()).outage).toBeUndefined()
+    const architecture = regionOutage()
+    const data = read(architecture)
+    expect(data.outage?.spans).toEqual([span(60, Infinity)])
+    expect(read({ ...architecture, elements: [...architecture.elements] })).toBe(data)
   })
 })

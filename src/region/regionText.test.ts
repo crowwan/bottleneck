@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { REGION_CODES } from '../sim/architecture'
 import { REGION_INFO } from '../sim/regions'
-import { copyTitleOf, REGION_LIMIT_TEXT } from './regionText'
+import { copyTitleOf, outageFailuresText, REGION_LIMIT_TEXT } from './regionText'
 
 describe('SPEC-018 리전 복제 — 글자', () => {
   it('메뉴의 머리는 이름의 받침에 맞는 조사를 붙인다', () => {
@@ -11,5 +11,21 @@ describe('SPEC-018 리전 복제 — 글자', () => {
 
   it('까닭의 수는 한 문서에 두는 리전의 끝이다', () => {
     expect(REGION_LIMIT_TEXT).toBe('리전은 셋까지 둡니다')
+  })
+})
+
+describe('SPEC-020 이 장애로 실패한 요청 — 글자', () => {
+  it.each([
+    [36_150, '이 장애로 실패한 요청 약 36,000건'],
+    [120_600, '이 장애로 실패한 요청 약 121,000건'],
+    [4_449, '이 장애로 실패한 요청 약 4,400건'],
+    [338, '이 장애로 실패한 요청 약 340건'],
+  ])('AC-16 어림이라 만 건부터는 천 단위로, 그 아래는 더 잘게 반올림한다: %d', (count, text) => {
+    expect(outageFailuresText(count)).toBe(text)
+  })
+
+  it('AC-16 실패가 없으면 줄이 없다', () => {
+    expect(outageFailuresText(0)).toBeNull()
+    expect(outageFailuresText(3)).toBeNull()
   })
 })
