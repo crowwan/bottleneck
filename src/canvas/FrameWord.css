@@ -1,0 +1,31 @@
+/* 틀의 글자(SPEC-016): 여백(--frame-pad) 안의 한 줄. 단추지만 글자로만 보인다. 틀끼리의 글자가 20px 씩 붙어 있어 누르는 곳을 더 넓히지 않는다 */
+.frame-word {
+  height: var(--frame-pad);
+  margin-left: var(--space-stack);
+  padding: 0 var(--space-stack-tight);
+  border: 0;
+  border-radius: var(--frame-radius);
+  background: none;
+  color: var(--color-ink-sub);
+  font-family: inherit;
+  font-size: var(--text-canvas-sub);
+  line-height: var(--frame-pad);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: help;
+}
+
+.frame-word:hover {
+  color: var(--color-ink);
+}
+
+/* Shift 를 누른 동안(고르는 네모)에는 비킨다: React Flow 는 빈 곳에서 시작한 끌기만 네모로 받는다 */
+.react-flow__pane.selection .frame-word {
+  pointer-events: none;
+}
+
+/* 바깥 틀의 글자와 안쪽 틀의 선이 바로 붙어 있어 링을 안쪽에 그린다 */
+.frame-word:focus-visible {
+  outline: var(--ring-w) solid var(--color-ring);
+  outline-offset: calc(var(--ring-w) * -1);
+}

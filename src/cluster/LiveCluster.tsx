@@ -2,14 +2,13 @@ import { useState } from 'react'
 import { clusterArchitecturesOf } from '../display/shownCluster'
 import type { SimLoop } from '../loop/simLoop'
 import { useSimValue } from '../loop/useSimLoop'
-import type { ComputeElement } from '../sim/architecture'
 import { Cluster } from './Cluster'
 import { createClusterReader } from './clusterView'
 
-// 도는 계산을 그리는 클러스터 칸. picked 는 고른 Deployment, null 이면 클러스터를 고른 것이다.
+// 좁은 화면의 그래프 띠에서 도는 계산을 그리는 클러스터 칸. 고르기가 없어 늘 클러스터를 고른 것처럼 그린다. 넓은 화면은 카드의 묶음(panel/LiveClusterGroup)이다.
 // 파드·노드의 모습, 걸린 까닭, 무너짐, 이름이 바뀔 때만 다시 그린다(걸음마다가 아니다)
-export function LiveCluster({ loop, picked }: { loop: SimLoop; picked: ComputeElement | null }) {
+export function LiveCluster({ loop }: { loop: SimLoop }) {
   const [read] = useState(createClusterReader)
-  const data = useSimValue(loop, (result) => read(picked, clusterArchitecturesOf(loop), result))
+  const data = useSimValue(loop, (result) => read(null, clusterArchitecturesOf(loop), result))
   return data && <Cluster data={data} />
 }

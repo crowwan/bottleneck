@@ -17,7 +17,7 @@ export type SummarySource = Pick<SimResult, 'sources' | 'firstDown'> & {
 }
 
 // 보낼 요청이 없어(이어진 발생원이 없거나 보내는 양이 모두 0) 평균을 낼 수 없을 때
-const NO_VALUE = '—'
+export const NO_VALUE = '—'
 
 // 이어진 발생원들이 겪는 값(숫자). 위 줄의 글자와 그래프의 기록(src/graph/history.ts)이 같이 쓴다
 export type ConnectedLoad = {

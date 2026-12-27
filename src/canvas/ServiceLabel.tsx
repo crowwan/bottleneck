@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { ServicePlace } from './servicePlace'
+import type { ServicePlace } from '../frames/servicePlace'
 import './ServiceLabel.css'
 
 type ServiceLabelProps = {

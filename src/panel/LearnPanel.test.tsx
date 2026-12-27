@@ -11,6 +11,7 @@ import { failingStorage, memoryStorage } from '../test/storage'
 import type { KeyValueStorage } from '../workspace/storage'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
+import { queryCard } from '../test/frame'
 import { LEARN_FOLD_KEY, useGroupFolds } from './useGroupFolds'
 
 // 설정 패널의 알아보기(SPEC-011 #254): 묶음과 방식 옆 단추. 창이 뜨고 포커스가 돌아오는 것, 실제 배치는 e2e/learn-panel.spec.ts
@@ -41,6 +42,8 @@ function renderPanel(selected: Selection, { architecture = BASELINE_ARCHITECTURE
         selection={selection}
         actions={actions}
         folds={folds}
+        badge={null}
+        now={null}
         clusterCounts="Deployment 1개 · 파드 16"
         onPickCluster={() => undefined}
         onLearn={onLearn}
@@ -63,7 +66,7 @@ function connection(from: string, to: string): Selection {
 }
 
 function panel() {
-  return within(screen.getByRole('complementary', { name: '설정' }))
+  return within(screen.getByRole('region', { name: '고른 것' }))
 }
 
 function head(): HTMLElement {
@@ -115,9 +118,9 @@ describe('SPEC-011 설정 패널의 묶음 "알아보기"', () => {
     expect(head()).toHaveAccessibleDescription(shown(id, 'one'))
     expect(group().getByText(shown(id, 'one'))).toBeVisible()
     expect(group().queryByRole('definition')).not.toBeInTheDocument()
-    // 묶음 뒤에는 "지우기"뿐이다(클러스터에는 그것도 없다)
+    // 묶음 뒤에는 아무것도 없다("지우기"는 머리에 있다, SPEC-014)
     const buttons = panel().getAllByRole('button')
-    expect(buttons.slice(buttons.indexOf(head()) + 1).map((button) => button.textContent)).toEqual(selection === CLUSTER ? [] : ['지우기'])
+    expect(buttons.slice(buttons.indexOf(head()) + 1).map((button) => button.textContent)).toEqual([])
 
     fireEvent.click(head())
 
@@ -127,13 +130,13 @@ describe('SPEC-011 설정 패널의 묶음 "알아보기"', () => {
     expect(group().queryByText(shown(id, 'one'))).not.toBeInTheDocument()
   })
 
-  it('AC-8 여럿을 고른 패널과 고른 것이 없는 패널에는 묶음이 없다', () => {
+  it('AC-8 여럿을 고른 패널에는 묶음이 없고, 고른 것이 없으면 카드가 없다', () => {
     const { select } = renderPanel({ type: 'elements', ids: ['api', 'db'] })
     expect(panel().getByRole('button', { name: '지우기' })).toBeVisible()
     expect(panel().queryByRole('group', { name: '알아보기' })).not.toBeInTheDocument()
 
     select(null)
-    expect(panel().queryByRole('group', { name: '알아보기' })).not.toBeInTheDocument()
+    expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('AC-10 제품을 EKS 에서 Lambda 로 바꾸면 편 채로 글이 Lambda 의 것으로 바뀐다', () => {
@@ -171,20 +174,20 @@ describe('SPEC-011 설정 패널의 묶음 "알아보기"', () => {
     expect(head()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('AC-12 확장 묶음의 펼침은 저장하지 않는다: 새로 고치면 "파드 확장"은 접히고 "노드 확장"은 펼쳐져 있다', () => {
+  it('AC-12 확장 묶음의 펼침은 저장하지 않는다: 새로 고치면 "파드 확장"도 "노드 확장"도 접혀 있다', () => {
     const storage = memoryStorage()
     const { select } = renderPanel(element('api'), { storage })
     fireEvent.click(headAt('파드 확장'))
     select(CLUSTER)
     fireEvent.click(headAt('노드 확장'))
-    expect(headAt('노드 확장')).toHaveAttribute('aria-expanded', 'false')
+    expect(headAt('노드 확장')).toHaveAttribute('aria-expanded', 'true')
     expect(storage.items.size).toBe(0)
 
     cleanup()
     const again = renderPanel(element('api'), { storage })
     expect(headAt('파드 확장')).toHaveAttribute('aria-expanded', 'false')
     again.select(CLUSTER)
-    expect(headAt('노드 확장')).toHaveAttribute('aria-expanded', 'true')
+    expect(headAt('노드 확장')).toHaveAttribute('aria-expanded', 'false')
   })
 
   it.each([
@@ -217,7 +220,7 @@ describe('SPEC-011 방식 옆 단추', () => {
     ['노드 확장', CLUSTER, [['karpenter', 'Karpenter', 'karpenter'], ['clusterAutoscaler', 'Cluster Autoscaler', 'clusterAutoscaler']]],
   ] as const)('AC-14 "%s"의 단추는 이름과 여는 항목이 고른 방식을 따르고, 누르면 포커스를 받는다', (title, selection, methods) => {
     const { onLearn } = renderPanel(selection, { architecture: AUTOSCALE_ON })
-    if (title === '파드 확장') fireEvent.click(headAt(title))
+    fireEvent.click(headAt(title))
     const scope = within(panel().getByRole('group', { name: title }))
 
     for (const [method, name, id] of methods) {

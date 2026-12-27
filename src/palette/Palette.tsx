@@ -6,8 +6,8 @@ import { KindButton } from './KindButton'
 import './Palette.css'
 
 type PaletteProps = {
-  // 종류를 누르거나 Enter(캔버스에 보이는 곳의 가운데에 놓기)
-  onPick(kind: Kind): void
+  // 종류를 누르거나 Enter(캔버스에 보이는 곳의 가운데에 놓기). 없으면 종류를 놓을 수 없다(꺼진 단추, 문제 목록 화면)
+  onPick?(kind: Kind): void
   // 종류에서 포인터를 누름(끌어다 놓기의 시작)
   onDragStart?(kind: Kind, event: PointerEvent<HTMLButtonElement>): void
   // 지금 끄는 종류
@@ -24,8 +24,8 @@ type PaletteProps = {
   onShowShortcuts?(): void
 }
 
-// 놓기 줄(SPEC-003 "화면 틀"): 왼쪽 --rail-w 폭. 종류 일곱 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기·알아보기(SPEC-011)와 ?(단축키, SPEC-009).
-// 길이가 화면보다 길면 줄만 세로로 스크롤한다
+// 놓기 줄: 놓기 조각의 안(SPEC-014 "화면 틀", 폭 --rail-w). 종류 일곱 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기·알아보기(SPEC-011)와 ?(단축키, SPEC-009).
+// 길이가 화면보다 길면 종류만 세로로 스크롤한다
 export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUndo, onRedo, showDigits = false, onShowLearn, onShowShortcuts }: PaletteProps) {
   return (
     <div className="palette">
@@ -36,7 +36,8 @@ export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUnd
             kind={kind}
             dragging={dragging === kind}
             digit={showDigits ? index + 1 : undefined}
-            onClick={() => onPick(kind)}
+            disabled={onPick === undefined}
+            onClick={() => onPick?.(kind)}
             onPointerDown={onDragStart && ((event) => onDragStart(kind, event))}
           />
         ))}

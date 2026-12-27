@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 디자인 시안 셋</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 의 새 화면 디자인 시안. 바깥은 구성도, 클러스터 안은 입체로 그린 섞은 안과 처음의 시안 셋. 살아 있는 구성도, 흐름의 강, 입체 도시를 같은 장면 넷(한눈에 보기, 캐시를 끼우는 중, 끼운 뒤, 클러스터 안)으로 눌러 견준다. 구조가 한눈에 들어오는지, 쉽게 바꾸는지, 흐름의 변화가 보이는지, 실제 인프라와 닮았는지로 고른다. UI 목업, 컨셉 시안.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 기준 넷 → 시안 셋(머리: 닮은 것 · 와우 · 기준마다 점수, 그 아래 화면 폭 가득 그림과 장면 단추, 고르기) → 섞는다면 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --mark:#1D4ED8; --mark-soft:rgba(29,78,216,.10); --bad:#C8281E;
+  --r:10px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;word-break:keep-all;-webkit-text-size-adjust:100%}
+main{max-width:1180px;margin:0 auto;padding:40px 20px 96px}
+h1{font-size:28px;line-height:1.25;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:24px;margin:0;line-height:1.3}
+.sub{color:var(--muted);margin:0}
+b{font-weight:650}
+.goals{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0 0;padding:0;list-style:none;counter-reset:g}
+.goals li{border:1px solid var(--rule);border-radius:var(--r);padding:10px 14px;font-size:15px;counter-increment:g}
+.goals li::before{content:counter(g);display:block;font-size:13px;font-weight:650;color:var(--muted)}
+.idea{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+.letter{font-size:14px;font-weight:650;color:var(--muted)}
+.wow{margin:10px 0 0;font-size:18px;font-weight:600;line-height:1.45}
+.like{margin:6px 0 0;color:var(--muted);font-size:15px}
+.score{display:grid;grid-template-columns:auto auto 1fr;gap:4px 12px;margin:0;font-size:14px;align-items:baseline}
+.score dt{color:var(--muted)} .score dd{margin:0}
+.dots{letter-spacing:2px;font-size:12px;white-space:nowrap}
+.dots i{font-style:normal;color:#C9CED6}
+.tabs{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin:18px 0 8px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:14px;min-height:38px;padding:4px 14px;border:0;border-right:1px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer}
+.tabs button:last-child{border-right:0}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible,.pick label:focus-within{outline:2px solid var(--mark);outline-offset:2px}
+.screen{border:1px solid #AEB4BD;border-radius:10px;overflow:hidden;background:var(--soft)}
+.screen svg{display:block;width:100%;height:auto}
+.cap{margin:8px 0 0;font-size:15px;min-height:1.6em}
+.below{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center;margin-top:14px}
+.pick{display:flex;gap:6px;border:0;padding:0;margin:0;min-width:0}
+.pick legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pick label{flex:1;text-align:center;font-size:14px;border:1px solid var(--rule);border-radius:8px;padding:8px 4px;cursor:pointer;min-height:40px}
+.pick input{position:absolute;opacity:0}
+.pick label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}
+.rec{font-size:14px;color:var(--muted);margin:0} .rec b{color:var(--ink)}
+.sum{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.sum p{max-width:68ch}
+textarea{width:100%;font:inherit;border:1px solid var(--rule);border-radius:8px;padding:10px 12px;min-height:84px;margin-top:8px;resize:vertical}
+.foot{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.copy{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:#fff;cursor:pointer}
+#status{color:var(--muted);font-size:14px} #status.bad{color:var(--bad)}
+
+/* 그림 속 */
+svg text{font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;fill:var(--ink);font-size:13px}
+svg .b{font-weight:650} svg .m{fill:var(--muted)} svg .r{fill:var(--bad);font-weight:650} svg .k{fill:var(--mark);font-weight:650}
+svg .s{font-size:11.5px} svg .l{font-size:16px} svg .xl{font-size:22px;font-weight:700}
+svg .halo{paint-order:stroke;stroke:#F4F5F7;stroke-width:4px;stroke-linejoin:round}
+.ic{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ic.w{stroke:#fff} .ic.red{stroke:var(--bad)} .ic.blue{stroke:var(--mark)}
+.pill{fill:#fff;stroke:var(--rule)}
+.road{fill:none;stroke:#B4BAC4;stroke-linecap:round;stroke-linejoin:round}
+.road.red{stroke:var(--bad)}
+.road.ghost{stroke:var(--bad);stroke-dasharray:3 5;opacity:.5;stroke-linecap:butt}
+svg .onrib{paint-order:stroke;stroke:#C3C8D0;stroke-width:7px;stroke-linejoin:round}
+.road.thin{stroke:#8E95A0;stroke-dasharray:6 5}
+.mv{fill:none;stroke:#fff;stroke-linecap:round;stroke-dasharray:2 14;animation:mv 1.1s linear infinite}
+.mv.slow{animation-duration:3.2s}
+@keyframes mv{to{stroke-dashoffset:-16}}
+.rib{fill:#C3C8D0} .rib.red{fill:var(--bad)} .rib.dim{fill:#DDE0E5}
+.rib.ghost{fill:none;stroke:var(--bad);stroke-dasharray:4 5;opacity:.5}
+.slot{fill:var(--mark-soft);stroke:var(--mark);stroke-dasharray:5 4;stroke-width:1.6}
+@media (prefers-reduced-motion:reduce){.mv{animation:none}}
+@media (max-width:860px){.head,.below{grid-template-columns:1fr} .goals{grid-template-columns:1fr 1fr} h1{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>섞은 안 하나와 처음의 시안 셋</h1>
+  <p class="sub">bottleneck 디자인 시안 2판 · 2026-12-23 · 시안 1 과 3 을 섞은 안을 맨 위에 더했습니다</p>
+  <ol class="goals" aria-label="말씀하신 기준">
+    <li>내가 설계한 구조가 한눈에 들어온다</li>
+    <li>구조를 쉽게 바꾼다</li>
+    <li>바꾸면 흐름의 변화가 보인다</li>
+    <li>실제 인프라의 모습과 닮았다</li>
+  </ol>
+</header>
+<form id="pick">
+<div id="ideas"></div>
+<section class="sum">
+  <h2>섞는다면</h2>
+  <p>맨 위의 섞은 안이 추천입니다. 바깥은 1 의 구성도, 클러스터 안만 3 의 입체, 길의 굵기와 끼워 넣기와 바꾸기 전의 흔적은 2 에서 가져옵니다. 바깥이 회사에서 그리는 구성도와 같은 모양이라, 나중에 업무에서 미리 설계해 보는 데에도 그대로 이어집니다.</p>
+  <textarea id="note" aria-label="덧붙일 말"></textarea>
+  <div class="foot"><button type="button" class="copy" id="copy">고른 것 복사하기</button><span id="status" role="status"></span></div>
+</section>
+</form>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const INK='#1C1E21',RULE='#DFE2E6',BAD='#C8281E',MARK='#1D4ED8',GREY='#9AA1AC';
+let uid=0;
+const IC={
+ user:'<circle cx="0" cy="-4" r="4.5"/><path d="M-8 8a8 8 0 0 1 16 0"/>',
+ alb:'<circle cx="-8" cy="0" r="2.5"/><path d="M-5.5 0H0M0 0L7 -6M0 0H7M0 0L7 6"/><circle cx="9" cy="-6" r="2"/><circle cx="9" cy="0" r="2"/><circle cx="9" cy="6" r="2"/>',
+ api:'<rect x="-10" y="-9" width="20" height="5" rx="1"/><rect x="-10" y="-2.5" width="20" height="5" rx="1"/><rect x="-10" y="4" width="20" height="5" rx="1"/>',
+ queue:'<rect x="-13" y="-4" width="6" height="8"/><rect x="-5" y="-4" width="6" height="8"/><rect x="3" y="-4" width="6" height="8"/><path d="M11 0h4m-2-2l2 2-2 2"/>',
+ cache:'<rect x="-9" y="-9" width="18" height="18" rx="2"/><path d="M1 -6L-3 1h4l-2 5 5-7H1z"/>',
+ db:'<ellipse cx="0" cy="-6" rx="9" ry="3.5"/><path d="M-9 -6v12c0 2 4 3.5 9 3.5s9-1.5 9-3.5V-6"/>',
+ ext:'<path d="M-8 6h14a5 5 0 0 0 1-9.9A7 7 0 0 0 -6.500 -2A4 4 0 0 0 -8 6z"/>',
+};
+IC.worker=IC.api;
+const T=(x,y,s,c='',a='start')=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${s}</text>`;
+const icon=(x,y,k,c='',sc=1)=>`<g class="ic ${c}" transform="translate(${x} ${y}) scale(${sc})">${IC[k]}</g>`;
+const open=id=>`<svg viewBox="0 0 1280 720" role="img" aria-label="화면 시안"><defs><filter id="sh${id}" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#141820" flood-opacity=".16"/></filter><marker id="ah${id}" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#8E95A0"/></marker><pattern id="dot${id}" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#CDD2D9"/></pattern></defs><rect width="1280" height="720" fill="#F4F5F7"/><rect width="1280" height="720" fill="url(#dot${id})"/>`;
+// 지도 앱처럼: 캔버스 위에 뜬 조각들
+function chrome(id,{crumb='',status='모두 버팀',bad=false,cost='$1.07',drag=false,card=null,rate='초당 500'}){
+  const w=crumb?430:300;
+  let o=`<g filter="url(#sh${id})"><rect class="pill" x="16" y="14" width="${w}" height="42" rx="12"/><rect class="pill" x="960" y="14" width="304" height="42" rx="12"/><rect class="pill" x="1222" y="76" width="42" height="262" rx="12"/><rect class="pill" x="350" y="660" width="580" height="46" rx="14"/></g>`;
+  o+=T(32,41,'bottleneck','b l')+T(128,41,'내 구성 ▾','')+(crumb?T(196,41,'›','m')+T(212,41,crumb,'b'):'');
+  o+=T(978,41,status,bad?'r':'b')+T(1248,41,cost+'/시간','','end');
+  ['user','alb','api','queue','cache','db','ext'].forEach((k,i)=>{const on=drag&&k==='cache'; o+=`<rect x="1228" y="${84+i*36}" width="30" height="30" rx="7" fill="${on?'rgba(29,78,216,.10)':'#fff'}" stroke="${on?MARK:RULE}"/>`+icon(1243,99+i*36,k,on?'blue':'',.8)});
+  o+=`<rect x="360" y="668" width="58" height="30" rx="8" fill="${INK}"/>`+T(389,688,'멈춤','b','middle').replace('class="b"','class="b" style="fill:#fff"');
+  o+=`<path d="M432 692H520V676H640" fill="none" stroke="${INK}" stroke-width="1.6"/><path d="M640 676H744V688H780" fill="none" stroke="${GREY}" stroke-width="1.4" stroke-dasharray="4 3"/><path d="M640 668V700" stroke="${INK}" stroke-width="1.6"/>`;
+  o+=T(796,688,'1:45','b')+T(834,688,'16배','m')+T(918,688,rate,'','end');
+  if(card){
+    o+=`<g filter="url(#sh${id})"><rect class="pill" x="16" y="70" width="252" height="${card.length*26+30}" rx="12"/></g>`;
+    card.forEach(([a,b,c],i)=>{const y=100+i*26; o+=T(32,y,a,i===0?'b l':(c||''))+(b?T(252,y,b,'b','end'):'')});
+  }
+  return o;
+}
+const road=(d,w,c='',mv=true)=>`<path class="road ${c}" d="${d}" stroke-width="${w}"/>`+(mv&&w>=3?`<path class="mv${c.includes('red')?' slow':''}" d="${d}" stroke-width="${Math.max(1.4,w*.28)}"/>`:'');
+function tile(cx,cy,{k,name,val,sub,bad,w=132,h=62,slot,ghost,id}){
+  const x=cx-w/2,y=cy-h/2;
+  if(slot) return `<rect class="slot" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`;
+  return `<g${ghost?` filter="url(#sh${id})" transform="rotate(-3 ${cx} ${cy})"`:''}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#fff" stroke="${bad?BAD:ghost?MARK:RULE}" stroke-width="${bad||ghost?2:1.2}"/>${icon(x+24,cy,k,bad?'red':'')}${T(x+46,sub?cy-7:cy-3,name,'b')}${T(x+46,sub?cy+9:cy+14,val,bad?'r':'m')}${sub?T(x+46,cy+24,sub,'m s'):''}</g>`;
+}
+const cursor=(x,y)=>`<path d="M${x} ${y}l0 18 5-4 3.500 8 3-1.300-3.500-8 6.500 0z" fill="${INK}" stroke="#fff" stroke-width="1.2"/>`;
+const hint=(id,x,y,s)=>`<g filter="url(#sh${id})"><rect x="${x}" y="${y}" width="${s.length*12.500+24}" height="32" rx="16" fill="${INK}"/></g>`+T(x+12,y+21,s,'b').replace('class="b"','class="b" style="fill:#fff"');
+
+// ── 1. 살아 있는 구성도
+function diagram(s){
+  const id=uid++; let o=open(id);
+  const AZ=[196,440,684], cx=i=>AZ[i]+116;
+  if(s==='in'){
+    const X=[296,600,904];
+    o+=T(750,104,'ALB 에서 · 초당 500','b','middle');
+    X.forEach((x,i)=>{
+      o+=`<rect x="${x}" y="120" width="290" height="500" rx="10" fill="#F8F9FA" stroke="#D5D9DF"/>`+T(x+12,140,'ap-northeast-2'+'abc'[i],'m s');
+      o+=road(`M${x+145} 116V190`,5)+road(`M${x+145} 520V584`,5);
+      o+=`<rect x="${x+16}" y="190" width="258" height="330" rx="10" fill="#fff" stroke="${GREY}" stroke-width="1.4"/>`+T(x+30,214,'노드 '+(i+1),'b')+T(x+78,214,'m7g.large','m s');
+      o+=T(x+30,238,'CPU','m s')+`<rect x="${x+62}" y="230" width="150" height="6" rx="3" fill="#E6E8EC"/><rect x="${x+62}" y="230" width="104" height="6" rx="3" fill="${INK}"/>`+T(x+260,238,'70%','s','end');
+      o+=T(x+30,256,'메모리','m s')+`<rect x="${x+62}" y="248" width="150" height="6" rx="3" fill="#E6E8EC"/><rect x="${x+62}" y="248" width="60" height="6" rx="3" fill="${INK}"/>`+T(x+260,256,'40%','s','end');
+      const pods=['api','api','worker',null];
+      pods.forEach((p,j)=>{const px=x+30+(j%2)*120, py=274+Math.floor(j/2)*118;
+        if(!p){o+=`<rect x="${px}" y="${py}" width="108" height="104" rx="8" fill="none" stroke="${GREY}" stroke-dasharray="5 4"/>`+T(px+54,py+50,'빈자리','m s','middle')+T(px+54,py+68,'CPU 580m 남음','m s','middle'); return}
+        const api=p==='api';
+        o+=`<rect x="${px}" y="${py}" width="108" height="104" rx="8" fill="${api?INK:'#fff'}" stroke="${api?INK:GREY}"/>`;
+        o+=T(px+12,py+24,p,'b').replace('class="b"',`class="b" style="fill:${api?'#fff':INK}"`)+T(px+12,py+42,'Running','s').replace('class="s"',`class="s" style="fill:${api?'#C9CED6':'#5F6670'}"`);
+        o+=`<rect x="${px+12}" y="${py+78}" width="84" height="6" rx="3" fill="${api?'#4A4E55':'#E6E8EC'}"/><rect x="${px+12}" y="${py+78}" width="${api?70:28}" height="6" rx="3" fill="${api?'#fff':INK}"/>`+T(px+96,py+68,api?'83%':'33%','s','end').replace('class="s"',`class="s" style="fill:${api?'#fff':INK}"`);
+      });
+    });
+    o+=road('M441 584H1049',5)+road('M745 584V640',9)+T(760,632,'캐시로 · 초당 500','b');
+    return o+chrome(id,{crumb:'EKS 클러스터',status:'모두 버팀',cost:'$1.14',card:[['EKS 클러스터'],['인스턴스 종류','m7g.large'],['노드','3'],['노드 확장','Karpenter'],['api','파드 6'],['worker','파드 3'],['⤢ 흐름으로 나가기','','k']]})+'</svg>';
+  }
+  const enter=s==='enter', cached=s==='after'||enter, drag=s==='drag';
+  // 리전 · VPC · 가용 영역 · 서브넷
+  o+=`<rect x="150" y="118" width="1056" height="524" rx="14" fill="none" stroke="#B9BFC8" stroke-dasharray="2 5"/>`+T(164,136,'리전 ap-northeast-2','m s');
+  o+=`<rect x="172" y="144" width="770" height="486" rx="12" fill="rgba(255,255,255,.55)" stroke="${GREY}"/>`+T(186,162,'VPC','b s');
+  AZ.forEach((x,i)=>{o+=`<rect x="${x}" y="170" width="232" height="448" rx="8" fill="#F6F7F9" stroke="#E1E4E8"/>`+T(x+8,184,'가용 영역 2'+'abc'[i],'m s')});
+  [['퍼블릭 서브넷',190,70],['프라이빗 서브넷',266,200],['데이터 서브넷',482,124]].forEach(([n,y,h])=>{AZ.forEach(x=>{o+=`<rect x="${x+6}" y="${y}" width="220" height="${h}" rx="6" fill="none" stroke="#CDD2D9" stroke-dasharray="4 4"/>`}); o+=T(AZ[0]+14,y+14,n,'m s')});
+  // 길
+  o+=road('M640 110V206',10);
+  [0,1,2].forEach(i=>{o+=road(`M${cx(i)} 250V330`,4)});
+  if(!cached){
+    [1,2].forEach(i=>{o+=road(`M${cx(i)} 446V470H${cx(0)}`,4)});
+    o+=road(`M${cx(0)} 446V512`,10,'red')+T(cx(0)+16,500,'초당 500 · 한도 400','r s halo');
+  }else{
+    [0,2].forEach(i=>{o+=road(`M${cx(i)} 446V470H${cx(1)}`,4)});
+    o+=road(`M${cx(1)} 446V512`,10)+road(`M${cx(1)-66} 546H${cx(0)+70}`,3.4);
+    o+=`<path class="road ghost" d="M${cx(0)} 452V508" stroke-width="10"/>`+T(cx(0)+90,534,'초당 500 → 150','b halo','middle');
+  }
+  o+=`<path class="road thin" d="M918 360H1004" stroke-width="1.6" marker-end="url(#ah${id})"/><path class="road thin" d="M1004 384H918" stroke-width="1.6" marker-end="url(#ah${id})"/>`;
+  // 요소
+  o+=tile(640,80,{k:'user',name:'사용자',val:'초당 500',h:56});
+  o+=`<rect x="230" y="206" width="652" height="44" rx="10" fill="#fff" stroke="${RULE}" stroke-width="1.2"/>`+icon(256,228,'alb')+T(278,233,'ALB','b')+T(312,233,'가용 영역 셋에 걸쳐 받는다','m s')+`<rect x="760" y="225" width="70" height="6" rx="3" fill="#E6E8EC"/><rect x="760" y="225" width="8" height="6" rx="3" fill="${INK}"/>`+T(868,233,'10%','b','end');
+  o+=`<rect x="206" y="290" width="712" height="162" rx="12" fill="rgba(255,255,255,.8)" stroke="${GREY}" stroke-width="1.4"/>`+T(220,310,'EKS 클러스터','b');
+  o+=`<rect x="316" y="299" width="12" height="12" rx="3" fill="${INK}"/>`+T(334,310,'api 파드 6 · 83%','s')+`<rect x="450" y="299" width="12" height="12" rx="3" fill="${GREY}"/>`+T(468,310,'worker 파드 3 · 33%','s')+T(904,310,'⤢ 들어가기','k s','end');
+  [0,1,2].forEach(i=>{const x=AZ[i]+18; o+=`<rect x="${x}" y="322" width="196" height="118" rx="8" fill="#fff" stroke="${GREY}"/>`+T(x+12,342,'노드 '+(i+1),'b s')+`<rect x="${x+108}" y="334" width="76" height="5" rx="2.500" fill="#E6E8EC"/><rect x="${x+108}" y="334" width="53" height="5" rx="2.500" fill="${INK}"/>`;
+    [INK,INK,GREY,null].forEach((c,j)=>{o+=c?`<rect x="${x+12+j*44}" y="358" width="36" height="36" rx="6" fill="${c}"/>`:`<rect x="${x+12+j*44}" y="358" width="36" height="36" rx="6" fill="none" stroke="${GREY}" stroke-dasharray="4 3"/>`});
+    o+=T(x+12,424,'자리 하나 남음','m s')});
+  o+=tile(cx(0),546,{k:'db',name:'DB · RDS',val:cached?'38%':'125% · 못 따라감',bad:!cached,w:140});
+  if(cached) o+=tile(cx(1),546,{k:'cache',name:'캐시',val:'적중 70%',w:132});
+  o+=tile(1074,372,{k:'queue',name:'큐 · SQS',val:'쌓임 0',w:130})+T(1074,330,'VPC 밖 · 관리형','m s','middle');
+  if(drag){
+    o+=tile(cx(1),546,{slot:true,w:132})+`<circle cx="${cx(0)+122}" cy="470" r="12" fill="#fff" stroke="${MARK}" stroke-width="2"/>`+T(cx(0)+122,475,'+','k l','middle');
+    o+=tile(742,590,{k:'cache',name:'캐시',val:'ElastiCache',ghost:true,id})+cursor(786,604)+hint(id,826,560,'놓으면 api 와 DB 사이에 끼워집니다');
+  }
+  if(enter) o+=`<rect x="838" y="296" width="74" height="20" rx="6" fill="rgba(29,78,216,.10)" stroke="${MARK}"/>`+cursor(892,308)+hint(id,640,254,'누르면 클러스터 안이 입체로 열립니다');
+  return o+chrome(id,{status:cached?'모두 버팀':'먼저 무너진 곳 DB',bad:!cached,cost:cached?'$1.14':'$1.07',drag})+'</svg>';
+}
+
+// ── 2. 흐름의 강
+const band=(x1,y1,x2,y2,w,c='',mv=true)=>{const m=(x1+x2)/2,a=w/2;
+  return `<path class="rib ${c}" d="M${x1} ${y1-a}C${m} ${y1-a} ${m} ${y2-a} ${x2} ${y2-a}L${x2} ${y2+a}C${m} ${y2+a} ${m} ${y1+a} ${x1} ${y1+a}Z"/>`+(mv&&!c.includes('ghost')?`<path class="mv${c.includes('red')?' slow':''}" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" stroke-width="${Math.max(1.4,Math.min(4,w*.12))}"/>`:'')};
+function river(s){
+  const id=uid++; let o=open(id); const Y=310;
+  if(s==='in'){
+    o+=band(40,Y,330,Y,60)+T(60,Y-40,'ALB 에서 · 초당 500','b')+`<rect x="330" y="${Y-44}" width="14" height="88" rx="4" fill="${INK}"/>`+T(337,Y-54,'Service','b s','middle');
+    const pods=[]; [0,1,2].forEach(i=>{const y=108+i*172;
+      o+=`<rect x="560" y="${y}" width="330" height="152" rx="10" fill="#fff" stroke="${GREY}" stroke-width="1.4"/>`+T(574,y+22,'노드 '+(i+1),'b')+T(622,y+22,'ap-northeast-2'+'abc'[i],'m s');
+      pods.push(y+56,y+96);
+      o+=`<rect x="584" y="${y+116}" width="116" height="26" rx="6" fill="#fff" stroke="${GREY}"/>`+T(596,y+134,'worker','m s')});
+    pods.forEach((py,k)=>{const a=Y-25+k*10; o+=band(344,a,584,py,10)+band(744,py,1010,a,10);
+      o+=`<rect x="584" y="${py-15}" width="160" height="30" rx="6" fill="${INK}"/>`+T(596,py+5,'api','b').replace('class="b"','class="b" style="fill:#fff"')+T(732,py+5,'초당 83 · 83%','s','end').replace('class="s"','class="s" style="fill:#fff"')});
+    o+=band(1010,Y,1200,Y,60)+T(1190,Y-40,'캐시로 · 초당 500','b','end');
+    o+=T(337,Y+70,'여섯 파드에 고르게 나눈다','m s','middle');
+    return o+chrome(id,{crumb:'EKS 클러스터',cost:'$1.14'})+'</svg>';
+  }
+  const cached=s==='after', drag=s==='drag';
+  const X=cached?{user:150,alb:350,api:550,cache:770,db:1010,queue:770,worker:1010}:{user:170,alb:390,api:610,db:900,queue:900,worker:1100};
+  o+=band(X.user+66,Y,X.alb-66,Y,60)+band(X.alb+66,Y,X.api-66,Y,60);
+  o+=T((X.user+X.alb)/2,Y+5,'초당 500','b onrib','middle')+T((X.alb+X.api)/2,Y+5,'500','b onrib','middle');
+  if(!cached){
+    o+=band(X.api+66,Y-6,X.db-70,Y-6,48)+band(X.api+66,Y+24,X.db-90,Y+96,12,'red');
+    o+=T(X.db-84,Y+120,'초당 100 은 넘쳐서 실패','r','middle')+(drag?'':T((X.api+X.db)/2,Y-1,'500','b onrib','middle'));
+  }else{
+    o+=band(X.api+66,Y,X.cache-78,Y,60)+T((X.api+X.cache)/2-6,Y+5,'500','b onrib','middle');
+    o+=band(X.cache+78,Y,X.db-70,Y,60,'ghost')+band(X.cache+78,Y,X.db-70,Y,18);
+    o+=T((X.cache+X.db)/2,Y-40,'전에는 500','r s','middle')+T((X.cache+X.db)/2,Y+34,'지금 150','b','middle');
+  }
+  o+=band(X.api+66,Y+38,X.queue-66,510,6,'',false)+band(X.queue+66,510,X.worker-66,510,6,'',false);
+  o+=tile(X.user,Y,{k:'user',name:'사용자',val:'초당 500',h:84})+tile(X.alb,Y,{k:'alb',name:'ALB',val:'10%',h:84});
+  o+=tile(X.api,Y,{k:'api',name:'api',val:'83%',sub:'파드 6 · 노드 3',h:104});
+  o+=tile(X.db,Y,{k:'db',name:'DB · RDS',val:cached?'38%':'125%',sub:'한도 초당 400',bad:!cached,w:140,h:84});
+  if(cached) o+=tile(X.cache,Y,{k:'cache',name:'캐시',val:'적중 70%',sub:'350 은 여기서 답함',h:84,w:156});
+  o+=tile(X.queue,510,{k:'queue',name:'큐 · SQS',val:'쌓임 0'})+tile(X.worker,510,{k:'worker',name:'worker',val:'33%'});
+  if(drag){
+    o+=`<rect class="slot" x="${X.api+92}" y="${Y-52}" width="108" height="104" rx="10"/>`+T(X.api+146,Y+5,'여기에 끼우기','k s','middle');
+    o+=tile(X.api+190,Y-96,{k:'cache',name:'캐시',val:'ElastiCache',ghost:true,id})+cursor(X.api+232,Y-84)+hint(id,X.api+90,Y-176,'강 위에 놓으면 그 사이에 끼워집니다');
+  }
+  return o+chrome(id,{status:cached?'모두 버팀':'먼저 무너진 곳 DB',bad:!cached,cost:cached?'$1.14':'$1.07',drag})+'</svg>';
+}
+
+// ── 3. 입체 도시
+function city(s){
+  const id=uid++; let o=open(id); const inside=s==='in';
+  const u=inside?1.8:1, ox=inside?190:480, oy=inside?96:176;
+  const P=(x,y,z=0)=>[ox+(x-y)*.866*u, oy+(x+y)*.5*u-z*u];
+  const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const items=[];
+  const flat=(x,y,w,d,attr)=>`<polygon points="${pts([P(x,y),P(x+w,y),P(x+w,y+d),P(x,y+d)])}" ${attr}/>`;
+  const cube=(x,y,z,w,d,h,{top='#fff',l='#E4E7EB',r='#D0D4DA',st=INK,sw=1.2,dash=''}={})=>{
+    const a=`stroke="${st}" stroke-width="${sw}" stroke-linejoin="round"${dash?` stroke-dasharray="${dash}"`:''}`;
+    return `<polygon points="${pts([P(x,y+d,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x,y+d,z)])}" fill="${l}" ${a}/><polygon points="${pts([P(x+w,y,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x+w,y,z)])}" fill="${r}" ${a}/><polygon points="${pts([P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)])}" fill="${top}" ${a}/>`};
+  const add=(key,svg)=>items.push([key,svg]);
+  const line=(a,w,c='',mv=true)=>road('M'+a.map(p=>P(...p).map(v=>v.toFixed(1)).join(' ')).join('L'),w*u,c,mv);
+  const lab=(x,y,z,t,c='b',a='middle')=>{const p=P(x,y,z); return T(p[0].toFixed(1),p[1].toFixed(1),t,c+' halo',a)};
+  const YC=[-110,0,110], cached=s==='after', drag=s==='drag';
+  let ground='', top='';
+  if(!inside){
+    ground+=flat(130,-178,540,356,`fill="rgba(255,255,255,.5)" stroke="${GREY}"`);
+    YC.forEach((yc,i)=>{ground+=flat(150,yc-50,500,100,'fill="#EEF0F3" stroke="#DADDE2"'); top+=lab(640,yc+44,0,'2'+'abc'[i],'m s','end')});
+    top+=lab(140,-184,0,'VPC','b s','start');
+    ground+=line([[-30,0],[40,0]],8);
+    YC.forEach(yc=>{ground+=line([[76,yc],[200,yc]],3)});
+    if(!cached){
+      ground+=line([[370,0],[430,0],[430,-110]],3)+line([[370,110],[430,110],[430,0]],3)+line([[370,-110],[430,-110]],3);
+      ground+=line([[430,-110],[528,-110]],8,'red');
+      top+=lab(470,-150,0,'초당 500 · 한도 400','r s');
+    }else{
+      ground+=line([[370,-110],[430,-110],[430,0]],3)+line([[370,110],[430,110],[430,0]],3)+line([[370,0],[455,0]],8);
+      ground+=line([[505,0],[560,0],[560,-78]],3);
+      ground+=`<path class="road ghost" d="M${P(432,-110).join(' ')}L${P(526,-110).join(' ')}" stroke-width="8"/>`;
+      top+=lab(600,-30,0,'초당 500 → 150','b','start');
+    }
+    ground+=`<path class="road thin" d="M${P(370,125).join(' ')}L${P(495,125).join(' ')}L${P(495,215).join(' ')}" stroke-width="1.6" marker-end="url(#ah${id})"/>`;
+    add(-90,cube(-70,-20,0,40,40,8)); top+=lab(-50,0,44,'사용자 · 초당 500');
+    { const p=P(-50,0,22); top+=icon(p[0],p[1],'user') }
+    add(70,cube(40,-150,0,36,300,18)); top+=lab(58,-150,34,'ALB','b','start');
+    // DB: 원기둥
+    { const c0=P(560,-110,0), c1=P(560,-110,52), rx=36*1.2247, ry=36*.707, st=cached?INK:BAD, f=cached?'#fff':'#FDECEA';
+      add(450,`<path d="M${c1[0]-rx} ${c1[1]}V${c0[1]}A${rx} ${ry} 0 0 0 ${c1[0]+rx} ${c0[1]}V${c1[1]}" fill="${cached?'#DDE0E5':'#F6CFCB'}" stroke="${st}" stroke-width="${cached?1.2:2}"/><ellipse cx="${c1[0]}" cy="${c1[1]}" rx="${rx}" ry="${ry}" fill="${f}" stroke="${st}" stroke-width="${cached?1.2:2}"/>`);
+      top+=lab(560,-110,84,cached?'DB · 38%':'DB · 125%',cached?'b':'r');
+      if(!cached) for(let k=0;k<6;k++){const p=P(440+k*14,-110,3); top+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${BAD}" stroke="#fff"/>`} }
+    if(cached){ add(480,cube(455,-25,0,50,50,34)); const p=P(480,0,36); top+=icon(p[0],p[1]-2,'cache')+lab(480,0,64,'캐시 · 적중 70%') }
+    add(700,cube(450,215,0,90,44,10)+[0,1,2].map(k=>cube(458+k*26,225,10,20,24,16)).join('')); top+=lab(556,250,0,'큐 · SQS','b','start');
+    if(drag){
+      ground+=flat(455,-25,50,50,`fill="rgba(29,78,216,.10)" stroke="${MARK}" stroke-dasharray="5 4" stroke-width="1.6"`);
+      [[455,-25],[505,-25],[505,25],[455,25]].forEach(([x,y])=>{const a=P(x,y,0),b=P(x,y,80); top+=`<path d="M${a.join(' ')}L${b.join(' ')}" stroke="${MARK}" stroke-dasharray="3 4"/>`});
+      top+=`<g filter="url(#sh${id})">${cube(455,-25,80,50,50,34,{st:MARK,sw:2})}</g>`;
+      const p=P(480,0,116); top+=icon(p[0],p[1]-2,'cache','blue')+cursor(p[0]+30,p[1]+8)+hint(id,p[0]+60,p[1]-30,'내려놓으면 길이 다시 이어집니다');
+    }
+  }else{
+    ground+=line([[120,0],[200,0]],6)+line([[370,0],[440,0]],6);
+    top+=lab(110,0,0,'ALB 에서','b','end')+lab(450,0,0,'캐시로','b','start');
+  }
+  // 노드와 파드
+  YC.forEach((yc,i)=>{
+    if(inside) ground+=flat(190,yc-50,200,100,'fill="#EEF0F3" stroke="#DADDE2"');
+    add(200+yc,cube(200,yc-38,0,170,76,12));
+    [0,1,2].forEach(j=>{ const api=j<2;
+      add(200+yc+.1+j*.01,cube(208+j*40,yc-18,12,32,36,28,api?{top:'#3A3E45',l:'#1C1E21',r:'#2A2D32',st:'#000'}:{top:'#fff',l:'#C9CED6',r:GREY}))
+      if(inside){ top+=lab(224+j*40,yc,58,api?'api':'worker',api?'b s':'m s') } });
+    top+=lab(349,yc+4,12,'노드 '+(i+1)+(inside?' · 2'+'abc'[i]:''),'b s');
+  });
+  if(!inside){ const p=P(292,-150,60); top+=T(p[0],p[1],'EKS 클러스터','b halo','middle')+T(p[0],p[1]+17,'■ api 6   ■ worker 3','m s halo','middle') }
+  items.sort((a,b)=>a[0]-b[0]);
+  o+=ground+items.map(i=>i[1]).join('')+top;
+  return o+chrome(id,inside?{crumb:'EKS 클러스터',cost:'$1.14'}:{status:cached?'모두 버팀':'먼저 무너진 곳 DB',bad:!cached,cost:cached?'$1.14':'$1.07',drag})+'</svg>';
+}
+
+// ── 섞은 안: 클러스터 안만 입체
+function isoKit(u,ox,oy){
+  const P=(x,y,z=0)=>[ox+(x-y)*.866*u, oy+(x+y)*.5*u-z*u];
+  const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const flat=(x,y,w,d,attr)=>`<polygon points="${pts([P(x,y),P(x+w,y),P(x+w,y+d),P(x,y+d)])}" ${attr}/>`;
+  const cube=(x,y,z,w,d,h,{top='#fff',l='#E4E7EB',r='#D0D4DA',st=INK,sw=1.2,dash=''}={})=>{
+    const a=`stroke="${st}" stroke-width="${sw}" stroke-linejoin="round"${dash?` stroke-dasharray="${dash}"`:''}`;
+    return `<polygon points="${pts([P(x,y+d,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x,y+d,z)])}" fill="${l}" ${a}/><polygon points="${pts([P(x+w,y,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x+w,y,z)])}" fill="${r}" ${a}/><polygon points="${pts([P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)])}" fill="${top}" ${a}/>`};
+  const line=(a,w,c='',mv=true)=>road('M'+a.map(p=>P(...p).map(v=>v.toFixed(1)).join(' ')).join('L'),w*u,c,mv);
+  const lab=(x,y,z,t,c='b',a='middle')=>{const p=P(x,y,z); return T(p[0].toFixed(1),p[1].toFixed(1),t,c+' halo',a)};
+  return {P,pts,flat,cube,line,lab,u};
+}
+function cluster3d(s){
+  const id=uid++; let o=open(id);
+  const {P,pts,flat,cube,line,lab,u}=isoKit(1.3,340,160);
+  const surge=s==='surge', caught=s==='caught', red=surge?'red':'';
+  const YC=[-120,0,120], SH=18, PH=26, LANE=46;
+  let ground='', top=''; const items=[];
+  YC.forEach((yc,i)=>{ground+=flat(185,yc-50,390,106,'fill="#ECEEF1" stroke="#D8DCE1"'); top+=lab(568,yc+50,0,'가용 영역 2'+'abc'[i],'m s','end')});
+  // 길: Service 에서 가용 영역마다, 노드마다
+  ground+=line([[110,LANE],[165,LANE]],8,red)+line([[165,YC[0]+LANE],[165,YC[2]+LANE]],5,red);
+  YC.forEach((yc,i)=>{const far=i===0&&caught;
+    ground+=line([[165,yc+LANE],[far?475:285,yc+LANE]],4,red)+line([[285,yc+LANE],[285,yc+38]],3,red);
+    if(far) ground+=line([[475,yc+LANE],[475,yc+38]],3)});
+  if(surge) ground+=`<path class="road thin" d="M${P(285,YC[0]+LANE).join(' ')}L${P(475,YC[0]+LANE).join(' ')}L${P(475,YC[0]+38).join(' ')}" stroke-width="1.6"/>`;
+  top+=lab(104,LANE+4,0,'Service · 초당 '+(surge||caught?900:500),surge?'r':'b','end');
+  // 노드와 파드
+  const nodes=[{i:0,x:200,yc:YC[0]},{i:1,x:200,yc:YC[1]},{i:2,x:200,yc:YC[2]}];
+  if(surge||caught) nodes.push({i:3,x:390,yc:YC[0],boot:surge,fresh:caught});
+  nodes.forEach(n=>{
+    const key=n.x+n.yc, y0=n.yc-38;
+    if(n.boot){items.push([key,cube(n.x,y0,0,170,76,SH,{top:'rgba(255,255,255,.55)',l:'rgba(255,255,255,.3)',r:'rgba(255,255,255,.3)',st:GREY,dash:'5 4'})]); return}
+    const pods=n.i===3?['api','api',null,null]:['api','api',surge||caught?'api':null,'worker'];
+    const cpu=Math.round(pods.filter(Boolean).length*450/1930*100), f=P(n.x,y0+76,SH), W=170*.866*u, my=SH*u/2;
+    let g=cube(n.x,y0,0,170,76,SH,n.fresh?{st:MARK,sw:2}:{});
+    g+=`<g transform="translate(${f[0].toFixed(1)} ${f[1].toFixed(1)}) skewY(30)"><text x="8" y="${my+4}" class="b s">노드 ${n.i+1}</text><rect x="52" y="${my-3}" width="${W-116}" height="6" rx="3" fill="#C3C8D0"/><rect x="52" y="${my-3}" width="${((W-116)*cpu/100).toFixed(1)}" height="6" rx="3" fill="${INK}"/><text x="${W-8}" y="${my+4}" class="s" text-anchor="end">CPU ${cpu}%</text></g>`;
+    pods.forEach((k,j)=>{if(k) return; const px=n.x+8+j*40, py=n.yc-18; g+=`<polygon points="${pts([P(px,py,SH),P(px+32,py,SH),P(px+32,py+36,SH),P(px,py+36,SH)])}" fill="none" stroke="${GREY}" stroke-dasharray="4 3"/>`});
+    items.push([key,g]);
+    pods.forEach((k,j)=>{
+      if(!k) return;
+      const api=k==='api', util=api?(surge?1:caught?.82:.83):.33, hf=PH*util, px=n.x+8+j*40, py=n.yc-18;
+      const col=api?(surge?{top:'#D9483F',l:BAD,r:'#A81F17',st:'#7E1711'}:{top:'#3A3E45',l:'#1C1E21',r:'#2A2D32',st:'#000'}):{top:'#fff',l:'#C9CED6',r:GREY};
+      let c=cube(px,py,SH,32,36,hf,col);
+      if(util<.95) c+=cube(px,py,SH,32,36,PH,{top:'none',l:'none',r:'none',st:api?'#000':'#7B828D',sw:.8});
+      const t=P(px+16,py+18,SH+hf);
+      c+=`<text x="${t[0].toFixed(1)}" y="${(t[1]+4).toFixed(1)}" text-anchor="middle" class="b s" style="fill:${api?'#fff':INK}">${Math.round(util*100)}%</text>`;
+      items.push([key+.1+j*.01,c]);
+    });
+  });
+  if(surge){
+    [0,1].forEach(j=>{const px=398+j*40, py=YC[0]-18;
+      [[px,py+36],[px+32,py+36],[px+32,py]].forEach(([x,y])=>{const a=P(x,y,SH),b=P(x,y,70); top+=`<path d="M${a.join(' ')}L${b.join(' ')}" stroke="${BAD}" stroke-dasharray="2 4" opacity=".7"/>`});
+      top+=cube(px,py,70,32,36,PH,{top:'rgba(200,40,30,.10)',l:'rgba(200,40,30,.18)',r:'rgba(200,40,30,.26)',st:BAD,sw:1.4,dash:'4 3'})});
+    top+=lab(475,YC[0],174,'Pending 2','r')+lab(475,YC[0],160,'노드 4 가 뜨면 내려앉습니다 · 40초 뒤','m s');
+  }
+  if(caught) top+=lab(568,YC[0]-20,30,'노드 4 · 방금 뜸','k s','start');
+  items.sort((a,b)=>a[0]-b[0]);
+  o+=ground+items.map(i=>i[1]).join('')+top;
+  o+=`<rect x="32" y="588" width="11" height="11" rx="2" fill="${INK}"/>`+T(49,598,'api','s')+`<rect x="80" y="588" width="11" height="11" rx="2" fill="#fff" stroke="${GREY}"/>`+T(97,598,'worker','s')+T(32,618,'상자에 찬 높이 = 사용률','m s')+T(32,636,'노드 옆면의 막대 = 노드의 CPU','m s');
+  const card=surge?[['EKS 클러스터'],['초당','900'],['api','파드 9 · 100%'],['Pending','2','r'],['노드','3 · 뜨는 중 1']]
+    :caught?[['EKS 클러스터'],['초당','900'],['api 파드','9 → 11'],['노드','3 → 4'],['비용','$1.14 → $1.24']]
+    :[['EKS 클러스터'],['초당','500'],['api','파드 6 · 83%'],['worker','파드 3 · 33%'],['노드','3 · m7g.large']];
+  return o+chrome(id,{crumb:'EKS 클러스터',status:surge?'먼저 무너진 곳 api':'모두 버팀',bad:surge,cost:caught?'$1.24':'$1.14',rate:surge||caught?'초당 900':'초당 500',card})+'</svg>';
+}
+
+const STATES=[['all','① 한눈에'],['drag','② 캐시를 끼우는 중'],['after','③ 끼운 뒤'],['in','④ 클러스터 안']];
+const IDEAS=[
+ {key:'mix',label:'섞은 안',title:'바깥은 구성도, 안은 입체',like:'시안 1 + 시안 3. 길의 굵기와 바꾸기 전의 흔적은 시안 2',
+  wow:'구성도에서 클러스터를 누르면 서버실로 들어갑니다. 부하가 오르면 놓일 곳 없는 파드가 떠 있고, 새 노드가 올라오면 그 위에 내려앉습니다.',
+  score:[3,2,3,3],why:['바깥은 시안 1 그대로라 구조가 한 장에 보입니다','고치는 일은 평면에서만 합니다. 안에서는 손으로 놓지 않습니다','파드가 차오르고, 기다리고, 내려앉는 것이 보입니다','노드와 파드가 물건처럼, 가용 영역이 바닥의 띠로 보입니다'],
+  size:'큼. 입체는 클러스터 안에만',pick:'do',rec:'<b>추천: 이걸로.</b> 입체의 약점(놓을 자리를 짚기 어려움)이 걸리지 않는 곳에만 입체를 씁니다.',
+  states:[['enter','① 바깥'],['calm','② 안으로'],['surge','③ 부하가 오름'],['caught','④ 따라잡음']],choices:{do:'이걸로 가요',fix:'고칠 게 있어요',no:'아니에요'},
+  cap:{enter:'바깥은 시안 1 의 구성도입니다. 클러스터의 "들어가기"를 누릅니다.',calm:'상자 하나가 파드 하나입니다. 찬 높이가 사용률이고, 노드 옆면의 막대가 그 노드의 CPU 입니다.',surge:'초당 900 으로 오르자 빈자리가 다 찼습니다. 놓일 곳이 없는 파드 둘이 떠 있고, 노드 4 가 점선으로 올라오는 중입니다.',caught:'노드 4 가 뜨자 떠 있던 파드가 내려앉았습니다. api 는 100% 에서 82% 로 내려갔습니다.'},
+  draw:s=>s==='enter'?diagram('enter'):cluster3d(s)},
+ {key:'diagram',title:'살아 있는 구성도',like:'회사에서 그리는 AWS 구성도 + 지도 앱의 교통 정보',
+  wow:'늘 그리던 구성도가 그대로 움직입니다. 길의 굵기가 요청의 양이고, 막힌 길은 빨갛게 변합니다.',
+  score:[3,2,2,3],why:['리전 · VPC · 가용 영역 · 서브넷이 틀이라 자리가 곧 뜻입니다','놓으면 맞는 서브넷에 저절로 자리를 잡습니다','바꾸기 전의 길이 점선으로 남습니다','파드가 노드 안에, 노드가 가용 영역 안에 있습니다'],
+  size:'큼',pick:'base',rec:'<b>추천: 바탕으로.</b> 네 기준에 가장 고르게 맞고, 업무에서 쓰는 그림과 같은 모양입니다. 섞은 안의 바깥 화면입니다.',
+  cap:{all:'DB 로 가는 길이 굵고 빨갛습니다. 어디가 문제인지 글자를 읽기 전에 보입니다.',drag:'캐시를 끌어오면 놓일 자리와 끼워질 길이 파랗게 표시됩니다.',after:'DB 로 가는 길이 가늘어졌고, 전의 길은 점선으로 남았습니다.',in:'가용 영역마다 노드, 노드마다 파드. 파드 하나하나의 사용률이 보입니다.'},draw:diagram},
+ {key:'river',title:'흐름의 강',like:'생키 도표, 가계부 앱의 돈 흐름, 단축어 앱의 단계 끼워 넣기',
+  wow:'요청이 강처럼 흐릅니다. 감당 못 하는 만큼이 빨갛게 넘쳐흐르고, 캐시를 끼우는 순간 DB 로 가는 강이 가늘어집니다.',
+  score:[2,3,3,1],why:['왼쪽에서 오른쪽으로 한 줄. 갈래가 많아지면 복잡해집니다','강 위에 놓으면 끼워지고 나머지가 저절로 밀립니다','굵기의 변화가 곧 흐름의 변화입니다','양은 정확하지만 실제 구조(서브넷 · 영역)는 안 보입니다'],
+  size:'중간',pick:'part',rec:'<b>추천: 일부만.</b> 굵기 · 넘침 · 끼워 넣기 · 전의 흔적을 1 에 가져옵니다.',
+  cap:{all:'DB 는 초당 400 까지만 받습니다. 넘치는 100 이 빨갛게 갈라져 떨어집니다.',drag:'강 위에 올리면 끼울 자리가 열립니다. 선을 따로 잇지 않습니다.',after:'500 가운데 350 은 캐시에서 끝나고 150 만 DB 로 갑니다. 전의 굵기가 점선으로 남습니다.',in:'Service 가 요청을 여섯 파드에 나눠 주는 모습이 그대로 보입니다.'},draw:river},
+ {key:'city',title:'입체 도시',like:'도시 건설 게임, 입체로 그린 클라우드 구성도',
+  wow:'노드 위에 파드가 상자로 쌓입니다. 서버실을 위에서 내려다보는 것처럼 보입니다.',
+  score:[2,1,2,3],why:['보기에는 좋지만 뒤의 것이 앞의 것에 가려집니다','입체에서는 놓을 자리를 짚기 어렵습니다','길 위의 점으로 보입니다. 굵기만큼 또렷하지는 않습니다','노드 · 파드 · 가용 영역이 물건처럼 보입니다'],
+  size:'가장 큼',pick:'part',rec:'<b>추천: 일부만.</b> 전체를 입체로 하면 고치기가 어렵습니다. 클러스터 안에만 씁니다(맨 위의 섞은 안).',
+  cap:{all:'DB 앞에 요청이 빨갛게 밀려 있습니다.',drag:'캐시가 공중에 떠 있고, 내려놓을 자리가 바닥에 표시됩니다.',after:'길이 캐시를 지나 DB 로 이어지고, 전의 길은 점선으로 남습니다.',in:'노드마다 파드 상자가 올라가 있습니다. 진한 것이 api 입니다.'},draw:city},
+];
+const GOAL=['한눈에','바꾸기','변화','실제 모습'], CHOICE={base:'바탕으로',part:'일부만 섞기',no:'안 해요'};
+const dots=n=>'●'.repeat(n)+'<i>'+'●'.repeat(3-n)+'</i>';
+const statesOf=d=>d.states||STATES, choicesOf=d=>d.choices||CHOICE;
+$('ideas').innerHTML=IDEAS.map((d,i)=>`<section class="idea" aria-labelledby="h-${d.key}">
+  <div class="head"><div><span class="letter">${d.label||`시안 ${i}`}</span><h2 id="h-${d.key}">${d.title}</h2><p class="wow">${d.wow}</p><p class="like">닮은 것: ${d.like}</p></div>
+  <dl class="score">${d.score.map((n,j)=>`<dt>${GOAL[j]}</dt><dd class="dots" aria-label="셋 가운데 ${n}">${dots(n)}</dd><dd>${d.why[j]}</dd>`).join('')}<dt>크기</dt><dd></dd><dd>${d.size}</dd></dl></div>
+  <div class="tabs" role="group" aria-label="${d.title} 의 장면" data-idea="${d.key}">${statesOf(d).map(([k,n])=>`<button type="button" data-state="${k}">${n}</button>`).join('')}</div>
+  <div class="screen" id="s-${d.key}"></div><p class="cap" id="c-${d.key}" aria-live="polite"></p>
+  <div class="below"><fieldset class="pick"><legend>${d.title}</legend>${Object.entries(choicesOf(d)).map(([v,t])=>`<label><input type="radio" name="${d.key}" value="${v}">${t}</label>`).join('')}</fieldset><p class="rec">${d.rec}</p></div>
+</section>`).join('');
+const state=Object.fromEntries(IDEAS.map(d=>[d.key,statesOf(d)[0][0]]));
+function paint(key){
+  const d=IDEAS.find(x=>x.key===key);
+  $('s-'+key).innerHTML=d.draw(state[key]); $('c-'+key).textContent=d.cap[state[key]];
+  document.querySelectorAll(`.tabs[data-idea=${key}] button`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.state===state[key])));
+}
+IDEAS.forEach(d=>paint(d.key));
+$('ideas').addEventListener('click',e=>{const b=e.target.closest('.tabs button'); if(b){const key=b.parentElement.dataset.idea; state[key]=b.dataset.state; paint(key)}});
+if(new URLSearchParams(location.search).has('state')){const st=new URLSearchParams(location.search).get('state'); IDEAS.forEach(d=>{if(statesOf(d).some(x=>x[0]===st)){state[d.key]=st; paint(d.key)}})}
+
+// ── 고른 것: db 의 picks/ui-wow-v1
+const KEYS=IDEAS.map(d=>d.key), NAME=Object.fromEntries(IDEAS.map(d=>[d.key,d.title]));
+const picks={...Object.fromEntries(IDEAS.map(d=>[d.key,d.pick])),note:''};
+const form=$('pick'), note=$('note'), status=$('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''}
+function save(){
+  if(!doc) return;
+  say('저장하는 중…');
+  const data={...picks,at:new Date().toISOString()};
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 복사해서 채팅에 붙여 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){picks[e.target.name]=e.target.value; save()}
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+$('copy').addEventListener('click',async()=>{
+  const lines=KEYS.map(k=>`${NAME[k]}: ${choicesOf(IDEAS.find(d=>d.key===k))[picks[k]]}`); if(picks.note) lines.push(`메모: ${picks.note}`);
+  try{await navigator.clipboard.writeText(lines.join('\n')); say('복사했습니다.')}catch(err){say('복사하지 못했습니다. 고른 것을 채팅으로 알려 주세요.',true)}
+});
+show();
+(async()=>{
+  const timer=setTimeout(()=>say('저장 연결이 안 됩니다. 복사해서 채팅에 붙여 주세요.',true),10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/ui-wow-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 눌린 것은 추천입니다.');
+  }catch(err){clearTimeout(timer); say('저장 연결이 안 됩니다. 복사해서 채팅에 붙여 주세요.',true)}
+})();
+</script>
+</body>
+</html>

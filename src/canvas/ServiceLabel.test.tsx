@@ -124,12 +124,14 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service 이름
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('AC-23 Service 가 없는 연결에 올리면 아무것도 뜨지 않는다', () => {
+  it('AC-23 Service 가 없는 연결에 올리면 Service 의 줄 없이 흐르는 양만 뜬다(SPEC-015 로 바뀜)', () => {
     renderCanvas(BASELINE_ARCHITECTURE)
 
     for (const connection of ['호출: 사용자에서 ALB까지', '꺼내기: 큐에서 작업 처리까지']) {
       hover(connection)
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+      const tip = screen.getByRole('tooltip')
+      expect(within(tip).getByText(/^초당 /)).toBeVisible()
+      expect(within(tip).queryByText(/Service/)).not.toBeInTheDocument()
     }
   })
 })

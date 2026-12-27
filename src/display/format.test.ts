@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 계산의 숫자 → 블록에 들어가는 짧은 글자. 블록 폭(116px)에 큰 숫자와 보조 숫자가 함께 들어가야 해서 짧게 줄인다
+// 계산의 숫자 → 블록에 들어가는 짧은 글자. 도면 위와 뜬 정보에서 짧게 읽히게 줄인다
 import { describe, expect, it } from 'vitest'
 import { formatCount, formatDuration, formatElapsed, formatErrorRate, formatPercent, formatWait } from './format'
 
@@ -45,7 +45,7 @@ describe('SPEC-002 흐름 보기 — 숫자 표기', () => {
       [12.4, '12배'],
       [250, '250배'],
       [12_345, '1.2만배'],
-    ])('1,000% 부터는 배로 줄인다(블록 폭에 "쌓임 9,999" 와 함께 들어가게): %s → %s', (value, text) => {
+    ])('1,000% 부터는 배로 줄인다: %s → %s', (value, text) => {
       expect(formatPercent(value)).toBe(text)
     })
   })
@@ -78,7 +78,7 @@ describe('SPEC-002 흐름 보기 — 숫자 표기', () => {
       [2, '2.0초'],
       [46.83, '47초'],
       [66.7, '1.1분'],
-    ])('ms 없이 초부터(블록에서 "쌓임 9,999" 옆에 들어가게): %s초 → %s', (value, text) => {
+    ])('ms 없이 초부터: %s초 → %s', (value, text) => {
       expect(formatWait(value)).toBe(text)
     })
   })

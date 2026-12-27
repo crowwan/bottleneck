@@ -16,8 +16,34 @@
 
 ## 현재 상태
 
-- 마일스톤: v0.1 은 릴리스함(v0.1.0, 2026-12-22, 릴리스 이슈 #104), v0.2 "자동 확장 보기"도 릴리스함(v0.2.0, 2026-12-23, 릴리스 이슈 #220, PR #222 — SPEC-005~009). 미룬 수동 QA 는 #107(v0.1 의 항목)·#219(v0.2 에서 더해진 항목)
-- 지금 마일스톤: v0.3 "EKS 처럼 보기"(`docs/ideas/eks-like-view.md`) — 스펙 넷이 모두 끝났다: 클러스터 하나에 워크로드 여럿(SPEC-010) · 요소 알아보기(SPEC-011) · 노드의 크기(SPEC-012) · 비용 보기(SPEC-013). 남은 것은 수동 QA(`docs/qa-checklist.md`)와 릴리스
+- 마일스톤: v0.1 은 릴리스함(v0.1.0, 2026-12-22, 릴리스 이슈 #104), v0.2 "자동 확장 보기"도 릴리스함(v0.2.0, 2026-12-23, 릴리스 이슈 #220, PR #222 — SPEC-005~009), v0.3 "EKS 처럼 보기"도 릴리스함(v0.3.0, 2026-12-24, 릴리스 이슈 #299, PR #300 — SPEC-010~013, `docs/ideas/eks-like-view.md`). 미룬 수동 QA 는 #107(v0.1 의 항목)·#219(v0.2 에서 더해진 항목)·#301(v0.3 에서 더해진 항목) — 화면을 바꾼 뒤(v0.4)에 본다
+- 지금 마일스톤: v0.4 "구성도처럼 보기"(`docs/ideas/ui-v04.md`) — 화면 점검(`docs/audit/ui-v1/`)과 시안(`docs/sian/ui-layout-v1.html` · `docs/sian/ui-wow-v1.html`)에서 정한 것을 스펙 넷으로 나눈다: 뜬 화면 틀(SPEC-014) → 길의 굵기와 바꾼 흔적(SPEC-015) · 구성도 틀(SPEC-016) · 클러스터 안으로 들어가기(SPEC-017). 좁은 화면(760 미만)은 넷 모두 바꾸지 않는다. README(#296, PR #297)는 화면이 바뀐 뒤 그림을 다시 찍는다
+- 진행 중인 스펙: SPEC-014 뜬 화면 틀 (`docs/specs/SPEC-014-floating-layout.md`, approved 2026-12-24, 상위 이슈 #302, 하위 #303~#310). 넓은 화면에서 캔버스가 창 전체이고 나머지는 뜬 조각 넷(문서 · 요약 · 놓기 · 조작), 고르면 왼쪽에 카드 하나(지금 → 그래프 → 설정 → 알아보기). 글자 조각 60 · 95, 굵은 글씨 16 이 상한이다
+  - 순서: #303 조각 부품과 토큰 → #304 화면 틀 바꾸기 → (#305 안쪽 영역과 가려짐 · #306 요약 · 조작 조각과 트래픽 판 · #308 카드의 구역) → #307 그래프 나누기 → #309 글자의 위계와 세는 테스트 → #310 마무리(구현은 여기까지 다 됨)
+  - #303: 부품과 토큰(모양만, 카탈로그 `src/dev/FloatingSections` — 창 1280 · 1024 · 760 의 견본). `src/layout` 의 조각 `Piece`(`place` 가 자리와 이름) · 카드 `Card`(구역 `now` · `graph` · `settings` · `learn`) · 판 `Sheet`(`graph` 는 틀에, `traffic` 은 조작 조각 안에)와 `Floating.css`(틀 `.floating-area`, 캔버스를 까는 `.floating-floor`). 토큰은 `--piece-*` · `--card-*` · `--sheet-*` 이고 안쪽 영역을 구하는 법은 `docs/design.md` "뜬 화면 틀"(px 로만 적는다). 조각에는 `z-index` 를 주지 않는다(안에서 펼친 메뉴가 카드 아래로 깔린다)
+  - #304: 화면 틀. 넓은 화면은 `src/layout/WideFrame`(조각 넷 · 카드 · 그래프 띠 · 알림의 자리, 창을 세 줄로 나눠 조작 조각의 높이를 재지 않는다), 좁은 화면은 `App.css` 의 세 줄 그대로. `SettingsPanel` 이 `Card` 에 담기고 고른 것이 없으면 카드째 없다(`--panel-w` 없어짐). 그래프 띠(클러스터 칸도 그 안)는 #307 · #308 전까지 조작 조각 위에 같은 폭으로 뜨고 **처음에 접혀 있다**. 조작 조각은 #306 전까지 두 줄. 문제 목록 화면도 조각 넷이 있고 놓기의 종류와 조작은 꺼져 있다. 놓기 조각에서 끌다가 조각 · 카드 위에 놓으면 놓이지 않는다. 테스트에서 알림 · 그래프 펼치기는 `src/test/frame.ts`, E2E 의 빈 바닥(`emptyFloorPoint`) · 카드(`cardOf` · `cardBodyOf`) · `openGraph` 는 `e2e/docPage.ts`. 조각에 가려지는 블록, 조각에 닿으면 뒤집기(올리면 뜨는 정보 · ＋ 판)는 #305
+  - #305(PR #316): 안쪽 영역과 가려짐. 조각에 가려지지 않는 네모는 `src/canvas/innerArea.ts` 하나가 토큰으로 구한다(`Cover`: none · pieces · piecesAndGraph, 카드까지 빼면 `besideCard`). 처음 자리(넓은 화면은 "전체 보기"와 같다) · 전체 보기 · 놓는 자리 · 새 요소 따라가기 · 뒤집기가 모두 이것을 쓴다. 고른 블록 하나가 카드의 자리(자랄 수 있는 데까지)에 걸치면 고를 때와 끌어 놓은 때 한 번 민다(`UncoverPicked`). ＋ 의 종류 판은 `body` 에 그린다(`PickerLayer`, 자리는 `pickerPlace`) — 그 안의 일인지는 `inPlusMenu` 로 본다. E2E 의 네모는 `docPage.ts` 의 `innerAreaOf`.
+  - #306(PR #315): 요약 · 조작 조각과 트래픽 판. 요약 조각은 `SummaryPiece`(답이 맨 앞이고 그것만 굵다, 폭 1024 미만은 답과 비용만), 좁은 화면의 위 줄은 `Summary` 그대로. 조작 조각은 `src/controls/ControlsBar` 한 줄이다(작은 그래프는 #307). 첫 발생원의 트래픽과 "모양 · 길이" · 트래픽 판은 `TrafficPart`, 슬라이더의 끝은 `useSliderEnds` 하나를 조각과 판이 같이 쓴다. 펼친 것은 App 의 `openedPart`('nameMenu' | 'cost' | 'traffic' | null, 앞의 `topMenu`) 하나다. 문서 · 요약 조각의 자리는 `Floating.css` 가 정하고 `header` 는 `display: contents` 라 E2E 에서 banner 의 상자를 잴 수 없다(조각을 잰다). 넓은 화면의 모양 · 시험 길이 칸은 판을 열어야 있다: 테스트는 `openTraffic`(`src/test/frame.ts` · `e2e/docPage.ts`), 판이 열린 동안은 같은 이름의 슬라이더 · 숫자 칸이 둘이라 판 안에서 찾는다. 배치 · 굵기 · 포커스는 `e2e/pieces.spec.ts`
+  - #308(PR #317): 카드의 구역. `SettingsPanel` 이 머리(종류 그림 · 이름 · 배지 · 지우기) → `now` → 설정(children) → `learn` 을 `Card` 에 담고, 없는 구역은 건너뛴다. "지금"은 `src/panel/LiveNow`(올리면 뜨는 정보와 같은 `tipStore` 의 위 세 줄 + 원인), 배지는 `LiveBadge`. 늘 보이는 칸과 접는 묶음은 `elementLines.ts` · `connectionLines.ts` 의 줄이 정한다(묶음 밖의 줄 = 늘 보이는 칸, 클러스터는 `clusterLines`). 묶음은 모두 접힌 채 시작한다("노드 확장"도). 넓은 화면의 클러스터 칸은 카드의 묶음 "클러스터"(`LiveClusterGroup`, `Cluster` 의 `inCard`), 좁은 화면만 그래프 띠 안(`LiveCluster`). 테스트에서 묶음 안의 칸은 `openGroup`(`src/test/frame.ts` · `e2e/docPage.ts`)으로 먼저 펼친다. 구역의 차례와 칸은 `src/AppCard.test.tsx`, 스크롤과 겹침은 `e2e/card.spec.ts`
+  - #307: 그래프 나누기. 기록 하나에서 그릴 값 둘을 만든다: 시험 전체 `OverviewData`(그래프 판 · 작은 그래프 · 좁은 화면의 띠)와 고른 요소 `ElementData`(카드의 "그래프" 구역). `graphView.ts` 의 함수도 `overview…` · `element…` 둘로 갈린다. 그래프 판은 `WideFrame` 의 `graph` 에 `Sheet` 로 펼친 동안만 있고, 여닫는 것은 조작 조각의 작은 그래프(단추 "그래프")와 G 다. 범례 줄은 좁은 화면의 띠(`GraphStrip`)에만 있고, 판과 카드는 지금 이름표에 선의 이름만(값은 포인터를 올렸을 때). 클러스터 · 발생원 · 연결 · 여럿의 카드에는 그래프가 없다. 카드 · 알림 · "전체 보기"가 멈추는 높이는 `Floating.css` 의 `--covered-bottom` 하나(카드의 `aboveGraph` 없어짐)이고 안쪽 영역의 셈과 같다. 조작 조각의 폭 776. 테스트에서 여닫는 단추는 `graphButton`(`src/test/frame.ts`) · `graphButtonOf`, 두 그래프는 `overviewOf` · `elementGraphOf`(`e2e/docPage.ts`). 견본의 선도 `data-line` 이라 그래프의 선은 `.graph-lane` 안에서 찾는다
+  - #309(PR #340): 글자의 위계와 세는 테스트. 글자 조각 · 굵은 글씨 · 가리는 넓이는 `e2e/typeCount.ts` 가 세고(화면 점검 때의 법) `e2e/type-count.spec.ts` 가 스펙의 상한과 견준다 — 무너진 뒤에도 같은 상한이고, 시계는 `page.clock` 으로 멈춰 손으로 넘긴다. **넘으면 상한을 올리지 말고 글자를 줄인다**(무너진 뒤의 글자 조각은 59 로 여유가 하나다). 넓은 화면에서만 보통 두께인 부품(상태 배지 · 클러스터 틀의 머리 · 문서 이름 단추 · 전체 보기)은 `Floating.css` 한곳. 가로 조각의 높이 46, 비용 단추는 늘 "$0.50/시간"(읽히는 이름은 "비용 시간당 …"). Esc 로 풀 때의 포커스는 `CanvasPlacement.focusSelection`(블록 · 틀의 머리 · 캔버스로 돌아간다), 키보드만으로 하는 흐름은 `e2e/keyboard-flow.spec.ts`
+  - #310(PR #342): 마무리. 그래프의 이름표가 선을 덮지 않는다 — 시험 전체의 그래프(그래프 판 · 좁은 화면의 띠)는 시각의 줄에 한 줄(`GraphFrame` 의 `labels="above"`, 띠는 #347 · PR #352), 카드의 요소 그래프는 선의 이름이 그래프 위의 한 줄(`.graph-names`)이고 포인터의 값만 세로 선 옆(`beside`). React Flow 가 잰 블록 크기를 `Canvas` 가 받아 두었다가 새 요소에 싣는다(`toFlow` 의 `sizes` — 없으면 고를 때마다 블록이 다시 잴 때까지 숨어 포커스가 떨어지고 누른 키가 사라진다). ＋ 의 종류 판은 제 블록을, 올리면 뜨는 정보는 펼친 판(트래픽 판 · 비용 내역 · 이름 메뉴)을 비킨다(`pickerPlace` · `placeTipClearOf`). 되돌리기로 고른 것이 사라지면 포커스는 `App` 의 `travel` 이 옮긴다. 프레임은 `e2e/frameMeter.ts` 의 `measureFrames`(한 프레임에 메인 스레드가 쓴 CPU 시간을 16.7ms 와 견준다 — 간격은 CI 에서 흔들려 견주지 않는다. SPEC-015 AC-28 · SPEC-017 AC-27 도 이것으로), 전체 흐름은 `e2e/floating-flow.spec.ts`. 남은 것은 수동 QA(AC-39 · 40)와 릴리스 PR 의 "새로운 기능" 글(AC-41)
+- 승인된 다음 스펙(2026-12-24, 이슈로 나눔 — SPEC-014 뒤에 한다. 고치는 곳이 겹치지 않는 이슈는 같이 해도 된다)
+  - SPEC-015 길의 굵기와 바꾼 흔적 (`docs/specs/SPEC-015-roads.md`, 상위 #319): #320 길의 굵기 → #321 넘침 · #322 끼워 넣기 → #323 바꾼 흔적 → #324 마무리. 요소를 지울 때 앞뒤를 다시 잇지 않는다
+    - #320(PR #339): 길의 굵기. 연결 선의 굵기가 흐르는 양이다 — `src/display/road.ts`(`roadOf`: 2 + 0.3 × √초당, 16px 까지, 0.1 단위. 굵기를 구하는 곳은 여기 하나이고 길 위에 얹는 것도 이 굵기에서 나눈다), 계산의 1초마다만 다시 세는 저장소 `src/canvas/roadStore.ts` · `RoadContext.ts`(값이 그대로인 연결은 앞 객체를 줘 다시 그리지 않는다), `ConnectionEdge` 가 무리의 `--road-w` 로 받아 150ms 에 바꾼다. 흐르는 길은 옅은 먹의 면 + 먹색 화살촉, 넣기 · 꺼내기는 끊긴 길, 고른 연결은 몸통 둘레의 테두리(화살촉의 밑변에서 끝난다), 누르는 자리는 길의 양쪽 8px 씩. 견본은 카탈로그 "길의 굵기"(`src/dev/RoadSections`), E2E 는 `e2e/road.spec.ts`. 양쪽으로 이어진 두 요소(순환)와 문제 목록 화면의 길은 없는 상황이라 스펙에서 뺐다
+    - #321(PR #343): 넘침. 원인인 요소로 들어가는 호출에서 못 받는 몫이 빨간 줄이다 — `src/display/road.ts`(`roadsOf`: 연결마다의 길, `flowLineOf`: 올리면 뜨는 한 줄). 원인은 스스로 떨어뜨리지 않을 때가 많아(앞 요소의 한도가 같이 줄어 앞에서 타임아웃된다), 원인을 따라 무너진 앞 요소들이 못 보낸 만큼을 길을 거슬러 "늘림 값"으로 센다(큐 너머로는 가지 않는다). 넘치는 길의 굵기와 "초당 N"은 흐른 양이 아니라 **오려던 양**이다. 이름표는 한 요소에 하나이고(자리는 `src/canvas/overflowPlace.ts`) 여럿이 넘쳐 들어오면 "합쳐 초당 N / 한도 N". 빨간 줄과 이름표는 모든 길 위의 층(`EdgeLabelRenderer`)에 그린다. 모든 연결에 올리면 흐르는 양이 뜬다(`src/element/ConnectionTip.tsx`). 무너진 뒤의 글자 조각이 60/60 이라 캔버스에 글자를 더할 자리가 없다. 넘긴 것(#324): 몫이 클 때 줄 끝의 울퉁불퉁함, 여러 길 가운데 하나만 넘칠 때의 "초당 N", 쌓이는 중의 "오류율 0% 인데 못 받음"
+    - #322(PR #345): 끼워 넣기. 명령 `insertElement` 하나가 연결을 지우고 요소를 놓고 둘을 잇는다(끼울 수 있는지는 `canInsert` — 명령이 받아들이는지로 물어 잇기 규칙이 한곳이다. 끌어온 블록은 `insertMoved` 로 옮긴 것까지 한 단계). 놓이는 자리는 명령이 정한다: 앞뒤 블록의 한가운데, 겹치면 가로 연결은 바로 아래 · 세로 연결은 바로 오른쪽으로. 끌기의 판정과 표시는 `src/canvas/useInserting.ts`("연결 위" = 그 점의 맨 위가 연결의 누르는 자리), 끼워질 연결은 `insertStore` 하나를 선(파랑 `--color-insert`) · 안내(`InsertHint`) · 끄는 블록(옅어짐)이 읽는다. 끄는 동안의 한 줄은 `PointerNote` 가 놓는다. 연결을 고른 채 숫자 키는 `App` 의 `insertByDigit`. E2E 는 `e2e/insert.spec.ts`. 넘긴 것: 끼워 넣으면 있던 연결의 id 가 없어지고 새 id 둘이 생겨 "전의 굵기"를 id 로 찾을 수 없다(#323), 아래로 비킨 요소로 가는 선이 앞 블록의 이름표를 지난다(#329), 끼울 수 없다는 알림이 다음에 끼운 뒤에도 남는다
+  - SPEC-016 구성도 틀 (`docs/specs/SPEC-016-diagram-frames.md`, 상위 #325): #326 틀 그리기 → #327 틀의 뜻(영역 띠 · 알아보기 글 넷) · #328 맞는 자리에 놓이기 → #329 정리 → #331 마무리, #330 블록의 숫자 하나는 따로. Lambda 는 프라이빗 서브넷, 가용 영역은 클러스터 틀의 노드 띠로, 옛 문서는 저절로 정리하지 않는다
+    - #326(PR #344): 구성도 틀. 드는 자리는 제품 표의 `network`(`src/sim/products.ts` 의 `NetworkPlace` — 빠뜨리면 컴파일이 안 된다), 네모는 `src/frames/diagramRects.ts`(`diagramFramesOf`: 서브넷이 블록과 클러스터 틀을, VPC 가 서브넷을, 리전이 VPC 와 SQS 를 여백 20 으로 감싼다. 드는 것이 없으면 틀도 없다), 그리기는 `DiagramFrames`(클러스터 틀보다 뒤, 포인터를 받지 않는다). 전체 보기와 처음 자리는 리전 틀까지 맞춘다. 예시의 자리를 바꾸면 앞의 자리를 `src/test/examplesBeforeFrames.ts` 에 더하고, 간격으로 재는 E2E 는 `openTwoRows` 로 앞의 자리를 연다. **글자 세기에서 틀의 이름표는 상한과 따로 센다**(다섯까지, SPEC-016 "블록의 숫자"). 넘긴 것: 예시 여섯의 자리(#328 — 서브넷 틀이 18px 겹치는 셋, 틀 밖이어야 할 것이 안에 있는 둘)와 "큐로 나눈 비동기 작업"의 첫 화면 배율이 0.75 로 준 것(#328 에서 세로 간격을 줄여 0.9 위로)
+    - #327 · #330(PR #349): 틀의 뜻과 블록의 숫자 하나. 블록의 숫자는 막대와 같은 값 하나이고(큐는 대기 시간 ÷ 기다려도 되는 시간, 끝이 없으면 "막힘", 접근성 이름은 "대기 40%") 나머지 값은 `tips.ts` 에 있다. 카드의 "지금"은 `nowRowsOf` 가 사용률 · 거절을 빼고 "쌓임 · 응답 시간"을 한 줄로 합쳐 셋을 지킨다(줄을 더하면 높이 720 에서 replicas 가 밀린다). 틀의 글자는 `FrameWord`(단추, 올리거나 포커스를 주면 알아보기의 한 줄, 그 밖에는 빈 곳과 같다 — Shift 를 누른 동안은 포인터를 받지 않는다), 영역 띠는 `ZoneBand` 와 `zoneNodes.ts`. 이름표가 가리키는 항목은 `entryOf.ts` 의 `ENTRY_OF_FRAME` · `ENTRY_OF_ZONE`. 알아보기는 묶음 넷(네트워크: 리전 · 가용 영역 · VPC · 서브넷) · 글 23개. 글자 조각은 무너진 뒤 57/60, 틀의 글자(이름표 다섯 · 가용 영역 · 영역 이름 셋)는 따로 9/9. 블록보다 앞의 탭 멈춤이 일곱 늘었다
+  - SPEC-017 클러스터 안으로 들어가기 (`docs/specs/SPEC-017-inside-cluster.md`, 상위 #332): #333 안쪽 그림의 바탕(프레임 먼저 재기) → #334 안쪽 화면 → #335 들어가고 나오기 → #336 안에서 고르기 → #337 마무리. 들어가는 키는 `E`, design.md 원칙 5 를 "흐름과, 상태가 바뀌는 순간"으로 넓힌다
+    - #333(PR #338): 안쪽 그림의 바탕. `src/inside` — `iso.ts`(등각의 식: 화면 x = (x − y)·cos30, y = (x + y)·sin30 − z, 상자의 면 셋과 윤곽), `insidePlace.ts`(`placeInside` — 영역의 띠 → 노드 판 → 파드 상자 → Pending 의 자리, 돌려주는 차례가 곧 그리는 차례. 그리는 끝은 파드 16 · Pending 8 · 노드 30), `insideSize.ts`(비례는 여기에만), SVG 부품 `InsideCluster`(`data: ClusterData`, `utilizations`: Deployment 이름 → 사용률). 찬 높이는 맨 바깥의 CSS 변수(`--fill-N`)로만 바꾼다 — 면마다 transition 을 걸면 프레임을 놓친다(35ms). 견본은 카탈로그 "클러스터 안"(`src/dev/InsideSections`). 상태의 모양 · 빨강 · 고르기는 #334 부터
+    - #334(PR #341): 안쪽 화면의 상태. 그릴 값은 `insideView.ts` 의 `InsideData`(`ClusterData` + Deployment id 마다의 사용률 + 기다리는 까닭 `waitingFor`)이고 `createInsideReader()` 가 읽는다(바뀐 것이 없으면 앞의 객체, 사용률만 바뀌면 `cluster` 는 그대로). 파드는 `ClusterPod.deployment`(요소 id)로 가른다 — 이름은 같을 수 있다. 찬 높이의 전환은 `--fill-N` 을 `CSS.registerProperty` 로 등록해 `.inside` 하나에만 건다(면마다 걸지 않는다). 그림이 처음 본 것은 움직이지 않고 그 뒤에 생긴 판과 파드만 한 번 움직인다(`settled.ts`). 떠 있는 Pending 은 바닥의 제 자리와 점선, 곁에 까닭 한 줄("노드 최대", "노드보다 큰 파드", "노드를 기다림"). 프레임을 재는 도구는 `docs/audit/inside-frames/measure.mjs [포트]`(빌드에 들지 않는다). 판의 깊이는 가장 작은 파드 기준 그대로 둔다. 아직 카탈로그에서만 보이고 앱에는 #335 에서 붙인다
+    - #335(PR #346): 들어가고 나오기. 층은 `LiveView` 의 `layer`('outside' | 'inside')이고 안에서 고른 것은 `insideSelection`(바깥의 고른 것은 그대로 둬 나오면 전과 같다). 안에 있는 동안 바깥 캔버스는 치우지 않고 `inert` 로 두며(자리 · 배율이 남는다) 계산 고리의 알림만 끊는다 — `src/loop/gatedLoop.ts`(계산은 그대로 돈다). 안쪽 화면은 `src/inside/InsideStage.tsx`(끌어 밀기 · 휠과 두 손가락 확대 · "전체 보기", 보는 자리는 저절로 맞추지 않는다. 셈은 `canvas/viewport.ts` 의 `zoomAround` · `followFingers` · `wheelFactor`), 앱에 붙이는 것은 `LiveInside`. 층이 바뀌는 움직임은 `src/layout/layerMotion.ts`(클러스터 틀의 네모에서 창 전체로 clip-path 300ms `--motion-layer`, 동작 줄이기면 바로). 들어가는 단추는 `inside/EnterButton`(틀의 머리 · 카드), 경로는 `doc/DocPath`(문서 이름을 누르면 나간다, 안에서는 이름 메뉴가 없다), 막대의 범례는 `inside/BarLegend`. 키 `E` 와 안에서 받는 키는 `controls/shortcuts.ts` 의 `layers`(숫자 키 · 끼워 넣기는 바깥에서만). 안쪽 화면의 글자 상한은 "고른 뒤"의 것(95 · 16 · 32%)이고 `e2e/type-count.spec.ts` 가 센다. E2E 는 `e2e/inside.spec.ts`. 넘긴 것: 그림의 노드 · 파드 고르기와 카드의 중복 정리(#336), 파드 300 의 프레임 · 폭 760 의 그림 크기 · Safari/Firefox(#337)
+    - #336 · #337(PR #348): 안에서 고르기와 마무리 — SPEC-017 의 구현 끝(done, 남은 것은 수동 QA AC-28 · 29 와 릴리스 PR 의 글 AC-30). 안에서 고른 것은 `src/inside/insidePick.ts` 의 `InsidePick`(클러스터 · Deployment · 노드)이고 바깥의 `Selection` 과 따로다. 고른 노드가 아직 있는지는 계산의 결과로 본다(App 의 `nodeGone`). 포인터 아래의 것은 `insideTarget.tsx` 가 그림의 DOM 에서 찾고, 누르기와 밀기는 `InsideStage` 의 `useDrag` 가 6px 로 가른다. 안의 카드에는 묶음 "클러스터"가 없고(그림이 그 일을 한다) `LiveClusterLists`(Deployment · 노드 목록)와 `NodePanel`(고칠 칸 없음)이 있다. 파드 최대에 걸린 것은 `panel/LivePodCap` 이 Deployment 카드의 한 줄로 보인다. 프레임은 `largeCluster()`(`src/test/architectures.ts`, 노드 30 · 파드 300)로 재어 5.3ms. E2E 는 `e2e/inside-pick.spec.ts`(그림을 누르기 전에 들어가는 움직임이 끝나길 기다린다), 컴포넌트는 `src/AppInsidePick.test.tsx`. 노드가 많으면 옆면의 이름으로 글자 상한을 넘는다(노드 30 에서 글자 조각 101) — 상한은 "자동 확장하는 API"에서 잰다
+    - #328 · #329(PR #350): 맞는 자리와 정리. 어긋남과 가장 가까운 맞는 자리는 `src/edit/fit.ts`(`misfitsOf` · `nearestFit` · `fitToward`, **앞에 없던 어긋남만 본다**, 찾는 거리 `REACH` 는 블록 여섯의 폭), 눌러 놓는 자리는 `home.ts`, 정리는 `tidy.ts`(명령 `tidy`, 띄움은 `--tidy-*` 와 같은 값). 끌기는 놓을 때 `moves.ts` 의 `land`, 화살표는 `nudge`, 끄는 동안의 파란 틀과 점선 네모는 `src/canvas/dragPreview.ts` 가 같은 규칙으로 구한다. 예시의 자리는 정리한 자리 그대로다(`tidy.test.ts` 가 지킨다) — 예시에 요소를 더하거나 정리의 규칙을 바꾸면 예시의 자리도 같이 바꾼다. 옛 자리는 `examplesBeforeFrames.ts`(앞 버전에서 저장한 예시와 견주는 테스트용). 넓은 화면에서 맞출 때의 둘레 여백은 1(`FRAMED_PADDING`, 좁은 화면은 48). 어긋난 문서의 알림을 닫은 것은 `WorkDocument.tidyDeclined`(브라우저 저장소에만, 저장 형식은 그대로). "전체 보기" · "정리"가 구석에 드는 폭은 1104 부터(`wideScreen.ts` 의 `cornered`). 놓은 자리 그대로를 재는 E2E 는 `openBlank` 로 빈 캔버스에서 하고, 1280 에서 사용자 · ALB · 큐는 카드에 가려지니 카드가 뜬 채 누르는 테스트는 가려지지 않는 블록을 쓴다. 틀의 네모를 구하는 순수 함수는 #331 에서 `src/frames` 로 옮겼다
+    - #323 · #324(PR #351): 바꾼 흔적과 마무리 — SPEC-015 의 구현 끝(done, 남은 것은 수동 QA AC-29 · 30 과 릴리스 PR 의 글 AC-31). 견주기는 `src/display/trace.ts`(순수), 6초와 묶음은 `src/canvas/traceStore.ts` — App 이 고리에 넘기기 전에 `changing()`, 편집 상태가 바뀐 뒤 `edited()` 를 부른다. **길의 양은 앞뒤 모두 대기열을 비운 한 걸음(`getNextResultWithoutWaiting()`, `step.ts` 의 `withoutWaiting`)으로 센다**: 그대로 세면 쌓인 것이 한꺼번에 흘러 "500 → 640"이 된다(막대의 눈금은 화면에 있던 값 그대로). 끼워 넣기는 id 가 아니라 모양(A → 사이 → B)으로 전의 길을 찾는다. 옮기기(끌기 · 화살표 · 정리) · 이름 · "처음부터"는 흔적을 남기지 않고, 트래픽 · 시험 길이는 떠 있던 흔적을 지운다. 막대의 눈금과 흔적의 이름표도 `role="img"` 라 테스트에서 연결은 이름(호출 · 넣기 · 꺼내기)으로 센다. E2E 는 `e2e/trace.spec.ts`(시계를 멈추고 손으로 넘긴다)
+    - #331(PR #353): 마무리 — SPEC-016 의 구현 끝(done, 남은 것은 수동 QA AC-28 · 29 · 30 과 릴리스 PR 의 글 AC-31). 영역 띠는 클러스터 틀의 오른쪽 끝(큐로 오가는 선이 왼쪽 아래를 지난다). 틀의 네모 · Service 이름표 · 선이 닿는 자리의 순수 함수는 `src/frames`(린트로 막음) — `src/edit` 는 `src/canvas` 를 부르지 않는다. 이어 놓기와 끼워 넣기는 **연결을 먼저 넣은 틀로 자리를 고른다**(`commands.ts` 의 `withConnections` — 클러스터 틀은 Service 이름표만큼 넓어진다). `placeAtHome` 에는 x · y 만 넘긴다(앞 요소를 통째로 넘기면 id 까지 덮여 새 블록이 그 요소와 같이 움직였다). 새 블록이 겹치지 않는 것은 `fit.test.ts` 가 예시마다 모든 명령으로 본다. "정리"를 누른 문서에는 "틀이 겹칩니다"를 다시 띄우지 않는다. 끄는 동안의 프레임은 `e2e/frame-placement.spec.ts`(맞는 자리가 없는 곳 약 7ms)
 - 큰 목표(2026-12-22): **AWS 의 쿠버네티스 환경(EKS)을 거의 같게 UI 로 본다** — `docs/ideas/eks-like-view.md`, 방향을 고르는 페이지 `docs/sian/eks-v1.html`(https://claude.ai/artifact/GpUTL8B4KWKu4mzBu8joUd, `picks/eks-v1`: 무엇을 같게 · 클러스터를 그리는 법 · 먼저 할 것 · 화면의 말)(지금과 실제의 차이 표, 갈 길 다섯: 클러스터 하나에 워크로드 여럿 → 요청량·인스턴스 종류·가용 영역 → 파드 상태·이벤트 → 사건 → 매니페스트). v0.2 는 그대로 끝내고 v0.3 으로 간다. 방향은 넷 다 추천안으로 정함(2026-12-22): 가상으로 같게(실제 클러스터를 읽지 않는다) · 클러스터는 캔버스 위의 큰 틀 · 먼저 "클러스터 하나에 워크로드 여럿" · 화면의 말은 쿠버네티스의 말 그대로. v0.3 ① 시안 `docs/sian/workloads-v1.html` 은 셋 다 추천안으로 골라 SPEC-010 이 됨
 - 나중에 할 생각(2026-12-22, 스펙 전): 영어로도 보기 `docs/ideas/i18n.md`(v0.2 뒤). 그때까지 새 글자는 글자를 만드는 순수 함수에 모아 둔다.
 - 끝난 스펙: SPEC-012 노드의 크기 (`docs/specs/SPEC-012-node-sizing.md`, done 2026-12-23, 상위 이슈 #267, 하위 #268~#273, 수동 QA AC-24·32 와 AC-21·22·23·30 의 눈으로 보기가 남음 — `docs/qa-checklist.md`). Deployment 의 요청량(`requests.cpu` · `requests.memory`)과 클러스터의 인스턴스 종류로 노드의 자리를 재고("노드당 파드 수"는 없어짐), 클러스터 칸에 노드마다의 막대와 가용 영역 셋의 묶음을 그린다. 저장 형식 판 6. 시안 `docs/sian/sizing-v1.html`(넷 다 추천안), 조사 `docs/ideas/node-sizing.md`
@@ -34,7 +60,7 @@
   - #278(PR #293): 내역. `LiveCost` 가 단추와 `CostBreakdown` 을 같은 `Cost` 로 그리고, 줄은 `src/cost/costRows.ts`(계산의 줄 → 이름 · 제품 · 센 법, 이름이 제품과 같으면 한 번만). 위 줄에서 펼친 것은 App 의 `topMenu`('nameMenu' | 'cost' | null) 하나라 이름 메뉴와 같이 열리지 않고, 키 표의 `Overlay` 에 'cost' 가 있다. 여닫는 규칙은 이름 메뉴와 같다(밖 누르기는 `src/controls/useOutsidePress.ts` 를 ＋ 의 판까지 셋이 쓴다). 열면 포커스가 줄 목록으로 간다
   - #279(PR #291): 설정 패널의 값 한 줄. 요소 패널의 제품 바로 아래에 단가(값은 `PRICES`, 제품의 세는 법마다 어느 글자인지는 `src/panel/priceText.ts`), 클러스터 패널의 "인스턴스 종류" 목록에 시간당 값과 칸 아래 고른 종류의 값 한 줄(닫힌 칸에서는 값이 말줄임된다). 흐르는 양에 따라 바뀌지 않는다(`costOf` 를 부르지 않는다). 높이 720 에서 클러스터 패널이 넘치는 양은 60px(패널만 스크롤)
   - #280: 마무리. 전체 흐름(AC-23)은 `e2e/cost.spec.ts` 의 끝. 비용을 읽는 E2E 는 멈춘 화면에서만 읽는다 — "자동 확장하는 API"는 노드를 1:15 와 1:30 에 하나씩 불러 도는 동안의 값은 16배로 실제 1초쯤이면 지나간다. 끝까지 돌리면(5:00 에 저절로 멈춤) 노드 셋 · $0.94 로 그대로다. 인스턴스 종류를 바꾸면 클러스터가 처음 상태로 맞춰져 노드 수도 바뀐다. 내역은 폭 360 까지 지킨다(320 은 스펙 "내역")
-- "새로운 기능"의 글(SPEC-012 AC-31 · SPEC-013 AC-25 · SPEC-010 · 011)은 v0.3 릴리스 PR 에서 넣는다(버전을 올리기 전에 넣으면 배포본의 창에 먼저 보인다)
+- "새로운 기능"의 글은 릴리스 PR 에서 넣는다(버전을 올리기 전에 넣으면 배포본의 창에 먼저 보인다). SPEC-014 의 AC-41 도 v0.4 릴리스 PR 에서
 - 끝난 스펙: SPEC-011 요소 알아보기 (`docs/specs/SPEC-011-learn.md`, done 2026-12-23, 상위 이슈 #250, 하위 #251~#255, 수동 QA AC-7·29·30·31 이 남음 — `docs/qa-checklist.md`). 요소 · 연결 · 쿠버네티스의 말 19개의 역할과 언제 쓰는지를 설정 패널의 묶음 "알아보기"와 알아보기 창(키 `I`)에서 읽는다. 시안 `docs/sian/learn-v1.html`(넷 다 추천안). **글의 원고는 `docs/learn/entries.md` 이고 코드는 그것을 옮긴다 — 글을 고칠 때는 원고부터**, 공식 문서와 견준 기록은 `docs/learn/check.md`.
   - #251: 글과 가리키기(화면 없음). 글 19개는 `src/learn/entries.ts`(`ENTRY_BY_ID` · `ENTRIES` · 묶음마다 `ENTRY_SECTIONS`, 백틱은 원고 그대로), 원고와 같은지는 `entries.test.ts` 가 `src/test/learnDraft.ts` 로 읽어 견준다. 고른 것 → 항목은 `src/learn/entryOf.ts` 의 표(요소는 제품으로 `ENTRY_OF_PRODUCT` — 제품·방식을 더하면 타입이 빠진 것을 잡는다). `K8S_WORDS` 의 Deployment·Pending 한 줄은 항목의 `one` 을 읽는다
   - #252: 알아보기 창. 여는 길은 `useLearn` 의 `open()`(마지막에 본 항목)·`openAt(id)`, 닫는 길은 `LearnDialog` 의 ref `close()`. `dialog` 와 키 표의 `Overlay` 에 'learn'. 창을 여는 것은 바깥의 layout effect 라, 창 안에서 배치가 있어야 하는 일(목록 스크롤)은 `useEffect` 로 한다. 놓기 줄은 1280×720 에 약 10px 남는다
@@ -42,7 +68,7 @@
   - #254(PR #263): 패널의 묶음 "알아보기"(`src/panel/LearnGroup`)와 "더 보기"·방식 옆 단추(`LearnOpener`, 항목은 줄의 값 `SelectLine.learn`). 처음 펼침과 저장 키는 `useGroupFolds` 의 표 `FOLD_GROUPS` — 저장하는 것은 "알아보기"뿐(`bottleneck.learnFold`), 확장 묶음은 새로 고치면 처음으로. 넓은 화면에서 고른 것이 있으면 이름이 "알아보기"인 단추가 둘(놓기 줄·패널)이라 테스트는 영역 안에서 찾는다
   - #255: 마무리. 전체 흐름(AC-27)은 `e2e/learn-panel.spec.ts` 의 끝. 릴리스 PR 에서 `src/release/notes.ts` 에 이 기능의 글을 넣는다
 - 끝난 스펙: SPEC-010 클러스터 하나에 워크로드 여럿 (`docs/specs/SPEC-010-shared-cluster.md`, done 2026-12-23, 상위 이슈 #225, 하위 #226~#234, 수동 QA AC-26·43 의 눈으로 보기와 AC-44·45·46 이 남음 — `docs/qa-checklist.md`). v0.3 의 첫 단계. EKS 컴퓨트는 클러스터 하나의 Deployment 이고(`isDeployment` 하나로 묻는다) 노드는 클러스터의 것이다(`Architecture.cluster`, 저장 형식 판 5). 화면의 말은 `src/display/k8sWords.ts`. 이슈별 기록은 `docs/spec-notes.md`
-  - E2E 에서 블록 전부를 읽을 때는 `e2e/docPage.ts` 의 `shownBlocksOf`(고른 것이 바뀌면 React Flow 가 블록을 다시 잴 때까지 약 27ms 숨긴다 — 그 사이에 읽으면 빈다). 자리를 재는 테스트는 열거나 새로 고친 뒤 `opened` 를 지나서 잰다(글꼴 조각을 모두 싣고 끝난다. Pretendard 는 글자 범위마다 조각이라 `document.fonts.ready` 만으로는 뒤에 여는 창의 글자에서 또 바뀐다 — #242, 확인은 `e2e/fonts.spec.ts`)
+  - E2E 에서 블록 전부를 읽을 때는 `e2e/docPage.ts` 의 `shownBlocksOf`(처음 그릴 때와 새 요소는 React Flow 가 블록을 잴 때까지 약 27ms 숨긴다 — 그 사이에 읽으면 빈다). 자리를 재는 테스트는 열거나 새로 고친 뒤 `opened` 를 지나서 잰다(글꼴 조각을 모두 싣고 끝난다. Pretendard 는 글자 범위마다 조각이라 `document.fonts.ready` 만으로는 뒤에 여는 창의 글자에서 또 바뀐다 — #242, 확인은 `e2e/fonts.spec.ts`)
 - 끝난 스펙: SPEC-007 새로운 기능 보기 (`docs/specs/SPEC-007-whats-new.md`, done 2026-12-22, 상위 이슈 #162, 하위 #163~#167, 수동 QA AC-29~31 이 남음). 시안 `docs/sian/release-v1.html`(https://claude.ai/artifact/KL5dKxA2fM1Y8ujutCtgQH)에서 셋 다 추천안: 위 줄의 버전 글자 · 새 버전 알림 한 줄 · 기능 이름 + 설명. 글은 개발 용어가 아니라 들어간 기능이 무엇인지로 쓴다
   - 순서: #163 부품(design.md·카탈로그) · #164 글 묶음과 버전 값 · #165 본 버전의 판단과 알림의 단추 → #166 버전 단추와 창 → #167 새 버전 알림과 마무리
   - #164: 글 묶음과 버전 값. 글은 `src/release/notes.ts` 의 `RELEASE_NOTES`(새 버전부터, 지금 v0.1 하나)에만 둔다. 앱 버전은 vite `define` 이 `package.json` 에서 넣고 읽는 곳은 `src/release/version.ts` 하나(`APP_VERSION`, 견주는 값 `releaseVersionOf` "0.1", 보이는 글자 `versionLabel` "v0.1"). 버전을 올리고 글을 쓰지 않으면 `notes.test.ts` 가 실패한다
@@ -89,10 +115,10 @@
 - Node 24, npm. 개발 서버 7840, 미리 보기 7841, 둘 다 `strictPort` 라 포트가 차 있으면 다른 포트로 넘어가지 않고 실패한다 (3000 은 쓰지 않는다). 워크트리를 여럿 띄울 때만 `BOTTLENECK_DEV_PORT`·`BOTTLENECK_PREVIEW_PORT` 로 바꾼다
 - 린트(`eslint.config.js`)가 코드 규칙을 잡는다
   - `any` 금지(`no-explicit-any`), 타입 단언 금지(`consistent-type-assertions` never, `no-non-null-assertion`). `as const` 는 허용
-  - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts`·`src/graph/graphView*.ts`·`src/cluster/clusterView*.ts`·`src/release/notes*.ts`·`src/release/version*.ts`·`src/release/seen*.ts`·`src/learn/entries*.ts`·`src/learn/entryOf*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
+  - `src/sim/`·`src/edit/`·`src/workspace/`·`src/graph/history*.ts`·`src/graph/graphView*.ts`·`src/cluster/clusterView*.ts`·`src/release/notes*.ts`·`src/release/version*.ts`·`src/release/seen*.ts`·`src/learn/entries*.ts`·`src/learn/entryOf*.ts`·`src/frames/`·`src/inside/*.ts` 안에서는 `react`·`react-dom`·`@xyflow/*` 불러오기(`no-restricted-imports`)와 `window`·`document` 같은 브라우저 전역(`no-restricted-globals`)이 실패한다. 계산 모듈 테스트는 `// @vitest-environment node` 로 DOM 없이 돌린다
 - 모양: 순수 CSS + 디자인 토큰(`src/styles/tokens.css`). 부품 CSS·`base.css` 는 토큰만 쓴다(`tokens.test.ts` 가 색·길이 값을 찾으면 실패). 글꼴 Pretendard 는 npm 패키지(`pretendard`)로 빌드에 넣는다
 - 테스트: Vitest + Testing Library(`src/**/*.test.{ts,tsx}`), Playwright chromium(`e2e/`, 빌드한 뒤 미리 보기 7841 에서)
-  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, 클러스터 칸은 `e2e/cluster.spec.ts`, 부하 테스트를 끝까지 두 번 돌려 견주는 흐름은 `e2e/load-flow.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`), 조작 줄의 모양·길이(배치·키보드·새로 고침)는 `e2e/load-test.spec.ts`, 그래프 띠의 배치(폭·접힘·지금 선·축 밀림·폭 390·포인터 선과 고른 요소의 이름표·터치, 예시 넷이 처음 화면에 드는지)는 `e2e/graph.spec.ts`, 부하 테스트를 한 번에 지나가는 흐름은 `e2e/load-flow.spec.ts`, 클러스터 칸의 배치(오른쪽·아래·폭 390)는 `e2e/cluster.spec.ts`, 노드 상자가 몇이나 드는지·넘칠 때·넓은 글꼴은 `e2e/cluster-size.spec.ts`(스크롤바를 켜고 잰다, 칸의 E2E 도우미는 `e2e/clusterPage.ts`), 노드의 크기를 한 번에 지나가는 흐름은 `e2e/sizing-flow.spec.ts`, 알아보기 창과 키는 `e2e/learn.spec.ts`, 패널의 알아보기(창·포커스·새로 고침·넘침)는 `e2e/learn-panel.spec.ts`, 위 줄의 비용 단추(줄 수·넘침)와 내역(자리·스크롤·키보드), 비용 보기를 한 번에 지나가는 흐름은 `e2e/cost.spec.ts`, 포커스 링을 그림으로 보는 도우미는 `e2e/focusRing.ts`. 끝난 뒤의 단추·알림·다른 것 열기는 `src/AppLoad.test.tsx`, 고른 요소에 따른 그래프의 선·범례와 포인터 값은 `src/AppGraph.test.tsx`, 어느 컴퓨트의 클러스터 칸이 붙는지는 `src/AppCluster.test.tsx`, 비용의 값과 내역의 줄은 `src/AppCost.test.tsx`
+  - jsdom 에는 배치가 없어 `src/test/reactFlow.ts` 가 ResizeObserver 와 요소 크기를 흉내 내 React Flow 가 요소·연결을 그리게 한다. 밀기·확대·전체 보기·끌기·선 모양처럼 실제 배치가 필요한 것은 `e2e/canvas.spec.ts`, 뜬 화면 틀의 자리·겹침·조각 위의 끌기는 `e2e/floating.spec.ts`, 화면 틀의 폭·옮기기·고르기·잇기는 `e2e/edit.spec.ts`, 놓기 줄은 `e2e/palette.spec.ts`, 설정 패널·지우기는 `e2e/panel.spec.ts`, 클러스터 칸은 `e2e/cluster.spec.ts`, 부하 테스트를 끝까지 두 번 돌려 견주는 흐름은 `e2e/load-flow.spec.ts`, ＋ 는 `e2e/plus.spec.ts`, 되돌리기(끌기 한 번·손동작 중의 ⌘Z·슬라이더를 밖에서 놓기)는 `e2e/undo.spec.ts`, 놓고 잇기를 한 번에 지나가는 흐름은 `e2e/flow.spec.ts`, 키보드만으로 쓰기·포커스 링은 `e2e/keyboard.spec.ts`, 저절로 저장·새로 고침·저장 실패·읽지 못한 값의 알림은 `e2e/autosave.spec.ts`(실제 localStorage, 테스트마다 빈 저장소), 이름 메뉴(자리·말줄임·위 줄 한 줄·키보드)와 예시 열기는 `e2e/doc-menu.spec.ts`, 방금 것은 `e2e/kept.spec.ts`, 파일 내보내기·불러오기(download·filechooser)는 `e2e/file.spec.ts`, 저장과 예시를 한 번에 지나가는 흐름은 `e2e/save-flow.spec.ts`(SPEC-004 E2E 의 도우미는 `e2e/docPage.ts`), 조작 줄의 모양·길이(배치·키보드·새로 고침)는 `e2e/load-test.spec.ts`, 그래프 띠의 배치(폭·접힘·지금 선·축 밀림·폭 390·포인터 선과 고른 요소의 이름표·터치, 예시 넷이 처음 화면에 드는지)는 `e2e/graph.spec.ts`, 부하 테스트를 한 번에 지나가는 흐름은 `e2e/load-flow.spec.ts`, 클러스터 칸의 배치(오른쪽·아래·폭 390)는 `e2e/cluster.spec.ts`, 노드 상자가 몇이나 드는지·넘칠 때·넓은 글꼴은 `e2e/cluster-size.spec.ts`(스크롤바를 켜고 잰다, 칸의 E2E 도우미는 `e2e/clusterPage.ts`), 노드의 크기를 한 번에 지나가는 흐름은 `e2e/sizing-flow.spec.ts`, 알아보기 창과 키는 `e2e/learn.spec.ts`, 패널의 알아보기(창·포커스·새로 고침·넘침)는 `e2e/learn-panel.spec.ts`, 위 줄의 비용 단추(줄 수·넘침)와 내역(자리·스크롤·키보드), 비용 보기를 한 번에 지나가는 흐름은 `e2e/cost.spec.ts`, 포커스 링을 그림으로 보는 도우미는 `e2e/focusRing.ts`. 끝난 뒤의 단추·알림·다른 것 열기는 `src/AppLoad.test.tsx`, 고른 요소에 따른 그래프의 선·범례와 포인터 값은 `src/AppGraph.test.tsx`, 어느 컴퓨트의 클러스터 칸이 붙는지는 `src/AppCluster.test.tsx`, 비용의 값과 내역의 줄은 `src/AppCost.test.tsx`
   - App 이 받는 타이머는 `timer` 하나다(저장의 0.5초와 알림의 4초). App 을 그리는 테스트는 `manualTimer` 를 넣는다. 실제 타이머(`BROWSER_TIMER`)를 건 단위 테스트는 `src/test/setup.ts` 가 떨어뜨린다
 
 ## 실행
@@ -119,11 +145,13 @@ CI(`.github/workflows/ci.yml`)는 PR 에서 린트 → 타입 검사 → 테스�
 ```
 src/
   main.tsx        진입점 (#root 에 App 을, 개발 모드의 /dev/catalog 에서는 카탈로그를 그린다)
-  App.tsx         첫 화면: 위 줄(이름 단추·요약), [놓기 줄 · 캔버스(또는 문제 목록)와 그 아래 그래프 띠(접힘은 App 의 상태) · 설정 패널], 아래 조작 줄. LiveView 가 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것을 갖는다. App 이 멈춤·빠르기·이름 메뉴 열림·연 문서와 연 횟수(LiveView 의 key — 다른 것을 열면 다시 세운다)를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 문서 쪽(작업 공간 저장소, useWorkspace)·알림 저장소·연 문서를 LiveView 바깥에서 갖는다. 처음 문서·프레임·탭 가림·화면 폭·알림 저장소·브라우저 저장소·저장 타이머·페이지 닫힘을 받는 자리가 있다(처음 문서를 넘기면 저장소를 읽지 않는다. 기본은 저장된 문서 또는 "큐로 나눈 비동기 작업"·브라우저 것)
+  App.tsx         첫 화면: 넓으면 `WideFrame`(캔버스 위에 뜬 조각 넷 · 카드 · 그래프 판), 좁으면 위 줄 · 캔버스 · 그래프 띠 · 조작 줄(접힘은 App 의 상태). 검사를 통과하지 못하면 ProblemView(문제 목록). LiveView 가 편집 상태 저장소(고친 아키텍처는 고리에 먼저 넘긴다)·고른 것을 갖는다. App 이 멈춤·빠르기·이름 메뉴 열림·연 문서와 연 횟수(LiveView 의 key — 다른 것을 열면 다시 세운다)를 갖는다. 캔버스의 손동작을 명령으로 바꾸는 EditActions 를 만든다. 앱 단축키(Esc·Delete·Backspace·되돌리기·다시 하기)를 받는다. 문서 쪽(작업 공간 저장소, useWorkspace)·알림 저장소·연 문서를 LiveView 바깥에서 갖는다. 처음 문서·프레임·탭 가림·화면 폭·알림 저장소·브라우저 저장소·저장 타이머·페이지 닫힘을 받는 자리가 있다(처음 문서를 넘기면 저장소를 읽지 않는다. 기본은 저장된 문서 또는 "큐로 나눈 비동기 작업"·브라우저 것)
   base.css        기본 스타일 (토큰만 쓴다)
   timer.ts        넣어 받는 타이머의 타입(Timer)과 브라우저 값(BROWSER_TIMER). 알림의 4초·저장의 0.5초가 같이 쓴다. 테스트는 src/test/frames.ts 의 manualTimer
   layout/
-    wideScreen.ts 화면 폭의 경계 둘(matchMedia, useScreenWidth): 넓은 화면 wide(760 이상), 그래프의 이름표가 선 옆에 넉넉히 드는 roomy(1024 이상). 경계는 CSS 변수를 미디어 쿼리에 쓸 수 없어 여기에만. 테스트는 src/test/frames.ts 의 manualScreenWidth
+    wideScreen.ts 화면 폭의 경계 둘(matchMedia, useScreenWidth): 넓은 화면 wide(760 이상), 요약과 조작 조각이 다 들어가는 roomy(1024 이상). 경계는 CSS 변수를 미디어 쿼리에 쓸 수 없어 여기에만. 테스트는 src/test/frames.ts 의 manualScreenWidth
+    Piece · Card · Sheet  뜬 화면 틀의 조각 · 카드 · 판(SPEC-014, 자리와 쌓임은 Floating.css)
+    WideFrame     넓은 화면의 틀: 조각 넷 · 바닥 · 카드 · 그래프 판 · 알림을 DOM(Tab)의 차례로 놓는다. LiveView 와 ProblemView 가 같이 쓴다
   styles/
     tokens.css    디자인 토큰. 색·글꼴·간격·크기 값은 여기에만 (역할은 docs/design.md)
     tokens.test.ts  대비(글자 4.5:1, 테두리·게이지·선·링 3:1), 다른 CSS 에 값이 없는지, design.md 토큰이 다 있는지
@@ -133,7 +161,8 @@ src/
     useSimLoop.ts React 연결(브라우저 프레임·탭 가림, 고리 만들기, 결과에서 고른 값 구독 useSimValue)
     Elapsed       지난 시간(분:초, role="timer")
   display/        계산 결과 → 화면용 값. React 를 모르는 순수 함수
-    blocks.ts     결과 → 요소마다 블록 값(게이지·큰 숫자·보조 숫자·상태·배지 글자). "밀림"·"밀려 있음"·"먼저 무너짐" 의 기준이 여기
+    trace.ts 바꾼 흔적의 견주기(문턱 · 이름표 셋 · 없어진 연결 · 막대), runsSame.ts 두 구성의 계산이 같은가(비용과 흔적이 같이 쓴다)
+    blocks.ts     결과 → 요소마다 블록 값(게이지·숫자 하나·상태·배지 글자). "밀림"·"밀려 있음"·"먼저 무너짐" 의 기준이 여기
     format.ts     숫자 표기(개수·사용률·시간·지난 시간·오류율). 블록 안 폭에 들어가게 짧게
     tips.ts       결과 → 요소 하나의 올리면 뜨는 정보(이름·한 줄 설정·종류별 값 목록·원인). 상태·배지는 블록 값을 붙인다(withBlockState)
     resourceText.ts  CPU · 메모리의 이름과 단위("1,930m" · "7,518Mi", SPEC-012)
@@ -158,6 +187,8 @@ src/
     typingTarget.ts  키가 칸의 것인가: isTypingTarget(글자·숫자 칸·고르는 칸, Delete·Backspace), isTextField(글자·숫자 칸, ⌘Z), takesSpace(Space 로 눌리는 단추·칸), takesArrows(Tab 으로 가는 것이면 화살표는 그것의 것)
     shortcuts.ts     단축키 표 하나(SPEC-009): shortcutOf(지금 이 키가 무슨 일인가), shortcutGroups(단축키 목록에 보일 묶음)
     speeds.ts        고를 수 있는 빠르기와 한 칸 바꾸기(stepSpeed)
+    ControlsBar   넓은 화면의 조작 조각의 한 줄(SPEC-014): 멈춤 · 처음부터 · 작은 그래프 · 지난 시간 · 빠르기 · 트래픽
+    TrafficPart   그 줄의 트래픽(첫 발생원)과 "모양 · 길이", 트래픽 판(여닫기 · 포커스). useSliderEnds.ts 슬라이더의 끝(조각과 판이 같이 쓴다)
     historyKeys.ts  되돌리기·다시 하기 단축키 판정(historyKeyOf)과 포인터를 누른 손동작 중인지(watchPointerHeld, 창의 캡처 단계)
     ShortcutList    단축키 목록(묶음 → 줄 → 이름·키, 모양만. 값은 shortcuts.ts 의 shortcutGroups)
     ShortcutsDialog "단축키" 창(SPEC-009): release/TitledDialog + useModalDialog 에 ShortcutList 를 담는다
@@ -170,11 +201,15 @@ src/
   element/        요소 부품. 화면용 값만 받는다. src/sim 에서는 종류 이름(KINDS, Kind)만 가져온다
     kinds.ts      종류·상태·연결 방식의 화면 이름 (종류 목록은 src/sim/architecture.ts 가 기준)
     KindIcon      종류 그림 (장식, aria-hidden)
-    ElementBlock  요소 블록 (그림 + 게이지 + 숫자 둘 + 이름표 + 상태 배지)
+    ElementBlock  요소 블록 (그림 + 게이지 + 숫자 하나 + 이름표 + 상태 배지)
     StatusBadge   상태 배지
     ElementTip    올리면 뜨는 정보 (모양만, role="tooltip". 자리는 src/tip 이 정한다)
     ConnectPoints 붙는 자리(네 면의 점), PlusButton ＋, ConnectReason 이을 수 없는 이유 (모양만, SPEC-003)
+  inside/         클러스터의 안쪽 화면(SPEC-017). iso.ts 등각의 식, insidePlace.ts 놓는 자리, insideView.ts 그릴 값, InsideCluster 그림, InsideStage 밀기 · 확대 · 누르기, LiveInside 앱에 붙이는 곳
+    insidePick.ts 안에서 고른 것의 타입과 순수 함수, insideTarget.tsx 포인터 아래의 파드 · 노드 찾기와 올리면 뜨는 글자
   canvas/         캔버스. React Flow 와 우리 부품을 잇는 곳
+    traceStore.ts 바꾼 흔적의 저장소(6초), TraceContext.ts 연결 선 · 블록에 건네는 문맥, RoadTrace 점선 테두리 · 이름표 · 없어진 연결, traceLabelPlace.ts 이름표의 자리(순수 함수)
+    dragPreview.ts 끄는 동안 들 틀과 옮겨질 자리, LandingSpots 그 점선 네모
     toFlow.ts     아키텍처 + 보기(고칠 수 있는지·고른 것) → React Flow 요소·연결(자리, 마주 보는 면, 방식, 연결 이름, 옮기기·고르기 켬, selected). 블록 값은 싣지 않는다. sameLayout: 그리는 모양이 같은가(트래픽·설정값은 보지 않는다)
     useFlow.ts    toFlow 를 그리는 모양·고른 것·고칠 수 있는지가 바뀔 때만 다시 부르는 훅(트래픽만 바뀌면 같은 nodes·edges)
     selection.ts  고른 것(요소 여럿 또는 연결 하나)과 더하고 빼는 순수 함수, onlyElementId
@@ -188,12 +223,15 @@ src/
     viewport.ts   확대의 끝(0.25~2), 전체 보기(여백 48, 1배까지), 처음 자리(좁으면 읽히는 배율 0.88 에서 왼쪽 끝부터), 새 요소 따라가기(revealViewport)
     ElementNode   React Flow 의 요소 모양(블록 값이 null 이면 아무것도 그리지 않음): 요소 블록(고름 표시·잇는 중 흐림) + 붙는 자리(connect-point)·받는 곳(connect-target)·선 닿는 곳(edge-anchor), 블록을 감싸는 position: relative 상자. 넓은 화면에서 Enter·Space 로 고르기, 고른 블록의 화살표 키로 옮기기, 블록을 떠나면 묶음 닫기
     ConnectionEdge  연결 선(곧은 선, 호출 실선·넣기/꺼내기 점선)과 화살촉. 카탈로그 견본도 ConnectionLine 으로 그린다. 고른 선·잇는 중의 선(ConnectingLine)
+    FrameWord     틀의 글자 하나(SPEC-016): 이름표 · 가용 영역 · 영역 띠가 같이 쓴다. 올리거나 포커스를 주면 뜻 한 줄(WordTip)
+    ZoneBand      클러스터 틀 아래 가장자리의 영역 띠. zoneNodes.ts 노드 → 영역마다의 수, 폭에 드는 네모의 수, 읽히는 이름(순수 함수)
     placement.ts  놓을 자리(CanvasPlacement: 보이는 곳의 가운데·포인터 자리 → 블록 왼쪽 위, 캔버스 밖이면 null). 순수 함수와 타입, 지운 뒤 포커스(focus), 새 요소에 포커스(focusElement), 새 요소 따라가기(reveal)
     useConnecting.ts  끌어 잇기의 React Flow 처리기(onConnectStart·End·onConnect·isValidConnection)와 잇는 중 상태
     ConnectContext    잇는 중(끈 블록·이을 수 없는 블록과 이유)을 요소 모양에 건네는 문맥
     ConnectingOverlay 잇는 중 이을 수 없는 블록 위의 이유 한 줄(포인터 옆, 캔버스 끝을 넘는 축만 뒤집기 — placeTip)과 Esc 그만두기
     PlusMenu      고른 블록의 ＋ 와 종류 판(펼침·첫 종류 포커스·Esc 는 판만 닫고 ＋ 로·밖 누르기 닫기, 캔버스 끝에서 뒤집기). nodrag nopan
-    pickerFlip.ts ＋ 의 종류 판이 캔버스 끝을 넘는 축(가로는 ＋ 오른쪽 끝에, 세로는 ＋ 위로). 순수 함수
+    innerArea.ts  안쪽 영역(SPEC-014): 조각 · 그래프 판 · 카드에 가려지지 않는 네모를 토큰으로 구한다. 가리는 것 Cover 와 그 문맥
+    pickerPlace.ts ＋ 의 종류 판의 자리와 뒤집기(안쪽 영역에서 카드를 뺀 네모의 끝을 넘는 축). 순수 함수
     focusRequest.ts  키보드로 만든 새 요소(＋ 판·숫자 키·복제)의 블록에 포커스를 넘기는 길(React Flow 가 재기 전 숨김이라 그려질 때마다 시도)
     CanvasEmpty   빈 캔버스 안내 한 줄(좁은 화면은 놓기 줄을 말하지 않는 문장)
     problemText.ts  검사 문제 코드 → 한글 문장, 끌어 잇기의 이을 수 없는 이유 문장(connectReasonText), 숫자 키로 이어 놓을 수 없는 이유(placeAfterReasonText)
@@ -202,14 +240,16 @@ src/
     paletteDrag.ts  놓기 줄에서 끄는 동작의 상태(문턱 6px, 끄는 동안의 요소 자리, 끌기 뒤 click 삼키기). React 를 모르는 작은 저장소
     usePaletteDrop  누르기 → 가운데에, 끌어다 놓기 → 놓은 자리에 place 를 부르는 훅(포인터 이벤트, 창 리스너, Esc)
     DragLayer     끄는 동안의 요소를 화면 좌표에 그리는 층
-  panel/          설정 패널의 틀과 머리(SettingsPanel — 지우기 처리기를 받을 때만 "지우기", ElementHead — 이름 칸, ConnectionHead)와 줄(fields.tsx: 숫자 칸·슬라이더 + 숫자 칸·고르는 칸·레이블이 보이지 않는 고르는 칸 SelectBox(조작 줄)·켬/끔·설명·지금 몫). 칸의 초안 글자·알림 문장·반영 시점은 받는 쪽이 정한다
-    SelectedPanel 아키텍처와 고른 것 → 설정 패널. 요소는 ElementPanel, 연결은 ConnectionPanel, 둘 다 지우기
+  panel/          설정 패널의 틀과 머리(SettingsPanel — Card 에 담는다, 지우기 처리기를 받을 때만 "지우기", ElementHead — 이름 칸, ConnectionHead)와 줄(fields.tsx: 숫자 칸·슬라이더 + 숫자 칸·고르는 칸·레이블이 보이지 않는 고르는 칸 SelectBox(조작 줄)·켬/끔·설명·지금 몫). 칸의 초안 글자·알림 문장·반영 시점은 받는 쪽이 정한다
+    NodePanel · LiveNodePanel  노드의 카드(클러스터 안에서만, 고칠 칸 없음). LiveClusterLists 안에서 클러스터 카드의 목록 둘, PickList 고르는 목록(줄 하나가 단추), LivePodCap 파드 최대의 한 줄
+    SelectedPanel 아키텍처와 고른 것 → 카드(없으면 null). 요소는 ElementPanel, 연결은 ConnectionPanel, 둘 다 지우기
     ElementPanel  요소 패널: 이름 칸·제품·종류마다의 줄(숫자 칸·슬라이더·켬/끔·설명). 슬라이더 끝은 연 때 값의 4배
     elementLines.ts  요소 → 줄 목록(값 이름·레이블·단위·슬라이더, change → 종류와 설정값 통째로. "노드"는 줄들을 담은 묶음 항목), 제품 목록. 순수 함수
     ConnectionPanel  연결 패널: "앞 → 뒤"·방식, 방식마다의 줄과 지금 몫
     connectionLines.ts  연결 → 줄 목록(비율·타임아웃·재시도, 설명, 지금 몫). 순수 함수
     NumberLineField  숫자 줄 하나(숫자 칸·슬라이더, 받은 값 → 명령). 요소·연결 패널이 같이 쓴다
     SelectLineField  고르는 줄 하나(방식·한 번에 늘리기, 받지 않으면 칸 아래 알림. 방식은 레이블 옆에 알아보기 단추), useGroupFolds.ts 펼친 묶음(App 이 가짐. 묶음마다의 처음 펼침과 저장 키는 표 FOLD_GROUPS)
+    LiveNow       카드의 "지금"(SPEC-014, 올리면 뜨는 정보의 위 세 줄 + 원인)과 머리의 배지 LiveBadge. LiveClusterGroup 접는 묶음 "클러스터"(도는 클러스터 칸)
     LearnGroup    패널 맨 아래의 묶음 "알아보기"(SPEC-011): 접히면 한 줄, 펴면 역할·언제 쓰나와 "더 보기". LearnOpener 창을 여는 두 단추("더 보기"·방식 옆 단추)
     units.ts      화면 단위 ↔ 아키텍처 값(ms↔초, %↔0~1), 칸 글자 검사와 받지 않는 값의 문장(범위 rangeText, 명령의 이유 rejectText)
     sizingText.ts 노드 크기의 문장(SPEC-012): 노드 하나에 놓이는 수와 먼저 차는 것 fitText, 줄 수 있는 양 allocatableText, 고르는 줄의 글자 instanceLabel. 인스턴스 종류와 요청량을 받아 room.ts 로 잰다. 순수 함수
@@ -217,17 +257,19 @@ src/
     panelActions.ts  패널·트래픽 → 명령(edit 한 단계·slide 묶음·settle)
   cluster/        클러스터 칸(SPEC-006): 그림(Cluster — 그릴 값 clusterData.ts 만 받는다), 결과 → 그릴 값·어느 컴퓨트인지·걸린 까닭·요약 문장(clusterView.ts — 순수, React·브라우저 전역 금지), 도는 계산에 잇기(LiveCluster). SPEC-012: ZoneGroups(영역 묶음 · 두 줄 노드 상자 · 막대), Pod(파드 칸 하나)
   cost/           비용 보기(SPEC-013): costText(값의 표기 · 센 법 · 패널의 한 줄, 순수 함수), CostButton · CostBreakdown(그릴 값만 받는다), costStore.ts 언제 다시 세는가(고리를 구독하는 저장소, React 를 모른다), costRows.ts 계산의 줄 → 내역의 줄(순수 함수), LiveCost 위 줄에 잇기(여닫기 · 포커스)
-  graph/          부하 테스트의 그래프 부품(SPEC-005). 그릴 값과 처리기만 받는다
-    graphData.ts  그릴 값의 타입(GraphData·GraphMarkerData·GraphPoint·GraphSpan·LegendItem·BehindTime)
-    behindText.ts 못 따라간 동안의 길이 글자(순수 함수, SPEC-008)
+  frames/         구성도 틀의 순수 함수(React · React Flow · 브라우저를 모른다, 린트로 막음). frameRect.ts 클러스터 틀과 블록의 상자, diagramRects.ts 리전 · VPC · 서브넷, servicePlace.ts Service 이름표의 자리, connectionLine.ts 선이 닿는 면과 두 끝
+  graph/          부하 테스트의 그래프 부품(SPEC-005, SPEC-014). 그릴 값과 처리기만 받는다. 전체(Overview)와 고른 요소(Element) 둘
+    graphData.ts  그릴 값의 타입(OverviewData·ElementData·GraphMarkerData·LabelLine·BehindTime)
+    behindText.ts 못 따라간 동안의 길이 글자 "1분 45초"(순수 함수, SPEC-008)
     geometry.ts   (시각, 값) → 그림 좌표, 못 따라간 동안의 면, 이름표·눈금·노드 글자의 자리. 순수 함수
-    Graph         시간 그래프(선은 data 가 바뀔 때만, 지금 선·포인터 선은 transform 만). 폭은 재지 않고 CSS 가 늘린다
-    GraphStrip    그래프 띠(접는 단추·범례·그래프 자리). 옆으로 넘치는 것을 자른다
+    GraphFrame    두 그래프의 틀(눈금·칸·지금 선과 포인터 선의 이름표). 폭은 재지 않고 CSS 가 늘린다. LineKey 선 이름 앞의 견본
+    OverviewGraph 시험 전체(위 칸 트래픽·올 모양, 아래 칸 응답 시간), ElementGraph 고른 요소 하나와 그 아래의 길이. 선은 data 가 바뀔 때만
+    MiniGraph     작은 그래프: 그래프 판을 여닫는 단추
+    GraphStrip    좁은 화면의 그래프 띠(접는 단추·범례·그래프 자리). 옆으로 넘치는 것을 자른다
     ShapeSelect   모양 고르는 칸(작은 그림 + SelectBox)
     history.ts    그래프의 기록(초마다 한 점, 요소마다 노드가 뜬 시각, 고리 구독). React·브라우저 전역 금지(린트)
-    graphView.ts  기록·아키텍처·결과 → 그릴 값(축·올 모양·눈금·고른 요소의 선·지금 선과 포인터 선의 이름표·범례). React·브라우저 전역 금지(린트)
-    LiveGraph     고리·기록·고른 요소를 Graph 에 잇고 포인터의 자리를 갖는다(앱이 쓰는 것). 접히면 없다
-    LiveStrip     도는 계산에 이은 그래프 띠: 범례·못 따라간 동안의 길이(기록이 바뀔 때마다)와 LiveGraph, 클러스터 칸(children, 없으면 null)
+    graphView.ts  기록·아키텍처·결과 → 그릴 값(축·올 모양·눈금·고른 요소의 선·이름표·못 따라간 동안의 길이)과 읽는 것 createOverviewReader·createElementReader. React·브라우저 전역 금지(린트)
+    LiveOverview · LiveElementGraph · LiveMiniGraph  고리·기록에 이어 포인터의 자리를 갖는다(앱이 쓰는 것). 접히면 없다
   doc/            저장과 예시 부품(SPEC-004). 값과 처리기만 받는다
     DocNameButton 위 줄의 이름 단추(이름 + ▾, aria-expanded, 감싸는 칸의 폭에서 말줄임, 누르는 곳은 위아래 44)
     NameMenu      앱의 이름 단추 + 이름 메뉴(펼침·첫 줄 포커스·Esc·밖 누르기·닫힐 때 쓰던 이름 반영·열린 동안 Delete/Backspace 막기·이름 칸 초안). 줄은 받는다. menuPlace.ts: 메뉴가 화면 오른쪽 끝을 넘을 때 옮길 거리, 순수 함수
@@ -248,7 +290,7 @@ src/
     WhatsNewDialog "새로운 기능" 창(글 묶음들 + 연 순간의 본 버전), useModalDialog.ts 창을 showModal 로 열고 ×·바깥·Esc 로 닫기
     useNewVersion.ts 새 버전 알림과 본 버전을 App 에 잇는 훅(판단은 seen.ts)
   learn/          알아보기(SPEC-011). 글(entries·entryOf)은 src/sim 의 타입만 읽고 화면 쪽을 모른다(src/display 가 글을 읽는다)
-    entries.ts    항목 19개의 글(LearnEntry). 원고 docs/learn/entries.md 를 옮긴 것. 공식 문서 사이트 목록 DOC_SITES. React·브라우저 전역 금지(린트)
+    entries.ts    항목 23개의 글(LearnEntry). 원고 docs/learn/entries.md 를 옮긴 것. 공식 문서 사이트 목록 DOC_SITES. React·브라우저 전역 금지(린트)
     entryOf.ts    고른 것(제품·연결 방식·클러스터·확장 방식) → 항목의 id 표. React·브라우저 전역 금지(린트)
     learnText.ts  화면의 말(칸의 머리·"새 탭")과 백틱 짝을 코드로 가르는 textParts
     useLearn.ts   창에 보이는 항목(= 마지막에 본 항목): open·openAt·select. 창이 떠 있는지는 App 의 dialog
@@ -259,6 +301,7 @@ src/
     noticeStore.ts  알림 하나의 저장소(4초·남는 알림·단추 달린 알림 showWithAction·바꿔 끼우기, 타이머는 넣어 받는다). React 를 모르는 작은 저장소
     NoticeLayer   저장소의 알림을 캔버스 안에 그리는 층
   edit/           고치는 명령과 되돌리기 기록. React·React Flow·브라우저를 모르는 순수 TypeScript (린트로 막음)
+    fit.ts 틀의 어긋남과 맞는 자리 찾기, home.ts 눌러 놓는 자리, tidy.ts 정리(구성도 모양으로 다시 놓기)
     editor.ts     입구(맨 위에 쓰는 법): 편집 상태 Editor(기록 + id 세는 값), edit(한 단계, 열린 묶음을 먼저 닫음)·editInBatch(끄는 동안)·endBatch·undo·redo·canUndo·canRedo, 50 단계
     commands.ts   명령의 타입(EditCommand)과 적용(applyCommand → 새 아키텍처·생긴 id | 이유 코드), 여럿을 같이 옮기기·지우기·복제(moveElements·removeElements·duplicate), 확장 방식 바꾸기(setScaleMethod), ＋ 판의 종류(connectableKinds), 끌어 잇기에서 이을 수 없는 요소와 이유(connectBlockers), 놓으면 붙을 이름(newElementName)
     ids.ts        새 id 받기(e<n>·c<n>, 한 번 쓴 id 는 다시 쓰지 않는다)
@@ -273,7 +316,7 @@ src/
     deferredSaver.ts  미루는 저장기: schedule(0.5초 조용하면 저장)·flush(바로), 마지막으로 저장된 값과 같으면 쓰지 않음, 결과 onResult
     workspaceStore.ts  화면의 문서 쪽 저장소: 작업 공간·저장 상태(saved|failing), changeArchitecture·rename·open(방금 것 칸에 넣었는가)·restore(방금 것 되살리기, 없으면 null)·flush·saveNow, 실패가 시작될 때만 onSaveFailed
     fileName.ts   내보낼 파일 이름(〈이름〉.json, 못 쓰는 글자는 -, 비면 bottleneck.json)
-  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)·SizingSections(SPEC-012 설정 패널의 줄)·CostSections(SPEC-013 견본)
+  dev/Catalog     디자인 카탈로그 (개발 모드에서만). LoadSections(SPEC-005 견본)·ClusterSections(SPEC-006 견본)·ReleaseSections(SPEC-007 견본)·ScaleSections(SPEC-008 견본)·QuickSections(SPEC-009 견본)·DialogSample(창 견본의 틀)·graphSamples.ts(두 견본이 같이 쓰는 그래프 값)·Section(묶음)·SizingSections(SPEC-012 설정 패널의 줄)·CostSections(SPEC-013 견본)·FloatingSections(SPEC-014 견본)
   sim/            계산 모듈. 순수 TypeScript, React·브라우저 API 를 모른다 (ADR 001, 린트로 막음)
     architecture.ts  값의 타입(아키텍처·요소·연결, 종류마다 설정값), 종류 목록, 모양·시험 길이 목록, 연결 방식 구하기, 연결 기본값
     shape.ts         부하 테스트의 모양 값(진행 → 꼭대기에 대한 비율)과 그 시각의 양. 걸음과 화면이 같이 쓴다

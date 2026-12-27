@@ -4,10 +4,10 @@ import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_MODE } from '../learn/entryOf'
 import { connectionMode, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { connectionLinesOf } from './connectionLines'
-import { PanelNote, ShareNote } from './fields'
+import { ShareNote } from './fields'
 import { LearnGroup } from './LearnGroup'
-import { NumberLineField } from './NumberLineField'
 import type { PanelActions } from './panelActions'
+import { PanelLines } from './PanelLines'
 import { ConnectionHead, SettingsPanel } from './SettingsPanel'
 import type { GroupFolds } from './useGroupFolds'
 
@@ -22,19 +22,26 @@ type ConnectionPanelProps = {
   onDelete?(): void
 }
 
-// 연결을 골랐을 때의 설정 패널(SPEC-003 "설정 패널: 연결"): "앞 → 뒤"와 방식, 방식마다의 줄(connectionLines.ts), 묶음 "알아보기", 맨 아래 "지우기".
+// 연결을 골랐을 때의 카드(SPEC-003 "설정 패널: 연결", SPEC-014 "카드"): "앞 → 뒤"와 방식과 "지우기", 방식마다의 줄(connectionLines.ts), 묶음 "알아보기".
 // 부르는 쪽이 연결 id 를 key 로 준다: 다른 연결을 고르면 치던 글자가 새 연결의 것으로 처음부터 정해진다
 export function ConnectionPanel({ architecture, connection, from, to, actions, folds, onLearn, onDelete }: ConnectionPanelProps) {
   const mode = connectionMode(from.kind, to.kind)
   const setValues = (values: ConnectionValues) => ({ type: 'setConnectionValues', id: connection.id, values }) as const
+  const lines = connectionLinesOf(architecture, connection)
   return (
-    <SettingsPanel head={<ConnectionHead from={from.name} to={to.name} modeLabel={MODE_LABELS[mode]} />} onDelete={onDelete}>
-      {connectionLinesOf(architecture, connection).map((line) => {
-        if (line.type === 'note') return <PanelNote key="note">{line.text}</PanelNote>
-        if (line.type === 'share') return <ShareNote key="share" count={line.count} share={line.share} />
-        return <NumberLineField key={line.field} line={line} command={(value) => setValues(line.change(value))} actions={actions} />
-      })}
-      <LearnGroup entryId={ENTRY_OF_MODE[mode]} folds={folds} onLearn={onLearn} />
+    <SettingsPanel
+      head={<ConnectionHead from={from.name} to={to.name} modeLabel={MODE_LABELS[mode]} />}
+      onDelete={onDelete}
+      learn={<LearnGroup entryId={ENTRY_OF_MODE[mode]} folds={folds} onLearn={onLearn} />}
+    >
+      {lines.length > 0 &&
+        lines.map((line) =>
+          line.type === 'share' ? (
+            <ShareNote key="share" count={line.count} share={line.share} />
+          ) : (
+            <PanelLines key={line.type} lines={[line]} commandOf={setValues} actions={actions} folds={folds} onLearn={onLearn} />
+          ),
+        )}
     </SettingsPanel>
   )
 }

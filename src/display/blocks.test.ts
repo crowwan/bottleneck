@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 계산 결과 → 요소 블록의 화면 값(게이지·큰 숫자·보조 숫자·상태·배지). 화면 없이 계산을 실제로 돌려 확인한다
+// 계산 결과 → 요소 블록의 화면 값(게이지·숫자 하나·상태·배지). 화면 없이 계산을 실제로 돌려 확인한다
 import { describe, expect, it } from 'vitest'
 import type { Architecture, AutoscaleSettings, ComputeSettings } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
@@ -75,52 +75,44 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
       expect(blockOf(blocksAfter(spike, 60), 'user')).toMatchObject({ primary: '초당 800' })
     })
 
-    it('AC-5 로드 밸런서: 막대, 큰 숫자 = 사용률, 보조 = 초당 나가는 양', () => {
-      expect(blockOf(blocks, 'alb')).toMatchObject({ primary: '10%', secondary: '초당 500' })
+    it('SPEC-016 AC-22 블록의 숫자는 종류마다 하나다: 발생원은 보내는 양, 나머지는 막대와 같은 값의 백분율', () => {
+      expect([...blocks].map(([id, block]) => [id, block.primary])).toEqual([
+        ['user', '초당 500'],
+        ['alb', '10%'],
+        ['api', '27%'],
+        ['cache', '3%'],
+        ['db', '38%'],
+        ['queue', '0%'],
+        ['worker', '67%'],
+        ['ai', '33%'],
+      ])
+      for (const [id, block] of blocks) expect(block, id).not.toHaveProperty('secondary')
+    })
+
+    it('AC-5 막대는 사용률만큼 차고, 로드 밸런서에는 칸이 없다', () => {
       expect(usageOf(blockOf(blocks, 'alb'))).toBeCloseTo(0.1)
       expect(cellsOf(blockOf(blocks, 'alb'))).toBeUndefined()
+      expect(usageOf(blockOf(blocks, 'db'))).toBeCloseTo(0.375)
     })
 
-    it('AC-5 컴퓨트: 큰 숫자 = 사용률, 대기열이 없으면 보조 = 응답 시간(글자 없이 시간만)', () => {
-      expect(blockOf(blocks, 'api')).toMatchObject({ primary: '27%', secondary: '68ms' })
-      expect(blockOf(blocks, 'worker')).toMatchObject({ primary: '67%', secondary: '2.0초' })
-    })
-
-    it('AC-5 큐: 막대 = 대기 시간 ÷ 기다려도 되는 시간, 큰 숫자 = "쌓임 N", 보조 = 대기 시간(쌓인 것이 없으면 "대기 없음")', () => {
-      expect(blockOf(blocks, 'queue')).toMatchObject({ usage: 0, primary: '쌓임 0', secondary: '대기 없음' })
-    })
-
-    it('AC-5 캐시: 막대, 큰 숫자 = 사용률, 보조 = 적중률', () => {
-      expect(blockOf(blocks, 'cache')).toMatchObject({ primary: '3%', secondary: '적중 70%' })
-    })
-
-    it('AC-5 DB: 막대, 큰 숫자 = 사용률, 대기열이 없으면 보조 = 초당 들어오는 양', () => {
-      const db = blockOf(blocks, 'db')
-
-      expect(db).toMatchObject({ primary: '38%', secondary: '초당 150' })
-      expect(usageOf(db)).toBeCloseTo(0.375)
-    })
-
-    it('AC-5 외부 API: 막대, 큰 숫자 = 사용률, 보조 = 분당 들어오는 양', () => {
-      expect(blockOf(blocks, 'ai')).toMatchObject({ primary: '33%', secondary: '분당 600' })
-    })
-
-    it('AC-5 대기열이 있으면 컴퓨트·DB 의 보조 숫자는 "쌓임 N", 사용률은 100% 를 넘어도 그대로 보인다', () => {
+    it('SPEC-016 AC-22 대기열이 있어도 숫자는 사용률 하나이고, 100% 를 넘으면 넘은 값 그대로다', () => {
       const loaded = blocksAfter(baselineAt(1500), 60)
 
-      expect(blockOf(loaded, 'api')).toMatchObject({ primary: '113%', secondary: '쌓임 4,000' })
-      expect(blockOf(loaded, 'db')).toMatchObject({ primary: '100%', secondary: '쌓임 37' })
+      expect(blockOf(loaded, 'api').primary).toBe('113%')
+      expect(blockOf(loaded, 'db').primary).toBe('100%')
     })
 
-    it('AC-5 큐의 막대는 대기 시간 ÷ 기다려도 되는 시간이고 보조는 대기 시간(글자 없이 시간만)이다', () => {
+    it('SPEC-016 AC-24 큐의 숫자와 막대는 대기 시간 ÷ 기다려도 되는 시간이다', () => {
       const loaded = blocksAfter(baselineAt(1000), 60)
 
       // 쌓인 것 300, 꺼내 가는 양 초당 15 → 대기 20초, 기다려도 되는 시간 60초
-      expect(blockOf(loaded, 'queue')).toMatchObject({ primary: '쌓임 300', secondary: '20초' })
+      expect(blockOf(loaded, 'queue').primary).toBe('33%')
       expect(usageOf(blockOf(loaded, 'queue'))).toBeCloseTo(20 / 60)
+      // 대기 시간이 기다려도 되는 시간을 넘으면 100% 를 넘는다
+      expect(Number.parseInt(blockOf(blocksAfter(baselineAt(1000), 200), 'queue').primary, 10)).toBeGreaterThan(100)
     })
 
-    it('AC-5 큐에 쌓였는데 꺼내 가는 요소가 없으면 대기 시간은 끝이 없어 "막힘", 막대는 꽉 찬다', () => {
+    it('SPEC-016 AC-24 큐에 쌓였는데 꺼내 가는 요소가 없으면 대기 시간이 끝이 없어 "막힘"이고 막대는 꽉 찬다', () => {
       const architecture: Architecture = {
         duration: 300,
         cluster: ROOMY_CLUSTER,
@@ -128,7 +120,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
         connections: [connect('user', 'api'), connect('api', 'queue')],
       }
 
-      expect(blockOf(blocksAfter(architecture, 1), 'queue')).toMatchObject({ usage: 1, primary: '쌓임 100', secondary: '막힘' })
+      expect(blockOf(blocksAfter(architecture, 1), 'queue')).toMatchObject({ usage: 1, primary: '막힘' })
     })
 
     it('AC-5 처리 한도가 없는 요소는 사용률 자리에 "—", 게이지는 빈 채(사용률 없음)', () => {

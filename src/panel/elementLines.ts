@@ -1,9 +1,10 @@
-// 요소 하나 → 설정 패널의 줄 (SPEC-003 "설정 패널: 요소" 표, SPEC-008 "파드 확장"·"노드 확장" 묶음). React 를 모르는 순수 함수.
+// 요소 하나 → 카드의 "설정" 줄 (SPEC-003 "설정 패널: 요소" 표, SPEC-014 "카드"의 늘 보이는 칸과 접는 묶음). React 를 모르는 순수 함수.
 // 줄은 아키텍처 값(초, 0~1)을 갖고, 화면 단위로 바꾸는 것은 units.ts 가 한다.
 // 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로).
-// "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 패널의 줄(nodeGroup)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
+// 인스턴스 종류와 "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 카드의 줄(clusterLines)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
 import { nodePriceText, withHourlyPrice } from '../cost/costText'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
+import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD } from '../learn/entryOf'
@@ -71,10 +72,12 @@ export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<C
 
 export type PanelLine<Change = KindSettings> = FieldLine<Change> | GroupLine<Change>
 
-export const SOURCE_NOTE = '초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다'
 // Deployment 의 패널에서 노드 설정이 어디 있는지 알리는 줄과 단추(SPEC-010)
 export const NODES_NOTE = '노드 — 클러스터에서 정합니다'
 export const CLUSTER_SETTINGS_LABEL = '클러스터 설정'
+// 접는 묶음의 제목(SPEC-014 "카드"의 표). "처리"는 종류가 달라도 같은 제목이라 펼침이 이어진다
+export const WORK_GROUP_TITLE = '처리'
+export const REQUESTS_GROUP_TITLE = '요청량'
 export const POD_GROUP_TITLE = '파드 확장'
 export const NODE_GROUP_TITLE = '노드 확장'
 
@@ -86,11 +89,17 @@ export function numberLine<Change = KindSettings>({ slider = null, ...spec }: Nu
   return { type: 'number', slider, ...spec }
 }
 
+// 제품은 카드가 줄 앞에 그린다. 발생원과 외부 API 는 제품이 하나뿐이라 그 칸이 없다(SPEC-014 표)
+export function hasProductField(kind: Kind): boolean {
+  return kind !== 'source' && kind !== 'externalApi'
+}
+
+// 묶음 밖의 줄이 늘 보이는 칸이다(제품까지 셋을 넘지 않는다).
 // instanceType 은 클러스터의 것이다: Deployment 의 요청량이 노드 하나에 몇 개 놓이는지 말하는 데 쓴다
 export function linesOf(element: SimElement, instanceType: InstanceType): PanelLine[] {
   switch (element.kind) {
     case 'source':
-      return [{ type: 'note', text: SOURCE_NOTE }]
+      return []
     case 'loadBalancer': {
       const { settings } = element
       return [
@@ -109,17 +118,21 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
       const { settings } = element
       const cache = (change: Partial<typeof settings>): KindSettings => ({ kind: 'cache', settings: { ...settings, ...change } })
       return [
-        numberLine({ field: 'limit', label: '초당 한도', unit: null, value: settings.limit, change: (limit) => cache({ limit }) }),
-        numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => cache({ workTime }) }),
         numberLine({ field: 'hitRate', label: '적중률', unit: '%', slider: 'percent', value: settings.hitRate, change: (hitRate) => cache({ hitRate }) }),
+        workGroup(`초당 ${summaryNumber(settings.limit, null)}`, settings.workTime, [
+          numberLine({ field: 'limit', label: '초당 한도', unit: null, value: settings.limit, change: (limit) => cache({ limit }) }),
+          workTimeLine(settings.workTime, (workTime) => cache({ workTime })),
+        ]),
       ]
     }
     case 'db': {
       const { settings } = element
       const db = (change: Partial<typeof settings>): KindSettings => ({ kind: 'db', settings: { ...settings, ...change } })
       return [
-        numberLine({ field: 'concurrency', label: '동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => db({ concurrency }) }),
-        numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => db({ workTime }) }),
+        workGroup(`동시 ${summaryNumber(settings.concurrency, null)}`, settings.workTime, [
+          numberLine({ field: 'concurrency', label: '동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => db({ concurrency }) }),
+          workTimeLine(settings.workTime, (workTime) => db({ workTime })),
+        ]),
       ]
     }
     case 'externalApi': {
@@ -127,10 +140,19 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
       const api = (change: Partial<typeof settings>): KindSettings => ({ kind: 'externalApi', settings: { ...settings, ...change } })
       return [
         numberLine({ field: 'limitPerMinute', label: '분당 한도', unit: null, value: settings.limitPerMinute, change: (limitPerMinute) => api({ limitPerMinute }) }),
-        numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => api({ workTime }) }),
+        workGroup(null, settings.workTime, [workTimeLine(settings.workTime, (workTime) => api({ workTime }))]),
       ]
     }
   }
+}
+
+function workTimeLine(value: number, change: (workTime: number) => KindSettings): NumberLine {
+  return numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value, change })
+}
+
+// 묶음 "처리": 한 번에 얼마나, 한 건에 얼마 동안. 요약은 그 둘("동시 100 · 5ms")
+function workGroup(amount: string | null, workTime: number, lines: readonly FieldLine[]): GroupLine {
+  return { type: 'group', title: WORK_GROUP_TITLE, summary: [amount, summaryNumber(workTime, 'ms')].filter((part) => part !== null).join(' · '), lines }
 }
 
 // 쿠버네티스의 말 → 줄의 레이블과 설명
@@ -173,26 +195,29 @@ const STEP_NAMES: { readonly [Step in ScaleStep]: string } = { one: '하나씩',
 
 type ChangeCompute = (change: Partial<ComputeSettings>) => KindSettings
 
-// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 하나당 동시 처리 수, 자기 일 시간, 요청량, 묶음 "파드 확장". Lambda 는 노드에 놓이지 않고 자동 확장이 없어 앞의 셋만
+// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 묶음 "처리" · "요청량" · "파드 확장". Lambda 는 노드에 놓이지 않고 자동 확장이 없어 앞의 둘만
 function computeLines(element: ComputeElement, instanceType: InstanceType): PanelLine[] {
   const { id, settings } = element
   const compute: ChangeCompute = (change) => ({ kind: 'compute', settings: { ...settings, ...change } })
   return [
     numberLine({ field: 'count', ...(isDeployment(element) ? labelOf(K8S_WORDS.replicas) : { label: '개수' }), unit: null, slider: 'count', value: settings.count, change: (count) => compute({ count }) }),
-    numberLine({ field: 'concurrency', label: '하나당 동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => compute({ concurrency }) }),
-    numberLine({ field: 'workTime', label: '자기 일 시간', unit: 'ms', value: settings.workTime, change: (workTime) => compute({ workTime }) }),
-    ...(isDeployment(element) ? requestLines(settings.requests, instanceType, compute) : []),
+    workGroup(`하나당 ${summaryNumber(settings.concurrency, '건')}`, settings.workTime, [
+      numberLine({ field: 'concurrency', label: '하나당 동시 처리 수', unit: null, value: settings.concurrency, change: (concurrency) => compute({ concurrency }) }),
+      workTimeLine(settings.workTime, (workTime) => compute({ workTime })),
+    ]),
+    ...(isDeployment(element) ? [requestGroup(settings.requests, instanceType, compute)] : []),
     ...(settings.autoscale === null ? [] : [podGroup(id, settings.autoscale, compute)]),
   ]
 }
 
 // 요청량 두 칸과 그 아래 한 줄(SPEC-012): 이 Deployment 의 파드만 놓을 때 노드 하나에 몇 개인가
-function requestLines(requests: PodRequests, instanceType: InstanceType, compute: ChangeCompute): PanelLine[] {
-  return [
+function requestGroup(requests: PodRequests, instanceType: InstanceType, compute: ChangeCompute): GroupLine {
+  const lines: FieldLine[] = [
     numberLine({ field: 'requests.cpu', ...labelOf(K8S_WORDS.requestsCpu), unit: 'm', value: requests.cpu, change: (cpu) => compute({ requests: { ...requests, cpu } }) }),
     numberLine({ field: 'requests.memory', ...labelOf(K8S_WORDS.requestsMemory), unit: 'Mi', value: requests.memory, change: (memory) => compute({ requests: { ...requests, memory } }) }),
     { type: 'note', text: fitText(instanceType, requests) },
   ]
+  return { type: 'group', title: REQUESTS_GROUP_TITLE, summary: `${resourceText('cpu', requests.cpu)} · ${resourceText('memory', requests.memory)}`, lines }
 }
 
 function podGroup(id: string, autoscale: AutoscaleSettings, compute: ChangeCompute): GroupLine {
@@ -230,37 +255,39 @@ function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompu
   ]
 }
 
-// 클러스터를 고른 패널의 묶음(SPEC-010). 줄은 값 하나만 바꾼 노드 설정 통째로를 돌려준다
-export function nodeGroup(nodes: NodeSettings): GroupLine<NodeSettings> {
-  return {
-    type: 'group',
-    title: NODE_GROUP_TITLE,
-    summary: nodeSummary(nodes),
-    lines: [
-      selectLine({
-        field: 'nodes.min',
-        label: '방식',
-        value: nodes.method,
-        values: NODE_SCALE_METHODS,
-        nameOf: (method) => NODE_METHOD_NAMES[method],
-        learn: ENTRY_OF_NODE_METHOD[nodes.method],
-        command: (method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
-      }),
-      selectLine({
-        field: 'nodes.min',
-        label: '인스턴스 종류',
-        value: nodes.instanceType,
-        values: INSTANCE_TYPES,
-        nameOf: (instanceType) => withHourlyPrice(instanceLabel(instanceType), INSTANCES[instanceType].hourlyPrice),
-        command: (instanceType) => ({ type: 'setInstanceType', instanceType }),
-      }),
-      { type: 'note', text: nodePriceText(INSTANCES[nodes.instanceType].hourlyPrice) },
-      { type: 'note', text: allocatableText(nodes.instanceType) },
-      ...NODE_LINES.map(({ key, label, unit }) =>
-        numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ ...nodes, [key]: value }) }),
-      ),
-    ],
-  }
+// 클러스터를 고른 카드의 줄(SPEC-010, SPEC-014): 인스턴스 종류와 그 값의 두 줄, 묶음 "노드 확장". 숫자 줄은 값 하나만 바꾼 노드 설정 통째로를 돌려준다
+export function clusterLines(nodes: NodeSettings): PanelLine<NodeSettings>[] {
+  return [
+    selectLine({
+      field: 'nodes.min',
+      label: '인스턴스 종류',
+      value: nodes.instanceType,
+      values: INSTANCE_TYPES,
+      nameOf: (instanceType) => withHourlyPrice(instanceLabel(instanceType), INSTANCES[instanceType].hourlyPrice),
+      command: (instanceType) => ({ type: 'setInstanceType', instanceType }),
+    }),
+    { type: 'note', text: nodePriceText(INSTANCES[nodes.instanceType].hourlyPrice) },
+    { type: 'note', text: allocatableText(nodes.instanceType) },
+    {
+      type: 'group',
+      title: NODE_GROUP_TITLE,
+      summary: nodeSummary(nodes),
+      lines: [
+        selectLine({
+          field: 'nodes.min',
+          label: '방식',
+          value: nodes.method,
+          values: NODE_SCALE_METHODS,
+          nameOf: (method) => NODE_METHOD_NAMES[method],
+          learn: ENTRY_OF_NODE_METHOD[nodes.method],
+          command: (method) => ({ type: 'setScaleMethod', target: 'nodes', method }),
+        }),
+        ...NODE_LINES.map(({ key, label, unit }) =>
+          numberLine({ field: `nodes.${key}`, label, unit, value: nodes[key], change: (value) => ({ ...nodes, [key]: value }) }),
+        ),
+      ],
+    },
+  ]
 }
 
 // 접힌 묶음의 한 줄 요약

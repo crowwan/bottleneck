@@ -72,9 +72,9 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
     const label = await boxOf(labelsOf(page))
     const line = await lineOf(page, LINE)
 
-    // 선의 위, 화살촉(반 5.3)보다 멀리. 오른쪽 끝이 선의 끝에 맞는다
-    expect(line.end.y - (label.y + label.height)).toBeGreaterThan(5.3 * line.scale)
-    expect(line.end.y - (label.y + label.height)).toBeLessThan(10 * line.scale)
+    // 선의 위, 가장 굵은 길(반 8)과 화살촉(반 5.3)보다 멀리(SPEC-015). 오른쪽 끝이 선의 끝에 맞는다
+    expect(line.end.y - (label.y + label.height)).toBeGreaterThan(8 * line.scale)
+    expect(line.end.y - (label.y + label.height)).toBeLessThan(11 * line.scale)
     expect(Math.abs(label.x + label.width - line.end.x)).toBeLessThanOrEqual(1)
     for (const name of ['ALB', 'API 서버']) expect(overlaps(label, await boxOf(blockNamed(page, name)))).toBe(false)
   })
@@ -176,11 +176,11 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
   })
 
   test('이름표는 포인터를 받지 않는다: 그 위를 눌러도 골라지는 것이 없고, 선을 누르면 연결이 골라진다', async ({ page }) => {
+    await blockNamed(page, 'API 서버').click() // 카드에 가려지지 않아 고를 때 화면이 밀리지 않는다
     const label = await boxOf(labelsOf(page))
-    await blockNamed(page, '사용자').click()
     // 선이 받는 폭(선에서 10px)을 벗어난 이름표의 위쪽. 캔버스의 빈 곳을 누른 것과 같다
     await page.mouse.click(label.x + label.width / 2, label.y + 1)
-    await expect(page.getByRole('complementary', { name: '설정' })).toContainText('요소나 연결 선을 고르면')
+    await expect(page.getByRole('region', { name: '고른 것' })).toHaveCount(0)
 
     const { middle } = await lineOf(page, LINE)
     await page.mouse.click(middle.x, middle.y)
@@ -205,7 +205,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
     await expect(page.getByRole('tooltip')).toContainText('Service — 파드 30개 가운데 Running 2개가 받는다')
   })
 
-  test('AC-23 연결에 올리면 Service 의 한 줄이 뜨고 벗어나면 사라진다. Lambda 에서 나가는 호출에는 뜨지 않는다', async ({ page }) => {
+  test('AC-23 연결에 올리면 Service 의 한 줄이 뜨고 벗어나면 사라진다. Service 가 없는 호출에는 그 줄 없이 흐르는 양만 뜬다(SPEC-015)', async ({ page }) => {
     const { middle } = await lineOf(page, LINE)
     await page.mouse.move(middle.x, middle.y)
     await expect(page.getByRole('tooltip')).toContainText('ALB → API 서버')
@@ -213,6 +213,10 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
 
     const other = await lineOf(page, '호출: 작업 처리에서 외부 AI API까지')
     await page.mouse.move(other.middle.x, other.middle.y)
+    await expect(page.getByRole('tooltip')).toContainText('작업 처리 → 외부 AI API')
+    await expect(page.getByRole('tooltip')).not.toContainText('Service')
+
+    await page.mouse.move(400, 100)
     await expect(page.getByRole('tooltip')).toBeHidden()
   })
 })

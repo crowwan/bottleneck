@@ -5,7 +5,7 @@ import type { ElementBlockProps } from '../element/ElementBlock'
 import type { ElementState } from '../element/kinds'
 import { connectionMode, type Architecture, type SimElement } from '../sim/architecture'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
-import { formatCount, formatDuration, formatPercent, formatWait } from './format'
+import { formatCount, formatPercent } from './format'
 
 // 컴퓨트를 칸으로 그리는 개수의 끝. 넘으면 칸이 너무 가늘어 막대로 그린다(스펙 열린 질문, 카탈로그에서 24·25 를 본다)
 export const MAX_CELLS = 24
@@ -19,7 +19,7 @@ type BlockContext = {
   readonly pulledQueues: ReadonlyMap<string, readonly string[]>
 }
 
-// 아키텍처의 요소마다 블록 값. 결과에 없는 요소(계산 전)는 들어오는 것이 없는 값으로 본다
+// 아키텍처의 요소마다 블록 값. 숫자는 하나, 얼마나 찼는가다(SPEC-016 "블록의 숫자"): 막대와 같은 값이고 발생원만 보내는 양이다. 나머지 값은 tips.ts. 결과에 없는 요소(계산 전)는 들어오는 것이 없는 값으로 본다
 export function blocksOf(architecture: Architecture, result: SimResult): Map<string, ElementBlockProps> {
   const context: BlockContext = { result, pulledQueues: pulledQueuesOf(architecture) }
   return new Map(architecture.elements.map((element) => [element.id, blockOf(element, context)] as const))
@@ -34,13 +34,14 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
       return { kind: 'source', name, primary: `초당 ${formatCount(result.outgoing)}` }
     case 'queue': {
       const queue = context.result.queues.get(element.id) ?? EMPTY_QUEUE
+      const usage = queueUsage(queue, element.settings.maxWait)
       return {
         kind: 'queue',
         name,
         ...stateOf(element, result, context),
-        usage: queueUsage(queue, element.settings.maxWait),
-        primary: `쌓임 ${formatCount(queue.stored)}`,
-        secondary: queueWait(queue),
+        usage,
+        // 쌓였는데 빠져나가는 것이 없으면(끝이 없음) 올리면 뜨는 정보의 대기 시간처럼 "막힘"
+        primary: queue.waitTime === null ? '막힘' : formatPercent(usage),
       }
     }
     case 'compute':
@@ -50,23 +51,12 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
         ...stateOf(element, result, context),
         ...usageOf(result),
         cells: cellsOf(result.count),
-        // 응답 시간은 글자("응답") 없이 시간만: "100%"·"응답 113ms" 는 블록 폭을 넘는다
-        secondary: hasQueue(result) ? piled(result) : formatDuration(result.responseTime),
       }
     case 'loadBalancer':
-      return { kind: element.kind, name, ...stateOf(element, result, context), ...usageOf(result), secondary: `초당 ${formatCount(result.outgoing)}` }
     case 'cache':
-      return { kind: element.kind, name, ...stateOf(element, result, context), ...usageOf(result), secondary: `적중 ${formatPercent(element.settings.hitRate)}` }
     case 'db':
-      return {
-        kind: element.kind,
-        name,
-        ...stateOf(element, result, context),
-        ...usageOf(result),
-        secondary: hasQueue(result) ? piled(result) : `초당 ${formatCount(result.incoming)}`,
-      }
     case 'externalApi':
-      return { kind: element.kind, name, ...stateOf(element, result, context), ...usageOf(result), secondary: `분당 ${formatCount(result.incoming * 60)}` }
+      return { kind: element.kind, name, ...stateOf(element, result, context), ...usageOf(result) }
   }
 }
 
@@ -105,7 +95,7 @@ function warnBadge(element: SimElement, context: BlockContext): string {
   return full ? '밀림' : '아슬아슬'
 }
 
-// 사용률: 큰 숫자와 게이지. 처리 한도가 없으면 "—" 와 빈 게이지
+// 사용률: 숫자와 게이지. 처리 한도가 없으면 "—" 와 빈 게이지
 function usageOf(result: ElementResult): { usage: number | null; primary: string } {
   if (result.utilization === null) return { usage: null, primary: NO_USAGE }
   return { usage: result.utilization, primary: formatPercent(result.utilization) }
@@ -117,28 +107,11 @@ function cellsOf(count: number | null): number | undefined {
   return count
 }
 
-// 대기열이 한 건 이상으로 보이면 "쌓임 N". 반올림해 0 이면 쌓인 것이 없는 것으로 본다
-function hasQueue(result: ElementResult): boolean {
-  return Math.round(result.queue) >= 1
-}
-
-function piled(result: ElementResult): string {
-  return `쌓임 ${formatCount(result.queue)}`
-}
-
-// 큐의 막대 = 대기 시간 ÷ 기다려도 되는 시간. 끝이 없으면(빠져나가는 것이 없음) 꽉 찬다
+// 큐의 막대와 숫자 = 대기 시간 ÷ 기다려도 되는 시간. 끝이 없으면(빠져나가는 것이 없음) 꽉 찬다
 function queueUsage(queue: QueueResult, maxWait: number): number {
   if (queue.waitTime === null) return 1
   if (maxWait <= 0) return queue.stored > 0 ? 1 : 0
   return queue.waitTime / maxWait
-}
-
-// 큐의 보조 숫자: 대기 시간(글자 "대기" 없이 시간만. "쌓임 9,999"·"대기 1.1분" 은 블록 폭을 넘는다).
-// 쌓인 것이 없으면 "대기 없음", 쌓였는데 빠져나가는 것이 없으면(끝이 없음) "막힘"
-function queueWait(queue: QueueResult): string {
-  if (queue.waitTime === null) return '막힘'
-  if (queue.stored === 0) return '대기 없음'
-  return formatWait(queue.waitTime)
 }
 
 // 요소마다 꺼내 오는 큐. 들어오는 연결 가운데 꺼내기가 아닌 것이 하나라도 있으면 큐 뒤의 요소가 아니다(빈 목록)

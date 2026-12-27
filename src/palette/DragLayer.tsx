@@ -10,7 +10,7 @@ export function DragLayer({ drag, name }: { drag: PaletteDrag; name: string | nu
   if (!ghost || name === null) return null
   return (
     <div className="drag-layer" style={{ transform: `translate(${ghost.x}px, ${ghost.y}px)` }}>
-      <DragGhost kind={ghost.kind} name={name} />
+      <DragGhost kind={ghost.kind} name={name} inserting={ghost.inserting} />
     </div>
   )
 }

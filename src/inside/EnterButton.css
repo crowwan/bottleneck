@@ -1,0 +1,29 @@
+/* 클러스터 안으로 들어가는 단추(SPEC-017). 그림만 있다: 바깥 화면의 글자를 늘리지 않는다 */
+.enter-icon {
+  display: block;
+  width: var(--icon-ui);
+  height: var(--icon-ui);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--stroke-ui);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.enter-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-sub);
+  cursor: pointer;
+}
+
+.enter-button:hover {
+  color: var(--color-ink);
+}

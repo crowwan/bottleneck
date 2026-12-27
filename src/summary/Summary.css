@@ -1,4 +1,4 @@
-/* 위 줄 오른쪽의 요약: 이름(보조 글자) + 값(굵게). 값은 같은 폭 숫자라 자리 수가 바뀌어도 흔들리지 않는다 */
+/* 좁은 화면의 위 줄에 두는 요약: 이름(보조 글자) + 값(굵게). 값은 같은 폭 숫자라 자리 수가 바뀌어도 흔들리지 않는다 */
 .summary {
   display: flex;
   flex-wrap: wrap;
@@ -24,4 +24,48 @@
 /* 먼저 무너진 곳이 있으면 빨간 글자(흰 면 위 4.5:1). 색만으로 알리지 않는다: "없음" 대신 요소 이름이 보인다 */
 .summary-value[data-down='true'] {
   color: var(--color-down-ink);
+}
+
+/* 요약 조각(SPEC-014): 답이 맨 앞이고 그것만 굵다. 한 줄이고, 모자라면 "먼저 무너진 곳"이라는 글자가, 그래도 모자라면 요소의 이름이
+ * 말줄임된다(요소의 이름은 캔버스의 블록에도 있다) */
+.summary-brief {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: var(--space-gutter);
+  min-width: 0;
+}
+
+.summary-brief > .summary-item {
+  flex: none;
+}
+
+.summary-brief .summary-value {
+  font-weight: var(--weight-regular);
+}
+
+.summary-answer {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-stack-tight);
+  min-width: 0;
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.summary-answer[data-down='true'] {
+  color: var(--color-down-ink);
+}
+
+.summary-answer > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-answer > .summary-answer-label {
+  flex: 0 100 auto;
 }

@@ -1,4 +1,5 @@
-/* 화면 틀 세 줄: 위 줄, 가운데 줄(남는 높이 전부), 아래 조작 줄. 문제 목록 화면은 앞의 둘만 */
+/* 좁은 화면(폭 760 미만)의 틀 세 줄: 위 줄, 가운데 줄(남는 높이 전부), 아래 조작 줄. 문제 목록 화면은 앞의 둘만.
+ * 넓은 화면의 틀은 layout/WideFrame.css(SPEC-014) */
 .app {
   display: grid;
   /* 열은 화면 폭 그대로(줄 안의 긴 글자가 화면을 넓히지 않게 — 긴 이름의 이름 단추, AC-15) */
@@ -8,7 +9,7 @@
   height: 100dvh;
 }
 
-/* 위 줄: 왼쪽에 앱 이름과 이름 단추(이름 메뉴), 오른쪽에 요약(응답 시간·오류율·먼저 무너진 곳). 좁으면 요약이 아래로 감긴다 */
+/* 위 줄: 왼쪽에 앱 이름과 이름 단추(이름 메뉴), 오른쪽에 비용 단추. 요약(응답 시간·오류율·먼저 무너진 곳)은 아래로 감긴다 */
 .app-top {
   display: flex;
   flex-wrap: wrap;
@@ -18,16 +19,6 @@
   padding: var(--space-stack) var(--space-gutter);
   border-bottom: var(--border-w-thin) solid var(--color-line);
   background: var(--color-block);
-}
-
-/* 넓은 화면은 한 줄: 이름이 길면 이름 단추가 먼저 줄어 요약이 둘째 줄로 밀려나지 않는다(SPEC-004 AC-15) */
-.app-top[data-wide='true'] {
-  flex-wrap: nowrap;
-}
-
-/* 한 줄일 때 요약은 줄어들지 않는다(조금만 줄어도 요약 안의 칸이 둘째 줄로 감긴다 — 줄어드는 몫은 이름 단추 칸이 받는다) */
-.app-top[data-wide='true'] > .summary {
-  flex-shrink: 0;
 }
 
 .app-top h1,
@@ -46,7 +37,7 @@
 }
 
 /* 아래 조작 줄: 왼쪽부터 발생원마다 트래픽(과 모양), 시간 조작(시험 길이·멈춤/이어 가기·처음부터·빠르기), 오른쪽 끝에 지난 시간.
- * 좁은 화면에서는 줄을 바꿔 쌓인다 */
+ * 폭이 모자라면 줄을 바꿔 쌓인다 */
 .app-controls {
   display: flex;
   flex-wrap: wrap;
@@ -58,42 +49,33 @@
   background: var(--color-block);
 }
 
-/* 좁은 화면: 폭 390 에서 세 줄(발생원 하나일 때)에 들게 한다(SPEC-005 AC-13).
+/* 폭 390 에서 세 줄(발생원 하나일 때)에 들게 한다(SPEC-005 AC-13).
  * 트래픽은 한 줄을 다 쓰고 슬라이더가 모양 칸의 몫만큼 줄어든다. 시간 조작은 묶음을 풀어 빠르기 옆에 지난 시간이 온다 */
-.app-controls[data-wide='false'] .traffic {
+.app-controls .traffic {
   flex: 1 1 100%;
 }
 
-.app-controls[data-wide='false'] .traffic-slider {
+.app-controls .traffic-slider {
   flex: 1 1 var(--traffic-slider-min-w);
   min-width: 0;
 }
 
-.app-controls[data-wide='false'] .time-controls {
+.app-controls .time-controls {
   display: contents;
 }
 
-/* 가운데 줄: [놓기 줄 · 가운데 열 · 설정 패널](SPEC-003 "화면 틀"). 놓기 줄·패널은 폭이 정해져 있고 늘 열려 있어
- * 고르거나 풀어도 캔버스 폭이 그대로다. 좁은 화면(760 미만)에는 가운데 열만 있다(App 이 놓기 줄·패널을 그리지 않는다) */
-.app-body {
-  display: flex;
-  min-height: 0;
-}
-
-/* 가운데 열: 캔버스(남는 높이 전부)와 그 아래 그래프 띠(SPEC-005). 띠를 여기에만 두어 놓기 줄·패널의 높이가 줄지 않는다 */
+/* 가운데 열: 캔버스(남는 높이 전부)와 그 아래 그래프 띠(SPEC-005) */
 .app-stage {
   display: flex;
-  flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .app-stage > .canvas {
   flex: 1 1 0;
 }
 
-.app-stage > .graph-strip,
-.app-body > .palette,
-.app-body > .settings-panel {
+.app-stage > .graph-strip {
   flex: none;
 }

@@ -15,14 +15,13 @@ export type Example = {
   readonly architecture: Architecture
 }
 
-const COLUMN = 200 // 기준 예시의 가로 간격
-const ROW = 180 // 기준 예시의 세로 간격
+// 자리는 모두 "정리"(SPEC-016)가 놓는 자리 그대로다(src/edit/tidy.test.ts 가 지킨다). 값을 바꾸면 테스트가 새 자리를 알려 준다
 
-// 기준 예시에서 요소 하나를 가져와 윗줄 왼쪽에서 column 번째 칸에 놓는다
-function fromBaseline(id: string, column: number): SimElement {
+// 기준 예시에서 요소 하나를 자리째 가져온다
+function fromBaseline(id: string): SimElement {
   const element = BASELINE_ARCHITECTURE.elements.find((candidate) => candidate.id === id)
   if (element === undefined) throw new Error(`기준 예시에 ${id} 가 없다`)
-  return { ...element, x: COLUMN * column, y: 0 }
+  return element
 }
 
 // 발생원의 처음 초당 요청 수를 바꾼다
@@ -36,10 +35,10 @@ const API_DB: Architecture = {
   duration: DEFAULT_DURATION,
   cluster: DEFAULT_CLUSTER,
   elements: [
-    withTraffic(fromBaseline('user', 0), 200),
-    fromBaseline('alb', 1),
-    fromBaseline('api', 2),
-    fromBaseline('db', 3),
+    withTraffic(fromBaseline('user'), 200),
+    fromBaseline('alb'),
+    fromBaseline('api'),
+    { ...fromBaseline('db'), x: 740 }, // 캐시가 없어 데이터 서브넷의 첫 자리
   ],
   connections: [createConnection('c1', 'user', 'alb'), createConnection('c2', 'alb', 'api'), createConnection('c3', 'api', 'db')],
 }
@@ -50,11 +49,11 @@ const CACHED_API: Architecture = {
   duration: DEFAULT_DURATION,
   cluster: DEFAULT_CLUSTER,
   elements: [
-    fromBaseline('user', 0),
-    fromBaseline('alb', 1),
-    fromBaseline('api', 2),
-    fromBaseline('cache', 3),
-    fromBaseline('db', 4),
+    fromBaseline('user'),
+    fromBaseline('alb'),
+    fromBaseline('api'),
+    fromBaseline('cache'),
+    fromBaseline('db'),
   ],
   connections: [
     createConnection('c1', 'user', 'alb'),
@@ -82,18 +81,18 @@ const AUTOSCALE_API: Architecture = {
       kind: 'source',
       settings: { requestsPerSecond: 600, shape: 'spike' },
     },
-    fromBaseline('alb', 1),
+    fromBaseline('alb'),
     // 제품 기본값에서 파드 3, 자동 확장 켬
     {
       id: 'api',
       name: 'API 서버',
-      x: COLUMN * 2,
+      x: 480,
       y: 0,
       product: 'eks',
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 3, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true } },
     },
-    createElement('rdsLarge', { id: 'db', name: 'DB', x: COLUMN * 3, y: 0 }),
+    createElement('rdsLarge', { id: 'db', name: 'DB', x: 740, y: 0 }),
   ],
   connections: [createConnection('c1', 'user', 'alb'), createConnection('c2', 'alb', 'api'), createConnection('c3', 'api', 'db')],
 }
@@ -104,7 +103,6 @@ const AUTOSCALE_API: Architecture = {
 // 워커 파드 하나가 초당 100(동시 처리 8 ÷ (자기 일 60ms + DB 20ms))이라 여덟이면 800 이 DB 로 간다. RDS 보통(800)이면 100% 라 크게(1,600)다
 // 두 EKS 가 한 클러스터를 나눠 쓴다(SPEC-010 "예시"). 노드 최대는 합치는 규칙대로 더한 20
 // 노드 최소가 3 인 까닭: API 서버의 파드 여덟이 노드 둘을 채운다. 1 이면 깨어난 워커가 놓일 자리가 없어 노드가 뜨는 1분을 더 기다린다(2:00 이 아니라 3:00 부터 비운다)
-// 자리: 윗줄(오른쪽으로) 사용자 → API 서버, 아랫줄(왼쪽으로) 워커 → DB, 그 사이의 큐는 틀의 오른쪽 밖. 한 줄이면 두 EKS 사이의 큐가 클러스터의 틀 안에 들어온다
 const IDLE_WORKER_CLUSTER: ClusterSettings = { nodes: { ...DEFAULT_CLUSTER.nodes, min: 3, max: 20 } }
 const IDLE_WORKER: Architecture = {
   duration: DEFAULT_DURATION,
@@ -119,14 +117,14 @@ const IDLE_WORKER: Architecture = {
       kind: 'source',
       settings: { requestsPerSecond: 300, shape: 'burst' },
     },
-    createElement('eks', { id: 'api', name: 'API 서버', x: 320, y: 0 }),
-    createElement('sqs', { id: 'queue', name: '큐', x: 520, y: ROW / 2 }),
+    createElement('eks', { id: 'api', name: 'API 서버', x: 420, y: 0 }),
+    createElement('sqs', { id: 'queue', name: '큐', x: 180, y: 400 }),
     // 큐 기준의 기본값에서 파드 최대만 8. 0개로 시작한다
     {
       id: 'worker',
       name: '워커',
-      x: 180,
-      y: ROW,
+      x: 420,
+      y: 180,
       product: 'eks',
       kind: 'compute',
       settings: {
@@ -135,7 +133,7 @@ const IDLE_WORKER: Architecture = {
         autoscale: { ...PRODUCTS.eks.settings.autoscale, ...POD_METHOD_DEFAULTS.queue.values, enabled: true, method: 'queue', max: 8 },
       },
     },
-    createElement('rdsLarge', { id: 'db', name: 'DB', x: 0, y: ROW }),
+    createElement('rdsLarge', { id: 'db', name: 'DB', x: 680, y: 180 }),
   ],
   connections: [
     createConnection('c1', 'user', 'api'),
@@ -150,7 +148,6 @@ const IDLE_WORKER: Architecture = {
 // api 둘과 worker 여섯이 노드 둘을 꽉 채워, 1:15 에 만든 api 의 파드 넷이 모두 Pending 이다. 2:15 에 노드가 떠 놓이고, 2:45 부터 돌아 따라잡는다
 // 원하는 수가 첫 확인에 만들 수 있는 여섯(2 + 4)과 같아 한 번에 다 만든다. 그래서 부르는 노드도 하나이고 장면이 한 번만 지나간다
 // 클러스터는 기본값이다: 노드 최대 10 의 마흔 자리에 api 의 파드 최대 30 과 worker 여섯이 다 들어간다
-// 자리: api 를 worker 보다 오른쪽 위에 두어, api 로 들어오는 선 끝의 Service 이름표가 틀의 선에 걸치지 않고 안에 든다. 큐는 틀의 오른쪽 밖, 두 줄의 가운데다
 const SHARED_NODES: Architecture = {
   duration: DEFAULT_DURATION,
   cluster: DEFAULT_CLUSTER,
@@ -164,22 +161,22 @@ const SHARED_NODES: Architecture = {
       kind: 'source',
       settings: { requestsPerSecond: 500, shape: 'spike' },
     },
-    createElement('alb', { id: 'alb', name: 'ALB', x: COLUMN, y: 0 }),
+    createElement('alb', { id: 'alb', name: 'ALB', x: 220, y: 0 }),
     {
       id: 'api',
       name: 'api',
-      x: 520,
+      x: 480,
       y: 0,
       product: 'eks',
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 2, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true } },
     },
-    createElement('sqs', { id: 'queue', name: '큐', x: 720, y: ROW / 2 }),
+    createElement('sqs', { id: 'queue', name: '큐', x: 240, y: 400 }),
     {
       id: 'worker',
       name: 'worker',
-      x: 380,
-      y: ROW,
+      x: 480,
+      y: 180,
       product: 'eks',
       kind: 'compute',
       settings: { ...PRODUCTS.eks.settings, count: 6 },
@@ -211,13 +208,13 @@ const MEMORY_WORKER: Architecture = {
       kind: 'source',
       settings: { requestsPerSecond: 1000, shape: 'spike' },
     },
-    createElement('lambda', { id: 'intake', name: '접수', x: COLUMN, y: 0 }),
-    createElement('sqs', { id: 'queue', name: '큐', x: COLUMN * 2, y: 0 }),
+    createElement('lambda', { id: 'intake', name: '접수', x: 420, y: 0 }),
+    createElement('sqs', { id: 'queue', name: '큐', x: 180, y: 400 }),
     {
       id: 'worker',
       name: '워커',
-      x: COLUMN * 3,
-      y: 0,
+      x: 520,
+      y: 180,
       product: 'eks',
       kind: 'compute',
       settings: {

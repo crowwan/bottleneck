@@ -5,7 +5,7 @@ import type { Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createEditor, endBatch } from './editor'
 import { createEditorStore } from './editorStore'
-import { moveBy } from './moves'
+import { nudge } from './moves'
 
 describe('SPEC-003 놓고 잇기 — 편집 상태 저장소', () => {
   it('고치면 계산 쪽(onPresent)이 화면 쪽(구독)보다 먼저 새 아키텍처를 받는다(새 요소의 블록이 계산에 없는 채로 그려지지 않게)', () => {
@@ -15,7 +15,7 @@ describe('SPEC-003 놓고 잇기 — 편집 상태 저장소', () => {
     })
     store.subscribe(() => order.push('화면'))
 
-    store.update((editor) => moveBy(editor, ['db'], 20, 0))
+    store.update((editor) => nudge(editor, ['db'], 20, 0).editor)
 
     expect(order).toEqual(['계산:이미 바뀜', '화면'])
   })
@@ -25,7 +25,7 @@ describe('SPEC-003 놓고 잇기 — 편집 상태 저장소', () => {
     let notified = 0
     const store = createEditorStore(createEditor(BASELINE_ARCHITECTURE), (architecture) => presents.push(architecture))
     store.subscribe(() => (notified += 1))
-    store.update((editor) => moveBy(editor, ['db'], 20, 0))
+    store.update((editor) => nudge(editor, ['db'], 20, 0).editor)
 
     store.update(endBatch)
 
@@ -52,7 +52,7 @@ describe('SPEC-003 놓고 잇기 — 편집 상태 저장소', () => {
     const unsubscribe = store.subscribe(() => (notified += 1))
     unsubscribe()
 
-    store.update((editor) => moveBy(editor, ['db'], 20, 0))
+    store.update((editor) => nudge(editor, ['db'], 20, 0).editor)
 
     expect(notified).toBe(0)
   })

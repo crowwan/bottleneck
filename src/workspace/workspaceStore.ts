@@ -8,7 +8,7 @@ import type { Timer } from '../timer'
 import { createDeferredSaver } from './deferredSaver'
 import { saveWorkspace, type KeyValueStorage } from './storage'
 import type { WorkDocument } from './document'
-import { changeCurrent, openDocument, restoreKept, type Workspace } from './workspace'
+import { changeCurrent, declineTidy, openDocument, restoreKept, type Workspace } from './workspace'
 
 // 브라우저에 저장되고 있는가(이름 메뉴의 한 줄 "이 브라우저에 저절로 저장됩니다" / "저장하지 못하고 있습니다")
 export type SaveState = 'saved' | 'failing'
@@ -35,6 +35,8 @@ export type WorkspaceStore = {
   restore(): boolean | null
   // 지금 문서의 이름을 바꾼다(고친 것이 된다, 되돌리기 기록에는 들어가지 않는다). 같은 이름이면 아무 일도 없다
   rename(name: string): void
+  // 틀이 겹친다는 알림을 사람이 닫았다(SPEC-016). 지금 문서에 적혀 새로 고치거나 되살려도 남는다
+  declineTidy(): void
 }
 
 export function createWorkspaceStore(options: {
@@ -81,6 +83,9 @@ export function createWorkspaceStore(options: {
     },
     rename(name) {
       change(changeCurrent(snapshot.workspace, { name }))
+    },
+    declineTidy() {
+      change(declineTidy(snapshot.workspace))
     },
     open(document) {
       const opened = openDocument(snapshot.workspace, document)

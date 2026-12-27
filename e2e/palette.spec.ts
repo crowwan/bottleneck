@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { expectInView, opened, shownBlocksOf } from './docPage'
+import { emptyFloorPoint, expectInView, innerAreaOf, openBlank, opened, openTraffic, shownBlocksOf, trafficSheetOf } from './docPage'
 
 // SPEC-003 놓기 줄에서 놓기 가운데 실제 배치가 있어야 확인되는 것: 끌어다 놓은 자리(20px 격자, 블록 가운데가 포인터에),
 // 끄는 동안의 요소가 포인터를 따라다니는지, 캔버스 밖·Esc, 누르기·Enter 로 보이는 곳의 가운데(밀고 확대한 뒤에도).
@@ -30,7 +30,7 @@ function paletteButton(page: Page, name: string): Locator {
 }
 
 function panelOf(page: Page): Locator {
-  return page.getByRole('complementary', { name: '설정' })
+  return page.getByRole('region', { name: '고른 것' })
 }
 
 // 끄는 동안의 요소는 장식(aria-hidden)이라 역할이 없어 놓일 이름 글자로 찾는다
@@ -78,11 +78,11 @@ async function startDrag(page: Page, kind: string, to: Point): Promise<void> {
   await page.mouse.move(to.x, to.y, { steps: 10 })
 }
 
-// 블록이 없는 바닥의 한 점(캔버스 아래쪽 왼쪽 가까이, 기준 예시의 블록은 위쪽 두 줄에 있다).
+// 블록이 없는 바닥의 한 점(왼쪽 아래, 조작 조각 위. 기준 예시의 아랫줄은 큐부터라 왼쪽이 비어 있다).
 // 여기에 놓은 블록은 기준 예시의 어떤 블록과도 겹치지 않아(SPEC-003 #73) 비키지 않고 그 자리에 놓인다
 async function floorPoint(page: Page): Promise<Point> {
   const canvas = await boxOf(canvasOf(page))
-  return { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height - 100 }
+  return { x: canvas.x + canvas.width * 0.3, y: canvas.y + canvas.height - 230 }
 }
 
 // 블록과 그 아래 이름표를 함께 덮는 화면 상자(이름표는 장식이라 글자로 찾는다)
@@ -115,12 +115,12 @@ async function overlappingWith(page: Page, name: string): Promise<string[]> {
   return found
 }
 
-// 캔버스의 빈 곳(왼쪽 위)을 끌어 (dx, dy) 만큼 민다
+// 캔버스의 빈 곳을 끌어 (dx, dy) 만큼 민다
 async function panBy(page: Page, dx: number, dy: number): Promise<void> {
-  const canvas = await boxOf(canvasOf(page))
-  await page.mouse.move(canvas.x + 24, canvas.y + 24)
+  const floor = await emptyFloorPoint(page)
+  await page.mouse.move(floor.x, floor.y)
   await page.mouse.down()
-  await page.mouse.move(canvas.x + 24 + dx, canvas.y + 24 + dy, { steps: 8 })
+  await page.mouse.move(floor.x + dx, floor.y + dy, { steps: 8 })
   await page.mouse.up()
 }
 
@@ -169,11 +169,15 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
   test('AC-4 캔버스에 놓으면 그 자리(20px 격자, 블록 가운데가 포인터)에 첫 제품 EKS 가 하나 생기고 고른 상태가 된다', async ({
     page,
   }) => {
-    const floor = await floorPoint(page)
+    // 발생원 하나를 먼저 놓아 배율과 격자의 기준으로 삼는다
+    await openBlank(page)
+    await paletteButton(page, '발생원').click()
+    await page.keyboard.press('Escape')
+    const floor = { x: 900, y: 490 } // 리전 틀이 발생원에 닿지 않는 오른쪽
     await startDrag(page, '컴퓨트', floor)
     await page.mouse.up()
 
-    await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 1)
+    await expect(blocksOf(page)).toHaveCount(2)
     await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
     await expect(page.locator('.drag-ghost')).toHaveCount(0)
     await expectCenteredAt(page, 'EKS', floor)
@@ -182,24 +186,39 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
     await expect(panelOf(page)).toContainText('Deployment')
 
     // 놓은 뒤에는 올리면 뜨는 정보가 다시 뜬다
-    await page.mouse.move(...xy(centerOf(await boxOf(blockNamed(page, 'DB')))), { steps: 4 })
+    await page.mouse.move(...xy(centerOf(await boxOf(blockNamed(page, '사용자')))), { steps: 4 })
     await expect(page.getByRole('tooltip')).toBeVisible()
   })
 
   test('캔버스 끝에 걸치게 끌어다 놓아도 화면이 움직이지 않는다', async ({ page }) => {
     const canvas = await boxOf(canvasOf(page))
-    const before = await boxOf(blockNamed(page, 'ALB'))
-    await startDrag(page, '컴퓨트', { x: canvas.x + canvas.width * 0.2, y: canvas.y + canvas.height - 10 })
+    await openBlank(page)
+    await paletteButton(page, '발생원').click()
+    await page.keyboard.press('Escape')
+    const before = await boxOf(blockNamed(page, '사용자'))
+    await startDrag(page, '컴퓨트', { x: canvas.x + 170, y: canvas.y + canvas.height - 10 })
     await page.mouse.up()
 
     await expect(blockNamed(page, 'EKS')).toHaveAccessibleName(/, 고름$/)
     await expect(blockNamed(page, 'EKS')).toBeVisible()
     const placed = await boxOf(blockNamed(page, 'EKS'))
     expect(placed.y + placed.height).toBeGreaterThan(canvas.y + canvas.height)
-    expect(await boxOf(blockNamed(page, 'ALB'))).toEqual(before)
+    expect(await boxOf(blockNamed(page, '사용자'))).toEqual(before)
   })
 
-  test('캔버스 밖(설정 패널)에 놓으면 아무것도 생기지 않는다', async ({ page }) => {
+  for (const piece of ['요약', '조작', '놓기']) {
+    test(`캔버스 위에 뜬 조각(${piece})에 놓으면 아무것도 생기지 않는다(SPEC-014)`, async ({ page }) => {
+      await startDrag(page, '큐', centerOf(await boxOf(page.getByRole('region', { name: piece, exact: true }))))
+      await expect(ghostNamed(page, 'SQS')).toBeVisible()
+      await page.mouse.up()
+
+      await expect(page.locator('.drag-ghost')).toHaveCount(0)
+      await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT)
+    })
+  }
+
+  test('캔버스 위에 뜬 카드에 놓으면 아무것도 생기지 않는다(SPEC-014)', async ({ page }) => {
+    await blockNamed(page, 'DB').click()
     await startDrag(page, '큐', centerOf(await boxOf(panelOf(page))))
     await expect(ghostNamed(page, 'SQS')).toBeVisible()
     await page.mouse.up()
@@ -220,37 +239,41 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 끌어다 놓기', () => {
 })
 
 test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
-  test('AC-5 종류를 누르면 캔버스에 보이는 곳의 가운데에 요소가 생기고 고른 상태가 된다', async ({ page }) => {
-    // 기준 예시를 아래로 밀어 보이는 곳의 가운데를 빈 바닥으로 둔다(가운데가 블록과 겹치면 비켜 놓인다 — AC-6)
-    await panBy(page, 0, 360)
-    await settled(page)
+  test('AC-5 빈 캔버스에서 종류를 누르면 보이는 곳의 가운데에 요소가 생기고 고른 상태가 된다(요소가 있으면 제 틀의 곁이다, SPEC-016)', async ({ page }) => {
+    await openBlank(page)
 
-    await paletteButton(page, '캐시').click()
+    await paletteButton(page, '발생원').click()
 
-    await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 1)
-    await expect(blockNamed(page, 'ElastiCache')).toHaveAccessibleName(/, 고름$/)
-    await expectCenteredAt(page, 'ElastiCache', centerOf(await boxOf(canvasOf(page))))
-    await expectOnGrid(page, 'ElastiCache')
+    await expect(blocksOf(page)).toHaveCount(1)
+    await expect(blockNamed(page, '사용자')).toHaveAccessibleName(/, 고름$/)
+    await expectCenteredAt(page, '사용자', centerOf(innerAreaOf(page)))
   })
 
   test('AC-5 캔버스를 밀고 확대한 뒤 Enter 를 눌러도 지금 보이는 곳의 가운데에 생긴다', async ({ page }) => {
     const canvas = await boxOf(canvasOf(page))
-    // 빈 곳(왼쪽 위)을 끌어 기준 예시를 오른쪽 아래로 밀고(보이는 곳의 가운데가 빈 바닥이 되게), 휠로 확대한다
+    // 처음 놓은 요소에 화면이 한 번 맞춰지므로, 놓았다가 지운 빈 캔버스에서 본다
+    await openBlank(page)
+    await paletteButton(page, '발생원').click()
+    await expect(blockNamed(page, '사용자')).toHaveAccessibleName(/, 고름$/)
+    await page.keyboard.press('Delete')
+    await expect(blocksOf(page)).toHaveCount(0)
+    // 요소가 없으므로 바닥의 점 격자로 배율을 본다
+    const gapOf = () => page.locator('.react-flow__background pattern').getAttribute('width').then(Number)
     await panBy(page, 160, 380)
-    const before = await zoomOf(page)
+    const before = await gapOf()
     await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.6)
     await page.mouse.wheel(0, -300)
-    await expect.poll(() => zoomOf(page)).toBeGreaterThan(before)
-    await settled(page)
+    await expect.poll(gapOf).toBeGreaterThan(before)
 
-    await paletteButton(page, 'DB').focus()
+    await paletteButton(page, '발생원').focus()
     await page.keyboard.press('Enter')
 
-    await expect(blockNamed(page, 'RDS 작게')).toHaveAccessibleName(/, 고름$/)
-    await expectCenteredAt(page, 'RDS 작게', centerOf(canvas))
+    await expect(blockNamed(page, '사용자')).toHaveAccessibleName(/, 고름$/)
+    expect(await zoomOf(page)).toBeGreaterThan(1)
+    await expectCenteredAt(page, '사용자', centerOf(innerAreaOf(page)))
   })
 
-  test('AC-6 기준 예시에서 종류를 누르면 보이는 곳의 가운데가 블록 사이라도 새 블록은 어떤 블록과도(이름표 포함) 겹치지 않는다', async ({
+  test('AC-6 기준 예시에서 종류를 누르면 새 블록은 어떤 블록과도(이름표 포함) 겹치지 않는다', async ({
     page,
   }) => {
     await paletteButton(page, '컴퓨트').click()
@@ -261,44 +284,45 @@ test.describe('SPEC-003 놓기 줄에서 놓기 — 누르기·Enter', () => {
   })
 
   test.describe('화면이 따라가지 않는 높은 화면', () => {
-    // 첫 번째 것을 따라 화면이 밀리면 두 번째는 새로 보이는 곳의 가운데부터 비킨다
     test.use({ viewport: { width: 1280, height: 1100 } })
 
-    test('AC-6 같은 종류를 두 번 누르면 "EKS", "EKS 2" 이고 두 번째는 겹치지 않게 오른쪽 아래로 (20, 20)씩 비켜 놓인다', async ({
+    test('AC-6 같은 종류를 두 번 누르면 "EKS", "EKS 2" 이고 두 번째는 첫 번째의 한 줄 아래에 놓인다(SPEC-016 으로 바뀜)', async ({
       page,
     }) => {
+      await openBlank(page)
       await paletteButton(page, '컴퓨트').click()
       await paletteButton(page, '컴퓨트').click()
 
-      await expect(blocksOf(page)).toHaveCount(ELEMENT_COUNT + 2)
+      await expect(blocksOf(page)).toHaveCount(2)
       await expect(blockNamed(page, 'EKS 2')).toHaveAccessibleName(/, 고름$/)
       expect(await overlappingWith(page, 'EKS 2')).toEqual([])
-      const zoom = await zoomOf(page)
       const [first, second] = await Promise.all([boxOf(blockNamed(page, 'EKS')), boxOf(blockNamed(page, 'EKS 2'))])
-      const dx = Math.round((second.x - first.x) / zoom)
-      const dy = Math.round((second.y - first.y) / zoom)
-      expect(dx).toBeGreaterThan(0)
-      expect(dx).toBe(dy)
-      expect(dx % GRID).toBe(0)
+      const zoom = first.width / BLOCK_W
+      expect([Math.round((second.x - first.x) / zoom), Math.round((second.y - first.y) / zoom)]).toEqual([0, 180])
     })
   })
 
   test('종류를 거듭 눌러 비켜 간 요소가 화면 밖이면 확대는 그대로 두고 화면이 따라간다', async ({ page }) => {
-    const [before, zoom] = [await boxOf(blockNamed(page, 'ALB')), await zoomOf(page)]
-    for (const name of ['EKS', 'EKS 2']) {
+    await openBlank(page)
+    await paletteButton(page, '컴퓨트').click()
+    const before = await boxOf(blockNamed(page, 'EKS'))
+    for (const name of ['EKS 2', 'EKS 3']) {
       await paletteButton(page, '컴퓨트').click()
       await expect(blockNamed(page, name)).toHaveAccessibleName(/, 고름$/)
       await expectInView(page, [name])
     }
-    expect((await boxOf(blockNamed(page, 'ALB'))).y).toBeLessThan(before.y)
-    expect(await zoomOf(page)).toBeCloseTo(zoom, 5)
+    const after = await boxOf(blockNamed(page, 'EKS'))
+    expect(after.y).toBeLessThan(before.y)
+    expect(after.width).toBeCloseTo(before.width, 3)
   })
 
-  test('AC-7 발생원을 놓으면 아래 조작 줄에 그 발생원의 트래픽 줄이 생겨 둘이 된다', async ({ page }) => {
-    const controls = page.getByRole('contentinfo')
+  test('AC-7 발생원을 놓으면 트래픽 판에 그 발생원의 줄이 생겨 둘이 된다', async ({ page }) => {
+    const controls = trafficSheetOf(page)
+    await openTraffic(page)
     await expect(controls.getByRole('slider')).toHaveCount(1)
 
     await paletteButton(page, '발생원').click()
+    await openTraffic(page) // 밖을 눌러 닫혔다
 
     await expect(controls.getByRole('slider')).toHaveCount(2)
     await expect(controls.getByRole('slider', { name: '사용자 2 트래픽' })).toBeVisible()

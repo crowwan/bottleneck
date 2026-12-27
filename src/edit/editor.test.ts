@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
 import { DEFAULT_CLUSTER } from '../sim/products'
-import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { BLANK_ARCHITECTURE, EXAMPLES } from '../sim/examples'
 import { validateArchitecture } from '../sim/validate'
 import type { EditCommand } from './commands'
@@ -20,7 +20,7 @@ import {
   type EditResult,
 } from './editor'
 
-const BASE = BASELINE_ARCHITECTURE
+const BASE = BASELINE_BEFORE_FRAMES // 가로 200 · 세로 180 간격의 두 줄. 옮기기와 비키기의 숫자를 이 간격으로 잰다
 
 function succeeded(result: EditResult) {
   if (!result.ok) throw new Error(`명령이 받아들여지지 않음: ${result.reason}`)
@@ -254,13 +254,13 @@ describe('SPEC-004 예시를 연 뒤 놓는 요소의 id', () => {
     // 요소·연결 id 가 e<n>·c<n> 과 0 붙은 숫자·글자로 섞인 파일(앞에서부터 기준 예시의 요소·연결 자리에)
     const elementIds = ['e01', 'e9x', 'svc', 'e2', 'api-1', 'db', 'e05', 'w']
     const connectionIds = ['c3', 'c02', 'link-a', 'c03x', 'flow', 'c7', 'zz']
-    const renamed = new Map(BASELINE_ARCHITECTURE.elements.map((element, index) => [element.id, elementIds[index]]))
+    const renamed = new Map(BASE.elements.map((element, index) => [element.id, elementIds[index]]))
     const idOf = (id: string): string => renamed.get(id) ?? id
     const file: Architecture = {
       duration: 300,
       cluster: DEFAULT_CLUSTER,
-      elements: BASELINE_ARCHITECTURE.elements.map((element) => ({ ...element, id: idOf(element.id) })),
-      connections: BASELINE_ARCHITECTURE.connections.map((connection, index) => ({
+      elements: BASE.elements.map((element) => ({ ...element, id: idOf(element.id) })),
+      connections: BASE.connections.map((connection, index) => ({
         ...connection,
         id: connectionIds[index],
         from: idOf(connection.from),

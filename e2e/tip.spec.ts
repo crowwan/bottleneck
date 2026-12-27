@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { importFile, opened } from './docPage'
+import { emptyFloorPoint, importFile, opened } from './docPage'
 
 // 올리면 뜨는 정보를 실제 배치에서 본다: 포인터 옆 간격, 따라오기, 화면 끝에서 뒤집힘(화면 밖으로 나가지 않음),
 // 키보드 포커스·Esc, 터치, 그리고 블록이 포인터를 받아도 캔버스 밀기·확대가 그대로인지.
@@ -53,12 +53,6 @@ async function expectInsideViewport(page: Page): Promise<void> {
   expect(tip.y).toBeGreaterThanOrEqual(EDGE - 0.5)
   expect(tip.x + tip.width).toBeLessThanOrEqual(viewport.width - EDGE + 0.5)
   expect(tip.y + tip.height).toBeLessThanOrEqual(viewport.height - EDGE + 0.5)
-}
-
-// 요소가 없는 바닥의 한 점(캔버스 왼쪽 위 가까이)
-async function emptyFloorPoint(page: Page): Promise<Point> {
-  const canvas = await boxOf(canvasOf(page))
-  return { x: canvas.x + 24, y: canvas.y + 24 }
 }
 
 async function drag(page: Page, from: Point, by: Point): Promise<void> {

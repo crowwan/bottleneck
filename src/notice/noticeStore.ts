@@ -26,8 +26,8 @@ export type NoticeStore = {
   showUntilClosed(text: string): void
   // 단추 하나와 닫기가 있고, 누르거나 닫거나 다음 알림이 올 때까지 남는 알림.
   // 단추를 누르면 알림이 사라지고 → action.run → onClosedByPerson 차례로 부른다. 닫기는 onClosedByPerson 만.
-  // 다른 알림에 밀리면 어느 것도 부르지 않는다
-  showWithAction(text: string, action: NoticeAction, onClosedByPerson: () => void): void
+  // 다른 알림에 밀리면 어느 것도 부르지 않는다. 돌려주는 것은 거두기다: 아직 떠 있으면 사라지고 아무것도 부르지 않는다
+  showWithAction(text: string, action: NoticeAction, onClosedByPerson: () => void): () => void
   // 사람이 닫기(×)를 눌렀다
   close(): void
 }
@@ -62,7 +62,7 @@ export function createNoticeStore(timer: Timer): NoticeStore {
     if (notice !== null && !notice.closable) hideTimer = timer.set(() => replace(null), NOTICE_MS)
   }
 
-  function showWithAction(text: string, action: NoticeAction, onClosedByPerson: () => void): void {
+  function showWithAction(text: string, action: NoticeAction, onClosedByPerson: () => void): () => void {
     const shown: Notice = {
       text,
       closable: true,
@@ -78,6 +78,9 @@ export function createNoticeStore(timer: Timer): NoticeStore {
       },
     }
     replace(shown, onClosedByPerson)
+    return () => {
+      if (notice === shown) replace(null)
+    }
   }
 
   function close(): void {

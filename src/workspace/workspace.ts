@@ -24,7 +24,13 @@ export function changeCurrent(
   const architecture = changes.architecture ?? current.architecture
   const name = changes.name ?? current.name
   if (architecture === current.architecture && name === current.name) return workspace
-  return { ...workspace, current: { name, architecture, modified: true } }
+  return { ...workspace, current: { ...current, name, architecture, modified: true } }
+}
+
+// 틀이 겹친다는 알림을 닫았다(SPEC-016). 문서를 고친 것은 아니다
+export function declineTidy(workspace: Workspace): Workspace {
+  if (workspace.current.tidyDeclined) return workspace
+  return { ...workspace, current: { ...workspace.current, tidyDeclined: true } }
 }
 
 // 다른 것을 연다. 지금 문서가 고친 것이면 방금 것 칸에 넣고(앞의 것은 버림), 아니면 칸은 그대로. 새 문서는 고친 것이 아니다

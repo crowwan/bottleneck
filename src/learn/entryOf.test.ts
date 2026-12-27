@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { KINDS, NODE_SCALE_METHODS, POD_SCALE_METHODS, type ConnectionMode } from '../sim/architecture'
 import { isProductId, PRODUCTS } from '../sim/products'
 import { ENTRY_BY_ID, type EntryId } from './entries'
-import { ENTRY_OF_CLUSTER, ENTRY_OF_MODE, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_PRODUCT } from './entryOf'
+import { ENTRY_OF_CLUSTER, ENTRY_OF_FRAME, ENTRY_OF_MODE, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_PRODUCT, ENTRY_OF_ZONE } from './entryOf'
 
 const nameOf = (id: EntryId) => ENTRY_BY_ID[id].name
 
@@ -37,6 +37,17 @@ describe('SPEC-011 요소 알아보기 — 가리키기', () => {
     const expected = { call: '호출', enqueue: '넣기와 꺼내기', dequeue: '넣기와 꺼내기' } satisfies Record<ConnectionMode, string>
     expect(Object.fromEntries(Object.entries(ENTRY_OF_MODE).map(([mode, id]) => [mode, nameOf(id)]))).toEqual(expected)
     expect(nameOf(ENTRY_OF_CLUSTER)).toBe('EKS')
+  })
+
+  it('SPEC-016 AC-7 구성도 틀의 이름표와 가용 영역이 가리키는 항목: 서브넷 셋은 같은 글이다', () => {
+    expect(Object.entries(ENTRY_OF_FRAME).map(([frame, id]) => [frame, nameOf(id)])).toEqual([
+      ['region', '리전'],
+      ['vpc', 'VPC'],
+      ['public', '서브넷'],
+      ['private', '서브넷'],
+      ['data', '서브넷'],
+    ])
+    expect(nameOf(ENTRY_OF_ZONE)).toBe('가용 영역')
   })
 
   it('AC-5 확장 방식마다 그 방식의 항목을 가리킨다', () => {

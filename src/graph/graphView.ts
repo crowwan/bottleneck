@@ -1,6 +1,7 @@
-// 기록·아키텍처·지금 결과 → 그래프가 그릴 값 (SPEC-005 "그래프 띠"). React 를 모르는 순수 함수.
-// 선(GraphData)의 "지금"은 마지막 점의 시각이고, 지금 선(GraphMarkerData)만 걸음마다의 시각을 따라간다.
-// 그래서 선은 새 점이 들어오거나 올 모양이 바뀔 때만 새로 만든다(createGraphReader)
+// 기록·아키텍처·지금 결과 → 그래프가 그릴 값 (SPEC-005 "그래프 띠", SPEC-014 "그래프"). React 를 모르는 순수 함수.
+// 기록 하나에서 둘을 만든다: 시험 전체(overview…)와 고른 요소(element…). 둘의 시간 축은 같다.
+// 선의 "지금"은 마지막 점의 시각이고, 지금 선(GraphMarkerData)만 걸음마다의 시각을 따라간다.
+// 그래서 선은 새 점이 들어오거나 올 모양이 바뀔 때만 새로 만든다(create…Reader)
 import { formatDuration, formatErrorRate } from '../display/format'
 import { K8S_WORDS } from '../display/k8sWords'
 import { formatAmount, formatWhole } from '../display/tipFormat'
@@ -10,8 +11,8 @@ import { SHAPE_CORNERS, sourceRateAt } from '../sim/shape'
 import type { SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
 import { axisRatio, nodeUpPlace } from './geometry'
-import type { BehindTime, GraphAxis, GraphData, GraphMarkerData, GraphNodeUp, GraphPoint, GraphSpan, LegendItem, PickedLines } from './graphData'
-import { elementValuesOf, type ElementPoint, type GraphHistory, type HistoryPoint, type NodeUp } from './history'
+import type { BehindTime, ElementData, GraphAxis, GraphMarkerData, GraphNodeUp, GraphPoint, GraphSpan, LabelLine, OverviewData, PickedLines } from './graphData'
+import type { ElementPoint, GraphHistory, HistoryPoint, NodeUp } from './history'
 
 const TICK_CELLS = 5
 // 가장 큰 값 위에 두는 여유
@@ -19,43 +20,22 @@ const HEADROOM = 1.2
 // 값이 없는 자리. 위 줄 요약의 "—" 와 같다
 const NO_VALUE = '—'
 
-const TRAFFIC_LEGEND: readonly LegendItem[] = [
-  { line: 'traffic', label: '트래픽' },
-  { line: 'upcoming', label: '올 모양' },
-]
+// 전체의 이름표에 선의 이름을 붙이는가. 범례가 있는 좁은 화면의 띠는 붙이지 않고 값만 적는다
+type LabelOptions = { readonly named: boolean }
+const VALUES_ONLY: LabelOptions = { named: false }
 
-// 고른 요소가 이름표에 내는 값. 기록의 점과 지금 결과가 모두 이 모양이다
-type PickedValues = Omit<ElementPoint, 'at'>
-
-// 선을 더 그릴 고른 요소. 고른 것이 없거나 발생원이면 null(발생원의 양은 이미 트래픽이다)
+// 요소 그래프를 그릴 고른 요소. 고른 것이 없거나 발생원이면 null(발생원의 양은 이미 전체의 트래픽이다)
 export function pickedElementOf({ elements }: Architecture, pickedId: string | null): SimElement | null {
   const picked = elements.find(({ id }) => id === pickedId)
   return picked === undefined || picked.kind === 'source' ? null : picked
 }
 
-// 범례: 고른 것에 따라 그리는 선만. hasLimit 은 고른 요소에 처리 한도가 있는가(큐면 보지 않는다), hasPrevious 는 앞 시험의 선이 있는가
-export function legendOf(picked: SimElement | null, hasLimit: boolean, hasPrevious = false): readonly LegendItem[] {
-  if (picked === null) return TRAFFIC_LEGEND
-  const previous: readonly LegendItem[] = hasPrevious ? [{ line: 'previous', label: '앞 시험' }] : []
-  if (picked.kind === 'queue') return [...TRAFFIC_LEGEND, { line: 'waiting', label: '쌓인 것' }, ...previous]
-  const incoming: LegendItem = { line: 'incoming', label: '들어오는 양' }
-  if (!hasLimit) return [...TRAFFIC_LEGEND, incoming, ...previous]
-  return [...TRAFFIC_LEGEND, incoming, { line: 'limit', label: '처리 한도' }, { line: 'behind', label: '못 따라간 동안' }, ...previous]
-}
-
-// 띠의 머리가 보이는 것: 범례와 못 따라간 동안의 길이(SPEC-008). 그래프를 접어도 보이므로 GraphData 와 따로 만든다.
-// 길이는 처리 한도가 있는 요소에만 있다(큐와 한도 없는 요소는 못 따라간다는 말이 없다).
+// 못 따라간 동안의 길이(SPEC-008). 처리 한도가 있는 요소에만 있다(큐와 한도 없는 요소는 못 따라간다는 말이 없다).
 // 큐에서 꺼내기만 하는 컴퓨트도 없다: 꺼낸 양은 처리 한도를 넘지 않아, 큐에 아무리 쌓여도 "없음"이라 잘 따라간 것으로 읽힌다
-export function stripHeadOf(architecture: Architecture, history: GraphHistory, picked: SimElement | null, hasLimit: boolean): { readonly legend: readonly LegendItem[]; readonly behindTime: BehindTime | null } {
-  if (picked === null) return { legend: legendOf(null, false), behindTime: null }
-  const now = history.readPoints(0, Infinity).at(-1)?.at ?? 0
+export function behindTimeOf(architecture: Architecture, history: GraphHistory, picked: SimElement, hasLimit: boolean): BehindTime | null {
+  if (picked.kind === 'queue' || !hasLimit || onlyDequeues(architecture, picked)) return null
   const past = history.readPrevious(picked.id)
-  const legend = legendOf(picked, hasLimit, previousLineOf(picked, past, axisAt(now, architecture.duration)) !== undefined)
-  if (picked.kind === 'queue' || !hasLimit || onlyDequeues(architecture, picked)) return { legend, behindTime: null }
-  return {
-    legend,
-    behindTime: { now: behindSecondsOf(history.readElement(picked.id, 0, Infinity)), previous: past.length === 0 ? null : behindSecondsOf(past) },
-  }
+  return { now: behindSecondsOf(history.readElement(picked.id, 0, Infinity)), previous: past.length === 0 ? null : behindSecondsOf(past) }
 }
 
 // 들어오는 연결이 있고 모두 큐에서 꺼내는 것인가
@@ -65,44 +45,44 @@ function onlyDequeues({ elements, connections }: Architecture, { id, kind }: Sim
   return upstreams.length > 0 && upstreams.every((upstream) => connectionMode(upstream.kind, kind) === 'dequeue')
 }
 
-// points·pickedPoints·nodeUps 는 기록이 가진 것 모두(시험 길이만큼). pickedPoints 는 고른 요소(picked)의 것이고, nodeUps 는 클러스터의 노드가 뜬 시각(Deployment 나 클러스터를 골랐을 때), previousPoints 는 고른 요소의 앞 시험의 점이다
-export function graphDataOf(
-  architecture: Architecture,
-  points: readonly HistoryPoint[],
-  picked: SimElement | null = null,
-  pickedPoints: readonly ElementPoint[] = [],
-  nodeUps: readonly NodeUp[] = [],
-  previousPoints: readonly ElementPoint[] = [],
-): GraphData {
+// points 는 기록이 가진 것 모두(시험 길이만큼)
+export function overviewDataOf(architecture: Architecture, points: readonly HistoryPoint[]): OverviewData {
   const { duration } = architecture
   const now = points.at(-1)?.at ?? 0
-  const axis = axisAt(now, duration)
   const traffic = points.map(({ at, traffic }): GraphPoint => [at, traffic])
   const upcoming = upcomingOf(connectedSettingsOf(architecture), duration, now)
-  const previous = picked ? previousLineOf(picked, previousPoints, axis) : undefined
-  const lines = picked && pickedLinesOf(picked, pickedPoints, previous)
   const response = responseLinesOf(points)
   return {
-    axis,
-    max: lines?.kind === 'load' ? scaleOf(traffic, upcoming, lines.incoming, lines.limit, previous ?? []) : scaleOf(traffic, upcoming),
+    axis: axisAt(now, duration),
+    max: scaleOf(traffic, upcoming),
     traffic,
     upcoming,
-    picked: lines,
     response: { lines: response, max: scaleOf(...response), down: spansOf(points, ({ down }) => down) },
-    nodeUps: labeledNodeUps(nodeUps, axis),
-    previous,
   }
 }
 
-// 지금 선과 이름표. 아직 돌지 않았으면 null.
-// 축이 밀린 뒤에는 선이 마지막 점의 시각까지라, 초 사이의 지금 선이 그래프 밖으로 나가지 않게 축의 끝에서 멈춘다
-export function nowMarkerOf(architecture: Architecture, result: SimResult, axis: GraphAxis, picked: SimElement | null = null): GraphMarkerData | null {
+// now 는 기록의 마지막 시각. pickedPoints 와 previousPoints 는 고른 요소의 지금 시험과 앞 시험의 점, nodeUps 는 클러스터의 노드가 뜬 시각(Deployment 일 때)
+export function elementDataOf(
+  duration: number,
+  now: number,
+  picked: SimElement,
+  pickedPoints: readonly ElementPoint[],
+  nodeUps: readonly NodeUp[] = [],
+  previousPoints: readonly ElementPoint[] = [],
+): ElementData {
+  const axis = axisAt(now, duration)
+  const previous = previousLineOf(picked, previousPoints, axis)
+  return { axis, picked: pickedLinesOf(picked, pickedPoints, previous), nodeUps: labeledNodeUps(nodeUps, axis), previous }
+}
+
+// 지금 선과 이름표. 아직 돌지 않았으면 null. 이름을 붙이면 트래픽의 값은 적지 않는다(발생원의 블록과 조작 조각에 있다, SPEC-014 "글자의 위계와 되풀이")
+export function overviewNowOf(architecture: Architecture, result: SimResult, axis: GraphAxis, { named } = VALUES_ONLY): GraphMarkerData | null {
   if (result.time === 0) return null
   const { traffic, responseTime, errorRate } = connectedLoadOf(architecture, result)
-  const element = picked ? result.elements.get(picked.id) : undefined
+  const names: readonly LabelLine[] = [{ line: 'traffic', text: '트래픽' }, ...(result.time < architecture.duration ? [{ line: 'upcoming', text: '올 모양' } as const] : [])]
   return {
-    at: Math.min(result.time, axis.end),
-    rate: picked ? pickedText(picked, element && elementValuesOf(element)) : [trafficText(traffic)],
+    at: insideAxis(result.time, axis),
+    rate: named ? names : [{ text: trafficText(traffic) }],
     response: responseText(responseTime, errorRate),
     down: result.firstDown !== null,
   }
@@ -110,41 +90,81 @@ export function nowMarkerOf(architecture: Architecture, result: SimResult, axis:
 
 // 포인터를 올린 자리(축의 비율)의 선과 이름표. 기록이 초마다라 선은 정수 초에 선다.
 // 지난 시각은 기록의 그 초 값, 지나지 않은 시각은 올 모양의 값만이다
-export function pointerMarkerOf(architecture: Architecture, history: GraphHistory, axis: GraphAxis, ratio: number, picked: SimElement | null): GraphMarkerData {
-  const at = Math.round(axis.start + ratio * (axis.end - axis.start))
-  const next = history.readPoints(at, Infinity).at(0)
-  if (next === undefined) {
-    const rate = trafficRateAt(connectedSettingsOf(architecture), architecture.duration, at)
-    return { at, rate: [trafficText(rate)], response: null, down: false }
+export function overviewPointerOf(architecture: Architecture, history: GraphHistory, axis: GraphAxis, ratio: number, { named } = VALUES_ONLY): GraphMarkerData {
+  const at = secondAt(axis, ratio)
+  const point = pastPointAt(history, at)
+  if (point === null) {
+    const text = trafficText(trafficRateAt(connectedSettingsOf(architecture), architecture.duration, at))
+    return { at, rate: [named ? { line: 'upcoming', text: `올 모양 ${text}` } : { text }], response: null, down: false }
   }
-  // 그 초의 점이 없으면(건너뛴 초) 바로 앞의 점, 첫 점보다 앞이면(0:00) 첫 점이다
-  const point = history.readPoints(0, at).at(-1) ?? next
+  const text = trafficText(point.traffic)
   return {
     at: point.at,
-    rate: picked ? pickedText(picked, history.readElement(picked.id, point.at, point.at).at(0)) : [trafficText(point.traffic)],
+    rate: [named ? { line: 'traffic', text: `트래픽 ${text}` } : { text }],
     response: responseText(point.responseTime, point.errorRate),
     down: point.down,
   }
 }
 
-// 기록을 읽어 그릴 값을 만든다. 기록·올 모양(이어진 발생원의 설정·시험 길이)·고른 것이 그대로면 앞의 객체를 그대로 준다.
-// clusterPicked 는 클러스터를 골랐는가(SPEC-010): 고른 것이 없을 때의 선에 노드가 뜬 시각만 더한다
-export function createGraphReader(history: GraphHistory): (architecture: Architecture, picked?: SimElement | null, clusterPicked?: boolean) => GraphData {
-  let last: { revision: number; duration: number; sources: readonly SourceSettings[]; pickedId: string | null; showsNodes: boolean; data: GraphData } | null = null
-  return (architecture, picked = null, clusterPicked = false) => {
+// 요소 그래프의 지금 선과 그린 선의 이름. 값은 카드의 "지금"에 있어 적지 않는다(SPEC-014 "글자의 위계와 되풀이")
+export function elementNowOf(time: number, { axis, picked, previous }: ElementData): GraphMarkerData | null {
+  if (time === 0) return null
+  const lines: LabelLine[] = picked.kind === 'queue' ? [{ line: 'waiting', text: '쌓임' }] : [{ line: 'incoming', text: '들어오는 양' }]
+  if (picked.kind === 'load' && picked.limit.length > 0) lines.push({ line: 'limit', text: '처리 한도' })
+  if (previous) lines.push({ line: 'previous', text: '앞 시험' })
+  return { at: insideAxis(time, axis), rate: lines, response: null, down: false }
+}
+
+// 요소 그래프의 포인터 선과 그때의 값. 값이 없는 시각(지나지 않음, 놓기 전)이면 "—"
+export function elementPointerOf(history: GraphHistory, axis: GraphAxis, ratio: number, picked: SimElement): GraphMarkerData {
+  const second = secondAt(axis, ratio)
+  const at = pastPointAt(history, second)?.at
+  const values = at === undefined ? undefined : history.readElement(picked.id, at, at).at(0)
+  return { at: at ?? second, rate: pickedText(picked, values), response: null, down: false }
+}
+
+// 기록을 읽어 시험 전체의 그릴 값을 만든다. 기록과 올 모양(이어진 발생원의 설정·시험 길이)이 그대로면 앞의 객체를 그대로 준다.
+// 그래프 판과 작은 그래프가 하나를 같이 쓴다
+export function createOverviewReader(history: GraphHistory): (architecture: Architecture) => OverviewData {
+  let last: { revision: number; duration: number; sources: readonly SourceSettings[]; data: OverviewData } | null = null
+  return (architecture) => {
     const revision = history.getRevision()
     const { duration } = architecture
     const sources = connectedSettingsOf(architecture)
-    const pickedId = picked?.id ?? null
-    const showsNodes = clusterPicked || (picked !== null && isDeployment(picked)) // 고른 채 제품을 바꾸면 달라진다
-    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && last.showsNodes === showsNodes && sameItems(last.sources, sources)) return last.data
-    const pickedPoints = pickedId === null ? [] : history.readElement(pickedId, 0, Infinity)
-    const nodeUps = showsNodes ? history.readNodeUps(0, Infinity) : []
-    const previousPoints = pickedId === null ? [] : history.readPrevious(pickedId)
-    const data = graphDataOf(architecture, history.readPoints(0, Infinity), picked, pickedPoints, nodeUps, previousPoints)
-    last = { revision, duration, sources, pickedId, showsNodes, data }
+    if (last?.revision === revision && last.duration === duration && sameItems(last.sources, sources)) return last.data
+    last = { revision, duration, sources, data: overviewDataOf(architecture, history.readPoints(0, Infinity)) }
     return last.data
   }
+}
+
+// 기록을 읽어 고른 요소의 그릴 값을 만든다. 기록·시험 길이·고른 요소가 그대로면 앞의 객체를 그대로 준다
+export function createElementReader(history: GraphHistory): (architecture: Architecture, picked: SimElement) => ElementData {
+  let last: { revision: number; duration: number; pickedId: string; showsNodes: boolean; data: ElementData } | null = null
+  return ({ duration }, picked) => {
+    const revision = history.getRevision()
+    const pickedId = picked.id
+    const showsNodes = isDeployment(picked) // 고른 채 제품을 바꾸면 달라진다
+    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && last.showsNodes === showsNodes) return last.data
+    const now = history.readPoints(0, Infinity).at(-1)?.at ?? 0
+    const nodeUps = showsNodes ? history.readNodeUps(0, Infinity) : []
+    last = { revision, duration, pickedId, showsNodes, data: elementDataOf(duration, now, picked, history.readElement(pickedId, 0, Infinity), nodeUps, history.readPrevious(pickedId)) }
+    return last.data
+  }
+}
+
+// 축이 밀린 뒤에는 선이 마지막 점의 시각까지라, 초 사이의 지금 선이 그래프 밖으로 나가지 않게 축의 끝에서 멈춘다
+function insideAxis(time: number, { end }: GraphAxis): number {
+  return Math.min(time, end)
+}
+
+function secondAt({ start, end }: GraphAxis, ratio: number): number {
+  return Math.round(start + ratio * (end - start))
+}
+
+// 그 초의 점. 없으면(건너뛴 초) 바로 앞의 점, 첫 점보다 앞이면(0:00) 첫 점이다. 지나지 않은 시각이면 null
+function pastPointAt(history: GraphHistory, at: number): HistoryPoint | null {
+  const next = history.readPoints(at, Infinity).at(0)
+  return next === undefined ? null : (history.readPoints(0, at).at(-1) ?? next)
 }
 
 function connectedSettingsOf(architecture: Architecture): SourceSettings[] {
@@ -165,18 +185,15 @@ function axisAt(now: number, duration: number): GraphAxis {
   return { start, end, ticks }
 }
 
-// 고른 요소의 선. 큐의 눈금은 앞 시험의 쌓인 것도 담는다
+// 고른 요소의 선. 눈금은 앞 시험의 선도 담는다
 function pickedLinesOf({ kind }: SimElement, points: readonly ElementPoint[], previous: readonly GraphPoint[] = []): PickedLines {
   if (kind === 'queue') {
     const waiting = waitingOf(points)
-    return { kind: 'queue', waiting, max: scaleOf(waiting, previous) }
+    return { kind: 'queue', max: scaleOf(waiting, previous), waiting }
   }
-  return {
-    kind: 'load',
-    incoming: points.map(({ at, incoming }): GraphPoint => [at, incoming]),
-    limit: limitOf(points),
-    behind: behindSpansOf(points),
-  }
+  const incoming = points.map(({ at, incoming }): GraphPoint => [at, incoming])
+  const limit = limitOf(points)
+  return { kind: 'load', max: scaleOf(incoming, limit, previous), incoming, limit, behind: behindSpansOf(points) }
 }
 
 // 앞 시험의 선(SPEC-008): 처리 한도, 큐면 쌓인 것. 지금 축에 드는 점만 — 보이지 않는 값이 눈금을 키우지 않는다. 그릴 점이 없으면 undefined
@@ -194,7 +211,7 @@ function limitOf(points: readonly ElementPoint[]): GraphPoint[] {
   return points.flatMap(({ at, capacity }): GraphPoint[] => (capacity === null ? [] : [[at, capacity]]))
 }
 
-// 못 따라간 동안: 들어오는 양이 처리 한도를 넘은 구간들. 그래프의 면과 띠 머리의 길이가 같은 것을 쓴다
+// 못 따라간 동안: 들어오는 양이 처리 한도를 넘은 구간들. 그래프의 면과 그 아래의 길이가 같은 것을 쓴다
 function behindSpansOf(points: readonly ElementPoint[]): GraphSpan[] {
   return spansOf(points, ({ incoming, capacity }) => capacity !== null && isOver(incoming, capacity))
 }
@@ -285,18 +302,17 @@ function trafficText(rate: number): string {
   return `초당 ${formatAmount(rate)}`
 }
 
-// 고른 요소의 이름표: 큐는 쌓인 것, 나머지는 들어오는 양과 (있으면) 처리 한도, 컴퓨트면 개수(EKS 는 파드)와 뜨는 중인 개수.
-// 자리 없는 파드가 있으면 셋째 줄이다. 둘째 줄에 이으면 짧은 그래프의 반을 넘고, 이 수에는 위 끝이 없다(100만도 된다).
-// 그때의 값이 없으면(놓기 전의 시각, 놓고 아직 돌지 않음) "—"
-function pickedText({ kind }: SimElement, values: PickedValues | undefined): string[] {
-  if (kind === 'queue') return [`쌓임 ${values ? formatWhole(values.queue) : NO_VALUE}`]
-  if (values === undefined) return [`초당 ${NO_VALUE}`]
-  const incoming = trafficText(values.incoming)
+// 고른 요소의 포인터 이름표: 큐는 쌓인 것, 나머지는 들어오는 양과 (있으면) 처리 한도, 컴퓨트면 개수(EKS 는 파드)와 뜨는 중인 개수.
+// 자리 없는 파드가 있으면 셋째 줄이다. 둘째 줄에 이으면 카드의 폭을 넘고, 이 수에는 위 끝이 없다(100만도 된다)
+function pickedText({ kind }: SimElement, values: ElementPoint | undefined): LabelLine[] {
+  if (kind === 'queue') return [{ line: 'waiting', text: `쌓임 ${values ? formatWhole(values.queue) : NO_VALUE}` }]
+  if (values === undefined) return [{ line: 'incoming', text: `들어오는 양 ${NO_VALUE}` }]
+  const incoming: LabelLine = { line: 'incoming', text: `들어오는 양 ${trafficText(values.incoming)}` }
   const limit = values.capacity === null ? [] : [`처리 한도 ${formatAmount(values.capacity)}`]
   const count = values.count === null ? [] : [`${values.unplaced === null ? '개수' : '파드'} ${formatWhole(values.count)}${values.starting ? `+${formatWhole(values.starting)}` : ''}`]
-  const detail = [...limit, ...count].join(' · ')
-  const unplaced = values.unplaced ? [`${K8S_WORDS.pending.word} ${formatWhole(values.unplaced)}`] : []
-  return [incoming, ...(detail === '' ? [] : [detail]), ...unplaced]
+  const detail: LabelLine = { line: limit.length > 0 ? 'limit' : undefined, text: [...limit, ...count].join(' · ') }
+  const unplaced = values.unplaced ? [{ text: `${K8S_WORDS.pending.word} ${formatWhole(values.unplaced)}` }] : []
+  return [incoming, ...(detail.text === '' ? [] : [detail]), ...unplaced]
 }
 
 // 위 줄 요약과 같은 값·표기(보내는 요청이 없으면 "—"). 오류가 없으면 오류율을 적지 않는다

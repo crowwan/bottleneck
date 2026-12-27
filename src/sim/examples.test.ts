@@ -80,11 +80,11 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
     )
   })
 
-  it('AC-16 Deployment 가 하나인 예시의 요소는 기준 예시의 가로 간격(200)으로 왼쪽에서 오른쪽 한 줄에 놓인다', () => {
-    for (const id of ['apiDb', 'cachedApi', 'autoscaleApi', 'memoryWorker'] as const) {
+  it('AC-16 큐가 없는 예시의 요소는 왼쪽에서 오른쪽 한 줄에 놓인다(간격은 SPEC-016 의 정리가 정한다)', () => {
+    for (const id of ['apiDb', 'cachedApi', 'autoscaleApi'] as const) {
       const elements = exampleById(id).architecture.elements
       expect(elements.map((element) => element.y), id).toEqual(elements.map(() => 0))
-      expect(elements.map((element) => element.x), id).toEqual(elements.map((_, index) => index * 200))
+      expect(elements.map((element) => element.x), id).toEqual(elements.map(({ x }) => x).sort((a, b) => a - b))
     }
   })
 

@@ -5,10 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { exampleById } from './sim/examples'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualScreenWidth } from './test/frames'
+import { openGroup, queryCard } from './test/frame'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
-
-const HINT = '요소나 연결 선을 고르면 설정이 여기에 나옵니다'
 
 function renderApp(screenWidth: ManualScreenWidth = manualScreenWidth(true)): void {
   const frames = manualFrames()
@@ -52,19 +51,16 @@ function selectedConnections(): HTMLElement[] {
 }
 
 function panel(): HTMLElement {
-  return screen.getByRole('complementary', { name: '설정' })
+  return screen.getByRole('region', { name: '고른 것' })
 }
 
-function strip(): HTMLElement {
-  return screen.getByRole('region', { name: '그래프' })
-}
-
-function legend(): Array<string | null> {
-  return within(strip()).getAllByRole('listitem').map((item) => item.textContent)
+// 카드의 "그래프" 구역. 없으면 null
+function elementGraph(): HTMLElement | null {
+  return screen.queryByRole('group', { name: '그래프' })
 }
 
 function clusters(): HTMLElement[] {
-  return within(strip()).queryAllByRole('img', { name: /^EKS 클러스터\. / })
+  return screen.queryAllByRole('img', { name: /^EKS 클러스터\. / })
 }
 
 function shownConnectPoints(): HTMLElement[] {
@@ -131,7 +127,7 @@ describe('SPEC-009 여럿 고르기 — 키보드', () => {
 
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(selectedNames()).toEqual([])
-    expect(panel()).toHaveTextContent(HINT)
+    expect(queryCard()).not.toBeInTheDocument()
   })
 
   it('AC-11 이름 칸에 포커스가 있으면 모두 고르기는 칸의 것이다', () => {
@@ -187,20 +183,21 @@ describe('SPEC-009 여럿 고르기 — 여럿을 고른 동안', () => {
 
     expect(within(panel()).getByRole('heading', { name: '요소 3개' })).toBeInTheDocument()
     expect(within(panel()).getByText('컴퓨트 2 · 큐 1')).toBeInTheDocument()
-    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['복제', '지우기'])
+    expect(within(panel()).getAllByRole('button').map((button) => button.textContent)).toEqual(['지우기', '복제'])
     for (const role of ['textbox', 'combobox', 'slider']) expect(within(panel()).queryByRole(role)).not.toBeInTheDocument()
   })
 
-  it('AC-21 그래프와 클러스터 칸이 고른 요소가 없을 때와 같다', () => {
+  it('AC-21 카드에 요소 그래프도 클러스터 칸도 없다(SPEC-014 로 바뀜)', () => {
     renderApp()
-    const none = { legend: legend(), clusters: clusters().length }
+    expect([elementGraph(), clusters().length]).toEqual([null, 0])
     pick('API 서버')
+    openGroup('클러스터')
     expect(clusters()).toHaveLength(1)
-    expect(legend()).not.toEqual(none.legend)
+    expect(elementGraph()).toBeInTheDocument()
 
     pick('API 서버', '작업 처리')
 
-    expect({ legend: legend(), clusters: clusters().length }).toEqual(none)
+    expect([elementGraph(), clusters().length]).toEqual([null, 0])
   })
 
   it('고른 것 가운데 일부가 되돌리기로 사라지면 남은 것만 고른 채다', () => {

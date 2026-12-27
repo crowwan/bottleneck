@@ -22,7 +22,7 @@ describe('SPEC-002 흐름 보기 — 요소마다의 블록 값', () => {
 
     frames.advance(500)
 
-    expect(store.get('alb')).toMatchObject({ name: 'ALB', primary: '10%', secondary: '초당 500' })
+    expect(store.get('alb')).toMatchObject({ name: 'ALB', primary: '10%' })
   })
 
   it('걸음이 지나도 값이 그대로인 요소는 같은 객체를 돌려준다(그 블록은 다시 그리지 않는다)', () => {

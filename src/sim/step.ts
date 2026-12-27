@@ -1,6 +1,7 @@
 // 한 걸음 (SPEC-001 "한 걸음"). 화면이 아는 것은 셋뿐이다:
 //   createState(아키텍처) → 처음 상태, step(아키텍처, 상태) → 다음 상태, readResult(상태) → 결과
 // 계산 고리는 하나 더 쓴다: withoutRemoved(아키텍처, 상태) → 지운 요소를 잊은 상태(걸음 없이 지웠다 되돌릴 때)
+// 바꾼 흔적(SPEC-015)도 하나 더 쓴다: withoutWaiting(아키텍처, 상태) → 대기열에서 기다리던 것을 비운 상태(걸음의 계산은 그대로다)
 // 상태는 바꾸지 않고 새 값을 돌려준다. 난수와 진짜 시계를 쓰지 않아 같은 입력이면 같은 출력이다
 import type { Architecture, Connection, ConnectionMode, SimElement } from './architecture'
 import { initialAutoscale, nextAutoscale, withoutDeployments, type AutoscaleState } from './autoscale'
@@ -258,6 +259,17 @@ export function withoutRemoved(architecture: Architecture, state: SimState): Sim
     autoscale: withoutDeployments(state.autoscale, ids, clockAt(state.steps)),
     statuses: { elements: kept(elements), firstDown: firstDown !== null && ids.has(firstDown) ? firstDown : null },
   }
+}
+
+// 요소의 대기열을 비우고, 기다리느라 늘어난 시간을 기다림이 없을 때의 것으로 되돌린 상태. 큐 요소에 쌓인 것과 파드 · 노드 · 시각은 그대로다.
+// 여기서 한 걸음 가면 대기열을 비우느라 잠깐 많이 흐르는 것 없이, 그 구성에 지금 트래픽이 흐르려는 양이 나온다
+export function withoutWaiting(architecture: Architecture, state: SimState): SimState {
+  const elements = new Map<string, ElementState>()
+  for (const [id, idle] of createState(architecture).elements) {
+    const { serviceTime } = idle
+    elements.set(id, { ...(state.elements.get(id) ?? idle), queue: 0, serviceTime, responseTime: serviceTime })
+  }
+  return { ...state, elements }
 }
 
 // 상태에서 화면이 읽을 결과를 꺼낸다

@@ -60,8 +60,8 @@ export type GraphHistory = {
   setArchitecture(architecture: Architecture): void
 }
 
-// 요소의 결과에서 기록하는 값. 지금 값의 이름표도 이것으로 만든다(기록과 지금이 같은 모양)
-export function elementValuesOf({ incoming, capacity, count, starting, unplaced, queue }: ElementResult): Omit<ElementPoint, 'at'> {
+// 요소의 결과에서 기록하는 값
+function elementValuesOf({ incoming, capacity, count, starting, unplaced, queue }: ElementResult): Omit<ElementPoint, 'at'> {
   return { incoming, capacity, count, starting, unplaced, queue }
 }
 

@@ -1,0 +1,26 @@
+/* 안쪽 화면의 구석에 두는 막대의 범례. 견본은 옆면의 막대와 같은 색이고, 그림을 밀어 겹쳐도 읽히게 바닥색을 깐다 */
+.bar-legend {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 var(--space-stack);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  color: var(--color-ink-sub);
+  font-size: var(--text-canvas-sub);
+  line-height: var(--leading-tight);
+  pointer-events: none;
+}
+
+.bar-legend span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+}
+
+.bar-legend span::before {
+  content: '';
+  width: var(--inside-legend-w);
+  height: var(--inside-bar-h);
+  background: linear-gradient(to right, var(--color-ink) 60%, var(--color-plate-bar) 60%);
+}

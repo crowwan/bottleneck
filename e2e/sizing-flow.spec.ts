@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { clusterOf, nodeBoxesOf, pickApi } from './clusterPage'
-import { blockNamed, blocksOf, clusterHeadOf, nameButtonOf, opened, openFromMenu } from './docPage'
+import { blockNamed, blocksOf, clusterHeadOf, nameButtonOf, opened, openFromMenu, openGroup } from './docPage'
 
 // 노드의 크기를 한 번에 지나가는 흐름(SPEC-012 #273): 요청량을 키운다 → 패널의 한 줄이 바뀐다 → 돌리면 노드가 늘어난다 → 인스턴스 종류를 바꿔 다시 돌린다 → 막대와 노드 수가 바뀐다 → 새로 고쳐도 남는다.
 // 조각은 cluster-panel(패널)·cluster-size(칸의 자리)·example-places(새 예시).
@@ -15,7 +15,7 @@ test.describe('SPEC-012 노드의 크기 — 전체 흐름', () => {
 
   test('메모리 요청을 키우면 패널의 한 줄이 "2개 — 메모리가 먼저 찬다"가 되고 돌리면 노드가 둘에서 다섯으로 는다. r7g.large 로 바꿔 다시 돌리면 막대가 바뀌고 노드가 셋까지만 늘며, 새로 고쳐도 요청량과 인스턴스 종류가 남는다', async ({ page }) => {
     test.setTimeout(240_000)
-    const panel = page.getByRole('complementary', { name: '설정' })
+    const panel = page.getByRole('region', { name: '고른 것' })
     const memory = panel.getByRole('textbox', { name: 'requests.memory' })
     const instance = panel.getByRole('combobox', { name: '인스턴스 종류' })
     const speed = (name: string) => page.getByRole('radio', { name, exact: true })
@@ -34,6 +34,7 @@ test.describe('SPEC-012 노드의 크기 — 전체 흐름', () => {
     await expect(nameButtonOf(page)).toHaveAccessibleName(EXAMPLE)
     await expect(blocksOf(page)).toHaveCount(4)
     await pickApi(page)
+    await openGroup(page, '요청량')
     await expect(panel.getByText('m7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
     await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 41%. API 서버 파드 Running 3')
 
@@ -63,6 +64,7 @@ test.describe('SPEC-012 노드의 크기 — 전체 흐름', () => {
     await expect(nameButtonOf(page)).toHaveAccessibleName(EXAMPLE)
     await expect(blocksOf(page)).toHaveCount(4)
     await pickApi(page)
+    await openGroup(page, '요청량')
     await expect(memory).toHaveValue('3072')
     await expect(panel.getByText('r7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
     await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 59%. API 서버 파드 Running 3')

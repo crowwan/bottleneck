@@ -6,25 +6,28 @@ import type { GraphAxis, GraphPoint, GraphSpan } from './graphData'
 export const LANE_VIEW = { width: 1000, height: 100 } as const
 // 0 과 최댓값의 선이 칸 끝에서 반쯤 잘리지 않게 위아래로 비우는 틈
 const LANE_INSET = 3
-// 이름표를 왼쪽으로 넘기는 자리(축의 비율). 오른쪽에 남는 폭이 가장 긴 이름표보다 좁아지는 때다.
-// "처리 한도 20,000 · 파드 100+12" 가 선까지 198px 이라 그래프가 660px 넘게 길어야 0.7 에 든다(화면 폭 1024 에서 704px).
-// 그보다 짧으면 반에서 넘긴다: 폭 760 의 그래프(440px)에 이 이름표가, 폭 390 에 "응답 3.0초 · 오류 20%" 가 든다.
-// 그래도 들지 않는 것(화면 폭 1024, 옆에 클러스터 칸이 있는 312px)은 CSS 가 그래프 안으로 물린다(Graph.css 의 .graph-label)
-const FLIP_AT = 0.7
-const FLIP_AT_NARROW = 0.5
+// 이름표를 왼쪽으로 넘기는 자리(축의 비율): 반을 넘으면 왼쪽이 더 넓다. 그래도 들지 않는 것은 CSS 가 그래프 안으로 물린다(Graph.css 의 .graph-label).
+// 시각뿐인 이름표(카드의 요소 그래프)는 짧아서 끝에 가까울 때만 넘긴다: 왼쪽에는 노드가 뜬 시각의 글자("노드 2")가 있다
+const FLIP_AT = 0.5
+const FLIP_AT_TIME_ONLY = 0.85
 // 눈금 글자를 선 가운데에 두면 띠 밖으로 잘리는 양 끝(축의 비율)
 const TICK_EDGE = 0.02
 // 노드가 뜬 시각의 글자("노드 2")가 선에서 글자 끝까지 차지하는 폭: 잰 값 41·49·58px(숫자 한·두·세 자리).
-// 폭을 재지 않으니 가장 짧은 그래프(312px. 화면 폭 1024, 옆에 클러스터 칸)에서의 비율로 본다. 더 긴 그래프에서는 넉넉하다
-const NODE_UP_TEXT_W = { base: 32.5, digit: 8.5, graph: 312 } as const
+// 폭을 재지 않으니 카드 안의 그래프(262px, 자리를 차지하는 스크롤바가 있으면 245px)의 짧은 쪽에서의 비율로 본다
+const NODE_UP_TEXT_W = { base: 32.5, digit: 8.5, graph: 245 } as const
 
 // 축에서 시각이 놓이는 자리(0 왼쪽 끝, 1 오른쪽 끝)
 export function axisRatio({ start, end }: GraphAxis, at: number): number {
   return end > start ? (at - start) / (end - start) : 0
 }
 
-export function markerSide(ratio: number, narrow: boolean): 'left' | 'right' {
-  return ratio > (narrow ? FLIP_AT_NARROW : FLIP_AT) ? 'left' : 'right'
+// 비율을 CSS 의 자리로
+export function percent(ratio: number): string {
+  return `${Math.round(ratio * 100_000) / 1000}%`
+}
+
+export function markerSide(ratio: number, timeOnly: boolean): 'left' | 'right' {
+  return ratio > (timeOnly ? FLIP_AT_TIME_ONLY : FLIP_AT) ? 'left' : 'right'
 }
 
 // 노드가 뜬 시각의 글자가 놓이는 쪽과 차지하는 자리(축의 비율): 선의 왼쪽, 축의 왼쪽 끝이라 모자라면 오른쪽.

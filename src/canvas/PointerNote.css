@@ -1,0 +1,10 @@
+/* 끄는 동안의 한 줄(이을 수 없는 이유, 끼워진다는 안내)의 자리: 기준(포인터나 끌고 있는 블록)의 오른쪽 아래,
+ * 올리면 뜨는 정보와 같은 간격(--tip-gap)·끝 여백(--tip-edge).
+ * 안쪽 영역의 끝을 넘는 축만 뒤집는 자리는 PointerNote 가 transform 으로 준다. 포인터를 가로막지 않는다 */
+.pointer-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  pointer-events: none;
+}

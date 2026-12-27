@@ -25,16 +25,20 @@ const SPEC_TABLE = [
   ['쿠버네티스', 'Cluster Autoscaler', '노드 그룹의 노드 수를 늘리고 줄인다'],
   ['쿠버네티스', 'Karpenter', 'Pending 파드를 보고 맞는 노드를 바로 띄운다'],
   ['쿠버네티스', 'Pending', '만들어졌지만 놓일 노드가 없는 파드'],
+  ['네트워크', '리전', 'AWS 가 데이터 센터를 묶어 둔 지리적 구역'],
+  ['네트워크', '가용 영역', '리전 안에서 따로 떨어진 데이터 센터 묶음'],
+  ['네트워크', 'VPC', '내 계정만 쓰는 격리된 가상 네트워크'],
+  ['네트워크', '서브넷', 'VPC 의 주소 범위를 나눈 조각, 바깥과 닿는 정도가 여기서 갈린다'],
 ]
 
 describe('SPEC-011 요소 알아보기 — 항목', () => {
-  it('AC-1 항목이 19개이고 "항목"의 표와 묶음 · 이름 · 한 줄 · 차례가 같다', () => {
-    expect(ENTRIES).toHaveLength(19)
+  it('AC-1 SPEC-016 AC-8 항목이 23개이고 "항목"의 표와 묶음 · 이름 · 한 줄 · 차례가 같다', () => {
+    expect(ENTRIES).toHaveLength(23)
     expect(ENTRIES.map(({ group, name, one }) => [group, name, one])).toEqual(SPEC_TABLE)
   })
 
-  it('AC-1 묶음별 목록은 요소 · 연결 · 쿠버네티스 차례이고, 이어 붙이면 항목 모두다', () => {
-    expect(ENTRY_SECTIONS.map(({ group }) => group)).toEqual(['요소', '연결', '쿠버네티스'])
+  it('AC-1 묶음별 목록은 요소 · 연결 · 쿠버네티스 · 네트워크 차례이고, 이어 붙이면 항목 모두다', () => {
+    expect(ENTRY_SECTIONS.map(({ group }) => group)).toEqual(['요소', '연결', '쿠버네티스', '네트워크'])
     expect(ENTRY_SECTIONS.flatMap(({ entries }) => entries)).toEqual(ENTRIES)
   })
 

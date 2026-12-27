@@ -17,3 +17,21 @@ export function Elapsed({ loop }: { loop: SimLoop }) {
     </p>
   )
 }
+
+// 조작 조각의 지난 시간(SPEC-014): "1:45 / 5:00". 뒤는 시험 길이다
+export function ElapsedOfTest({ loop, duration }: { loop: SimLoop; duration: number }) {
+  const elapsed = useSimValue(loop, (result) => formatElapsed(result.time))
+  return <ElapsedOfTestView elapsed={elapsed} duration={duration} />
+}
+
+// 모양. 카탈로그도 이것으로 그린다
+export function ElapsedOfTestView({ elapsed, duration }: { elapsed: string; duration: number }) {
+  return (
+    <p className="elapsed-of-test">
+      <span role="timer" aria-label="지난 시간" className="elapsed-value">
+        {elapsed}
+      </span>{' '}
+      / {formatElapsed(duration)}
+    </p>
+  )
+}

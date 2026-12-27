@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useState } from 'react'
 import { CanvasEmpty } from '../canvas/CanvasEmpty'
 import { ConnectingLine, ConnectionArrow, ConnectionLine } from '../canvas/ConnectionEdge'
 import { ServiceLabel } from '../canvas/ServiceLabel'
@@ -6,7 +6,6 @@ import { DotSample } from '../dots/ConnectionDots'
 import { TimeControls } from '../controls/TimeControls'
 import { TrafficControl } from '../controls/TrafficControl'
 import { blocksOf } from '../display/blocks'
-import { K8S_WORDS } from '../display/k8sWords'
 import { tipOf, withBlockState, type Tip } from '../display/tips'
 import { ElementBlock, type ElementBlockProps } from '../element/ElementBlock'
 import { ConnectPoints } from '../element/ConnectPoints'
@@ -16,7 +15,6 @@ import { ElementTip } from '../element/ElementTip'
 import { PlusButton } from '../element/PlusButton'
 import { KindIcon } from '../element/KindIcon'
 import { KIND_LABELS } from '../element/kinds'
-import { clusterCountsText } from '../cluster/clusterText'
 import { ArchitectureThumb } from '../doc/ArchitectureThumb'
 import { DocMenu, ExampleRow, FileRow, KeptRow, MenuGroup } from '../doc/DocMenu'
 import type { SaveState } from '../workspace/workspaceStore'
@@ -26,14 +24,6 @@ import { DragGhost } from '../palette/DragGhost'
 import { KindPicker } from '../palette/KindPicker'
 import { Palette } from '../palette/Palette'
 import type { FieldText } from '../controls/useDraft'
-import { FieldGroup, NumberField, PanelNote, SelectField, ShareNote, SliderField, SwitchField } from '../panel/fields'
-import { ClusterPanel } from '../panel/ClusterPanel'
-import { ClusterLink } from '../panel/ElementPanel'
-import type { PanelActions } from '../panel/panelActions'
-import { LearnGroup } from '../panel/LearnGroup'
-import { MethodLearnButton } from '../panel/LearnOpener'
-import { useGroupFolds } from '../panel/useGroupFolds'
-import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import type { Architecture, Kind, LoadShape } from '../sim/architecture'
 import { createConnection, DEFAULT_DURATION, KINDS } from '../sim/architecture'
 import { BLANK_ARCHITECTURE, EXAMPLES, exampleById } from '../sim/examples'
@@ -45,14 +35,18 @@ import { SummaryView } from '../summary/Summary'
 import { baselineAt } from '../test/architectures'
 // 이름 단추 견본을 앱의 위 줄(.app-top) 안에 그대로 놓는다
 import '../App.css'
+import { CardSections } from './CardSections'
 import { ClusterSections } from './ClusterSections'
 import { CostSections } from './CostSections'
-import { FrameSections } from './FrameSections'
+import { FloatingSections } from './FloatingSections'
+import { DiagramFrameSection, FrameSections } from './FrameSections'
+import { InsideSections } from './InsideSections'
 import { LearnPanelSections } from './LearnPanelSections'
 import { LearnSections } from './LearnSections'
 import { LoadSections } from './LoadSections'
 import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
+import { RoadSections } from './RoadSections'
 import { ScaleSections } from './ScaleSections'
 import { Section } from './Section'
 import { SizingSections } from './SizingSections'
@@ -65,7 +59,7 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-block', '블록, 올리면 뜨는 정보의 면'],
   ['--color-line', '평소 테두리, 구분선'],
   ['--color-ink', '그림, 숫자, 이름, 평소 게이지'],
-  ['--color-ink-sub', '이름표, 보조 숫자, 설명'],
+  ['--color-ink-sub', '이름표, 설명'],
   ['--color-edge', '연결 선과 화살촉'],
   ['--color-track', '게이지 빈 자리, 빈 칸'],
   ['--color-warn', '아슬아슬 테두리·게이지'],
@@ -80,12 +74,28 @@ const COLORS: ReadonlyArray<readonly [string, string]> = [
   ['--color-notice', '알림 한 줄의 바탕(먹)'],
   ['--color-on-notice', '알림 한 줄의 글자(흰색)'],
   ['--color-scrim', '뜬 창의 뒤 가림'],
+  ['--color-inside-band', '클러스터 안의 영역 띠'],
+  ['--color-plate-top', '노드 판의 윗면'],
+  ['--color-plate-left', '노드 판의 왼쪽 옆면'],
+  ['--color-plate-right', '노드 판의 오른쪽 옆면'],
+  ['--color-plate-ghost', '뜨는 중인 노드의 낮은 판'],
+  ['--color-plate-bar', '노드 판의 막대의 빈 자리'],
+  ['--color-pod-top', '파드 상자의 윗면'],
+  ['--color-pod-left', '파드 상자의 왼쪽 옆면'],
+  ['--color-pod-right', '파드 상자의 오른쪽 옆면'],
+  ['--color-pod-down-top', '무너진 파드의 윗면'],
+  ['--color-pod-down-left', '무너진 파드의 왼쪽 옆면'],
+  ['--color-pod-down-right', '무너진 파드의 오른쪽 옆면'],
+  ['--color-pod-down-line', '무너진 파드의 윤곽'],
+  ['--color-pod-other-top', '고르지 않은 파드의 윗면'],
+  ['--color-pod-other-left', '고르지 않은 파드의 왼쪽 옆면'],
+  ['--color-pod-other-right', '고르지 않은 파드의 오른쪽 옆면'],
 ]
 
 // 글자 토큰: [크기 토큰, 두께 토큰, 쓰는 곳, 견본]
 const TEXTS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['--text-canvas-num', '--weight-bold', '블록 안 큰 숫자', '140% 초당 1,500'],
-  ['--text-canvas-sub', '--weight-regular', '보조 숫자, 이름표, 배지', '쌓임 312 · API 서버'],
+  ['--text-canvas-sub', '--weight-regular', '이름표, 배지', '밀림 · API 서버'],
   ['--text-sm', '--weight-regular', '올리면 뜨는 정보, 조작 줄', '들어오는 양 초당 1,333'],
   ['--text-base', '--weight-bold', '본문, 올리면 뜨는 정보의 이름', 'API 서버'],
 ]
@@ -208,15 +218,12 @@ function boundaryBlocks(): ElementBlockProps[] {
   ]
 }
 
-// 블록 폭(116px)에 들어가야 하는 가장 긴 글자 짝(src/display/format.ts 의 규칙에서 나올 수 있는 가장 긴 것)
+// 블록 폭(116px)에 들어가야 하는 가장 긴 글자(src/display/format.ts 의 규칙에서 나올 수 있는 가장 긴 것)
 const LONGEST: readonly ElementBlockProps[] = [
-  { kind: 'compute', name: '긴 숫자: 컴퓨트', state: 'down', badge: '먼저 무너짐', usage: 9.99, cells: 24, primary: '999%', secondary: '쌓임 9,999' },
-  { kind: 'compute', name: '긴 숫자: 응답', state: 'warn', usage: 1, primary: '100%', secondary: '999ms' },
-  { kind: 'db', name: '긴 숫자: DB', state: 'follow', badge: '따라 무너짐', usage: 120, primary: '1.2만배', secondary: '쌓임 1.2만' },
-  { kind: 'queue', name: '긴 숫자: 큐', state: 'warn', badge: '쌓이는 중', usage: 0.6, primary: '쌓임 9,999', secondary: '9.9분' },
-  { kind: 'queue', name: '긴 숫자: 막힌 큐', state: 'down', badge: '먼저 무너짐', usage: 1, primary: '쌓임 9,999', secondary: '막힘' },
-  { kind: 'loadBalancer', name: '긴 숫자: 로드 밸런서', state: 'down', badge: '무너짐', usage: 9.99, primary: '999%', secondary: '초당 9,999' },
-  { kind: 'externalApi', name: '긴 숫자: 외부 API', state: 'down', badge: '무너짐', usage: 9.99, primary: '999%', secondary: '분당 1.2만' },
+  { kind: 'compute', name: '긴 숫자: 컴퓨트', state: 'down', badge: '먼저 무너짐', usage: 9.99, cells: 24, primary: '999%' },
+  { kind: 'db', name: '긴 숫자: DB', state: 'follow', badge: '따라 무너짐', usage: 120, primary: '1.2만배' },
+  { kind: 'queue', name: '긴 숫자: 큐', state: 'warn', badge: '쌓이는 중', usage: 9.99, primary: '999%' },
+  { kind: 'queue', name: '긴 숫자: 막힌 큐', state: 'down', badge: '먼저 무너짐', usage: 1, primary: '막힘' },
   { kind: 'source', name: '긴 숫자: 발생원', primary: '초당 9,999' },
 ]
 
@@ -281,7 +288,6 @@ export function Catalog() {
                 usage={STATE_USAGE[state]}
                 badge={STATE_BADGE[state]}
                 primary={`${Math.round(STATE_USAGE[state] * 100)}%`}
-                secondary="초당 1,333"
               />
               <figcaption>{STATE_CAPTIONS[state]}</figcaption>
             </figure>
@@ -299,7 +305,6 @@ export function Catalog() {
                 cells={16}
                 badge={STATE_BADGE[state]}
                 primary={`${Math.round(STATE_USAGE[state] * 100)}%`}
-                secondary="쌓임 312"
               />
               <figcaption>{STATE_CAPTIONS[state]}</figcaption>
             </figure>
@@ -358,14 +363,14 @@ export function Catalog() {
       </Section>
 
       <Section title="위 줄과 조작 줄">
-        <p className="catalog-caption">위 줄의 요약: 먼저 무너진 곳 없음 / 있음(빨간 글자)</p>
+        <p className="catalog-caption">좁은 화면의 위 줄에 두는 요약: 먼저 무너진 곳 없음 / 있음(빨간 글자)</p>
         <div className="catalog-floor catalog-controls">
           <SummaryView responseTime="68ms" errorRate="0%" firstDown={null} />
         </div>
         <div className="catalog-floor catalog-controls">
           <SummaryView responseTime="3.0초" errorRate="11%" firstDown="DB" />
         </div>
-        <p className="catalog-caption">아래 조작 줄: 트래픽(슬라이더 + 숫자 칸 + 모양), 시험 길이, 멈춤/이어 가기, 처음부터, 빠르기. 셋째는 부하 테스트가 끝나 멈춘 것. 눌러 볼 수 있다</p>
+        <p className="catalog-caption">좁은 화면의 조작 줄: 트래픽(슬라이더 + 숫자 칸 + 모양), 시험 길이, 멈춤/이어 가기, 처음부터, 빠르기. 셋째는 부하 테스트가 끝나 멈춘 것. 눌러 볼 수 있다</p>
         <ControlsSample />
         <ControlsSample name="멈춘 견본" paused />
         <ControlsSample name="끝난 견본" paused finished />
@@ -378,7 +383,7 @@ export function Catalog() {
             <figure key={mode}>
               {/* 견본 그림의 좌표(가로 120). 화면 크기는 CSS 가 정한다 */}
               <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-                <ConnectionLine path="M4 6H112" mode={mode} />
+                <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode={mode} />
               </svg>
               <figcaption>{caption}</figcaption>
             </figure>
@@ -386,17 +391,19 @@ export function Catalog() {
         </div>
       </Section>
 
+      <RoadSections />
+
       <Section title="Service 이름표">
         <p className="catalog-caption">Deployment 로 들어오는 호출의 끝 곁에 붙는다(SPEC-010). Running 인 파드 수 / 파드 수. 오른쪽은 그 연결에 올리면 뜨는 정보</p>
         <div className="catalog-floor catalog-tips">
           <figure className="catalog-service">
             <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-              <ConnectionLine path="M4 6H112" mode="call" />
+              <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode="call" />
             </svg>
             {/* 견본 그림에서 선의 끝 자리 */}
             <ServiceLabel label="Service 5/8" place={{ side: 'left', x: 'before', y: 'above', row: 0, crowded: false }} x={112} y={6} />
           </figure>
-          <ConnectionTip from="ALB" to="API 서버" mode="호출" line="Service — 파드 8개 가운데 Running 5개가 받는다" />
+          <ConnectionTip from="ALB" to="API 서버" mode="호출" lines={['초당 500', 'Service — 파드 8개 가운데 Running 5개가 받는다']} />
         </div>
       </Section>
 
@@ -406,7 +413,7 @@ export function Catalog() {
           {DOT_SAMPLES.map(([mode, shape, hot, caption]) => (
             <figure key={caption}>
               <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-                <ConnectionLine path="M4 6H112" mode={mode} />
+                <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode={mode} />
                 <DotSample shape={shape} hot={hot} points={DOT_SAMPLE_POINTS} />
               </svg>
               <figcaption>{caption}</figcaption>
@@ -424,9 +431,12 @@ export function Catalog() {
       <LearnPanelSections />
       <QuickSections />
       <FrameSections />
+      <DiagramFrameSection />
       <LearnSections />
       <SizingSections />
       <CostSections />
+      <FloatingSections />
+      <InsideSections />
     </main>
   )
 }
@@ -458,7 +468,7 @@ function ControlsSample({ name = '사용자', paused = false, finished = false }
         name={name}
         value={traffic}
         shape={shape}
-        initialMax={2000}
+        max={Math.max(2000, traffic)}
         onChange={setTraffic}
         onSlide={setTraffic}
         onSettle={() => undefined}
@@ -499,69 +509,7 @@ function EditSections() {
         </div>
       </Section>
 
-      <Section title="설정 패널">
-        <p className="catalog-caption">고른 것 없음 · 머리만(이름 읽기 전용, 지우기 없음 — 이름 고치기·줄은 #61) · 요소(발생원, Deployment — replicas·minReplicas·maxReplicas 에 올리거나 칸에 포커스가 가면 설명, 묶음 "파드 확장"을 펼침·접힘, 그 아래 "클러스터 설정" 단추, Lambda, 캐시, DB) · 클러스터("노드 확장"뿐, 지우기 없음) · 연결(호출, 넣기, 꺼내기). 칸에 치고 슬라이더·켬/끔을 만져 볼 수 있다(계산은 돌지 않는다)</p>
-        <div className="catalog-floor catalog-edit">
-          <PanelFrame>
-            <SettingsPanel />
-          </PanelFrame>
-          <PanelFrame>
-            {/* 앱의 #57~#60 화면: 머리만, 이름은 읽기 전용, 지우기 없음 */}
-            <SettingsPanel head={<ElementHead kindLabel="Deployment" name={fixedText('API 서버')} readOnly />} />
-          </PanelFrame>
-          <PanelFrame>
-            <SettingsPanel head={<ElementHead kindLabel="발생원" name={fixedText('사용자')} />} onDelete={() => undefined}>
-              <SelectField label="제품" value="user" options={[{ value: 'user', label: '사용자' }]} onChange={() => undefined} />
-              <PanelNote>초당 요청 수와 모양은 아래 조작 줄에서 바꿉니다</PanelNote>
-            </SettingsPanel>
-          </PanelFrame>
-          <ComputePanelSample name="API 서버" open />
-          <ComputePanelSample name="작업 처리" open={false} />
-          <ClusterPanelSample />
-          <PanelFrame>
-            <SettingsPanel head={<ElementHead kindLabel="컴퓨트" name={fixedText('주문 함수')} />} onDelete={() => undefined}>
-              <SelectField label="제품" value="lambda" options={COMPUTE_PRODUCTS} onChange={() => undefined} />
-              <SliderSample label="개수" value={10} max={40} />
-              <NumberField label="하나당 동시 처리 수" {...fixedText('1')} />
-              <NumberField label="자기 일 시간" unit="ms" {...fixedText('60')} />
-            </SettingsPanel>
-          </PanelFrame>
-          <PanelFrame>
-            <SettingsPanel head={<ElementHead kindLabel="캐시" name={fixedText('캐시')} />} onDelete={() => undefined}>
-              <SelectField label="제품" value="elasticache" options={[{ value: 'elasticache', label: 'ElastiCache' }]} onChange={() => undefined} />
-              <NumberField label="초당 한도" {...fixedText('20000')} />
-              <NumberField label="자기 일 시간" unit="ms" {...fixedText('1')} />
-              <SliderSample label="적중률" unit="%" value={70} max={100} />
-            </SettingsPanel>
-          </PanelFrame>
-          <PanelFrame>
-            <SettingsPanel head={<ElementHead kindLabel="DB" name={fixedText('DB')} />} onDelete={() => undefined}>
-              <SelectField label="제품" value="rds-small" options={DB_PRODUCTS} onChange={() => undefined} />
-              <NumberField label="동시 처리 수" {...fixedText('8')} />
-              <NumberField label="자기 일 시간" unit="ms" {...fixedText('20')} />
-            </SettingsPanel>
-          </PanelFrame>
-          <PanelFrame>
-            <SettingsPanel head={<ConnectionHead from="ALB" to="API 서버" modeLabel="호출" />} onDelete={() => undefined}>
-              <SliderSample label="비율" unit="%" value={33} max={100} />
-              <ShareNote count={3} share={1 / 3} />
-              <NumberField label="타임아웃" unit="초" {...fixedText('3')} />
-              <NumberField label="재시도" unit="번" {...fixedText('7')} alert="0~5 사이의 정수만 받습니다" />
-            </SettingsPanel>
-          </PanelFrame>
-          <PanelFrame>
-            <SettingsPanel head={<ConnectionHead from="API 서버" to="큐" modeLabel="넣기" />} onDelete={() => undefined}>
-              <SliderSample label="비율" unit="%" value={2} max={100} />
-              <PanelNote>넣기에는 타임아웃·재시도가 없습니다</PanelNote>
-            </SettingsPanel>
-          </PanelFrame>
-          <PanelFrame>
-            <SettingsPanel head={<ConnectionHead from="큐" to="작업 처리" modeLabel="꺼내기" />} onDelete={() => undefined}>
-              <PanelNote>꺼내는 쪽이 자기 처리 한도만큼 가져갑니다</PanelNote>
-            </SettingsPanel>
-          </PanelFrame>
-        </div>
-      </Section>
+      <CardSections />
 
       <Section title="고른 상태">
         <p className="catalog-caption">고른 블록은 상태 테두리 바깥에 먹색 링(상태 색은 안쪽에 그대로). Tab 으로 옮기면 파란 포커스 링이 그 바깥에 더 생긴다. 고른 연결 선은 굵은 먹색</p>
@@ -575,7 +523,6 @@ function EditSections() {
                 usage={STATE_USAGE[state]}
                 badge={STATE_BADGE[state]}
                 primary={`${Math.round(STATE_USAGE[state] * 100)}%`}
-                secondary="초당 1,333"
                 selected
               />
               <figcaption>{STATE_CAPTIONS[state]} · 고름</figcaption>
@@ -586,7 +533,7 @@ function EditSections() {
           {CONNECTION_SAMPLES.map(([mode, caption]) => (
             <figure key={mode}>
               <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
-                <ConnectionLine path="M4 6H112" mode={mode} selected />
+                <ConnectionLine x1={4} y1={6} x2={112} y2={6} mode={mode} selected />
               </svg>
               <figcaption>{caption} · 고름</figcaption>
             </figure>
@@ -599,14 +546,14 @@ function EditSections() {
         <div className="catalog-floor catalog-edit">
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" />
               <ConnectPoints shown={false} />
             </span>
             <figcaption>붙는 자리 숨김</figcaption>
           </figure>
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" />
               <ConnectPoints shown />
             </span>
             <figcaption>붙는 자리 보임</figcaption>
@@ -637,14 +584,14 @@ function EditSections() {
         <div className="catalog-floor catalog-edit">
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" selected />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" selected />
               <PlusButton expanded={false} controls="catalog-picker" onClick={() => undefined} />
             </span>
             <figcaption>＋ 접힘</figcaption>
           </figure>
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" secondary="68ms" selected />
+              <ElementBlock kind="compute" name="API 서버" state="ok" usage={0.42} cells={16} primary="42%" selected />
               <PlusButton expanded controls="catalog-picker" onClick={() => undefined} />
             </span>
             <KindPicker id="catalog-picker" kinds={PICKER_KINDS} onPick={() => undefined} />
@@ -652,7 +599,7 @@ function EditSections() {
           </figure>
           <figure>
             <span className="catalog-block-frame">
-              <ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" secondary="초당 300" selected />
+              <ElementBlock kind="db" name="DB" state="warn" usage={0.82} primary="82%" selected />
             </span>
             <figcaption>DB: ＋ 없음</figcaption>
           </figure>
@@ -673,104 +620,9 @@ function EditSections() {
 
 // 컴퓨트 뒤에 이을 수 있는 종류(SPEC-001 의 짝 표에서 발생원만 빠진다)
 const PICKER_KINDS: readonly Kind[] = KINDS.filter((kind) => kind !== 'source')
-const COMPUTE_PRODUCTS = [
-  { value: 'eks', label: 'EKS' },
-  { value: 'lambda', label: 'Lambda' },
-] as const
-const POD_METHODS = [
-  { value: 'utilization', label: '사용률 기준 (HPA)' },
-  { value: 'queue', label: '큐에 쌓인 것 기준 (KEDA)' },
-] as const
-const SCALE_STEPS = [
-  { value: 'one', label: '하나씩' },
-  { value: 'double', label: '두 배까지' },
-] as const
-const DB_PRODUCTS = [
-  { value: 'rds-small', label: 'RDS 작게' },
-  { value: 'rds-medium', label: 'RDS 보통' },
-  { value: 'rds-large', label: 'RDS 크게' },
-] as const
-
-// 패널을 앱의 높이처럼 잘라 보이는 틀. 내용이 길면 패널만 세로로 스크롤한다
-function PanelFrame({ children }: { children: ReactNode }) {
-  return <div className="catalog-panel-frame">{children}</div>
-}
-
-// 견본 칸: 치는 글자만 카탈로그 안에서 바뀐다(Enter·떠날 때 반영은 앱 화면에 붙일 때)
-function fixedText(initial: string): FieldText {
-  return { text: initial, onTextChange: () => undefined, onCommit: () => undefined }
-}
-
 function useSampleText(initial: string): FieldText {
   const [text, setText] = useState(initial)
   return { text, onTextChange: setText, onCommit: () => undefined }
-}
-
-// 슬라이더 + 숫자 칸 견본: 슬라이더를 움직이면 숫자 칸도 따라 바뀐다
-function SliderSample({ label, hint, unit, value, max }: { label: string; hint?: string; unit?: string; value: number; max: number }) {
-  const [current, setCurrent] = useState(value)
-  const suffix = unit ?? '개'
-  return (
-    <SliderField
-      label={label}
-      hint={hint}
-      unit={unit}
-      text={String(current)}
-      onTextChange={() => undefined}
-      onCommit={() => undefined}
-      slider={{ value: current, max, valueText: `${current}${suffix}`, onChange: setCurrent }}
-    />
-  )
-}
-
-// 컴퓨트(EKS) 견본: "파드 확장"이 접힌 것 / 펼친 것, 그 아래 노드 한 줄과 "클러스터 설정"(SPEC-010)(펼친 패널은 틀보다 길어 패널만 스크롤한다). 눌러 접고 펼치고, 자동 확장을 끄면 켬/끔 줄만 남는다
-function ComputePanelSample({ name, open }: { name: string; open: boolean }) {
-  const [autoscale, setAutoscale] = useState(true)
-  const [podsOpen, setPodsOpen] = useState(open)
-  const folds = useGroupFolds(null)
-  const nameField = useSampleText(name)
-  return (
-    <PanelFrame>
-      <SettingsPanel head={<ElementHead kindLabel={K8S_WORDS.deployment.word} kindHint={K8S_WORDS.deployment.hint} name={nameField} />} onDelete={() => undefined}>
-        <SelectField label="제품" value="eks" options={COMPUTE_PRODUCTS} onChange={() => undefined} />
-        <SliderSample label={K8S_WORDS.replicas.word} hint={K8S_WORDS.replicas.hint} value={16} max={64} />
-        <NumberField label="하나당 동시 처리 수" {...fixedText('8')} />
-        <NumberField label="자기 일 시간" unit="ms" {...fixedText('60')} />
-        <FieldGroup
-          title="파드 확장"
-          fold={{ summary: autoscale ? '사용률 70% · 15초마다' : '꺼짐', open: podsOpen, onToggle: () => setPodsOpen(!podsOpen) }}
-        >
-          <SwitchField label="자동 확장" checked={autoscale} onChange={setAutoscale} />
-          {autoscale && (
-            <>
-              <SelectField label="방식" aside={<MethodLearnButton entryId="hpa" onLearn={() => undefined} />} value="utilization" options={POD_METHODS} onChange={() => undefined} />
-              <NumberField label={K8S_WORDS.minReplicas.word} hint={K8S_WORDS.minReplicas.hint} {...fixedText('2')} />
-              <NumberField label={K8S_WORDS.maxReplicas.word} hint={K8S_WORDS.maxReplicas.hint} {...fixedText('30')} />
-              <NumberField label="기준 사용률" unit="%" {...fixedText('70')} />
-              <NumberField label="확인 주기" unit="초" {...fixedText('15')} />
-              <SelectField label="한 번에 늘리기" value="double" options={SCALE_STEPS} onChange={() => undefined} />
-              <NumberField label="줄이기 전 기다림" unit="초" {...fixedText('300')} />
-              <NumberField label="파드가 뜨는 시간" unit="초" {...fixedText('30')} />
-            </>
-          )}
-        </FieldGroup>
-        <ClusterLink onPickCluster={() => undefined} />
-        <LearnGroup entryId="deployment" folds={folds} onLearn={() => undefined} />
-      </SettingsPanel>
-    </PanelFrame>
-  )
-}
-
-// 클러스터를 고른 패널의 견본(SPEC-010). 접고 펼칠 수 있고 값은 바뀌지 않는다
-const FIXED_ACTIONS: PanelActions = { edit: () => ({ ok: true }), slide: () => undefined, settle: () => undefined }
-
-function ClusterPanelSample() {
-  const folds = useGroupFolds(null)
-  return (
-    <PanelFrame>
-      <ClusterPanel counts={clusterCountsText(2, 12)} nodes={DEFAULT_CLUSTER.nodes} actions={FIXED_ACTIONS} folds={folds} onLearn={() => undefined} />
-    </PanelFrame>
-  )
 }
 
 // 저장과 예시(SPEC-004) 견본의 아키텍처. 예시 일곱은 src/sim/examples 그대로, 작은 그림의 경계(하나·세로로만)는 여기서 놓는다

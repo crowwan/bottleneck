@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
+  createConnection,
   KINDS,
   type Architecture,
   type AutoscaleSettings,
@@ -10,24 +11,28 @@ import {
   type NodeSettings,
   type SimElement,
 } from '../sim/architecture'
-import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
-import { EXAMPLES } from '../sim/examples'
+import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
+import { createElement, PRODUCTS, DEFAULT_CLUSTER } from '../sim/products'
+import { EXAMPLES, exampleById } from '../sim/examples'
 import { validateArchitecture } from '../sim/validate'
 import {
   applyCommand,
+  canInsert,
   connectableKinds,
   connectBlockers,
+  endsOf,
   newElementName,
   type CommandResult,
   type Created,
   type EditCommand,
   type ScaleMethodChange,
 } from './commands'
+import { canUndo, createEditor, edit, endBatch, redo, undo } from './editor'
 import { overlaps } from './footprint'
 import { firstUnusedNumber } from './ids'
+import { insertMoved, moveTo } from './moves'
 
-const BASE = BASELINE_ARCHITECTURE
+const BASE = BASELINE_BEFORE_FRAMES // 가로 200 · 세로 180 간격의 두 줄. 옮기기와 비키기의 숫자를 이 간격으로 잰다
 const NEXT = firstUnusedNumber(BASE)
 
 // 성공한 결과만 꺼낸다. 실패면 테스트를 멈춘다
@@ -80,7 +85,7 @@ describe('SPEC-003 요소 놓기', () => {
   })
 
   it('AC-4 자리는 20px 격자에 맞춘다', () => {
-    const result = succeeded(applyCommand(BASE, { type: 'addElement', kind: 'compute', x: 1033, y: 449 }, NEXT))
+    const result = succeeded(applyCommand(ONE_AT_ORIGIN, { type: 'addElement', kind: 'compute', x: 1033, y: 449 }, NEXT))
     expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 1040, y: 440 })
   })
 
@@ -103,7 +108,7 @@ describe('SPEC-003 요소 놓기', () => {
 
   it('AC-6 같은 자리에 두 번 놓으면 두 번째는 첫 번째와 겹치지 않는 자리로 비킨다', () => {
     const add = { type: 'addElement', kind: 'compute', x: 1000, y: 600 } as const
-    const result = applyAll(BASE, [add, add])
+    const result = applyAll(ONE_AT_ORIGIN, [add, add])
     const [first, second] = result.architecture.elements.slice(-2)
     expect(first).toMatchObject({ x: 1000, y: 600 })
     expect(overlaps(first, second)).toBe(false)
@@ -247,28 +252,32 @@ describe('SPEC-003 잇기', () => {
 
 describe('SPEC-003 놓으면서 잇는 ＋', () => {
   it('AC-13 새 요소가 앞 요소의 오른쪽 한 칸(200px)에 놓이고, 앞 요소에서 가는 연결이 같이 생긴다', () => {
-    const result = applyAll(BASE, [
+    const result = applyAll(ONE_AT_ORIGIN, [
       { type: 'addElement', kind: 'compute', x: 1000, y: 400 },
-      { type: 'addConnected', from: `e${NEXT}`, kind: 'db' },
+      { type: 'addConnected', from: `e${NEXT}`, kind: 'compute' },
     ])
     const added = elementById(result.architecture, result.created.elementId)
-    expect(added).toMatchObject({ kind: 'db', product: 'rdsSmall', name: 'RDS 작게', x: 1200, y: 400 })
+    expect(added).toMatchObject({ kind: 'compute', product: 'eks', name: 'EKS 2', x: 1200, y: 400 })
     expect(result.created).toEqual({ elementId: `e${NEXT + 1}`, connectionId: `c${NEXT + 2}`, duplicatedIds: [] })
     expect(result.architecture.connections.at(-1)).toMatchObject({ from: `e${NEXT}`, to: added.id, share: 1, timeout: 3, retries: 0 })
   })
 
   it('AC-13 오른쪽 자리에 블록이 있으면 아래로 한 줄(180px)씩 내려 겹치지 않는 자리를 찾는다', () => {
-    // 캐시(600, 0) 의 오른쪽 (800, 0) 에 DB, 그 아래 (800, 180) 에 외부 AI API 가 있다
-    const result = succeeded(applyCommand(BASE, { type: 'addConnected', from: 'cache', kind: 'db' }, NEXT))
-    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 800, y: 360 })
+    // (0, 0) 의 오른쪽 (200, 0) 과 그 아래 (200, 180) 이 차 있다. 틀이 어긋나지 않게 모두 Deployment 다
+    const result = applyAll(ONE_AT_ORIGIN, [
+      { type: 'addElement', kind: 'compute', x: 200, y: 0 },
+      { type: 'addElement', kind: 'compute', x: 200, y: 180 },
+      { type: 'addConnected', from: 'api', kind: 'compute' },
+    ])
+    expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 200, y: 360 })
   })
 
   it('AC-13 오른쪽 한 칸이 x·y 가 같지 않아도 이미 있는 블록과 겹치면 아래로 한 줄(180px)씩 내려 겹치지 않는 첫 자리에 놓인다', () => {
     // (1000, 400) 의 컴퓨트 오른쪽 한 칸은 (1200, 400). (1220, 460) 의 블록과 겹치고, 한 줄 아래 (1200, 580) 도 겹친다 → (1200, 760)
-    const result = applyAll(BASE, [
+    const result = applyAll(ONE_AT_ORIGIN, [
       { type: 'addElement', kind: 'compute', x: 1000, y: 400 },
-      { type: 'addElement', kind: 'db', x: 1220, y: 460 },
-      { type: 'addConnected', from: `e${NEXT}`, kind: 'db' },
+      { type: 'addElement', kind: 'compute', x: 1220, y: 460 },
+      { type: 'addConnected', from: `e${NEXT}`, kind: 'compute' },
     ])
     expect(elementById(result.architecture, result.created.elementId)).toMatchObject({ x: 1200, y: 760 })
   })
@@ -869,5 +878,152 @@ describe('SPEC-009 복제', () => {
     const rejection = { ok: false, reason: 'unknownElement', field: null }
     expect(applyCommand(BASE, { type: 'duplicate', ids: ['api', 'nope'] }, NEXT)).toEqual(rejection)
     expect(applyCommand(BASE, { type: 'duplicate', ids: [] }, NEXT)).toEqual(rejection)
+  })
+})
+
+describe('SPEC-015 끼워 넣기', () => {
+  // 사용자 → ALB → API 서버 → DB. c3 이 API 서버 → DB
+  const API_DB = exampleById('apiDb').architecture
+  const VALUES = { share: 0.4, timeout: 7, retries: 3 }
+  const TUNED: Architecture = {
+    ...API_DB,
+    connections: API_DB.connections.map((connection) => (connection.id === 'c3' ? { ...connection, ...VALUES } : connection)),
+  }
+  const FIRST = firstUnusedNumber(TUNED)
+  const insertNew = (architecture: Architecture, kind: Kind, connection = 'c3') =>
+    applyCommand(architecture, { type: 'insertElement', connection, element: { kind } }, FIRST)
+  const insertBlock = (architecture: Architecture, id: string, connection = 'c3') =>
+    applyCommand(architecture, { type: 'insertElement', connection, element: { id } }, FIRST)
+  // 이어진 것이 없는 캐시를 (x, y) 에 둔 아키텍처
+  const withLooseCache = (x: number, y: number): Architecture => ({
+    ...TUNED,
+    elements: [...TUNED.elements, createElement('elasticache', { id: 'loose', name: '캐시', x, y })],
+  })
+
+  it('AC-12 API 서버 → DB 에 캐시를 끼우면 API 서버 → 캐시 → DB 가 되고 있던 연결은 없다', () => {
+    const { architecture, created, nextId } = succeeded(insertNew(TUNED, 'cache'))
+
+    expect(elementById(architecture, created.elementId)).toMatchObject({ kind: 'cache', name: 'ElastiCache' })
+    expect(architecture.connections.map(({ from, to }) => [from, to])).toEqual([
+      ['user', 'alb'],
+      ['alb', 'api'],
+      ['api', created.elementId],
+      [created.elementId, 'db'],
+    ])
+    expect(architecture.connections.some(({ id }) => id === 'c3')).toBe(false)
+    expect(validateArchitecture(architecture)).toEqual([])
+    expect(nextId).toBe(firstUnusedNumber(architecture))
+  })
+
+  it('AC-13 앞쪽 연결이 있던 연결의 비율 · 타임아웃 · 재시도를 갖고, 뒤쪽은 기본값이다', () => {
+    const { architecture } = succeeded(insertNew(TUNED, 'cache'))
+    const [front, back] = architecture.connections.slice(-2)
+
+    expect(front).toMatchObject(VALUES)
+    expect(back).toEqual(createConnection(back.id, back.from, back.to))
+  })
+
+  it('AC-14 끼울 수 있는 것은 앞뒤로 다 이을 수 있는 종류뿐이고, 아니면 아무것도 바꾸지 않고 이유를 돌려준다', () => {
+    const allowed = (connection: string) => KINDS.filter((kind) => canInsert(BASE, connection, { kind }))
+    const between = (from: string, to: string): string => {
+      const found = BASE.connections.find((connection) => connection.from === from && connection.to === to)
+      if (found === undefined) throw new Error(`연결 ${from} → ${to} 가 없음`)
+      return found.id
+    }
+    expect(allowed(between('user', 'alb'))).toEqual(['loadBalancer', 'compute'])
+    expect(allowed(between('api', 'cache'))).toEqual(['compute'])
+    expect(allowed(between('cache', 'db'))).toEqual([])
+    expect(allowed(between('api', 'queue'))).toEqual(['compute'])
+    expect(KINDS.filter((kind) => insertNew(TUNED, kind).ok)).toEqual(['compute', 'cache'])
+    expect(insertNew(TUNED, 'queue')).toEqual({ ok: false, reason: 'pairNotAllowed', field: null })
+    expect(insertNew(TUNED, 'cache', 'nope')).toMatchObject({ ok: false, reason: 'unknownConnection' })
+  })
+
+  it('AC-14 · AC-16 있던 블록도 명령이 받아들일 때만 끼울 수 있다', () => {
+    expect(canInsert(withLooseCache(0, 1000), 'c3', { id: 'loose' })).toBe(true)
+    expect(canInsert(TUNED, 'c1', { id: 'db' })).toBe(false)
+  })
+
+  it('AC-16 이어진 것이 없는 블록은 끼워지고, 이미 이어진 블록은 끼워지지 않는다', () => {
+    const { architecture, created } = succeeded(insertBlock(withLooseCache(500, 200), 'loose'))
+    expect(architecture.elements).toHaveLength(5)
+    expect(created.elementId).toBeNull()
+    expect(architecture.connections.slice(-2).map(({ from, to }) => [from, to])).toEqual([
+      ['api', 'loose'],
+      ['loose', 'db'],
+    ])
+
+    // 짝은 맞지만(ALB → API 서버 2 → API 서버) 이미 다른 것과 이어져 있다
+    const connected = succeeded(applyCommand(TUNED, { type: 'addConnected', from: 'api', kind: 'compute' }, FIRST))
+    const second = connected.created.elementId ?? ''
+    expect(applyCommand(connected.architecture, { type: 'insertElement', connection: 'c2', element: { id: second } }, connected.nextId)).toMatchObject({
+      ok: false,
+      reason: 'alreadyConnected',
+    })
+    expect(insertBlock(TUNED, 'nope')).toMatchObject({ ok: false, reason: 'unknownElement' })
+  })
+
+  // 이 자리에 둔 Deployment 둘. 사이에도 Deployment 를 끼워 모두 한 틀 안이라, 틀이 어긋나 옮겨지는 일(SPEC-016)이 끼지 않는다
+  const withEnds = (from: { x: number; y: number }, to: { x: number; y: number }): Architecture => ({
+    ...TUNED,
+    elements: [createElement('eks', { id: 'api', name: '앞', ...from }), createElement('eks', { id: 'next', name: '뒤', ...to })],
+    connections: [createConnection('c3', 'api', 'next')],
+  })
+  const spotIn = (architecture: Architecture) => {
+    const result = succeeded(insertNew(architecture, 'compute'))
+    const { x, y } = elementById(result.architecture, result.created.elementId)
+    expect(result.architecture.elements.slice(0, -1)).toEqual(architecture.elements) // 다른 블록은 밀리지 않는다
+    return { x, y }
+  }
+
+  it.each([
+    ['가로로 이어졌으면 가운데의 바로 아래', { x: 0, y: 0 }, { x: 200, y: 0 }, { x: 100, y: 160 }],
+    ['거꾸로 놓인 가로도 같다', { x: 200, y: 0 }, { x: 0, y: 0 }, { x: 100, y: 160 }],
+    ['세로로 이어졌으면 가운데의 바로 오른쪽', { x: 0, y: 0 }, { x: 0, y: 180 }, { x: 160, y: 100 }],
+    ['대각선은 긴 쪽(가로)으로 본다', { x: 0, y: 0 }, { x: 200, y: 180 }, { x: 100, y: 340 }],
+    ['대각선은 긴 쪽(세로)으로 본다', { x: 0, y: 0 }, { x: 160, y: 200 }, { x: 320, y: 100 }],
+    ['사이가 넓으면 한가운데', { x: 0, y: 0 }, { x: 400, y: 0 }, { x: 200, y: 0 }],
+  ])('AC-18 끼운 요소의 자리: %s', (_, from, to, spot) => {
+    expect(spotIn(withEnds(from, to))).toEqual(spot)
+  })
+
+  it('AC-18 비킬 자리에 다른 블록이 있으면 그 아래까지 내려간다', () => {
+    const ends = withEnds({ x: 0, y: 0 }, { x: 200, y: 0 })
+    const below = createElement('eks', { id: 'below', name: '아래', x: 100, y: 180 })
+    expect(spotIn({ ...ends, elements: [...ends.elements, below] })).toEqual({ x: 100, y: 340 })
+  })
+
+  it('AC-18 끌어온 블록도 놓은 곳이 아니라 같은 자리에 온다. 자기 자신은 비키지 않는다', () => {
+    for (const [x, y] of [[500, 0], [460, 40], [500, 160]]) {
+      const { architecture } = succeeded(insertBlock(withLooseCache(x, y), 'loose'))
+      expect(elementById(architecture, 'loose')).toMatchObject({ x: 700, y: 160 }) // 가운데(620)의 아래는 프라이빗 서브넷과 겹쳐 데이터 서브넷 안으로(SPEC-016)
+    }
+  })
+
+  it('AC-14 · AC-17 연결의 앞뒤 요소를 찾는다. 없는 연결이면 null', () => {
+    const ends = endsOf(TUNED, 'c3')
+    expect([ends?.from.id, ends?.to.id]).toEqual(['api', 'db'])
+    expect(endsOf(TUNED, 'nope')).toBeNull()
+  })
+
+  it('AC-15 되돌리기 한 번에 전으로 돌아간다(연결의 설정까지). 다시 하면 다시 끼워진다', () => {
+    const before = createEditor(TUNED)
+    const inserted = edit(before, { type: 'insertElement', connection: 'c3', element: { kind: 'cache' } })
+    if (!inserted.ok) throw new Error('끼워지지 않음')
+
+    const undone = undo(inserted.editor)
+    expect(undone.present).toEqual(TUNED)
+    expect(canUndo(undone)).toBe(false)
+    expect(redo(undone).present).toEqual(inserted.editor.present)
+  })
+
+  it('AC-15 · AC-16 끌어와 끼운 것은 옮긴 것까지 한 단계다', () => {
+    const start = createEditor(withLooseCache(0, 1000))
+    const dragged = endBatch(insertMoved(moveTo(moveTo(start, ['loose'], 100, 600), ['loose'], 500, 200), 'loose', 'c3'))
+    expect(dragged.present.connections.some(({ from, to }) => from === 'api' && to === 'loose')).toBe(true)
+
+    const undone = undo(dragged)
+    expect(undone.present).toEqual(start.present)
+    expect(canUndo(undone)).toBe(false)
   })
 })

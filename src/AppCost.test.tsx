@@ -77,10 +77,10 @@ function albCosting(hourly: number): Architecture {
 describe('SPEC-013 위 줄의 비용 단추', () => {
   it('AC-9 위 줄에 시간당 값이 보이고 이름에 한 달 값이 있다. 흐름이 돌면 오른다', () => {
     const frames = renderApp()
-    expect(costText()).toBe('비용 시간당 $0.82')
+    expect(costText()).toBe('$0.82/시간')
     expect(findCost()).toHaveAccessibleName('비용 시간당 $0.82, 한 달 $597. 내역 보기')
     run(frames, 3)
-    expect(costText()).toBe('비용 시간당 $1.61')
+    expect(costText()).toBe('$1.61/시간')
   })
 
   it('AC-9 AC-10 멈춘 동안 제품을 바꾸거나 지우거나 놓으면 바로 바뀌고, 되돌리면 앞의 값이다', () => {
@@ -89,24 +89,24 @@ describe('SPEC-013 위 줄의 비용 단추', () => {
     press('멈춤')
     pick('DB')
     fireEvent.change(screen.getByRole('combobox', { name: '제품' }), { target: { value: 'rdsLarge' } })
-    expect(costText()).toBe('비용 시간당 $1.98')
+    expect(costText()).toBe('$1.98/시간')
 
     fireEvent.keyDown(document.body, { key: 'Delete' })
-    expect(costText()).toBe('비용 시간당 $1.51')
+    expect(costText()).toBe('$1.51/시간')
 
     press('캐시')
-    expect(costText()).toBe('비용 시간당 $1.70')
+    expect(costText()).toBe('$1.70/시간')
 
     for (let i = 0; i < 3; i += 1) press('되돌리기')
-    expect(costText()).toBe('비용 시간당 $1.61')
+    expect(costText()).toBe('$1.61/시간')
   })
 
   it('AC-10 도는 동안에는 1초를 넘을 때만 바뀐다', () => {
     const frames = renderApp()
     run(frames, 0.9)
-    expect(costText()).toBe('비용 시간당 $0.82')
+    expect(costText()).toBe('$0.82/시간')
     run(frames, 0.1)
-    expect(costText()).not.toBe('비용 시간당 $0.82')
+    expect(costText()).not.toBe('$0.82/시간')
   })
 
   it.each([
@@ -115,17 +115,17 @@ describe('SPEC-013 위 줄의 비용 단추', () => {
     [1234, '$1,234'],
   ])('AC-11 시간당 %s 는 %s 로 보인다', (hourly, text) => {
     const frames = renderApp({ architecture: albCosting(hourly) })
-    expect(costText()).toBe('비용 시간당 $0.02')
+    expect(costText()).toBe('$0.02/시간')
     run(frames, 2)
-    expect(costText()).toBe(`비용 시간당 ${text}`)
+    expect(costText()).toBe(`${text}/시간`)
   })
 
   it('AC-11 요소가 없으면 $0 이고 단추는 그대로 있다', () => {
     renderApp({ architecture: BLANK_ARCHITECTURE })
-    expect(costText()).toBe('비용 시간당 $0')
+    expect(costText()).toBe('$0/시간')
   })
 
-  it('폭 1024 미만에서는 글자가 짧고 이름은 그대로다', () => {
+  it('좁은 화면에서도 글자와 이름이 같다', () => {
     renderApp({ wide: false })
     expect(costText()).toBe('$0.82/시간')
     expect(findCost()).toHaveAccessibleName('비용 시간당 $0.82, 한 달 $597. 내역 보기')
@@ -153,7 +153,7 @@ describe('SPEC-013 비용 내역', () => {
       ['큐 SQS', '$0.04', '초당 10건 × 3'],
       ['작업 처리 Lambda', '$0.61', '초당 10건 · 0.5GB × 2초'],
     ])
-    expect(costText()).toBe('비용 시간당 $1.61')
+    expect(costText()).toBe('$1.61/시간')
     expect(screen.getByText('시간당 $1.61 · 한 달 $1,177')).toBeInTheDocument()
     expect(screen.getByText(/^어림입니다\. 데이터 전송/)).toBeInTheDocument()
     expect(screen.getByText('서울 리전 온디맨드 요금, 2026-12-23 확인')).toBeInTheDocument()
@@ -222,7 +222,7 @@ describe('SPEC-013 비용 내역', () => {
 
     run(frames, 3)
     expect(rowTexts()[0]).toEqual(['ALB', '$0.17', '$0.0225 + 지나간 양 18 LCU (요청 하나 10KB)'])
-    expect(costText()).toBe('비용 시간당 $1.61')
+    expect(costText()).toBe('$1.61/시간')
     expect(screen.getByText('시간당 $1.61 · 한 달 $1,177')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: '요소마다의 비용' })).toBe(list)
     expect(list).toHaveFocus()

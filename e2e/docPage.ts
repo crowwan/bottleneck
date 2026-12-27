@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Locator, type Page } from '@playwright/test'
+import { serializeArchitecture } from '../src/sim/format'
+import { BASELINE_BEFORE_FRAMES } from '../src/test/examplesBeforeFrames'
 
 // SPEC-004 저장과 예시의 E2E 가 같이 쓰는 도우미: 캔버스·위 줄의 이름 단추와 메뉴·알림·놓기 줄을 찾고,
 // 메뉴로 열기·내보내기·불러오기를 한다(autosave·doc-menu·kept·file·save-flow, #92 에서 모음)
@@ -33,6 +35,16 @@ export function clusterHeadOf(page: Page): Locator {
   return canvasOf(page).getByRole('button', { name: /^EKS 클러스터/ })
 }
 
+// 클러스터 틀의 머리에 있는 들어가기 단추(SPEC-017)
+export function enterButtonOf(page: Page): Locator {
+  return canvasOf(page).getByRole('button', { name: '클러스터 안으로 들어가기' })
+}
+
+// 클러스터 안의 그림. 카드의 묶음 "클러스터"를 펼치면 같은 이름의 칸이 하나 더 있어 클래스로 가른다
+export function insideOf(page: Page): Locator {
+  return page.locator('.inside-stage:not([inert])').getByRole('img', { name: /^EKS 클러스터\. / })
+}
+
 export function paletteButton(page: Page, name: string): Locator {
   return page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name })
 }
@@ -55,8 +67,76 @@ export function rowOf(page: Page, name: string): Locator {
   return menuOf(page).getByRole('button', { name, exact: true })
 }
 
+// 알림 한 줄의 영역. 넓은 화면은 조작 조각 위에(SPEC-014), 좁은 화면은 캔버스 안에 있다
 export function noticeOf(page: Page): Locator {
-  return canvasOf(page).getByRole('status')
+  return canvasOf(page).or(page.getByRole('contentinfo')).getByRole('status')
+}
+
+// 넓은 화면의 안쪽 영역(SPEC-014): 창에서 조각이 가리는 것을 토큰의 값만큼 뺀 네모(docs/design.md "안쪽 영역").
+// 위아래 74, 왼쪽 16(카드가 있으면 316), 오른쪽 92, 펼친 그래프 188
+export function innerAreaOf(page: Page, { card = false, graph = false } = {}): Box {
+  const size = page.viewportSize()
+  if (size === null) throw new Error('화면 크기가 없다')
+  const left = card ? 316 : 16
+  return { x: left, y: 74, width: size.width - left - 92, height: size.height - 148 - (graph ? 188 : 0) }
+}
+
+// 요소가 없는 바닥의 한 점. 넓은 화면에서는 문서 · 요약 조각의 아래이고 카드(왼쪽 304 까지)와 블록들을 비킨 곳이다
+export async function emptyFloorPoint(page: Page): Promise<{ x: number; y: number }> {
+  const { width } = await boxOf(canvasOf(page))
+  return width < 760 ? { x: 24, y: (await boxOf(canvasOf(page))).y + 24 } : { x: 400, y: 100 }
+}
+
+// 고른 것의 카드. 고른 것이 없으면 없다
+export function cardOf(page: Page): Locator {
+  return page.getByRole('region', { name: '고른 것' })
+}
+
+// 카드의 몸. 내용이 길면 여기만 스크롤한다
+export function cardBodyOf(page: Page): Locator {
+  return cardOf(page).getByRole('group', { name: '내용' })
+}
+
+// 카드의 접힌 묶음을 펼친다(SPEC-014). 이미 펼쳐져 있으면(펼침은 다른 것을 골라도 이어진다) 그대로 둔다
+export async function openGroup(page: Page, title: string): Promise<void> {
+  const head = cardOf(page).getByRole('button', { name: title, exact: true })
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+}
+
+// 그래프를 여닫는 단추: 넓은 화면은 조작 조각의 작은 그래프(SPEC-014), 좁은 화면은 그래프 띠의 접는 단추
+export function graphButtonOf(page: Page): Locator {
+  return page.getByRole('button', { name: '그래프', exact: true })
+}
+
+// 접힌 채 시작하는 그래프 판(좁은 화면은 그래프 띠)을 펼친다
+export async function openGraph(page: Page): Promise<void> {
+  await graphButtonOf(page).and(page.locator('[aria-expanded="false"]')).click()
+}
+
+// 시험 전체의 그래프(그래프 판, 좁은 화면의 띠)
+export function overviewOf(page: Page): Locator {
+  return page.getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+}
+
+// 고른 요소의 그래프(카드의 "그래프" 구역)
+export function elementGraphOf(page: Page): Locator {
+  return cardOf(page).getByRole('group', { name: '그래프' }).getByRole('img')
+}
+
+// 트래픽 판(발생원마다의 트래픽 · 모양과 시험 길이, SPEC-014)
+export function trafficSheetOf(page: Page): Locator {
+  return page.getByRole('group', { name: '트래픽', exact: true })
+}
+
+// 조작 조각의 "모양 · 길이"로 트래픽 판을 연다
+export async function openTraffic(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '모양 · 길이', expanded: false }).click()
+  await expect(trafficSheetOf(page)).toBeVisible()
+}
+
+export async function closeTraffic(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '모양 · 길이', expanded: true }).click()
 }
 
 export async function boxOf(locator: Locator): Promise<Box> {
@@ -108,6 +188,20 @@ async function loadFonts(page: Page): Promise<void> {
 export async function openFromMenu(page: Page, name: string): Promise<void> {
   await nameButtonOf(page).click()
   await rowOf(page, name).click()
+}
+
+// 빈 캔버스를 연다. 놓은 자리 그대로인지를 재는 테스트가 쓴다(예시 위에 놓으면 틀에 맞는 자리로 옮겨질 수 있다, SPEC-016)
+export async function openBlank(page: Page): Promise<void> {
+  await openFromMenu(page, '빈 캔버스')
+  await expect(blocksOf(page)).toHaveCount(0)
+}
+
+// 처음 방문 문서를 구성도 틀 전의 자리(가로 200 · 세로 180 간격의 두 줄, 1배로 열린다)로 연다.
+// 옮기기 · 비키기 · 화면 따라가기처럼 예시의 모양이 아니라 간격과 배율로 재는 테스트가 쓴다
+export async function openTwoRows(page: Page): Promise<void> {
+  await importFile(page, { name: '두 줄.json', text: serializeArchitecture(BASELINE_BEFORE_FRAMES, '두 줄') })
+  await expect(nameButtonOf(page)).toHaveAccessibleName('두 줄')
+  await opened(page)
 }
 
 // 메뉴의 "파일로 내보내기"를 눌러 내려받은 파일의 이름과 글자

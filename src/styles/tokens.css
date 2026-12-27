@@ -20,6 +20,10 @@
   --color-ink: #1C1E21;
   --color-ink-sub: #5F6670;
   --color-edge: #737A85;
+  /* 길(SPEC-015): 흐르는 연결 선의 면. 그 위를 지나는 점·화살촉(먹)과 무너진 요소로 가는 점(빨강)이 3:1 로 보이게 옅다 */
+  --color-road: #BCC2CB;
+  /* 바꾼 흔적(SPEC-015)의 점선 테두리 */
+  --color-trace: var(--color-ink);
   --color-track: #E4E7EA;
 
   /* 아슬아슬(주황): 테두리·게이지, 배지의 면과 글자 */
@@ -34,11 +38,13 @@
   --color-down-ink: #B01818;
   --color-on-down: #FFFFFF;
 
-  /* 포커스 링: 상태 색과 겹치지 않는 파랑. 화면에서 유일한 파랑이다 */
+  /* 포커스 링: 상태 색과 겹치지 않는 파랑. 화면에서 유일한 파랑이다(끼울 수 있는 연결이 끄는 동안 빌린다) */
   --color-ring: #1D4ED8;
 
   /* 고른 것과 잇기(SPEC-003): 고른 블록의 링, 고른 연결 선, 붙는 자리, ＋, 잇는 중의 선. 새 색 없이 먹을 빌려 쓴다(시안 가) */
   --color-selected: var(--color-ink);
+  /* 끼울 수 있는 연결(SPEC-015): 끄는 동안 놓으면 끼워질 길과 화살촉. 새 색 없이 포커스의 파랑을 빌린 역할 이름 */
+  --color-insert: var(--color-ring);
   /* 고르는 네모의 안(SPEC-009): 먹을 6% 로 깐 막. 아래의 블록·글자가 그대로 비친다 */
   --color-select-box: rgba(28, 30, 33, 0.06);
   /* 꺼진 단추(되돌리기·다시 하기)의 그림. 글자 색에 투명도를 쓰지 않아 단색으로 둔다 */
@@ -99,11 +105,18 @@
   --edge-dash: 5px 5px;
   --edge-gap: 6px;
   --edge-port-shift: 28px;
-  /* 고른 연결 선의 굵기(시안 가 그대로 3) */
-  --edge-w-selected: 3px;
-  /* Service 이름표(SPEC-010): 선에서 띄우는 거리(화살촉 반 5.3 과 큰 점 3.6 을 비킨다),
+  /* 끊긴 길(넣기·꺼내기)의 칠과 틈. 가는 점선보다 길어 굵은 길에서도 토막이 길 방향으로 눕는다 */
+  --road-dash: 12px 6px;
+  /* 길(SPEC-015)의 양쪽으로 누르는 자리가 나가는 거리. 굵기의 식은 src/display/road.ts */
+  --road-reach: 8px;
+  /* 바꾼 흔적(SPEC-015): 전의 굵기의 점선 테두리의 굵기와 칠 · 틈, 막대에 남는 전의 눈금의 폭과 막대 위아래로 나오는 길이 */
+  --trace-w: 1px;
+  --trace-dash: 4px 3px;
+  --trace-tick-w: 2px;
+  --trace-tick-rise: 3px;
+  /* Service 이름표(SPEC-010): 선에서 띄우는 거리(가장 굵은 길의 반 8 과 고른 테두리 2 를 비킨다),
    * 위·아래 면에서 선 끝에서 더 물러나는 거리(블록 밖의 배지·이름표를 비킨다) */
-  --service-gap: 6px;
+  --service-gap: 10px;
   --service-rise: 20px;
   /* 같은 끝에 여럿이 닿을 때 옆면에서 더 물러나는 거리(화살촉 길이 약 10.5) */
   --service-arrow: 12px;
@@ -128,17 +141,18 @@
   --control-h: var(--touch-min);
   --ring-w: 2px;
   --ring-offset: 2px;
-  /* 트래픽 슬라이더의 폭, 좁은 화면에서 줄어드는 끝(폭 390 에서 이름·숫자 칸·모양 칸과 한 줄에 들어가게), 숫자 칸의 폭(일곱 자리) */
+  /* 트래픽 슬라이더의 폭, 좁은 화면에서 줄어드는 끝(폭 390 에서 이름·숫자 칸·모양 칸과 한 줄에 들어가게), 숫자 칸의 폭(일곱 자리).
+   * piece 는 조작 조각의 한 줄(SPEC-014)에서의 폭 */
   --traffic-slider-w: 160px;
+  --traffic-slider-piece-w: 104px;
   --traffic-slider-min-w: 80px;
   --traffic-input-w: 80px;
   /* 트래픽 슬라이더의 손잡이 지름과 길의 굵기(브라우저 기본 모양과 같은 크기). 포커스 링은 손잡이에만 둘린다 */
   --slider-thumb: 16px;
   --slider-track-h: 4px;
 
-  /* 놓고 잇기(SPEC-003). 화면 틀의 놓기 줄 폭과 설정 패널 폭(스펙 그대로) */
+  /* 놓고 잇기(SPEC-003). 화면 틀의 놓기 줄 폭(스펙 그대로) */
   --rail-w: 64px;
-  --panel-w: 232px;
   /* 놓기 줄·종류 판의 종류 그림 폭(시안 가 30), 되돌리기·다시 하기 그림의 크기 */
   --icon-tool: 30px;
   --icon-ui: 20px;
@@ -160,6 +174,8 @@
   --plus-size: 24px;
   /* 잇는 동안 이을 수 없는 블록을 흐리게(개인 DS 의 비텍스트 비활성 0.4) */
   --opacity-dimmed: 0.4;
+  /* 끼울 수 있는 연결 위에서 끌고 있는 요소(SPEC-015): 블록이 길보다 넓어 덮으므로, 옅어져 밑의 파란 길이 비친다 */
+  --opacity-over-road: var(--opacity-dimmed);
 
   /* 저장과 예시(SPEC-004). 이름 메뉴의 폭(시안 그대로. 좁은 화면에서는 화면 폭 − 양쪽 --tip-edge),
    * 예시 작은 그림의 폭(높이는 그림 좌표 64×36 의 비율) */
@@ -176,13 +192,19 @@
   --graph-dash-previous: 2px 4px;
   --graph-key-w: 20px;
   --shape-glyph-w: 28px;
+  /* 요소 그래프(카드 안, SPEC-014)의 높이(시각·눈금 글자 포함), 작은 그래프의 선이 그려지는 높이 · 먼저 무너진 동안의 빨간 줄의 굵기 · 자리가 모자라기 전의 폭 · 가장 작은 폭 */
+  --graph-card-h: 104px;
+  --mini-graph-h: 20px;
+  --mini-graph-down-w: 3px;
+  --mini-graph-w: 60px;
+  --mini-graph-min-w: 24px;
 
-  /* 클러스터 칸(SPEC-006, SPEC-012). 그래프 옆에 놓일 때의 가장 작은 폭(왼쪽 구분선·틈 포함)과 띠에서 차지하는 몫(둘 가운데 넓은 쪽), 아래에 놓일 때의 내용 높이,
+  /* 클러스터 칸(SPEC-006, SPEC-012). 좁은 화면의 그래프 아래에 놓일 때의 내용 높이, 카드 안에서 노드 상자들의 가장 큰 높이와 영역 이름표의 폭(SPEC-014),
    * 노드 상자의 가장 작은 폭, 상자의 왼쪽 칸(이름·파드 칸 넷), 아주 좁은 폰에서도 막대와 백분율에 남기는 자리, 백분율의 자리("100%"), 노드 상자들의 가는 스크롤바,
    * 파드 칸의 한 변과 사이 틈, 뜨는 중인 칸의 빗금(칠의 굵기 / 되풀이 간격) */
-  --cluster-w: 380px;
-  --cluster-share: 46%;
   --cluster-h-low: 132px;
+  --cluster-card-nodes-h: 218px;
+  --zone-label-w: 18px;
   --node-box-w: 110px;
   --node-name-w: 46px;
   --node-usage-w: 51px;
@@ -194,11 +216,65 @@
   --pod-hatch-step: 4px;
 
   /* 클러스터 틀(SPEC-010). 안의 옅은 흰 막(바닥의 점이 비친다), 모서리(안의 블록보다 둥글게), 블록과 선 사이, 머리의 높이.
-   * 틀의 네모는 src/canvas/frameRect.ts 가 같은 값으로 구한다 */
+   * 틀의 네모는 src/frames/frameRect.ts 가 같은 값으로 구한다 */
   --color-frame: rgba(255, 255, 255, 0.55);
   --frame-radius: 14px;
   --frame-pad: 20px;
   --frame-head-h: 28px;
+  /* 머리의 들어가기 그림(SPEC-017). 머리의 글자와 같은 무게로 보이게 --icon-ui 보다 작다 */
+  --frame-enter-icon: 16px;
+
+  /* 구성도 틀(SPEC-016). 서브넷의 옅은 면(흰 막이 바닥의 점을 거의 지운다), 리전의 긴 점선(칠과 틈).
+   * 여백과 모서리는 --frame-pad · --frame-radius, 선은 --edge-w · --color-edge. 네모는 src/frames/diagramRects.ts */
+  --color-subnet: rgba(255, 255, 255, 0.75);
+  --region-dash: 14px 7px;
+  /* 클러스터 틀 아래 가장자리의 영역 띠: 노드 하나의 네모. 드는 수는 src/canvas/zoneNodes.ts 가 구한다 */
+  --zone-node: 8px;
+  /* 끄는 동안(SPEC-016): 들 틀의 파랑은 끼워질 연결과 같은 뜻이다 — 놓으면 여기에 든다. 옮겨질 자리의 점선 네모도 같은 색이다 */
+  --color-home: var(--color-insert);
+  /* 정리(SPEC-016): 나란한 틀 사이의 가로 · 세로, 위아래 블록의 간격, 옆으로 이어진 블록의 간격, SQS 가 넣는 요소에서 비키는 거리.
+   * 자리는 src/edit/tidy.ts 가 같은 값으로 구한다 */
+  --tidy-gap-x: 32px;
+  --tidy-gap-y: 12px;
+  --tidy-row: 180px;
+  --tidy-column: 200px;
+  --tidy-aside: 240px;
+
+  /* 안쪽 그림(SPEC-017). 영역의 띠, 노드 판과 파드 상자의 면 셋(윗면 / 왼쪽 옆면 / 오른쪽 옆면. 윗면이 가장 밝고 오른쪽이 가장 어둡다).
+   * 새 색상 없이 먹과 회색의 밝기만 다르다. other 는 고르지 않은 Deployment 의 파드.
+   * 높이 셋(판, 파드, Pending 이 떠 있는 높이)은 src/inside/insideSize.ts 와 같은 값이다. 나머지 비례는 그 파일에만 있다 */
+  --color-inside-band: #E9ECEF;
+  --color-plate-top: var(--color-block);
+  --color-plate-left: var(--color-track);
+  --color-plate-right: var(--color-line);
+  --color-pod-top: #5A616B;
+  --color-pod-left: #34383E;
+  --color-pod-right: var(--color-ink);
+  /* 뜨는 중인 노드의 낮은 판: 클러스터 틀의 막과 같아 뒤가 비친다. 막대의 빈 자리. 무너진 Deployment 의 도는 파드(윤곽까지) */
+  --color-plate-ghost: var(--color-frame);
+  --color-plate-bar: #C3C8D0;
+  --color-pod-down-top: #E0605B;
+  --color-pod-down-left: var(--color-down);
+  --color-pod-down-right: #921414;
+  --color-pod-down-line: #6E1010;
+  --color-pod-other-top: var(--color-track);
+  --color-pod-other-left: #C9CED6;
+  --color-pod-other-right: var(--color-ink-disabled);
+  --inside-plate-h: 24px;
+  --inside-pod-h: 34px;
+  --inside-pending-lift: 96px;
+  /* 판과 상자의 윤곽, 그림 위에 얹힌 글자의 둘레 */
+  --inside-line-w: 1.2px;
+  --inside-halo-w: 4px;
+  /* 고른 노드의 판을 두르는 선. 노드 서른을 한 화면에 줄여도(0.4배쯤) 1px 이 넘게 굵다 */
+  --inside-ring-w: 3.5px;
+  /* 뜨는 중인 판의 높이 ÷ 뜬 판의 높이(insideSize.ts 와 같은 비). 뜨는 중인 판과 떠 있는 상자의 점선, 떠 있는 상자에서 바닥까지의 점선 */
+  --inside-plate-low: 0.25;
+  --inside-dash: 5px 3.5px;
+  --inside-dot: 2px 4px;
+  /* 막대의 범례: 견본의 폭과 굵기(굵기는 insideSize.ts 의 BAR_H 와 같다) */
+  --inside-legend-w: 20px;
+  --inside-bar-h: 5px;
 
   /* 제목 있는 창(SPEC-007). 창의 폭, 화면 끝과 창 사이에 남기는 거리(창 안의 좌우 여백도 같다) */
   --dialog-w: 460px;
@@ -219,6 +295,24 @@
   /* 비용 보기(SPEC-013). 내역의 폭(좁은 화면에서는 화면 폭 − 양쪽 --tip-edge) */
   --cost-w: 320px;
 
+  /* 뜬 화면 틀(SPEC-014). 조각 넷 · 카드 · 판의 크기와 틈. 면 · 테두리 · 그림자 · 모서리는 --color-block · --color-line · --shadow-float · --radius-md.
+   * 안쪽 영역(조각에 가려지지 않는 네모)을 JS 가 이 값으로 구하므로 calc() 나 var() 없이 px 로만 적는다:
+   * 위와 아래 = --piece-edge + --piece-h + --piece-gap, 왼쪽 = --piece-edge, 오른쪽 = --piece-edge + --rail-w + --piece-gap
+   * 차례로: 창 끝과 조각 사이, 조각끼리의 틈, 가로 조각(문서 · 요약 · 조작)의 높이, 문서 · 요약의 가장 넓은 폭, 조작의 폭.
+   * 놓기 조각의 폭은 --rail-w 그대로다 */
+  --piece-edge: 16px;
+  --piece-gap: 12px;
+  --piece-h: 46px;
+  --piece-doc-w: 360px;
+  --piece-summary-w: 560px;
+  --piece-controls-w: 776px;
+  /* 카드의 폭과, 낮은 창에서도 지키는 높이 */
+  --card-w: 288px;
+  --card-min-h: 240px;
+  /* 판: 그래프 판의 높이(그래프 --graph-h + 위아래 여백과 테두리. 폭은 조작 조각과 같다), 트래픽 판의 폭 */
+  --sheet-graph-h: 176px;
+  --sheet-traffic-w: 480px;
+
   /* 흐르는 점: 반지름(평소·문제 난 요소로 가는 점), 빈 고리(넣기·꺼내기)의 선 굵기,
    * 선 끝에서 멈추는 거리(화살촉 길이 약 10.5px + 큰 점 반지름이 화살촉과 겹치지 않게) */
   --dot-r: 2.8px;
@@ -229,10 +323,21 @@
   /* 움직임: 점이 연결 하나를 지나는 시간(빠르기는 같고 양은 점의 수로), 올리면 뜨는 정보가 나타나고 사라짐 */
   --dot-travel: 900ms;
   --motion-fast: 120ms;
+  /* 길의 굵기가 바뀌는 시간(SPEC-015) */
+  --motion-road: 150ms;
+  /* 안쪽 그림(SPEC-017): 사용률을 따라가는 찬 높이, 노드가 뜨고 파드가 놓이는 순간 */
+  --motion-fill: 150ms;
+  --motion-settle: 200ms;
+  /* 클러스터 틀이 화면으로 커지고, 나올 때 그 틀로 줄어드는 시간(SPEC-017) */
+  --motion-layer: 300ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-fast: 0ms;
+    --motion-road: 0ms;
+    --motion-fill: 0ms;
+    --motion-settle: 0ms;
+    --motion-layer: 0ms;
   }
 }

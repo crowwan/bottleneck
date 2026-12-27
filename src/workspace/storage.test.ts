@@ -6,6 +6,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { BLANK_NAME, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { V1_API_DB_TEXT } from '../test/savedV1'
+import { exampleBeforeFrames } from '../test/examplesBeforeFrames'
 import { exampleInV2 } from '../test/examplesInV2'
 import { V2_STORED_CURRENT, V2_STORED_KEPT } from '../test/savedV2'
 import { V3_STORED_CURRENT, V3_STORED_KEPT } from '../test/savedV3'
@@ -14,10 +15,13 @@ import { V5_STORED_CURRENT, V5_STORED_KEPT } from '../test/savedV5'
 import { memoryStorage } from '../test/storage'
 import { documentFromExample, isOpenUntouched, type WorkDocument } from './document'
 import { CURRENT_KEY, KEPT_KEY, hasSavedDocument, loadWorkspace, saveWorkspace, type KeyValueStorage } from './storage'
+import { changeCurrent, declineTidy, openDocument, restoreKept } from './workspace'
 
 const API_DB = documentFromExample(exampleById('apiDb'))
 const CACHED_API = documentFromExample(exampleById('cachedApi'))
 const ASYNC_QUEUE = documentFromExample(exampleById('asyncQueue'))
+const OLD_API_DB = documentFromExample(exampleBeforeFrames('apiDb'))
+const OLD_ASYNC_QUEUE = documentFromExample(exampleBeforeFrames('asyncQueue')) // v0.3 까지 저장한 것의 자리
 
 // 모든 읽기·쓰기가 던지는 저장소(사생활 보호 모드, 용량 초과)
 const THROWING: KeyValueStorage = {
@@ -134,6 +138,20 @@ describe('SPEC-004 저장과 예시 — 브라우저에서 읽기', () => {
   })
 })
 
+describe('SPEC-016 정리 — 알림을 닫은 문서', () => {
+  it('AC-19 닫은 것이 문서와 같이 저장되고, 방금 것으로 갔다가 되살려도 남는다. 고친 것이 되지는 않는다', () => {
+    const storage = memoryStorage()
+    saveWorkspace(storage, declineTidy({ current: OLD_API_DB, kept: null }))
+    const { current } = loadWorkspace(storage).workspace
+    expect(current).toEqual({ ...OLD_API_DB, tidyDeclined: true })
+
+    const edited = changeCurrent({ current, kept: null }, { name: '고친 것' })
+    const restored = restoreKept(openDocument(edited, CACHED_API).workspace)
+    expect(restored?.workspace.current).toMatchObject({ name: '고친 것', tidyDeclined: true })
+    expect(restored && openDocument(restored.workspace, CACHED_API).workspace.current.tidyDeclined).toBeUndefined()
+  })
+})
+
 describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', () => {
   // v0.1.0 의 저장 값: { modified, file }, file 은 판 1 의 글자
   const v1Value = (modified: boolean) => JSON.stringify({ modified, file: V1_API_DB_TEXT })
@@ -141,15 +159,16 @@ describe('SPEC-005 부하 테스트 모양 — v0.1 이 저장한 것 읽기', (
   it('AC-39 판 1 로 저장된 지금 문서와 방금 것이 알림 없이 열리고, 모양은 일정·길이는 5분이다', () => {
     const storage = memoryStorage({ [CURRENT_KEY]: v1Value(false), [KEPT_KEY]: v1Value(true) })
     expect(loadWorkspace(storage)).toEqual({
-      workspace: { current: API_DB, kept: { ...API_DB, modified: true } },
+      workspace: { current: OLD_API_DB, kept: { ...OLD_API_DB, modified: true } },
       unreadable: false,
     })
-    expect(API_DB.architecture.duration).toBe(300)
+    expect(OLD_API_DB.architecture.duration).toBe(300)
   })
 
-  it('판 1 로 저장된 손대지 않은 예시도 이름 메뉴에서 지금 열린 것이다', () => {
+  it('판 1 로 저장된 손대지 않은 예시는 그때의 예시와 같다. 지금의 예시는 자리가 달라(SPEC-016) 이름 메뉴에서 지금 열린 것이 아니다', () => {
     const { current } = loadWorkspace(memoryStorage({ [CURRENT_KEY]: v1Value(false) })).workspace
-    expect(isOpenUntouched(current, API_DB)).toBe(true)
+    expect(isOpenUntouched(current, OLD_API_DB)).toBe(true)
+    expect(isOpenUntouched(current, API_DB)).toBe(false)
     expect(isOpenUntouched(current, CACHED_API)).toBe(false)
   })
 
@@ -169,7 +188,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — SPEC-005 가 저장한 것 읽
     const { workspace, unreadable } = loadWorkspace(storedV2())
     expect(unreadable).toBe(false)
     expect(workspace.current).toEqual(AUTOSCALE_API)
-    expect(workspace.kept).toEqual({ ...ASYNC_QUEUE, name: '고친 비동기 작업', modified: true })
+    expect(workspace.kept).toEqual({ ...OLD_ASYNC_QUEUE, name: '고친 비동기 작업', modified: true })
     for (const document of [workspace.current, workspace.kept]) {
       expect(document?.architecture.cluster.nodes).toMatchObject({ instanceType: 'm7g.large', min: 1, max: 10, startupTime: 60 })
     }
@@ -241,10 +260,10 @@ describe('SPEC-008 확장 방식 설정 — SPEC-006 이 저장한 것 읽기', 
     })
   })
 
-  it('AC-29 판 3 으로 저장된 손대지 않은 방금 것은 지금의 그 예시와 같아 손대지 않은 것으로 본다', () => {
+  it('AC-29 판 3 으로 저장된 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같아 손대지 않은 것으로 본다', () => {
     const { kept } = loadWorkspace(storedV3()).workspace
-    expect(kept).toEqual(ASYNC_QUEUE)
-    expect(kept !== null && isOpenUntouched(kept, ASYNC_QUEUE)).toBe(true)
+    expect(kept).toEqual(OLD_ASYNC_QUEUE)
+    expect(kept !== null && isOpenUntouched(kept, OLD_ASYNC_QUEUE)).toBe(true)
   })
 
   it('AC-28 판 3 으로 저장된 것을 읽어 다시 저장하면 지금 판(6)으로 쓰고, 다시 읽으면 같은 값이다', () => {
@@ -272,10 +291,10 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — v0.2 가 저�
     })
   })
 
-  it('AC-38 손대지 않은 방금 것은 지금의 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
+  it('AC-38 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
     const storage = storedV4()
     const { workspace } = loadWorkspace(storage)
-    expect(workspace.kept).toEqual(ASYNC_QUEUE)
+    expect(workspace.kept).toEqual(OLD_ASYNC_QUEUE)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
@@ -297,10 +316,10 @@ describe('SPEC-012 노드의 크기 — 판 5 로 저장한 것 읽기', () => {
     expect(elements.flatMap((element) => (element.kind === 'compute' ? [element.settings.requests] : []))).toEqual([{ cpu: 321, memory: 256 }, { cpu: 321, memory: 256 }])
   })
 
-  it('AC-26 손대지 않은 방금 것은 지금의 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
+  it('AC-26 손대지 않은 방금 것은 자리만 앞의 것인 그 예시와 같고, 다시 저장하면 지금 판(6)으로 쓰고 다시 읽으면 같은 값이다', () => {
     const storage = storedV5()
     const { workspace } = loadWorkspace(storage)
-    expect(workspace.kept !== null && isOpenUntouched(workspace.kept, ASYNC_QUEUE)).toBe(true)
+    expect(workspace.kept !== null && isOpenUntouched(workspace.kept, OLD_ASYNC_QUEUE)).toBe(true)
     saveWorkspace(storage, workspace)
     for (const key of [CURRENT_KEY, KEPT_KEY]) {
       const saved = recordOf(JSON.parse(storage.items.get(key) ?? ''))
