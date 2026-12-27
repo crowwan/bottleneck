@@ -932,7 +932,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
                 </>
               }
               graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
-              routes={picked?.kind === 'dns' && <LiveRouteRows loop={loop} architecture={architecture} dnsId={picked.id} actions={panelActions} />}
+              routes={pickedId !== null && <LiveRouteRows loop={loop} architecture={architecture} dnsId={pickedId} actions={panelActions} />}
               clusterCounts={clusterRegion !== null && <LiveClusterCounts loop={loop} region={clusterRegion} deployments={deploymentsIn(architecture, clusterRegion).length} />}
               onPickCluster={() => {
                 if (inside) setInsidePick(CLUSTER_PICK)

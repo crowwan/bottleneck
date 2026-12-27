@@ -5,7 +5,7 @@
 import { formatDuration, formatErrorRate } from '../display/format'
 import { K8S_WORDS } from '../display/k8sWords'
 import { formatAmount, formatWhole } from '../display/tipFormat'
-import { connectedSourcesOf, connectionMode, type Architecture, type SimElement, type SourceSettings } from '../sim/architecture'
+import { connectedSourcesOf, connectionMode, type Architecture, type Kind, type SimElement, type SourceSettings } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
 import { SHAPE_CORNERS, sourceRateAt } from '../sim/shape'
 import type { SimResult } from '../sim/step'
@@ -24,10 +24,13 @@ const NO_VALUE = '—'
 type LabelOptions = { readonly named: boolean }
 const VALUES_ONLY: LabelOptions = { named: false }
 
-// 요소 그래프를 그릴 고른 요소. 고른 것이 없거나 발생원이면 null(발생원의 양은 이미 전체의 트래픽이다)
+// 그 양이 이미 전체의 트래픽이라 요소 그래프가 없는 종류: 발생원, 그 요청을 나누기만 하는 Route 53(SPEC-019)
+const GRAPHLESS_KINDS: ReadonlySet<Kind> = new Set(['source', 'dns'])
+
+// 요소 그래프를 그릴 고른 요소. 고른 것이 없거나 그래프가 없는 종류면 null
 export function pickedElementOf({ elements }: Architecture, pickedId: string | null): SimElement | null {
   const picked = elements.find(({ id }) => id === pickedId)
-  return picked === undefined || picked.kind === 'source' ? null : picked
+  return picked === undefined || GRAPHLESS_KINDS.has(picked.kind) ? null : picked
 }
 
 // 못 따라간 동안의 길이(SPEC-008). 처리 한도가 있는 요소에만 있다(큐와 한도 없는 요소는 못 따라간다는 말이 없다).

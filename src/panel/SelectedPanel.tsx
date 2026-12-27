@@ -22,7 +22,7 @@ type SelectedPanelProps = {
   badge: ReactNode // 고른 요소의 상태 배지
   now: ReactNode // "지금" 구역. 연결과 여럿을 골랐을 때는 그리지 않는다
   graph?: ReactNode // "그래프" 구역. 그래프에 그릴 요소 하나를 골랐을 때만
-  routes?: ReactNode // Route 53 의 카드의 리전마다의 줄. Route 53 하나를 골랐을 때만
+  routes?: ReactNode // Route 53 의 카드의 리전마다의 줄. 그 자리가 Route 53 의 줄 목록에만 있어 다른 요소에서는 그려지지 않는다
   clusterCounts: ReactNode // 클러스터를 고른 패널의 Deployment 와 파드의 수
   onPickCluster(): void // 클러스터를 고른다(Deployment 의 "클러스터 설정")
   onLearn(id: EntryId): void // 알아보기 창을 그 항목으로 연다("더 보기"와 방식 옆 단추, SPEC-011)

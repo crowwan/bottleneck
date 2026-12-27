@@ -4,6 +4,7 @@ import { countText, expectWithin, FRAMES, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
 // 시계를 멈춰 두고 손으로 넘겨 늘 같은 시각에서 잰다
+// Route 53 을 고른 뒤(리전 둘)는 e2e/route53-view.spec.ts 가 같은 상한으로 잰다: 지연 기반 84 · 14, 가중치 85 · 14, 장애 조치 87 · 15(#365)
 
 const BEFORE_PICK: Limits = { pieces: 60, bold: 16, covered: 12 }
 const PICKED: Limits = { pieces: 95, bold: 16, covered: 32 }

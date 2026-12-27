@@ -116,13 +116,14 @@ describe('SPEC-019 보기 — Route 53 의 카드', () => {
     expect(weight('서울')).toHaveValue('30')
   })
 
-  it('AC-10 정책 → 리전마다의 줄 → 상태 확인 차례이고, 블록에 있는 지나가는 양은 카드에 다시 적지 않는다', () => {
+  it('AC-10 정책 → 리전마다의 줄 → 상태 확인 차례이고, 블록과 그래프 판에 있는 지나가는 양은 카드에 되풀이하지 않는다: 지금 구역도 그래프도 없다', () => {
     openRoute53(routedRegions())
     const check = card().getByRole('button', { name: '상태 확인' })
     expect(rows()[1].compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(block('Route 53')).toHaveAccessibleName(/초당 500, 고름$/)
     expect(card().queryByRole('group', { name: '지금' })).not.toBeInTheDocument()
     expect(card().queryByText('지나가는 양')).not.toBeInTheDocument()
+    expect(card().queryByRole('group', { name: '그래프' })).not.toBeInTheDocument()
   })
 
   it('나가는 연결이 없으면 줄이 없다', () => {
