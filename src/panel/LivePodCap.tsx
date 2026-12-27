@@ -11,6 +11,6 @@ import { PanelNote } from './fields'
 // 다른 까닭(노드 최대 · 노드보다 큰 파드)은 그림의 떠 있는 상자 곁에 있다
 export function LivePodCap({ loop, picked }: { loop: SimLoop; picked: ComputeElement }) {
   const [read] = useState(createClusterReader)
-  const capped = useSimValue(loop, (result) => read(picked, clusterArchitecturesOf(loop), result)?.cappedBy === 'pods')
+  const capped = useSimValue(loop, (result) => read(picked, clusterArchitecturesOf(loop, picked.region), result)?.cappedBy === 'pods')
   return capped && <PanelNote>{CAP_LABELS.pods}</PanelNote>
 }

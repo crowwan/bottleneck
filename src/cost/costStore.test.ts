@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand, type EditCommand } from '../edit/commands'
 import { createSimLoop } from '../loop/simLoop'
-import type { Architecture } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { INSTANCES } from '../sim/instances'
 import { manualFrames, manualVisibility } from '../test/frames'
@@ -98,7 +98,7 @@ describe('SPEC-013 비용을 다시 세는 때', () => {
   it('AC-10 멈춘 동안 인스턴스 종류를 바꾸면 노드의 값이 바로 바뀐다', () => {
     const { edit, costs } = paused()
     // CPU 가 같아 파드 16개가 그대로 노드 넷에 놓인다
-    edit({ type: 'setInstanceType', instanceType: 'r7g.large' })
+    edit({ type: 'setInstanceType', region: FIRST_REGION_ID, instanceType: 'r7g.large' })
     const line = costs.get().lines.find(({ unit }) => unit === 'cluster')
     expect(line).toMatchObject({ instanceType: 'r7g.large', nodes: 4 })
     expect(line?.hourly).toBeCloseTo(0.1 + 4 * INSTANCES['r7g.large'].hourlyPrice, 4)

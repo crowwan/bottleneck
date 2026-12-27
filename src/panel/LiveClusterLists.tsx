@@ -12,15 +12,16 @@ import type { GroupFolds } from './useGroupFolds'
 
 type LiveClusterListsProps = {
   loop: SimLoop
+  region: string // 어느 리전(id)의 클러스터인가
   folds: GroupFolds
   onPick(pick: InsidePick): void
 }
 
 // 클러스터 안에서 클러스터를 고른 카드의 "지금"(SPEC-017): Deployment 의 목록과, 접는 묶음 "노드"의 목록. 그림의 상자와 판을 누르는 것을 키보드로 한다.
 // 바깥에서 이 자리에 있는 평면의 칸(LiveClusterGroup)은 그림과 같은 것이라 안에는 없다
-export function LiveClusterLists({ loop, folds, onPick }: LiveClusterListsProps) {
+export function LiveClusterLists({ loop, region, folds, onPick }: LiveClusterListsProps) {
   const [read] = useState(createClusterReader)
-  const data = useSimValue(loop, (result) => read(null, clusterArchitecturesOf(loop), result))
+  const data = useSimValue(loop, (result) => read(null, clusterArchitecturesOf(loop, region), result))
   if (data === null) return null
   const { workloads, nodes } = data
   return (

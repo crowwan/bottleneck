@@ -1,6 +1,6 @@
 // 클러스터 틀의 네모 (SPEC-010 "캔버스의 틀"): 모든 Deployment 블록을 이름표와 Service 이름표까지 감싼다. 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다
 import { BLOCK_SIZE, LABEL_SPACE, type Rect } from '../edit/footprint'
-import type { Architecture, SimElement } from '../sim/architecture'
+import { regionIdOf, type Architecture, type SimElement } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
 import { serviceBoxOf, servicePlacesOf } from './servicePlace'
 
@@ -11,9 +11,10 @@ export const BADGE_SPACE = 24 // 블록 위 배지의 자리(배지 19px + 띄�
 export const FRAME_MIN_W = 240 // Deployment 가 하나여도 머리의 글자("EKS 클러스터 노드 10 +2 노드 최대")와 양옆의 Service 이름표가 들어가는 폭
 export const SERVICE_BREATHING = 2 // Service 이름표의 상자(폭이 넉넉하다)와 틀의 선 사이
 
-// Deployment 가 없으면 null
-export function clusterFrameOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Rect | null {
-  const deployments = architecture.elements.filter(isDeployment)
+// region: 그 리전(id)의 클러스터만(SPEC-018). 없으면 문서의 Deployment 모두를 감싼다. Deployment 가 없으면 null
+export function clusterFrameOf(architecture: Pick<Architecture, 'elements' | 'connections'>, region?: string): Rect | null {
+  const isMine = (element: SimElement) => region === undefined || regionIdOf(element) === region
+  const deployments = architecture.elements.filter(isDeployment).filter(isMine)
   if (deployments.length === 0) return null
 
   const blocks = unionOf(deployments.map(blockBoxOf))
@@ -24,7 +25,7 @@ export function clusterFrameOf(architecture: Pick<Architecture, 'elements' | 'co
   const bottom = blocks.y + blocks.height + FRAME_PAD
 
   // Service 이름표가 틀의 선에 걸치지 않게, 이름표가 그보다 나가는 쪽만 넓힌다
-  const services = serviceBoxesOf(architecture)
+  const services = serviceBoxesOf(architecture, isMine)
   const frameLeft = Math.min(left - widening, ...services.map(({ x }) => x - SERVICE_BREATHING))
   const frameRight = Math.max(right + widening, ...services.map(({ x, width }) => x + width + SERVICE_BREATHING))
   const frameTop = Math.min(top, ...services.map(({ y }) => y)) - FRAME_HEAD_H // 머리의 글자도 비킨다
@@ -50,13 +51,14 @@ export function unionOf(rects: readonly Rect[]): Rect {
   return { x, y, width: right - x, height: bottom - y }
 }
 
-function serviceBoxesOf(architecture: Pick<Architecture, 'elements' | 'connections'>): Rect[] {
+// 앞 요소는 어느 리전의 것이든, 받는 Deployment 가 제 것인 이름표만
+function serviceBoxesOf(architecture: Pick<Architecture, 'elements' | 'connections'>, isMine: (element: SimElement) => boolean): Rect[] {
   const places = servicePlacesOf(architecture)
   const byId = new Map(architecture.elements.map((element) => [element.id, element]))
   return architecture.connections.flatMap(({ id, to }) => {
     const place = places.get(id)
     const block = byId.get(to)
-    return place && block ? [serviceBoxOf(block, place)] : []
+    return place && block && isMine(block) ? [serviceBoxOf(block, place)] : []
   })
 }
 

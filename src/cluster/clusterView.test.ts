@@ -75,7 +75,7 @@ function run(architecture: Architecture, seconds: number, from: SimState = creat
 }
 
 // 고친 것이 없는 때: 지금 아키텍처가 결과를 낸 아키텍처다
-const same = (architecture: Architecture) => ({ current: architecture, stepped: architecture, nextCluster: unused })
+const same = (architecture: Architecture) => ({ regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextCluster: unused })
 
 // 결과에 있는 Deployment 는 다음 걸음을 미리 보지 않는다
 function unused(): never {
@@ -86,6 +86,7 @@ function unused(): never {
 const edited = (current: Architecture, stepped: Architecture, state: SimState) => ({
   current,
   stepped,
+  regionId: FIRST_REGION_ID,
   nextCluster: (region: string) => readResult(step(current, state)).clusters.get(region) ?? null,
 })
 

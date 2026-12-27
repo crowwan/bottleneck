@@ -1,10 +1,11 @@
 // 구성도 틀의 네모(SPEC-016 "틀과 그 안에 드는 것"). 실제로 블록·이름표·배지가 들어오는지는 e2e/diagram-frames.spec.ts 가 잰다
 import { describe, expect, it } from 'vitest'
 import { BLOCK_SIZE, LABEL_SPACE, type Rect } from '../edit/footprint'
-import type { SimElement } from '../sim/architecture'
+import { createConnection, FIRST_REGION_ID, type Architecture, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, PRODUCTS, type ProductId } from '../sim/products'
-import { diagramFramesOf, type DiagramFrameKind } from './diagramRects'
+import { SECOND_REGION_ID, twoRegions } from '../test/architectures'
+import { diagramFrameNameOf, diagramFramesOf, regionFramesOf, type DiagramFrameKind } from './diagramRects'
 import { BADGE_SPACE, blockBoxOf, clusterFrameOf, FRAME_PAD } from './frameRect'
 
 function at(product: ProductId, x: number, y: number, name = '가'): SimElement {
@@ -96,5 +97,38 @@ describe('SPEC-016 구성도 틀 — 네모', () => {
     }
     const subnets = frames.filter(({ kind }) => ['public', 'private', 'data'].includes(kind))
     for (const a of subnets) for (const b of subnets) if (a !== b) expect(overlaps(a.rect, b.rect), `${a.kind} 와 ${b.kind}`).toBe(false)
+  })
+})
+
+describe('SPEC-018 리전마다 그리기 — 틀의 네모', () => {
+  const two = twoRegions()
+
+  it('AC-16 리전마다 리전 · VPC · 서브넷의 틀과 클러스터 틀이 따로 있고, 제 리전의 것만 감싸며 서로 겹치지 않는다', () => {
+    const [seoul, virginia] = regionFramesOf(two)
+    expect([seoul.region, virginia.region]).toEqual([FIRST_REGION_ID, SECOND_REGION_ID])
+    for (const { frames } of [seoul, virginia]) expect(frames.map(({ kind }) => kind)).toEqual(['region', 'vpc', 'public', 'private', 'data'])
+    // 같은 구성이라 네모도 같은 모양이고, 둘째는 놓인 만큼 아래다
+    const down = ({ x, y, width, height }: Rect): Rect => ({ x, y: y + 360, width, height })
+    expect(virginia.frames.map(({ rect }) => rect)).toEqual(seoul.frames.map(({ rect }) => down(rect)))
+    expect(virginia.cluster).toEqual(seoul.cluster && down(seoul.cluster))
+    expect(seoul.frames[0].rect.y + seoul.frames[0].rect.height).toBeLessThan(virginia.frames[0].rect.y)
+  })
+
+  it('AC-16 클러스터 틀은 틀 밖의 것(사용자)이 바로 부르는 Service 이름표도 감싼다', () => {
+    const direct = { ...two, connections: ['korea', 'us'].map((id) => createConnection(`c-${id}`, id, 'virginia-api')) }
+    const widthOf = (architecture: Architecture) => regionFramesOf(architecture)[1].cluster?.width ?? 0
+    expect(widthOf(direct)).toBeGreaterThan(widthOf({ ...two, connections: [] }))
+  })
+
+  it('리전이 하나면 앞과 같은 네모이고, 요소가 없는 리전은 틀이 없다', () => {
+    const cluster = clusterFrameOf(BASELINE_ARCHITECTURE)
+    expect(regionFramesOf(BASELINE_ARCHITECTURE)).toEqual([{ region: FIRST_REGION_ID, cluster, frames: diagramFramesOf(BASELINE_ARCHITECTURE.elements, cluster) }])
+    expect(regionFramesOf({ ...BASELINE_ARCHITECTURE, elements: [], connections: [] })).toEqual([])
+  })
+
+  it('AC-16 이름표는 리전이 하나면 코드만이고, 둘 이상이면 이름이 붙는다', () => {
+    expect(diagramFrameNameOf('region', 'us-east-1', null)).toBe('리전 us-east-1')
+    expect(diagramFrameNameOf('region', 'us-east-1', '버지니아')).toBe('리전 us-east-1 · 버지니아')
+    expect(diagramFrameNameOf('vpc', 'us-east-1', '버지니아')).toBe('VPC')
   })
 })

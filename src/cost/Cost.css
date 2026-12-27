@@ -104,10 +104,37 @@
 .cost-rows {
   flex: 0 1 auto;
   min-height: 0;
+  overflow-y: auto;
+}
+
+.cost-rows,
+.cost-region-rows {
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
+}
+
+/* 리전의 묶음(SPEC-018): 머리(이름과 합) 아래에 제 줄들이 한 단 들어간다. 묶음끼리는 줄보다 넓게 뗀다 */
+.cost-region + .cost-region {
+  padding-top: var(--space-gutter);
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
+.cost-region:not(:last-child) {
+  padding-bottom: var(--space-gutter);
+}
+
+.cost-region > .cost-row-head {
+  padding-bottom: var(--space-stack);
+}
+
+.cost-region-rows {
+  padding-left: var(--space-stack);
+}
+
+/* 묶음 안의 줄은 머리보다 가볍다: 굵은 값은 묶음의 합뿐이다 */
+.cost-region-rows .cost-row-price {
+  font-weight: var(--weight-regular);
 }
 
 /* 줄: 이름(굵게)·제품(보조) 왼쪽, 값 오른쪽 / 몫의 막대 / 센 법. 긴 이름은 어디서나 감긴다 */
@@ -137,7 +164,8 @@
 
 /* 좁은 화면의 위 줄 안에서도 먹이다(.app-top p 의 보조 글자색보다 앞선다) */
 .cost-breakdown > .cost-total,
-.cost-row > .cost-row-head {
+.cost-row > .cost-row-head,
+.cost-region > .cost-row-head {
   color: var(--color-ink);
 }
 

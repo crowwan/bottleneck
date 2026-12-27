@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { CostBreakdown, type CostRow } from '../cost/CostBreakdown'
+import { CostBreakdown, type CostGroup, type CostRow } from '../cost/CostBreakdown'
 import { CostButton } from '../cost/CostButton'
 import { clusterHow, clusterPriceText, functionHow, instanceHow, instancePriceText, loadBalancerHow, loadBalancerPriceText, nodePriceText, queueHow, requestPriceText, withHourlyPrice } from '../cost/costText'
 import { DocNameButton } from '../doc/DocNameButton'
@@ -28,6 +28,12 @@ const MANY_ROWS: readonly CostRow[] = Array.from({ length: 30 }, (_, index) => (
   hourly: 0.2344,
   how: instanceHow('db.m7g.large', 1),
 }))
+// 리전이 하나면 묶음은 하나이고 머리가 없다
+const oneGroup = (rows: readonly CostRow[]): readonly CostGroup[] => [{ id: 'r0', name: null, hourly: totalOf(rows).hourly, rows }]
+const REGION_GROUPS: readonly CostGroup[] = [
+  { id: 'r0', name: '서울', rows: ROWS.slice(0, 3), hourly: 1.3733 },
+  { id: 'r1', name: '버지니아', rows: ROWS.slice(3), hourly: 1.9568 },
+]
 const CHECKED_ON = '2026-12-23'
 
 // 시간당 값에서 견본의 한 달 값을 만든다(730시간)
@@ -55,18 +61,19 @@ export function CostSections() {
         ))}
         <p className="catalog-caption">폭 390 에서 펼친 모습: 단추 아래에 오른쪽 끝을 맞춘다</p>
         <div className="catalog-cost-open">
-          <TopBar width={390} hourly={totalOf(ROWS).hourly} breakdown={<CostBreakdown rows={ROWS} {...totalOf(ROWS)} checkedOn={CHECKED_ON} />} />
+          <TopBar width={390} hourly={totalOf(ROWS).hourly} breakdown={<CostBreakdown groups={oneGroup(ROWS)} {...totalOf(ROWS)} checkedOn={CHECKED_ON} />} />
         </div>
       </Section>
 
       <Section title="비용 내역">
-        <p className="catalog-caption">요소마다 한 줄(제품마다의 센 법) / 요소 30개: 줄 목록만 스크롤하고 합은 늘 보인다 / 값을 세는 요소가 없음</p>
+        <p className="catalog-caption">요소마다 한 줄(제품마다의 센 법) / 요소 30개: 줄 목록만 스크롤하고 합은 늘 보인다 / 값을 세는 요소가 없음 / 리전이 둘: 리전마다 묶고 머리에 그 합</p>
         <div className="catalog-floor catalog-edit">
-          <CostBreakdown rows={ROWS} {...totalOf(ROWS)} checkedOn={CHECKED_ON} />
+          <CostBreakdown groups={oneGroup(ROWS)} {...totalOf(ROWS)} checkedOn={CHECKED_ON} />
           <div className="catalog-cost-low">
-            <CostBreakdown rows={MANY_ROWS} {...totalOf(MANY_ROWS)} checkedOn={CHECKED_ON} />
+            <CostBreakdown groups={oneGroup(MANY_ROWS)} {...totalOf(MANY_ROWS)} checkedOn={CHECKED_ON} />
           </div>
-          <CostBreakdown rows={[]} {...amounts(0)} checkedOn={CHECKED_ON} />
+          <CostBreakdown groups={[]} {...amounts(0)} checkedOn={CHECKED_ON} />
+          <CostBreakdown groups={REGION_GROUPS} {...totalOf(ROWS)} checkedOn={CHECKED_ON} />
         </div>
       </Section>
 

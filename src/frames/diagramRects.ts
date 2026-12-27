@@ -1,9 +1,9 @@
 // 구성도 틀의 네모 (SPEC-016 "틀과 그 안에 드는 것"): 리전 ⊃ VPC ⊃ 서브넷 셋. 드는 자리는 제품 표(src/sim/products.ts)의 값이 정한다.
 // 클러스터 틀처럼 캔버스 좌표이고, 저장하지 않고 그릴 때마다 구한다. 자리가 어긋나 틀끼리 겹쳐도 그대로 돌려준다
 import type { Rect } from '../edit/footprint'
-import type { RegionCode, SimElement } from '../sim/architecture'
+import { regionIdOf, type Architecture, type RegionCode, type SimElement } from '../sim/architecture'
 import { PRODUCTS, type NetworkPlace } from '../sim/products'
-import { blockBoxOf, FRAME_PAD, unionOf } from './frameRect'
+import { blockBoxOf, clusterFrameOf, FRAME_PAD, unionOf } from './frameRect'
 
 const SUBNETS = ['public', 'private', 'data'] as const satisfies readonly NetworkPlace[]
 
@@ -18,9 +18,26 @@ const FRAME_NAMES: Record<Exclude<DiagramFrameKind, 'region'>, string> = {
   data: '데이터 서브넷',
 }
 
-// 틀의 이름표. 리전의 틀은 제 코드를 적는다(SPEC-018)
-export function diagramFrameNameOf(kind: DiagramFrameKind, regionCode: RegionCode): string {
-  return kind === 'region' ? `리전 ${regionCode}` : FRAME_NAMES[kind]
+// 틀의 이름표. 리전의 틀은 제 코드를 적고, 이름(regionName)이 있으면 붙인다(SPEC-018: 리전이 둘 이상일 때, regions.ts 의 regionLabelOf)
+export function diagramFrameNameOf(kind: DiagramFrameKind, regionCode: RegionCode, regionName: string | null): string {
+  if (kind !== 'region') return FRAME_NAMES[kind]
+  return regionName === null ? `리전 ${regionCode}` : `리전 ${regionCode} · ${regionName}`
+}
+
+// 리전 하나의 틀들
+export type RegionFrames = {
+  readonly region: string // 리전의 id
+  readonly cluster: Rect | null
+  readonly frames: readonly DiagramFrame[] // 바깥 틀부터. 하나는 있다
+}
+
+// 리전마다의 틀(SPEC-018), 만든 차례. 요소가 없는 리전은 틀이 없다
+export function regionFramesOf(architecture: Pick<Architecture, 'regions' | 'elements' | 'connections'>): RegionFrames[] {
+  return architecture.regions.flatMap(({ id }) => {
+    const cluster = clusterFrameOf(architecture, id)
+    const frames = diagramFramesOf(architecture.elements.filter((element) => regionIdOf(element) === id), cluster)
+    return frames.length === 0 ? [] : [{ region: id, cluster, frames }]
+  })
 }
 
 // 블록 하나의 상자(배지 · 이름표까지)와 드는 자리

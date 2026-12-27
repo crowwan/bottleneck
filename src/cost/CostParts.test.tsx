@@ -37,7 +37,7 @@ const ROWS: readonly CostRow[] = [
 ]
 
 function renderRows(rows: readonly CostRow[], hourly: number) {
-  return render(<CostBreakdown rows={rows} hourly={hourly} monthly={hourly * 730} checkedOn="2026-12-23" />)
+  return render(<CostBreakdown groups={rows.length === 0 ? [] : [{ id: 'r0', name: null, hourly, rows }]} hourly={hourly} monthly={hourly * 730} checkedOn="2026-12-23" />)
 }
 
 describe('SPEC-013 비용 내역', () => {
@@ -78,5 +78,29 @@ describe('SPEC-013 비용 내역', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.getByText('값을 세는 요소가 없습니다')).toBeInTheDocument()
     expect(screen.getByText('시간당 $0 · 한 달 $0')).toBeInTheDocument()
+  })
+})
+
+describe('SPEC-018 리전마다 그리기 — 비용 내역', () => {
+  const GROUPS = [
+    { id: 'r0', name: '서울', hourly: 0.4, rows: ROWS },
+    { id: 'r1', name: '버지니아', hourly: 0.1, rows: [ROWS[1]] },
+  ]
+
+  it('AC-19 리전마다 머리(이름과 합) 아래에 그 줄들이 있고, 막대는 모두의 합에서 차지하는 몫이다', () => {
+    const { container } = render(<CostBreakdown groups={GROUPS} hourly={0.5} monthly={365} checkedOn="2026-12-23" />)
+    const texts = ['서울', '버지니아'].map((name) => {
+      const list = screen.getByRole('list', { name: `${name} 요소마다의 비용` })
+      return [list.previousElementSibling?.textContent, within(list).getAllByRole('listitem').length]
+    })
+    expect(texts).toEqual([['서울 $0.40', 2], ['버지니아 $0.10', 1]])
+    expect(Array.from(container.querySelectorAll<HTMLElement>('.cost-share-fill'), (fill) => Math.round(parseFloat(fill.style.width)))).toEqual([60, 20, 20])
+    expect(screen.getByText('시간당 $0.50 · 한 달 $365')).toBeInTheDocument()
+  })
+
+  it('AC-19 스크롤하고 포커스를 받는 곳은 묶음 전체를 감싼 하나다', () => {
+    const { container } = render(<CostBreakdown groups={GROUPS} hourly={0.5} monthly={365} checkedOn="2026-12-23" />)
+    expect(container.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
+    expect(container.querySelector('.cost-rows')).toHaveAttribute('tabindex', '0')
   })
 })

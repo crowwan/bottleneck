@@ -7,6 +7,22 @@
   pointer-events: none;
 }
 
+/* 리전이 여럿이면(SPEC-018) 위아래 리전으로 가는 길이 틀의 머리를 지난다. 막과 선, 영역 띠만 길의 뒤에 두고 머리는 길의 앞에 올려, 들어가기 단추가 길에 가려 눌리지 않는 일이 없게 한다.
+ * 리전이 하나면 앞 그대로 통째로 뒤다 */
+.cluster-frame[data-several] {
+  z-index: auto;
+  background: none;
+}
+
+.cluster-frame[data-several]::before {
+  z-index: -1;
+  background: var(--color-frame);
+}
+
+.cluster-frame[data-several] > .zone-band {
+  z-index: -1;
+}
+
 /* 선은 덧그린다. 골라서 굵어져도 머리의 글자가 움직이지 않게(요소 블록과 같다) */
 .cluster-frame::before {
   content: '';

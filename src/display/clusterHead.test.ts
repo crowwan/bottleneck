@@ -1,6 +1,6 @@
 // 클러스터 틀의 머리(SPEC-010 "캔버스의 틀")의 값과 글자
 import { describe, expect, it } from 'vitest'
-import type { Architecture } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import { createElement, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type SimState } from '../sim/step'
@@ -33,7 +33,7 @@ function architectureWith(...ids: string[]): Architecture {
 
 // state 는 stepped 로 걸은 상태, current 는 그 뒤에 고친 것
 function readingOf(current: Architecture, stepped: Architecture, state: SimState): ClusterArchitectures {
-  return { current, stepped, nextCluster: (region) => readResult(step(current, state)).clusters.get(region) ?? null }
+  return { regionId: FIRST_REGION_ID, current, stepped, nextCluster: (region) => readResult(step(current, state)).clusters.get(region) ?? null }
 }
 
 describe('SPEC-010 캔버스의 틀 — 머리', () => {

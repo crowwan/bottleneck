@@ -2,8 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import type { CostLine } from '../sim/cost'
 import { createElement } from '../sim/products'
-import { costRowsOf } from './costRows'
-import { FIRST_REGION_ID } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
+import { costOf } from '../sim/cost'
+import { createState, readResult } from '../sim/step'
+import { SECOND_REGION_ID, twoRegions } from '../test/architectures'
+import { costGroupsOf, costRowsOf } from './costRows'
 
 const at = { x: 0, y: 0 }
 const ELEMENTS = [
@@ -42,7 +45,30 @@ describe('SPEC-013 비용 내역의 줄', () => {
   it('줄의 id 는 겹치지 않는다. 클러스터 줄의 id 는 요소의 id 와 부딪히지 않는다', () => {
     const elements = [...ELEMENTS, createElement('rdsSmall', { id: 'cluster', name: 'DB 2', ...at })]
     const lines: readonly CostLine[] = [...LINES, { id: 'cluster', unit: 'instance', hourly: 0.102, instance: 'db.t4g.medium', count: 1 }]
-    const ids = costRowsOf(lines, elements).map(({ id }) => id)
-    expect(new Set(ids).size).toBe(lines.length)
+    const ids = costRowsOf([...lines, { ...LINES[1], id: null, unit: 'cluster', region: SECOND_REGION_ID, hourly: 0.1, clusterPrice: 0.1, instanceType: 'm7g.large', nodes: 0 }], elements).map(({ id }) => id)
+    expect(new Set(ids).size).toBe(lines.length + 1)
+  })
+})
+
+describe('SPEC-018 리전마다 그리기 — 비용 내역의 묶음', () => {
+  const groupsOf = (architecture: Architecture) => costGroupsOf(costOf(architecture, readResult(createState(architecture))).lines, architecture)
+
+  it('AC-19 리전을 만든 차례대로 묶이고, 묶음마다 그 리전의 줄과 합이 있다. 묶음의 합을 더하면 모두의 합이다', () => {
+    const two = twoRegions()
+    const groups = groupsOf(two)
+    expect(groups.map(({ name }) => name)).toEqual(['서울', '버지니아'])
+    for (const { rows, hourly } of groups) {
+      expect(rows.map(({ name }) => name)).toEqual(['ALB', 'EKS 클러스터', 'DB'])
+      expect(hourly).toBeCloseTo(rows.reduce((sum, row) => sum + row.hourly, 0))
+    }
+    expect(groups.reduce((sum, { hourly }) => sum + hourly, 0)).toBeCloseTo(costOf(two, readResult(createState(two))).hourly)
+  })
+
+  it('AC-19 리전이 하나면 묶음이 하나이고 이름이 없다. 값을 세는 요소가 없는 리전은 묶음이 없다', () => {
+    const two = twoRegions()
+    const seoul = { ...two, regions: two.regions.slice(0, 1), elements: two.elements.filter(({ id }) => id.startsWith('seoul')), connections: [] }
+    expect(groupsOf(seoul).map(({ name, rows }) => [name, rows.length])).toEqual([[null, 3]])
+    expect(groupsOf({ ...two, elements: two.elements.filter(({ id }) => !id.startsWith('seoul')), connections: [] }).map(({ name }) => name)).toEqual(['버지니아'])
+    expect(groupsOf({ ...seoul, elements: [] })).toEqual([])
   })
 })

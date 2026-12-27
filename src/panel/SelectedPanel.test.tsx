@@ -4,10 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Selection } from '../canvas/selection'
 import { createEditor, undo } from '../edit/editor'
 import { createEditorStore, type EditorStore } from '../edit/editorStore'
-import { createConnection, type Architecture, type Connection, type SimElement } from '../sim/architecture'
+import { createConnection, FIRST_REGION_ID, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, PRODUCTS, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 import { nodesOf } from '../sim/testing'
+import { twoRegions } from '../test/architectures'
 import { createPanelActions } from './panelActions'
 import { SelectedPanel } from './SelectedPanel'
 import { useGroupFolds, type GroupFolds } from './useGroupFolds'
@@ -35,7 +36,7 @@ function renderPanel(selected: string | Selection, architecture: Architecture = 
 }
 
 const noop = () => undefined
-const CLUSTER: Selection = { type: 'cluster' }
+const CLUSTER: Selection = { type: 'cluster', region: FIRST_REGION_ID }
 
 function selectionOf(selected: string | Selection): Selection {
   return typeof selected === 'string' ? { type: 'elements', ids: [selected] } : selected
@@ -1106,5 +1107,24 @@ describe('SPEC-013 설정 패널의 값 한 줄', () => {
 
     fireEvent.change(instance, { target: { value: 'm7g.2xlarge' } })
     expect(within(panel()).getByText('노드 하나에 시간당 $0.40')).toBeVisible()
+  })
+})
+
+describe('SPEC-018 리전마다 그리기 — 연결의 카드', () => {
+  const MEASURED = /^공개 측정값/
+
+  it('AC-17 리전을 건너는 연결의 카드에 "리전 사이 177ms"와 값의 출처가 있고, 같은 리전 안의 연결에는 없다', () => {
+    const { select } = connectionPanel('c-cross', twoRegions())
+    expect(within(panel()).getByText('리전 사이 177ms')).toBeVisible()
+    expect(within(panel()).getByText(MEASURED)).not.toHaveTextContent('사용자')
+    select({ type: 'connection', id: 'c-virginia-db' })
+    expect(within(panel()).queryByText(/리전 사이/)).toBeNull()
+    expect(within(panel()).queryByText(MEASURED)).toBeNull()
+  })
+
+  it('AC-17 사용자의 연결이면 사용자와 리전 사이도 리전끼리의 값으로 본다고 말한다', () => {
+    connectionPanel('abroad', { ...twoRegions(), connections: [createConnection('abroad', 'korea', 'virginia-alb')] })
+    expect(within(panel()).getByText('리전 사이 177ms')).toBeVisible()
+    expect(within(panel()).getByText(MEASURED)).toHaveTextContent('사용자와 리전 사이도 리전끼리의 값으로 봅니다')
   })
 })
