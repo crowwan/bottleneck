@@ -1,10 +1,10 @@
 // 리전 장애를 상태 확인이 알아채고 넘기는 시간 (SPEC-020 "상태 확인" · "넘어가기")
-// 모두 장애의 값 · 상태 확인의 값 · 시험 길이 · 시각만 받는 순수 함수다. 상태를 들고 다니지 않아 되감기 · 이어 돌리기와 맞는다
+// 모두 장애의 값 · 상태 확인의 값 · 시각만 받는 순수 함수다(세로선의 시각만 시험 길이로 거른다). 상태를 들고 다니지 않아 되감기 · 이어 돌리기와 맞는다
 // 시각과 길이는 모두 초다. 값의 출처는 docs/ideas/multi-region.md
 
 export interface Outage {
   readonly start: number
-  readonly length: number | null // null 은 "끝까지"
+  readonly length: number | null // null 은 "끝까지"(시험 끝을 넘겨 이어 돌려도 끝나지 않는다)
 }
 
 // 요청 간격: 기본 30초, 빠른 확인 10초 (multi-region.md 3번)
@@ -38,8 +38,8 @@ export interface FailoverMoments {
 }
 
 // 장애 중인가. 끝나는 시각은 장애가 아니다
-export function isOutageAt(outage: Outage, duration: number, time: number): boolean {
-  return time >= outage.start && time < outageEndOf(outage, duration)
+export function isOutageAt(outage: Outage, time: number): boolean {
+  return time >= outage.start && time < outageEndOf(outage)
 }
 
 // 넘어가는 데 걸리는 시간 = 간격 × 임계값 + TTL (multi-region.md 5번, AWS 의 식)
@@ -48,18 +48,18 @@ export function failoverSecondsOf(check: HealthCheck): number {
 }
 
 // 카드에 보일 건강함. 상태 확인이 꺼져 있으면 늘 건강한 것으로 친다 (multi-region.md 2번)
-export function healthAt(outage: Outage, check: HealthCheck, duration: number, time: number): RegionHealth {
-  const judged = judgedSpanOf(outage, check, duration)
+export function healthAt(outage: Outage, check: HealthCheck, time: number): RegionHealth {
+  const judged = judgedSpanOf(outage, check)
   if (judged !== null && time >= judged.from && time < judged.to) return { kind: 'unhealthy' }
-  if (check.enabled && isOutageAt(outage, duration, time)) {
+  if (check.enabled && isOutageAt(outage, time)) {
     return { kind: 'checking', failures: Math.floor((time - outage.start) / check.interval) }
   }
   return { kind: 'healthy' }
 }
 
 // 그 리전의 몫 가운데 다른 리전으로 옮겨 간 비율(0~1). 캐시가 끝나는 때가 고르게 퍼졌다고 쳐 직선이다 (multi-region.md "계산에 넣을 때 주의할 점" 1, 어림)
-export function shiftedRatioAt(outage: Outage, check: HealthCheck, duration: number, time: number): number {
-  const judged = judgedSpanOf(outage, check, duration)
+export function shiftedRatioAt(outage: Outage, check: HealthCheck, time: number): number {
+  const judged = judgedSpanOf(outage, check)
   if (judged === null || time < judged.from) return 0
   const risen = Math.min(1, (Math.min(time, judged.to) - judged.from) / DNS_TTL)
   if (time < judged.to) return risen
@@ -68,7 +68,7 @@ export function shiftedRatioAt(outage: Outage, check: HealthCheck, duration: num
 }
 
 export function failoverMomentsOf(outage: Outage, check: HealthCheck, duration: number): FailoverMoments {
-  const judged = judgedSpanOf(outage, check, duration)
+  const judged = judgedSpanOf(outage, check)
   if (judged === null) return { unhealthy: null, shifted: null, healthy: null, returned: null }
   const withinTest = (time: number) => (time <= duration ? time : null)
   const shifted = judged.from + DNS_TTL
@@ -80,9 +80,9 @@ export function failoverMomentsOf(outage: Outage, check: HealthCheck, duration: 
   }
 }
 
-// 장애가 끝나는 시각. 시험 길이를 넘으면 시험 끝에서 잘린다
-function outageEndOf(outage: Outage, duration: number): number {
-  return outage.length === null ? duration : Math.min(outage.start + outage.length, duration)
+// 장애가 끝나는 시각. "끝까지"면 끝나지 않는다
+function outageEndOf(outage: Outage): number {
+  return outage.length === null ? Infinity : outage.start + outage.length
 }
 
 // 판정까지 걸리는 시간. 건강하지 않다고 볼 때도 다시 건강하다고 볼 때도 같다 (multi-region.md 3번)
@@ -91,8 +91,8 @@ function judgingSecondsOf(check: HealthCheck): number {
 }
 
 // 건강하지 않다고 판정된 동안. 상태 확인이 꺼져 있거나 장애가 판정까지의 시간보다 짧으면 null
-function judgedSpanOf(outage: Outage, check: HealthCheck, duration: number): { readonly from: number; readonly to: number } | null {
-  const end = outageEndOf(outage, duration)
+function judgedSpanOf(outage: Outage, check: HealthCheck): { readonly from: number; readonly to: number } | null {
+  const end = outageEndOf(outage)
   const judging = judgingSecondsOf(check)
   if (!check.enabled || end - outage.start < judging) return null
   return { from: outage.start + judging, to: end + judging }
