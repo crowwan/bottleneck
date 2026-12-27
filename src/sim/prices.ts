@@ -56,4 +56,5 @@ export const PRICES = {
   rdsMedium: { unit: 'instance', instance: 'db.m7g.large', hourly: 0.2344, sources: { hourly: RDS } },
   rdsLarge: { unit: 'instance', instance: 'db.m7g.xlarge', hourly: 0.4688, sources: { hourly: RDS } },
   externalAi: null, // AWS 의 것이 아니다
+  route53: null, // 질의의 값은 세지 않는다(SPEC-019 "범위 밖")
 } as const satisfies PriceTable

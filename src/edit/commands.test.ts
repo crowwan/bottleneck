@@ -11,6 +11,7 @@ import {
   type Connection,
   type Kind,
   type NodeSettings,
+  type RoutingPolicy,
   type SimElement,
 } from '../sim/architecture'
 import { SECOND_REGION_ID, twoRegions } from '../test/architectures'
@@ -32,6 +33,7 @@ import {
   type ScaleMethodChange,
 } from './commands'
 import { canUndo, createEditor, edit, endBatch, redo, undo } from './editor'
+import { misfitsOf } from './fit'
 import { overlaps } from './footprint'
 import { firstUnusedNumber } from './ids'
 import { insertMoved, moveTo } from './moves'
@@ -79,6 +81,7 @@ describe('SPEC-003 요소 놓기', () => {
       cache: 'elasticache',
       db: 'rdsSmall',
       externalApi: 'externalAi',
+      dns: 'route53',
     }
     for (const kind of KINDS) {
       const result = succeeded(applyCommand({ duration: 300, regions: seoulOnly(), elements: [], connections: [] }, { type: 'addElement', kind, x: 0, y: 0 }, 1))
@@ -189,6 +192,8 @@ describe('SPEC-003 잇기', () => {
       share: 1,
       timeout: 3,
       retries: 0,
+      weight: 100,
+      primary: false,
     })
   })
 
@@ -298,7 +303,7 @@ describe('SPEC-003 놓으면서 잇는 ＋', () => {
   })
 
   it('AC-13·14 뒤에 이을 수 있는 종류 목록은 짝 표를 따르고, DB·외부 API 는 빈 목록이다', () => {
-    expect(connectableKinds(BASE, 'user')).toEqual(['loadBalancer', 'compute'])
+    expect(connectableKinds(BASE, 'user')).toEqual(['loadBalancer', 'compute', 'dns'])
     expect(connectableKinds(BASE, 'alb')).toEqual(['loadBalancer', 'compute'])
     expect(connectableKinds(BASE, 'api')).toEqual(['loadBalancer', 'compute', 'queue', 'cache', 'db', 'externalApi'])
     expect(connectableKinds(BASE, 'queue')).toEqual(['compute'])
@@ -419,6 +424,8 @@ describe('SPEC-003 연결 값 바꾸기', () => {
       share: 0.5,
       timeout: 10,
       retries: 2,
+      weight: 100,
+      primary: false,
     })
   })
 
@@ -793,7 +800,7 @@ describe('SPEC-009 복제', () => {
       expect(copies[index]).toMatchObject({ product, kind, settings })
     }
     expect(addedConnections(edited, architecture)).toEqual([
-      { id: 'c10', from: 'e8', to: 'e9', share: 0.5, timeout: 10, retries: 2 },
+      { id: 'c10', from: 'e8', to: 'e9', share: 0.5, timeout: 10, retries: 2, weight: 100, primary: false },
     ])
     expect(architecture.elements.slice(0, edited.elements.length)).toEqual(edited.elements)
     expect(architecture.connections.slice(0, edited.connections.length)).toEqual(edited.connections)
@@ -959,7 +966,7 @@ describe('SPEC-015 끼워 넣기', () => {
       if (found === undefined) throw new Error(`연결 ${from} → ${to} 가 없음`)
       return found.id
     }
-    expect(allowed(between('user', 'alb'))).toEqual(['loadBalancer', 'compute'])
+    expect(allowed(between('user', 'alb'))).toEqual(['loadBalancer', 'compute', 'dns'])
     expect(allowed(between('api', 'cache'))).toEqual(['compute'])
     expect(allowed(between('cache', 'db'))).toEqual([])
     expect(allowed(between('api', 'queue'))).toEqual(['compute'])
@@ -1095,5 +1102,118 @@ describe('SPEC-018 리전 여럿 — 명령과 요소의 리전', () => {
     const added = apply({ type: 'addElement', kind: 'cache', x: 0, y: 900 }, only)
     expect(regionIdOf(added.architecture, added.created.elementId)).toBe(VIRGINIA.id)
     expect(validateArchitecture(added.architecture)).toEqual([])
+  })
+})
+
+describe('SPEC-019 리전에 나누기 — 명령', () => {
+  const place = (id: string, x: number, y: number) => ({ id, name: id, x, y })
+  // 서울과 버지니아의 ALB, 그 사이에 이어진 Route 53. 서울에는 컴퓨트도 있다
+  const SPLIT: Architecture = {
+    duration: 300,
+    regions: [...seoulOnly(), { id: 'r1', code: 'us-east-1', cluster: DEFAULT_CLUSTER }],
+    elements: [
+      createElement('user', place('user', 0, 0)),
+      createElement('route53', place('dns', 200, 0)),
+      createElement('alb', place('seoul', 500, 0)),
+      createElement('eks', place('api', 800, 0)),
+      createElement('alb', place('virginia', 500, 900), 'r1'),
+    ],
+    connections: [createConnection('c1', 'user', 'dns'), createConnection('c2', 'dns', 'seoul'), createConnection('c3', 'dns', 'virginia'), createConnection('c4', 'seoul', 'api')],
+  }
+  const START = firstUnusedNumber(SPLIT)
+  const apply = (command: EditCommand, architecture = SPLIT) => succeeded(applyCommand(architecture, command, START)).architecture
+  const routing = ({ connections }: Architecture) => Object.fromEntries(connections.filter(({ from }) => from === 'dns').map(({ to, weight, primary }) => [to, [weight, primary]]))
+  const setPolicy = (policy: RoutingPolicy): EditCommand => ({ type: 'setSettings', id: 'dns', change: { kind: 'dns', settings: { policy } } })
+
+  it('AC-2 들어오는 연결은 사용자에게서만, 나가는 연결은 사용자가 이을 수 있는 틀 안의 종류로만 이어진다', () => {
+    const blockers = Object.fromEntries(connectBlockers(BASE, 'user'))
+    expect(blockers).not.toHaveProperty('api')
+    const placed = succeeded(applyCommand(BASE, { type: 'addAtHome', kind: 'dns', x: 0, y: 0 }, NEXT))
+    const id = `e${NEXT}`
+    expect(connectBlockers(placed.architecture, 'user').has(id)).toBe(false)
+    for (const from of ['alb', 'api', 'queue', 'cache', 'db', 'ai']) expect(connectBlockers(placed.architecture, from).get(id), from).toBe('pairNotAllowed')
+    expect(connectableKinds(placed.architecture, id)).toEqual(['loadBalancer', 'compute'])
+  })
+
+  it('AC-2 이미 이어진 리전의 다른 요소로는 이유 regionTaken 과 함께 이어지지 않는다', () => {
+    expect(connectBlockers(SPLIT, 'dns').get('api')).toBe('regionTaken')
+    expect(connectBlockers(SPLIT, 'dns').get('seoul')).toBe('duplicateConnection')
+    const opened = apply({ type: 'removeConnection', id: 'c2' })
+    expect(connectBlockers(opened, 'dns').has('api')).toBe(false)
+  })
+
+  it('AC-6 "주로"로 바꾸면 그 연결만 주이고 나머지는 예비다', () => {
+    const virginia = apply({ type: 'setPrimary', id: 'c3' })
+    expect(routing(virginia)).toEqual({ seoul: [100, false], virginia: [100, true] })
+    expect(routing(apply({ type: 'setPrimary', id: 'c2' }, virginia))).toEqual({ seoul: [100, true], virginia: [100, false] })
+  })
+
+  it('가중치를 바꾼다. 0~255 의 정수가 아니면 받지 않는다', () => {
+    expect(routing(apply({ type: 'setWeight', id: 'c3', weight: 30 }))).toEqual({ seoul: [100, false], virginia: [30, false] })
+    expect(applyCommand(SPLIT, { type: 'setWeight', id: 'c3', weight: 256 }, START)).toEqual({ ok: false, reason: 'outOfRange', field: 'weight' })
+  })
+
+  it('가중치와 주는 Route 53 에서 나가는 연결에만 있다', () => {
+    expect(applyCommand(SPLIT, { type: 'setWeight', id: 'c1', weight: 30 }, START)).toMatchObject({ ok: false, reason: 'kindMismatch' })
+    expect(applyCommand(SPLIT, { type: 'setPrimary', id: 'c4' }, START)).toMatchObject({ ok: false, reason: 'kindMismatch' })
+    expect(applyCommand(SPLIT, { type: 'setPrimary', id: 'nope' }, START)).toMatchObject({ ok: false, reason: 'unknownConnection' })
+  })
+
+  it('AC-8 정책을 바꿔도 가중치와 주 · 예비가 남는다', () => {
+    let architecture = apply({ type: 'setPrimary', id: 'c3' }, apply({ type: 'setWeight', id: 'c2', weight: 7 }))
+    for (const policy of ['weighted', 'failover', 'latency'] as const) {
+      architecture = apply(setPolicy(policy), architecture)
+      expect(elementById(architecture, 'dns').settings).toEqual({ policy })
+      expect(routing(architecture)).toEqual({ seoul: [7, false], virginia: [100, true] })
+    }
+  })
+
+  it('이은 것이 없는 Route 53 의 정책도 바뀐다', () => {
+    expect(elementById(apply(setPolicy('weighted'), { ...SPLIT, connections: [] }), 'dns').settings).toEqual({ policy: 'weighted' })
+  })
+
+  it('지웠다 되돌리면 가중치와 주가 그대로이고, 복제하면 복제한 쪽에도 같은 값이 간다', () => {
+    const chosen = apply({ type: 'setPrimary', id: 'c3' }, apply({ type: 'setWeight', id: 'c3', weight: 7 }))
+    const removed = edit(createEditor(chosen), { type: 'removeElements', ids: ['dns'] })
+    if (!removed.ok) throw new Error('지워지지 않음')
+    expect(removed.editor.present.connections.map(({ id }) => id)).toEqual(['c4'])
+    expect(undo(removed.editor).present).toBe(chosen)
+
+    const copied = succeeded(applyCommand(chosen, { type: 'duplicate', ids: ['dns', 'seoul', 'virginia'] }, START))
+    expect(copied.architecture.connections.slice(-2).map(({ weight, primary }) => [weight, primary])).toEqual([[100, false], [7, true]])
+    expect(validateArchitecture(copied.architecture)).toEqual([])
+  })
+
+  it('사용자와 ALB 사이에 끼우면 타임아웃 · 재시도는 사용자 쪽 연결에 남고 나가는 연결은 기본값이다', () => {
+    const [user, alb] = [elementById(BASE, 'user'), elementById(BASE, 'alb')]
+    const base = succeeded(applyCommand(BASE, { type: 'setConnectionValues', id: 'c1', values: { share: 1, timeout: 9, retries: 2 } }, NEXT)).architecture
+    const inserted = succeeded(applyCommand(base, { type: 'insertElement', connection: 'c1', element: { kind: 'dns' } }, NEXT))
+    const id = `e${NEXT}`
+    expect(inserted.architecture.connections.slice(-2)).toMatchObject([
+      { from: user.id, to: id, timeout: 9, retries: 2 },
+      { from: id, to: alb.id, timeout: 3, retries: 0, weight: 100, primary: false },
+    ])
+    expect(validateArchitecture(inserted.architecture)).toEqual([])
+  })
+
+  it('Route 53 과 리전 사이에 끼우면 앞쪽 연결이 가중치와 주를 물려받는다', () => {
+    const chosen = apply({ type: 'setPrimary', id: 'c3' }, apply({ type: 'setWeight', id: 'c3', weight: 7 }))
+    // 끼우는 것은 첫 리전에 들므로 서울 쪽 연결에서 본다
+    const seoul = apply({ type: 'setPrimary', id: 'c2' }, apply({ type: 'setWeight', id: 'c2', weight: 9 }, chosen))
+    const inserted = succeeded(applyCommand(seoul, { type: 'insertElement', connection: 'c2', element: { kind: 'loadBalancer' } }, START)).architecture
+    expect(routing(inserted)).toEqual({ virginia: [7, false], [`e${START}`]: [9, true] })
+    expect(inserted.connections.at(-1)).toMatchObject({ to: 'seoul', weight: 100, primary: false })
+  })
+
+  it('AC-1 눌러 놓으면 틀 밖, 사용자들 아래에 놓인다. 사용자가 없으면 리전의 왼쪽이다', () => {
+    for (const { architecture } of EXAMPLES) {
+      const placed = succeeded(applyCommand(architecture, { type: 'addAtHome', kind: 'dns', x: 0, y: 0 }, NEXT + 100)).architecture
+      const [added, user] = [placed.elements.at(-1), elementById(architecture, 'user')]
+      expect(added).toMatchObject({ kind: 'dns', x: user.x })
+      expect(added?.y).toBeGreaterThan(user.y)
+      expect([...misfitsOf(placed)]).toEqual([])
+    }
+    const alone = { ...SPLIT, elements: SPLIT.elements.filter(({ id }) => id === 'seoul'), connections: [] }
+    expect(apply({ type: 'addAtHome', kind: 'dns', x: 0, y: 0 }, alone).elements.at(-1)?.x).toBeLessThan(500 - 116)
   })
 })

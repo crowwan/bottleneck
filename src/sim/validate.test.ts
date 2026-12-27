@@ -4,7 +4,7 @@ import { createConnection, DURATIONS, isInRegion, KINDS, POD_SCALE_METHODS, SHAP
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { createElement, seoulOnly, type ProductId } from './products'
 import { withNodes } from './testing'
-import { validateArchitecture, type Problem } from './validate'
+import { validateArchitecture, warningsOf, type Problem } from './validate'
 
 // 종류마다 아무 제품 하나. 짝 검사는 종류만 본다
 const PRODUCT_OF_KIND: Record<Kind, ProductId> = {
@@ -15,17 +15,19 @@ const PRODUCT_OF_KIND: Record<Kind, ProductId> = {
   cache: 'elasticache',
   db: 'rdsSmall',
   externalApi: 'externalAi',
+  dns: 'route53',
 }
 
 // 스펙 "이을 수 있는 짝" 표 그대로
 const ALLOWED: Record<Kind, readonly Kind[]> = {
-  source: ['loadBalancer', 'compute'],
+  source: ['loadBalancer', 'compute', 'dns'],
   loadBalancer: ['loadBalancer', 'compute'],
   compute: ['loadBalancer', 'compute', 'cache', 'db', 'externalApi', 'queue'],
   cache: ['db'],
   queue: ['compute'],
   db: [],
   externalApi: [],
+  dns: ['loadBalancer', 'compute'],
 }
 
 function elementOf(kind: Kind, id: string): SimElement {
@@ -460,6 +462,8 @@ function settingsChanged(element: SimElement, field: string, value: number): Sim
       return { ...element, settings: { ...element.settings, ...change } }
     case 'externalApi':
       return { ...element, settings: { ...element.settings, ...change } }
+    case 'dns':
+      throw new Error('Route 53 에는 수인 설정값이 없다')
   }
 }
 
@@ -498,5 +502,36 @@ describe('SPEC-018 리전 여럿 — 검사', () => {
     const [first, second] = regionsOf('ap-northeast-2', 'us-east-1')
     const broken = { ...second, cluster: { nodes: { ...second.cluster.nodes, max: 101 } } }
     expect(validateArchitecture(withRegions([first, broken]))).toEqual([problem('outOfRange', 'architecture', null, 'nodes.max')])
+  })
+})
+
+describe('SPEC-019 리전에 나누기 — 검사', () => {
+  const TWO: readonly Region[] = [...seoulOnly(), { ...seoulOnly()[0], id: 'r1', code: 'us-east-1' }]
+  const place = (id: string) => ({ id, name: id, x: 0, y: 0 })
+  const split = (...connections: readonly Connection[]): Architecture => ({
+    duration: 300,
+    regions: TWO,
+    elements: [createElement('user', place('user')), createElement('route53', place('dns')), createElement('route53', place('dns2')), createElement('alb', place('alb')), createElement('eks', place('api')), createElement('alb', place('far'), 'r1')],
+    connections,
+  })
+  const [IN, SEOUL, FAR] = [createConnection('in', 'user', 'dns'), createConnection('seoul', 'dns', 'alb'), createConnection('far', 'dns', 'far')]
+
+  it('AC-2 나가는 연결은 리전마다 하나까지다. 같은 리전의 다른 요소로 가는 두 번째가 문제다', () => {
+    expect(validateArchitecture(split(IN, SEOUL, FAR))).toEqual([])
+    expect(validateArchitecture(split(IN, SEOUL, FAR, createConnection('again', 'dns', 'api')))).toEqual([problem('regionTaken', 'connection', 'again')])
+    // 다른 Route 53 에서 가는 것은 따로 센다
+    expect(validateArchitecture(split(IN, SEOUL, createConnection('other', 'dns2', 'api')))).toEqual([])
+  })
+
+  it('가중치는 0~255 의 정수다', () => {
+    const weighing = (weight: number) => validateArchitecture(split(IN, { ...SEOUL, weight }))
+    for (const weight of [0, 100, 255]) expect(weighing(weight)).toEqual([])
+    for (const weight of [-1, 256, 1.5, Number.NaN]) expect(weighing(weight)).toEqual([problem('outOfRange', 'connection', 'seoul', 'weight')])
+  })
+
+  it('AC-3 나가는 연결이 없는 Route 53 을 문제로 알린다. 계산과 열기를 막지는 않는다', () => {
+    expect(warningsOf(split(IN))).toEqual([{ code: 'emptyDns', elementId: 'dns' }, { code: 'emptyDns', elementId: 'dns2' }])
+    expect(warningsOf(split(IN, SEOUL, createConnection('other', 'dns2', 'api')))).toEqual([])
+    expect(validateArchitecture(split(IN))).toEqual([])
   })
 })

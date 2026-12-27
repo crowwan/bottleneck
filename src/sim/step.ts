@@ -7,6 +7,7 @@ import type { Architecture, Connection, ConnectionMode, SimElement } from './arc
 import { initialClusters, nextClusters, withoutDeployments, type ClusterStates } from './autoscale'
 import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, waitLimitOf, type CallOutcome } from './calls'
 import type { ClusterResult, Clock } from './cluster'
+import type { Route } from './routes'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
 import { sourceRateAt } from './shape'
 import { judgeStatuses, NO_STATUSES, OK, type DownRole, type Statuses, type Status } from './status'
@@ -54,6 +55,15 @@ export type QueueResult = {
   readonly waitTime: number | null
 }
 
+// Route 53 을 지나는 길 하나의 결과(SPEC-019): 한 사용자가 한 리전으로 얼마나 가는가
+export type RouteResult = {
+  readonly source: string // 사용자(요소 id)
+  readonly connection: string // Route 53 에서 나가는 연결(id)
+  readonly region: string // 가는 리전(id)
+  readonly ratio: number // 이 사용자가 그 Route 53 에 묻는 것 가운데 이리로 가는 몫(0~1)
+  readonly flow: number // 흐르는 양(초당, 재시도까지)
+}
+
 // 발생원의 결과: 사용자가 겪는 값
 export type SourceResult = {
   readonly responseTime: number // 발생원이 부른 호출에 걸리는 시간(나가는 호출이 여럿이면 몫 × 시간의 합)
@@ -66,6 +76,7 @@ export type SimResult = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult> // 큐 요소마다
   readonly sources: ReadonlyMap<string, SourceResult> // 발생원마다
+  readonly routes: readonly RouteResult[] // Route 53 을 지나는 길마다. 사용자의 연결 차례, 그 안에서 리전을 이은 차례이고 몫이 0 인 길도 있다
   readonly firstDown: string | null // 먼저 무너진 곳(요소 id). 무너진 요소가 없으면 null
   // 리전(id)마다 그 클러스터의 노드와 거기 놓인 파드(SPEC-010·018). Deployment 가 없는 리전은 들어 있지 않다. 모습이 그대로인 걸음에는 앞 걸음과 같은 ClusterResult 다
   readonly clusters: ReadonlyMap<string, ClusterResult>
@@ -80,6 +91,7 @@ export type SimState = {
   readonly connections: ReadonlyMap<string, ConnectionResult>
   readonly queues: ReadonlyMap<string, QueueResult>
   readonly sources: ReadonlyMap<string, SourceResult>
+  readonly routes: readonly RouteResult[]
   // 리전마다 클러스터의 파드·노드와 Deployment 마다의 마지막 확인(autoscale.ts). 결과에는 그 가운데 result 와 reading 만 나간다
   readonly clusters: ClusterStates
   readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
@@ -125,7 +137,7 @@ export function createState(architecture: Architecture): SimState {
     architecture.elements.filter((element) => element.kind === 'queue').map((element) => [element.id, EMPTY_QUEUE] as const),
   )
   const statuses = judgeStatuses(architecture, { elements, queues }, NO_STATUSES, 0)
-  return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), clusters, statuses }
+  return { steps: 0, elements, connections, queues, sources: sourcesOf(architecture, elements), routes: topology.routes.map((route) => routeResultOf(route, 0)), clusters, statuses }
 }
 
 // 한 걸음: 스펙 "한 걸음"의 1~7. 6 자동 확장은 걸음의 처음에 리전마다 클러스터 전체를 한 번, 앞 걸음의 사용률·쌓인 건수·처리 중인 건수로 맞춘다(autoscale.ts)
@@ -141,6 +153,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
   const topology = topologyOf(architecture)
   const elements = new Map<string, ElementState>()
   const flows = new Map<string, number>()
+  const routeFlows = new Map<Route, number>()
   const available = new Map<string, number>() // 큐마다 이번 걸음에 꺼낼 수 있는 것(건)
   const returned = new Map<string, number>() // 큐마다 꺼냈다가 실패해 되돌아온 양(초당)
   const steps = previous.steps + 1
@@ -196,7 +209,16 @@ export function step(architecture: Architecture, previous: SimState): SimState {
 
     const incoming = pushedIn + dequeued
     const outgoing = handled.outgoing + dequeued
-    for (const { connection, ratio, outcome } of calls) flows.set(connection.id, outgoing * ratio * outcome.multiplier)
+    for (const { connection, ratio, outcome, route } of calls) {
+      const flow = outgoing * ratio * outcome.multiplier
+      if (route === null) {
+        flows.set(connection.id, flow)
+        continue
+      }
+      // 한 연결을 여러 길이 같이 지난다: 사용자의 연결은 리전마다, Route 53 의 연결은 사용자마다
+      for (const { id } of [route.front, route.back]) flows.set(id, (flows.get(id) ?? 0) + flow)
+      routeFlows.set(route, flow)
+    }
     for (const { connection, ratio } of enqueuesOf(element, topology)) flows.set(connection.id, outgoing * ratio)
 
     // 4. 응답 시간, 5. 실패 비율
@@ -237,7 +259,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
     ),
   )
   const statuses = judgeStatuses(architecture, { elements, queues }, previous.statuses, time)
-  return { steps, elements, connections, queues, sources: sourcesOf(architecture, elements), clusters, statuses }
+  return { steps, elements, connections, queues, sources: sourcesOf(architecture, elements), routes: topology.routes.map((route) => routeResultOf(route, routeFlows.get(route) ?? 0)), clusters, statuses }
 }
 
 // 아키텍처에 없는 요소의 상태를 뺀다. 빠진 것이 없으면 받은 상태 그대로다
@@ -251,11 +273,13 @@ export function withoutRemoved(architecture: Architecture, state: SimState): Sim
     return new Map([...values].filter(([id]) => ids.has(id)))
   }
   const { elements, firstDown } = state.statuses
+  const connectionIds = new Set(architecture.connections.map(({ id }) => id))
   return {
     ...state,
     elements: kept(state.elements),
     queues: kept(state.queues),
     sources: kept(state.sources),
+    routes: state.routes.filter(({ source, connection }) => ids.has(source) && connectionIds.has(connection)),
     clusters: withoutDeployments(state.clusters, ids, clockAt(state.steps)),
     statuses: { elements: kept(elements), firstDown: firstDown !== null && ids.has(firstDown) ? firstDown : null },
   }
@@ -300,28 +324,36 @@ export function readResult(state: SimState): SimResult {
     connections: new Map(state.connections),
     queues: new Map(state.queues),
     sources: new Map(state.sources),
+    routes: state.routes,
     firstDown: state.statuses.firstDown,
     clusters: new Map([...state.clusters].map(([region, { result }]) => [region, result])),
   }
 }
 
-type Call = OutgoingRatio & { readonly outcome: CallOutcome }
+// route: Route 53 을 지나는 호출의 길. 바로 부르면 null
+type Call = OutgoingRatio & { readonly outcome: CallOutcome; readonly route: Route | null }
 
 // 나가는 호출마다 몫과 결과. 뒤 요소의 앞 걸음 값(응답 시간·실패 비율)을 읽는 자리는 여기 하나다
 // 뒤 요소가 아직 없으면(처음 상태를 만들 때 놓친 경우) 응답 시간 0·실패 0 으로 본다
+// Route 53 으로 가는 호출은 길마다 하나씩, 그 끝의 요소를 바로 부르는 것으로 편다(SPEC-019). 그래서 Route 53 자신은 부르는 것이 없다
 function callsOf(element: SimElement, topology: Topology, downstreamOf: (id: string) => ElementState | undefined): Call[] {
+  if (element.kind === 'dns') return []
+  const outcomeOf = (connection: Connection, to: string, latency: number) => {
+    const { responseTime = 0, serviceTime = 0, failureRate = 0 } = downstreamOf(to) ?? {}
+    return callOutcome(connection, { responseTime, serviceTime, failureRate }, latency)
+  }
   return outgoingRatios(element, topology.outgoing(element.id))
     .filter(({ connection }) => topology.modeOf(connection) === 'call')
-    .map(({ connection, ratio }) => {
-      const downstream = downstreamOf(connection.to)
-      const values = {
-        responseTime: downstream?.responseTime ?? 0,
-        serviceTime: downstream?.serviceTime ?? 0,
-        failureRate: downstream?.failureRate ?? 0,
-      }
-      const outcome = callOutcome(connection, values, topology.latencyOf(connection))
-      return { connection, ratio, outcome }
+    .flatMap(({ connection, ratio }): Call[] => {
+      if (!topology.isDns(connection.to)) return [{ connection, ratio, outcome: outcomeOf(connection, connection.to, topology.latencyOf(connection)), route: null }]
+      return topology.routes
+        .filter(({ front }) => front === connection)
+        .map((route) => ({ connection, ratio: ratio * route.ratio, outcome: outcomeOf(connection, route.back.to, route.latency), route }))
     })
+}
+
+function routeResultOf({ source, region, back, ratio }: Route, flow: number): RouteResult {
+  return { source, connection: back.id, region, ratio, flow }
 }
 
 // 나가는 넣기마다 몫. 넣기는 큐에 넣고 바로 끝나서 한 건에 더해지지 않고, 실패도 돌아오지 않는다
@@ -435,11 +467,14 @@ function inFlightOf(before: ElementState | undefined): number {
   return before ? before.outgoing * before.serviceTime : 0
 }
 
-// 들어오는 호출마다 타임아웃과 지연
+// 들어오는 호출마다 타임아웃과 지연. Route 53 에서 오는 연결은 그 길로 부르는 사용자마다의 것이다
 function callsInto(inbound: readonly Connection[], topology: Topology) {
   return inbound
     .filter((connection) => topology.modeOf(connection) === 'call')
-    .map((connection) => ({ timeout: connection.timeout, latency: topology.latencyOf(connection) }))
+    .flatMap((connection) => {
+      if (!topology.isDns(connection.from)) return [{ timeout: connection.timeout, latency: topology.latencyOf(connection), used: true }]
+      return topology.routes.filter(({ back }) => back === connection).map(({ front, latency, ratio }) => ({ timeout: front.timeout, latency, used: ratio > 0 }))
+    })
 }
 
 // 대기열 때문에 더 기다리는 시간. 한도가 없거나 0 이면 대기열도 0 이라 0 이다

@@ -4,8 +4,8 @@ import type { ConnectionMode, NodeScaleMethod, PodScaleMethod } from '../sim/arc
 import type { ProductId } from '../sim/products'
 import type { EntryId } from './entries'
 
-/** 요소의 항목. 제품이 종류를 정하므로(products.ts) 제품만 보면 된다: 컴퓨트는 EKS 와 Lambda 가 갈리고, RDS 셋은 같다 */
-export const ENTRY_OF_PRODUCT: Readonly<Record<ProductId, EntryId>> = {
+/** 요소의 항목. 제품이 종류를 정하므로(products.ts) 제품만 보면 된다: 컴퓨트는 EKS 와 Lambda 가 갈리고, RDS 셋은 같다. null 은 글이 아직 없는 제품이다(Route 53 의 글은 SPEC-019 AC-15) */
+export const ENTRY_OF_PRODUCT: Readonly<Record<ProductId, EntryId | null>> = {
   user: 'user',
   alb: 'loadBalancer',
   eks: 'deployment',
@@ -16,6 +16,7 @@ export const ENTRY_OF_PRODUCT: Readonly<Record<ProductId, EntryId>> = {
   rdsMedium: 'db',
   rdsLarge: 'db',
   externalAi: 'externalApi',
+  route53: null,
 }
 
 /** 연결의 항목. 넣기와 꺼내기는 같은 글이다 */

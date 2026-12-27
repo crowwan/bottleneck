@@ -4,7 +4,7 @@ import { DragGhost } from './DragGhost'
 import { KindPicker } from './KindPicker'
 import { Palette } from './Palette'
 
-const KIND_NAMES = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']
+const KIND_NAMES = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API', '나누는 곳']
 
 function renderPalette(overrides: Partial<Parameters<typeof Palette>[0]> = {}) {
   const props = {
@@ -20,7 +20,7 @@ function renderPalette(overrides: Partial<Parameters<typeof Palette>[0]> = {}) {
 }
 
 describe('SPEC-003 놓기 줄', () => {
-  it('AC-1 종류 일곱 개를 그림과 이름으로 위에서부터 보인다', () => {
+  it('AC-1 종류 여덟 개를 그림과 이름으로 위에서부터 보인다', () => {
     renderPalette()
     const kinds = screen.getByRole('group', { name: '요소 놓기' })
 
@@ -70,11 +70,11 @@ describe('SPEC-003 놓기 줄', () => {
 })
 
 describe('SPEC-009 놓기 줄의 숫자와 ? 단추', () => {
-  it('AC-6 숫자를 켜면 종류 단추에 1~7 이 차례로 보이고, 숫자는 장식이라 단추의 이름은 그대로다', () => {
+  it('AC-6 숫자를 켜면 종류 단추에 1~8 이 차례로 보이고, 숫자는 장식이라 단추의 이름은 그대로다', () => {
     renderPalette({ showDigits: true })
     const buttons = within(screen.getByRole('group', { name: '요소 놓기' })).getAllByRole('button')
 
-    expect(buttons.map((button) => within(button).getByText(/^\d$/).textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+    expect(buttons.map((button) => within(button).getByText(/^\d$/).textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
     buttons.forEach((button, index) => expect(button).toHaveAccessibleName(KIND_NAMES[index]))
   })
 

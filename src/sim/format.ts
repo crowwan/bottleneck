@@ -10,6 +10,7 @@ import {
   NODE_SCALE_METHODS,
   POD_SCALE_METHODS,
   REGION_CODES,
+  ROUTING_POLICIES,
   SCALE_STEPS,
   USER_LOCATIONS,
   type Architecture,
@@ -36,15 +37,16 @@ import { rangeOf, unknownShape, type Problem } from './validate'
 // 판 5(SPEC-010): 맨 위 cluster(클러스터 하나의 노드 설정). 컴퓨트의 nodes 는 없어짐
 // 판 6(SPEC-012): 컴퓨트 설정값의 requests(요청량), 클러스터 노드 설정의 instanceType(인스턴스 종류). 노드 설정의 podsPerNode 는 없어짐
 // 판 7(SPEC-018): 맨 위 regions(리전마다 코드와 cluster), 틀 안에 드는 요소의 region, 발생원 설정값의 location(위치). 맨 위 cluster 는 없어짐
-// 앞 판은 읽을 때 1 → 2 → 3 → 4 → 5 → 6 → 7 을 차례로 옮긴다(MIGRATIONS)
-export const FORMAT_VERSION = 7
+// 판 8(SPEC-019): 종류 dns(Route 53)와 그 설정값 policy(정책), 모든 연결의 weight(가중치) · primary(주)
+// 앞 판은 읽을 때 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 을 차례로 옮긴다(MIGRATIONS)
+export const FORMAT_VERSION = 8
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~6)도 아니다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~7)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -120,6 +122,7 @@ const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string
   fromVersion4,
   fromVersion5,
   fromVersion6,
+  fromVersion7,
 ]
 
 // 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
@@ -256,6 +259,17 @@ function withFirstRegion(element: unknown): unknown {
   return element.kind === 'source' && isRecord(element.settings) ? { ...element, settings: { ...element.settings, location: 'korea' } } : element
 }
 
+// 연결을 만들 때의 기본값(createConnection)
+const DEFAULT_ROUTING = { weight: 100, primary: false } as const
+
+// 판 7(SPEC-018) → 판 8: 연결마다 가중치와 주의 기본값. 판 7 에는 Route 53 이 없어 결과에 쓰이지 않는다. 판 7 에는 없던 필드라 들어 있어도 보지 않는다
+function fromVersion7(data: Record<string, unknown>): Record<string, unknown> {
+  const connections: unknown = Array.isArray(data.connections)
+    ? data.connections.map((connection: unknown) => (isRecord(connection) ? { ...connection, ...DEFAULT_ROUTING } : connection))
+    : data.connections
+  return { ...data, connections }
+}
+
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
   return { ok: false, code, errors }
 }
@@ -310,6 +324,8 @@ function readConnection(fields: Fields): Connection {
     share: fields.number('share'),
     timeout: fields.number('timeout'),
     retries: fields.number('retries'),
+    weight: fields.number('weight'),
+    primary: fields.boolean('primary'),
   }
 }
 
@@ -328,6 +344,7 @@ const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKi
   cache: (f) => ({ limit: f.number('limit'), workTime: f.number('workTime'), hitRate: f.number('hitRate') }),
   db: (f) => ({ concurrency: f.number('concurrency'), workTime: f.number('workTime') }),
   externalApi: (f) => ({ limitPerMinute: f.number('limitPerMinute'), workTime: f.number('workTime') }),
+  dns: (f) => ({ policy: f.oneOf('policy', ROUTING_POLICIES) }),
 }
 
 // 넷 밖의 모양은 readElement 가 문제로 알린다. 여기의 flat 은 밖으로 나가지 않는 자리값이다

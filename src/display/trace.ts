@@ -50,7 +50,7 @@ export function snapshotOf(loop: SimLoop): Snapshot {
   return {
     architecture,
     amounts: amountsOf(architecture, loop.getNextResultWithoutWaiting()),
-    usages: new Map([...blocks].map(([id, block]) => [id, block.kind === 'source' ? null : block.usage])),
+    usages: new Map([...blocks].map(([id, block]) => [id, 'usage' in block ? block.usage : null])),
   }
 }
 

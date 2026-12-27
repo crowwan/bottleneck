@@ -804,12 +804,12 @@ function press(key: string): void {
 const BASE_ELEMENTS = BASELINE_ARCHITECTURE.elements
 
 describe('SPEC-003 놓고 잇기 — 화면 틀', () => {
-  it('AC-1 넓은 화면에 종류 일곱 개의 놓기 줄이 보이고, 고르면 카드가 캔버스 뒤에 온다(SPEC-014 로 바뀜)', () => {
+  it('AC-1 넓은 화면에 종류 여덟 개의 놓기 줄이 보이고, 고르면 카드가 캔버스 뒤에 온다(SPEC-014 로 바뀜)', () => {
     renderApp()
     const palette = screen.getByRole('group', { name: '요소 놓기' })
 
     // 단추의 글자에는 장식인 숫자(SPEC-009)도 있어 이름으로 본다
-    const names = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']
+    const names = ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API', '나누는 곳']
     const buttons = within(palette).getAllByRole('button')
     expect(buttons).toHaveLength(names.length)
     buttons.forEach((button, index) => expect(button).toHaveAccessibleName(names[index]))
@@ -1331,7 +1331,7 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     )
   })
 
-  it('AC-13 ＋를 누르면 그 요소 뒤에 이을 수 있는 종류만 담은 판이 뜬다(캐시 → DB 하나, 사용자 → 로드 밸런서·컴퓨트)', () => {
+  it('AC-13 ＋를 누르면 그 요소 뒤에 이을 수 있는 종류만 담은 판이 뜬다(캐시 → DB 하나, 사용자 → 로드 밸런서·컴퓨트·나누는 곳)', () => {
     renderApp()
 
     fireEvent.click(block('캐시'))
@@ -1341,7 +1341,7 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
 
     fireEvent.click(block('사용자'))
     fireEvent.click(plusButton())
-    expect(pickerKinds()).toEqual(['로드 밸런서', '컴퓨트'])
+    expect(pickerKinds()).toEqual(['로드 밸런서', '컴퓨트', '나누는 곳'])
   })
 
   it('AC-13 종류를 고르면 오른쪽 한 칸(200px)에 새 요소가 연결과 함께 생기고, 새 요소가 고른 상태가 된다', () => {
@@ -1404,9 +1404,10 @@ describe('SPEC-003 놓고 잇기 — 놓으면서 잇는 ＋', () => {
     press('ArrowRight')
     expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '컴퓨트' }))
     press('ArrowRight')
-    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '컴퓨트' }))
+    press('ArrowRight')
+    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '나누는 곳' }))
     press('ArrowLeft')
-    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '로드 밸런서' }))
+    expect(document.activeElement).toBe(within(picker()).getByRole('button', { name: '컴퓨트' }))
 
     // 화살표는 판 안에서 끝난다: 고른 블록이 옮겨지지 않는다
     expect(placed('사용자')).toEqual({ x: 0, y: 0 })

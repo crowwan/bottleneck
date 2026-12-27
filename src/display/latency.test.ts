@@ -38,4 +38,11 @@ describe('SPEC-018 리전마다 그리기 — 리전을 건너는 연결', () =>
     const more = { ...TWO, elements: [...TWO.elements, queue, ai], connections: [createConnection('put', 'seoul-api', 'queue'), createConnection('take', 'queue', 'seoul-api'), createConnection('out', 'virginia-api', 'ai')] }
     for (const id of ['put', 'out']) expect(lineOf(more, id), id).toBeNull()
   })
+
+  // 나누는 곳을 지나는 지연은 길마다 사용자의 위치와 리전의 사이다(SimResult.routes, SPEC-019). 연결 하나의 값이 아니다
+  it('Route 53 으로 들어가고 나가는 연결에는 없다', () => {
+    const dns = createElement('route53', { id: 'dns', name: 'Route 53', x: 0, y: 0 })
+    const routed = { ...TWO, elements: [...TWO.elements, dns], connections: [createConnection('in', 'korea', 'dns'), createConnection('near', 'dns', 'seoul-alb'), createConnection('far', 'dns', 'virginia-alb')] }
+    for (const id of ['in', 'near', 'far']) expect(lineOf(routed, id), id).toBeNull()
+  })
 })

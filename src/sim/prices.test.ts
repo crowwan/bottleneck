@@ -24,6 +24,7 @@ describe('SPEC-013 비용 보기 — 요금 표', () => {
       rdsMedium: { instance: 'db.m7g.large', hourly: 0.2344 },
       rdsLarge: { instance: 'db.m7g.xlarge', hourly: 0.4688 },
       externalAi: null,
+      route53: null,
     })
     expect(Object.keys(PRICES)).toEqual(Object.keys(PRODUCTS))
   })

@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 계산 결과 → 요소 블록의 화면 값(게이지·숫자 하나·상태·배지). 화면 없이 계산을 실제로 돌려 확인한다
 import { describe, expect, it } from 'vitest'
-import type { Architecture, AutoscaleSettings, ComputeSettings } from '../sim/architecture'
+import { connectedSourcesOf, type Architecture, type AutoscaleSettings, type ComputeSettings } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type SimResult } from '../sim/step'
@@ -9,6 +9,7 @@ import { ROOMY_CLUSTER, clusterWith,
   compute,
   connect,
   db,
+  dns,
   elementOf,
   HUNDRED,
   LARGE,
@@ -19,6 +20,7 @@ import { ROOMY_CLUSTER, clusterWith,
   source,
 } from '../sim/testing'
 import type { ElementBlockProps } from '../element/ElementBlock'
+import { tipOf } from './tips'
 import { baselineAt } from '../test/architectures'
 import { blocksOf } from './blocks'
 
@@ -35,12 +37,12 @@ function blockOf(blocks: ReadonlyMap<string, ElementBlockProps>, id: string): El
 
 // 게이지가 찬 정도(사용률). 발생원은 게이지가 없어 undefined
 function usageOf(block: ElementBlockProps): number | null | undefined {
-  return block.kind === 'source' ? undefined : block.usage
+  return 'usage' in block ? block.usage : undefined
 }
 
 // 게이지의 칸 수. 막대면 undefined
 function cellsOf(block: ElementBlockProps): number | undefined {
-  return block.kind === 'source' ? undefined : block.cells
+  return 'cells' in block ? block.cells : undefined
 }
 
 // 상태와 배지만 [id, 블록 상태, 배지]로
@@ -421,5 +423,37 @@ describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
   it('Lambda 는 개수가 0 이어도 "쉬는 중"이 붙지 않는다', () => {
     const lambda: Architecture = { duration: 300, regions: seoulOnly(ROOMY_CLUSTER), elements: [compute('api', { count: 0 }, 'lambda')], connections: [] }
     expect(blockOf(blocksAfter(lambda, 1), 'api')).not.toHaveProperty('badge')
+  })
+})
+
+describe('SPEC-019 리전에 나누기 — Route 53 의 블록', () => {
+  const split = (...connections: Architecture['connections']): Architecture => ({
+    duration: 300,
+    regions: seoulOnly(),
+    elements: [source('user', 500), dns('dns', { policy: 'weighted' }), loadBalancer('alb', 1000)],
+    connections: [connect('user', 'dns'), ...connections],
+  })
+
+  it('지나가는 양 하나만 있고 막대가 없다. 뒤가 무너져도 괜찮음이다', () => {
+    const architecture = split(connect('dns', 'alb'))
+    expect(blockOf(blocksAfter(architecture, 1), 'dns')).toEqual({ kind: 'dns', name: 'dns', state: 'ok', primary: '초당 500' })
+    const tight = { ...architecture, elements: [source('user', 500), dns('dns'), loadBalancer('alb', 100)] }
+    expect(blockOf(blocksAfter(tight, 1), 'alb')).toMatchObject({ state: 'down' })
+    expect(blockOf(blocksAfter(tight, 1), 'dns')).toMatchObject({ state: 'ok' })
+  })
+
+  it('AC-3 나가는 연결이 없으면 "연결 없음"이 붙는다', () => {
+    expect(blockOf(blocksAfter(split(), 1), 'dns')).toEqual({ kind: 'dns', name: 'dns', state: 'warn', badge: '연결 없음', primary: '초당 0' })
+  })
+
+  it('올리면 뜨는 정보에 정책과 지나가는 양이 있다', () => {
+    const architecture = split(connect('dns', 'alb'))
+    expect(tipOf(architecture, readResult(run(architecture, ONE_SECOND)), 'dns')).toEqual({ name: 'dns', description: '나누는 곳 · Route 53 · 가중치', rows: [['지나가는 양', '초당 500']] })
+  })
+
+  it('나가는 연결이 없는 Route 53 에만 이어진 사용자는 요약의 트래픽으로 세지 않는다', () => {
+    expect(connectedSourcesOf(split())).toEqual([])
+    expect(connectedSourcesOf(split(connect('dns', 'alb'))).map(({ id }) => id)).toEqual(['user'])
+    expect(connectedSourcesOf(split(connect('user', 'alb'))).map(({ id }) => id)).toEqual(['user'])
   })
 })

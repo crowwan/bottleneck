@@ -1,12 +1,12 @@
 // @vitest-environment node
 // SPEC-018 리전 여럿: 지연의 표, 지연을 더하는 곳, 리전마다의 클러스터. 앞 판과 견주는 것은 v6-runs.test.ts
 import { describe, expect, it } from 'vitest'
-import { isInRegion, REGION_CODES, withoutEmptyRegions, type Architecture, type Connection, type NodeSettings, type Region, type RegionCode, type SimElement, type SourceSettings } from './architecture'
+import { REGION_CODES, withoutEmptyRegions, type Architecture, type Connection, type NodeSettings, type Region, type RegionCode, type SimElement, type SourceSettings } from './architecture'
 import { costOf } from './cost'
 import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 import { latencyMsBetween, REGION_INFO, zonePrefixOf } from './regions'
 import { createState, readResult, step, withoutRemoved } from './step'
-import { clusterOf, clusterWith, compute, connect, db, elementOf, externalApi, HUNDRED, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
+import { clusterOf, clusterWith, compute, connect, db, elementOf, externalApi, HUNDRED, inRegion, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
 
 const SEOUL = 'seoul'
 const VIRGINIA = 'virginia'
@@ -16,11 +16,6 @@ function regionsWith(virginia: Partial<NodeSettings> = {}, seoul: Partial<NodeSe
     { id: SEOUL, code: 'ap-northeast-2', cluster: clusterWith({ max: 100, ...seoul }) },
     { id: VIRGINIA, code: 'us-east-1', cluster: clusterWith({ max: 100, ...virginia }) },
   ]
-}
-
-function inRegion(region: string, element: SimElement): SimElement {
-  if (!isInRegion(element)) throw new Error(`${element.id} 는 틀 밖의 것이다`)
-  return { ...element, region }
 }
 
 // 뒤 요소를 몇 초씩 기다려도 스스로는 차지 않는 컴퓨트

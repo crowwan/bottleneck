@@ -60,6 +60,9 @@ function sameBlock(a: ElementBlockProps, b: ElementBlockProps): boolean {
   if (a.kind === 'source' || b.kind === 'source') {
     return a.kind === b.kind && a.name === b.name && a.primary === b.primary
   }
+  if (a.kind === 'dns' || b.kind === 'dns') {
+    return a.kind === b.kind && a.name === b.name && a.state === b.state && a.badge === b.badge && a.primary === b.primary
+  }
   return (
     a.kind === b.kind &&
     a.name === b.name &&

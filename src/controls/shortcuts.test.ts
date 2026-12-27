@@ -66,10 +66,10 @@ describe('SPEC-009 단축키의 표 — 어떤 키가 무슨 일인가', () => {
     }
   })
 
-  it('숫자 1~7 은 놓기 줄의 차례다. 8·9·0 은 아니고, Num Lock 이 꺼진 숫자 패드는 화살표다', () => {
-    const kinds = ['1', '2', '3', '4', '5', '6', '7'].map((key) => shortcutOf(press(`Digit${key}`, { key }), WIDE))
+  it('숫자 1~8 은 놓기 줄의 차례다. 9·0 은 아니고, Num Lock 이 꺼진 숫자 패드는 화살표다', () => {
+    const kinds = ['1', '2', '3', '4', '5', '6', '7', '8'].map((key) => shortcutOf(press(`Digit${key}`, { key }), WIDE))
     expect(kinds).toEqual(KINDS.map((kind) => ({ type: 'placeKind', kind })))
-    expect(['0', '8', '9'].map((key) => actionOf(`Digit${key}`, { key }))).toEqual([null, null, null])
+    expect(['0', '9'].map((key) => actionOf(`Digit${key}`, { key }))).toEqual([null, null])
     expect(actionOf('Numpad4', { key: 'ArrowLeft' })).toBe('nudge')
     expect(actionOf('Numpad7', { key: 'Home' })).toBeNull()
   })

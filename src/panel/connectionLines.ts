@@ -14,11 +14,12 @@ export type ConnectionLine = NumberLine<ConnectionValues> | GroupLine<Connection
 
 export const CALL_GROUP_TITLE = '호출'
 
+// Route 53 에서 나가는 연결은 비율 · 타임아웃 · 재시도를 쓰지 않아 줄이 없다(SPEC-019. 정책에 딸린 값은 Route 53 의 카드에서 고친다)
 // 연결의 앞·뒤가 아키텍처에 없으면 줄이 없다(부르는 쪽이 고른 것을 찾지 못한 것)
 export function connectionLinesOf(architecture: Architecture, connection: Connection): ConnectionLine[] {
   const from = elementOf(architecture, connection.from)
   const to = elementOf(architecture, connection.to)
-  if (!from || !to) return []
+  if (!from || !to || from.kind === 'dns') return []
   const { share, timeout, retries } = connection
   const values = (change: Partial<ConnectionValues>): ConnectionValues => ({ share, timeout, retries, ...change })
   const shareLine = numberLine({ field: 'share', label: '비율', unit: '%', slider: 'percent', value: share, change: (value) => values({ share: value }) })

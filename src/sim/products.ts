@@ -131,6 +131,14 @@ export const PRODUCTS = {
     settings: { limitPerMinute: 1800, workTime: 2 },
     sources: { limitPerMinute: '임의', workTime: '임의' },
   },
+  // 이름을 풀어 줄 뿐이라 한도도 자기 일 시간도 없다(SPEC-019)
+  route53: {
+    kind: 'dns',
+    name: 'Route 53',
+    network: 'internet',
+    settings: { policy: 'latency' },
+    sources: { policy: '임의' },
+  },
 } as const satisfies Record<string, Product>
 
 export type ProductId = keyof typeof PRODUCTS

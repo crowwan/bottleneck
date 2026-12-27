@@ -5,7 +5,7 @@ import type { RejectReason } from '../edit/commands'
 import { KIND_LABELS } from '../element/kinds'
 import type { Kind } from '../sim/architecture'
 import { MAX_REGIONS } from '../sim/regions'
-import type { Problem, ProblemCode } from '../sim/validate'
+import type { Problem, ProblemCode, Warning } from '../sim/validate'
 
 // 코드마다 하나. Record 라 코드가 늘면 타입 검사가 문장을 빠뜨린 곳을 알린다
 const SENTENCES: Record<ProblemCode, string> = {
@@ -14,6 +14,7 @@ const SENTENCES: Record<ProblemCode, string> = {
   selfConnection: '자기 자신으로 간다',
   pairNotAllowed: '이을 수 없는 짝이다',
   duplicateConnection: '같은 앞·뒤를 잇는 두 번째 연결이다',
+  regionTaken: '같은 Route 53 에서 같은 리전으로 가는 두 번째 연결이다',
   cycle: '순환을 이룬다',
   outOfRange: '범위를 벗어났다',
   minAboveMax: '자동 확장의 최소가 최대보다 크다',
@@ -37,12 +38,16 @@ export function problemText(problem: Problem): string {
   return `${where}: ${SENTENCES[problem.code]}`
 }
 
+// 막지 않는 문제(warningsOf)를 그 요소의 카드에 적는 한 줄(SPEC-019 AC-3)
+export const WARNING_TEXTS: Record<Warning['code'], string> = { emptyDns: 'Route 53 에서 나가는 연결이 없습니다' }
+
 // 끌어 잇는 동안 이을 수 없는 블록 위에서 보이는 이유(SPEC-003 "잇기"의 이유 문장 표). 문제 목록의 문장(위)은 기준 예시를
 // 고칠 사람에게 코드 자리를 알리는 말이고, 이것은 잇는 사람에게 왜 안 붙는지 알리는 말이라 따로 둔다.
 // 자기 자신(selfConnection)은 이유 없이 안 붙고, 그 밖의 이유는 끌어 잇기에서 생기지 않는다
 const CONNECT_REASONS: Partial<Record<RejectReason, string>> = {
   pairNotAllowed: '이 종류로는 이을 수 없습니다',
   duplicateConnection: '이미 이어져 있습니다',
+  regionTaken: '이 리전에는 이미 이어져 있습니다',
   cycle: '되돌아오는 길이 생깁니다',
 }
 
@@ -57,9 +62,9 @@ export function placeAfterReasonText(elementName: string, kind: Kind, connectabl
   return `${elementName} 뒤에 ${topicOf(kind)} 이어 놓을 수 없습니다`
 }
 
-// 받침으로 끝나는 종류 이름은 발생원 하나다
+// 받침으로 끝나는 종류 이름은 발생원과 나누는 곳이다
 function topicOf(kind: Kind): string {
-  return `${KIND_LABELS[kind]}${kind === 'source' ? '은' : '는'}`
+  return `${KIND_LABELS[kind]}${kind === 'source' || kind === 'dns' ? '은' : '는'}`
 }
 
 // 연결의 앞뒤 요소의 이름

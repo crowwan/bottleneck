@@ -20,7 +20,7 @@ describe('SPEC-001 흐름 계산 — 연결', () => {
     expect(connectionMode('compute', 'externalApi')).toBe('call')
   })
 
-  it('연결은 비율 1, 타임아웃 3초, 재시도 0 으로 만들어진다', () => {
+  it('연결은 비율 1, 타임아웃 3초, 재시도 0, 가중치 100 으로 만들어진다', () => {
     expect(createConnection('c1', 'api', 'db')).toEqual({
       id: 'c1',
       from: 'api',
@@ -28,6 +28,8 @@ describe('SPEC-001 흐름 계산 — 연결', () => {
       share: 1,
       timeout: 3,
       retries: 0,
+      weight: 100,
+      primary: false,
     })
   })
 })

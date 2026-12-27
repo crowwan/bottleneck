@@ -17,7 +17,7 @@ import { createPanelActions } from '../panel/panelActions'
 import { SelectedPanel } from '../panel/SelectedPanel'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import { useGroupFolds } from '../panel/useGroupFolds'
-import { FIRST_REGION_ID } from '../sim/architecture'
+import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { createTipStore } from '../tip/tipStore'
 import { Section } from './Section'
@@ -44,7 +44,7 @@ export function CardSections() {
   return (
     <Section title="설정 패널">
       <p className="catalog-caption">
-        고른 것마다의 카드: 요소 여덟(종류 일곱, 컴퓨트는 Deployment 와 Lambda) · 클러스터 · 연결 셋(호출, 넣기, 꺼내기). 머리 → 지금 → 설정 → 알아보기 차례이고, 묶음을 누르면 펼쳐진다. 그 뒤의 둘은 클러스터 안(SPEC-017)에서 클러스터를 고른 카드와 노드의 카드, 끝의 둘은 이름 읽기 전용, 받지 않는 값의 알림
+        고른 것마다의 카드: 요소 여덟(Route 53 을 뺀 종류 일곱, 컴퓨트는 Deployment 와 Lambda. Route 53 은 제 묶음에) · 클러스터 · 연결 셋(호출, 넣기, 꺼내기). 머리 → 지금 → 설정 → 알아보기 차례이고, 묶음을 누르면 펼쳐진다. 그 뒤의 둘은 클러스터 안(SPEC-017)에서 클러스터를 고른 카드와 노드의 카드, 끝의 둘은 이름 읽기 전용, 받지 않는 값의 알림
       </p>
       <div className="catalog-floor catalog-edit">
         {PICKED.map((selection) => (
@@ -77,9 +77,9 @@ function NodeCard() {
   return <LiveNodePanel loop={loop} region={FIRST_REGION_ID} number={1} folds={useGroupFolds(null)} onPickCluster={noop} onLearn={noop} />
 }
 
-function PickedCard({ selection, inside = false }: { selection: Selection; inside?: boolean }) {
-  const loop = useSimLoop(EXAMPLE, { frames: STILL, running: false })
-  const [store] = useState(() => createEditorStore(createEditor(EXAMPLE), noop))
+export function PickedCard({ selection, inside = false, architecture = EXAMPLE }: { selection: Selection; inside?: boolean; architecture?: Architecture }) {
+  const loop = useSimLoop(architecture, { frames: STILL, running: false })
+  const [store] = useState(() => createEditorStore(createEditor(architecture), noop))
   const [blocks] = useState(() => createBlockStore(loop))
   const [tips] = useState(() => createTipStore(loop, blocks))
   const { present } = useSyncExternalStore(store.subscribe, store.get)
@@ -110,7 +110,7 @@ function PickedCard({ selection, inside = false }: { selection: Selection; insid
 }
 
 // 카드를 앱의 높이처럼 잘라 보이는 틀. 내용이 길면 카드의 몸만 세로로 스크롤한다
-function CardFrame({ children }: { children: ReactNode }) {
+export function CardFrame({ children }: { children: ReactNode }) {
   return <div className="catalog-panel-frame">{children}</div>
 }
 

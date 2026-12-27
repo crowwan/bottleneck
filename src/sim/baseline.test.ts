@@ -29,13 +29,13 @@ describe('SPEC-001 흐름 계산 — 기준 예시', () => {
 
   it('스펙 그림의 연결 일곱 개가 있고, 넣기 비율 2%·외부 AI API 타임아웃 30초 말고는 기본값이다', () => {
     expect(BASELINE_ARCHITECTURE.connections).toEqual([
-      { id: 'c1', from: 'user', to: 'alb', share: 1, timeout: 3, retries: 0 },
-      { id: 'c2', from: 'alb', to: 'api', share: 1, timeout: 3, retries: 0 },
-      { id: 'c3', from: 'api', to: 'cache', share: 1, timeout: 3, retries: 0 },
-      { id: 'c4', from: 'cache', to: 'db', share: 1, timeout: 3, retries: 0 },
-      { id: 'c5', from: 'api', to: 'queue', share: 0.02, timeout: 3, retries: 0 },
-      { id: 'c6', from: 'queue', to: 'worker', share: 1, timeout: 3, retries: 0 },
-      { id: 'c7', from: 'worker', to: 'ai', share: 1, timeout: 30, retries: 0 },
+      { id: 'c1', from: 'user', to: 'alb', share: 1, timeout: 3, retries: 0, weight: 100, primary: false },
+      { id: 'c2', from: 'alb', to: 'api', share: 1, timeout: 3, retries: 0, weight: 100, primary: false },
+      { id: 'c3', from: 'api', to: 'cache', share: 1, timeout: 3, retries: 0, weight: 100, primary: false },
+      { id: 'c4', from: 'cache', to: 'db', share: 1, timeout: 3, retries: 0, weight: 100, primary: false },
+      { id: 'c5', from: 'api', to: 'queue', share: 0.02, timeout: 3, retries: 0, weight: 100, primary: false },
+      { id: 'c6', from: 'queue', to: 'worker', share: 1, timeout: 3, retries: 0, weight: 100, primary: false },
+      { id: 'c7', from: 'worker', to: 'ai', share: 1, timeout: 30, retries: 0, weight: 100, primary: false },
     ])
   })
 

@@ -20,6 +20,7 @@ describe('디자인 카탈로그', () => {
       '올리면 뜨는 정보',
       '위 줄과 조작 줄',
       '연결 선',
+      'Route 53',
       '길의 굵기',
       'Service 이름표',
       '흐르는 점',
@@ -219,11 +220,11 @@ describe('디자인 카탈로그', () => {
     expect(within(colors).getByText('--color-down-soft')).toBeInTheDocument()
   })
 
-  it('종류 그림 일곱 개에 종류 이름이 붙는다', () => {
+  it('종류 그림 여덟 개에 종류 이름이 붙는다', () => {
     render(<Catalog />)
     const kinds = screen.getByRole('region', { name: '종류 그림' })
 
-    for (const label of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']) {
+    for (const label of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API', '나누는 곳']) {
       expect(within(kinds).getByText(label)).toBeInTheDocument()
     }
   })
@@ -277,12 +278,12 @@ describe('디자인 카탈로그', () => {
     }
   })
 
-  it('SPEC-002 AC-22·23 올리면 뜨는 정보를 종류 일곱 개 모두 계산 결과의 값 목록으로 보이고, 따라 무너진 것에는 원인이 있다', () => {
+  it('SPEC-002 AC-22·23 올리면 뜨는 정보를 종류 여덟 개 모두 계산 결과의 값 목록으로 보이고, 따라 무너진 것에는 원인이 있다', () => {
     render(<Catalog />)
     const tips = within(screen.getByRole('region', { name: '올리면 뜨는 정보' })).getAllByRole('tooltip')
 
     // 한 줄("종류 · 제품 · 설정")이 종류마다 하나 이상
-    for (const kind of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API']) {
+    for (const kind of ['발생원', '로드 밸런서', '컴퓨트', '큐', '캐시', 'DB', '외부 API', '나누는 곳']) {
       expect(tips.some((tip) => within(tip).queryByText(new RegExp(`^${kind} · `)) !== null)).toBe(true)
     }
     const apiServer = tips.find((tip) => within(tip).queryByText('API 서버') !== null)
@@ -385,7 +386,7 @@ describe('디자인 카탈로그', () => {
     const rails = within(section).getAllByRole('group', { name: '요소 놓기' })
 
     expect(rails).toHaveLength(2)
-    for (const rail of rails) expect(within(rail).getAllByRole('button')).toHaveLength(7)
+    for (const rail of rails) expect(within(rail).getAllByRole('button')).toHaveLength(8)
     expect(within(rails[1]).getByRole('button', { name: '컴퓨트' })).toHaveAttribute('data-dragging', 'true')
     expect(within(section).getAllByRole('button', { name: '되돌리기' }).map((button) => button.hasAttribute('disabled'))).toEqual([true, false])
     expect(within(section).getAllByRole('button', { name: '다시 하기' }).map((button) => button.hasAttribute('disabled'))).toEqual([true, true])
@@ -543,21 +544,31 @@ describe('디자인 카탈로그', () => {
     ])
   })
 
-  it('SPEC-009 놓기 줄을 숫자 1~7 과 맨 아래 ? 단추가 있는 모양으로 보인다', () => {
+  it('SPEC-009 놓기 줄을 숫자 1~8 과 맨 아래 ? 단추가 있는 모양으로 보인다', () => {
     render(<Catalog />)
     const section = within(screen.getByRole('region', { name: '종류 단추의 숫자와 ? 단추' }))
 
-    expect(section.getAllByText(/^\d$/).map((digit) => digit.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+    expect(section.getAllByText(/^\d$/).map((digit) => digit.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
     expect(section.getByRole('button', { name: '단축키' })).toBeInTheDocument()
   })
 
-  it('SPEC-009 여럿을 고른 패널을 두 종류와 일곱 종류로 보인다', () => {
+  it('SPEC-009 여럿을 고른 패널을 두 종류와 여덟 종류로 보인다', () => {
     render(<Catalog />)
     const section = within(screen.getByRole('region', { name: '여럿을 고른 패널' }))
 
-    expect(section.getAllByRole('heading', { level: 2, name: /^요소 \d+개$/ }).map((title) => title.textContent)).toEqual(['요소 3개', '요소 12개'])
+    expect(section.getAllByRole('heading', { level: 2, name: /^요소 \d+개$/ }).map((title) => title.textContent)).toEqual(['요소 3개', '요소 13개'])
     expect(section.getByText('컴퓨트 2 · 큐 1')).toBeInTheDocument()
     expect(section.getAllByRole('button', { name: '복제' })).toHaveLength(2)
+  })
+
+  it('SPEC-019 Route 53 의 블록과 카드를 나누는 중과 나가는 연결이 없는 것으로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: 'Route 53' }))
+
+    expect(section.getByRole('group', { name: 'Route 53, 괜찮음, 초당 500' })).toBeInTheDocument()
+    expect(section.getByRole('group', { name: 'Route 53, 연결 없음, 초당 0' })).toBeInTheDocument()
+    expect(section.getAllByRole('combobox', { name: '정책' })).toHaveLength(2)
+    expect(section.getAllByText('Route 53 에서 나가는 연결이 없습니다')).toHaveLength(1)
   })
 
   it('SPEC-009 단축키 목록을 맥 · 그 밖 · 보기 묶음만 있는 좁은 화면으로 보인다', () => {

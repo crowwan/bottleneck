@@ -3,12 +3,12 @@
 import type { ProductId } from './products'
 
 // 요소의 종류. 동작은 종류가 정한다. 이름은 저장 형식과 같다. 화면(src/element)도 이 목록을 쓴다
-export const KINDS = ['source', 'loadBalancer', 'compute', 'queue', 'cache', 'db', 'externalApi'] as const
+export const KINDS = ['source', 'loadBalancer', 'compute', 'queue', 'cache', 'db', 'externalApi', 'dns'] as const
 
 export type Kind = (typeof KINDS)[number]
 
 // 틀 밖의 종류: 어느 리전에도 속하지 않는다(SPEC-018). 제품 표의 network 가 이것과 어긋나면 컴파일이 되지 않는다
-const OUTSIDE_KINDS = ['source', 'externalApi'] as const satisfies readonly Kind[]
+const OUTSIDE_KINDS = ['source', 'externalApi', 'dns'] as const satisfies readonly Kind[]
 
 export type OutsideKind = (typeof OUTSIDE_KINDS)[number]
 export type RegionalKind = Exclude<Kind, OutsideKind>
@@ -150,6 +150,16 @@ export type ExternalApiSettings = {
   readonly workTime: number
 }
 
+// Route 53 이 사용자를 리전에 나누는 정책(SPEC-019): 지연 기반 · 가중치 · 장애 조치. 이름은 저장 형식과 같다. 몫은 routes.ts
+export const ROUTING_POLICIES = ['latency', 'weighted', 'failover'] as const
+
+export type RoutingPolicy = (typeof ROUTING_POLICIES)[number]
+
+// 나누는 곳. 한도도 자기 일도 없다. 정책에 딸린 값(가중치, 주)은 나가는 연결에 있다
+export type DnsSettings = {
+  readonly policy: RoutingPolicy
+}
+
 // 종류마다 설정값의 모양 (SPEC-001 "종류 일곱 개" 표)
 export type SettingsByKind = {
   readonly source: SourceSettings
@@ -159,6 +169,7 @@ export type SettingsByKind = {
   readonly cache: CacheSettings
   readonly db: DbSettings
   readonly externalApi: ExternalApiSettings
+  readonly dns: DnsSettings
 }
 
 // 종류와 그 종류의 설정값 짝. kind 를 보면 settings 의 모양이 좁혀진다
@@ -190,6 +201,9 @@ export type Connection = {
   readonly share: number // 비율
   readonly timeout: number // 호출에만 쓴다
   readonly retries: number // 호출에만 쓴다
+  // Route 53 에서 나가는 연결에만 쓴다(SPEC-019). 앞의 셋은 거기서 쓰지 않는다. 정책을 바꿔도 남는다
+  readonly weight: number // 가중치
+  readonly primary: boolean // 장애 조치의 주. 한 Route 53 에 하나도 없으면 먼저 이은 연결이 주다
 }
 
 export type Architecture = {
@@ -226,9 +240,17 @@ export function withoutEmptyRegions(architecture: Architecture): Architecture {
   return regions.length === architecture.regions.length ? architecture : { ...architecture, regions }
 }
 
+// 나가는 연결이 없는 Route 53(SPEC-019). 이리로 가는 요청은 갈 곳이 없다
+export function emptyDnsOf({ elements, connections }: Architecture): SimElement[] {
+  const linked = new Set(connections.map(({ from }) => from))
+  return elements.filter(({ id, kind }) => kind === 'dns' && !linked.has(id))
+}
+
 // 이어진(나가는 연결이 있는) 발생원. 보낼 곳이 없는 발생원은 트래픽으로 세지 않는다
-export function connectedSourcesOf({ elements, connections }: Architecture): SourceElement[] {
-  const connected = new Set(connections.map((connection) => connection.from))
+export function connectedSourcesOf(architecture: Architecture): SourceElement[] {
+  const { elements, connections } = architecture
+  const deadEnds = new Set(emptyDnsOf(architecture).map(({ id }) => id))
+  const connected = new Set(connections.filter(({ to }) => !deadEnds.has(to)).map(({ from }) => from))
   return elements.filter((element): element is SourceElement => element.kind === 'source' && connected.has(element.id))
 }
 
@@ -242,7 +264,7 @@ export function connectionMode(fromKind: Kind, toKind: Kind): ConnectionMode {
   return 'call'
 }
 
-// 기본값(비율 1, 타임아웃 3초, 재시도 0)으로 연결을 만든다
+// 기본값(비율 1, 타임아웃 3초, 재시도 0, 가중치 100)으로 연결을 만든다
 export function createConnection(id: string, from: string, to: string): Connection {
-  return { id, from, to, share: 1, timeout: 3, retries: 0 }
+  return { id, from, to, share: 1, timeout: 3, retries: 0, weight: 100, primary: false }
 }

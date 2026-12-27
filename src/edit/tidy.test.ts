@@ -32,7 +32,7 @@ function tidy(editor: Editor): Editor {
 const placesOf = ({ elements }: Architecture) => Object.fromEntries(elements.map(({ id, x, y }) => [id, [x, y]]))
 
 describe('SPEC-016 정리', () => {
-  it.each(SAMPLES)('AC-16 · AC-21 $name: 열의 차례가 사용자 | 퍼블릭 | 프라이빗 | 데이터 | 외부 API 이고 SQS 는 VPC 아래다. 틀이 어긋나지 않고 블록이 겹치지 않는다', ({ architecture }) => {
+  it.each(SAMPLES)('AC-16 · AC-21 $name: 열의 차례가 사용자 | Route 53 | 퍼블릭 | 프라이빗 | 데이터 | 외부 API 이고 SQS 는 VPC 아래다. 틀이 어긋나지 않고 블록이 겹치지 않는다', ({ architecture }) => {
     const tidy = tidied(architecture)
     expect([...misfitsOf(tidy)]).toEqual([])
     expectNoOverlap(tidy)
@@ -70,6 +70,39 @@ describe('SPEC-016 정리', () => {
     const places = placesOf(tidied({ ...base, elements, connections }))
     const rows = ['upper', 'api', 'alone'].map((id) => places[id][1])
     expect(rows).toEqual([rows[0], rows[0] + 180, rows[0] + 360])
+  })
+
+  // 예시마다 사용자와 첫 요소 사이에 Route 53 을 끼운 것
+  const SPLIT_SAMPLES = SAMPLES.map(({ name, architecture }) => {
+    const first = architecture.connections.find(({ from }) => from === 'user')
+    const inserted = edit(createEditor(architecture), { type: 'insertElement', connection: first?.id ?? '', element: { kind: 'dns' } })
+    if (!inserted.ok) throw new Error('끼워지지 않음')
+    return { name, architecture: inserted.editor.present }
+  })
+
+  it.each(SPLIT_SAMPLES)('SPEC-019 AC-1 $name: Route 53 은 사용자와 리전 틀 사이의 열에 놓이고, 두 번째 정리는 아무것도 바꾸지 않는다', ({ architecture }) => {
+    const tidy = tidied(architecture)
+    expect([...misfitsOf(tidy)]).toEqual([])
+    expectNoOverlap(tidy)
+    const boxOf = (kind: string) => {
+      const element = tidy.elements.find((each) => each.kind === kind)
+      if (element === undefined) throw new Error(`${kind} 가 없다`)
+      return blockBoxOf(element)
+    }
+    const [user, dns] = [boxOf('source'), boxOf('dns')]
+    const region = diagramFramesOf(tidy.elements, clusterFrameOf(tidy)).find(({ kind }) => kind === 'region')?.rect
+    expect(dns.x).toBeGreaterThan(user.x + user.width)
+    expect(region?.x).toBeGreaterThan(dns.x + dns.width)
+    expect(dns.y).toBe(user.y)
+    expect(tidied(tidy)).toBe(tidy)
+  })
+
+  it('SPEC-019 틀이 없으면 사용자 · Route 53 · 외부 API 가 차례로 선다', () => {
+    const place = (id: string) => ({ id, name: id, x: 0, y: 0 })
+    const elements = [createElement('externalAi', place('ai')), createElement('route53', place('dns')), createElement('user', place('user'))]
+    const places = placesOf(tidied({ ...exampleBeforeFrames('apiDb').architecture, elements, connections: [] }))
+    expect(places.user[0]).toBeLessThan(places.dns[0] - BLOCK_SIZE.width)
+    expect(places.dns[0]).toBeLessThan(places.ai[0] - BLOCK_SIZE.width)
   })
 
   it('요소가 없으면 그대로다', () => {
