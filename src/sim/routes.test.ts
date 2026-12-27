@@ -41,7 +41,7 @@ const timeOf = (result: SimResult, id: string) => result.sources.get(id)?.respon
 const incomingOf = (result: SimResult) => ['a', 'b'].map((id) => Math.round(elementOf(result, id).incoming * 1e6) / 1e6)
 const ratiosOf = (result: SimResult, id: string) => Object.fromEntries(result.routes.filter(({ source }) => source === id).map(({ region, ratio }) => [region, ratio]))
 
-const target = (change: Partial<RouteTarget> = {}): RouteTarget => ({ latencyMs: 0, weight: 100, primary: false, shifted: 0, ...change })
+const target = (change: Partial<RouteTarget> = {}): RouteTarget => ({ latencyMs: 0, weight: 100, primary: false, healthy: true, shifted: 0, ...change })
 
 describe('SPEC-019 리전에 나누기 — 리전마다의 몫', () => {
   it('AC-4 지연 기반은 지연이 가장 낮은 하나로 모두 보내고, 같으면 먼저 이은 쪽이다', () => {
@@ -69,14 +69,31 @@ describe('SPEC-019 리전에 나누기 — 리전마다의 몫', () => {
   })
 
   it('다른 리전으로 옮겨 간 비율을 받으면 그만큼 정책대로 남은 리전에 나눈다. 모두 옮겨 가야 하면 평소대로다', () => {
-    const gone = { shifted: 1 }
+    const gone = { healthy: false, shifted: 1 }
     expect(routeShares('latency', [target(gone), target({ latencyMs: 177 }), target({ latencyMs: 34 })])).toEqual([0, 0, 1])
-    expect(routeShares('latency', [target({ shifted: 0.25 }), target({ latencyMs: 177 })])).toEqual([0.75, 0.25])
+    expect(routeShares('latency', [target({ healthy: false, shifted: 0.25 }), target({ latencyMs: 177 })])).toEqual([0.75, 0.25])
     expect(routeShares('weighted', [target(gone), target({ weight: 30 }), target({ weight: 10 })])).toEqual([0, 0.75, 0.25])
     expect(routeShares('weighted', [target(gone), target({ weight: 0 })])).toEqual([0, 1])
     expect(routeShares('failover', [target({ primary: true, ...gone }), target(), target()])).toEqual([0, 1, 0])
     expect(routeShares('failover', [target({ primary: true }), target(gone)])).toEqual([1, 0])
     expect(routeShares('weighted', [target(gone), target(gone)])).toEqual([0.5, 0.5])
+  })
+
+  it('SPEC-020 AC-6 AC-7 건강한 리전으로만 옮겨 간다: 0 보다 큰 가중치가 모두 건강하지 않으면 0 인 리전, 장애 조치는 첫 건강한 예비, 모두 건강하지 않으면 주', () => {
+    const gone = { healthy: false, shifted: 1 }
+    expect(routeShares('weighted', [target(gone), target(gone), target({ weight: 0 })])).toEqual([0, 0, 1])
+    expect(routeShares('weighted', [target({ healthy: false, shifted: 0.5 }), target({ weight: 0 })])).toEqual([0.5, 0.5])
+    expect(routeShares('failover', [target({ primary: true, ...gone }), target(gone), target()])).toEqual([0, 0, 1])
+    expect(routeShares('failover', [target(gone), target({ primary: true, ...gone })])).toEqual([0, 1])
+    expect(routeShares('latency', [target(gone), target({ latencyMs: 34, ...gone })])).toEqual([1, 0])
+  })
+
+  it('SPEC-020 AC-8 돌아오는 중인 리전(건강하지만 옮겨 간 것이 남은)은 건강한 리전으로 친다', () => {
+    const returning = { shifted: 0.5 }
+    expect(routeShares('latency', [target(returning), target({ latencyMs: 177 })])).toEqual([0.5, 0.5])
+    // 다른 리전이 죽으면 그 몫은 돌아오는 중인 리전이 받는다
+    expect(routeShares('weighted', [target(returning), target({ healthy: false, shifted: 0.5 })])).toEqual([0.75, 0.25])
+    expect(routeShares('latency', [target({ latencyMs: 34, ...returning }), target({ healthy: false, shifted: 0.25 }), target({ latencyMs: 177 })])).toEqual([0.25, 0.75, 0])
   })
 })
 

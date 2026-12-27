@@ -77,7 +77,7 @@ describe('SPEC-019 리전에 나누기 — 놓고 고르기', () => {
     expect(storage.getItem(CURRENT_KEY)).not.toBeNull()
     const { workspace, unreadable } = loadWorkspace(storage)
     expect(unreadable).toBe(false)
-    expect(workspace.current.architecture.elements[1].settings).toEqual({ policy: 'weighted' })
+    expect(workspace.current.architecture.elements[1].settings).toMatchObject({ policy: 'weighted' })
   })
 
   it('AC-3 나가는 연결이 있으면 알리지 않는다', () => {
@@ -109,5 +109,49 @@ describe('SPEC-019 리전에 나누기 — 놓고 고르기', () => {
     expect(card().queryAllByRole('textbox')).toEqual([])
     fireEvent.click(canvas().getByRole('img', { name: '호출: 사용자에서 Route 53까지' }))
     expect(card().getByRole('button', { name: '호출' })).toBeInTheDocument()
+  })
+})
+
+describe('SPEC-020 리전 장애 — 상태 확인의 칸', () => {
+  const elapsed = () => screen.getByRole('timer', { name: '지난 시간' })
+
+  function openGroup() {
+    const opened = open(SPLIT)
+    fireEvent.click(block('Route 53'))
+    fireEvent.click(card().getByRole('button', { name: '상태 확인' }))
+    return opened
+  }
+
+  it('접힌 채 "30초 × 3번"이 보이고, 펼쳐 간격을 바꾸면 식이 바뀌며 처음부터 다시 센다. 되돌리기 한 번에 돌아온다', () => {
+    const { frames } = open(SPLIT)
+    fireEvent.click(block('Route 53'))
+    expect(card().getByText('30초 × 3번')).toBeInTheDocument()
+    fireEvent.click(card().getByRole('button', { name: '상태 확인' }))
+    expect(card().getByRole('switch', { name: '상태 확인' })).toBeChecked()
+    expect(card().getByText('넘어가는 데 150초 = 30초 × 3번 + TTL 60초')).toBeInTheDocument()
+
+    for (let count = 0; count < 2; count += 1) runOneSecond(frames)
+    expect(elapsed()).toHaveTextContent('0:02')
+    fireEvent.change(card().getByRole('combobox', { name: '간격' }), { target: { value: '10' } })
+    expect(card().getByText('넘어가는 데 90초 = 10초 × 3번 + TTL 60초')).toBeInTheDocument()
+    expect(elapsed()).toHaveTextContent('0:00')
+
+    fireEvent.click(screen.getByRole('button', { name: /^되돌리기/ }))
+    expect(card().getByText('넘어가는 데 150초 = 30초 × 3번 + TTL 60초')).toBeInTheDocument()
+  })
+
+  it('실패 임계값은 1~10 의 정수만 받고, 끄면 칸이 사라진다', () => {
+    openGroup()
+    const threshold = card().getByRole('textbox', { name: /^실패 임계값/ })
+    fireEvent.change(threshold, { target: { value: '11' } })
+    fireEvent.keyDown(threshold, { key: 'Enter' })
+    expect(card().getByText('1~10 사이의 정수만 받습니다')).toBeInTheDocument()
+    fireEvent.change(threshold, { target: { value: '5' } })
+    fireEvent.keyDown(threshold, { key: 'Enter' })
+    expect(card().getByText('넘어가는 데 210초 = 30초 × 5번 + TTL 60초')).toBeInTheDocument()
+
+    fireEvent.click(card().getByRole('switch', { name: '상태 확인' }))
+    expect(card().queryByRole('combobox', { name: '간격' })).not.toBeInTheDocument()
+    expect(card().queryByText(/^넘어가는 데/)).not.toBeInTheDocument()
   })
 })

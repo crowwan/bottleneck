@@ -14,6 +14,7 @@ import {
   type SimElement,
 } from '../sim/architecture'
 import { BASELINE_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
+import { DEFAULT_HEALTH_CHECK, DEFAULT_OUTAGE, type Outage } from '../sim/failover'
 import { createElement, PRODUCTS, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
 import { EXAMPLES, exampleById } from '../sim/examples'
 import { nodesOf, withNodes } from '../sim/testing'
@@ -1096,7 +1097,7 @@ describe('SPEC-019 리전에 나누기 — 명령', () => {
   const START = firstUnusedNumber(SPLIT)
   const apply = (command: EditCommand, architecture = SPLIT) => succeeded(applyCommand(architecture, command, START)).architecture
   const routing = ({ connections }: Architecture) => Object.fromEntries(connections.filter(({ from }) => from === 'dns').map(({ to, weight, primary }) => [to, [weight, primary]]))
-  const setPolicy = (policy: RoutingPolicy): EditCommand => ({ type: 'setSettings', id: 'dns', change: { kind: 'dns', settings: { policy } } })
+  const setPolicy = (policy: RoutingPolicy): EditCommand => ({ type: 'setSettings', id: 'dns', change: { kind: 'dns', settings: { policy, healthCheck: DEFAULT_HEALTH_CHECK } } })
 
   it('AC-2 들어오는 연결은 사용자에게서만, 나가는 연결은 사용자가 이을 수 있는 틀 안의 종류로만 이어진다', () => {
     const blockers = Object.fromEntries(connectBlockers(BASE, 'user'))
@@ -1136,13 +1137,13 @@ describe('SPEC-019 리전에 나누기 — 명령', () => {
     let architecture = apply({ type: 'setPrimary', id: 'c3' }, apply({ type: 'setWeight', id: 'c2', weight: 7 }))
     for (const policy of ['weighted', 'failover', 'latency'] as const) {
       architecture = apply(setPolicy(policy), architecture)
-      expect(elementById(architecture, 'dns').settings).toEqual({ policy })
+      expect(elementById(architecture, 'dns').settings).toEqual({ policy, healthCheck: DEFAULT_HEALTH_CHECK })
       expect(routing(architecture)).toEqual({ seoul: [7, false], virginia: [100, true] })
     }
   })
 
   it('이은 것이 없는 Route 53 의 정책도 바뀐다', () => {
-    expect(elementById(apply(setPolicy('weighted'), { ...SPLIT, connections: [] }), 'dns').settings).toEqual({ policy: 'weighted' })
+    expect(elementById(apply(setPolicy('weighted'), { ...SPLIT, connections: [] }), 'dns').settings).toEqual({ policy: 'weighted', healthCheck: DEFAULT_HEALTH_CHECK })
   })
 
   it('지웠다 되돌리면 가중치와 주가 그대로이고, 복제하면 복제한 쪽에도 같은 값이 간다', () => {
@@ -1188,5 +1189,70 @@ describe('SPEC-019 리전에 나누기 — 명령', () => {
     }
     const alone = { ...SPLIT, elements: SPLIT.elements.filter(({ id }) => id === 'seoul'), connections: [] }
     expect(apply({ type: 'addAtHome', kind: 'dns', x: 0, y: 0 }, alone).elements.at(-1)?.x).toBeLessThan(500 - 116)
+  })
+})
+
+describe('SPEC-020 리전 장애 — 명령', () => {
+  const SPLIT: Architecture = {
+    duration: 600,
+    regions: [...seoulOnly(), { id: 'r1', code: 'us-east-1', cluster: DEFAULT_CLUSTER }],
+    elements: [createElement('route53', { id: 'dns', name: 'dns', x: 0, y: 0 }), createElement('alb', { id: 'seoul', name: 'seoul', x: 400, y: 0 }), createElement('alb', { id: 'virginia', name: 'virginia', x: 400, y: 900 }, 'r1')],
+    connections: [],
+  }
+  const START = firstUnusedNumber(SPLIT)
+  const setOutage = (outage: Outage | null, region = 'r1'): EditCommand => ({ type: 'setOutage', region, outage })
+  const edited = (architecture: Architecture, command: EditCommand) => {
+    const result = edit(createEditor(architecture), command)
+    if (!result.ok) throw new Error(result.reason)
+    return result.editor
+  }
+  const outagesOf = ({ regions }: Architecture) => regions.map(({ outage }) => outage ?? null)
+
+  it('AC-1 리전 하나에 장애를 켜고, 시작과 길이를 바꾸고, 끈다. 다른 리전은 그대로다', () => {
+    let architecture = SPLIT
+    for (const outage of [DEFAULT_OUTAGE, { start: 0, length: 10 }, { start: 600, length: null }]) {
+      architecture = succeeded(applyCommand(architecture, setOutage(outage), START)).architecture
+      expect(outagesOf(architecture)).toEqual([null, outage])
+    }
+    expect(DEFAULT_OUTAGE).toEqual({ start: 60, length: 120 })
+    // 끄면 처음과 같은 문서다(장애의 자리가 남지 않는다)
+    expect(succeeded(applyCommand(architecture, setOutage(null), START)).architecture).toStrictEqual(SPLIT)
+  })
+
+  it.each<[Outage, string]>([
+    [{ start: -1, length: 120 }, 'outage.start'],
+    [{ start: 601, length: 120 }, 'outage.start'],
+    [{ start: 1.5, length: 120 }, 'outage.start'],
+    [{ start: 60, length: 9 }, 'outage.length'],
+    [{ start: 60, length: 10.5 }, 'outage.length'],
+  ])('AC-1 시작은 0 에서 시험 길이까지, 길이는 10초부터의 정수다: %o 는 받지 않는다', (outage, field) => {
+    expect(applyCommand(SPLIT, setOutage(outage), START)).toEqual({ ok: false, reason: 'outOfRange', field })
+  })
+
+  it('없는 리전이면 받지 않는다', () => {
+    expect(applyCommand(SPLIT, setOutage(DEFAULT_OUTAGE, 'nope'), START)).toMatchObject({ ok: false, reason: 'unknownRegion' })
+  })
+
+  it('AC-1 되돌리기 한 단계다', () => {
+    const editor = edited(SPLIT, setOutage(DEFAULT_OUTAGE))
+    expect(outagesOf(editor.present)).toEqual([null, DEFAULT_OUTAGE])
+    expect(undo(editor).present).toEqual(SPLIT)
+  })
+
+  it('시험 길이를 줄여 장애의 시작이 길이를 넘으면 시작을 새 길이로 맞추고, 되돌리면 둘 다 돌아온다', () => {
+    const late = succeeded(applyCommand(succeeded(applyCommand(SPLIT, setOutage({ start: 400, length: 20 }), START)).architecture, setOutage({ start: 60, length: null }, seoulOnly()[0].id), START)).architecture
+    const editor = edited(late, { type: 'setDuration', duration: 300 })
+    expect(outagesOf(editor.present)).toEqual([{ start: 60, length: null }, { start: 300, length: 20 }])
+    expect(undo(editor).present).toEqual(late)
+    // 맞출 장애가 없으면 리전은 손대지 않는다
+    expect(edited({ ...SPLIT, duration: 300 }, { type: 'setDuration', duration: 600 }).present.regions).toBe(SPLIT.regions)
+  })
+
+  it('상태 확인의 값을 바꾼다. 임계값은 1~10 의 정수다', () => {
+    const setCheck = (threshold: number): EditCommand => ({ type: 'setSettings', id: 'dns', change: { kind: 'dns', settings: { policy: 'failover', healthCheck: { enabled: false, interval: 10, threshold } } } })
+    for (const threshold of [1, 10]) {
+      expect(elementById(succeeded(applyCommand(SPLIT, setCheck(threshold), START)).architecture, 'dns').settings).toEqual({ policy: 'failover', healthCheck: { enabled: false, interval: 10, threshold } })
+    }
+    for (const threshold of [0, 11, 2.5]) expect(applyCommand(SPLIT, setCheck(threshold), START)).toEqual({ ok: false, reason: 'outOfRange', field: 'healthCheck.threshold' })
   })
 })

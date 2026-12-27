@@ -2,6 +2,7 @@
 // 언제 견주고 언제 지우는지는 src/canvas/traceStore.ts
 import type { SimLoop } from '../loop/simLoop'
 import type { Architecture, Connection, SimElement } from '../sim/architecture'
+import { timedValuesChanged } from '../sim/outage'
 import { blocksOf } from './blocks'
 import { amountsOf, roadWidthOf } from './road'
 import { runsSame } from './runsSame'
@@ -55,8 +56,9 @@ export function snapshotOf(loop: SimLoop): Snapshot {
 }
 
 // 흔적을 남길 만큼 다른 구성인가. 옮기기 · 이름과 트래픽(발생원의 양과 모양과 위치 · 시험 길이)만 다르면 아니다
+// 장애와 상태 확인의 값을 바꾸면 처음부터 다시 세어(SPEC-020) 견줄 앞의 것이 없다
 export function isTraced(before: Architecture, after: Architecture): boolean {
-  return !runsSame(withoutTraffic(before), withoutTraffic(after))
+  return !timedValuesChanged(before, after) && !runsSame(withoutTraffic(before), withoutTraffic(after))
 }
 
 const NO_TRAFFIC = { requestsPerSecond: 0, shape: 'flat', location: 'korea' } as const

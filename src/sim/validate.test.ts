@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { createConnection, DURATIONS, isInRegion, KINDS, POD_SCALE_METHODS, SHAPES, type Architecture, type AutoscaleSettings, type Connection, type Kind, type PodRequests, type Region, type RegionCode, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { createElement, seoulOnly, type ProductId } from './products'
-import { withNodes } from './testing'
+import { DEFAULT_HEALTH_CHECK, type Outage } from './failover'
+import { dns, withNodes } from './testing'
 import { validateArchitecture, warningsOf, type Problem } from './validate'
 
 // 종류마다 아무 제품 하나. 짝 검사는 종류만 본다
@@ -533,5 +534,22 @@ describe('SPEC-019 리전에 나누기 — 검사', () => {
     expect(warningsOf(split(IN))).toEqual([{ code: 'emptyDns', elementId: 'dns' }, { code: 'emptyDns', elementId: 'dns2' }])
     expect(warningsOf(split(IN, SEOUL, createConnection('other', 'dns2', 'api')))).toEqual([])
     expect(validateArchitecture(split(IN))).toEqual([])
+  })
+})
+
+describe('SPEC-020 리전 장애 — 검사', () => {
+  const struck = (outage: Outage, duration = 300): Architecture => ({ ...BASELINE_ARCHITECTURE, duration, regions: BASELINE_ARCHITECTURE.regions.map((region) => ({ ...region, outage })) })
+
+  it('AC-1 장애의 시작은 0 에서 시험 길이까지, 길이는 10초부터 또는 끝까지다', () => {
+    for (const outage of [{ start: 0, length: 10 }, { start: 300, length: null }, { start: 60, length: 100_000 }]) expect(validateArchitecture(struck(outage))).toEqual([])
+    expect(validateArchitecture(struck({ start: 600, length: 10 }, 600))).toEqual([])
+    for (const start of [-1, 301, 0.5, Number.NaN]) expect(validateArchitecture(struck({ start, length: 10 }))).toEqual([problem('outOfRange', 'architecture', null, 'outage.start')])
+    for (const length of [0, 9, 10.5, Infinity]) expect(validateArchitecture(struck({ start: 0, length }))).toEqual([problem('outOfRange', 'architecture', null, 'outage.length')])
+  })
+
+  it('상태 확인의 실패 임계값은 1~10 의 정수다', () => {
+    const withThreshold = (threshold: number): Architecture => ({ ...BASELINE_ARCHITECTURE, elements: [...BASELINE_ARCHITECTURE.elements, dns('dns', { healthCheck: { ...DEFAULT_HEALTH_CHECK, threshold } })] })
+    for (const threshold of [1, 10]) expect(validateArchitecture(withThreshold(threshold))).toEqual([])
+    for (const threshold of [0, 11, 1.5]) expect(validateArchitecture(withThreshold(threshold))).toEqual([problem('outOfRange', 'element', 'dns', 'healthCheck.threshold')])
   })
 })

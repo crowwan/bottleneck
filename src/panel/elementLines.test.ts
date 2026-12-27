@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import type { AutoscaleSettings, NodeSettings, SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
+import { DEFAULT_HEALTH_CHECK, type HealthCheck } from '../sim/failover'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS } from '../sim/products'
 import { clusterLines, linesOf, nodeSummary, podSummary, productOptions, type FieldLine, type GroupLine, type PanelLine } from './elementLines'
+import { dns } from '../sim/testing'
 import { screenText } from './units'
 import { FIRST_REGION_ID } from '../sim/architecture'
 
@@ -236,5 +238,34 @@ describe('SPEC-003 설정 패널: 요소 — 제품', () => {
 
   it('새로 만든 요소(제품 기본값)도 같은 줄을 갖는다', () => {
     expect(shown(linesFor(createElement('rdsLarge', { id: 'e1', name: 'RDS 크게', x: 0, y: 0 })))).toEqual(['[처리]', '동시 처리 수 32', '자기 일 시간 20 ms'])
+  })
+})
+
+describe('SPEC-020 리전 장애 — Route 53 의 카드의 상태 확인', () => {
+  const checking = (change: Partial<HealthCheck> = {}) => dns('dns', { policy: 'weighted', healthCheck: { ...DEFAULT_HEALTH_CHECK, ...change } })
+  const settingsWith = (change: Partial<HealthCheck>) => ({ kind: 'dns', settings: { policy: 'weighted', healthCheck: { ...DEFAULT_HEALTH_CHECK, ...change } } })
+
+  it('AC-4 정책 아래에 묶음 "상태 확인"이 있고, 켜져 있으면 간격과 실패 임계값과 넘어가는 데 걸리는 시간의 식이 있다', () => {
+    expect(shown(linesFor(checking()))).toEqual(['정책 가중치', '[상태 확인]', '상태 확인 켬', '간격 30초', '실패 임계값 3 번', '넘어가는 데 150초 = 30초 × 3번 + TTL 60초'])
+    expect(shown(linesFor(checking({ interval: 10, threshold: 5 }))).at(-1)).toBe('넘어가는 데 110초 = 10초 × 5번 + TTL 60초')
+  })
+
+  it('끄면 스위치만 남는다. 접힌 한 줄은 간격과 임계값, 꺼졌으면 "꺼짐"이다', () => {
+    expect(shown([groupOf(checking({ enabled: false }), '상태 확인')])).toEqual(['[상태 확인]', '상태 확인 끔'])
+    expect(groupOf(checking({ enabled: false }), '상태 확인').summary).toBe('꺼짐')
+    expect(groupOf(checking({ interval: 10 }), '상태 확인').summary).toBe('10초 × 3번')
+  })
+
+  it('값을 바꾸면 그 값만 바꾼 설정값을 통째로 돌려준다. 정책을 바꿔도 상태 확인은 남는다', () => {
+    const element = checking()
+    const [toggle, interval, threshold] = ['상태 확인', '간격', '실패 임계값'].map((label) => lineOf(element, '상태 확인', label))
+    if (toggle.type !== 'switch' || interval.type !== 'select' || threshold.type !== 'number') throw new Error('상태 확인의 줄이 다르다')
+    expect(toggle.change(false)).toEqual(settingsWith({ enabled: false }))
+    expect(interval.options.map(({ label }) => label)).toEqual(['30초', '10초'])
+    expect(interval.command('10')).toEqual({ type: 'setSettings', id: 'dns', change: settingsWith({ interval: 10 }) })
+    expect(interval.command('20')).toBeNull()
+    expect(threshold.change(5)).toEqual(settingsWith({ threshold: 5 }))
+    const [policy] = linesFor(element)
+    expect(policy.type === 'select' && policy.command('failover')).toEqual({ type: 'setSettings', id: 'dns', change: { kind: 'dns', settings: { policy: 'failover', healthCheck: DEFAULT_HEALTH_CHECK } } })
   })
 })
