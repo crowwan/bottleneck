@@ -1,7 +1,7 @@
 ---
 id: SPEC-019
 title: 리전에 나누기 — Route 53 과 라우팅 정책 셋
-status: in-progress
+status: done
 milestone: v0.5
 issue: "#363"
 prototype: https://claude.ai/artifact/FQTbxmVoPpx51wtGn8H2ct
