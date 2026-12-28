@@ -4,6 +4,39 @@ import type { ReleaseNote } from './notes'
 /** 새 버전부터 */
 export const ENGLISH: readonly ReleaseNote[] = [
   {
+    version: '0.6',
+    name: 'In English',
+    date: '2026-12-28',
+    lead: 'The app now opens in Korean or English. It follows your browser\'s language at first, and a button in the palette switches the language while everything on screen stays as it is.',
+    features: [
+      {
+        title: 'Language button',
+        text: 'There is a new button above the "?" button in the palette. It shows the language you can switch to: "EN" on the Korean screen, and the Korean label on the English screen. Pressing it changes the text in place, without reloading. A running load test keeps going, and your selection, open cards, and view stay as they were. On narrow screens the button is in the row at the bottom left of the canvas.',
+      },
+      {
+        title: 'Starting language',
+        text: 'At first the app follows your browser\'s language: Korean if that is your first language, English otherwise. Once you pick a language, it is remembered in that browser and survives a reload. Add ?lang=en to the end of the address to make a link that opens in English.',
+      },
+      {
+        title: 'The English screen',
+        text: 'Everything on screen is in English: buttons, cards, notices, the sentences in the problem list, and the keyboard shortcut list. The wording uses the terms developers actually use, such as Bottleneck, Capacity, and Failover. Units are written the English way too, as in 500 req/s, 68 ms, and $0.50/hr.',
+      },
+      {
+        title: 'Examples and names',
+        text: 'The nine examples, the elements in them, and newly added elements are named in the language the app is open in. If you switch languages while viewing an untouched example, its names switch too. Names you typed yourself and the names in a document you have edited are left alone.',
+      },
+      {
+        title: 'Learn and What\'s new in English',
+        text: 'All 27 Learn articles and the notes in this window are available in English, back to v0.1. Kubernetes and AWS terms (Deployment, HPA, Route 53) are the same in both languages.',
+      },
+      {
+        title: 'Long text',
+        text: 'English wording is longer, so on the English screen the controls at the bottom and the summary at the top grow to fit their text. Text is cut with "…" only when the window is too narrow or a name is very long; hover it or move to it with Tab to see the whole thing. Numbers are never cut.',
+      },
+    ],
+    also: 'The Korean screen is the same as in the previous version, except that the kinds in the palette sit slightly closer together. Saved documents and exported files open in both v0.5 and v0.6. The language you pick is not stored in files; it stays in your browser.',
+  },
+  {
     version: '0.5',
     name: 'Multiple regions',
     date: '2026-12-28',
