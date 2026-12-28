@@ -31,7 +31,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     version: '0.5',
     name: '여러 리전',
-    date: '2026-12-27',
+    date: '2026-12-28',
     lead: '같은 서비스를 여러 리전에 두고, Route 53 으로 사용자를 리전에 나눠 보냅니다. 리전 하나가 죽었을 때 언제 알아채고 언제 다 넘어가는지를 봅니다.',
     features: [
       {
