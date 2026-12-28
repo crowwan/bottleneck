@@ -2,22 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { serializeArchitecture } from '../src/sim/format'
 import { regionOutage, twoRegions } from '../src/test/architectures'
 import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, importFile, insideOf, noticeOf, opened, openFromMenu } from './docPage'
-import { countText, expectWithin, FRAMES, type Limits } from './typeCount'
+import { BEFORE_PICK, countText, expectWithin, FRAMES, PICKED, TWO_REGIONS, TWO_REGIONS_DOWN, TWO_REGIONS_FULL, TWO_REGIONS_MOVED, TWO_REGIONS_OUTAGE } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
 // 시계를 멈춰 두고 손으로 넘겨 늘 같은 시각에서 잰다
 // Route 53 을 고른 뒤(리전 둘)는 e2e/route53-view.spec.ts 가 같은 상한으로 잰다: 지연 기반 87 · 14, 가중치 88 · 14, 장애 조치 90 · 15(#366)
-
-const BEFORE_PICK: Limits = { pieces: 60, bold: 16, covered: 12 }
-// 리전이 둘인 문서(SPEC-019 AC-16). 예시 여덟째에서 센 값 그대로라 여유가 없다. 블록이 아홉이고 틀이 두 벌이라 리전 하나보다 많다
-const TWO_REGIONS: Limits = { pieces: 70, bold: 13, covered: 12, frames: 18 }
-const TWO_REGIONS_DOWN: Limits = { ...TWO_REGIONS, pieces: 73, bold: 14 }
-// 위의 예시에서 서울이 멈춘 동안(SPEC-020 "보기"). 센 값 그대로다: 판정 전, 다 넘어간 뒤
-const TWO_REGIONS_OUTAGE: Limits = { ...TWO_REGIONS, pieces: 69 }
-const TWO_REGIONS_MOVED: Limits = { ...TWO_REGIONS, pieces: 73, bold: 14 }
-// 예시 아홉째에서 버지니아의 API 서버만 넘친 동안: DB 는 받아 내 여덟째의 구성보다 적다
-const TWO_REGIONS_FULL: Limits = { ...TWO_REGIONS, pieces: 72, bold: 14 }
-const PICKED: Limits = { pieces: 95, bold: 16, covered: 32 }
 
 const elapsedOf = (page: Page) => page.getByRole('timer', { name: '지난 시간' })
 

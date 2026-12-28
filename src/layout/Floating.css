@@ -59,6 +59,15 @@
   max-width: min(var(--piece-summary-w), calc(100% - var(--piece-edge) * 2 - var(--piece-doc-w) - var(--piece-gap)));
 }
 
+/* 영어 화면(SPEC-021): 이름이 길어져도 조각이 가리는 넓이가 한국어와 같은 상한(12%)을 지키게 끝을 둔다 */
+.piece[data-place='doc']:lang(en) {
+  max-width: var(--piece-doc-w-en);
+}
+
+.piece[data-place='summary']:lang(en) {
+  max-width: var(--piece-summary-w-en);
+}
+
 /* 놓기 조각만 세로다. 낮은 창에서는 창 끝의 틈을 남기고 줄어든다(종류만 스크롤하는 것은 놓기 줄의 일) */
 .piece[data-place='palette'] {
   top: calc(var(--piece-edge) + var(--piece-h) + var(--piece-gap));

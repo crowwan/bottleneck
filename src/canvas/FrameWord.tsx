@@ -1,5 +1,6 @@
-import { useContext, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useContext, useState, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { ENTRY_BY_ID, type EntryId } from '../learn/entries'
+import { cutTextOf } from '../tip/cutText'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
 import { EditContext } from './EditContext'
@@ -18,6 +19,7 @@ type FrameWordProps = {
 export function FrameWord({ entry, className = '', label, onPick, children }: FrameWordProps) {
   const { id, anchor, pointer, focus, describedBy } = useWordTip<HTMLButtonElement>()
   const actions = useContext(EditContext)
+  const [cut, setCut] = useState<string | null>(null) // 말줄임된 이름표의 전체(SPEC-021). 뜻 앞에 붙인다
   // 포인터로 누르면 틀 위의 빈 곳처럼 고른 것이 풀린다. 키보드의 누르기(detail 0)는 아무 일도 하지 않는다
   function onClick(event: MouseEvent): void {
     if (onPick) onPick()
@@ -26,10 +28,18 @@ export function FrameWord({ entry, className = '', label, onPick, children }: Fr
   function onHover(event: PointerEvent<Element>): void {
     if (event.buttons === 0) pointer.onPointerMove(event)
   }
+  function onEnter(event: PointerEvent<Element>): void {
+    setCut(cutTextOf(event.currentTarget))
+    onHover(event)
+  }
+  function onFocus(event: FocusEvent<Element>): void {
+    setCut(cutTextOf(event.currentTarget))
+    focus.onFocus(event)
+  }
   return (
-    <button ref={anchor} type="button" className={`frame-word ${className}`} data-pickable={onPick ? true : undefined} aria-label={label} aria-describedby={describedBy} {...pointer} onPointerEnter={onHover} onPointerMove={onHover} onClick={onClick} {...focus}>
+    <button ref={anchor} type="button" className={`frame-word ${className}`} data-pickable={onPick ? true : undefined} aria-label={label} aria-describedby={describedBy} {...pointer} onPointerEnter={onEnter} onPointerMove={onHover} onClick={onClick} onFocus={onFocus} onBlur={focus.onBlur}>
       {children}
-      {describedBy && <WordTip id={id} hint={ENTRY_BY_ID[entry].one} anchor={anchor} />}
+      {describedBy && <WordTip id={id} hint={cut === null ? ENTRY_BY_ID[entry].one : `${cut} — ${ENTRY_BY_ID[entry].one}`} anchor={anchor} />}
     </button>
   )
 }

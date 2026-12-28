@@ -180,6 +180,23 @@
   transform: translateY(-50%);
 }
 
+/* 영어 화면(SPEC-021): "Load profile · Duration" 이 먼저 말줄임되고, 작은 그래프 · 슬라이더 · 숫자 칸은 한국어 화면의 폭을 지킨다.
+ * 멈춤 단추가 길어지는 끝난 뒤에는 이 단추가 가장 작은 폭이 된 다음에 그래프부터 준다 */
+.traffic-part > .control-button:lang(en) {
+  flex: 0 1000000 auto;
+  min-width: calc(var(--touch-min) * 1.75);
+}
+
+.control-button-text:lang(en) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.controls-graph-room:lang(en) {
+  flex-basis: var(--mini-graph-w-en);
+}
+
 .controls-bar .control-button[aria-expanded='true'] {
   border-color: var(--color-ink);
 }

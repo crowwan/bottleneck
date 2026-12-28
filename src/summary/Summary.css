@@ -40,6 +40,20 @@
   flex: none;
 }
 
+/* 영어 화면(SPEC-021): 값의 이름이 먼저 말줄임된다. 답과 숫자는 줄지 않는다. 이름의 앞 글자와 …이 남는 데까지 줄고, 그래도 모자랄 때만 답의 이름이 말줄임된다 */
+.summary-brief > .summary-item:lang(en) {
+  display: grid;
+  flex: 0 1000000 auto; /* 답이 1px 의 몇 분의 일이라도 줄면 말줄임이 생긴다 */
+  grid-template-columns: minmax(3ch, auto) max-content;
+  gap: var(--space-stack-tight);
+  min-width: auto;
+}
+
+.summary-brief .summary-label:lang(en) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .summary-brief .summary-value {
   font-weight: var(--weight-regular);
 }

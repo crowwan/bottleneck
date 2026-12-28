@@ -188,10 +188,10 @@ describe('SPEC-008 접는 묶음', () => {
     expect(screen.getByRole('button', { name: '파드 확장' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('AC-14 말줄임이 되어도 요약 전체를 올려서 볼 수 있다', () => {
+  it('AC-14 말줄임이 되어도 요약 전체가 읽힌다(전체가 뜨는 것은 e2e/language-overflow.spec.ts)', () => {
     render(group(false))
 
-    expect(screen.getByText(summary)).toHaveAttribute('title', summary)
+    expect(screen.getByRole('button', { name: '파드 확장' })).toHaveAccessibleDescription(summary)
   })
 
   it('AC-13 묶음의 이름은 제목이고, 묶음 밖의 줄은 들지 않는다', () => {

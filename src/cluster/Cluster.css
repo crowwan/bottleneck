@@ -131,6 +131,10 @@
   line-height: 1;
 }
 
+.cluster-box:lang(en) {
+  grid-template-columns: min(var(--node-name-w-en), 100% - var(--node-usage-w)) minmax(0, 1fr) max-content;
+}
+
 .cluster-box[data-box='starting'] {
   border-style: dashed;
 }

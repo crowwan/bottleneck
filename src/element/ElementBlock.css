@@ -174,6 +174,15 @@
   white-space: nowrap;
 }
 
+/* 영어 화면(SPEC-021): 나란한 블록의 이름표에 닿기 전에 말줄임한다. 전체는 블록에 올리면 뜨는 정보의 첫 줄이다 */
+.element-block-name:lang(en) {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(var(--tidy-column) - var(--space-stack));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* 고른 블록의 이름표: 링이 이름표 글자를 가로지르지 않게 바닥 색을 깔아 링 위에 둔다(자리는 그대로) */
 .element-block[data-selected='true'] .element-block-name {
   z-index: 1;

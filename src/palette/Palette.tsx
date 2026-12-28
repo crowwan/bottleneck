@@ -21,7 +21,7 @@ type PaletteProps = {
   showDigits?: boolean
   // ? 위의 알아보기 단추를 누름(SPEC-011). ? 처럼 부르기 전에 단추가 포커스를 받는다. 없으면 단추가 없다
   onShowLearn?(): void
-  // ? 위의 언어 단추를 누름(SPEC-021). 없으면 단추가 없다(한국어만 여는 빌드)
+  // ? 위의 언어 단추를 누름(SPEC-021). 없으면 단추가 없다
   onSwitchLanguage?(): void
   // 맨 아래 ? 단추를 누름(단축키 목록). 부르기 전에 단추가 포커스를 받는다. 없으면 단추가 없다
   onShowShortcuts?(): void

@@ -1,32 +1,12 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import { examplesIn, type Example } from '../src/sim/examples'
+import { expect, test, type Locator } from '@playwright/test'
+import { examplesIn } from '../src/sim/examples'
 import { koreanLeft } from '../src/test/koreanLeft'
-import { documentFromExample } from '../src/workspace/document'
-import { saveWorkspace } from '../src/workspace/storage'
 import { canvasOf } from './docPage'
+import { louder, openEnglishExample } from './englishPage'
 
 // SPEC-021 AC-9 영어로 연 예시 아홉의 캔버스 · 무너진 뒤 · 올리면 뜨는 정보 · 그래프 판 · 클러스터의 안쪽 화면에 한글이 없다.
 // 멈춘 채로 바꾸는 것은 src/AppLanguageCanvas.test.tsx
 // 영어 이름의 예시로 열어 빼는 것이 없다. 카드와 조각은 e2e/language-cards.spec.ts
-
-// 트래픽을 다섯 배로 올린 예시: 기본값에서는 버티는 예시도 무너진다
-function louder({ architecture, ...example }: Example): Example {
-  const elements = architecture.elements.map((element) => (element.kind === 'source' ? { ...element, settings: { ...element.settings, requestsPerSecond: element.settings.requestsPerSecond * 5 } } : element))
-  return { ...example, architecture: { ...architecture, elements } }
-}
-
-// 예시를 저장된 문서로 두고 영어로 연다. 이름 메뉴의 글자에 기대지 않는다. 시계는 손으로 넘긴다
-async function openExample(page: Page, example: Example): Promise<void> {
-  const items: [string, string][] = []
-  saveWorkspace({ getItem: () => null, setItem: (key, text) => items.push([key, text]), removeItem: () => undefined }, { current: documentFromExample(example), kept: null })
-  await page.addInitScript((saved) => saved.forEach(([key, text]) => localStorage.setItem(key, text)), items)
-  await page.setViewportSize({ width: 1280, height: 720 })
-  await page.clock.install({ time: '2026-01-01T00:00:00' })
-  await page.goto('/?lang=en')
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(canvasOf(page).getByRole('group')).toHaveCount(example.architecture.elements.length)
-  await page.clock.pauseAt('2026-01-01T00:10:00')
-}
 
 async function expectNoKorean(area: Locator, what: string): Promise<void> {
   expect(await area.evaluate(koreanLeft), what).toEqual([])
@@ -34,7 +14,7 @@ async function expectNoKorean(area: Locator, what: string): Promise<void> {
 
 for (const example of examplesIn('en').map(louder)) {
   test(`SPEC-021 AC-9 영어로 연 "${example.name}"의 캔버스 · 무너진 뒤 · 뜨는 정보 · 그래프 · 클러스터의 안에 한글이 없다`, async ({ page }) => {
-    await openExample(page, example)
+    await openEnglishExample(page, example)
     const canvas = canvasOf(page)
     await expectNoKorean(canvas, '처음 화면')
 
@@ -50,6 +30,7 @@ for (const example of examplesIn('en').map(louder)) {
 
     expect((await page.getByRole('timer').first().textContent()) ?? '').toMatch(/^2:[3-5]\d/)
     expect(everDown).toBe(true)
+    await expectNoKorean(page.locator('body'), '무너진 뒤의 화면 전체')
 
     const tip = page.locator('.tip-layer')
     const blocks = canvas.getByRole('group')

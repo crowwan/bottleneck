@@ -1,0 +1,77 @@
+import { expect, test, type Page } from '@playwright/test'
+import { exampleById, type ExampleId } from '../src/sim/examples'
+import { blockNamed, canvasOf } from './docPage'
+import { openEnglishExample } from './englishPage'
+import { BEFORE_PICK, countText, expectWithin, PICKED, TWO_REGIONS, TWO_REGIONS_DOWN, TWO_REGIONS_FULL, TWO_REGIONS_OUTAGE, type Limits } from './typeCount'
+
+// SPEC-021 AC-18 영어 화면의 글자 조각 · 굵은 글씨 · 틀의 글자 · 가리는 넓이. 상한은 한국어 화면(type-count.spec.ts)의 것 그대로다: 넘으면 상한이 아니라 조각의 폭을 줄인다
+
+const answerOf = (page: Page) => page.getByRole('region', { name: 'Summary' }).getByRole('status')
+const elapsedOf = (page: Page) => page.getByRole('timer', { name: 'Elapsed time' })
+const cardOf = (page: Page) => page.getByRole('region', { name: 'Selection' })
+
+async function open(page: Page, id: ExampleId): Promise<void> {
+  await openEnglishExample(page, exampleById(id, 'en'))
+  await page.getByRole('button', { name: 'Restart' }).click()
+  await page.mouse.move(640, 640)
+}
+
+async function expectCount(page: Page, limits: Limits, when: string): Promise<void> {
+  const count = await countText(page)
+  const counted = count.pieces.filter(({ region }) => region !== '구성도 틀')
+  const covered = Object.values(count.covered).reduce((sum, value) => sum + value, 0)
+  test.info().annotations.push({ type: when, description: `글자 조각 ${counted.length} · 굵은 글씨 ${counted.filter(({ bold }) => bold).length} · 가리는 넓이 ${covered.toFixed(2)}%` })
+  expectWithin(count, limits, when)
+}
+
+test.describe('SPEC-021 영어 화면의 글자 세기', () => {
+  test('AC-18 "Autoscaling API"의 처음 화면과 무너진 뒤, API 서버를 고른 뒤가 한국어와 같은 상한을 넘지 않는다', async ({ page }) => {
+    await open(page, 'autoscaleApi')
+    await expectCount(page, BEFORE_PICK, '처음 화면')
+    await page.getByRole('radio', { name: '16×' }).check()
+    await page.clock.runFor(8000)
+    await expect(answerOf(page)).toHaveText('Bottleneck API server')
+    await expect(blockNamed(page, 'API server').getByText('Scaling up')).toBeVisible()
+    await expectCount(page, BEFORE_PICK, '무너진 뒤')
+    await blockNamed(page, 'API server').click()
+    await expect(cardOf(page)).toBeVisible()
+    await page.mouse.move(640, 640)
+    await page.clock.runFor(1000)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expectCount(page, PICKED, '무너진 뒤 API 서버를 고른 때')
+  })
+
+  test('AC-18 "Service across two regions"의 처음 화면과, 장애 조치로 바꿔 주 리전이 무너진 뒤가 리전 둘의 상한을 넘지 않는다', async ({ page }) => {
+    await open(page, 'twoRegions')
+    await expectCount(page, TWO_REGIONS, '처음 화면')
+    await blockNamed(page, 'Route 53').click()
+    await cardOf(page).getByRole('combobox', { name: 'Routing policy' }).selectOption({ label: 'Failover' })
+    await page.keyboard.press('Escape')
+    await expect(cardOf(page)).toHaveCount(0)
+    await page.mouse.move(640, 640)
+    await page.clock.runFor(20_000)
+    await expect(answerOf(page)).toHaveText('Bottleneck DB')
+    await expectCount(page, TWO_REGIONS_DOWN, '주 리전이 무너진 뒤')
+  })
+
+  test('AC-18 "Service that loses a region"의 처음부터 끝까지 리전 둘의 상한을 넘지 않는다', async ({ page }) => {
+    await open(page, 'regionOutage')
+    await expectCount(page, TWO_REGIONS, '처음 화면')
+    await page.getByRole('radio', { name: '16×' }).check()
+    await page.clock.runFor(4000)
+    await expect(answerOf(page)).toHaveText('Region outage: Seoul')
+    await expectCount(page, TWO_REGIONS_OUTAGE, '판정 전')
+    await page.clock.runFor(7000)
+    const answers = new Set<string | null>()
+    for (let count = 0; count < 20; count += 1) {
+      await page.clock.runFor(200)
+      const text = await answerOf(page).textContent()
+      answers.add(text)
+      expectWithin(await countText(page), TWO_REGIONS_FULL, `${await elapsedOf(page).textContent()} ${text}`)
+    }
+    expect([...answers]).toEqual(['Region outage: Seoul', 'Bottleneck API server'])
+    await page.clock.runFor(4000)
+    await expectCount(page, TWO_REGIONS_OUTAGE, '끝까지 돌린 뒤')
+    await expect(canvasOf(page).getByRole('button', { name: /^Region ap-northeast-2 .* Outage$/ })).toBeVisible()
+  })
+})

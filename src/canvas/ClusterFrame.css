@@ -65,10 +65,28 @@
   font-weight: var(--weight-bold);
 }
 
+/* 영어 화면(SPEC-021): 노드가 늘고 걸린 까닭까지 붙어 틀보다 길어지면 이름이 말줄임된다. 노드의 수와 까닭은 그대로다 */
+.cluster-frame-head:lang(en) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cluster-frame-head > *:lang(en) {
+  flex: none;
+}
+
+.cluster-frame-head > b:first-child:lang(en) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* 들어가기(SPEC-017): 머리의 글자 바로 뒤. 보이는 그림은 머리 한 줄에 들고 누르는 곳은 아래에서 넓힌다 */
 .cluster-frame-enter {
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
   width: var(--frame-head-h);
   height: var(--frame-head-h);

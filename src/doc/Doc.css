@@ -228,6 +228,13 @@
   white-space: nowrap;
 }
 
+/* 영어 화면(SPEC-021): 예시의 이름과 설명도 한 줄씩이다. 두 줄이 되면 줄이 높아져 예시 아홉이 메뉴에 다 들지 않는다 */
+:is(.doc-menu-row-title, .doc-menu-row-description):lang(en) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .doc-menu-row-mark {
   flex: none;
   font-weight: var(--weight-bold);

@@ -33,11 +33,11 @@ describe('SPEC-004 이름 단추', () => {
     expect(button).toHaveAttribute('aria-controls', 'doc-menu')
   })
 
-  it('긴 이름은 단추에서 말줄임으로 보여도 이름 전체를 읽고, 올리면 전체가 보인다 (AC-15 의 모양)', () => {
+  it('긴 이름은 단추에서 말줄임으로 보여도 이름 전체를 읽는다 (AC-15 의 모양. 전체가 뜨는 것은 e2e/language-overflow.spec.ts)', () => {
     const long = '결제 서버와 주문 처리와 알림 발송을 모두 담은 아주 긴 이름의 아키텍처'
     render(<DocNameButton name={long} expanded={false} onToggle={() => undefined} />)
 
-    expect(screen.getByRole('button', { name: long })).toHaveAttribute('title', long)
+    expect(screen.getByRole('button', { name: long })).toHaveTextContent(long)
   })
 })
 

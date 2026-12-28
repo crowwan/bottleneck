@@ -70,6 +70,13 @@
   pointer-events: none;
 }
 
+/* 영어 화면(SPEC-021): 이름표는 틀의 폭에서 말줄임한다(블록 하나뿐인 리전의 "Region eu-central-1 · Frankfurt · Outage"). 옆으로만 자른다: 위로 넓힌 누르는 곳이 잘리지 않게 */
+.diagram-frame > .frame-word:lang(en) {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+
 /* 이름표(FrameWord)는 위 여백(--frame-pad) 안의 한 줄. VPC 의 이름표에는 가용 영역이 이어진다 */
 .diagram-frame-zones {
   margin-left: 0;
