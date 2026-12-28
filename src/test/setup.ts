@@ -5,6 +5,7 @@ import './dialog'
 import { readFileSync } from 'node:fs'
 import { afterEach, expect } from 'vitest'
 import { cleanup } from '@testing-library/react'
+import { setLanguage } from '../language/language'
 import { BROWSER_TIMER } from '../timer'
 
 // Vitest 는 CSS import(?raw 도)를 빈 글자로 바꾼다. 토큰을 읽는 화면 코드(흐르는 점의 시간·거리)가
@@ -27,6 +28,7 @@ BROWSER_TIMER.set = () => {
 // Vitest globals 를 쓰지 않아 Testing Library 자동 정리가 돌지 않는다 → 테스트마다 직접 정리한다
 afterEach(() => {
   cleanup()
+  setLanguage('ko') // 테스트는 한국어로 돈다(SPEC-021). 언어를 바꾼 테스트가 다음 테스트에 새지 않게
   const used = browserTimerUses
   browserTimerUses = 0
   expect(used, '실제 타이머(BROWSER_TIMER)를 썼다. manualTimer 를 넣는다').toBe(0)

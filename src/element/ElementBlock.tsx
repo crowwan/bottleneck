@@ -1,7 +1,9 @@
 import { formatPercent } from '../display/format'
 import { KindIcon } from './KindIcon'
+import { useLanguage } from '../language/useLanguage'
+import { elementWords } from '../language/words/element'
 import type { Kind } from '../sim/architecture'
-import { OUTAGE_STATE, STATE_LABELS, type ElementState } from './kinds'
+import { outageLabel, stateLabel, type ElementState } from './kinds'
 import { StatusBadge } from './StatusBadge'
 import './ElementBlock.css'
 
@@ -56,18 +58,19 @@ type BlockMarks = {
 // 요소 블록: 종류 그림 + 게이지 + 숫자 하나 + 아래 이름표 + 위 상태 배지.
 // 이름표와 배지는 블록 이름("이름, 상태, 사용률")에 들어 있어 따로 읽히지 않게 숨긴다
 export function ElementBlock(props: ElementBlockProps & BlockMarks) {
+  useLanguage() // React Flow 가 요소 모양을 memo 로 감싸고, 괜찮은 블록은 값이 언어와 상관없이 같다. 읽히는 이름은 여기서 붙으므로 스스로 구독한다
   const state = props.kind === 'source' ? 'ok' : props.state
   const badge = props.kind === 'source' ? undefined : props.badge
-  const label = badge ?? STATE_LABELS[state]
+  const label = badge ?? stateLabel(state)
   const outage = 'outage' in props && props.outage === true
   const reading = readingOf(props)
-  const picked = props.selected ? ', 고름' : ''
+  const picked = props.selected ? `, ${elementWords().picked}` : ''
 
   return (
     <div
       role="group"
       tabIndex={0}
-      aria-label={`${props.name}, ${outage ? OUTAGE_STATE : label}, ${reading}${picked}`}
+      aria-label={`${props.name}, ${outage ? outageLabel() : label}, ${reading}${picked}`}
       aria-describedby={props.describedBy}
       className="element-block"
       data-kind={props.kind}
@@ -95,9 +98,9 @@ export function ElementBlock(props: ElementBlockProps & BlockMarks) {
 // 모두 블록의 숫자 그대로라 보이는 글자와 읽히는 글자가 같다
 function readingOf(props: ElementBlockProps): string {
   if (!('usage' in props)) return props.primary
-  if (props.kind === 'queue') return `대기 ${props.primary}`
-  if (props.usage === null) return '사용률 없음'
-  return `사용률 ${props.primary}`
+  if (props.kind === 'queue') return elementWords().waiting(props.primary)
+  if (props.usage === null) return elementWords().noUtilization
+  return elementWords().utilization(props.primary)
 }
 
 // 게이지: 사용률만큼 찬다. 100% 를 넘어도 꽉 찬 데서 멈추고, 사용률이 없으면 빈 채다. 값은 옆 숫자로도 읽혀 장식으로 둔다.
@@ -106,7 +109,7 @@ function Gauge({ usage, cells, before }: { usage: number | null; cells?: number;
   return (
     <span className="gauge">
       {cells === undefined ? <GaugeBar filled={filledOf(usage)} /> : <GaugeCells filled={filledOf(usage)} cells={cells} />}
-      {before !== undefined && <span className="gauge-before" role="img" aria-label={`바꾸기 전 ${formatPercent(before)}`} style={{ left: `${filledOf(before) * 100}%` }} />}
+      {before !== undefined && <span className="gauge-before" role="img" aria-label={elementWords().before(formatPercent(before))} style={{ left: `${filledOf(before) * 100}%` }} />}
     </span>
   )
 }

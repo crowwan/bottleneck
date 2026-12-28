@@ -1,0 +1,10 @@
+/* 언어 단추의 그림. 놓기 조각의 단추 그림과 같은 크기와 선 */
+.language-glyph {
+  width: var(--icon-ui);
+  height: var(--icon-ui);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--stroke-ui);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

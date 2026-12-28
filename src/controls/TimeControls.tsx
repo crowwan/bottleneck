@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { formatTimes } from '../display/format'
 import { SelectBox } from '../panel/fields'
 import { DURATION_OPTIONS } from './loadTest'
 import { SPEEDS } from './speeds'
@@ -57,7 +58,7 @@ export function SpeedChoice({ speed, onSpeedChange }: Pick<TimeControlsProps, 's
       {SPEEDS.map((value) => (
         <label key={value} className="speed-option">
           <input type="radio" name={group} value={value} checked={speed === value} onChange={() => onSpeedChange(value)} />
-          <span>{value}배</span>
+          <span>{formatTimes(value)}</span>
         </label>
       ))}
     </div>

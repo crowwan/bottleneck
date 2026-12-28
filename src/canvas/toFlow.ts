@@ -3,7 +3,7 @@
 // 지우기는 React Flow 에서 늘 끈다: 앱이 고른 것을 명령으로 지운다(패널의 "지우기"·Delete 키, #62)
 import type { Edge, Node } from '@xyflow/react'
 import { connectionMode, regionIdOf, type Architecture, type ConnectionMode } from '../sim/architecture'
-import { MODE_LABELS } from '../element/kinds'
+import { modeLabel } from '../element/kinds'
 import { facingSides } from '../frames/connectionLine'
 import { servicePlacesOf, type ServicePlace } from '../frames/servicePlace'
 import { hasManyElements, selectedElementIds, type Selection } from './selection'
@@ -75,7 +75,7 @@ export function architectureToFlow(architecture: Architecture, view: FlowView = 
         data: { mode, service: places.get(connection.id) },
         // 선은 그림이라 이름으로 방식과 앞·뒤를 읽힌다. 조사가 이름의 받침에 따라 바뀌지 않게 "에서 … 까지"
         // 고른 선은 요소 블록처럼 이름 끝에 "고름"
-        ariaLabel: `${MODE_LABELS[mode]}: ${from.name}에서 ${to.name}까지${selected ? ', 고름' : ''}`,
+        ariaLabel: `${modeLabel(mode)}: ${from.name}에서 ${to.name}까지${selected ? ', 고름' : ''}`,
         selectable: editable,
         selected,
         deletable: false,

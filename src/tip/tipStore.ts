@@ -5,7 +5,7 @@ import { latencyLineOf } from '../display/latency'
 import { flowLineOf, outageLineOf } from '../display/road'
 import { destinationRegionOf, userLinesOf } from '../display/routes'
 import { tipOf, withBlockState, type Tip, type TipRow } from '../display/tips'
-import { MODE_LABELS } from '../element/kinds'
+import { modeLabel } from '../element/kinds'
 import type { SimLoop } from '../loop/simLoop'
 import { connectionMode } from '../sim/architecture'
 
@@ -42,7 +42,7 @@ export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
     const result = loop.getResult()
     const region = destinationRegionOf(architecture, connectionId)
     const outage = outageLineOf(architecture, result, connectionId)
-    const mode = MODE_LABELS[connectionMode(from.kind, to.kind)]
+    const mode = modeLabel(connectionMode(from.kind, to.kind))
     return {
       from: from.name,
       to: to.name,

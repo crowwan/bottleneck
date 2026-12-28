@@ -6,6 +6,11 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './styles/tokens.css'
 import './base.css'
 import { App } from './App'
+import { browserStorage } from './doc/useWorkspace'
+import { openLanguage } from './language/chosenLanguage'
+
+// 그리기 전에 언어를 정한다(SPEC-021)
+openLanguage(browserStorage())
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('index.html 에 #root 가 없다')

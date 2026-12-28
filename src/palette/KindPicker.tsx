@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react'
+import { paletteWords } from '../language/words/palette'
 import type { Kind } from '../sim/architecture'
 import { KindButton } from './KindButton'
 import './Palette.css'
@@ -29,7 +30,7 @@ export function KindPicker({ id, kinds, onPick }: KindPickerProps) {
   }
 
   return (
-    <div id={id} className="kind-picker" role="group" aria-label="이어 놓을 종류" onKeyDown={onKeyDown}>
+    <div id={id} className="kind-picker" role="group" aria-label={paletteWords().nextKinds} onKeyDown={onKeyDown}>
       {kinds.map((kind) => (
         <KindButton key={kind} kind={kind} onClick={() => onPick(kind)} />
       ))}

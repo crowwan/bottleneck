@@ -1,7 +1,7 @@
 // 쿠버네티스의 말과 그 설명 한 줄(SPEC-010 "말"의 표). 화면의 어느 곳이든 이 말은 여기서 읽는다.
 // 알아보기의 항목이 있는 말(Deployment·Pending)의 한 줄은 그 항목의 한 줄이다(SPEC-011 AC-26).
 // EKS 쪽에만 쓴다: Lambda 와 다른 종류의 말은 그대로다. React 를 모르는 순수한 값과 함수
-import { KIND_LABELS } from '../element/kinds'
+import { kindLabel } from '../element/kinds'
 import { ENTRY_BY_ID } from '../learn/entries'
 import type { SimElement } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
@@ -25,5 +25,5 @@ export const K8S_WORDS = {
 
 // 요소 하나를 부르는 종류의 말: EKS 컴퓨트는 Deployment, 나머지는 종류 이름 그대로
 export function kindWordOf(element: SimElement): { readonly word: string; readonly hint?: string } {
-  return isDeployment(element) ? K8S_WORDS.deployment : { word: KIND_LABELS[element.kind] }
+  return isDeployment(element) ? K8S_WORDS.deployment : { word: kindLabel(element.kind) }
 }

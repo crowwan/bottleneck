@@ -1,5 +1,6 @@
 import type { Ref } from 'react'
 import { costButtonName, formatHourly } from './costText'
+import { unitWords } from '../language/words/units'
 import './Cost.css'
 
 type CostButtonProps = {
@@ -26,7 +27,8 @@ export function CostButton({ hourly, monthly, expanded, onToggle, controls, ref 
       onClick={onToggle}
     >
       <span>
-        <b className="cost-button-price">{price}</b>/시간
+        <b className="cost-button-price">{price}</b>
+        {unitWords().perHourMark}
       </span>
       <span aria-hidden="true">▾</span>
     </button>

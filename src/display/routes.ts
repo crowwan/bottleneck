@@ -6,7 +6,7 @@ import { routeShares } from '../sim/routes'
 import type { SimResult } from '../sim/step'
 import type { RegionHealth } from '../sim/failover'
 import { topologyOf } from '../sim/topology'
-import { formatDuration, formatPercent } from './format'
+import { formatDuration, formatLessThan, formatPercent } from './format'
 import { LOCATION_LABELS } from './locations'
 import { formatAmount } from './tipFormat'
 
@@ -111,7 +111,7 @@ function regionNameOf({ elements, regions }: Architecture, elementId: string): s
 
 // 조금이라도 가면 0% 로 적지 않는다(가중치 1 과 255)
 function shareText(share: number): string {
-  return share > 0 && Math.round(share * 100) === 0 ? `1%${NBSP}미만` : formatPercent(share)
+  return share > 0 && Math.round(share * 100) === 0 ? formatLessThan('1%').replace(' ', NBSP) : formatPercent(share)
 }
 
 function perSecond(flow: number): string {

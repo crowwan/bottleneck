@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CanvasButtons } from '../canvas/CanvasButtons'
 import type { EntryId } from '../learn/entries'
+import { getLanguage, otherLanguage, setLanguage } from '../language/language'
 import { LEARN_TITLE } from '../learn/learnText'
 import { LearnView } from '../learn/LearnView'
 import { DialogSample } from './DialogSample'
@@ -26,9 +27,9 @@ export function LearnSections() {
         <div className="catalog-floor">
           <CanvasButtons onFitView={noop} />
         </div>
-        <p className="catalog-caption">좁은 화면은 놓기 줄이 없어 알아보기가 옆에 온다. 올리면 테두리가 진해지고, Tab 으로 포커스 링</p>
+        <p className="catalog-caption">좁은 화면은 놓기 줄이 없어 알아보기와 언어 단추가 옆에 온다. 올리면 테두리가 진해지고, Tab 으로 포커스 링</p>
         <div className="catalog-floor">
-          <CanvasButtons onFitView={noop} onShowLearn={noop} />
+          <CanvasButtons onFitView={noop} onShowLearn={noop} onSwitchLanguage={() => setLanguage(otherLanguage(getLanguage()))} />
         </div>
       </Section>
     </>

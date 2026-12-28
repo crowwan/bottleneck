@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { BlockStore } from '../canvas/blockStore'
 import { nowRowsOf } from '../display/tips'
-import { STATE_LABELS } from '../element/kinds'
+import { stateLabel } from '../element/kinds'
 import { StatusBadge } from '../element/StatusBadge'
 import type { TipStore } from '../tip/tipStore'
 
@@ -25,5 +25,5 @@ export function LiveNow({ tips, elementId }: { tips: TipStore; elementId: string
 export function LiveBadge({ blocks, elementId }: { blocks: BlockStore; elementId: string }) {
   const block = useSyncExternalStore(blocks.subscribe, () => blocks.get(elementId))
   if (block === null || block.kind === 'source' || (block.state === 'ok' && block.badge === undefined)) return null
-  return <StatusBadge state={block.state} label={block.badge ?? STATE_LABELS[block.state]} />
+  return <StatusBadge state={block.state} label={block.badge ?? stateLabel(block.state)} />
 }

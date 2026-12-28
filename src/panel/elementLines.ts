@@ -7,7 +7,7 @@ import { LOCATION_LABELS } from '../display/locations'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
-import { POLICY_LABELS } from '../element/kinds'
+import { policyLabel } from '../element/kinds'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_HEALTH_CHECK, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
 import {
@@ -179,7 +179,7 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
           label: '정책',
           value: settings.policy,
           values: ROUTING_POLICIES,
-          nameOf: (policy) => POLICY_LABELS[policy],
+          nameOf: (policy) => policyLabel(policy),
           learn: ENTRY_OF_ROUTING_POLICY,
           command: (policy) => ({ type: 'setSettings', id: element.id, change: dns({ policy }) }),
         }),

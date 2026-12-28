@@ -14,11 +14,12 @@ import { ConnectionTip } from '../element/ConnectionTip'
 import { ElementTip } from '../element/ElementTip'
 import { PlusButton } from '../element/PlusButton'
 import { KindIcon } from '../element/KindIcon'
-import { KIND_LABELS } from '../element/kinds'
+import { kindLabel } from '../element/kinds'
 import { ArchitectureThumb } from '../doc/ArchitectureThumb'
 import { DocMenu, ExampleRow, FileRow, KeptRow, MenuGroup } from '../doc/DocMenu'
 import type { SaveState } from '../workspace/workspaceStore'
 import { DocNameButton } from '../doc/DocNameButton'
+import { useLanguage } from '../language/useLanguage'
 import { NoticeLine } from '../notice/NoticeLine'
 import { DragGhost } from '../palette/DragGhost'
 import { KindPicker } from '../palette/KindPicker'
@@ -242,6 +243,7 @@ const LONGEST: readonly ElementBlockProps[] = [
 
 // 디자인 카탈로그(/dev/catalog). 개발 모드에서만 열리고 프로덕션 빌드에는 들어가지 않는다(src/main.tsx)
 export function Catalog() {
+  useLanguage() // 견본의 언어 단추를 누르면 아래를 모두 다시 그린다(SPEC-021)
   return (
     <main className="catalog">
       <h1>디자인 카탈로그</h1>
@@ -282,7 +284,7 @@ export function Catalog() {
               <span className="catalog-kind-icon">
                 <KindIcon kind={kind} />
               </span>
-              <span>{KIND_LABELS[kind]}</span>
+              <span>{kindLabel(kind)}</span>
               <code>{kind}</code>
             </li>
           ))}

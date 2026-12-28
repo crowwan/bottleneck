@@ -2,7 +2,7 @@
 // src/sim·src/edit 는 코드만 내고 글자는 화면이 붙인다
 import { K8S_WORDS } from '../display/k8sWords'
 import type { RejectReason } from '../edit/commands'
-import { KIND_LABELS } from '../element/kinds'
+import { kindLabel } from '../element/kinds'
 import type { Kind } from '../sim/architecture'
 import { MAX_REGIONS } from '../sim/regions'
 import type { Problem, ProblemCode, Warning } from '../sim/validate'
@@ -64,7 +64,7 @@ export function placeAfterReasonText(elementName: string, kind: Kind, connectabl
 
 // 받침으로 끝나는 종류 이름은 발생원과 나누는 곳이다
 function topicOf(kind: Kind): string {
-  return `${KIND_LABELS[kind]}${kind === 'source' || kind === 'dns' ? '은' : '는'}`
+  return `${kindLabel(kind)}${kind === 'source' || kind === 'dns' ? '은' : '는'}`
 }
 
 // 연결의 앞뒤 요소의 이름

@@ -2,6 +2,7 @@ import '../canvas/Canvas.css'
 import { ShortcutList } from '../controls/ShortcutList'
 import { shortcutGroups } from '../controls/shortcuts'
 import { ElementBlock } from '../element/ElementBlock'
+import { getLanguage, otherLanguage, setLanguage } from '../language/language'
 import { Palette } from '../palette/Palette'
 import { ElementsPanel } from '../panel/ElementsPanel'
 import type { Kind } from '../sim/architecture'
@@ -12,6 +13,7 @@ import { Section } from './Section'
 // 단축키 목록은 앱의 표(src/controls/shortcuts)를 그대로 그린다
 
 const noop = () => undefined
+const switchLanguage = () => setLanguage(otherLanguage(getLanguage()))
 
 const TWO_KINDS: readonly Kind[] = ['compute', 'queue', 'compute']
 const ALL_KINDS: readonly Kind[] = [
@@ -22,10 +24,10 @@ export function QuickSections() {
   return (
     <>
       <Section title="종류 단추의 숫자와 ? 단추">
-        <p className="catalog-caption">놓기 줄의 종류 단추 오른쪽 위에 1~8, 맨 아래에 ?. 올리면 테두리가 진해지고, Tab 으로 포커스 링</p>
+        <p className="catalog-caption">놓기 줄의 종류 단추 오른쪽 위에 1~8, 맨 아래에 ?, 그 위에 언어 단추(누르면 카탈로그의 글자가 바뀐다). 올리면 테두리가 진해지고, Tab 으로 포커스 링</p>
         <div className="catalog-floor catalog-edit">
           <div className="catalog-rail">
-            <Palette onPick={noop} canUndo canRedo={false} onUndo={noop} onRedo={noop} showDigits onShowLearn={noop} onShowShortcuts={noop} />
+            <Palette onPick={noop} canUndo canRedo={false} onUndo={noop} onRedo={noop} showDigits onShowLearn={noop} onSwitchLanguage={switchLanguage} onShowShortcuts={noop} />
           </div>
         </div>
       </Section>
