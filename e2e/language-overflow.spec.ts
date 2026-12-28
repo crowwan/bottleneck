@@ -125,6 +125,12 @@ async function expectPiecesApart(page: Page, when: string): Promise<void> {
       expect(overlaps({ x: one.x - GAP, y: one.y - GAP, width: one.width + GAP * 2, height: one.height + GAP * 2 }, other), `${when}: ${one.name} · ${other.name}`).toBe(false)
 }
 
+// 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다. 0.01em 은 영어의 폭이 CI(리눅스)와 같아지는 값이고, 0.06em 은 카탈로그의 넓은 글꼴이다
+const FONTS = ['그대로', '0.01em'] as const
+async function widen(page: Page, spacing: string): Promise<void> {
+  if (spacing !== '그대로') await page.addStyleTag({ content: `:is(.piece, .wide-tools) { letter-spacing: ${spacing}; }` })
+}
+
 // 예시 아홉째에서 둘째 리전도 멈춘 것: 요약의 답이 가장 길다
 function withBothRegionsDown(): Example {
   const example = exampleById('regionOutage', 'en')
@@ -220,7 +226,7 @@ test.describe('SPEC-021 말줄임된 글자의 전체', () => {
     // 1280 에서는 거의 다 보여, 말줄임이 남는 조건에서 본다: 두 리전이 다 멈춰 답이 길고, 왼쪽 아래의 단추가 구석에 있는 가장 좁은 폭(1104)이고, 글꼴이 넓다
     await openEnglishExample(page, withBothRegionsDown())
     await page.setViewportSize({ width: 1104, height: 720 })
-    await page.addStyleTag({ content: '.piece { letter-spacing: 0.06em; }' })
+    await widen(page, '0.06em')
     await page.getByRole('radio').last().check()
     await page.clock.runFor(12_000)
     await page.getByRole('button', { name: 'Pause', exact: true }).click()
@@ -294,32 +300,34 @@ test.describe('SPEC-021 놓기 조각과 조작 조각', () => {
     return { input, graph, slider }
   }
 
-  test(`SPEC-021 AC-14 AC-15 1280×720 에서 조작 조각이 글자만큼 늘어나 "Load profile · Duration" 이 다 보이고, 숫자 칸 · 작은 그래프 · 슬라이더는 한국어 화면보다 ${NARROWER}px 넘게 좁지 않다`, async ({ page }) => {
-    await openEnglishExample(page, exampleById('asyncQueue', 'en'))
-    expect(await cutTexts(piece(page))).toEqual([])
-    await expectPiecesApart(page, '처음 화면')
-    const controls = await boxOf(piece(page))
-    const english = await partsOf(page)
-    // 그래프 판은 조작 조각과 같은 폭이다
-    await graphButton(page).click()
-    const sheet = await boxOf(page.locator('.sheet[data-place="graph"]'))
-    expect([sheet.x, sheet.width]).toEqual([controls.x, controls.width])
-    await page.getByRole('button', { name: '한국어로 바꾸기' }).click()
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
-    const korean = await partsOf(page)
-    const measured = JSON.stringify({ english, korean })
-    expect((await boxOf(piece(page))).width).toBe(744)
-    expect(english.input, measured).toBeGreaterThanOrEqual(korean.input - NARROWER)
-    expect(english.graph, measured).toBeGreaterThanOrEqual(korean.graph - NARROWER)
-    expect(english.slider, measured).toBeGreaterThanOrEqual(korean.slider - NARROWER)
-  })
+  for (const spacing of FONTS) {
+    test(`SPEC-021 AC-14 AC-15 1280×720 에서 조작 조각이 글자만큼 늘어나 "Load profile · Duration" 이 다 보이고, 숫자 칸 · 작은 그래프 · 슬라이더는 한국어 화면보다 ${NARROWER}px 넘게 좁지 않다 (글자 사이 ${spacing})`, async ({ page }) => {
+      await openEnglishExample(page, exampleById('asyncQueue', 'en'))
+      await widen(page, spacing)
+      expect(await cutTexts(piece(page))).toEqual([])
+      await expectPiecesApart(page, '처음 화면')
+      const controls = await boxOf(piece(page))
+      const english = await partsOf(page)
+      // 그래프 판은 조작 조각과 같은 폭이다
+      await graphButton(page).click()
+      const sheet = await boxOf(page.locator('.sheet[data-place="graph"]'))
+      expect([sheet.x, sheet.width]).toEqual([controls.x, controls.width])
+      await page.getByRole('button', { name: '한국어로 바꾸기' }).click()
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+      const korean = await partsOf(page)
+      const measured = JSON.stringify({ english, korean })
+      expect((await boxOf(piece(page))).width).toBe(744)
+      expect(english.input, measured).toBeGreaterThanOrEqual(korean.input - NARROWER)
+      expect(english.graph, measured).toBeGreaterThanOrEqual(korean.graph - NARROWER)
+      expect(english.slider, measured).toBeGreaterThanOrEqual(korean.slider - NARROWER)
+    })
+  }
 
-  // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다(0.06em 은 카탈로그의 넓은 글꼴이다)
   for (const { width, spacing } of [{ width: 1104, spacing: '0.01em' }, { width: 1280, spacing: '0.06em' }]) {
     test(`SPEC-021 AC-15 자리가 모자라면 긴 단추의 글자가 먼저 말줄임되고 작은 그래프 · 슬라이더 · 숫자 칸은 제 폭을 지킨다 (폭 ${width}, 글자 사이 ${spacing})`, async ({ page }) => {
       await openEnglishExample(page, exampleById('asyncQueue', 'en'))
       await page.setViewportSize({ width, height: 720 })
-      await page.addStyleTag({ content: `.piece[data-place='controls'] { letter-spacing: ${spacing}; }` })
+      await widen(page, spacing)
       expect(await cutTexts(piece(page))).toEqual(['Load profile · Duration'])
       const { input, graph, slider } = await partsOf(page)
       expect([input, graph, slider].map(Math.round)).toEqual([80, 64, 104]) // --traffic-input-w, --mini-graph-w-en, --traffic-slider-piece-w
@@ -331,10 +339,11 @@ test.describe('SPEC-021 놓기 조각과 조작 조각', () => {
 test.describe('SPEC-021 조각이 글자만큼 늘어난다', () => {
   const summary = (page: Page): Locator => page.getByRole('region', { name: 'Summary' })
 
-  for (const id of ['autoscaleApi', 'regionOutage'] as const) {
+  for (const [id, spacing] of (['autoscaleApi', 'regionOutage'] as const).flatMap((each) => FONTS.map((font) => [each, font] as const))) {
     const example = exampleById(id, 'en')
-    test(`AC-15 "${example.name}": 1280×720 의 처음 화면과 무너진 뒤에 단추와 값의 이름이 말줄임 없이 다 보이고 조각끼리 겹치지 않는다`, async ({ page }) => {
+    test(`AC-15 "${example.name}": 1280×720 의 처음 화면과 무너진 뒤에 단추와 값의 이름이 말줄임 없이 다 보이고 조각끼리 겹치지 않는다 (글자 사이 ${spacing})`, async ({ page }) => {
       await openEnglishExample(page, example)
+      await widen(page, spacing)
       const names = page.locator('.piece:is([data-place="summary"], [data-place="controls"])')
       expect(await cutTexts(names)).toEqual([])
       await page.getByRole('radio').last().check()
@@ -350,15 +359,31 @@ test.describe('SPEC-021 조각이 글자만큼 늘어난다', () => {
     })
   }
 
-  test('AC-15 시험이 끝나 멈춤 단추가 길어지면 그래프와 슬라이더가 좁아져 글자가 다 보인다', async ({ page }) => {
-    await openEnglishExample(page, exampleById('autoscaleApi', 'en'))
-    await page.getByRole('radio').last().check()
-    await page.clock.runFor(22_000)
-    await expect(page.getByRole('button', { name: 'Continue at final rate' })).toBeVisible()
-    expect(await cutTexts(page.locator('.toggle-button, .control-button'))).toEqual([])
-    await expectFits(page, '끝난 뒤')
-    await expectPiecesApart(page, '끝난 뒤')
-  })
+  for (const spacing of FONTS) {
+    test(`AC-15 시험이 끝나 멈춤 단추가 길어지면 그래프와 슬라이더가 좁아져 글자가 다 보인다 (글자 사이 ${spacing})`, async ({ page }) => {
+      await openEnglishExample(page, exampleById('autoscaleApi', 'en'))
+      await widen(page, spacing)
+      await page.getByRole('radio').last().check()
+      await page.clock.runFor(22_000)
+      await expect(page.getByRole('button', { name: 'Continue at final rate' })).toBeVisible()
+      expect(await cutTexts(page.locator('.toggle-button, .control-button'))).toEqual([])
+      await expectFits(page, '끝난 뒤')
+      await expectPiecesApart(page, '끝난 뒤')
+    })
+  }
+
+  for (const width of [1280, 1104, 760]) {
+    test(`AC-15 폭 ${width}: 글꼴이 아주 넓어도(글자 사이 0.06em) 처음 화면 · 끝난 뒤에 조작 조각과 왼쪽 아래의 단추가 틈을 두고 떨어져 있다`, async ({ page }) => {
+      await openEnglishExample(page, exampleById('autoscaleApi', 'en'))
+      await page.setViewportSize({ width, height: 720 })
+      await widen(page, '0.06em')
+      await expectPiecesApart(page, '처음 화면')
+      await page.getByRole('radio').last().check()
+      await page.clock.runFor(22_000)
+      await expect(page.getByRole('button', { name: 'Continue at final rate' })).toBeVisible()
+      await expectPiecesApart(page, '끝난 뒤')
+    })
+  }
 
   for (const width of [1280, 1104, 1103, 1024, 1023, 760]) {
     test(`AC-15 폭 ${width}: 두 리전이 다 멈춰 답이 가장 길 때에도 조각 · 왼쪽 아래의 단추가 겹치지 않고 답과 숫자가 잘리지 않으며 가로 스크롤이 없다`, async ({ page }) => {

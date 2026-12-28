@@ -321,12 +321,10 @@
   --piece-doc-w: 360px;
   --piece-summary-w: 560px;
   --piece-controls-w: 744px;
-  /* 영어 화면(SPEC-021)의 문서 · 요약 · 조작의 가장 넓은 폭. 그 안에서는 글자만큼이고, 셋의 합이 조각이 가리는 넓이의 상한 13% 를 지킨다.
-   * 끝은 왼쪽 아래 "Zoom to fit" · "Auto layout" 의 자리(글자 195 + 넓은 글꼴의 몫). 조작 조각이 여기에 닿지 않는다 */
+  /* 영어 화면(SPEC-021)의 문서 · 요약 · 조작의 가장 넓은 폭. 그 안에서는 글자만큼이고, 셋의 합이 조각이 가리는 넓이의 상한 13% 를 지킨다 */
   --piece-doc-w-en: 328px;
-  --piece-summary-w-en: 560px;
-  --piece-controls-w-en: 840px;
-  --canvas-tools-w-en: 200px;
+  --piece-summary-w-en: 540px;
+  --piece-controls-w-en: 860px;
   /* 카드의 폭과, 낮은 창에서도 지키는 높이 */
   --card-w: 288px;
   --card-min-h: 240px;
