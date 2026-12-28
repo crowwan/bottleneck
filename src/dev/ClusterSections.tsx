@@ -1,7 +1,7 @@
 import { Cluster } from '../cluster/Cluster'
 import { MAX_WAITING_PODS, type CappedBy, type ClusterData, type ClusterNode, type ClusterPod, type PodState, type ResourceUsage } from '../cluster/clusterData'
 import { summaryOf } from '../cluster/clusterText'
-import { CLUSTER_NAME } from '../display/clusterHead'
+import { clusterNameOf } from '../display/clusterHead'
 import { ElementGraph } from '../graph/ElementGraph'
 import type { GraphNodeUp } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
@@ -96,7 +96,7 @@ const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '작은 파드가 많음: 상자 안에서 줄을 바꾸고 32개를 넘으면 "+N"', data: clusterOf([up(1, repeat(29, small)), up(2, repeat(58, small), XLARGE), up(3, repeat(9, small))]) },
   { caption: '노드 12: 노드만 스크롤하고 Pending 과 걸린 까닭은 늘 보인다', data: MANY },
   { caption: '긴 이름과 천 단위: 이름만 말줄임', data: { ...MANY, name: '주문을 받아 결제까지 처리하는 API 서버', running: 3200, readyNodes: 100 } },
-  { caption: '클러스터를 고름', data: clusterOf([up(1, [api, api, { ...worker, other: false }]), up(2, [api])], { name: CLUSTER_NAME, waiting: 1, cappedBy: 'nodes' }) },
+  { caption: '클러스터를 고름', data: clusterOf([up(1, [api, api, { ...worker, other: false }]), up(2, [api])], { name: clusterNameOf(null), waiting: 1, cappedBy: 'nodes' }) },
 ]
 
 const NODE_UPS: ReadonlyArray<{ caption: string; nodeUps: readonly GraphNodeUp[] }> = [

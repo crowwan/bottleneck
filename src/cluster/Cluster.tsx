@@ -1,10 +1,12 @@
 import { memo, useCallback, useState, type PointerEvent } from 'react'
 import type { Resource } from '../display/resourceText'
 import { formatWhole } from '../display/tipFormat'
+import { useLanguage } from '../language/useLanguage'
+import { clusterWords } from '../language/words/cluster'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
 import type { ClusterData, PodState } from './clusterData'
-import { CAP_LABELS, OTHERS_LABEL, POD_WORDS, podNodeText, podTipOf, usageTexts, usageTipOf } from './clusterText'
+import { capLabel, POD_WORDS, podNodeText, podTipOf, usageTexts, usageTipOf } from './clusterText'
 import { Pod } from './Pod'
 import { PodTip } from './PodTip'
 import { UsageKey, ZoneGroups } from './ZoneGroups'
@@ -36,6 +38,7 @@ export function Cluster({ data, inCard = false }: { data: ClusterData; inCard?: 
 
 // 그림 하나라 안의 글자·상자는 따로 읽히지 않고, 걸음마다 바뀌어도 읽지 않는다. 넘치면 가운데(노드 상자들)만 스크롤한다
 const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { data: ClusterData; inCard: boolean; onSpot: (spot: Spot | null) => void }) {
+  useLanguage() // memo 안이라 스스로 구독한다
   const { name, usage, nodes, cappedBy, waiting, hasOthers, summary } = data
   // 터치는 눌러서 띄우고 손가락을 떼도 남는다(다른 곳을 누르면 PodTip 이 닫는다). 마우스는 따라다닌다
   function hover(event: PointerEvent<HTMLElement>): void {
@@ -60,7 +63,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { 
       {(waiting > 0 || cappedBy !== null) && (
         <div className="cluster-stuck" {...pointer}>
           {waiting > 0 && <PendingPods data={data} />}
-          {cappedBy !== null && <b className="cluster-cap">{CAP_LABELS[cappedBy]}</b>}
+          {cappedBy !== null && <b className="cluster-cap">{capLabel(cappedBy)}</b>}
         </div>
       )}
       <div className="cluster-legend">
@@ -70,7 +73,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { 
         {hasOthers && (
           <span>
             <i className="pod" data-pod="running" data-other />
-            {OTHERS_LABEL}
+            {clusterWords().others}
           </span>
         )}
         <UsageKey />

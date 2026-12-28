@@ -3,7 +3,7 @@
 // 값을 바꾸면 명령 setSettings 에 넘길 "종류와 설정값 통째로"를 돌려준다(나머지 값은 그대로).
 // 인스턴스 종류와 "노드 확장" 묶음은 요소가 아니라 클러스터의 것이라(SPEC-010) 클러스터를 고른 카드의 줄(clusterLines)이고, 노드 설정 통째로를 돌려준다(명령 setNodes)
 import { nodePriceText, withHourlyPrice } from '../cost/costText'
-import { LOCATION_LABELS } from '../display/locations'
+import { locationLabel } from '../display/locations'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
 import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
@@ -123,7 +123,7 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
           label: '위치',
           value: element.settings.location,
           values: USER_LOCATIONS,
-          nameOf: (location) => LOCATION_LABELS[location],
+          nameOf: locationLabel,
           command: (location) => ({ type: 'setSettings', id: element.id, change: { kind: 'source', settings: { ...element.settings, location } } }),
         }),
       ]

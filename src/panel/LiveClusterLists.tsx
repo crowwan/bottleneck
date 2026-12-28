@@ -4,6 +4,7 @@ import { createClusterReader } from '../cluster/clusterView'
 import { K8S_WORDS } from '../display/k8sWords'
 import { clusterArchitecturesOf } from '../display/shownCluster'
 import type { InsidePick } from '../inside/insidePick'
+import { clusterWords } from '../language/words/cluster'
 import type { SimLoop } from '../loop/simLoop'
 import { useSimValue } from '../loop/useSimLoop'
 import { FieldGroup } from './fields'
@@ -31,9 +32,9 @@ export function LiveClusterLists({ loop, region, folds, onPick }: LiveClusterLis
         rows={workloads.map((workload) => ({ key: workload.id, name: workload.name, value: podCountsText(workload) }))}
         onPick={(id) => onPick({ type: 'deployment', id })}
       />
-      <FieldGroup title={NODES_GROUP_TITLE} fold={{ summary: nodeCountsText(nodes), open: folds.isOpen(NODES_GROUP_TITLE), onToggle: () => folds.toggle(NODES_GROUP_TITLE) }}>
+      <FieldGroup title={clusterWords().nodesGroup} fold={{ summary: nodeCountsText(nodes), open: folds.isOpen(NODES_GROUP_TITLE), onToggle: () => folds.toggle(NODES_GROUP_TITLE) }}>
         <PickList
-          label={NODES_GROUP_TITLE}
+          label={clusterWords().nodesGroup}
           rows={nodes.map((node) => ({ key: node.number, name: nodeNameOf(node.number), value: nodeValueOf(node) }))}
           onPick={(number) => onPick({ type: 'node', number })}
         />

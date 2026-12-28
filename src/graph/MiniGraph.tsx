@@ -1,3 +1,4 @@
+import { graphWords } from '../language/words/graph'
 import { axisRatio, LANE_VIEW, linePath } from './geometry'
 import type { OverviewData } from './graphData'
 import { outageBands } from './outagePlace'
@@ -16,7 +17,7 @@ export function MiniGraph({ data: { axis, max, traffic, upcoming, response, outa
   const xOf = (at: number): number => Math.round(axisRatio(axis, at) * LANE_VIEW.width)
   const now = traffic.at(-1)?.[0]
   return (
-    <button type="button" className="mini-graph" aria-label="그래프" aria-expanded={open} aria-controls={open ? sheetId : undefined} onClick={onToggle}>
+    <button type="button" className="mini-graph" aria-label={graphWords().graph} aria-expanded={open} aria-controls={open ? sheetId : undefined} onClick={onToggle}>
       <svg className="mini-graph-lines" viewBox={`0 0 ${LANE_VIEW.width} ${LANE_VIEW.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {outage && outageBands(outage.spans, axis).map(({ from, to }) => <path key={from} data-line="outage" d={`M${xOf(from)} 0H${xOf(to)}V${LANE_VIEW.height}H${xOf(from)}Z`} />)}
         <path data-line="upcoming" d={linePath(upcoming, axis, max)} />

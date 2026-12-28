@@ -1,3 +1,4 @@
+import { canvasWords } from '../language/words/canvas'
 import './PlusButton.css'
 
 type PlusButtonProps = {
@@ -13,8 +14,8 @@ export function PlusButton({ expanded, controls, onClick }: PlusButtonProps) {
     <button
       type="button"
       className="plus-button"
-      aria-label="이어 놓기"
-      title="이어 놓기"
+      aria-label={canvasWords().addNext}
+      title={canvasWords().addNext}
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onClick}

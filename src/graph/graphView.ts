@@ -2,9 +2,11 @@
 // 기록 하나에서 둘을 만든다: 시험 전체(overview…)와 고른 요소(element…). 둘의 시간 축은 같다.
 // 선의 "지금"은 마지막 점의 시각이고, 지금 선(GraphMarkerData)만 걸음마다의 시각을 따라간다.
 // 그래서 선은 새 점이 들어오거나 올 모양이 바뀔 때만 새로 만든다(create…Reader)
-import { formatDuration, formatErrorRate } from '../display/format'
+import { formatDuration, formatErrorRate, perSecond } from '../display/format'
 import { K8S_WORDS } from '../display/k8sWords'
 import { formatAmount, formatWhole } from '../display/tipFormat'
+import { getLanguage, type Language } from '../language/language'
+import { graphWords } from '../language/words/graph'
 import { connectedSourcesOf, connectionMode, regionIdOf, type Architecture, type Kind, type SimElement, type SourceSettings } from '../sim/architecture'
 import { failoverMomentsOf, type HealthCheck, type Outage } from '../sim/failover'
 import { isDeployment } from '../sim/products'
@@ -125,7 +127,8 @@ export function elementDataOf(
 export function overviewNowOf(architecture: Architecture, result: SimResult, axis: GraphAxis, { named } = VALUES_ONLY): GraphMarkerData | null {
   if (result.time === 0) return null
   const { traffic, responseTime, errorRate } = connectedLoadOf(architecture, result)
-  const names: readonly LabelLine[] = [{ line: 'traffic', text: '트래픽' }, ...(result.time < architecture.duration ? [{ line: 'upcoming', text: '올 모양' } as const] : [])]
+  const words = graphWords()
+  const names: readonly LabelLine[] = [{ line: 'traffic', text: words.traffic }, ...(result.time < architecture.duration ? [{ line: 'upcoming', text: words.upcoming } as const] : [])]
   return {
     at: insideAxis(result.time, axis),
     rate: named ? names : [{ text: trafficText(traffic) }],
@@ -137,16 +140,17 @@ export function overviewNowOf(architecture: Architecture, result: SimResult, axi
 // 포인터를 올린 자리(축의 비율)의 선과 이름표. 기록이 초마다라 선은 정수 초에 선다.
 // 지난 시각은 기록의 그 초 값, 지나지 않은 시각은 올 모양의 값만이다
 export function overviewPointerOf(architecture: Architecture, history: GraphHistory, axis: GraphAxis, ratio: number, { named } = VALUES_ONLY): GraphMarkerData {
+  const words = graphWords()
   const at = secondAt(axis, ratio)
   const point = pastPointAt(history, at)
   if (point === null) {
     const text = trafficText(trafficRateAt(connectedSettingsOf(architecture), architecture.duration, at))
-    return { at, rate: [named ? { line: 'upcoming', text: `올 모양 ${text}` } : { text }], response: null, down: false }
+    return { at, rate: [named ? { line: 'upcoming', text: words.named(words.upcoming, text) } : { text }], response: null, down: false }
   }
   const text = trafficText(point.traffic)
   return {
     at: point.at,
-    rate: [named ? { line: 'traffic', text: `트래픽 ${text}` } : { text }],
+    rate: [named ? { line: 'traffic', text: words.named(words.traffic, text) } : { text }],
     response: responseText(point.responseTime, point.errorRate),
     down: point.down,
   }
@@ -155,9 +159,10 @@ export function overviewPointerOf(architecture: Architecture, history: GraphHist
 // 요소 그래프의 지금 선과 그린 선의 이름. 값은 카드의 "지금"에 있어 적지 않는다(SPEC-014 "글자의 위계와 되풀이")
 export function elementNowOf(time: number, { axis, picked, previous }: ElementData): GraphMarkerData | null {
   if (time === 0) return null
-  const lines: LabelLine[] = picked.kind === 'queue' ? [{ line: 'waiting', text: '쌓임' }] : [{ line: 'incoming', text: '들어오는 양' }]
-  if (picked.kind === 'load' && picked.limit.length > 0) lines.push({ line: 'limit', text: '처리 한도' })
-  if (previous) lines.push({ line: 'previous', text: '앞 시험' })
+  const words = graphWords()
+  const lines: LabelLine[] = picked.kind === 'queue' ? [{ line: 'waiting', text: words.piled }] : [{ line: 'incoming', text: words.incoming }]
+  if (picked.kind === 'load' && picked.limit.length > 0) lines.push({ line: 'limit', text: words.capacity })
+  if (previous) lines.push({ line: 'previous', text: words.previous })
   return { at: insideAxis(time, axis), rate: lines, response: null, down: false }
 }
 
@@ -183,17 +188,18 @@ export function createOverviewReader(history: GraphHistory): (architecture: Arch
   }
 }
 
-// 기록을 읽어 고른 요소의 그릴 값을 만든다. 기록·시험 길이·고른 요소가 그대로면 앞의 객체를 그대로 준다
+// 기록을 읽어 고른 요소의 그릴 값을 만든다. 노드가 뜬 시각의 글자가 들어 언어도 본다. 기록·시험 길이·고른 요소·언어가 그대로면 앞의 객체를 그대로 준다
 export function createElementReader(history: GraphHistory): (architecture: Architecture, picked: SimElement) => ElementData {
-  let last: { revision: number; duration: number; pickedId: string; region: string | null; data: ElementData } | null = null
+  let last: { revision: number; duration: number; pickedId: string; region: string | null; language: Language; data: ElementData } | null = null
   return ({ duration }, picked) => {
     const revision = history.getRevision()
     const pickedId = picked.id
+    const language = getLanguage()
     const region = isDeployment(picked) ? picked.region : null // 노드를 볼 리전. 고른 채 제품을 바꾸면 달라진다
-    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && last.region === region) return last.data
+    if (last?.revision === revision && last.duration === duration && last.pickedId === pickedId && last.region === region && last.language === language) return last.data
     const now = history.readPoints(0, Infinity).at(-1)?.at ?? 0
     const nodeUps = region !== null ? history.readNodeUps(region, 0, Infinity) : []
-    last = { revision, duration, pickedId, region, data: elementDataOf(duration, now, picked, history.readElement(pickedId, 0, Infinity), nodeUps, history.readPrevious(pickedId)) }
+    last = { revision, duration, pickedId, region, language, data: elementDataOf(duration, now, picked, history.readElement(pickedId, 0, Infinity), nodeUps, history.readPrevious(pickedId)) }
     return last.data
   }
 }
@@ -273,7 +279,7 @@ function labeledNodeUps(nodeUps: readonly NodeUp[], axis: GraphAxis): GraphNodeU
     const { side, from, to } = nodeUpPlace(axisRatio(axis, at), number)
     if (from < filled) return { at, label: null, side }
     filled = to
-    return { at, label: `노드 ${number}`, side }
+    return { at, label: graphWords().nodeUp(number), side }
   })
 }
 
@@ -345,17 +351,18 @@ function spansOf<T extends { readonly at: number }>(points: readonly T[], matche
 }
 
 function trafficText(rate: number): string {
-  return `초당 ${formatAmount(rate)}`
+  return perSecond(formatAmount(rate))
 }
 
 // 고른 요소의 포인터 이름표: 큐는 쌓인 것, 나머지는 들어오는 양과 (있으면) 처리 한도, 컴퓨트면 개수(EKS 는 파드)와 뜨는 중인 개수.
 // 자리 없는 파드가 있으면 셋째 줄이다. 둘째 줄에 이으면 카드의 폭을 넘고, 이 수에는 위 끝이 없다(100만도 된다)
 function pickedText({ kind }: SimElement, values: ElementPoint | undefined): LabelLine[] {
-  if (kind === 'queue') return [{ line: 'waiting', text: `쌓임 ${values ? formatWhole(values.queue) : NO_VALUE}` }]
-  if (values === undefined) return [{ line: 'incoming', text: `들어오는 양 ${NO_VALUE}` }]
-  const incoming: LabelLine = { line: 'incoming', text: `들어오는 양 ${trafficText(values.incoming)}` }
-  const limit = values.capacity === null ? [] : [`처리 한도 ${formatAmount(values.capacity)}`]
-  const count = values.count === null ? [] : [`${values.unplaced === null ? '개수' : '파드'} ${formatWhole(values.count)}${values.starting ? `+${formatWhole(values.starting)}` : ''}`]
+  const words = graphWords()
+  if (kind === 'queue') return [{ line: 'waiting', text: words.named(words.piled, values ? formatWhole(values.queue) : NO_VALUE) }]
+  if (values === undefined) return [{ line: 'incoming', text: words.named(words.incoming, NO_VALUE) }]
+  const incoming: LabelLine = { line: 'incoming', text: words.named(words.incoming, trafficText(values.incoming)) }
+  const limit = values.capacity === null ? [] : [words.named(words.capacity, formatAmount(values.capacity))]
+  const count = values.count === null ? [] : [words.named(values.unplaced === null ? words.count : words.pods, `${formatWhole(values.count)}${values.starting ? `+${formatWhole(values.starting)}` : ''}`)]
   const detail: LabelLine = { line: limit.length > 0 ? 'limit' : undefined, text: [...limit, ...count].join(' · ') }
   const unplaced = values.unplaced ? [{ text: `${K8S_WORDS.pending.word} ${formatWhole(values.unplaced)}` }] : []
   return [incoming, ...(detail.text === '' ? [] : [detail]), ...unplaced]
@@ -363,7 +370,8 @@ function pickedText({ kind }: SimElement, values: ElementPoint | undefined): Lab
 
 // 위 줄 요약과 같은 값·표기(보내는 요청이 없으면 "—"). 오류가 없으면 오류율을 적지 않는다
 function responseText(responseTime: number | null, errorRate: number | null): string {
-  if (responseTime === null) return `응답 ${NO_VALUE}`
-  const response = `응답 ${formatDuration(responseTime)}`
-  return errorRate ? `${response} · 오류 ${formatErrorRate(errorRate)}` : response
+  const words = graphWords()
+  if (responseTime === null) return words.response(NO_VALUE)
+  const response = words.response(formatDuration(responseTime))
+  return errorRate ? `${response} · ${words.errors(formatErrorRate(errorRate))}` : response
 }

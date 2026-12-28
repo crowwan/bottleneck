@@ -1,4 +1,6 @@
 import { memo, type ReactNode } from 'react'
+import { useLanguage } from '../language/useLanguage'
+import { elementWords } from '../language/words/element'
 import { ENTRY_OF_FRAME, ENTRY_OF_ZONE } from '../learn/entryOf'
 import { diagramFrameNameOf, type DiagramFrame, type DiagramFrameKind } from '../frames/diagramRects'
 import { withOutage } from '../region/regionText'
@@ -22,6 +24,7 @@ type DiagramFramesProps = {
 }
 
 export const DiagramFrames = memo(function DiagramFrames({ frames, regionCode, regionName, homes = [], region, selected = false, onSelect, outage = false, copy }: DiagramFramesProps) {
+  useLanguage() // memo 안이라 스스로 구독한다
   return frames.map(({ kind, rect }) => {
     const isRegion = kind === 'region'
     const stopped = isRegion && outage
@@ -35,7 +38,7 @@ export const DiagramFrames = memo(function DiagramFrames({ frames, regionCode, r
             <rect width="100%" height="100%" />
           </svg>
         )}
-        <FrameWord entry={ENTRY_OF_FRAME[kind]} label={isRegion && selected ? `${name}, 고름` : undefined} onPick={isRegion ? onSelect : undefined}>
+        <FrameWord entry={ENTRY_OF_FRAME[kind]} label={isRegion && selected ? `${name}, ${elementWords().picked}` : undefined} onPick={isRegion ? onSelect : undefined}>
           {name}
         </FrameWord>
         {isRegion && copy}

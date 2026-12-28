@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { useLanguage } from '../language/useLanguage'
 import { linePath, sectionOf } from './geometry'
 import type { GraphMarkerData, OverviewData } from './graphData'
 import { GraphFrame, Lane, Ticks } from './GraphFrame'
@@ -35,6 +36,7 @@ export function OverviewGraph({ data, ...frame }: OverviewGraphProps) {
 
 // 눈금과 두 칸의 선. 점이 수백 개라 지금 선만 움직일 때는 다시 그리지 않는다
 const OverviewLines = memo(function OverviewLines({ data }: { data: OverviewData }) {
+  useLanguage() // memo 안이라 스스로 구독한다(장애의 구간 위의 글자)
   const { axis, max, traffic, upcoming, response } = data
   return (
     <>

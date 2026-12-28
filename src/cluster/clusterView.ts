@@ -3,10 +3,11 @@
 import type { Architecture, ComputeElement, PodRequests, RegionCode, SimElement } from '../sim/architecture'
 import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
 import { INSTANCES } from '../sim/instances'
-import { regionLabelOf } from '../sim/regions'
+import { regionLabelOf } from '../display/regionNames'
 import { deploymentsIn, isDeployment } from '../sim/products'
 import type { SimResult } from '../sim/step'
-import { CLUSTER_NAME, clusterNameOf } from '../display/clusterHead'
+import { clusterNameOf } from '../display/clusterHead'
+import { getLanguage, type Language } from '../language/language'
 import { createShownClusterReader, isNodeCapped, oversizedIn, type ClusterArchitectures, type ShownCluster } from '../display/shownCluster'
 import { MAX_WAITING_PODS, type CappedBy, type ClusterData, type ClusterPod, type PodState } from './clusterData'
 import { summaryOf } from './clusterText'
@@ -28,7 +29,7 @@ export type Workload = {
 // 클러스터의 이름과 모습(cluster 객체)·걸린 까닭·고른 것과 그 무너짐·Deployment 들의 이름이 그대로면 앞의 객체를 그대로 준다. 이름은 멈춘 동안에도 바로 바뀐다(블록과 같다)
 export function createClusterReader(): (picked: ComputeElement | null, architectures: ClusterArchitectures, result: SimResult) => ClusterData | null {
   const readShown = createShownClusterReader()
-  let last: { name: string; pickedId: string | null; cluster: ClusterResult; workloads: readonly Workload[]; data: ClusterData } | null = null
+  let last: { language: Language; name: string; pickedId: string | null; cluster: ClusterResult; workloads: readonly Workload[]; data: ClusterData } | null = null
   return (picked, architectures, result) => {
     const pickedId = picked?.id ?? null
     const shown = readShown(pickedId, architectures, result)
@@ -39,9 +40,10 @@ export function createClusterReader(): (picked: ComputeElement | null, architect
     const cappedBy = cappedByOf(shown, deployment, (deployment && result.elements.get(deployment.id)?.utilization) ?? null)
     const workloads = workloadsOf(shown, architectures.current, result)
     const name = clusterNameOf(regionLabelOf(architectures.current, region.id))
-    const same = last !== null && last.name === name && last.pickedId === pickedId && last.cluster === cluster && last.data.cappedBy === cappedBy && last.data.regionCode === region.code && sameWorkloads(last.workloads, workloads, pickedId)
+    const language = getLanguage() // 요약 문장과 이름의 글자가 든다
+    const same = last !== null && last.language === language && last.name === name && last.pickedId === pickedId && last.cluster === cluster && last.data.cappedBy === cappedBy && last.data.regionCode === region.code && sameWorkloads(last.workloads, workloads, pickedId)
     const data = last !== null && same ? last.data : clusterDataOf(cluster, workloads, pickedId, cappedBy, region.code, name)
-    last = { name, pickedId, cluster, workloads, data }
+    last = { language, name, pickedId, cluster, workloads, data }
     return data
   }
 }
@@ -59,7 +61,7 @@ function sameWorkloads(before: readonly Workload[], after: readonly Workload[], 
 
 // picked: 고른 Deployment 의 id. 그 파드만 진하고 나머지는 옅다(머리의 파드 수도 그것의 것). null(클러스터를 고름)이면 모두 진하다.
 // 노드 수·자리 없는 묶음·요약 문장은 늘 클러스터의 것이다(SPEC-010)
-export function clusterDataOf(cluster: ClusterResult, workloads: readonly Workload[], picked: string | null, cappedBy: CappedBy | null, regionCode: RegionCode, name = CLUSTER_NAME): ClusterData {
+export function clusterDataOf(cluster: ClusterResult, workloads: readonly Workload[], picked: string | null, cappedBy: CappedBy | null, regionCode: RegionCode, name = clusterNameOf(null)): ClusterData {
   const { instanceType, nodes, pending } = cluster
   const { allocatable } = INSTANCES[instanceType]
   const ready = nodes.filter(({ up }) => up)
