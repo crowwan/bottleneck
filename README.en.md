@@ -52,7 +52,7 @@ Questions like "can't we just add more pods?", "when does a node actually come u
 
 ![A diagram with an outage in the Seoul Region. Seoul's frame is red, and the path from Route 53 to Seoul thins out as traffic fails over to N. Virginia](docs/readme/en/regions.png)
 
-- Copy a region to run the same service in up to three. Depending on where users are, a distant region adds round-trip time to the response time
+- Duplicate a region to run the same service in up to three. Depending on where users are, a distant region adds round-trip time to the response time
 - Route 53 routes users to regions: latency, weighted, or failover routing
 - Put a region into an outage: requests fail until the health check detects it, then traffic fails over to the remaining region. The graph marks when the outage was detected and when failover completed
 - Change the health check interval and run again to compare how many requests fail
