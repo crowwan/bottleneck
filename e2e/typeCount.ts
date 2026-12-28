@@ -83,7 +83,7 @@ export async function countText(page: Page): Promise<Count> {
 // frames: 따로 세는 구성도 틀의 글자. 적지 않으면 리전 하나의 것이다
 export type Limits = { pieces: number; bold: number; covered: number; frames?: number }
 
-// 한국어 화면(type-count.spec.ts)과 영어 화면(language-type-count.spec.ts)이 같은 상한을 쓴다(SPEC-021 AC-18)
+// 한국어 화면(type-count.spec.ts)의 상한. 영어 화면(language-type-count.spec.ts)은 가리는 넓이만 다르다(아래 inEnglish)
 export const BEFORE_PICK: Limits = { pieces: 60, bold: 16, covered: 12 }
 // 리전이 둘인 문서(SPEC-019 AC-16). 예시 여덟째에서 센 값 그대로라 여유가 없다. 블록이 아홉이고 틀이 두 벌이라 리전 하나보다 많다
 export const TWO_REGIONS: Limits = { pieces: 70, bold: 13, covered: 12, frames: 18 }
@@ -94,6 +94,10 @@ export const TWO_REGIONS_MOVED: Limits = { ...TWO_REGIONS, pieces: 73, bold: 14 
 // 예시 아홉째에서 버지니아의 API 서버만 넘친 동안: DB 는 받아 내 여덟째의 구성보다 적다
 export const TWO_REGIONS_FULL: Limits = { ...TWO_REGIONS, pieces: 72, bold: 14 }
 export const PICKED: Limits = { pieces: 95, bold: 16, covered: 32 }
+
+// 영어 화면은 글자만큼 조각이 늘어나 가리는 넓이의 상한이 1%p 넓다(SPEC-021 "긴 글자"). 글자 조각 · 굵은 글씨 · 틀의 글자와, 카드가 뜬 뒤의 상한은 한국어와 같다
+const ENGLISH_COVERED = 13
+export const inEnglish = (limits: Limits): Limits => ({ ...limits, covered: Math.max(limits.covered, ENGLISH_COVERED) })
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0)
 

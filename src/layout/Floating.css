@@ -59,13 +59,13 @@
   max-width: min(var(--piece-summary-w), calc(100% - var(--piece-edge) * 2 - var(--piece-doc-w) - var(--piece-gap)));
 }
 
-/* 영어 화면(SPEC-021): 이름이 길어져도 조각이 가리는 넓이가 한국어와 같은 상한(12%)을 지키게 끝을 둔다 */
+/* 영어 화면(SPEC-021): 조각은 글자만큼 늘어나고, 가리는 넓이의 상한(13%)을 지키게 끝을 둔다. 조작 조각은 WideFrame.css */
 .piece[data-place='doc']:lang(en) {
   max-width: var(--piece-doc-w-en);
 }
 
 .piece[data-place='summary']:lang(en) {
-  max-width: var(--piece-summary-w-en);
+  max-width: min(var(--piece-summary-w-en), calc(100% - var(--piece-edge) * 2 - var(--piece-doc-w-en) - var(--piece-gap)));
 }
 
 /* 놓기 조각만 세로다. 낮은 창에서는 창 끝의 틈을 남기고 줄어든다(종류만 스크롤하는 것은 놓기 줄의 일) */

@@ -35,6 +35,44 @@
   left: auto;
 }
 
+/* 영어 화면(SPEC-021): 조작 조각이 글자만큼 늘어난다. 발을 세 칸으로 나눠 가운데 칸에 두면 창의 가운데이고,
+ * 넓어지면 왼쪽의 단추("Zoom to fit" · "Auto layout")와 오른쪽의 놓기 조각에 닿기 전에 멈춘다. 그래프 판은 같은 칸이라 같은 폭이다 */
+.wide-bottom:lang(en) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(var(--tools-side), 1fr) minmax(0, max-content) minmax(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), 1fr);
+  align-content: end;
+  padding-bottom: var(--piece-edge);
+  pointer-events: none;
+
+  --tools-side: calc(var(--piece-edge) + var(--canvas-tools-w-en) + var(--piece-gap));
+}
+
+.wide-frame[data-tools='above'] > .wide-bottom:lang(en) {
+  --tools-side: var(--piece-edge);
+}
+
+.wide-bottom > :is(.piece, .sheet):lang(en) {
+  right: 0;
+  left: 0;
+  grid-column: 2 / 3;
+  pointer-events: auto;
+}
+
+.wide-bottom > .piece:lang(en) {
+  position: relative;
+  bottom: auto;
+  max-width: var(--piece-controls-w-en);
+}
+
+/* React Flow 글자표시: 창 끝과 조각 사이의 띠(--piece-edge) 안에 든다. 놓기 조각이 얼마나 길어도 가리지 않는다 */
+.wide-frame .react-flow__attribution {
+  margin-block: 0;
+  padding-block: 0;
+  line-height: var(--leading-tight);
+}
+
 /* 알림: 조작 조각과 같은 폭의 가운데 */
 .wide-bottom > .notice {
   right: max(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), calc((100% - var(--piece-controls-w)) / 2));
