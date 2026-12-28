@@ -206,7 +206,7 @@
   --mini-graph-down-w: 3px;
   --mini-graph-w: 60px;
   --mini-graph-min-w: 24px;
-  /* 영어 화면(SPEC-021)의 작은 그래프: 한국어 화면에서 남는 폭과 같다. 긴 "Load profile · Duration" 이 먼저 말줄임된다 */
+  /* 영어 화면(SPEC-021)의 작은 그래프: 한국어 화면에서 남는 폭과 비슷하다(글꼴에 따라 몇 px 다르다). 긴 "Load profile · Duration" 이 먼저 말줄임된다 */
   --mini-graph-w-en: 64px;
 
   /* 클러스터 칸(SPEC-006, SPEC-012). 좁은 화면의 그래프 아래에 놓일 때의 내용 높이, 카드 안에서 노드 상자들의 가장 큰 높이와 영역 이름표의 폭(SPEC-014),

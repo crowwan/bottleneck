@@ -240,13 +240,29 @@ test.describe('SPEC-021 놓기 조각과 조작 조각', () => {
     await expect(kinds.getByRole('button')).toHaveText([/^Traffic source/, /^Load balancer/, /^Compute/, /^Queue/, /^Cache/, /^Database/, /^External API/, /^DNS/])
   })
 
-  test('AC-14 AC-15 조작 조각의 폭과 작은 그래프 · 슬라이더 · 숫자 칸의 폭이 한국어 화면과 같다', async ({ page }) => {
-    await openEnglishExample(page, exampleById('asyncQueue', 'en'))
-    const widths = async (): Promise<number[]> =>
-      page.locator('.piece[data-place="controls"]').evaluate((piece) => [piece, ...piece.querySelectorAll('.controls-graph-room, .traffic-slider, .traffic-input')].map((part) => Math.round(part.getBoundingClientRect().width)))
-    const english = await widths()
-    await page.getByRole('button', { name: '한국어로 바꾸기' }).click()
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
-    expect(english).toEqual(await widths())
-  })
+  // 두 언어의 줄지 않는 글자(Pause · Restart · req/s 와 멈춤 · 처음부터 · 초당)의 폭이 달라 남는 폭도 몇 px 다르다. 글꼴이 넓으면 영어의 단추가 가장 작은 폭에 닿아 그만큼 그래프가 준다
+  const NARROWER = 4
+  // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다. 0.01em 은 영어의 폭이 CI 와 같아지는 값이고, 0.06em 은 카탈로그의 넓은 글꼴이다
+  for (const spacing of ['그대로', '0.01em', '0.06em']) {
+    test(`AC-14 AC-15 조작 조각의 긴 단추가 먼저 줄어, 조각과 숫자 칸의 폭은 한국어 화면과 같고 작은 그래프와 슬라이더는 ${NARROWER}px 넘게 좁지 않다 (글자 사이 ${spacing})`, async ({ page }) => {
+      await openEnglishExample(page, exampleById('asyncQueue', 'en'))
+      if (spacing !== '그대로') await page.addStyleTag({ content: `.piece[data-place='controls'] { letter-spacing: ${spacing}; }` })
+      const piece = page.locator('.piece[data-place="controls"]')
+      const widths = async () => {
+        const [controls, input, graph, slider] = await Promise.all(
+          [piece, piece.locator('.traffic-input'), piece.locator('.controls-graph-room'), piece.locator('.traffic-slider')].map(async (part) => (await boxOf(part)).width),
+        )
+        return { same: [controls, input].map(Math.round), graph, slider }
+      }
+      const english = await widths()
+      await page.getByRole('button', { name: '한국어로 바꾸기' }).click()
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+      const korean = await widths()
+      const measured = JSON.stringify({ english, korean })
+      expect(english.same, measured).toEqual([744, 80])
+      expect(korean.same, measured).toEqual([744, 80])
+      expect(english.graph, measured).toBeGreaterThanOrEqual(korean.graph - NARROWER)
+      expect(english.slider, measured).toBeGreaterThanOrEqual(korean.slider - NARROWER)
+    })
+  }
 })
