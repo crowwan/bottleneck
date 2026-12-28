@@ -180,8 +180,8 @@
   transform: translateY(-50%);
 }
 
-/* 영어 화면(SPEC-021): "Load profile · Duration" 이 먼저 말줄임되고, 작은 그래프 · 슬라이더 · 숫자 칸은 한국어 화면의 폭을 지킨다.
- * 멈춤 단추가 길어지는 끝난 뒤에는 이 단추가 가장 작은 폭이 된 다음에 그래프부터 준다 */
+/* 영어 화면(SPEC-021): 조각이 글자만큼 늘어나 "Load profile · Duration" 이 다 보이고, 작은 그래프 · 슬라이더 · 숫자 칸은 제 폭을 지킨다.
+ * 조각이 더 늘어날 수 없으면 이 단추가 먼저 말줄임되고, 가장 작은 폭이 된 다음에 그래프부터 준다 */
 .traffic-part > .control-button:lang(en) {
   flex: 0 1000000 auto;
   min-width: calc(var(--touch-min) * 1.75);
@@ -193,8 +193,24 @@
   text-overflow: ellipsis;
 }
 
+/* 조각이 늘어날 폭은 flex-basis 가 아니라 width 로 센다. 그래서 두 폭을 같이 적는다 */
 .controls-graph-room:lang(en) {
-  flex-basis: var(--mini-graph-w-en);
+  flex: 0 1000 auto;
+  width: var(--mini-graph-w-en);
+}
+
+.traffic-part > .traffic-slider:lang(en) {
+  flex-basis: auto;
+  width: var(--traffic-slider-piece-w);
+}
+
+/* 끝난 뒤: 멈춤 단추가 가장 긴 이름("Continue at final rate")이 된다. 그래프와 슬라이더가 가장 작은 폭이 되어(한국어 화면에서 주는 것과 같다) 글자는 모두 보인다 */
+.controls-bar:has(.toggle-button > span:last-child[data-shown='true']) > .controls-graph-room:lang(en) {
+  width: var(--mini-graph-min-w);
+}
+
+.controls-bar:has(.toggle-button > span:last-child[data-shown='true']) .traffic-slider:lang(en) {
+  width: var(--traffic-slider-min-w);
 }
 
 .controls-bar .control-button[aria-expanded='true'] {

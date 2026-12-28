@@ -35,6 +35,55 @@
   left: auto;
 }
 
+/* 영어 화면(SPEC-021): 조작 조각이 글자만큼 늘어난다. 틀의 맨 아래 줄을 세 칸으로 나눈다: 왼쪽 아래의 단추 · 조작 조각 · 놓기 조각의 자리.
+ * 양쪽 칸이 남는 폭을 똑같이 가져 조각은 창의 가운데이고, 넓어지면 양쪽의 것에 틈을 두고 멈춘다. 단추의 폭이 배치에 그대로 들어가 글꼴에 기대지 않는다.
+ * 다른 것은 모두 띄운 것(absolute)이라 칸을 차지하지 않는다. 그래프 판은 조작 조각과 같은 칸에서 재어 폭이 같다 */
+.wide-frame:lang(en) {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), 1fr);
+  align-content: end;
+  align-items: end;
+  padding-bottom: var(--piece-edge);
+}
+
+.wide-frame > .wide-tools:lang(en) {
+  position: static;
+  grid-area: 1 / 1;
+  justify-self: start;
+  margin-inline: var(--piece-edge) var(--piece-gap);
+}
+
+/* 단추가 조각 위로 올라가면 왼쪽 칸에는 창 끝의 틈만 남는다 */
+.wide-frame[data-tools='above']:lang(en) {
+  grid-template-columns: minmax(var(--piece-edge), 1fr) minmax(0, max-content) minmax(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), 1fr);
+}
+
+.wide-frame[data-tools='above'] > .wide-tools:lang(en) {
+  position: absolute;
+  grid-area: auto;
+  margin-inline: 0;
+}
+
+.wide-bottom > :is(.piece, .sheet):lang(en) {
+  right: 0;
+  left: 0;
+  grid-column: 2 / 3;
+}
+
+.wide-bottom > .piece:lang(en) {
+  position: relative;
+  bottom: auto;
+  grid-row: 1;
+  max-width: var(--piece-controls-w-en);
+}
+
+/* React Flow 글자표시: 창 끝과 조각 사이의 띠(--piece-edge) 안에 든다. 놓기 조각이 얼마나 길어도 가리지 않는다 */
+.wide-frame .react-flow__attribution {
+  margin-block: 0;
+  padding-block: 0;
+  line-height: var(--leading-tight);
+}
+
 /* 알림: 조작 조각과 같은 폭의 가운데 */
 .wide-bottom > .notice {
   right: max(calc(var(--piece-edge) + var(--rail-w) + var(--piece-gap)), calc((100% - var(--piece-controls-w)) / 2));

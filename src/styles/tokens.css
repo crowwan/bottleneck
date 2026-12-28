@@ -206,7 +206,7 @@
   --mini-graph-down-w: 3px;
   --mini-graph-w: 60px;
   --mini-graph-min-w: 24px;
-  /* 영어 화면(SPEC-021)의 작은 그래프: 한국어 화면에서 남는 폭과 비슷하다(글꼴에 따라 몇 px 다르다). 긴 "Load profile · Duration" 이 먼저 말줄임된다 */
+  /* 영어 화면(SPEC-021)의 작은 그래프: 한국어 화면에서 남는 폭과 비슷하다. 조작 조각이 글자만큼 늘어나므로 남는 폭이 아니라 이 폭이다 */
   --mini-graph-w-en: 64px;
 
   /* 클러스터 칸(SPEC-006, SPEC-012). 좁은 화면의 그래프 아래에 놓일 때의 내용 높이, 카드 안에서 노드 상자들의 가장 큰 높이와 영역 이름표의 폭(SPEC-014),
@@ -321,9 +321,10 @@
   --piece-doc-w: 360px;
   --piece-summary-w: 560px;
   --piece-controls-w: 744px;
-  /* 영어 화면(SPEC-021)의 문서 · 요약의 가장 넓은 폭. 둘의 합이 조각이 가리는 넓이의 상한 12% 를 지킨다(넘치는 이름은 말줄임) */
+  /* 영어 화면(SPEC-021)의 문서 · 요약 · 조작의 가장 넓은 폭. 그 안에서는 글자만큼이고, 셋의 합이 조각이 가리는 넓이의 상한 13% 를 지킨다 */
   --piece-doc-w-en: 328px;
-  --piece-summary-w-en: 448px;
+  --piece-summary-w-en: 540px;
+  --piece-controls-w-en: 860px;
   /* 카드의 폭과, 낮은 창에서도 지키는 높이 */
   --card-w: 288px;
   --card-min-h: 240px;
