@@ -127,6 +127,10 @@ async function expectPiecesApart(page: Page, when: string): Promise<void> {
 
 // 글꼴은 기기마다 다르니 글자 사이를 벌려 넓은 글꼴을 흉내 낸다. 0.01em 은 영어의 폭이 CI(리눅스)와 같아지는 값이고, 0.06em 은 카탈로그의 넓은 글꼴이다
 const FONTS = ['그대로', '0.01em'] as const
+// "말줄임 없이 다 보인다"의 0.01em 은 로컬에서만 본다: CI 의 글꼴이 이미 그 폭이라 또 벌리면 두 번 넓어진다. 조각 사이의 틈은 어느 글꼴에서나 지켜야 해 0.06em 의 테스트가 CI 에서도 본다
+function skipWidenedInCI(spacing: (typeof FONTS)[number]): void {
+  test.skip(Boolean(process.env.CI) && spacing !== '그대로', 'CI 의 글꼴은 이미 이 폭이다')
+}
 async function widen(page: Page, spacing: string): Promise<void> {
   if (spacing !== '그대로') await page.addStyleTag({ content: `:is(.piece, .wide-tools) { letter-spacing: ${spacing}; }` })
 }
@@ -302,6 +306,7 @@ test.describe('SPEC-021 놓기 조각과 조작 조각', () => {
 
   for (const spacing of FONTS) {
     test(`SPEC-021 AC-14 AC-15 1280×720 에서 조작 조각이 글자만큼 늘어나 "Load profile · Duration" 이 다 보이고, 숫자 칸 · 작은 그래프 · 슬라이더는 한국어 화면보다 ${NARROWER}px 넘게 좁지 않다 (글자 사이 ${spacing})`, async ({ page }) => {
+      skipWidenedInCI(spacing)
       await openEnglishExample(page, exampleById('asyncQueue', 'en'))
       await widen(page, spacing)
       expect(await cutTexts(piece(page))).toEqual([])
@@ -342,6 +347,7 @@ test.describe('SPEC-021 조각이 글자만큼 늘어난다', () => {
   for (const [id, spacing] of (['autoscaleApi', 'regionOutage'] as const).flatMap((each) => FONTS.map((font) => [each, font] as const))) {
     const example = exampleById(id, 'en')
     test(`AC-15 "${example.name}": 1280×720 의 처음 화면과 무너진 뒤에 단추와 값의 이름이 말줄임 없이 다 보이고 조각끼리 겹치지 않는다 (글자 사이 ${spacing})`, async ({ page }) => {
+      skipWidenedInCI(spacing)
       await openEnglishExample(page, example)
       await widen(page, spacing)
       const names = page.locator('.piece:is([data-place="summary"], [data-place="controls"])')
@@ -361,6 +367,7 @@ test.describe('SPEC-021 조각이 글자만큼 늘어난다', () => {
 
   for (const spacing of FONTS) {
     test(`AC-15 시험이 끝나 멈춤 단추가 길어지면 그래프와 슬라이더가 좁아져 글자가 다 보인다 (글자 사이 ${spacing})`, async ({ page }) => {
+      skipWidenedInCI(spacing)
       await openEnglishExample(page, exampleById('autoscaleApi', 'en'))
       await widen(page, spacing)
       await page.getByRole('radio').last().check()
