@@ -136,9 +136,11 @@ test.describe('SPEC-021 언어 정하기와 바꾸기', () => {
     await expect(toKorean(page)).toBeFocused()
   })
 
-  test('1280×720 의 한국어 화면에서 놓기 조각의 종류 여덟과 단추 다섯이 스크롤 없이 들고, 누르는 곳이 모두 44 이상이다', async ({ page }) => {
+  test('1280×720 의 한국어 화면에서 놓기 조각의 종류 여덟과 단추 다섯이 스크롤 없이 들고, 누르는 곳이 모두 44 이상이며, 조각의 높이가 앞 버전(622)을 넘지 않는다', async ({ page }) => {
     await visit(page)
     const palette = page.getByRole('region', { name: '놓기' })
+    // 조각이 가리는 넓이의 상한 12% 에 여유가 거의 없다(type-count.spec.ts). 1px 만 커져도 넘을 수 있다
+    expect((await boxOf(palette)).height).toBeLessThanOrEqual(622)
     const buttons = await palette.getByRole('button').all()
     expect(buttons).toHaveLength(13)
     for (const button of buttons) {

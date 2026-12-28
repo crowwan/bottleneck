@@ -97,7 +97,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-stack-tight);
+  /* 줄의 높이가 앞 버전(622)보다 커지지 않게 조금 좁다: 조각이 가리는 넓이의 상한 12% 에 여유가 거의 없다 */
+  gap: calc(var(--space-stack-tight) * 3 / 4);
   flex: none;
   margin: auto var(--space-stack-tight) 0;
   padding-top: var(--space-stack-tight);
