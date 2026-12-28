@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { LEARN_TITLE } from '../learn/learnText'
 import { getItemSafely, writeSafely, type KeyValueStorage } from '../workspace/storage'
 import { CLUSTER_GROUP_TITLE, NODES_GROUP_TITLE } from '../cluster/clusterText'
 import { CALL_GROUP_TITLE } from './connectionLines'
@@ -16,6 +15,8 @@ type FoldGroup = {
   readonly savedAs: string | null // 펼침을 적어 두는 저장소의 키. null 이면 새로 고칠 때 처음으로 돌아간다
 }
 
+// "알아보기" 묶음의 열쇠. 보이는 제목과 떼어 언어를 바꿔도 펼침이 이어진다(SPEC-021)
+export const LEARN_GROUP = 'learn'
 export const LEARN_FOLD_KEY = 'bottleneck.learnFold'
 
 // 접는 묶음의 정의. 모두 접힌 채 시작한다(SPEC-014 AC-26). "알아보기"만 새로 고쳐도 이어진다(SPEC-011 AC-12)
@@ -28,7 +29,7 @@ const FOLD_GROUPS: readonly FoldGroup[] = [
   { title: NODE_GROUP_TITLE, savedAs: null },
   { title: CALL_GROUP_TITLE, savedAs: null },
   { title: CHECK_GROUP_TITLE, savedAs: null },
-  { title: LEARN_TITLE, savedAs: LEARN_FOLD_KEY },
+  { title: LEARN_GROUP, savedAs: LEARN_FOLD_KEY },
 ]
 
 // storage 가 null 이면(쓸 수 없는 브라우저) 이 탭에서만 이어진다

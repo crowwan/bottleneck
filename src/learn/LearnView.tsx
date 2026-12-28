@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { releaseWords } from '../language/words/release'
 import { ENTRY_BY_ID, type EntryId } from './entries'
 import { EntryList, EntrySelect } from './EntryNav'
 import { EntryView } from './EntryView'
@@ -32,7 +33,7 @@ export function LearnView({ entryId, onSelect, wide }: LearnViewProps) {
   return (
     <div className="learn" data-wide={wide}>
       <Nav entryId={entryId} onSelect={onSelect} />
-      <div ref={text} className="learn-text" role="group" aria-label="내용" tabIndex={0}>
+      <div ref={text} className="learn-text" role="group" aria-label={releaseWords().body} tabIndex={0}>
         <EntryView entry={ENTRY_BY_ID[entryId]} onFollow={onFollow} titleRef={title} />
       </div>
     </div>

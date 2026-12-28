@@ -1,37 +1,21 @@
-// 알아보기(SPEC-011)의 화면의 말과, 글을 그릴 조각으로 가르는 순수 함수. 글 자체는 entries.ts 에 있다
+// 알아보기(SPEC-011)의 칸과 단추의 이름, 글을 그릴 조각으로 가르는 순수 함수. 글 자체는 entries.ts 에 있다
+import { learnWords } from '../language/words/learn'
 import { ENTRY_BY_ID, type EntryId, type LearnEntry } from './entries'
 
-export const LEARN_TITLE = '알아보기'
-export const ENTRY_LIST_LABEL = '항목'
-export const RELATED_LABEL = '이어진 항목'
-export const DOC_LABEL = '공식 문서'
-
-/** 글의 네 칸. 보이는 차례 */
-export const ENTRY_FIELDS = [
-  { key: 'role', label: '역할' },
-  { key: 'when', label: '언제 쓰나' },
-  { key: 'care', label: '주의할 점' },
-  { key: 'here', label: '이 앱에서는' },
-] as const satisfies readonly { key: keyof LearnEntry; label: string }[]
+/** 글의 네 칸. 보이는 차례. 머리의 글자는 learnWords().fields */
+export const ENTRY_FIELDS = ['role', 'when', 'care', 'here'] as const satisfies readonly (keyof LearnEntry)[]
 
 /** 설정 패널의 묶음에 보이는 칸. 나머지는 "더 보기"로 여는 창에 있다 */
-export const PANEL_ENTRY_FIELDS = ENTRY_FIELDS.filter(({ key }) => key === 'role' || key === 'when')
-
-export const MORE_LABEL = '더 보기'
+export const PANEL_ENTRY_FIELDS = ['role', 'when'] as const satisfies readonly (typeof ENTRY_FIELDS)[number][]
 
 /** "더 보기"의 접근성 이름: 무엇의 더 보기인지 */
 export function moreName(id: EntryId): string {
-  return `${ENTRY_BY_ID[id].name} ${MORE_LABEL}`
+  return learnWords().moreOf(ENTRY_BY_ID[id].name)
 }
 
 /** 방식 · 정책 옆 단추의 이름("HPA 알아보기") */
 export function learnName(id: EntryId): string {
-  return `${ENTRY_BY_ID[id].name} ${LEARN_TITLE}`
-}
-
-/** 공식 문서 링크의 접근성 이름 */
-export function docLinkName(label: string): string {
-  return `${label}, 새 탭`
+  return learnWords().learnOf(ENTRY_BY_ID[id].name)
 }
 
 export type TextPart = { readonly text: string; readonly code: boolean }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { WHATS_NEW, type ReleaseNote } from './notes'
+import { releaseWords } from '../language/words/release'
+import type { ReleaseNote } from './notes'
 import { ReleaseNoteView } from './ReleaseNoteView'
 import { TitledDialog } from './TitledDialog'
 import { useModalDialog } from './useModalDialog'
@@ -17,7 +18,7 @@ export function WhatsNewDialog({ notes, seen, onClose }: WhatsNewDialogProps) {
   const dialog = useModalDialog(onClose)
   const [seenAtOpen] = useState(seen)
   return (
-    <TitledDialog ref={dialog} title={WHATS_NEW} onClose={() => dialog.current?.close()}>
+    <TitledDialog ref={dialog} title={releaseWords().title} onClose={() => dialog.current?.close()}>
       {notes.map((note) => (
         <ReleaseNoteView key={note.version} note={note} fresh={seenAtOpen !== null && compareVersions(note.version, seenAtOpen) > 0} />
       ))}

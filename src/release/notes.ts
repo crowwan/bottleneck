@@ -1,16 +1,9 @@
 // "새로운 기능"의 글 (SPEC-007 "글"). React·브라우저를 모른다
 // 릴리스할 때 맨 위에 그 버전의 글 묶음을 더한다. CHANGELOG 를 옮기지 않고 무엇을 할 수 있게 됐는지로 새로 쓴다.
-// 영어로 옮길 때 이 파일만 옮기면 되게 글은 여기에만 둔다
-import { versionLabel } from './version'
-
-/** 창의 제목이자 버전 단추 이름의 앞말 */
-export const WHATS_NEW = '새로운 기능'
-
-/** 새 버전 알림의 글("0.2")과 단추 */
-export function newVersionText(version: string): string {
-  return `${versionLabel(version)} 에 새 기능이 있습니다`
-}
-export const VIEW = '보기'
+// 두 언어로 쓴다(SPEC-021): 한국어 글은 여기에, 영어 글은 notesEnglish.ts 에. 한쪽만 더하면 notes.test.ts 가 실패한다.
+// 창의 제목과 알림의 말은 language/words/release.ts
+import { liveOf } from '../language/languageLive'
+import { ENGLISH } from './notesEnglish'
 
 export type ReleaseNote = {
   /** 앞 두 자리("0.2") */
@@ -27,7 +20,7 @@ export type ReleaseNote = {
 }
 
 /** 새 버전부터 */
-export const RELEASE_NOTES: readonly ReleaseNote[] = [
+const KOREAN: readonly ReleaseNote[] = [
   {
     version: '0.5',
     name: '여러 리전',
@@ -210,3 +203,6 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     also: null,
   },
 ]
+
+/** 버전마다의 글 묶음, 새 버전부터. 읽을 때마다 지금 언어의 글을 본다 */
+export const RELEASE_NOTES: readonly ReleaseNote[] = liveOf({ ko: KOREAN, en: ENGLISH })

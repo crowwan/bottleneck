@@ -1,8 +1,11 @@
 // "알아보기"의 글 (SPEC-011 "항목"). React·브라우저를 모른다
-// 원고는 docs/learn/entries.md 다. 글을 고칠 때는 원고부터 고치고 여기에 옮긴다(둘이 다르면 entries.test.ts 가 실패한다)
+// 한국어 글은 여기에, 영어 글은 entriesEnglish.ts 에 있다(SPEC-021). 원고는 docs/learn/entries.md 와 entries.en.md 다.
+// 글을 고칠 때는 두 원고부터 고치고 코드에 옮긴다(다르면 entries.test.ts 가 실패한다)
+import { liveOf } from '../language/languageLive'
+import { ENGLISH } from './entriesEnglish'
 
-/** 묶음. 목록에 보이는 차례 */
-export const ENTRY_GROUPS = ['요소', '연결', '쿠버네티스', '네트워크'] as const
+/** 묶음. 목록에 보이는 차례. 보이는 이름은 language/words/learn.ts */
+export const ENTRY_GROUPS = ['elements', 'connections', 'kubernetes', 'networking'] as const
 
 export type EntryGroup = (typeof ENTRY_GROUPS)[number]
 
@@ -60,11 +63,13 @@ export type LearnEntry = {
 /** 공식 문서로 거는 사이트 */
 export const DOC_SITES = ['docs.aws.amazon.com', 'aws.amazon.com', 'kubernetes.io', 'keda.sh', 'karpenter.sh'] as const
 
-/** id 로 항목 찾기. 적힌 차례가 목록의 차례다. 글의 백틱은 원고 그대로다 */
-export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id: Id } } = {
+/** 한 언어의 글 모두. 적힌 차례가 목록의 차례다. 글의 백틱은 원고 그대로다 */
+export type EntryTable = { readonly [Id in EntryId]: LearnEntry & { readonly id: Id } }
+
+const KOREAN: EntryTable = {
   user: {
     id: 'user',
-    group: '요소',
+    group: 'elements',
     name: '사용자',
     sub: '트래픽 발생원',
     one: '트래픽이 들어오는 곳',
@@ -77,7 +82,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   loadBalancer: {
     id: 'loadBalancer',
-    group: '요소',
+    group: 'elements',
     name: '로드 밸런서 · ALB',
     sub: '로드 밸런서',
     one: '요청을 뒤의 서버들에 나눈다',
@@ -90,7 +95,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   eks: {
     id: 'eks',
-    group: '요소',
+    group: 'elements',
     name: 'EKS',
     sub: '클러스터 · 캔버스의 틀',
     one: '쿠버네티스 클러스터를 AWS 가 운영해 준다',
@@ -103,7 +108,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   lambda: {
     id: 'lambda',
-    group: '요소',
+    group: 'elements',
     name: 'Lambda',
     sub: '컴퓨트 · Lambda',
     one: '요청마다 함수를 실행한다',
@@ -116,7 +121,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   queue: {
     id: 'queue',
-    group: '요소',
+    group: 'elements',
     name: '큐 · SQS',
     sub: '큐',
     one: '보내는 쪽과 처리하는 쪽 사이에 메시지를 쌓아 두는 버퍼',
@@ -129,7 +134,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   cache: {
     id: 'cache',
-    group: '요소',
+    group: 'elements',
     name: '캐시 · ElastiCache',
     sub: '캐시',
     one: '자주 읽는 값을 메모리에 둔다',
@@ -142,7 +147,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   db: {
     id: 'db',
-    group: '요소',
+    group: 'elements',
     name: 'DB · RDS',
     sub: 'DB · RDS 작게 · 보통 · 크게',
     one: '관계형 데이터베이스',
@@ -155,7 +160,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   externalApi: {
     id: 'externalApi',
-    group: '요소',
+    group: 'elements',
     name: '외부 API',
     sub: '외부 API · 외부 AI API',
     one: '밖의 서비스 호출과 그 한도',
@@ -168,11 +173,11 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   route53: {
     id: 'route53',
-    group: '요소',
+    group: 'elements',
     name: 'Route 53',
     sub: '나누는 곳',
     one: '이름을 풀어 사용자를 리전으로 보낸다',
-    role: 'Route 53 은 AWS 의 DNS 서비스다. 도메인 이름에 대한 질의에 IP 주소나 로드 밸런서 같은 AWS 자원을 가리키는 별칭(alias) 레코드로 답하고, 같은 이름에 레코드를 여럿 두면 라우팅 정책에 따라 그 가운데 하나를 골라 답한다. 요청은 Route 53 을 지나가지 않는다 — 클라이언트는 받은 답의 주소로 바로 붙는다.',
+    role: 'Route 53 은 AWS 의 DNS 서비스다. 도메인 이름에 대한 질의에 IP 주소로 답한다. 별칭(alias) 레코드는 로드 밸런서 같은 AWS 자원을 가리키고, Route 53 은 그 자원의 IP 주소로 답한다. 같은 이름에 레코드를 여럿 두면 라우팅 정책에 따라 그 가운데 하나를 골라 답한다. 요청은 Route 53 을 지나가지 않는다 — 클라이언트는 받은 답의 주소로 바로 붙는다.',
     when: '같은 서비스를 여러 리전에 두고 사용자를 어느 리전으로 보낼지 정할 때 쓴다. 지연이 낮은 리전으로 보내거나, 비율로 나누거나, 한 리전이 죽었을 때 다른 리전으로 넘길 수 있다. 리전이 하나여도 도메인 이름을 로드 밸런서에 잇는 데 쓴다.',
     care: 'DNS 의 답은 리졸버와 클라이언트가 TTL 동안 캐시한다. 답을 바꿔도 이미 받아 간 쪽은 TTL 이 끝날 때까지 옛 주소로 붙고, TTL 을 지키지 않는 리졸버도 있다. ELB 를 가리키는 별칭 레코드의 TTL 은 60초로 정해져 있어 바꿀 수 없다.',
     here: '사용자와 리전 사이에 놓는 블록이고 틀 밖에 있다. 한도도 걸리는 시간도 없고 실패하지 않으며, 계산은 사용자가 고른 리전의 요소를 바로 부른 것으로 친다. 레코드는 리전마다 하나이고 정책은 지연 기반 · 가중치 · 장애 조치 셋이다. 질의의 비용과 한도, 리졸버마다 캐시가 다르게 끝나는 것은 세지 않는다.',
@@ -181,20 +186,20 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   call: {
     id: 'call',
-    group: '연결',
+    group: 'connections',
     name: '호출',
     sub: '연결 · 실선',
     one: '응답을 기다리는 요청',
     role: '부르는 쪽이 요청을 보내고 응답이 올 때까지 기다리는 동기 연결이다. 기다리는 동안 부르는 쪽의 동시 처리 자리 하나가 묶여 있다. 그래서 뒤가 느려지면 앞의 한 건이 길어지고, 앞의 처리 한도가 같이 준다.',
     when: '응답이 있어야 다음을 할 수 있는 일 — 조회, 결제 승인, 인증. 결과를 바로 돌려줄 필요가 없는 일은 넣기와 꺼내기로 바꿔 뒤의 속도에서 떼어 낸다.',
     care: '타임아웃이 없으면 뒤의 장애가 앞의 자리를 모두 묶어 장애가 거슬러 번진다. 재시도는 일시적인 실패에는 듣지만 과부하일 때는 부하를 더한다 — 재시도 r 번이면 최악에 (r+1)배이고, 호출이 여러 층이면 층마다 곱해진다. 재시도는 횟수를 정해 두고 exponential backoff 로 간격을 늘리며, 여러 번 해도 결과가 같은(멱등) 연산에만 쓴다.',
-    here: '연결마다 비율 · 타임아웃(기본 3초) · 재시도(기본 0번)를 둔다. 재시도는 기다림 없이 바로 다시 보낸 것으로 계산해, 뒤의 실패 비율이 f 이면 흐르는 양이 1 + f + … + f^r 배가 된다. backoff, jitter, circuit breaker 는 없고 네트워크 지연은 0 이다.',
+    here: '연결마다 비율 · 타임아웃(기본 3초) · 재시도(기본 0번)를 둔다. 재시도는 기다림 없이 바로 다시 보낸 것으로 계산해, 뒤의 실패 비율이 f 이면 흐르는 양이 1 + f + … + f^r 배가 된다. backoff, jitter, circuit breaker 는 없다. 같은 리전 안의 네트워크 지연은 0 이고, 리전을 건너는 호출에만 리전 사이의 왕복 지연이 응답 시간에 더해진다.',
     related: ['enqueue', 'externalApi', 'loadBalancer', 'service'],
     doc: { label: '재시도와 백오프 패턴 — AWS Prescriptive Guidance', url: 'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html' },
   },
   enqueue: {
     id: 'enqueue',
-    group: '연결',
+    group: 'connections',
     name: '넣기와 꺼내기',
     sub: '연결 · 점선',
     one: '큐를 사이에 두고 기다리지 않는 길',
@@ -207,7 +212,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   deployment: {
     id: 'deployment',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'Deployment',
     sub: 'EKS 컴퓨트',
     one: '같은 파드를 몇 개 띄워 둘지 선언하는 오브젝트',
@@ -220,7 +225,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   pod: {
     id: 'pod',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'Pod',
     sub: '클러스터 칸의 작은 네모',
     one: '컨테이너가 도는 가장 작은 단위',
@@ -233,7 +238,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   node: {
     id: 'node',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'Node',
     sub: '클러스터 칸의 상자',
     one: '파드가 놓이는 서버(EKS 에서는 EC2 인스턴스)',
@@ -246,7 +251,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   service: {
     id: 'service',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'Service',
     sub: '연결의 이름표 "Service N/M"',
     one: '파드들 앞의 고정 주소',
@@ -259,7 +264,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   hpa: {
     id: 'hpa',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'HPA',
     sub: '파드 확장 · 사용률 기준',
     one: '지표를 보고 Deployment 의 replicas 를 바꾸는 컨트롤러',
@@ -272,7 +277,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   keda: {
     id: 'keda',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'KEDA',
     sub: '파드 확장 · 큐에 쌓인 것 기준',
     one: '큐 길이 같은 이벤트로 파드를 0개까지 줄이고 늘린다',
@@ -285,7 +290,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   clusterAutoscaler: {
     id: 'clusterAutoscaler',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'Cluster Autoscaler',
     sub: '노드 확장 · Cluster Autoscaler',
     one: '노드 그룹의 노드 수를 늘리고 줄인다',
@@ -298,7 +303,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   karpenter: {
     id: 'karpenter',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'Karpenter',
     sub: '노드 확장 · Karpenter',
     one: 'Pending 파드를 보고 맞는 노드를 바로 띄운다',
@@ -311,7 +316,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   pending: {
     id: 'pending',
-    group: '쿠버네티스',
+    group: 'kubernetes',
     name: 'Pending',
     sub: '클러스터 칸의 주황 점선',
     one: '만들어졌지만 놓일 노드가 없는 파드',
@@ -324,7 +329,7 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   region: {
     id: 'region',
-    group: '네트워크',
+    group: 'networking',
     name: '리전',
     sub: '가장 바깥의 틀',
     one: 'AWS 가 데이터 센터를 묶어 둔 지리적 구역',
@@ -337,33 +342,33 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   availabilityZone: {
     id: 'availabilityZone',
-    group: '네트워크',
+    group: 'networking',
     name: '가용 영역',
     sub: 'VPC 이름표 옆의 2a · 2b · 2c',
     one: '리전 안에서 따로 떨어진 데이터 센터 묶음',
     role: '가용 영역(Availability Zone)은 리전 안에서 서로 떨어져 있는 데이터 센터 묶음이고, 한 영역의 장애가 다른 영역으로 번지지 않게 전원과 네트워크를 따로 둔다. 영역의 코드는 리전 코드에 글자를 붙인 것이다(ap-northeast-2a). 영역마다 실제 위치를 가리키는 AZ ID 가 따로 있다(서울은 apne2-az1 ~ apne2-az4).',
     when: '영역 하나가 멈춰도 서비스가 살게 하려면 같은 것을 둘 이상의 영역에 둔다. ALB 는 서로 다른 영역의 서브넷을 둘 이상 골라야 만들 수 있고, RDS 의 Multi-AZ 는 다른 영역에 대기 인스턴스를 둔다. EKS 에서는 노드를 여러 영역에 두고 파드를 영역에 고르게 퍼뜨린다(topology spread constraints).',
     care: '영역 하나를 잃어도 남은 영역이 트래픽을 다 받을 수 있어야 한다 — 영역 셋에 고르게 두었다면 평소에 3분의 1 을 비워 둔다. 영역 사이를 오가는 트래픽에는 전송 요금이 붙는다. 2025년 11월 전에 만든 계정은 오래된 리전에서 영역의 코드가 가리키는 실제 위치가 계정마다 다를 수 있어, 계정 사이에서 같은 영역을 가리킬 때는 AZ ID 를 쓴다.',
-    here: '서울 리전의 영역은 넷인데 여기서는 셋(2a · 2b · 2c)만 쓴다. 노드를 번호 차례로 돌아가며 나눠 보여 주기만 하고, 클러스터 틀 아래의 띠가 영역마다 노드가 몇인지다. 파드를 영역에 맞춰 놓지 않고, ALB · RDS · 캐시는 영역을 나누지 않는다. 영역 하나가 멈추는 일과 영역 사이의 전송 요금은 없다.',
+    here: '리전마다 영역 셋만 쓴다(서울은 넷 가운데 2a · 2b · 2c). 노드를 번호 차례로 돌아가며 나눠 보여 주기만 하고, 클러스터 틀 아래의 띠가 영역마다 노드가 몇인지다. 파드를 영역에 맞춰 놓지 않고, ALB · RDS · 캐시는 영역을 나누지 않는다. 영역 하나가 멈추는 일과 영역 사이의 전송 요금은 없다.',
     related: ['region', 'subnet', 'node'],
     doc: { label: 'AWS Availability Zones', url: 'https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html' },
   },
   vpc: {
     id: 'vpc',
-    group: '네트워크',
+    group: 'networking',
     name: 'VPC',
     sub: '실선의 틀',
     one: '내 계정만 쓰는 격리된 가상 네트워크',
     role: 'VPC(Virtual Private Cloud)는 리전 하나에 만드는, 논리적으로 격리된 가상 네트워크다. IP 주소 범위(IPv4 CIDR 블록, /16 에서 /28 사이)를 정해 만들고, 그 안을 서브넷으로 나눈다. 라우팅 테이블 · 게이트웨이 · 보안 그룹으로 무엇이 어디와 통신할 수 있는지를 정한다.',
     when: 'EC2 인스턴스, EKS 의 노드와 파드, RDS, ElastiCache 처럼 네트워크 인터페이스를 갖는 리소스는 VPC 안에 놓인다. 환경(운영 · 개발)이나 시스템을 네트워크로 갈라야 할 때 VPC 를 나눈다. SQS 같은 서비스는 VPC 밖에 있고, VPC 안에서 인터넷을 거치지 않고 부르려면 VPC 엔드포인트를 둔다.',
     care: '주소 범위는 처음에 넉넉히 잡는다 — 처음 만든 블록은 크기를 늘리거나 줄일 수 없고(블록을 더할 수는 있다), 다른 VPC 나 사내 망과 잇게 되면 범위가 겹치지 않아야 한다. EKS 는 파드마다 VPC 의 IP 주소를 쓰므로 주소가 서버 수보다 훨씬 빨리 준다. 리전마다 VPC 는 기본 5개까지다(늘릴 수 있다).',
-    here: 'VPC 는 하나이고 틀로만 그린다. 로드 밸런서 · 컴퓨트 · 캐시 · DB 가 그 안에, SQS 는 밖에 놓인다. 주소 범위와 주소가 모자라는 일, 보안 그룹, 라우팅, NAT 게이트웨이와 VPC 엔드포인트는 없다 — 이어 놓은 요소끼리는 늘 통신이 된다.',
+    here: 'VPC 는 리전마다 하나이고 틀로만 그린다. 로드 밸런서 · 컴퓨트 · 캐시 · DB 가 그 안에, SQS 는 밖에 놓인다. 주소 범위와 주소가 모자라는 일, 보안 그룹, 라우팅, NAT 게이트웨이와 VPC 엔드포인트는 없다 — 이어 놓은 요소끼리는 늘 통신이 된다.',
     related: ['subnet', 'region', 'eks'],
     doc: { label: 'Amazon VPC 란', url: 'https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html' },
   },
   subnet: {
     id: 'subnet',
-    group: '네트워크',
+    group: 'networking',
     name: '서브넷',
     sub: '틀 안의 옅은 면',
     one: 'VPC 의 주소 범위를 나눈 조각, 바깥과 닿는 정도가 여기서 갈린다',
@@ -376,37 +381,37 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
   routingPolicy: {
     id: 'routingPolicy',
-    group: '네트워크',
+    group: 'networking',
     name: '라우팅 정책',
     sub: 'Route 53 이 고르는 법',
     one: '같은 이름의 레코드 가운데 무엇으로 답할지 정한다',
     role: '지연 기반(latency)은 AWS 가 모아 둔 지연 데이터로 사용자에게 지연이 가장 낮은 리전의 레코드로 답한다. 가중치(weighted)는 레코드마다 적은 가중치를 전체 합으로 나눈 비율만큼 답한다. 장애 조치(failover)는 primary 가 건강하면 primary 로만 답하고, 건강하지 않으면 secondary 로 답한다.',
     when: '사용자가 여러 대륙에 있고 응답 시간을 줄이려면 지연 기반을 쓴다. 새 리전이나 새 버전에 트래픽을 조금씩 옮기거나 리전의 크기가 다르면 가중치를 쓴다. 한 리전만 평소에 받고 다른 리전은 대기시키는 구성(active-passive)에는 장애 조치를 쓴다.',
-    care: '지연 기반은 지리적으로 가까운 리전이 아니라 지연이 낮은 리전을 고르고, 지연은 시간이 지나면 바뀌므로 같은 사용자의 답이 달라질 수 있다. 가중치 0 은 보내지 않는다는 뜻이지만, 0 보다 큰 레코드가 모두 건강하지 않으면 0 인 레코드로 답한다. 건강하지 않은 리전을 저절로 빼는 것은 레코드에 상태 확인을 붙였을 때만 된다.',
+    care: '지연 기반은 지리적으로 가까운 리전이 아니라 지연이 낮은 리전을 고르고, 지연은 시간이 지나면 바뀌므로 같은 사용자의 답이 달라질 수 있다. 가중치 0 은 보내지 않는다는 뜻이지만, 0 보다 큰 레코드가 모두 건강하지 않으면 0 인 레코드로 답한다. 건강하지 않은 리전을 저절로 빼는 것은 레코드에 상태 확인을 붙였거나, 별칭 레코드에 Evaluate Target Health 를 켰을 때만 된다.',
     here: 'Route 53 의 카드에서 셋 가운데 하나를 고른다. 지연 기반은 사용자의 위치와 리전 사이의 지연 표에서 가장 낮은 리전을 고르고, 표의 값은 바뀌지 않는다. 가중치는 0~255 의 정수이고 모두 0 이면 고르게 나눈다. 지리 기반 같은 다른 정책과, 정책을 겹쳐 쓰는 것은 없다.',
     related: ['route53', 'region', 'healthCheck', 'failover'],
     doc: { label: 'Choosing a routing policy', url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html' },
   },
   healthCheck: {
     id: 'healthCheck',
-    group: '네트워크',
+    group: 'networking',
     name: '상태 확인',
     sub: 'Route 53 health check',
     one: '엔드포인트가 답하는지를 주기적으로 물어 건강함을 판정한다',
     role: 'Route 53 의 상태 확인은 여러 곳의 확인 지점에서 엔드포인트에 일정한 간격으로 요청을 보낸다. 연속으로 실패한 횟수가 실패 임계값에 이르면 건강하지 않다고 판정하고, 같은 횟수만큼 연속으로 성공하면 다시 건강하다고 판정한다. 레코드에 상태 확인을 붙이면 Route 53 은 건강하지 않은 레코드를 빼고 답한다.',
     when: '리전이나 엔드포인트가 죽었을 때 트래픽이 저절로 다른 곳으로 가게 하려면 레코드마다 붙인다. 간격은 기본 30초이고 10초로 줄일 수 있으며, 실패 임계값은 기본 3번이고 1~10번에서 고른다. 판정까지 걸리는 시간은 간격 × 임계값이라 기본값이면 90초다.',
-    care: '상태 확인이 없는 레코드는 늘 건강한 것으로 친다 — 죽은 리전으로도 계속 답한다. 지연 기반과 가중치에서 모든 레코드가 건강하지 않으면 Route 53 은 모두 건강한 것으로 치고 평소대로 답하므로, 트래픽이 끊기지 않고 가서 실패한다. 임계값을 낮추면 빨리 알아채지만 잠깐의 오류에도 리전이 빠졌다 들어왔다 한다.',
+    care: '상태 확인이 없는 레코드는 늘 건강한 것으로 친다 — 죽은 리전으로도 계속 답한다. ELB 를 가리키는 별칭 레코드는 Evaluate Target Health 를 켜면 상태 확인을 따로 만들지 않아도 ELB 의 상태를 따른다. 지연 기반과 가중치에서 모든 레코드가 건강하지 않으면 Route 53 은 모두 건강한 것으로 치고 평소대로 답하므로, 트래픽이 끊기지 않고 가서 실패한다. 임계값을 낮추면 빨리 알아채지만 잠깐의 오류에도 리전이 빠졌다 들어왔다 한다.',
     here: 'Route 53 의 카드에서 켜고 끄며 모든 리전에 같은 값이 쓰인다. 리전에 건 장애가 시작하고 간격 × 임계값 뒤에 건강하지 않다고 판정되고, 장애가 끝나면 같은 시간 뒤에 건강하다고 판정된다. 확인 지점 여럿의 합산, 응답을 기다리는 한도, ELB 쪽의 상태를 따르는 Evaluate Target Health 는 보지 않는다.',
     related: ['route53', 'routingPolicy', 'failover'],
     doc: { label: 'How Amazon Route 53 determines whether a health check is healthy', url: 'https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html' },
   },
   failover: {
     id: 'failover',
-    group: '네트워크',
+    group: 'networking',
     name: '넘어가기',
     sub: '페일오버',
     one: '죽은 리전으로 가던 트래픽이 남은 리전으로 옮겨 간다',
-    role: 'DNS 로 넘어가는 과정은 두 단계다. 상태 확인이 리전을 건강하지 않다고 판정해 Route 53 이 답을 바꾸고, 그 뒤 리졸버와 클라이언트의 캐시가 TTL 만큼 지나 새 답을 받아 간다. AWS 가 적은 식은 넘어가는 시간 = TTL + 간격 × 임계값이고, 상태 확인의 기본값(30초 × 3번)과 ELB 별칭의 TTL 60초면 150초다.',
+    role: 'DNS 로 넘어가는 과정은 두 단계다. 상태 확인이 리전을 건강하지 않다고 판정해 Route 53 이 답을 바꾸고, 그 뒤 리졸버와 클라이언트의 캐시가 TTL 만큼 지나 새 답을 받아 간다. AWS 블로그에 나오는 식은 넘어가는 시간 = TTL + 간격 × 임계값이고, 상태 확인의 기본값(30초 × 3번)과 ELB 별칭의 TTL 60초면 150초다.',
     when: '리전 하나가 멈춰도 서비스가 살아야 할 때 리전을 둘 이상 두고 넘어가게 한다. 얼마나 빨리 넘어가야 하는지에서 간격과 임계값을 정하고, 넘어온 트래픽을 남은 리전이 받아 낼 수 있는지를 같이 본다.',
     care: '판정 전에는 죽은 리전으로 간 요청이 모두 실패하고, 판정 뒤에도 캐시가 끝나지 않은 클라이언트는 계속 죽은 리전으로 간다. 남은 리전은 평소보다 많은 트래픽을 한꺼번에 받으므로 미리 여유를 두지 않으면 자동 확장이 따라올 때까지 넘친다. 넘어간 사용자는 더 먼 리전에 붙어 응답 시간이 길어지고, 데이터를 리전 사이에 복제해 두지 않았으면 넘어가도 쓸 수 없다.',
     here: '판정부터 TTL 60초 동안 죽은 리전의 몫이 고르게 줄며 옮겨 간다고 친다(캐시가 끝나는 때가 고르게 퍼졌다는 어림). 되돌아올 때도 같은 식이다. 장애 동안 그 리전으로 간 요청은 바로 실패하고, 데이터의 복제와 쓰기 리전, TTL 을 지키지 않는 리졸버는 없다.',
@@ -415,11 +420,19 @@ export const ENTRY_BY_ID: { readonly [Id in EntryId]: LearnEntry & { readonly id
   },
 }
 
+type EntrySection = { readonly group: EntryGroup; readonly entries: readonly LearnEntry[] }
+
+function sectionsOf(table: EntryTable): readonly EntrySection[] {
+  return ENTRY_GROUPS.map((group) => ({ group, entries: Object.values(table).filter((entry) => entry.group === group) }))
+}
+
+// 아래 셋은 읽을 때마다 지금 언어의 글을 본다. 꺼낸 글자를 모듈의 상수로 굳히지 않는다
+
+/** id 로 항목 찾기 */
+export const ENTRY_BY_ID: EntryTable = liveOf({ ko: KOREAN, en: ENGLISH })
+
 /** 항목 모두, 목록의 차례 */
-export const ENTRIES: readonly LearnEntry[] = Object.values(ENTRY_BY_ID)
+export const ENTRIES: readonly LearnEntry[] = liveOf<readonly LearnEntry[]>({ ko: Object.values(KOREAN), en: Object.values(ENGLISH) })
 
 /** 묶음마다의 항목, 목록의 차례 */
-export const ENTRY_SECTIONS: readonly { readonly group: EntryGroup; readonly entries: readonly LearnEntry[] }[] = ENTRY_GROUPS.map((group) => ({
-  group,
-  entries: ENTRIES.filter((entry) => entry.group === group),
-}))
+export const ENTRY_SECTIONS: readonly EntrySection[] = liveOf({ ko: sectionsOf(KOREAN), en: sectionsOf(ENGLISH) })

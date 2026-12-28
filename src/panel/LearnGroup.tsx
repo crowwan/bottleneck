@@ -1,9 +1,10 @@
+import { learnWords } from '../language/words/learn'
 import { ENTRY_BY_ID, type EntryId } from '../learn/entries'
 import { EntryText } from '../learn/EntryText'
-import { LEARN_TITLE, PANEL_ENTRY_FIELDS } from '../learn/learnText'
+import { PANEL_ENTRY_FIELDS } from '../learn/learnText'
 import { FieldGroup } from './fields'
 import { MoreButton } from './LearnOpener'
-import type { GroupFolds } from './useGroupFolds'
+import { LEARN_GROUP, type GroupFolds } from './useGroupFolds'
 
 type LearnGroupProps = {
   entryId: EntryId
@@ -15,11 +16,11 @@ type LearnGroupProps = {
 export function LearnGroup({ entryId, folds, onLearn }: LearnGroupProps) {
   const entry = ENTRY_BY_ID[entryId]
   return (
-    <FieldGroup title={LEARN_TITLE} fold={{ summary: entry.one, open: folds.isOpen(LEARN_TITLE), onToggle: () => folds.toggle(LEARN_TITLE) }}>
+    <FieldGroup title={learnWords().title} fold={{ summary: entry.one, open: folds.isOpen(LEARN_GROUP), onToggle: () => folds.toggle(LEARN_GROUP) }}>
       <dl className="panel-learn">
-        {PANEL_ENTRY_FIELDS.map(({ key, label }) => (
+        {PANEL_ENTRY_FIELDS.map((key) => (
           <div key={key}>
-            <dt>{label}</dt>
+            <dt>{learnWords().fields[key]}</dt>
             <dd>
               <EntryText text={entry[key]} />
             </dd>
