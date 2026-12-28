@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bottleneck 영어로 보기 시안</title>
+<meta name="claude:search" content="인프라 플레이그라운드 bottleneck 영어로 보기(i18n) 시안. 옮길 글의 범위(화면 글자 · 알아보기 글 · 새로운 기능 글 · README), 언어를 바꾸는 곳(놓기 조각의 단추 · 이름 메뉴 · 문서 조각), 처음 열 때의 언어, v0.6 에서의 순서를 고른다. 같은 화면을 한국어와 영어로 바꿔 보고, 이 앱의 말을 영어로 옮긴 표를 본다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  /* 배치: 맨 위에 고를 것 넷, 아래로 만져 보기(화면 · 알아보기 창) → 옮길 글의 양 → 순서 → 말의 표 → 정해 두려는 것 */
+  --page:#FFFFFF; --ink:#1C1E21; --muted:#5F6670; --rule:#DFE2E6; --soft:#F4F5F7; --accent:#1D4ED8;
+  --canvas:#F3F4F6; --grid:#D3D7DD; --line:#CDD1D7; --down:#C81E1E; --road:#B9BEC7;
+  --font:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font-size:26px;line-height:1.3;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.top,.sec{display:flex;flex-direction:column;gap:10px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* 고르기 */
+.pick{border:1px solid var(--rule);border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;background:var(--soft)}
+.pick fieldset{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pick legend{padding:0;font-weight:700;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--rule);border-radius:10px;background:#fff;cursor:pointer;min-height:44px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt:has(input:disabled){opacity:.55;cursor:default}
+.opt input{margin:3px 0 0;width:16px;height:16px;accent-color:var(--ink);flex:none}
+.opt small{display:block;font-size:13px;color:var(--muted)}
+.rec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;vertical-align:1px}
+.memo{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:56px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;resize:vertical;color:var(--ink)}
+#status{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:21px}
+#status.bad{color:var(--down)}
+
+/* 만져 보기 */
+.look{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:#fff}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px}
+.tabs button{border:1px solid var(--rule);background:#fff;border-radius:999px;padding:7px 14px;min-height:40px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;border-top:1px solid var(--rule);font-size:14px;min-height:60px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:8px 12px;min-height:40px;cursor:pointer;border-left:1px solid var(--rule)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+.open{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto;color:var(--muted)}
+.open span{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;background:#fff;color:var(--ink);white-space:nowrap}
+.open span b{font-weight:600}
+.scroll{overflow-x:auto;border-top:1px solid var(--rule);background:var(--canvas)}
+.hint{padding:10px 16px 12px;font-size:14px;border-top:1px solid var(--rule)}
+.hint small{display:block;color:var(--muted);font-size:13px}
+
+/* 앱 화면의 그림 */
+.app{position:relative;width:1000px;height:612px;margin:0 auto;font-size:13px;line-height:1.3;letter-spacing:0;
+  background-image:radial-gradient(var(--grid) 1px,transparent 1.2px);background-size:20px 20px}
+.app *{white-space:nowrap}
+.pc{position:absolute;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);display:flex;align-items:center;gap:12px;padding:0 12px;height:44px}
+.pc b{font-weight:700}
+.pc .mu{color:var(--muted)}
+.pc .chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.pc .bad{color:var(--down);font-weight:700}
+.flip{border:1px solid var(--ink);background:#fff;border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;min-width:34px;height:30px;padding:0 6px}
+.flip:hover{background:var(--ink);color:#fff}
+.mini{display:inline-flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.mini button{border:0;background:#fff;padding:0 8px;height:28px;font-size:12px;font-weight:600;cursor:pointer}
+.mini button[aria-pressed=true]{background:var(--ink);color:#fff}
+.rail{position:absolute;right:14px;top:66px;width:62px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.rail .k{width:54px;min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;text-align:center;white-space:normal;line-height:1.15;position:relative;padding:3px 0}
+.rail .k i{position:absolute;right:3px;top:1px;font-style:normal;font-size:9.5px;color:var(--muted)}
+.rail .k svg{width:16px;height:16px;margin-bottom:1px}
+.rail hr{width:44px;border:0;border-top:1px solid var(--rule);margin:3px 0}
+.rail .t{width:34px;height:30px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;margin:2px 0}
+.ic{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fr{position:absolute;border:1.3px dashed #8A919C;border-radius:14px}
+.vp{position:absolute;border:1.2px solid #7B828D;border-radius:12px}
+.sb{position:absolute;background:#FAFAFB;border-radius:10px}
+.fl{position:absolute;font-size:10.5px;color:var(--muted)}
+.bk{position:absolute;width:84px;height:78px;background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.bk svg{width:26px;height:26px}
+.bk .tr{width:56px;height:4px;border-radius:2px;background:#E9EBEE;overflow:hidden}
+.bk .tr u{display:block;height:100%;background:var(--ink)}
+.bk .nu{font-size:11.5px;font-weight:700}
+.bk .nm{position:absolute;top:100%;margin-top:4px;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--muted)}
+.bk .bd{position:absolute;bottom:100%;margin-bottom:5px;left:50%;transform:translateX(-50%);background:var(--down);color:#fff;border-radius:999px;font-size:10.5px;font-weight:700;padding:1px 8px}
+.bk.down{border:2px dashed var(--down)} .bk.down .ic{stroke:var(--down)} .bk.down .tr u{background:var(--down)} .bk.down .nu{color:var(--down)}
+.ln{position:absolute;height:6px;background:var(--road)}
+.ln::after{content:'';position:absolute;right:-1px;top:-4px;border-left:9px solid var(--ink);border-top:7px solid transparent;border-bottom:7px solid transparent}
+.cd{position:absolute;left:14px;top:66px;width:214px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:12px;display:flex;flex-direction:column;gap:7px}
+.cd h3{margin:0;font-size:14px}
+.cd h4{margin:4px 0 0;font-size:11px;font-weight:600;color:var(--muted)}
+.cd .row{display:flex;justify-content:space-between;gap:8px}
+.cd .row span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.btn2{border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 12px;height:36px;display:inline-flex;align-items:center}
+.btn2.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.mn{position:absolute;left:14px;top:62px;width:290px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:8px;display:flex;flex-direction:column;gap:2px;z-index:2}
+.mn h4{margin:6px 8px 2px;font-size:11px;font-weight:600;color:var(--muted)}
+.mn .r{padding:8px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mn .r.cur{background:var(--soft);font-weight:600}
+.mn hr{border:0;border-top:1px solid var(--rule);margin:4px 0;width:100%}
+.dim{position:absolute;inset:0;background:rgba(28,30,33,.28)}
+.dg{position:absolute;left:170px;top:44px;width:660px;height:524px;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.2);display:flex;flex-direction:column;overflow:hidden}
+.dg header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--rule);font-size:16px;font-weight:700}
+.dg .body{display:flex;flex:1;min-height:0}
+.dg nav{width:190px;border-right:1px solid var(--rule);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.dg nav h4{margin:4px 8px;font-size:11px;font-weight:600;color:var(--muted)}
+.dg nav span{padding:6px 8px;border-radius:8px}
+.dg nav span.cur{background:var(--soft);font-weight:600}
+.dg article{flex:1;padding:16px 20px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.55}
+.dg article *{white-space:normal}
+.dg article h3{margin:0;font-size:18px}
+.dg article h4{margin:6px 0 0;font-size:12px;color:var(--muted);font-weight:600}
+.dg article .one{font-weight:600}
+.dg article .only{margin-top:auto;border:1px dashed var(--down);color:var(--down);border-radius:8px;padding:6px 10px;font-size:12.5px}
+
+/* 옮길 글의 양 */
+.bars{display:grid;grid-template-columns:max-content 1fr max-content;gap:8px 14px;align-items:center;font-size:14px}
+.bars .bar{height:18px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bars .bar u{display:block;height:100%;background:var(--ink);border-radius:4px}
+.bars .off{opacity:.38}
+.bars small{color:var(--muted)}
+.bars .n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;border:1px solid var(--rule);font-size:12px;color:var(--muted)}
+.tag.in{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* 순서 */
+.road2{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.ver{flex:1 1 240px;border:1px solid var(--rule);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ver b{font-size:13px;color:var(--muted)}
+.ver span{border:1px solid var(--ink);border-radius:10px;padding:8px 10px;font-weight:600}
+.ver span.l{background:var(--ink);color:#fff}
+.ver small{color:var(--muted);font-size:13px}
+
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:600px}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+td:nth-child(2){font-weight:600}
+td small{color:var(--muted);font-weight:400}
+.tables{overflow-x:auto}
+.fixed{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px 20px;font-size:14px}
+.fixed li{padding-left:12px;border-left:2px solid var(--rule)}
+.fixed li small{display:block;color:var(--muted);font-size:13px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:var(--soft);border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>영어로도 보기</h1>
+    <p class="lead">i18n 시안입니다. 넷을 고르면 아래 그림이 그 방식으로 바뀝니다. 그림 속의 언어 단추를 눌러도 됩니다.</p>
+  </header>
+
+  <form class="pick" id="pick" aria-label="고를 것 넷">
+    <fieldset>
+      <legend>① 옮길 글</legend>
+      <label class="opt"><input type="radio" name="scope" value="ui"><span>화면 글자와 예시만<small>알아보기 · 새로운 기능의 글은 영어 화면에서도 한국어</small></span></label>
+      <label class="opt"><input type="radio" name="scope" value="text"><span>+ 알아보기 · 새로운 기능 글<small>앱 안에서는 한국어가 남지 않는다</small></span></label>
+      <label class="opt"><input type="radio" name="scope" value="readme"><span>+ README 영어판<span class="rec">추천</span><small>레포에 처음 오는 사람이 읽는 글까지</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>② 언어를 바꾸는 곳</legend>
+      <label class="opt"><input type="radio" name="where" value="rail"><span>놓기 조각의 단추<span class="rec">추천</span><small>한국어를 못 읽어도 "EN" 은 보인다</small></span></label>
+      <label class="opt"><input type="radio" name="where" value="menu"><span>이름 메뉴 안<small>늘 보이는 것은 늘지 않지만, 찾으려면 메뉴를 열어야 한다</small></span></label>
+      <label class="opt"><input type="radio" name="where" value="top"><span>문서 조각의 버전 곁<small>가장 잘 보이고, 왼쪽 위 조각이 그만큼 넓어진다</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>③ 처음 열 때의 언어</legend>
+      <label class="opt"><input type="radio" name="first" value="browser"><span>브라우저의 언어를 따른다<span class="rec">추천</span><small>한국어 브라우저만 한국어, 그 밖은 영어. 바꾸면 기억한다</small></span></label>
+      <label class="opt"><input type="radio" name="first" value="ko"><span>늘 한국어로 연다<small>영어는 직접 바꾼 사람에게만</small></span></label>
+    </fieldset>
+    <fieldset>
+      <legend>④ 순서</legend>
+      <label class="opt"><input type="radio" name="order" value="first"><span>v0.6 은 영어로 보기만<span class="rec">추천</span><small>파일 100여 개를 건드려서, 다른 기능과 같이 가면 서로 부딪힌다</small></span></label>
+      <label class="opt"><input type="radio" name="order" value="same"><span>v0.6 에 파드의 상태와 이벤트도<small>영어로 보기를 먼저 넣고 이어서. 릴리스가 커진다</small></span></label>
+      <label class="opt"><input type="radio" name="order" value="later"><span>파드의 상태와 이벤트 먼저<small>영어로 보기는 v0.7. 그동안 옮길 글이 더 는다</small></span></label>
+    </fieldset>
+    <label class="memo">다르게 하고 싶은 것<textarea id="note" placeholder="예: 알아보기 글은 한국어로만 두고 싶다"></textarea></label>
+    <div id="status" role="status"></div>
+  </form>
+
+  <section class="look" aria-label="만져 보기">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="ctl" id="ctl"></div>
+    <div class="scroll"><div class="app" id="app"></div></div>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <section class="sec">
+    <h2>옮길 글의 양</h2>
+    <div class="bars" id="bars"></div>
+    <p class="lead" id="barsNote"></p>
+  </section>
+
+  <section class="sec">
+    <h2>순서</h2>
+    <div class="road2" id="road"></div>
+  </section>
+
+  <section class="sec">
+    <h2>이 앱의 말을 영어로</h2>
+    <p class="lead">쿠버네티스와 AWS 의 말(Deployment · Pending · HPA · Route 53)은 두 언어에서 같습니다. 아래는 이 앱이 지은 말입니다. <b>2026-12-28 에 방향을 바꿨습니다</b>: 자리에 맞춰 줄인 말 대신 실제로 쓰는 개발 용어를 쓰고, 길어서 넘치면 말줄임(…)합니다. 표는 그 방향으로 다시 적은 것이고 전체 표는 SPEC-021 에 있습니다. 위의 만져 보기 그림은 처음 안의 말 그대로입니다.</p>
+    <div class="tables"><table>
+      <thead><tr><th>한국어</th><th>영어(안)</th><th>메모</th></tr></thead>
+      <tbody>
+        <tr><td>모두 버팀</td><td>All healthy</td><td>위 줄의 답</td></tr>
+        <tr><td>먼저 무너진 곳 · 먼저 무너짐</td><td>Bottleneck</td><td>앱의 이름과 같은 말</td></tr>
+        <tr><td>원인 · 따라 무너짐</td><td>Root cause · Cascading failure</td><td></td></tr>
+        <tr><td>괜찮음 · 아슬아슬 · 무너짐</td><td>Healthy · Near capacity · Overloaded</td><td>상태 셋</td></tr>
+        <tr><td>밀림 · 밀려 있음</td><td>Backlog · Backlogged</td><td>큐에 일이 쌓이는 것. 무너짐은 아니다</td></tr>
+        <tr><td>처리 한도 · 사용률</td><td>Capacity · Utilization</td><td></td></tr>
+        <tr><td>동시 처리 수 · 처리 중인 건수</td><td>Concurrency · In-flight requests</td><td></td></tr>
+        <tr><td>대기열</td><td>Request queue</td><td>요소 "큐(Queue)"와 갈라야 한다</td></tr>
+        <tr><td>발생원</td><td>Traffic source</td><td>종류의 이름. 블록의 이름은 Users</td></tr>
+        <tr><td>나누는 곳</td><td>DNS</td><td>Route 53 의 종류 이름</td></tr>
+        <tr><td>넣기 · 꺼내기</td><td>Enqueue · Dequeue</td><td>연결의 방식</td></tr>
+        <tr><td>상태 확인 · 넘어가기 · 판정 · 다 넘어감</td><td>Health check · Failover · Marked unhealthy · Failover complete</td><td>그래프의 세로선</td></tr>
+        <tr><td>모양: 일정 · 서서히 · 갑자기 · 계단 · 몰아서</td><td>Load profile: Constant · Ramp-up · Spike · Step · Burst</td><td>부하 테스트</td></tr>
+        <tr><td>못 따라간 동안</td><td>Scaling lag</td><td></td></tr>
+        <tr><td>쉬는 중 · 늘리는 중</td><td>Scaled to zero · Scaling up</td><td></td></tr>
+        <tr><td>끼워 넣기 · 바꾼 흔적</td><td>Insert · Change highlight</td><td></td></tr>
+        <tr><td>방금 것</td><td>Previous document</td><td>이름 메뉴의 첫 줄</td></tr>
+        <tr><td>전체 보기 · 정리</td><td>Zoom to fit · Auto layout</td><td></td></tr>
+        <tr><td>알아보기 · 새로운 기능</td><td>Learn · What's new</td><td></td></tr>
+        <tr><td>초당 500 · 3.0초 · $1.61/시간</td><td>500 req/s · 3.0 s · $1.61/hr</td><td>숫자는 같고 단위만</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="sec">
+    <h2>고르지 않고 이렇게 두려는 것</h2>
+    <ul class="fixed">
+      <li>라이브러리를 더하지 않는다<small>타입이 있는 사전 하나. 한 언어에 빠진 글이 있으면 빌드가 안 된다</small></li>
+      <li>직접 적은 이름은 옮기지 않는다<small>요소 · 문서의 이름. 예시는 연 언어의 이름으로 생긴다</small></li>
+      <li>저장한 파일은 그대로다<small>언어는 파일에 들지 않고, 고른 언어만 브라우저에 남는다</small></li>
+      <li>주소에 <code>?lang=en</code> 을 붙이면 영어로 열린다<small>README 영어판의 링크용. <code>/en</code> 같은 갈래는 두지 않는다</small></li>
+      <li>테스트는 한국어로 고정한다<small>영어는 "빠진 글 없음"과 "폭 셋에서 넘치지 않음"만 따로 본다</small></li>
+      <li>영어는 실제로 쓰는 개발 용어로, 넘치면 말줄임<small>자리에 맞춰 말을 줄이지 않는다. 넘치는 이름은 …으로 자르고 올리면 전체가 뜬다. 숫자는 자르지 않는다. 조각이 캔버스를 가리는 넓이의 상한 12%(지금 11.98%)는 영어 화면에도 같다</small></li>
+      <li>화면 읽기 프로그램의 문장도 옮긴다<small>문서의 언어 표시(<code>lang</code>)도 같이 바뀐다</small></li>
+      <li>알아보기의 영어 글은 영어 공식 문서와 다시 견준다<small>한국어 원고 곁에 영어 원고를 둔다</small></li>
+    </ul>
+    <p class="lead">다르게 하고 싶으면 위의 메모 칸에 적어 주세요.</p>
+  </section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const KEYS=['scope','where','first','order'];
+const REC={scope:'readme',where:'rail',first:'browser',order:'first'};
+const picks={...REC,note:''};
+const st={tab:'screen',lang:'ko',down:false};
+
+const S={
+ ko:{ex:'큐로 나눈 비동기 작업',ok:'모두 버팀',fd:'먼저 무너진 곳',rt:'응답 시간',er:'오류율',hr:'/시간',sec:'초',
+  kinds:['발생원','로드 밸런서','컴퓨트','큐','캐시','DB','외부 API','나누는 곳'],
+  user:'사용자',api:'API 서버',per:n=>'초당 '+n,region:'리전',pub:'퍼블릭 서브넷',priv:'프라이빗 서브넷',az:'가용 영역',
+  fit:'전체 보기',tidy:'정리',pause:'멈춤',restart:'처음부터',x:'배',rate:'초당',shape:'모양 · 길이',
+  now:'지금',util:'사용률',set:'설정',product:'제품',big:'RDS 크게',cap:'처리 한도',to:'타임아웃',learn:'알아보기',
+  first:'먼저 무너짐',casc:'따라 무너짐',examples:'예시',blank:'빈 캔버스',file:'파일로 내보내기',langRow:'언어',
+  ex2:'API 서버 + DB',ex3:'자동 확장하는 API',
+  dTitle:'알아보기',dEl:'요소',dList:['사용자','로드 밸런서 · ALB','EKS','Lambda','큐 · SQS','캐시 · ElastiCache','DB · RDS'],
+  hRole:'역할',hWhen:'언제 쓰나'},
+ en:{ex:'Async jobs through a queue',ok:'All holding',fd:'First to fail',rt:'Response time',er:'Error rate',hr:'/hr',sec:'s',
+  kinds:['Source','Load balancer','Compute','Queue','Cache','DB','External API','DNS routing'],
+  user:'User',api:'API server',per:n=>n+'/s',region:'Region',pub:'Public subnet',priv:'Private subnet',az:'AZ',
+  fit:'Fit view',tidy:'Tidy up',pause:'Pause',restart:'Restart',x:'×',rate:'/s',shape:'Shape · Length',
+  now:'Now',util:'Utilization',set:'Settings',product:'Product',big:'RDS large',cap:'Capacity',to:'Timeout',learn:'Learn',
+  first:'First to fail',casc:'Cascaded',examples:'Examples',blank:'Blank canvas',file:'Export to file',langRow:'Language',
+  ex2:'API server + DB',ex3:'Autoscaling API',
+  dTitle:'Learn',dEl:'Elements',dList:['User','Load balancer · ALB','EKS','Lambda','Queue · SQS','Cache · ElastiCache','DB · RDS'],
+  hRole:'What it does',hWhen:'When to use it'}
+};
+const ENTRY={
+ ko:{t:'큐 · SQS',one:'보내는 쪽과 처리하는 쪽 사이에 메시지를 쌓아 두는 버퍼',
+  role:'보내는 쪽은 메시지를 넣고 바로 돌아가고, 처리하는 쪽(워커)이 자기 속도로 꺼내 간다. 두 쪽의 속도와 장애가 서로에게 바로 번지지 않는다. 꺼낸 메시지는 워커가 처리를 마치고 지울 때까지 큐에 남는다.',
+  when:'처리가 오래 걸려 응답을 기다리게 할 수 없는 일(영상 변환, 메일 발송, AI 호출). 순간 트래픽이 처리 한도를 넘는 일. 뒤쪽이 잠깐 죽어도 요청을 잃으면 안 되는 일.'},
+ en:{t:'Queue · SQS',one:'A buffer that holds messages between the sender and the processor',
+  role:'The sender puts a message in and returns right away, and the processor (a worker) takes messages out at its own pace. The speed and the failures of one side do not spread straight to the other. A message that was taken out stays in the queue until the worker finishes and deletes it.',
+  when:'Work too slow to make a response wait for it (video transcoding, sending mail, AI calls). Bursts above the capacity. Work where a request must not be lost even if the back end is down for a moment.'}
+};
+const ICON={
+ user:'<svg viewBox="0 0 24 24"><circle class="ic" cx="12" cy="8" r="4"/><path class="ic" d="M4.5 20c1-4 4-5.5 7.5-5.5s6.500 1.500 7.500 5.500"/></svg>',
+ lb:'<svg viewBox="0 0 24 24"><circle class="ic" cx="5" cy="12" r="2.2"/><circle class="ic" cx="19" cy="5" r="2.2"/><circle class="ic" cx="19" cy="12" r="2.2"/><circle class="ic" cx="19" cy="19" r="2.2"/><path class="ic" d="M7.200 12h9.600M7 11l10-5M7 13l10 5"/></svg>',
+ srv:'<svg viewBox="0 0 24 24"><rect class="ic" x="4" y="4" width="16" height="6" rx="1.500"/><rect class="ic" x="4" y="14" width="16" height="6" rx="1.500"/><path class="ic" d="M8 7h.01M8 17h.01"/></svg>',
+ db:'<svg viewBox="0 0 24 24"><ellipse class="ic" cx="12" cy="6" rx="7" ry="3"/><path class="ic" d="M5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/></svg>'
+};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const other=()=>st.lang==='ko'?'en':'ko';
+const flipText=()=>st.lang==='ko'?'EN':'한';
+const mini=()=>`<span class="mini" role="group" aria-label="언어"><button type="button" data-lang="ko" aria-pressed="${st.lang==='ko'}">한</button><button type="button" data-lang="en" aria-pressed="${st.lang==='en'}">EN</button></span>`;
+
+function block(x,y,icon,num,pct,name,o={}){
+  return `<div class="bk${o.down?' down':''}" style="left:${x}px;top:${y}px">${o.badge?`<span class="bd">${esc(o.badge)}</span>`:''}${ICON[icon]}${pct==null?'':`<span class="tr"><u style="width:${pct}%"></u></span>`}<span class="nu">${esc(num)}</span><span class="nm">${esc(name)}</span></div>`;
+}
+function screen(){
+  const t=S[st.lang], d=st.down;
+  let s='';
+  // 문서 조각
+  s+=`<div class="pc" style="left:14px;top:14px"><b>bottleneck</b><span class="mu">v0.6</span>${picks.where==='top'?mini():''}<span class="chip">${esc(t.ex)} ▾</span></div>`;
+  // 요약 조각
+  s+=`<div class="pc" style="right:14px;top:14px">${d?`<span class="bad">${esc(t.fd)} DB</span>`:`<b>${esc(t.ok)}</b>`}<span class="mu">${esc(t.rt)} <b style="color:var(--ink)">${d?'3.0'+t.sec:'68ms'}</b></span><span class="mu">${esc(t.er)} <b style="color:var(--ink)">${d?'42%':'0%'}</b></span><span class="chip">$1.61${esc(t.hr)} ▾</span></div>`;
+  // 틀
+  s+=`<div class="fr" style="left:356px;top:112px;width:548px;height:250px"></div><span class="fl" style="left:370px;top:118px">${esc(t.region)} ap-northeast-2</span>`;
+  s+=`<div class="vp" style="left:370px;top:140px;width:520px;height:208px"></div><span class="fl" style="left:382px;top:146px">VPC &nbsp; ${esc(t.az)} 2a · 2b · 2c</span>`;
+  s+=`<div class="sb" style="left:384px;top:172px;width:124px;height:164px"></div><span class="fl" style="left:394px;top:178px">${esc(t.pub)}</span>`;
+  s+=`<div class="sb" style="left:540px;top:172px;width:336px;height:164px"></div><span class="fl" style="left:550px;top:178px">${esc(t.priv)}</span>`;
+  // 길과 블록
+  s+=`<div class="ln" style="left:340px;top:246px;width:56px"></div><div class="ln" style="left:490px;top:246px;width:76px"></div><div class="ln" style="left:662px;top:246px;width:98px"></div>`;
+  s+=block(250,210,'user',t.per(d?'1,500':'500'),null,t.user);
+  s+=block(404,210,'lb',d?'31%':'10%',d?31:10,'ALB');
+  s+=block(574,210,'srv',d?'100%':'27%',d?100:27,t.api,d?{down:true,badge:t.casc}:{});
+  s+=block(768,210,'db',d?'100%':'38%',d?100:38,'DB',d?{down:true,badge:t.first}:{});
+  // 카드
+  s+=`<div class="cd"><h3>DB</h3><h4>${esc(t.now)}</h4><div class="row"><span>${esc(t.util)}</span><span>${d?'100%':'38%'}</span></div><div class="row"><span>${esc(t.rt)}</span><span>${d?'3.0'+t.sec:'12ms'}</span></div><h4>${esc(t.set)}</h4><div class="row"><span>${esc(t.product)}</span><span>${esc(t.big)}</span></div><div class="row"><span>${esc(t.cap)}</span><span>${esc(t.per('1,300'))}</span></div><div class="row"><span>${esc(t.to)}</span><span>3${esc(t.sec)}</span></div><h4>${esc(t.learn)} ›</h4></div>`;
+  // 놓기 조각
+  s+=`<div class="rail">${t.kinds.map((k,i)=>`<span class="k"><i>${i+1}</i>${esc(k)}</span>`).join('')}<hr><span class="t">↶</span><span class="t">↷</span><span class="t">▤</span>${picks.where==='rail'?`<button type="button" class="flip" data-lang="${other()}" aria-label="언어 바꾸기">${flipText()}</button>`:''}<span class="t">?</span></div>`;
+  // 아래
+  s+=`<div style="position:absolute;left:14px;bottom:14px;display:flex;gap:8px"><span class="btn2">${esc(t.fit)}</span><span class="btn2">${esc(t.tidy)}</span></div>`;
+  s+=`<div class="pc" style="left:50%;transform:translateX(-50%);bottom:14px"><span class="btn2 on">${esc(t.pause)}</span><span>${esc(t.restart)}</span><span class="mu">0:00 / 5:00</span><b>1${esc(t.x)}</b><span class="mu">4${esc(t.x)}</span><span class="mu">16${esc(t.x)}</span>${st.lang==='ko'?`<span class="mu">${esc(t.rate)}</span><span class="chip">${d?'1,500':'500'}</span>`:`<span class="chip">${d?'1,500':'500'}</span><span class="mu">${esc(t.rate)}</span>`}<span class="chip">${esc(t.shape)}</span></div>`;
+  // 이름 메뉴
+  if(picks.where==='menu') s+=`<div class="mn"><h4>${esc(t.examples)}</h4><div class="r">${esc(t.ex2)}</div><div class="r cur">${esc(t.ex)}</div><div class="r">${esc(t.ex3)}</div><div class="r">${esc(t.blank)}</div><hr><div class="r">${esc(t.file)}</div><hr><div class="r">${esc(t.langRow)} ${mini()}</div></div>`;
+  return s;
+}
+function learn(){
+  const t=S[st.lang], translated=picks.scope!=='ui', e=ENTRY[st.lang==='en'&&translated?'en':'ko'];
+  let s=`<div class="dim"></div><div class="dg"><header><span>${esc(t.dTitle)}</span><span>×</span></header><div class="body"><nav><h4>${esc(t.dEl)}</h4>${t.dList.map((x,i)=>`<span class="${i===4?'cur':''}">${esc(x)}</span>`).join('')}</nav>`;
+  s+=`<article><h3>${esc(st.lang==='en'?ENTRY.en.t:ENTRY.ko.t)}</h3><p class="one">${esc(e.one)}</p><h4>${esc(t.hRole)}</h4><p>${esc(e.role)}</p><h4>${esc(t.hWhen)}</h4><p>${esc(e.when)}</p>${st.lang==='en'&&!translated?'<p class="only">This entry is only in Korean for now.</p>':''}</article></div></div>`;
+  return s;
+}
+function hint(){
+  if(st.tab==='learn'){
+    if(st.lang==='ko') return '알아보기 창의 글 하나입니다. 위에서 English 를 눌러 보세요.<small>① 에 따라 영어 화면에서 이 글이 영어로 나오거나 한국어로 남습니다.</small>';
+    return picks.scope==='ui'?'목록과 머리는 영어이고 글은 한국어로 남습니다.<small>알아보기 글은 27개, 한글 11,200자입니다. ① 에서 "+ 알아보기 · 새로운 기능 글"을 고르면 영어로 나옵니다.</small>':'글까지 영어로 나옵니다.<small>한국어 원고 곁에 영어 원고를 두고, 영어 공식 문서와 다시 견줍니다.</small>';
+  }
+  const where={rail:'놓기 조각의 "?" 위에 단추가 하나 생깁니다. 바꿀 언어가 적혀 있습니다.',menu:'이름 메뉴의 맨 아래에 언어 줄이 생깁니다(그림은 메뉴를 연 모습).',top:'문서 조각의 버전 곁에 언어 단추가 생깁니다.'}[picks.where];
+  const wide=st.lang==='en'?' 영어는 글자가 길어 위의 두 조각과 조작 조각이 넓어집니다.':'';
+  return where+wide+'<small>블록 아래의 이름(사용자 · API 서버)은 예시의 것이라 연 언어로 생깁니다. 직접 적은 이름은 언어를 바꿔도 그대로입니다.</small>';
+}
+function ctl(){
+  let s=`<span class="seg" role="group" aria-label="언어"><button type="button" data-lang="ko" aria-pressed="${st.lang==='ko'}">한국어</button><button type="button" data-lang="en" aria-pressed="${st.lang==='en'}">English</button></span>`;
+  if(st.tab==='screen') s+=`<span class="seg" role="group" aria-label="상태"><button type="button" data-down="0" aria-pressed="${!st.down}">버팀</button><button type="button" data-down="1" aria-pressed="${st.down}">무너짐</button></span>`;
+  const b=picks.first==='browser';
+  s+=`<span class="open">처음 열 때 <span>ko-KR → <b>한국어</b></span><span>en-US → <b>${b?'English':'한국어'}</b></span><span>ja-JP → <b>${b?'English':'한국어'}</b></span></span>`;
+  return s;
+}
+const ROWS=[['화면 글자와 예시',3800,'파일 100여 개','ui'],['알아보기 글 27개',11200,'원고 하나','text'],['새로운 기능 글 (v0.1 ~ v0.5)',3000,'파일 하나','text'],['README',1900,'파일 하나','readme']];
+const RANK={ui:0,text:1,readme:2};
+function bars(){
+  let sum=0;
+  $('bars').innerHTML=ROWS.map(([name,n,files,need])=>{
+    const on=RANK[picks.scope]>=RANK[need]; if(on) sum+=n;
+    return `<span class="${on?'':'off'}">${esc(name)}<span class="tag${on?' in':''}">${on?'이번에':'나중에'}</span></span><span class="bar${on?'':' off'}"><u style="width:${n/112}%"></u></span><span class="n${on?'':' off'}">한글 ${n.toLocaleString('en-US')}자 <small>· ${esc(files)}</small></span>`;
+  }).join('');
+  $('barsNote').textContent='이번에 옮기는 글은 한글 약 '+sum.toLocaleString('en-US')+'자입니다. 손이 많이 가는 곳은 화면 글자(파일 수), 양이 많은 곳은 알아보기 글입니다. 2026-12-28 에 센 값입니다.';
+}
+function road(){
+  const I='<span class="l">영어로 보기</span>', P='<span>파드의 상태 · 이벤트 목록 · 롤링 배포</span>';
+  const v=(n,body,small)=>`<div class="ver"><b>${n}</b>${body}<small>${small}</small></div>`;
+  $('road').innerHTML={
+    first:v('v0.6',I,'글자를 사전으로 옮기는 동안 다른 기능을 넣지 않는다')+v('v0.7',P,'새 글자는 처음부터 두 언어로 쓴다')+v('v0.8','<span>나머지 사건 · 매니페스트</span>','스팟 회수 · 가용 영역 장애'),
+    same:v('v0.6',I+P,'영어로 보기를 먼저 머지하고 이어서. 릴리스 하나가 커진다')+v('v0.7','<span>나머지 사건 · 매니페스트</span>','스팟 회수 · 가용 영역 장애'),
+    later:v('v0.6',P,'새 글자가 한국어로만 더해진다')+v('v0.7',I,'옮길 글과 건드릴 파일이 그만큼 는다')+v('v0.8','<span>나머지 사건 · 매니페스트</span>','스팟 회수 · 가용 영역 장애')
+  }[picks.order];
+}
+function draw(){
+  $('tabs').innerHTML=[['screen','화면'],['learn','알아보기 창']].map(([id,name])=>`<button type="button" role="tab" data-tab="${id}" aria-selected="${st.tab===id}">${name}</button>`).join('');
+  $('ctl').innerHTML=ctl();
+  $('app').innerHTML=st.tab==='screen'?screen():screen()+learn();
+  $('app').setAttribute('lang',st.lang);
+  $('hint').innerHTML=hint();
+  bars(); road();
+}
+document.querySelector('.look').addEventListener('click',e=>{
+  const el=e.target.closest('button'); if(!el) return;
+  if(el.dataset.tab) st.tab=el.dataset.tab;
+  if(el.dataset.lang) st.lang=el.dataset.lang;
+  if(el.dataset.down) st.down=el.dataset.down==='1';
+  draw();
+});
+
+const form=$('pick'), note=$('note'), status=$('status');
+let doc=null, writing=Promise.resolve();
+const say=(t,bad)=>{status.textContent=t; status.classList.toggle('bad',!!bad)};
+const lock=on=>form.querySelectorAll('input,textarea').forEach(el=>el.disabled=on);
+function show(){for(const key of KEYS){const el=form.querySelector(`input[name=${key}][value="${picks[key]}"]`); if(el) el.checked=true} note.value=picks.note||''; draw()}
+function save(){
+  if(!doc) return;
+  const data={...picks,at:new Date().toISOString()};
+  say('저장하는 중…');
+  writing=writing.then(()=>doc.set(data)).then(()=>say('저장했습니다. 채팅에서 "결정 반영해줘"라고 하면 읽어 갑니다.'),()=>say('저장하지 못했습니다. 채팅으로 알려 주세요.',true));
+}
+form.addEventListener('change',e=>{
+  if(e.target.type==='radio'){
+    picks[e.target.name]=e.target.value;
+    if(e.target.name==='scope'){st.tab='learn'; st.lang='en'}
+    if(e.target.name==='where') st.tab='screen';
+    draw(); save();
+  }
+  if(e.target===note){picks.note=note.value; save()}
+});
+form.addEventListener('submit',e=>e.preventDefault());
+show();
+lock(true);
+(async()=>{
+  const timer=setTimeout(()=>{lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)},10000);
+  try{
+    const db=await self.claude?.use?.('db');
+    if(!db) throw new Error('db 없음');
+    const ref=db.doc('picks/i18n-v1'), snap=await ref.get();
+    let saved=false;
+    if(snap.exists){const d=snap.data(); for(const key of [...KEYS,'note']) if(typeof d[key]==='string'){picks[key]=d[key]; saved=true}}
+    doc=ref; show(); lock(false); clearTimeout(timer);
+    say(saved?'앞서 고른 것을 불러왔습니다.':'아직 고른 것이 없습니다. 지금 보이는 것은 추천입니다: README 까지 · 놓기 조각의 단추 · 브라우저의 언어 · v0.6 은 영어로 보기만.');
+  }catch(err){clearTimeout(timer); lock(false); say('저장 연결이 안 됩니다. 고른 것을 채팅으로 알려 주세요.',true)}
+})();
+</script>
+</body>
+</html>
