@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
+import { learnWords } from '../language/words/learn'
 import { ENTRIES, ENTRY_SECTIONS, type EntryId } from './entries'
-import { ENTRY_LIST_LABEL } from './learnText'
 import '../panel/Panel.css'
 import './Learn.css'
 
@@ -18,10 +18,10 @@ export function EntryList({ entryId, onSelect }: EntryNavProps) {
     nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
   }, [entryId])
   return (
-    <nav ref={nav} className="learn-list" aria-label={ENTRY_LIST_LABEL}>
+    <nav ref={nav} className="learn-list" aria-label={learnWords().list}>
       {ENTRY_SECTIONS.map(({ group, entries }) => (
         <div key={group}>
-          <p id={`${id}-${group}`}>{group}</p>
+          <p id={`${id}-${group}`}>{learnWords().groups[group]}</p>
           <ul role="list" aria-labelledby={`${id}-${group}`}>
             {entries.map((entry) => (
               <li key={entry.id}>
@@ -46,11 +46,11 @@ export function EntrySelect({ entryId, onSelect }: EntryNavProps) {
   }
   return (
     <div className="learn-select">
-      <label htmlFor={id}>{ENTRY_LIST_LABEL}</label>
+      <label htmlFor={id}>{learnWords().list}</label>
       <span className="panel-select">
         <select id={id} className="panel-input" value={entryId} onChange={(event) => onChange(event.target.value)}>
           {ENTRY_SECTIONS.map(({ group, entries }) => (
-            <optgroup key={group} label={group}>
+            <optgroup key={group} label={learnWords().groups[group]}>
               {entries.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.name}

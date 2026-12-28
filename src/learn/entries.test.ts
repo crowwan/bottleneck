@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { URL } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { inLanguage, setLanguage, type Language } from '../language/language'
+import { learnWords } from '../language/words/learn'
 import { parseLearnDraft, readLearnDraft } from '../test/learnDraft'
-import { DOC_SITES, ENTRIES, ENTRY_BY_ID, ENTRY_SECTIONS } from './entries'
+import { DOC_SITES, ENTRIES, ENTRY_BY_ID, ENTRY_SECTIONS, type LearnEntry } from './entries'
 
 // docs/specs/SPEC-011-learn.md "항목" 의 표를 옮겨 적었다
 const SPEC_TABLE = [
@@ -38,11 +40,11 @@ const SPEC_TABLE = [
 describe('SPEC-011 요소 알아보기 — 항목', () => {
   it('AC-1 SPEC-016 AC-8 SPEC-019 AC-15 SPEC-020 AC-18 항목이 27개이고 "항목"의 표와 묶음 · 이름 · 한 줄 · 차례가 같다', () => {
     expect(ENTRIES).toHaveLength(27)
-    expect(ENTRIES.map(({ group, name, one }) => [group, name, one])).toEqual(SPEC_TABLE)
+    expect(ENTRIES.map(({ group, name, one }) => [learnWords().groups[group], name, one])).toEqual(SPEC_TABLE)
   })
 
   it('AC-1 묶음별 목록은 요소 · 연결 · 쿠버네티스 · 네트워크 차례이고, 이어 붙이면 항목 모두다', () => {
-    expect(ENTRY_SECTIONS.map(({ group }) => group)).toEqual(['요소', '연결', '쿠버네티스', '네트워크'])
+    expect(ENTRY_SECTIONS.map(({ group }) => learnWords().groups[group])).toEqual(['요소', '연결', '쿠버네티스', '네트워크'])
     expect(ENTRY_SECTIONS.flatMap(({ entries }) => entries)).toEqual(ENTRIES)
   })
 
@@ -66,10 +68,10 @@ describe('SPEC-011 요소 알아보기 — 항목', () => {
 })
 
 describe('SPEC-011 요소 알아보기 — 원고와 같은지', () => {
-  const draft = readLearnDraft()
+  const draft = readLearnDraft('ko')
 
   it('AC-6 코드의 글이 원고(docs/learn/entries.md)와 모든 칸, 차례까지 같다', () => {
-    expect(ENTRIES, '글을 고칠 때는 원고부터 고치고 src/learn/entries.ts 에 옮긴다').toEqual(parseLearnDraft(draft))
+    expect(ENTRIES, '글을 고칠 때는 원고부터 고치고 src/learn/entries.ts 에 옮긴다').toEqual(parseLearnDraft(draft, 'ko'))
   })
 
   // 원고를 읽는 쪽이 어긋난 원고를 조용히 넘기면 위의 테스트가 늘 붙는다
@@ -80,13 +82,13 @@ describe('SPEC-011 요소 알아보기 — 원고와 같은지', () => {
     ['공식 문서가 링크가 아니면', draft.replace(/^- 공식 문서: .*$/m, '- 공식 문서: https://aws.amazon.com')],
   ])('AC-6 원고의 %s 읽지 못한다', (_, broken) => {
     expect(broken).not.toBe(draft)
-    expect(() => parseLearnDraft(broken)).toThrow()
+    expect(() => parseLearnDraft(broken, 'ko')).toThrow()
   })
 
   it('AC-6 원고에 항목이 늘거나 이어진 항목의 이름이 틀리면 코드와 다르다', () => {
     const lastItem = draft.slice(draft.lastIndexOf('\n## '))
-    expect(parseLearnDraft(draft + lastItem)).toHaveLength(ENTRIES.length + 1)
-    expect(parseLearnDraft(draft.replace('- 이어진 항목: 로드 밸런서 · ALB', '- 이어진 항목: 없는 항목'))[0].related[0]).toBe('없는 항목')
+    expect(parseLearnDraft(draft + lastItem, 'ko')).toHaveLength(ENTRIES.length + 1)
+    expect(parseLearnDraft(draft.replace('- 이어진 항목: 로드 밸런서 · ALB', '- 이어진 항목: 없는 항목'), 'ko')[0].related[0]).toBe('없는 항목')
   })
 })
 
@@ -102,5 +104,46 @@ describe('SPEC-012 노드의 크기 — 알아보기의 글', () => {
 
   it('AC-29 없어진 설정 "노드당 파드 수"를 말하는 글이 없다', () => {
     for (const { name, role, when, care, here } of ENTRIES) expect([role, when, care, here].join(' '), name).not.toMatch(/노드당 파드 수|한 가지 크기/)
+  })
+})
+
+const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/
+const entriesIn = (language: Language): readonly LearnEntry[] => inLanguage(language, () => [...ENTRIES])
+const ENGLISH_ENTRIES = entriesIn('en')
+
+describe('SPEC-021 영어로 보기 — 알아보기의 글', () => {
+  const draft = readLearnDraft('en')
+
+  it('AC-20 영어 글 27개가 영어 원고(docs/learn/entries.en.md)와 모든 칸, 차례까지 같다', () => {
+    expect(ENGLISH_ENTRIES).toHaveLength(27)
+    expect(ENGLISH_ENTRIES, '글을 고칠 때는 두 원고부터 고치고 src/learn/entriesEnglish.ts 에 옮긴다').toEqual(parseLearnDraft(draft, 'en'))
+  })
+
+  it.each([
+    ['칸이 빠지면', draft.replace(/^- Watch out for: .*\n/m, '')],
+    ['칸의 이름이 한국어면', draft.replace(/^- Alias: /m, '- 곁이름: ')],
+  ])('AC-20 영어 원고의 %s 읽지 못한다', (_, broken) => {
+    expect(broken).not.toBe(draft)
+    expect(() => parseLearnDraft(broken, 'en')).toThrow()
+  })
+
+  it('AC-20 두 언어의 항목 · 묶음 · 이어진 항목 · 공식 문서의 주소가 차례까지 같다', () => {
+    const shapeOf = ({ id, group, related, doc }: LearnEntry) => ({ id, group, related, url: doc.url })
+    expect(ENGLISH_ENTRIES.map(shapeOf)).toEqual(entriesIn('ko').map(shapeOf))
+  })
+
+  it.each(ENGLISH_ENTRIES)('AC-20 $id: 영어 글에 한글과 빈 칸이 없다', ({ name, sub, one, role, when, care, here, doc }) => {
+    for (const text of [name, sub, one, role, when, care, here, doc.label]) {
+      expect(text).not.toMatch(HANGUL)
+      expect(text.trim()).not.toBe('')
+    }
+  })
+
+  it('항목 하나로 찾기 · 목록 · 묶음마다의 목록이 모두 읽을 때의 언어를 따른다', () => {
+    const names = () => [ENTRY_BY_ID.queue.name, ENTRIES[4].name, ENTRY_SECTIONS[0].entries[4].name]
+    expect(names()).toEqual(['큐 · SQS', '큐 · SQS', '큐 · SQS'])
+    setLanguage('en')
+    expect(names()).toEqual(['Queue · SQS', 'Queue · SQS', 'Queue · SQS'])
+    expect(ENTRY_SECTIONS.flatMap(({ entries }) => entries)).toEqual([...ENTRIES])
   })
 })

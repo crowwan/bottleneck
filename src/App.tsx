@@ -85,7 +85,8 @@ import { BROWSER_TIMER, type Timer } from './timer'
 import { isOpenUntouched, type WorkDocument } from './workspace/document'
 import type { KeyValueStorage } from './workspace/storage'
 import type { WorkspaceStore } from './workspace/workspaceStore'
-import { RELEASE_NOTES, WHATS_NEW } from './release/notes'
+import { releaseWords } from './language/words/release'
+import { RELEASE_NOTES } from './release/notes'
 import { APP_VERSION, versionLabel } from './release/version'
 import { chooseLanguage, opensEnglish } from './language/chosenLanguage'
 import { otherLanguage } from './language/language'
@@ -243,7 +244,7 @@ export function App({
       <VersionButton
         ref={versionButton}
         text={versionLabel(version)}
-        name={`${WHATS_NEW}, ${versionLabel(version)}`}
+        name={`${releaseWords().title}, ${versionLabel(version)}`}
         onOpen={whatsNew.open}
       />
       <NameMenu name={name} saveState={saveState} onRename={workspace.rename} open={openedPart === 'nameMenu'} onOpenChange={(open) => setOpenedPart(open ? 'nameMenu' : null)} buttonRef={nameButton}>

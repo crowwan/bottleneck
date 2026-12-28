@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { setLanguage } from '../language/language'
 import { ENTRY_BY_ID } from '../learn/entries'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { K8S_WORDS, kindWordOf } from './k8sWords'
@@ -25,6 +26,22 @@ describe('SPEC-010 쿠버네티스의 말', () => {
 describe('SPEC-011 요소 알아보기 — 말의 한 줄', () => {
   it('AC-26 Deployment 와 Pending 의 한 줄이 그 항목의 한 줄과 같다', () => {
     expect(K8S_WORDS.deployment.hint).toBe(ENTRY_BY_ID.deployment.one)
+    expect(K8S_WORDS.pending.hint).toBe(ENTRY_BY_ID.pending.one)
+  })
+})
+
+describe('SPEC-021 영어로 보기 — 쿠버네티스의 말', () => {
+  it('말은 두 언어가 같고, 한 줄은 읽을 때의 언어를 따른다(Deployment · Pending 은 그 항목의 한 줄)', () => {
+    const words = () => Object.values(K8S_WORDS).map(({ word }) => word)
+    const hints = () => Object.values(K8S_WORDS).map(({ hint }) => hint)
+    const [korean, koreanHints] = [words(), hints()]
+
+    setLanguage('en')
+
+    expect(words()).toEqual(korean)
+    expect(hints().filter((hint) => /[가-힣]/.test(hint))).toEqual([])
+    expect(new Set([...koreanHints, ...hints()]).size).toBe(koreanHints.length * 2)
+    expect(K8S_WORDS.deployment.hint).toBe('An object that declares how many copies of a pod to keep running')
     expect(K8S_WORDS.pending.hint).toBe(ENTRY_BY_ID.pending.one)
   })
 })

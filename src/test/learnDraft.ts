@@ -1,20 +1,27 @@
-// 알아보기 원고(docs/learn/entries.md)를 코드의 항목과 같은 모양으로 읽는다 (SPEC-011 AC-6). 테스트만 쓴다
+// 알아보기 원고(docs/learn/entries.md, 영어는 entries.en.md)를 코드의 항목과 같은 모양으로 읽는다 (SPEC-011 AC-6, SPEC-021 AC-20). 테스트만 쓴다
 // 원고의 모양은 SPEC-011 "글 쓰는 규칙". 모양이 어긋나면 조용히 넘기지 않고 던진다
 import { readFileSync } from 'node:fs'
+import { inLanguage, type Language } from '../language/language'
+import { learnWords } from '../language/words/learn'
 import { ENTRY_GROUPS } from '../learn/entries'
 
+const FILES: Readonly<Record<Language, string>> = { ko: 'entries.md', en: 'entries.en.md' }
+
 // 칸의 이름과 차례
-const FIELDS = ['id', '곁이름', '한 줄', '역할', '언제 쓰나', '주의할 점', '이 앱에서는', '이어진 항목', '공식 문서']
+const FIELDS: Readonly<Record<Language, readonly string[]>> = {
+  ko: ['id', '곁이름', '한 줄', '역할', '언제 쓰나', '주의할 점', '이 앱에서는', '이어진 항목', '공식 문서'],
+  en: ['id', 'Alias', 'Summary', 'What it does', 'When to use it', 'Watch out for', 'In this app', 'Related', 'Docs'],
+}
 
 type DraftItem = { readonly group: string; readonly name: string; readonly lines: string[] }
 
-export function readLearnDraft(): string {
-  return readFileSync(new URL('../../docs/learn/entries.md', import.meta.url), 'utf8')
+export function readLearnDraft(language: Language): string {
+  return readFileSync(new URL(`../../docs/learn/${FILES[language]}`, import.meta.url), 'utf8')
 }
 
-export function parseLearnDraft(markdown: string) {
-  const items = itemsOf(markdown).map(({ group, name, lines }) => {
-    const [id, sub, one, role, when, care, here, related, doc] = fieldsOf(name, lines)
+export function parseLearnDraft(markdown: string, language: Language) {
+  const items = itemsOf(markdown, language).map(({ group, name, lines }) => {
+    const [id, sub, one, role, when, care, here, related, doc] = fieldsOf(name, lines, FIELDS[language])
     return { id, group, name, sub, one, role, when, care, here, related: related.split(', '), doc: docOf(name, doc) }
   })
   const idByName = new Map(items.map(({ name, id }) => [name, id]))
@@ -23,15 +30,18 @@ export function parseLearnDraft(markdown: string) {
 }
 
 // 첫 묶음 머리 앞(제목과 머리말)은 글이 아니다
-function itemsOf(markdown: string): DraftItem[] {
+function itemsOf(markdown: string, language: Language): DraftItem[] {
   const lines = markdown.split('\n')
-  const start = lines.indexOf(`# ${ENTRY_GROUPS[0]}`)
-  if (start < 0) throw new Error(`원고에 "# ${ENTRY_GROUPS[0]}" 묶음이 없다`)
+  // 묶음의 머리 → 코드의 묶음. 모르는 머리는 그대로 남아 견줄 때 드러난다
+  const names = inLanguage(language, () => learnWords().groups)
+  const groupByHead = new Map<string, string>(ENTRY_GROUPS.map((group) => [`# ${names[group]}`, group]))
+  const start = lines.findIndex((line) => groupByHead.has(line))
+  if (start < 0) throw new Error('원고에 묶음의 머리가 없다')
   const items: DraftItem[] = []
   let group = ''
   for (const line of lines.slice(start)) {
     if (line === '') continue
-    if (line.startsWith('# ')) group = line.slice(2)
+    if (line.startsWith('# ')) group = groupByHead.get(line) ?? line
     else if (line.startsWith('## ')) items.push({ group, name: line.slice(3), lines: [] })
     else {
       const item = items.at(-1)
@@ -42,9 +52,9 @@ function itemsOf(markdown: string): DraftItem[] {
   return items
 }
 
-function fieldsOf(name: string, lines: readonly string[]): string[] {
-  if (lines.length !== FIELDS.length) throw new Error(`${name}: 칸이 ${lines.length}개다(${FIELDS.length}개여야 한다)`)
-  return FIELDS.map((field, i) => {
+function fieldsOf(name: string, lines: readonly string[], fields: readonly string[]): string[] {
+  if (lines.length !== fields.length) throw new Error(`${name}: 칸이 ${lines.length}개다(${fields.length}개여야 한다)`)
+  return fields.map((field, i) => {
     const head = `- ${field}: `
     if (!lines[i].startsWith(head)) throw new Error(`${name}: "${field}" 칸이 있어야 할 줄: ${lines[i]}`)
     return lines[i].slice(head.length)

@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { releaseWords } from '../language/words/release'
 import type { ReleaseNote } from './notes'
 import { versionLabel } from './version'
 import './Release.css'
@@ -11,7 +12,7 @@ export function ReleaseNoteView({ note, fresh }: { note: ReleaseNote; fresh: boo
     <section className="release-note" aria-labelledby={titleId}>
       <div className="release-note-head">
         <h3 id={titleId}>{`${versionLabel(note.version)} · ${note.name}`}</h3>
-        {fresh && <span className="release-note-fresh">새로</span>}
+        {fresh && <span className="release-note-fresh">{releaseWords().fresh}</span>}
         <time dateTime={note.date}>{note.date}</time>
       </div>
       <p>{note.lead}</p>

@@ -2,11 +2,12 @@
 // - 처음 그릴 때 한 번 읽는다: 작업 공간이 처음 저장하면 "저장된 문서가 있는가"의 답이 달라진다(저장은 그린 뒤에 일어난다)
 // - 본 버전이 지금 버전이 되는 때: 알림의 "보기"·×, 창을 열 때. 다른 알림에 밀려 사라진 것은 적지 않아 다음에 다시 뜬다
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { subscribeLanguage } from '../language/language'
+import { releaseWords } from '../language/words/release'
 import type { NoticeStore } from '../notice/noticeStore'
 import { hasSavedDocument, type KeyValueStorage } from '../workspace/storage'
-import { newVersionText, VIEW } from './notes'
 import { isOlder, readSeenVersion, seenOnOpen, writeSeenVersion } from './seen'
-import { releaseVersionOf } from './version'
+import { releaseVersionOf, versionLabel } from './version'
 
 type NewVersionOptions = {
   storage: KeyValueStorage | null
@@ -55,7 +56,16 @@ export function useNewVersion({ storage, version, notices, held, onOpen }: NewVe
     if (held || start.seen === null || (start.write === null && !start.notify)) return
     // 알릴 때는 이미 적힌 값도 다시 써 본다. 쓸 수 없으면 닫아도 열 때마다 다시 뜨므로 알리지 않는다(AC-21)
     const written = writeSeenVersion(storage, start.seen)
-    if (start.notify && written.ok) notices.showWithAction(newVersionText(current), { label: VIEW, run: open }, markSeen)
+    if (!start.notify || !written.ok) return
+    const show = () => {
+      notices.showWithAction(releaseWords().newVersion(versionLabel(current)), { label: releaseWords().view, run: open }, markSeen)
+      return notices.get()
+    }
+    let shown = show()
+    // 떠 있는 동안 언어가 바뀌면 그 언어로 바꿔 띄운다(SPEC-021). 닫았거나 다른 알림에 밀렸으면 그대로 둔다
+    return subscribeLanguage(() => {
+      if (notices.get() === shown) shown = show()
+    })
   }, [held, start, storage, notices, current, open, markSeen])
 
   return { seenAtOpen, open }
