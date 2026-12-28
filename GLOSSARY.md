@@ -68,3 +68,75 @@
 - **고르는 네모**: Shift 를 누른 채 빈 곳에서 끄는 동안 그려지는 네모(SPEC-009). 걸친 요소가 고른 것에 더해진다. _피할 말_: 선택 상자, 드래그 영역
 - **본 버전**: 이 브라우저에서 "새로운 기능"을 마지막으로 본 버전("0.1", SPEC-007). 지금 버전보다 옛것이면 새 버전 알림이 뜬다. _피할 말_: 설치한 버전
 - **글 묶음**: 버전 하나에 들어간 기능의 글(SPEC-007). _피할 말_: 릴리스 노트(개발용 변경 기록 CHANGELOG 와 헷갈림)
+
+## 영어의 말 (SPEC-021)
+
+영어 화면의 말은 이 표가 기준이다. **실제로 쓰는 개발 용어를 쓰고, 자리에 맞추려고 줄이거나 지어내지 않는다**(넘치는 이름은 말줄임한다). 쿠버네티스와 AWS 의 말(Deployment · Pod · Pending · HPA · Route 53 · ALB · 제품 이름 · 인스턴스 종류)은 두 언어에서 같다. 표에 없는 말이 필요하면 여기에 먼저 더한다.
+
+| 한국어 | 영어 | 메모 |
+|---|---|---|
+| 아키텍처 · 요소 · 종류 · 제품 | Architecture · Element · Kind · Product | |
+| 발생원 | Traffic source | 종류의 이름. 예시의 블록 이름은 Users |
+| 로드 밸런서 · 컴퓨트 · 큐 · 캐시 · DB · 외부 API | Load balancer · Compute · Queue · Cache · Database · External API | 종류. 좁은 자리의 "DB"는 그대로 DB |
+| 나누는 곳 | DNS | Route 53 의 종류 |
+| 연결 · 호출 · 넣기 · 꺼내기 | Connection · Call · Enqueue · Dequeue | |
+| 비율 · 타임아웃 · 재시도 | Ratio · Timeout · Retries | 연결의 값 |
+| 모두 버팀 | All healthy | 요약의 답 |
+| 먼저 무너진 곳 · 먼저 무너짐 | Bottleneck | 2026-12-28 정함 |
+| 원인 · 따라 무너짐 | Root cause · Cascading failure | |
+| 괜찮음 · 아슬아슬 · 무너짐 | Healthy · Near capacity · Overloaded | 상태 셋 |
+| 문제 신호 | Failure signal | |
+| 처리 한도 | Capacity | |
+| 사용률 · 응답 시간 · 오류율 | Utilization · Response time · Error rate | |
+| 대기열 · 쌓인 것 | Request queue · Backlog | 요소 "큐(Queue)"와 가른다 |
+| 밀림 · 밀려 있음 · 쌓이는 중 | Backlog · Backlogged · Queuing | |
+| 대기 시간 · 기다려도 되는 시간 | Wait time · Max wait time | 큐 |
+| 동시 처리 수 · 처리 중인 건수 | Concurrency · In-flight requests | |
+| 자기 일 시간 · 한 건에 걸리는 시간 | Service time · Time per request | 뒤 요소를 기다린 시간까지가 "한 건" |
+| 적중률 | Hit rate | |
+| 초당 한도 · 분당 한도 | Rate limit (per second) · Rate limit (per minute) | |
+| 거절 · 실패한 요청 | Rejected · Failed requests | |
+| 리전 · 위치 · 가용 영역 | Region · Location · Availability Zone | 좁은 자리는 AZ |
+| 퍼블릭 · 프라이빗 · 데이터 서브넷 | Public · Private · Data subnet | |
+| 지연(리전 사이) | Latency | 응답 시간과 가른다 |
+| 정책: 지연 기반 · 가중치 · 장애 조치 | Routing policy: Latency · Weighted · Failover | Route 53 의 이름 그대로 |
+| 몫 · 주 · 예비 | Share · Primary · Secondary | |
+| 리전 장애 · 장애 | Region outage · Outage | |
+| 상태 확인 · 간격 · 임계값 | Health check · Interval · Failure threshold | |
+| 판정 · 건강하지 않음 · 확인 중 | Marked unhealthy · Unhealthy · Checking | 다시 건강해지는 판정은 Marked healthy |
+| 넘어가기 · 다 넘어감 | Failover · Failover complete | |
+| 부하 테스트 · 모양 | Load test · Load profile | |
+| 일정 · 서서히 · 갑자기 · 계단 · 몰아서 | Constant · Ramp-up · Spike · Step · Burst | 모양 다섯 |
+| 꼭대기 · 바닥 · 시험 길이 | Peak · Baseline · Duration | |
+| 끝 값 · 끝 값으로 이어 가기 | Final rate · Continue at final rate | |
+| 그래프 · 올 모양 · 앞 시험 | Graph · Upcoming load · Previous run | |
+| 못 따라간 동안 | Scaling lag | |
+| 클러스터 · 노드 · 파드 | Cluster · Node · Pod | |
+| 뜬 것 · 뜨는 중 | Ready · Starting | 노드 |
+| 요청량 · 줄 수 있는 양 · 빈자리 | Requests · Allocatable · Free capacity | |
+| 인스턴스 종류 · 파드 수 상한 | Instance type · Max pods per node | |
+| 확장 방식 · 파드 확장 · 노드 확장 | Scaling method · Pod scaling · Node scaling | |
+| 사용률 기준 · 큐에 쌓인 것 기준 | By utilization · By queue backlog | HPA · KEDA |
+| 파드 최소 · 최대, 노드 최소 · 최대 | Min replicas · Max replicas, Min nodes · Max nodes | |
+| 목표 사용률 · 파드 하나가 맡을 건수 | Target utilization · Target per pod | |
+| 확인 주기 · 깨우는 주기 | Check interval · Wake interval | |
+| 한 번에 늘리기: 하나씩 · 두 배까지 | Scale-up step: One at a time · Up to double | |
+| 줄이기까지 · 부르기까지 · 빈 노드를 지우기까지 | Scale-down delay · Provisioning delay · Empty-node delay | |
+| 파드가 뜨는 시간 · 노드가 뜨는 시간 | Pod startup time · Node startup time | |
+| 쉬는 중 · 늘리는 중 | Scaled to zero · Scaling up | 배지 |
+| 층: 바깥 · 안, 들어가기 | Diagram · Inside the cluster, Enter cluster | |
+| 문서 · 예시 · 방금 것 · 빈 캔버스 | Document · Examples · Previous document · Blank canvas | |
+| 내보내기 · 불러오기 | Export · Import | 파일 |
+| 끼워 넣기 · 바꾼 흔적 · 고르는 네모 | Insert · Change highlight · Selection box | |
+| 전체 보기 · 정리 | Zoom to fit · Auto layout | |
+| 되돌리기 · 다시 하기 · 복제 · 지우기 | Undo · Redo · Duplicate · Delete | |
+| 멈춤 · 이어 가기 · 처음부터 · 빠르기 | Pause · Resume · Restart · Speed | |
+| 트래픽 · 비용 · 시간당 · 한 달 | Traffic · Cost · per hour · per month | |
+| 알아보기 · 새로운 기능 · 단축키 | Learn · What's new · Keyboard shortcuts | |
+| 역할 · 언제 쓰나 · 주의할 점 · 이 앱에서는 | What it does · When to use it · Watch out for · In this app | 알아보기의 칸 |
+| 연결 없음 · 막힘 | Not connected · Stalled | 배지, 빠져나가는 것이 없는 큐 |
+| 없음 · 고름 | None · selected | 요약, 읽히는 이름 |
+| 요소 놓기 · 이어 놓을 종류 | Add elements · Element to add next | 놓기 조각, ＋ 의 종류 판 |
+| 서울 · 도쿄 · 버지니아 · 프랑크푸르트 | Seoul · Tokyo · N. Virginia · Frankfurt | AWS 의 이름 그대로 |
+| 한국 · 일본 · 미국 동부 · 유럽 중부 | Korea · Japan · US East · Central Europe | 사용자의 위치 |
+| 사건 | Incident | 아직 화면에 없다(v0.8) |

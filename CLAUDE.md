@@ -21,6 +21,17 @@
 - 진행 중인 스펙: SPEC-021 영어로 보기 (`docs/specs/SPEC-021-english.md`, in-progress, 상위 #387, 시안 `docs/sian/i18n-v1.html`). 한국어와 영어, 처음은 브라우저의 언어, 놓기 조각의 단추로 **화면을 다시 열지 않고** 바꾼다. 영어는 실제로 쓰는 개발 용어를 쓰고 넘치는 이름은 말줄임한다(숫자는 자르지 않는다). 테스트는 한국어로 고정하고 영어는 따로 본다
   - 순서: #388 언어의 바탕(언어 저장소 · 사전의 틀 · 단추 · 열린 채로 바꾸는 길) → (#389 캔버스의 글자 · #390 카드와 조각의 글자와 예시의 이름 · #391 알아보기와 "새로운 기능"의 영어 글) → #392 긴 글자와 영어 화면 점검 → #393 영어 README
   - 알아보기의 영어 원고는 `docs/learn/entries.en.md`(한국어 원고와 항목 · 칸이 같다 — 글을 고칠 때는 두 원고를 같이)
+  - 영어의 말은 `GLOSSARY.md` "영어의 말"이 기준이다(실제로 쓰는 개발 용어, 자리에 맞춰 줄이지 않는다). 표에 없는 말은 표에 먼저 더한다
+  - **만드는 동안 배포본은 한국어만이다**: 영어는 `opensEnglish()`(`src/language/chosenLanguage.ts` — 개발 서버이거나 빌드 값 `VITE_ENGLISH=1`)가 참인 빌드에서만 열린다. Playwright 의 `webServer` 가 이 값을 켠다. #392 가 없앤다
+  - #388(PR #394): 언어의 바탕. 언어 저장소 `src/language/language.ts`(`getLanguage` · `setLanguage` · `subscribeLanguage` · `wordsOf` · `withLanguage` · `inLanguage`, React · 브라우저를 모른다), 처음 언어 `firstLanguage.ts`(순수: `?lang` → 적어 둔 것 `bottleneck.language` → 브라우저의 첫째 언어), 브라우저에 잇는 곳 `chosenLanguage.ts`(`openLanguage` 는 `main.tsx` 가 그리기 전에 한 번, `chooseLanguage` 는 단추. 저장소를 쓸 수 없으면 주소의 `lang` 에 적는다), 언어 단추 `LanguageButton`(바꿀 언어의 선 그림 "EN" · "한" — 글자로 넣으면 리전 둘인 화면이 글자 조각의 상한을 넘는다. `lang` 과 읽히는 이름은 바꿀 언어의 것). 단추는 놓기 조각의 "?" 위 · 좁은 화면은 캔버스 단추의 끝 · 좁은 문제 목록 화면은 목록 아래. 놓기 조각의 종류 사이 틈과 종류 단추 안의 위아래 여백이 0 이 됐다(1280×720 에 7px 남는다). 옮긴 영역: 종류 · 상태 · 방식 · 정책의 이름(`src/element/kinds.ts` 의 상수가 함수 `kindLabel` · `stateLabel` · `modeLabel` · `policyLabel` · `outageLabel` 이 됐다), 숫자와 단위(`src/display/format.ts` 의 `formatRate` · `perSecond` · `formatTimes` · `formatLength` · `formatLessThan`, 말은 `words/units.ts`), 블록의 배지와 읽히는 이름, 놓기 조각, 요약. 테스트는 `src/AppLanguage.test.tsx` · `src/language/*.test.ts` · `e2e/language.spec.ts`
+  - **글자를 옮기는 법**(#389 ~ #391 이 따른다):
+    1. `src/language/words/<영역>.ts` 에 `const ko = {…}` · `const en = {…} satisfies typeof ko` · `export const <영역>Words = wordsOf({ ko, en })`. 수가 드는 문장은 함수. 등록할 곳은 없다(`words.test.ts` 가 폴더의 파일을 모두 읽어 영어 값에 한글이 없는지 본다). 병렬 PR 이 부딪히지 않게 영역마다 파일을 가른다
+    2. 글자를 만드는 함수 **안에서** `<영역>Words().…` 를 읽는다. 글자가 든 모듈 상수는 함수로 바꾼다 — 모듈의 맨 위에서 읽으면 처음 언어로 굳는다
+    3. 글자가 든 값을 들고 있는 저장소는 구독을 `withLanguage(loop.subscribe)` 로 감싸고, 다시 구할지 정하는 값에 `getLanguage()` 를 넣는다(본: `src/canvas/blockStore.ts`). 멈춘 동안에는 계산의 알림이 없어 이것이 없으면 앞 언어의 글자가 남는다. 부를 때마다 새로 구하는 저장소는 구독만 감싼다
+    4. 화면은 App 이 뿌리에서 `useLanguage()` 로 구독해 다시 그리므로 보통 부품은 할 일이 없다. `memo` 안에서 글자를 읽는 부품은 스스로 `useLanguage()` 를 부르고(본: `ElementBlock`), `useMemo` 로 글자를 붙든 곳은 `inLanguage(language, () => …)` 로 감싸 언어를 의존 값에 넣는다(본: `useFlow`)
+    5. `src/sim` · `src/edit` · `src/workspace` 는 `src/language` 를 불러오지 못한다(린트). 이름이 필요하면 언어를 인자로 받는다
+    6. 테스트는 한국어로 돈다(`src/test/setup.ts` 가 테스트마다 되돌린다, E2E 는 `ko-KR`). 영어는 `setLanguage('en')`(그린 뒤에는 `act` 안에서), E2E 는 `?lang=en` 이나 `test.use({ locale: 'en-US' })`. `it.each` 의 표는 불러올 때 계산되므로 글자는 함수로 넣는다. 멈춘 채로 바꾸는 테스트는 `src/AppLanguage.test.tsx` 에 더한다
+    7. 조심할 것: `LEARN_TITLE` 은 펼친 묶음의 열쇠로도 쓰인다(`useGroupFolds`) — 사전으로 옮기기 전에 열쇠를 글자와 뗀다. 리전의 영어 이름은 지금 요약의 사전(`summaryWords().regions`)에만 있다 — 틀과 카드를 옮길 때 같이 쓸 자리로 옮긴다. 영어 화면의 놓기 조각은 이름 셋이 두 줄이라 25px 넘친다(#392)
 - 레포는 공개이고 README(#296, PR #297 — 그림은 `docs/readme/shots.mjs` 로 찍는다, 릴리스 때 그 버전의 화면으로 다시 찍는다)와 `LICENSE`(MIT)가 있다. 예시의 리전과 값은 일반적인 구성이다
 - 끝난 스펙(v0.5, 이슈는 스펙의 절 하나 크기)
   - SPEC-018 리전 여럿 (`docs/specs/SPEC-018-regions.md`, **구현 끝 — done 2026-12-27**, 상위 #358 닫음, 남은 것은 수동 QA AC-22 — #385): #359 값과 계산 → #360 리전마다 그리기 → #361 복제하고 고치기 · #362 놓기와 옮기기 · 정리
@@ -314,6 +325,7 @@ src/
     useLearn.ts   창에 보이는 항목(= 마지막에 본 항목): open·openAt·select. 창이 떠 있는지는 App 의 dialog
     LearnDialog   "알아보기" 창(TitledDialog 의 panes + useModalDialog), LearnView 몸(목록과 글, 스크롤·포커스), EntryNav 항목 목록·좁은 창의 고르는 칸, EntryView 글 하나
     EntryText     글 한 칸의 글자(백틱 짝은 코드로). 창과 패널의 묶음이 같이 쓴다. bookPath.ts 책 그림(놓기 줄·방식 옆 단추)
+  language/       언어(SPEC-021). language.ts 지금 언어의 저장소, firstLanguage.ts 어느 언어로 여는가(순수), chosenLanguage.ts 고른 언어를 브라우저에 잇기와 영어를 여는 빌드인가, useLanguage.ts React 연결, LanguageButton 언어 단추, words/ 영역마다의 사전(한국어의 모양이 타입, 영어가 satisfies). language · firstLanguage · words 는 React · 브라우저 전역 금지(린트)
   notice/         알림 한 줄
     NoticeLine    모양(role="status" 영역은 늘 있고 글자만 바뀐다, 단추 하나(action)와 닫기는 영역 밖, 면은 포인터를 막지 않는다)
     noticeStore.ts  알림 하나의 저장소(4초·남는 알림·단추 달린 알림 showWithAction·바꿔 끼우기, 타이머는 넣어 받는다). React 를 모르는 작은 저장소
