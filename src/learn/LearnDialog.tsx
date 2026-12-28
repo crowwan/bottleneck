@@ -1,8 +1,8 @@
 import { useImperativeHandle, type Ref } from 'react'
+import { learnWords } from '../language/words/learn'
 import { TitledDialog } from '../release/TitledDialog'
 import { useModalDialog } from '../release/useModalDialog'
 import type { EntryId } from './entries'
-import { LEARN_TITLE } from './learnText'
 import { LearnView } from './LearnView'
 
 export type LearnDialogHandle = { close(): void }
@@ -20,7 +20,7 @@ export function LearnDialog({ entryId, onSelect, wide, onClose, ref }: LearnDial
   const dialog = useModalDialog(onClose)
   useImperativeHandle(ref, () => ({ close: () => dialog.current?.close() }), [dialog])
   return (
-    <TitledDialog ref={dialog} title={LEARN_TITLE} panes onClose={() => dialog.current?.close()}>
+    <TitledDialog ref={dialog} title={learnWords().title} panes onClose={() => dialog.current?.close()}>
       <LearnView entryId={entryId} onSelect={onSelect} wide={wide} />
     </TitledDialog>
   )

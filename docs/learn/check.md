@@ -114,3 +114,26 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 - https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html
 - https://aws.amazon.com/route53/faqs/
 - https://aws.amazon.com/blogs/aws/route-53-health-check-improvements-faster-interval-and-configurable-failover/
+
+## 영어 원고 — 2026-12-28 (SPEC-021)
+
+영어 원고 `entries.en.md` 의 27개를 영어 공식 문서와 견줬다. 본 것은 **용어의 이름과 수**이고(문장의 매끄러움은 보지 않았다), "In this app" 칸은 한국어 원고를 옮긴 것이라 견주지 않았다. 받은 문서는 40쪽(항목의 `Docs` 27쪽 + 더 본 13쪽), 주소는 모두 열렸다.
+
+- 한국어 원고와 같은지는 따로 봤다: 항목 27개의 id · 칸의 차례 · 이어진 항목 · 문서 주소 · 백틱의 수가 같고 영어 원고에 한글이 없다.
+- **용어의 이름과 수가 어긋난 곳은 없었다.** Lambda 의 함수 타임아웃은 1,800초(30분)가 맞다 — "up to a maximum value of 1,800 seconds (30 minutes)"(configuration-timeout), 할당량 문서의 Function timeout 도 같다.
+
+고친 것(두 원고 같이):
+
+| 항목 | 고친 것 | 근거 |
+|---|---|---|
+| Route 53 | "IP 주소나 별칭 레코드로 답한다" → 답은 IP 주소이고 별칭 레코드는 자원을 가리키는 설정이다 | "Route 53 responds with one or more IP addresses for the load balancer."(별칭과 별칭이 아닌 레코드 고르기) |
+| 라우팅 정책 · 상태 확인 | "상태 확인을 붙였을 때만 빠진다"에 별칭 레코드의 Evaluate Target Health 를 더함 | FAQ: ELB 를 가리키는 별칭에는 상태 확인을 따로 만들지 않는다 |
+| 넘어가기 | "AWS 가 적은 식" → "AWS 블로그에 나오는 식"(링크한 개발자 가이드에는 식이 없다) | `docs/ideas/multi-region.md` 의 출처 |
+| 큐 · 넣기와 꺼내기(영어만) | sender · processor → producer · consumer | SQS 문서의 역할 이름 |
+| 호출 · VPC · 가용 영역(이 앱에서는) | 리전 사이의 지연 · 리전마다 VPC 하나 · 리전마다 영역 셋 — v0.5 에 맞춤 | SPEC-018 |
+
+그대로 둔 것(다음에 볼 때 참고):
+
+- Lambda: 문서가 보통의 함수를 "Event Function"이라 부르고 Web Functions · Managed Instances 를 따로 둔다. 글의 "환경 하나가 요청 하나"와 1,800초는 Event Function 의 것이다. 동시 실행 기본 1,000 은 맞지만 새 계정은 더 낮게 시작할 수 있다.
+- 캐시: 링크한 쪽의 제목이 "Caching strategies for Memcached"다(내용은 Valkey · Redis OSS 에도 맞는다).
+- 이번에 문서를 열지 않은 수: VPC 의 CIDR 범위(/16 ~ /28)와 리전마다 기본 5개, 서브넷에서 쓸 수 없는 주소 5개, Lambda 의 429 와 ALB 의 503(VPC · 서브넷은 2차 기록에 본 것으로 적혀 있다).

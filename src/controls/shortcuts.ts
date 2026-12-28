@@ -4,7 +4,7 @@
 // match 가 없는 줄은 여기서 받지 않는다: 누르기·끌기는 캔버스가 받고, 숫자는 한 줄만 갖는다. 블록에 포커스가 있을 때의 화살표는 블록(ElementNode)이 받는다
 import { KINDS, type Kind } from '../sim/architecture'
 import { nudgeOf, type Nudge } from '../edit/moves'
-import { LEARN_TITLE } from '../learn/learnText'
+import { learnWords } from '../language/words/learn'
 import { historyKeyOf } from './historyKeys'
 import type { ShortcutGroup, ShortcutRow } from './ShortcutList'
 import { isTextField, isTypingTarget, takesArrows, takesSpace } from './typingTarget'
@@ -175,7 +175,7 @@ const VIEW: readonly Shortcut[] = [
   // 고르는 칸에서는 글자로 항목("EKS")을 찾는 키라 칸의 것이다
   { label: '클러스터 안으로 들어가기 · 나오기', keys: () => [['E']], rule: newKey(plain({ KeyE: 'toggleLayer' }), { ownedBy: isTypingTarget }), wideOnly: true },
   // 창이 떠 있을 때도 받아 같은 키로 닫는다. 좁은 창의 항목을 고르는 칸에서는 글자로 항목을 찾는 키라 고르는 칸의 것이다
-  { label: LEARN_TITLE, keys: () => [['I']], rule: newKey(plain({ KeyI: 'toggleLearn' }), { ownedBy: isTypingTarget, during: ['learn'] }) },
+  { get label() { return learnWords().title }, keys: () => [['I']], rule: newKey(plain({ KeyI: 'toggleLearn' }), { ownedBy: isTypingTarget, during: ['learn'] }) },
   // 단축키 목록이 떠 있을 때도 받아 같은 키로 닫는다
   { label: '단축키 보기', keys: () => [['?']], rule: newKey(plain({ Slash: 'toggleShortcuts' }, true), { during: ['shortcuts'] }) },
 ]

@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import { LanguageButton } from '../language/LanguageButton'
 import { canvasWords } from '../language/words/canvas'
 import { clusterWords } from '../language/words/cluster'
-import { LEARN_TITLE } from '../learn/learnText'
+import { learnWords } from '../language/words/learn'
 import { EnterIcon } from '../inside/EnterButton'
 import { TIDY } from './problemText'
 import './Canvas.css'
@@ -43,7 +43,7 @@ export function CanvasButtons({ onFitView, onTidy, onShowLearn, onSwitchLanguage
       )}
       {onShowLearn && (
         <button type="button" className="canvas-button" onClick={onLearnClick}>
-          {LEARN_TITLE}
+          {learnWords().title}
         </button>
       )}
       {onSwitchLanguage && <LanguageButton className="canvas-button" onSwitch={onSwitchLanguage} />}
