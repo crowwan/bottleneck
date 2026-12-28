@@ -1,4 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
+import { inLanguage } from '../language/language'
+import { useLanguage } from '../language/useLanguage'
+import { graphWords } from '../language/words/graph'
 import type { SimLoop } from '../loop/simLoop'
 import { useSimValue } from '../loop/useSimLoop'
 import type { Architecture } from '../sim/architecture'
@@ -21,10 +24,11 @@ export function LiveOverview({ loop, history, read, architecture, inStrip = fals
   const data = useSyncExternalStore(history.subscribe, () => read(architecture))
   const result = useSimValue(loop, (latest) => latest)
   const named = !inStrip
-  const now = useMemo(() => overviewNowOf(architecture, result, data.axis, { named }), [architecture, result, data, named])
+  const language = useLanguage()
+  const now = useMemo(() => inLanguage(language, () => overviewNowOf(architecture, result, data.axis, { named })), [language, architecture, result, data, named])
   // 포인터가 올라 있는 자리. 시각이 아니라 자리를 갖고 있어, 가만히 두면 축이 밀리거나 그 시각이 지나는 대로 값이 따라간다
   const [pointed, setPointed] = useState<number | null>(null)
   const pointer = pointed === null ? null : overviewPointerOf(architecture, history, data.axis, pointed, { named })
 
-  return <OverviewGraph label="시간에 따른 트래픽과 응답 시간" data={data} now={now} pointer={pointer} onPointer={setPointed} />
+  return <OverviewGraph label={graphWords().overview} data={data} now={now} pointer={pointer} onPointer={setPointed} />
 }

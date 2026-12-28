@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_OUTAGE } from '../learn/entryOf'
+import { regionWords } from '../language/words/region'
 import { PanelNote, SwitchField } from '../panel/fields'
 import { MethodLearnButton } from '../panel/LearnOpener'
 import { NumberLineField } from '../panel/NumberLineField'
@@ -20,19 +21,20 @@ type OutageFieldsProps = {
 // "끝까지"가 길이보다 앞이다: 켜면 사라지는 칸이 누른 스위치를 밀지 않는다
 export function OutageFields({ region: { id, outage }, duration, failures, actions, onLearn }: OutageFieldsProps) {
   const commandOf = (next: Outage | null) => ({ type: 'setOutage', region: id, outage: next }) as const
+  const words = regionWords()
   return (
     <>
-      <SwitchField label="장애" aside={<MethodLearnButton entryId={ENTRY_OF_OUTAGE} onLearn={onLearn} />} checked={outage !== undefined} onChange={(on) => actions.edit(commandOf(on ? DEFAULT_OUTAGE : null))} />
+      <SwitchField label={words.outage} aside={<MethodLearnButton entryId={ENTRY_OF_OUTAGE} onLearn={onLearn} />} checked={outage !== undefined} onChange={(on) => actions.edit(commandOf(on ? DEFAULT_OUTAGE : null))} />
       {outage && (
         <>
-          <NumberLineField line={{ field: 'outage.start', label: '시작', unit: '초', slider: null, value: outage.start, max: duration }} command={(start) => commandOf({ ...outage, start })} actions={actions} />
-          <SwitchField label="끝까지" checked={outage.length === null} onChange={(on) => actions.edit(commandOf({ ...outage, length: on ? null : DEFAULT_OUTAGE.length }))} />
+          <NumberLineField line={{ field: 'outage.start', label: words.outageStart, unit: '초', slider: null, value: outage.start, max: duration }} command={(start) => commandOf({ ...outage, start })} actions={actions} />
+          <SwitchField label={words.outageToEnd} checked={outage.length === null} onChange={(on) => actions.edit(commandOf({ ...outage, length: on ? null : DEFAULT_OUTAGE.length }))} />
           {outage.length !== null && (
-            <NumberLineField line={{ field: 'outage.length', label: '길이', unit: '초', slider: null, value: outage.length }} command={(length) => commandOf({ ...outage, length })} actions={actions} />
+            <NumberLineField line={{ field: 'outage.length', label: words.outageLength, unit: '초', slider: null, value: outage.length }} command={(length) => commandOf({ ...outage, length })} actions={actions} />
           )}
         </>
       )}
-      <PanelNote>바꾸면 처음부터 다시 돕니다</PanelNote>
+      <PanelNote>{words.restarts}</PanelNote>
       {outage && failures}
     </>
   )

@@ -4,6 +4,7 @@ import type { SimLoop } from '../loop/simLoop'
 import { USER_LOCATIONS, type Architecture, type Connection, type SimElement } from '../sim/architecture'
 import { timedValuesChanged } from '../sim/outage'
 import { blocksOf } from './blocks'
+import { perSecond } from './format'
 import { amountsOf, roadWidthOf } from './road'
 import { runsSame } from './runsSame'
 import { formatAmount } from './tipFormat'
@@ -87,7 +88,7 @@ export function traceBetween(before: Snapshot, after: Snapshot): Traces {
       changes.map((change) => {
         const { id, was, is } = change
         const width = roadWidthOf(was)
-        return [id, labelled.has(change) ? { width, label: { before: `초당 ${formatAmount(was)}`, after: `→ ${formatAmount(is)}` } } : { width }]
+        return [id, labelled.has(change) ? { width, label: { before: perSecond(formatAmount(was)), after: `→ ${formatAmount(is)}` } } : { width }]
       }),
     ),
     gone: gone.flatMap(({ id, from, to }) => {

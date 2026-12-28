@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, use
 import { flushSync } from 'react-dom'
 import type { Architecture, Kind, LoadShape, RegionCode } from './sim/architecture'
 import { deploymentsIn } from './sim/products'
-import { regionLabelOf } from './sim/regions'
+import { regionLabelOf } from './display/regionNames'
 import { validateArchitecture, type Problem } from './sim/validate'
 import { createBlockStore } from './canvas/blockStore'
 import { Canvas } from './canvas/Canvas'

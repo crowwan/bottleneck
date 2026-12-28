@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { canvasWords } from '../language/words/canvas'
 import './Floating.css'
 
 type CardProps = {
@@ -17,9 +18,9 @@ export function Card({ head, now, graph, settings, learn }: CardProps) {
     <section className="card" aria-label="고른 것">
       <div className="card-head">{head}</div>
       <div className="card-body" role="group" aria-label="내용" tabIndex={0}>
-        {now && <CardSection name="지금">{now}</CardSection>}
+        {now && <CardSection name={canvasWords().cardNow}>{now}</CardSection>}
         {graph && <CardSection name="그래프">{graph}</CardSection>}
-        {settings && <CardSection name="설정">{settings}</CardSection>}
+        {settings && <CardSection name={canvasWords().cardSettings}>{settings}</CardSection>}
         {learn}
       </div>
     </section>

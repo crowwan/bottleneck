@@ -1,6 +1,6 @@
 import type { ClusterNode } from '../cluster/clusterData'
 import { nodeNameOf, nodePlaceText, podsPerDeployment, usageAmountOf } from '../cluster/clusterText'
-import { RESOURCE_LABELS } from '../display/resourceText'
+import { resourceLabel } from '../display/resourceText'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE } from '../learn/entryOf'
 import type { InstanceType, RegionCode } from '../sim/architecture'
@@ -24,7 +24,7 @@ export function NodePanel({ node, regionCode, instanceType, folds, onPickCluster
   const placed = podsPerDeployment(pods)
   const rows = [
     { key: 'instanceType', term: '인스턴스 종류', value: instanceType },
-    ...(['cpu', 'memory'] as const).map((resource) => ({ key: resource, term: RESOURCE_LABELS[resource], value: usageAmountOf(resource, usage) })),
+    ...(['cpu', 'memory'] as const).map((resource) => ({ key: resource, term: resourceLabel(resource), value: usageAmountOf(resource, usage) })),
     ...placed.map(({ id, name, count }) => ({ key: `deployment-${id}`, term: name, value: `파드 ${count}` })),
     ...(placed.length === 0 ? [{ key: 'none', term: '파드', value: '없음' }] : []),
   ]

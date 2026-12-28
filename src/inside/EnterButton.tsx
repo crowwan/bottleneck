@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { ENTER_LABEL } from './insideText'
+import { clusterWords } from '../language/words/cluster'
 import './EnterButton.css'
 
 type EnterButtonProps = {
@@ -11,7 +11,8 @@ type EnterButtonProps = {
 
 // 클러스터 안으로 들어가는 단추(SPEC-017): 클러스터 틀의 머리와 카드의 묶음 "클러스터"가 같이 쓴다. 그림만 있고 이름은 읽히거나 올리면 보인다
 export function EnterButton({ onEnter, regionName = null, className = 'enter-button', ref }: EnterButtonProps) {
-  const label = regionName === null ? ENTER_LABEL : `${regionName} ${ENTER_LABEL}`
+  const words = clusterWords()
+  const label = regionName === null ? words.enter : words.enterNamed(regionName)
   return (
     <button ref={ref} type="button" className={className} aria-label={label} title={label} onClick={onEnter}>
       <EnterIcon />

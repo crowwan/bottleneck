@@ -1,7 +1,9 @@
 import { memo, useLayoutEffect, useMemo, useState, type CSSProperties, type Ref } from 'react'
 import type { ClusterNode, ResourceUsage } from '../cluster/clusterData'
-import { CAP_LABELS, NO_NODES_LABEL, NODE_WAIT_LABEL, fullZoneNameOf, nodeLabelOf, shareOf } from '../cluster/clusterText'
+import { capLabel, fullZoneNameOf, nodeLabelOf, shareOf } from '../cluster/clusterText'
 import { formatWhole } from '../display/tipFormat'
+import { useLanguage } from '../language/useLanguage'
+import { clusterWords } from '../language/words/cluster'
 import type { RegionCode } from '../sim/architecture'
 import { placeInside, type InsidePlaces, type PlacedBand, type PlacedNode, type PlacedPod, type PlacedPods } from './insidePlace'
 import { BAR_FROM, BAR_GAP, BAR_H, FILL_STEP, HATCH_STEP, PLATE_H, POD, RING_GAP, SIDE_PAD, ZONE_LABEL_GAP } from './insideSize'
@@ -14,7 +16,10 @@ import './Inside.css'
 type FillVar = `--fill-${number}`
 type LevelVar = `--level-${number}`
 
-const WAITING_LABELS: Readonly<Record<WaitingFor, string>> = { nodes: CAP_LABELS.nodes, oversized: CAP_LABELS.oversized, starting: NODE_WAIT_LABEL }
+// 떠 있는 상자 곁의 한 줄. 노드가 뜨면 놓일 것이면 걸린 것이 아니라 기다리는 것이다
+function waitingLabelOf(waitingFor: WaitingFor): string {
+  return waitingFor === 'starting' ? clusterWords().waitingForNode : capLabel(waitingFor)
+}
 
 // 클러스터의 안(SPEC-017): 영역의 띠 위에 노드의 판, 판 위에 파드의 상자, 자리 없는 파드는 앞에 떠 있다. 누르기와 올리기는 겉의 화면(InsideStage)이 data 속성으로 찾는다(insideTarget.tsx).
 // 사용률은 걸음마다 바뀌므로 맨 바깥의 CSS 변수로만 넘긴다(면마다 transition 을 걸면 프레임을 놓친다, docs/design.md).
@@ -32,7 +37,7 @@ export function InsideCluster({ data: { cluster, utilizations, waitingFor }, pic
   const style: CSSProperties = { ...fills, ...levels, transitionProperty: Object.keys(fills).join(', '), left: x, top: y }
   return (
     <svg ref={ref} className="inside" role="img" tabIndex={-1} aria-label={summary} viewBox={`${x} ${y} ${width} ${height}`} width={width} height={height} style={style}>
-      <Picture places={places} regionCode={cluster.regionCode} deployments={deployments} settled={settled} pickedNode={pickedNode} reason={waitingFor && WAITING_LABELS[waitingFor]} />
+      <Picture places={places} regionCode={cluster.regionCode} deployments={deployments} settled={settled} pickedNode={pickedNode} reason={waitingFor && waitingLabelOf(waitingFor)} />
     </svg>
   )
 }
@@ -72,6 +77,7 @@ type PictureProps = { places: InsidePlaces; regionCode: RegionCode; deployments:
 
 // 바닥 → 노드와 파드 → Pending → 글자. 상자의 차례는 placeInside 가 정한 그대로다
 const Picture = memo(function Picture({ places: { bands, nodes, pending, reasonAt, middle }, regionCode, deployments, settled, pickedNode, reason }: PictureProps) {
+  useLanguage() // memo 안이라 스스로 구독한다
   return (
     <>
       {bands.map((band) => (
@@ -98,7 +104,7 @@ const Picture = memo(function Picture({ places: { bands, nodes, pending, reasonA
       ))}
       {nodes.length === 0 && (
         <Label at={middle} middle>
-          {NO_NODES_LABEL}
+          {clusterWords().noNodes}
         </Label>
       )}
     </>
@@ -116,7 +122,7 @@ function BandLabels({ band: { zone, labelAt, more, moreAt }, regionCode }: { ban
   return (
     <>
       <text className="inside-note" x={label.x - ZONE_LABEL_GAP} y={label.y} textAnchor="end">{fullZoneNameOf(regionCode, zone)}</text>
-      {more > 0 && <Label at={moreAt}>{`+${formatWhole(more)} 노드`}</Label>}
+      {more > 0 && <Label at={moreAt}>{clusterWords().moreNodes(formatWhole(more))}</Label>}
     </>
   )
 }

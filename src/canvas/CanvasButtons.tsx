@@ -1,8 +1,9 @@
 import type { MouseEvent } from 'react'
 import { LanguageButton } from '../language/LanguageButton'
+import { canvasWords } from '../language/words/canvas'
+import { clusterWords } from '../language/words/cluster'
 import { learnWords } from '../language/words/learn'
 import { EnterIcon } from '../inside/EnterButton'
-import { LEAVE_LABEL } from '../inside/insideText'
 import { TIDY } from './problemText'
 import './Canvas.css'
 
@@ -27,12 +28,12 @@ export function CanvasButtons({ onFitView, onTidy, onShowLearn, onSwitchLanguage
       {onLeave && (
         <button type="button" className="canvas-button" onClick={onLeave}>
           <EnterIcon />
-          {LEAVE_LABEL}
+          {clusterWords().leave}
         </button>
       )}
       {onFitView && (
         <button type="button" className="canvas-button" onClick={onFitView}>
-          전체 보기
+          {canvasWords().fitView}
         </button>
       )}
       {onTidy && (

@@ -1,6 +1,7 @@
 import type { Rect } from '@xyflow/react'
 import type { ReactNode } from 'react'
-import { CLUSTER_NAME, clusterHeadLabel, NODE_CAP_LABEL, nodeCountText, startingText, type ClusterHead } from '../display/clusterHead'
+import { clusterHeadLabel, clusterNameOf, nodeCountText, startingText, type ClusterHead } from '../display/clusterHead'
+import { clusterWords } from '../language/words/cluster'
 import { EnterButton } from '../inside/EnterButton'
 import './ClusterFrame.css'
 
@@ -34,12 +35,12 @@ type ClusterFrameHeadProps = {
 export function ClusterFrameHead({ head, regionName = null, selected, onSelect, onEnter }: ClusterFrameHeadProps) {
   const texts = (
     <>
-      <b>{CLUSTER_NAME}</b>
+      <b>{clusterNameOf(null)}</b>
       <span>
         {nodeCountText(head.up)}
         {head.starting > 0 && ` ${startingText(head.starting)}`}
       </span>
-      {head.capped && <b>{NODE_CAP_LABEL}</b>}
+      {head.capped && <b>{clusterWords().caps.nodes}</b>}
     </>
   )
   if (onSelect === null) return <div className="cluster-frame-head">{texts}</div>

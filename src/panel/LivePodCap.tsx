@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CAP_LABELS } from '../cluster/clusterText'
+import { capLabel } from '../cluster/clusterText'
 import { createClusterReader } from '../cluster/clusterView'
 import { clusterArchitecturesOf } from '../display/shownCluster'
 import type { SimLoop } from '../loop/simLoop'
@@ -12,5 +12,5 @@ import { PanelNote } from './fields'
 export function LivePodCap({ loop, picked }: { loop: SimLoop; picked: ComputeElement }) {
   const [read] = useState(createClusterReader)
   const capped = useSimValue(loop, (result) => read(picked, clusterArchitecturesOf(loop, picked.region), result)?.cappedBy === 'pods')
-  return capped && <PanelNote>{CAP_LABELS.pods}</PanelNote>
+  return capped && <PanelNote>{capLabel('pods')}</PanelNote>
 }

@@ -11,6 +11,8 @@ export type Box = { x: number; y: number; width: number; height: number }
 // 내려받거나 고르는 파일의 이름과 글자
 export type SavedFile = { name: string; text: string }
 
+// 옮긴 글자로 찾는 것은 두 언어를 다 받는다(SPEC-021): 언어를 바꾼 뒤에도 같은 도우미로 찾는다
+
 export function canvasOf(page: Page): Locator {
   return page.getByRole('region', { name: '캔버스' })
 }
@@ -32,17 +34,17 @@ export function blockNamed(page: Page, name: string): Locator {
 
 // 클러스터 틀의 머리(SPEC-010). 누르면 클러스터를 고른다
 export function clusterHeadOf(page: Page): Locator {
-  return canvasOf(page).getByRole('button', { name: /^EKS 클러스터/ })
+  return canvasOf(page).getByRole('button', { name: /^EKS (클러스터|cluster)/ })
 }
 
 // 클러스터 틀의 머리에 있는 들어가기 단추(SPEC-017)
 export function enterButtonOf(page: Page): Locator {
-  return canvasOf(page).getByRole('button', { name: '클러스터 안으로 들어가기' })
+  return canvasOf(page).getByRole('button', { name: /클러스터 안으로 들어가기|Enter cluster/ })
 }
 
 // 클러스터 안의 그림. 카드의 묶음 "클러스터"를 펼치면 같은 이름의 칸이 하나 더 있어 클래스로 가른다
 export function insideOf(page: Page): Locator {
-  return page.locator('.inside-stage:not([inert])').getByRole('img', { name: /^EKS 클러스터\. / })
+  return page.locator('.inside-stage:not([inert])').getByRole('img', { name: /^EKS (클러스터|cluster)\. / })
 }
 
 export function paletteButton(page: Page, name: string): Locator {
@@ -106,7 +108,7 @@ export async function openGroup(page: Page, title: string): Promise<void> {
 
 // 그래프를 여닫는 단추: 넓은 화면은 조작 조각의 작은 그래프(SPEC-014), 좁은 화면은 그래프 띠의 접는 단추
 export function graphButtonOf(page: Page): Locator {
-  return page.getByRole('button', { name: '그래프', exact: true })
+  return page.getByRole('button', { name: /^(그래프|Graph)$/ })
 }
 
 // 접힌 채 시작하는 그래프 판(좁은 화면은 그래프 띠)을 펼친다
@@ -116,7 +118,7 @@ export async function openGraph(page: Page): Promise<void> {
 
 // 시험 전체의 그래프(그래프 판, 좁은 화면의 띠)
 export function overviewOf(page: Page): Locator {
-  return page.getByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })
+  return page.getByRole('img', { name: /시간에 따른 트래픽과 응답 시간|Traffic and response time over time/ })
 }
 
 // 고른 요소의 그래프(카드의 "그래프" 구역)

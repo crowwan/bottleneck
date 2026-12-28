@@ -12,8 +12,8 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 // 클러스터 안의 자리와 등각(src/inside 의 .ts, SPEC-017), 구성도 틀의 네모와 선이 닿는 자리(src/frames, SPEC-016), 언어 저장소와 사전(src/language, SPEC-021)도 같다
 const SIM_RULE_MESSAGE = 'src/sim·src/edit·src/workspace·src/graph/history·graphView·src/cluster/clusterView·clusterText·src/release/notes·version·seen·src/learn/entries·entryOf·src/frames·src/inside·src/language 의 .ts 는 화면과 떨어진 순수 TypeScript 다 (ADR 001). 화면 쪽에서 결과를 받아 쓴다'
 
-// 계산·편집·문서는 언어도 모른다: 같은 입력이면 언어와 상관없이 같은 결과다(SPEC-021 기술 메모). 이름이 필요하면 언어를 인자로 받는다
-const LANGUAGE_RULE_MESSAGE = 'src/sim·src/edit·src/workspace 는 언어 저장소와 사전(src/language)을 읽지 않는다 (SPEC-021). 언어가 필요하면 인자로 받는다'
+// 계산·편집·문서와 편집이 쓰는 틀의 네모(src/frames)는 언어도 모른다: 같은 입력이면 언어와 상관없이 같은 결과다(SPEC-021 기술 메모). 이름이 필요하면 언어를 인자로 받는다
+const LANGUAGE_RULE_MESSAGE = 'src/sim·src/edit·src/workspace·src/frames 는 언어 저장소와 사전(src/language)을 읽지 않는다 (SPEC-021). 언어가 필요하면 인자로 받는다'
 
 const SCREEN_IMPORTS = {
   paths: [
@@ -65,7 +65,7 @@ export default defineConfig([
   },
   {
     // 같은 규칙을 다시 적으면 앞의 것을 통째로 갈음하므로 화면 쪽 불러오기도 같이 막는다
-    files: ['src/sim/**/*.{ts,tsx}', 'src/edit/**/*.{ts,tsx}', 'src/workspace/**/*.{ts,tsx}'],
+    files: ['src/sim/**/*.{ts,tsx}', 'src/edit/**/*.{ts,tsx}', 'src/workspace/**/*.{ts,tsx}', 'src/frames/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',

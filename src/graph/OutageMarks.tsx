@@ -1,10 +1,12 @@
 import { memo } from 'react'
+import { useLanguage } from '../language/useLanguage'
+import { graphWords } from '../language/words/graph'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
 import { axisRatio, percent } from './geometry'
 import type { GraphAxis, OutageMark } from './graphData'
 import { outageMarkGroups, type OutageMarkGroup } from './outagePlace'
-import { OUTAGE_MARKS_LABEL, outageMarkText } from './outageText'
+import { outageMarkText } from './outageText'
 import { pointerHandlers, type OnPointer } from './pointer'
 
 type OutageMarksProps = { axis: GraphAxis; marks: readonly OutageMark[]; onPointer?: OnPointer }
@@ -12,10 +14,11 @@ type OutageMarksProps = { axis: GraphAxis; marks: readonly OutageMark[]; onPoint
 // 장애의 세로선들(SPEC-020): 판정 · 다 넘어감 · 다시 건강함 · 다 돌아옴. 그래프(그림 하나라 안의 것은 읽히지 않는다) 밖, 같은 크기의 층에 둔다.
 // 선 위에서도 그래프의 포인터 값이 이어지도록 자리를 그래프처럼 알린다. 지금 선만 움직일 때는 다시 그리지 않는다
 export const OutageMarks = memo(function OutageMarks({ axis, marks, onPointer }: OutageMarksProps) {
+  useLanguage() // memo 안이라 스스로 구독한다
   const groups = outageMarkGroups(marks, axis)
   if (groups.length === 0) return null
   return (
-    <div className="graph-rows outage-marks" role="group" aria-label={OUTAGE_MARKS_LABEL} {...pointerHandlers(onPointer)}>
+    <div className="graph-rows outage-marks" role="group" aria-label={graphWords().outageMarks} {...pointerHandlers(onPointer)}>
       {groups.map((group) => (
         <Mark key={group.at} axis={axis} group={group} />
       ))}

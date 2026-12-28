@@ -2,6 +2,8 @@
 import { zoneNameOf, zoneOf, ZONES, type Zone } from '../cluster/clusterText'
 import { formatWhole } from '../display/tipFormat'
 import { createShownClusterReader, type ClusterArchitectures } from '../display/shownCluster'
+import { clusterWords } from '../language/words/cluster'
+import { frameWords } from '../language/words/frames'
 import type { RegionCode } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
 import type { SimResult } from '../sim/step'
@@ -10,7 +12,7 @@ export type ZoneNodes = { readonly zone: Zone; readonly up: number; readonly sta
 
 // VPC 의 이름표 옆: "가용 영역 2a · 2b · 2c"
 export function zonesTextOf(code: RegionCode): string {
-  return `가용 영역 ${ZONES.map((zone) => zoneNameOf(code, zone)).join(' · ')}`
+  return frameWords().zones(ZONES.map((zone) => zoneNameOf(code, zone)).join(' · '))
 }
 
 export function zoneNodesOf(nodes: ReadonlyArray<Pick<ClusterResult['nodes'][number], 'number' | 'up'>>): readonly ZoneNodes[] {
@@ -23,8 +25,9 @@ export function zoneNodesOf(nodes: ReadonlyArray<Pick<ClusterResult['nodes'][num
 
 // 읽히는 이름: "가용 영역마다의 노드: 2a 1 뜨는 중 1, 2b 1, 2c 0"
 export function zoneBandLabel(zones: readonly ZoneNodes[], code: RegionCode): string {
-  const counts = zones.map(({ zone, up, starting }) => `${zoneNameOf(code, zone)} ${formatWhole(up)}${starting > 0 ? ` 뜨는 중 ${formatWhole(starting)}` : ''}`)
-  return `가용 영역마다의 노드: ${counts.join(', ')}`
+  const words = clusterWords()
+  const counts = zones.map(({ zone, up, starting }) => `${zoneNameOf(code, zone)} ${formatWhole(up)}${starting > 0 ? words.zoneStarting(formatWhole(starting)) : ''}`)
+  return words.zoneNodes(counts.join(', '))
 }
 
 // 자리를 JS 가 구하므로 값으로 갖는다. 토큰과 맞는지는 src/styles/tokens.test.ts 가 본다
