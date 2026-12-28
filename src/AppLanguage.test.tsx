@@ -45,7 +45,7 @@ function broken(): Architecture {
 }
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
-const canvas = () => screen.getByRole('region', { name: '캔버스' })
+const canvas = () => screen.getByRole('region', { name: /^(캔버스|Canvas)$/ })
 const answer = () => within(screen.getByRole('region', { name: '요약' })).getByRole('status')
 const timer = () => screen.getByRole('timer', { name: /^(지난 시간|Elapsed time)$/ })
 

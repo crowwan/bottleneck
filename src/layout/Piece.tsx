@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { frameWords } from '../language/words/frame'
+import { areaWords } from '../language/words/areas'
 import './Floating.css'
 
 type PieceProps = {
@@ -11,7 +11,7 @@ type PieceProps = {
 // 뜬 화면 틀(.floating-area) 안에 둔다. 여기서 펼치는 것(메뉴 · 내역 · 트래픽 판)은 조각 안에 그리면 카드보다 위에 뜬다
 export function Piece({ place, children }: PieceProps) {
   return (
-    <section className="piece" data-place={place} aria-label={frameWords().pieces[place]}>
+    <section className="piece" data-place={place} aria-label={areaWords().pieces[place]}>
       {children}
     </section>
   )

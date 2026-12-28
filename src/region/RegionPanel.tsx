@@ -7,10 +7,11 @@ import type { PanelActions } from '../panel/panelActions'
 import { SettingsPanel } from '../panel/SettingsPanel'
 import type { GroupFolds } from '../panel/useGroupFolds'
 import { REGION_CODES, regionIdOf, type Architecture, type Region, type RegionCode } from '../sim/architecture'
-import { REGION_INFO } from '../sim/regions'
+import { regionNameOf } from '../display/regionNames'
+import { regionWords } from '../language/words/region'
 import { OutageFields } from './OutageFields'
 import { RegionCopy } from './RegionCopy'
-import { regionOptionText, REMOVE_REGION } from './regionText'
+import { regionOptionText } from './regionText'
 
 type RegionPanelProps = {
   architecture: Architecture
@@ -31,7 +32,7 @@ export function RegionPanel({ architecture, region, cost, outageFailures, action
   const used = regions.map(({ code }) => code)
   const head = (
     <div className="panel-head">
-      <h2 className="panel-title">{REGION_INFO[region.code].name}</h2>
+      <h2 className="panel-title">{regionNameOf(region.code)}</h2>
       <span className="panel-kind">{region.code}</span>
     </div>
   )
@@ -44,7 +45,7 @@ export function RegionPanel({ architecture, region, cost, outageFailures, action
         <RegionCopy code={region.code} used={used} onCopy={onCopy} />
         {regions.length > 1 && (
           <button type="button" className="panel-button" onClick={onRemove}>
-            {REMOVE_REGION}
+            {regionWords().remove}
           </button>
         )}
       </div>
@@ -59,18 +60,19 @@ function CodeField({ region, used, actions }: { region: Region; used: readonly R
     if (code !== undefined) actions.edit({ type: 'setRegionCode', region: region.id, code })
   }
   const options = REGION_CODES.map((code) => ({ value: code, label: regionOptionText(code), disabled: code !== region.code && used.includes(code) }))
-  return <SelectField label="리전" value={region.code} options={options} onChange={change} />
+  return <SelectField label={regionWords().region} value={region.code} options={options} onChange={change} />
 }
 
 function Contents({ count, cost }: { count: number; cost: ReactNode }) {
+  const words = regionWords()
   return (
     <dl className="panel-now">
       <div>
-        <dt>요소</dt>
-        <dd>{`${count}개`}</dd>
+        <dt>{words.elements}</dt>
+        <dd>{words.elementCount(String(count))}</dd>
       </div>
       <div>
-        <dt>비용</dt>
+        <dt>{words.cost}</dt>
         <dd>{cost}</dd>
       </div>
     </dl>

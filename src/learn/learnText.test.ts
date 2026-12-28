@@ -19,7 +19,7 @@ describe('SPEC-011 글을 그릴 조각으로 가르기', () => {
 
   it('모든 항목의 네 칸이 백틱만 빼고 글자 그대로 이어진다', () => {
     for (const entry of ENTRIES) {
-      for (const { key } of ENTRY_FIELDS) {
+      for (const key of ENTRY_FIELDS) {
         expect(textParts(entry[key]).map(({ text }) => text).join(''), `${entry.id} ${key}`).toBe(entry[key].replaceAll('`', ''))
       }
     }

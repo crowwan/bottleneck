@@ -1,5 +1,4 @@
 // SPEC-021 카드와 조각의 글자: 카드 · 조작 조각과 트래픽 판 · 이름 메뉴 · 비용 내역 · 알림이 열린 채로 바뀌고, 손대지 않은 예시의 이름이 따라 바뀐다.
-// 캔버스 쪽과 알아보기 · 새로운 기능의 글은 다른 사전이라 뺀다(src/test/koreanLeft.ts 의 OTHERS_IN_PIECES)
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
@@ -8,7 +7,7 @@ import { exampleById, type ExampleId } from './sim/examples'
 import { baselineAt } from './test/architectures'
 import { openGroup, openTraffic, queryCard } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility } from './test/frames'
-import { koreanLeft, OTHERS_IN_PIECES } from './test/koreanLeft'
+import { koreanLeft } from './test/koreanLeft'
 import { memoryStorage } from './test/storage'
 import { documentFromExample } from './workspace/document'
 import { CURRENT_KEY } from './workspace/storage'
@@ -48,7 +47,6 @@ function card(): HTMLElement {
   return found
 }
 
-const leftIn = (root: Element | null) => (root === null ? ['그리지 않았다'] : koreanLeft(root, OTHERS_IN_PIECES))
 const piece = (place: string) => document.querySelector(`.piece[data-place="${place}"]`)
 const nameButton = () => within(screen.getByRole('banner')).getAllByRole('button')[1]
 const firstNames = () => within(canvas()).getAllByRole('group').map((each) => each.getAttribute('aria-label')?.split(',')[0])
@@ -76,9 +74,9 @@ describe('SPEC-021 카드와 조각의 글자', () => {
   ] as const)('AC-5 AC-9 멈춘 채로 바꾸면 %s 의 카드 %s 에 앞 언어가 남지 않는다', (example, name, texts) => {
     renderApp({ example, seconds: 5 })
     pauseAnd(() => pick(name))
-    expect(koreanLeft(card(), OTHERS_IN_PIECES).length).toBeGreaterThan(0)
+    expect(koreanLeft(card()).length).toBeGreaterThan(0)
     toEnglish()
-    expect(leftIn(card())).toEqual([])
+    expect(koreanLeft(card())).toEqual([])
     for (const text of texts) expect(within(card()).getAllByText(text).length).toBeGreaterThan(0)
     toKorean()
     expect(within(card()).getByRole('button', { name: '지우기' })).toBeInTheDocument()
@@ -90,18 +88,18 @@ describe('SPEC-021 카드와 조각의 글자', () => {
     toEnglish()
     expect(within(card()).getByRole('heading', { name: 'From ALB to API server' })).toBeInTheDocument()
     expect(within(card()).getByText(/^Share of 1 outgoing call$/)).toBeInTheDocument()
-    expect(leftIn(card())).toEqual([])
+    expect(koreanLeft(card())).toEqual([])
 
     fireEvent.click(document.querySelector('.cluster-frame button') ?? canvas())
     unfoldAll()
     expect(within(card()).getByText('Node startup time')).toBeInTheDocument()
-    expect(leftIn(card())).toEqual([])
+    expect(koreanLeft(card())).toEqual([])
 
     pick('ALB')
     fireEvent.click(block('DB'), { shiftKey: true })
     expect(within(card()).getByRole('heading', { name: '2 elements' })).toBeInTheDocument()
     expect(within(card()).getByRole('button', { name: 'Duplicate' })).toBeInTheDocument()
-    expect(leftIn(card())).toEqual([])
+    expect(koreanLeft(card())).toEqual([])
   })
 
   it('AC-9 클러스터 안의 노드의 카드', () => {
@@ -111,7 +109,7 @@ describe('SPEC-021 카드와 조각의 글자', () => {
     fireEvent.click(card().querySelector('.panel-fold-head') ?? canvas())
     fireEvent.click(card().querySelectorAll('.panel-picks')[1].querySelector('button') ?? canvas())
     const now = within(card()).getByRole('group', { name: 'Current values' })
-    expect([within(now).getByText('Instance type'), within(now).getByText('3 pods'), within(card()).getByRole('button', { name: 'Cluster settings' })]).toHaveLength(3)
+    expect([within(now).getByText('Instance type'), within(now).getByText('Pods 3'), within(card()).getByRole('button', { name: 'Cluster settings' })]).toHaveLength(3)
     expect(screen.getByRole('navigation', { name: 'Current location' })).toBeInTheDocument()
   })
 
@@ -121,14 +119,14 @@ describe('SPEC-021 카드와 조각의 글자', () => {
     toEnglish()
     expect(within(screen.getByRole('group', { name: 'Traffic' })).getByRole('slider', { name: 'Users traffic' })).toHaveAttribute('aria-valuetext', '500 req/s')
     expect(screen.getByRole('group', { name: 'Traffic' })).toHaveTextContent('Duration')
-    expect(leftIn(piece('controls'))).toEqual([])
+    expect(koreanLeft(piece('controls'))).toEqual([])
 
     press(/^Cost \$[\d.]+\/hr, \$[\d,]+\/mo\. Show breakdown$/)
-    expect(screen.getByRole('group', { name: 'Cost breakdown' })).toHaveTextContent(/On-demand prices in the Seoul Region, checked \d{4}-\d{2}-\d{2}/)
-    expect(leftIn(piece('summary'))).toEqual([])
+    expect(screen.getByRole('group', { name: 'Cost breakdown' })).toHaveTextContent(/On-demand prices in the Seoul region, checked \d{4}-\d{2}-\d{2}/)
+    expect(koreanLeft(piece('summary'))).toEqual([])
 
     fireEvent.click(nameButton())
-    expect(leftIn(document.querySelector('.doc-name-menu'))).toEqual([])
+    expect(koreanLeft(document.querySelector('.doc-name-menu'))).toEqual([])
     expect(within(screen.getByRole('group', { name: 'Document menu' })).getByRole('button', { name: 'Async jobs behind a queue' })).toHaveAttribute('aria-current', 'true')
   })
 
@@ -137,8 +135,8 @@ describe('SPEC-021 카드와 조각의 글자', () => {
     toEnglish()
     press('Keyboard shortcuts')
     const [edit, view] = [screen.getByRole('region', { name: 'Edit' }), screen.getByRole('region', { name: 'View' })]
-    expect(leftIn(edit)).toEqual([])
-    expect(koreanLeft(view, { except: ['^알아보기$'] })).toEqual([])
+    expect(koreanLeft(edit)).toEqual([])
+    expect(koreanLeft(view)).toEqual([])
   })
 
   it('AC-9 문제 목록 화면의 문장과 조작 조각', () => {
@@ -146,16 +144,16 @@ describe('SPEC-021 카드와 조각의 글자', () => {
     renderApp({ architecture: { ...baseline, connections: [...baseline.connections, { ...baseline.connections[0], id: 'again' }] } })
     toEnglish()
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Connection again: a second connection between the same two elements'])
-    expect(leftIn(piece('controls'))).toEqual([])
+    expect(koreanLeft(piece('controls'))).toEqual([])
   })
 
   it('AC-5 좁은 화면의 위 줄과 조작 줄', () => {
     renderApp({ wide: false })
     press('멈춤')
     toEnglish()
-    expect(leftIn(screen.getByRole('contentinfo'))).toEqual([])
+    expect(koreanLeft(screen.getByRole('contentinfo'))).toEqual([])
     expect(within(screen.getByRole('contentinfo')).getByRole('button', { name: 'Resume' })).toBeInTheDocument()
-    expect(leftIn(document.querySelector('.cost-menu'))).toEqual([])
+    expect(koreanLeft(document.querySelector('.cost-menu'))).toEqual([])
   })
 
   it('AC-4 도는 중에 바꿔도 지난 시간 · 고른 것 · 펼친 묶음 · 되돌리기 기록이 그대로다', () => {

@@ -1,17 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { examplesIn, exampleById } from '../src/sim/examples'
 import { serializeArchitecture } from '../src/sim/format'
-import { koreanLeft, OTHERS_IN_PIECES } from '../src/test/koreanLeft'
+import { koreanLeft } from '../src/test/koreanLeft'
 import { blockNamed, menuOf, nameButtonOf, noticeOf, opened, exportFile, shownBlocksOf, type SavedFile } from './docPage'
 
-// SPEC-021 카드와 조각의 글자(#390): 영어로 연 카드 · 조작 조각과 트래픽 판 · 이름 메뉴 · 비용 내역 · 단축키 창 · 알림에 한글이 없고, 예시와 새 요소의 이름이 영어다.
-// 여기서 보지 않는 것: 캔버스 쪽(블록 · 길 · 틀 · 그래프 · 요약의 리전 이름)과 알아보기 · 새로운 기능의 글(다른 이슈).
-// 카드와 조각 안에 섞여 있는 것은 src/test/koreanLeft.ts 의 OTHERS_IN_PIECES 가 뺀다.
+// SPEC-021 영어 화면 전체(#390): 영어로 연 예시마다 모든 카드(요소 · 연결 · 클러스터 · 리전)를 펼치고, 이름 메뉴 · 비용 내역 · 트래픽 판 · 그래프 판 · 단축키 창 · 클러스터의 안을 연 채
+// 화면 어디에도 한글이 없다(빼는 것은 언어 단추뿐). 이름과 저장된 문서도 본다. 도는 동안과 올리면 뜨는 정보는 e2e/language-canvas.spec.ts.
 // 문제 목록 화면은 브라우저에서 열 길이 없어(검사를 통과하지 못한 문서는 열리지 않는다) src/AppLanguageCards.test.tsx 가 본다
 
 const canvas = (page: Page): Locator => page.getByRole('region', { name: /^(캔버스|Canvas)$/ })
 const card = (page: Page): Locator => page.getByRole('region', { name: 'Selection' })
-const controls = (page: Page): Locator => page.getByRole('region', { name: 'Controls' })
 const menu = (page: Page): Locator => page.getByRole('group', { name: 'Document menu' })
 
 async function visitEnglish(page: Page, width = 1280, height = 720): Promise<void> {
@@ -22,7 +20,7 @@ async function visitEnglish(page: Page, width = 1280, height = 720): Promise<voi
 
 async function expectNoKorean(part: Locator): Promise<void> {
   await expect(part).toBeVisible()
-  expect(await part.evaluate(koreanLeft, OTHERS_IN_PIECES)).toEqual([])
+  expect(await part.evaluate(koreanLeft)).toEqual([])
 }
 
 async function openExample(page: Page, name: string): Promise<void> {
@@ -50,54 +48,67 @@ async function pick(block: Locator): Promise<void> {
 }
 
 for (const { id, name, architecture } of examplesIn('en')) {
-  test(`SPEC-021 AC-9 AC-10 영어로 연 예시 "${name}"의 모든 카드에 한글이 없고 이름이 영어다`, async ({ page }) => {
+  test(`SPEC-021 AC-9 AC-10 영어로 연 "${name}"의 모든 카드와 조각에 한글이 없고 이름이 영어다`, async ({ page }) => {
     await visitEnglish(page)
     if (id !== 'asyncQueue') await openExample(page, name)
     await page.getByRole('button', { name: 'Pause', exact: true }).click()
+    const everything = page.locator('body')
     const blocks = await (await shownBlocksOf(page)).all()
     const names = await Promise.all(blocks.map(async (block) => (await block.getAttribute('aria-label'))?.split(',')[0]))
     expect(names).toEqual(architecture.elements.map((element) => element.name))
+
+    const lookAtCard = async (): Promise<void> => {
+      await expect(card(page)).toBeVisible()
+      await unfoldAll(page)
+      await expectNoKorean(everything)
+    }
     for (const block of blocks) {
       await pick(block)
-      await unfoldAll(page)
-      await expectNoKorean(card(page))
+      await lookAtCard()
     }
-    // 클러스터의 카드
+    for (const connection of architecture.connections) {
+      await canvas(page).locator(`.react-flow__edge[data-id="${connection.id}"]`).dispatchEvent('click')
+      await expect(card(page).getByRole('heading', { name: /^From .+ to .+$/ })).toBeVisible()
+      await lookAtCard()
+    }
     await canvas(page).locator('.cluster-frame button').first().press('Enter')
     await expect(card(page).getByRole('combobox', { name: 'Instance type' })).toBeVisible()
-    await unfoldAll(page)
-    await expectNoKorean(card(page))
+    await lookAtCard()
+    for (const region of architecture.regions) {
+      await canvas(page).getByRole('button', { name: new RegExp(`^Region ${region.code}`) }).press('Enter')
+      await expect(card(page).getByRole('switch', { name: 'Outage' })).toBeVisible()
+      await lookAtCard()
+    }
+
+    await page.getByRole('button', { name: 'Graph', exact: true }).click()
+    await nameButtonOf(page).click()
+    await expectNoKorean(everything)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: /^Cost / }).click()
+    await expect(page.getByRole('group', { name: 'Cost breakdown' })).toBeVisible()
+    await expectNoKorean(everything)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Load profile · Duration' }).click()
+    await expect(page.getByRole('group', { name: 'Traffic', exact: true })).toBeVisible()
+    await expectNoKorean(everything)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Shift+Slash')
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+    await expectNoKorean(everything)
+    await page.keyboard.press('Escape')
+
+    await canvas(page).getByRole('button', { name: /^Enter cluster/ }).first().click()
+    await expect(page.getByRole('navigation', { name: 'Current location' })).toBeVisible()
+    await lookAtCard()
   })
 }
 
 test.describe('SPEC-021 영어 화면의 카드와 조각', () => {
-  test('AC-9 연결과 여럿의 카드', async ({ page }) => {
+  test('AC-9 여럿을 고른 카드', async ({ page }) => {
     await visitEnglish(page)
-    await page.getByRole('button', { name: 'Pause', exact: true }).click()
-    for (const { from, to, id } of exampleById('asyncQueue', 'en').architecture.connections) {
-      await canvas(page).locator(`.react-flow__edge[data-id="${id}"]`).dispatchEvent('click')
-      await expect(card(page).getByRole('heading', { name: /^From .+ to .+$/ }), `${from} ${to}`).toBeVisible()
-      await unfoldAll(page)
-      await expectNoKorean(card(page))
-    }
-    await page.keyboard.press('Escape')
     await page.keyboard.press('ControlOrMeta+a')
     await expect(card(page).getByRole('heading', { name: '8 elements' })).toBeVisible()
-    await expectNoKorean(card(page))
-  })
-
-  test('AC-9 이름 메뉴 · 비용 내역 · 트래픽 판', async ({ page }) => {
-    await visitEnglish(page)
-    await nameButtonOf(page).click()
-    await expectNoKorean(menu(page))
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: /^Cost / }).click()
-    await expect(page.getByRole('group', { name: 'Cost breakdown' })).toBeVisible()
-    await expectNoKorean(page.locator('.cost-menu'))
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Load profile · Duration' }).click()
-    await expect(page.getByRole('group', { name: 'Traffic', exact: true })).toBeVisible()
-    await expectNoKorean(controls(page))
+    await expectNoKorean(page.locator('body'))
   })
 
   test('AC-9 단축키 창의 줄', async ({ page }) => {
@@ -105,8 +116,7 @@ test.describe('SPEC-021 영어 화면의 카드와 조각', () => {
     await page.keyboard.press('Shift+Slash')
     const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
     await expect(dialog.getByRole('listitem')).toHaveCount(19)
-    // 닫기와 "내용"은 창의 틀(#391), "알아보기" 줄은 알아보기의 이름이다
-    expect(await dialog.evaluate(koreanLeft, { except: ['^닫기$', '^내용$', '^알아보기$'] })).toEqual([])
+    await expectNoKorean(dialog)
   })
 
   test('AC-5 AC-9 알림 한 줄이 영어이고, 떠 있는 동안 언어를 바꾸면 이름까지 바뀐다', async ({ page }) => {
@@ -121,12 +131,12 @@ test.describe('SPEC-021 영어 화면의 카드와 조각', () => {
     await expect(noticeOf(page)).toHaveText('자동 확장하는 API 열림')
   })
 
-  test('AC-9 좁은 화면의 위 줄과 조작 줄', async ({ page }) => {
+  test('AC-9 좁은 화면(그래프 띠와 이름 메뉴를 펼쳐)', async ({ page }) => {
     await visitEnglish(page, 390, 844)
-    await expectNoKorean(page.getByRole('contentinfo'))
-    await expectNoKorean(page.locator('.cost-menu'))
+    await page.getByRole('button', { name: 'Graph', exact: true }).click()
     await nameButtonOf(page).click()
-    await expectNoKorean(menu(page))
+    await expect(menu(page)).toBeVisible()
+    await expectNoKorean(page.locator('body'))
   })
 })
 
@@ -195,6 +205,8 @@ test.describe('SPEC-021 이름과 저장된 문서', () => {
     await expect(nameButtonOf(page)).toHaveAccessibleName('Async jobs behind a queue')
     await page.getByRole('button', { name: '한국어로 바꾸기' }).click()
     await expect(nameButtonOf(page)).toHaveAccessibleName('큐로 나눈 비동기 작업')
+    // 세는 도우미가 한글을 찾기는 하는지도 한국어 화면에서 본다
+    expect((await page.locator('body').evaluate(koreanLeft)).length).toBeGreaterThan(20)
     await nameButtonOf(page).click()
     await expect(menuOf(page).getByRole('button', { name: '큐로 나눈 비동기 작업' })).toHaveAttribute('aria-current', 'true')
   })

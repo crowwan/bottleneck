@@ -1,8 +1,10 @@
 // 계산 결과 → 연결 하나의 길 (SPEC-015 "굵기" · "넘침"). 굵기는 흐르는 양이고, 모든 연결이 같은 자를 쓴다(한 화면 안에서 견준 값이 아니다).
 // 굵기를 구하는 곳은 여기 하나다. 길 위에 얹는 것(못 받는 몫의 줄 등)도 이 굵기에서 나눈다
+import { tipWords } from '../language/words/tips'
 import { regionIdOf, type Architecture } from '../sim/architecture'
 import { ownFailureOf } from '../sim/calls'
 import type { ConnectionResult, ElementResult, SimResult } from '../sim/step'
+import { perSecond } from './format'
 import { formatAmount } from './tipFormat'
 
 // 굵기(캔버스의 px) = 2 + 0.3 × √(초당 흐르는 양), 16 까지
@@ -65,12 +67,11 @@ function outageOf({ elements, connections }: Architecture, result: SimResult, co
   return result.health.get(connection.from)?.get(region)?.kind === 'unhealthy' ? 'cut' : undefined
 }
 
-const OUTAGE_LINES = { failing: '리전 장애 — 가서 모두 실패한다', cut: '건강하지 않다고 판정해 보내지 않는다' } as const
-
 // 그 길에 올리면 뜨는 한 줄. 평소의 길이면 null
 export function outageLineOf(architecture: Architecture, result: SimResult, connectionId: string): string | null {
   const outage = outageOf(architecture, result, connectionId)
-  return outage === undefined ? null : OUTAGE_LINES[outage]
+  if (outage === undefined) return null
+  return outage === 'failing' ? tipWords().goesDown : tipWords().cutOff
 }
 
 // 연결마다의 양. 길의 굵기가 재는 값이다: 흐른 양, 넘치는 길은 오려던 양
@@ -88,9 +89,8 @@ export function amountsOf(architecture: Architecture, result: SimResult): Map<st
 export function flowLineOf(architecture: Architecture, result: SimResult, connectionId: string): string {
   const connection = result.connections.get(connectionId)
   const spill = spillOf(connection, endsFinder(architecture, result)(connectionId))
-  if (spill === null) return `초당 ${formatAmount(connection?.flow ?? 0)}`
-  const lost = formatAmount(spill.lost)
-  return `초당 ${formatAmount(spill.wanted)} · ${lost} ${topicParticle(lost)} 못 받음`
+  if (spill === null) return perSecond(formatAmount(connection?.flow ?? 0))
+  return tipWords().overflowing(perSecond(formatAmount(spill.wanted)), formatAmount(spill.lost))
 }
 
 export function sameRoad(a: Road, b: Road): boolean {
@@ -183,8 +183,8 @@ function labelsOf(architecture: Architecture, result: SimResult, endsOf: EndsFin
     const widest = spilling.reduce((most, road) => (road.wanted > most.wanted ? road : most))
     const total = inbound.reduce((sum, { flow, spill }) => sum + (spill?.wanted ?? flow), 0)
     labels.set(widest.id, {
-      amount: spilling.length > 1 ? `합쳐 초당 ${formatAmount(total)}` : `초당 ${formatAmount(widest.wanted)}`,
-      limit: `한도 ${formatAmount(widest.limit)}`,
+      amount: spilling.length > 1 ? tipWords().combined(perSecond(formatAmount(total))) : perSecond(formatAmount(widest.wanted)),
+      limit: tipWords().limitOf(formatAmount(widest.limit)),
     })
   }
   return labels
@@ -199,9 +199,4 @@ export function roadWidthOf(flow: number): number | null {
 
 function tenths(value: number): number {
   return Math.round(value * 10) / 10
-}
-
-// 숫자 뒤의 은 · 는: 이 · 사 · 오 · 구로 읽히는 끝자리만 받침이 없다
-function topicParticle(amount: string): string {
-  return /[2459]$/.test(amount) ? '는' : '은'
 }

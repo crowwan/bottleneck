@@ -7,7 +7,6 @@ import {
   useNodesStore,
   useReactFlow,
   useViewportStore,
-  type AriaLabelConfig,
   type EdgeMouseHandler,
   type NodeMouseHandler,
   type OnNodeDrag,
@@ -18,7 +17,9 @@ import {
 import '@xyflow/react/dist/base.css'
 import { useCallback, useContext, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { type Architecture, type Kind, type RegionCode, type SimElement } from '../sim/architecture'
-import { regionLabelOf } from '../sim/regions'
+import { regionLabelOf } from '../display/regionNames'
+import { canvasWords } from '../language/words/canvas'
+import { areaWords } from '../language/words/areas'
 import { RegionCopy } from '../region/RegionCopy'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
@@ -75,18 +76,6 @@ const GRID_GAP = GRID
 const GRID_DOT = 1
 const NO_SIZES: BlockSizes = new Map()
 const SNAP_GRID: [number, number] = [GRID, GRID]
-
-// React Flow 가 보조 기술에 주는 설명(기본은 영어로 "엔터로 골라 화살표로 옮기고 지운다")을 이 캔버스에 맞게 바꾼다
-const VIEW_ARIA_LABELS: Partial<AriaLabelConfig> = {
-  'node.a11yDescription.default': '보기만 하는 캔버스다. 요소를 옮기거나 고르거나 지울 수 없다',
-  'node.a11yDescription.keyboardDisabled': '보기만 하는 캔버스다. 요소를 옮기거나 고르거나 지울 수 없다',
-  'edge.a11yDescription.default': '보기만 하는 캔버스다. 연결을 고르거나 지울 수 없다',
-}
-const EDIT_ARIA_LABELS: Partial<AriaLabelConfig> = {
-  'node.a11yDescription.default': 'Enter 로 요소를 고르고 Shift + Enter 로 더하고 뺀다. 고른 요소는 화살표 키로 20px 씩 옮긴다',
-  'node.a11yDescription.keyboardDisabled': 'Enter 로 요소를 고르고 Shift + Enter 로 더하고 뺀다. 고른 요소는 화살표 키로 20px 씩 옮긴다',
-  'edge.a11yDescription.default': '연결 선을 누르면 고른다',
-}
 
 type CanvasProps = {
   architecture: Architecture
@@ -172,7 +161,7 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
   }
 
   return (
-    <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1} inert={covered} onPointerDownCapture={(event) => inserting.pressed(event.clientX, event.clientY)} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
+    <section ref={section} className="canvas" aria-label={areaWords().canvas} tabIndex={-1} inert={covered} onPointerDownCapture={(event) => inserting.pressed(event.clientX, event.clientY)} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
         <RoadContext value={roads}>
@@ -206,7 +195,8 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
             panActivationKeyCode={null}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
-            ariaLabelConfig={editable ? EDIT_ARIA_LABELS : VIEW_ARIA_LABELS}
+            // 보조 기술에 주는 설명(기본은 영어로 "엔터로 골라 화살표로 옮기고 지운다")을 이 캔버스에 맞게 바꾼다
+            ariaLabelConfig={editable ? canvasWords().editAria : canvasWords().viewOnlyAria}
             onMoveStart={tips.viewportMoved}
             onMove={wordTips.viewportMoved} // 틀의 글자(FrameWord)가 옮겨 간다. 시작에 닫으면 터치로 누른 것이 바로 닫힌다
             onNodesChange={handlers?.onNodesChange}

@@ -9,7 +9,7 @@ import type { ClusterHead } from '../display/clusterHead'
 import { ElementBlock } from '../element/ElementBlock'
 import { FIRST_REGION_ID, isInRegion, type Region } from '../sim/architecture'
 import { createElement, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
-import { regionLabelOf } from '../sim/regions'
+import { regionLabelOf } from '../display/regionNames'
 import { Section } from './Section'
 
 // 클러스터 틀(SPEC-010)의 견본. 네모는 앱과 같은 함수로 구하고, 배지가 붙은 블록 하나를 감싼다(가장 좁은 틀)

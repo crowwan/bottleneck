@@ -1,5 +1,6 @@
 import { formatUsage, formatWhole } from '../display/tipFormat'
-import { RESOURCE_LABELS, type Resource } from '../display/resourceText'
+import { resourceLabel, type Resource } from '../display/resourceText'
+import { clusterWords } from '../language/words/cluster'
 import type { RegionCode } from '../sim/architecture'
 import { zonePrefixOf } from '../sim/regions'
 import { MAX_NODE_PODS, type ClusterNode, type ResourceUsage } from './clusterData'
@@ -71,8 +72,8 @@ function UsageBar({ resource, usage }: { resource: Resource; usage: ResourceUsag
 export function UsageKey() {
   return (
     <>
-      <span className="cluster-usage-key" data-key="cpu">{`위 막대 ${RESOURCE_LABELS.cpu}`}</span>
-      <span className="cluster-usage-key" data-key="memory">{`아래 막대 ${RESOURCE_LABELS.memory}`}</span>
+      <span className="cluster-usage-key" data-key="cpu">{clusterWords().topBar(resourceLabel('cpu'))}</span>
+      <span className="cluster-usage-key" data-key="memory">{clusterWords().bottomBar(resourceLabel('memory'))}</span>
     </>
   )
 }

@@ -1,10 +1,10 @@
 // 비용 계산의 줄 → 내역에 그릴 줄 (SPEC-013 "내역"). 순수 함수. 이름과 제품은 지금 아키텍처에서, 센 법의 글자는 costText 에서 온다
-import { CLUSTER_NAME } from '../display/clusterHead'
+import { clusterNameOf } from '../display/clusterHead'
+import { regionLabelOf } from '../display/regionNames'
 import { getLanguage } from '../language/language'
 import { regionIdOf, type Architecture, type SimElement } from '../sim/architecture'
 import type { CostLine } from '../sim/cost'
 import { productNameOf } from '../sim/products'
-import { regionLabelOf } from '../sim/regions'
 import type { CostGroup, CostRow } from './CostBreakdown'
 import { clusterHow, functionHow, instanceHow, loadBalancerHow, queueHow } from './costText'
 
@@ -23,7 +23,7 @@ export function costRowsOf(lines: readonly CostLine[], elements: readonly SimEle
   return lines.flatMap((line): CostRow[] => {
     const { hourly } = line
     const how = howOf(line)
-    if (line.id === null) return [{ id: `cluster-${line.region}`, name: CLUSTER_NAME, product: null, hourly, how }]
+    if (line.id === null) return [{ id: `cluster-${line.region}`, name: clusterNameOf(null), product: null, hourly, how }]
 
     const element = elements.find(({ id }) => id === line.id)
     if (element === undefined) return []

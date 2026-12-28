@@ -1,7 +1,8 @@
 import type { MouseEvent, ReactNode } from 'react'
+import { learnWords } from '../language/words/learn'
 import { BOOK_PATH } from '../learn/bookPath'
 import type { EntryId } from '../learn/entries'
-import { learnName, MORE_LABEL, moreName } from '../learn/learnText'
+import { learnName, moreName } from '../learn/learnText'
 
 type OpenerProps = { entryId: EntryId; onLearn(id: EntryId): void }
 
@@ -9,7 +10,7 @@ type OpenerProps = { entryId: EntryId; onLearn(id: EntryId): void }
 export function MoreButton({ entryId, onLearn }: OpenerProps) {
   return (
     <LearnOpener entryId={entryId} onLearn={onLearn} className="panel-button" name={moreName(entryId)}>
-      {MORE_LABEL}
+      {learnWords().more}
     </LearnOpener>
   )
 }

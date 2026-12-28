@@ -16,12 +16,6 @@ export const REGION_INFO: Readonly<Record<RegionCode, RegionInfo>> = {
   'eu-central-1': { name: '프랑크푸르트', zones: ['1a', '1b', '1c'] },
 }
 
-// 화면에 적을 리전의 이름. 리전이 하나면 가를 것이 없어 null 이다
-export function regionLabelOf({ regions }: Pick<Architecture, 'regions'>, regionId: string): string | null {
-  const region = regions.length > 1 ? regions.find(({ id }) => id === regionId) : undefined
-  return region ? REGION_INFO[region.code].name : null
-}
-
 // 줄인 영역 이름 앞에 붙는 것: "ap-northeast-2" 의 "2a" 는 "ap-northeast-" + "2a"
 export function zonePrefixOf(code: RegionCode): string {
   return code.slice(0, -1)

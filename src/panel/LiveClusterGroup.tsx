@@ -1,9 +1,10 @@
 import { useState, type Ref } from 'react'
 import { Cluster } from '../cluster/Cluster'
-import { CLUSTER_GROUP_TITLE, clusterLineOf } from '../cluster/clusterText'
+import { clusterLineOf } from '../cluster/clusterText'
 import { createClusterReader } from '../cluster/clusterView'
 import { clusterArchitecturesOf } from '../display/shownCluster'
 import { EnterButton } from '../inside/EnterButton'
+import { clusterWords } from '../language/words/cluster'
 import type { SimLoop } from '../loop/simLoop'
 import { useSimValue } from '../loop/useSimLoop'
 import type { ComputeElement } from '../sim/architecture'
@@ -26,7 +27,7 @@ export function LiveClusterGroup({ loop, region, picked, folds, onEnter, enterRe
   if (data === null) return null
   return (
     <FieldGroup
-      title={CLUSTER_GROUP_TITLE}
+      title={clusterWords().clusterGroup}
       action={onEnter && <EnterButton ref={enterRef} onEnter={onEnter} />}
       fold={{ summary: clusterLineOf(data), open: folds.isOpen('cluster'), onToggle: () => folds.toggle('cluster') }}
     >

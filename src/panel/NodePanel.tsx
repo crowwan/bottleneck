@@ -1,6 +1,7 @@
 import type { ClusterNode } from '../cluster/clusterData'
 import { nodeNameOf, nodePlaceText, podsPerDeployment, usageAmountOf } from '../cluster/clusterText'
-import { RESOURCE_LABELS } from '../display/resourceText'
+import { resourceLabel } from '../display/resourceText'
+import { clusterWords } from '../language/words/cluster'
 import { panelWords } from '../language/words/panel'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE } from '../learn/entryOf'
@@ -25,8 +26,8 @@ export function NodePanel({ node, regionCode, instanceType, folds, onPickCluster
   const words = panelWords()
   const rows = [
     { key: 'instanceType', term: words.instanceType, value: instanceType },
-    ...(['cpu', 'memory'] as const).map((resource) => ({ key: resource, term: RESOURCE_LABELS[resource], value: usageAmountOf(resource, usage) })),
-    ...placed.map(({ id, name, count }) => ({ key: `deployment-${id}`, term: name, value: words.podCount(count) })),
+    ...(['cpu', 'memory'] as const).map((resource) => ({ key: resource, term: resourceLabel(resource), value: usageAmountOf(resource, usage) })),
+    ...placed.map(({ id, name, count }) => ({ key: `deployment-${id}`, term: name, value: clusterWords().pods(String(count)) })),
     ...(placed.length === 0 ? [{ key: 'none', term: words.pods, value: words.none }] : []),
   ]
   const head = (

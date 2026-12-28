@@ -2,12 +2,14 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom'
 import { useOutsidePress } from '../controls/useOutsidePress'
 import { REGION_CODES, type RegionCode } from '../sim/architecture'
-import { MAX_REGIONS, REGION_INFO } from '../sim/regions'
+import { regionNameOf } from '../display/regionNames'
+import { regionWords } from '../language/words/region'
+import { MAX_REGIONS } from '../sim/regions'
 import { lengthOf } from '../styles/lengthOf'
 import { along } from '../tip/placeTip'
 import { useWordTip, wordTips } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
-import { COPY_REGION, copyTitleOf, REGION_LIMIT_TEXT, regionOptionText } from './regionText'
+import { copyTitleOf, regionOptionText } from './regionText'
 import './RegionCopy.css'
 
 type RegionCopyProps = {
@@ -26,9 +28,10 @@ export function RegionCopy({ code, used, inFrame = false, onCopy }: RegionCopyPr
   const menuId = useId()
   const menu = useRef<HTMLDivElement>(null)
   const { id: tipId, anchor, pointer, focus, describedBy } = useWordTip<HTMLButtonElement>()
-  const { name } = REGION_INFO[code]
+  const words = regionWords()
+  const name = regionNameOf(code)
   const full = used.length >= MAX_REGIONS
-  const hint = full ? REGION_LIMIT_TEXT : inFrame ? COPY_REGION : null
+  const hint = full ? words.limit : inFrame ? words.copy : null
 
   useEffect(() => {
     if (open) menu.current?.querySelector('button')?.focus()
@@ -94,7 +97,7 @@ export function RegionCopy({ code, used, inFrame = false, onCopy }: RegionCopyPr
         ref={anchor}
         type="button"
         className={inFrame ? 'region-copy' : 'panel-button'}
-        aria-label={inFrame ? `${name} ${COPY_REGION}` : undefined}
+        aria-label={inFrame ? words.copyNamed(name) : undefined}
         aria-disabled={full || undefined}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -105,7 +108,7 @@ export function RegionCopy({ code, used, inFrame = false, onCopy }: RegionCopyPr
         }}
         onKeyDown={onKeyDown}
       >
-        {inFrame ? <CopyIcon /> : COPY_REGION}
+        {inFrame ? <CopyIcon /> : words.copy}
       </button>
       {hint !== null && describedBy && !open && <WordTip id={tipId} hint={hint} anchor={anchor} />}
       {open && (

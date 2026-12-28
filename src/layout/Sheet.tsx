@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import { frameWords } from '../language/words/frame'
+import { areaWords } from '../language/words/areas'
 import './Floating.css'
 
 // 그래프 판은 화면의 한 영역이고, 트래픽 판은 조작 조각 안에서 잠깐 펼치는 묶음이다(비용 내역과 같다)
@@ -16,7 +16,7 @@ type SheetProps = {
 export function Sheet({ place, id, ref, children }: SheetProps) {
   return (
     // 트래픽 판은 포커스를 받는다(Tab 의 차례에는 들지 않는다): 열 때와 빈 곳을 눌렀을 때에도 그 안의 Esc 로 닫히게
-    <div ref={ref} id={id} tabIndex={place === 'traffic' ? -1 : undefined} className="sheet" data-place={place} role={ROLES[place]} aria-label={frameWords().sheets[place]}>
+    <div ref={ref} id={id} tabIndex={place === 'traffic' ? -1 : undefined} className="sheet" data-place={place} role={ROLES[place]} aria-label={areaWords().sheets[place]}>
       {children}
     </div>
   )

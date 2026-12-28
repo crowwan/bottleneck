@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { learnWords } from '../language/words/learn'
 import { ENTRIES, ENTRY_BY_ID, ENTRY_SECTIONS, type EntryId } from './entries'
 import { LearnDialog, type LearnDialogHandle } from './LearnDialog'
 import { useLearn } from './useLearn'
@@ -38,7 +39,7 @@ describe('SPEC-011 알아보기 창', () => {
   it('AC-17 목록에 네 묶음과 항목 27개가 차례로 있다', () => {
     render(<Sample />)
 
-    const shown = ENTRY_SECTIONS.map(({ group }) => within(list().getByRole('list', { name: group })).getAllByRole('button').map((button) => button.textContent))
+    const shown = ENTRY_SECTIONS.map(({ group }) => within(list().getByRole('list', { name: learnWords().groups[group] })).getAllByRole('button').map((button) => button.textContent))
     expect(list().getAllByRole('list')).toHaveLength(4)
     expect(shown.map((names) => names.length)).toEqual([9, 2, 9, 7])
     expect(list().getAllByRole('button').map((button) => button.textContent)).toEqual(ENTRIES.map(({ name }) => name))

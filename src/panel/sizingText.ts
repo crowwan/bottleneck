@@ -1,6 +1,6 @@
 // 설정 패널의 노드 크기 줄(SPEC-012 "설정 패널"). 자리는 계산과 같은 함수(src/sim/room.ts)로 재고, 여기서는 한 문장으로만 만든다. React 를 모르는 순수 함수.
 // 패널에는 설명 줄({ type: 'note', text })로 놓는다
-import { RESOURCE_LABELS, resourceText } from '../display/resourceText'
+import { resourceLabel, resourceText } from '../display/resourceText'
 import { formatWhole } from '../display/tipFormat'
 import { panelWords } from '../language/words/panel'
 import type { InstanceType, PodRequests } from '../sim/architecture'
@@ -15,13 +15,13 @@ export function fitText(instanceType: InstanceType, requests: PodRequests): stri
   // 파드 수 상한은 늘 1 이상이라 하나도 들어가지 않는 까닭은 CPU 나 메모리다
   if (count > 0 || limitedBy === 'pods') return words.fits(instanceType, formatWhole(count), words.fullFirst[limitedBy])
   const allocatable = resourceText(limitedBy, INSTANCES[instanceType].allocatable[limitedBy])
-  return words.notFit(instanceType, RESOURCE_LABELS[limitedBy], allocatable)
+  return words.notFit(instanceType, resourceLabel(limitedBy), allocatable)
 }
 
 // "줄 수 있는 양 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지"
 export function allocatableText(instanceType: InstanceType): string {
   const { allocatable, maxPods } = INSTANCES[instanceType]
-  const amounts = [`${RESOURCE_LABELS.cpu} ${resourceText('cpu', allocatable.cpu)}`, `${RESOURCE_LABELS.memory} ${resourceText('memory', allocatable.memory)}`]
+  const amounts = [`${resourceLabel('cpu')} ${resourceText('cpu', allocatable.cpu)}`, `${resourceLabel('memory')} ${resourceText('memory', allocatable.memory)}`]
   return panelWords().allocatable(amounts.join(' · '), formatWhole(maxPods))
 }
 

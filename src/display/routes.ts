@@ -1,13 +1,14 @@
 // Route 53 이 어떻게 나누고 있는가 (SPEC-019 "카드와 뜨는 정보"). 카드의 리전마다의 줄 · 나가는 선의 뜨는 정보 · 사용자의 "가는 곳"의 글자. 순수 함수.
 // 몫의 규칙은 계산의 것(src/sim/routes.ts)이고 여기서는 글자로 바꾸기만 한다
+import { tipWords } from '../language/words/tips'
 import { isInRegion, type Architecture } from '../sim/architecture'
-import { REGION_INFO } from '../sim/regions'
 import { routeShares } from '../sim/routes'
 import type { SimResult } from '../sim/step'
 import type { RegionHealth } from '../sim/failover'
 import { topologyOf } from '../sim/topology'
-import { formatDuration, formatLessThan, formatPercent } from './format'
-import { LOCATION_LABELS } from './locations'
+import { formatDuration, formatLessThan, formatPercent, perSecond } from './format'
+import { locationLabel } from './locations'
+import { regionNameOf } from './regionNames'
 import { formatAmount } from './tipFormat'
 
 // 정책에 딸린 값
@@ -39,12 +40,12 @@ export function routeRowsOf(architecture: Architecture, dnsId: string): RouteRow
         return { type: policy, primary: shares[index] === 1 }
     }
   }
-  return outgoing.map(({ id, to }, index) => ({ connection: id, name: regionNameOf(architecture, to), value: valueOf(index) }))
+  return outgoing.map(({ id, to }, index) => ({ connection: id, name: receiverRegionOf(architecture, to), value: valueOf(index) }))
 }
 
 // 카드의 줄의 지금 가는 양과, 건강하지 않으면 그 리전의 건강함(SPEC-020): "초당 300", "초당 300 · 확인 중 2/3", "초당 0 · 건강하지 않음". 건강하면 적지 않는다
 export function routeAmountOf({ elements, connections }: Architecture, result: SimResult, connectionId: string): string {
-  const amount = perSecond(result.connections.get(connectionId)?.flow ?? 0)
+  const amount = perSecond(formatAmount(result.connections.get(connectionId)?.flow ?? 0))
   const connection = connections.find(({ id }) => id === connectionId)
   const dns = elements.find(({ id }) => id === connection?.from)
   const target = elements.find(({ id }) => id === connection?.to)
@@ -56,9 +57,9 @@ export function routeAmountOf({ elements, connections }: Architecture, result: S
 function healthText(health: RegionHealth | undefined, threshold: number): string | null {
   switch (health?.kind) {
     case 'checking':
-      return `확인 중 ${health.failures}/${threshold}`
+      return tipWords().checking(health.failures, threshold)
     case 'unhealthy':
-      return '건강하지 않음'
+      return tipWords().unhealthy
     default:
       return null
   }
@@ -68,14 +69,14 @@ function healthText(health: RegionHealth | undefined, threshold: number): string
 export function destinationRegionOf(architecture: Architecture, connectionId: string): string | null {
   const connection = architecture.connections.find(({ id }) => id === connectionId)
   if (connection === undefined || architecture.regions.length < 2 || architecture.elements.find(({ id }) => id === connection.from)?.kind !== 'dns') return null
-  return regionNameOf(architecture, connection.to)
+  return receiverRegionOf(architecture, connection.to)
 }
 
 // Route 53 에서 나가는 연결로 가는 사용자마다 한 줄: "한국 사용자 초당 300". 그 밖의 연결이면 빈 목록
 export function userLinesOf(architecture: Architecture, result: SimResult, connectionId: string): string[] {
   return result.routes
     .filter(({ connection, ratio }) => connection === connectionId && ratio > 0)
-    .map(({ source, flow }) => `${architecture.elements.find(({ id }) => id === source)?.name ?? source} ${perSecond(flow)}`)
+    .map(({ source, flow }) => `${architecture.elements.find(({ id }) => id === source)?.name ?? source} ${perSecond(formatAmount(flow))}`)
 }
 
 // 사용자가 가는 곳: "서울 50% · 버지니아 50%". Route 53 을 지나지 않으면 null. Route 53 둘에 이어져 있으면 합쳐서 100% 다
@@ -89,31 +90,31 @@ export function destinationsOf(architecture: Architecture, result: SimResult, so
   return architecture.regions
     .flatMap(({ id, code }) => {
       const ratio = ratios.get(id)
-      return ratio === undefined ? [] : [`${REGION_INFO[code].name}${NBSP}${shareText(ratio / total)}`]
+      return ratio === undefined ? [] : [`${unbroken(regionNameOf(code))}${NBSP}${shareText(ratio / total)}`]
     })
     .join(' · ')
 }
 
 // "한국 같은 곳 · 미국 동부 177ms". 같은 위치의 사용자가 여럿이면 한 번만
 function latencyTextOf(architecture: Architecture, connectionId: string): string | null {
-  const locations = new Map(architecture.elements.flatMap((element) => (element.kind === 'source' ? [[element.id, LOCATION_LABELS[element.settings.location]] as const] : [])))
+  const locations = new Map(architecture.elements.flatMap((element) => (element.kind === 'source' ? [[element.id, locationLabel(element.settings.location)] as const] : [])))
   const parts = topologyOf(architecture)
     .routes.all.filter(({ back }) => back.id === connectionId)
-    .map(({ source, latency }) => `${locations.get(source)?.replaceAll(' ', NBSP)}${NBSP}${latency > 0 ? formatDuration(latency) : `같은${NBSP}곳`}`)
+    .map(({ source, latency }) => `${unbroken(locations.get(source) ?? '')}${NBSP}${latency > 0 ? unbroken(formatDuration(latency)) : tipWords().samePlace}`)
   return parts.length === 0 ? null : [...new Set(parts)].join(' · ')
 }
 
-function regionNameOf({ elements, regions }: Architecture, elementId: string): string {
+function receiverRegionOf({ elements, regions }: Architecture, elementId: string): string {
   const target = elements.find(({ id }) => id === elementId)
   const region = target && isInRegion(target) ? regions.find(({ id }) => id === target.region) : undefined
-  return region ? REGION_INFO[region.code].name : ''
+  return region ? regionNameOf(region.code) : ''
 }
 
 // 조금이라도 가면 0% 로 적지 않는다(가중치 1 과 255)
 function shareText(share: number): string {
-  return share > 0 && Math.round(share * 100) === 0 ? formatLessThan('1%').replace(' ', NBSP) : formatPercent(share)
+  return share > 0 && Math.round(share * 100) === 0 ? unbroken(formatLessThan('1%')) : formatPercent(share)
 }
 
-function perSecond(flow: number): string {
-  return `초당 ${formatAmount(flow)}`
+function unbroken(text: string): string {
+  return text.replaceAll(' ', NBSP)
 }

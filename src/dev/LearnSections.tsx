@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CanvasButtons } from '../canvas/CanvasButtons'
 import type { EntryId } from '../learn/entries'
 import { getLanguage, otherLanguage, setLanguage } from '../language/language'
-import { LEARN_TITLE } from '../learn/learnText'
+import { learnWords } from '../language/words/learn'
 import { LearnView } from '../learn/LearnView'
 import { DialogSample } from './DialogSample'
 import { Section } from './Section'
@@ -39,7 +39,7 @@ export function LearnSections() {
 function LearnSample({ wide }: { wide: boolean }) {
   const [entryId, setEntryId] = useState<EntryId>('karpenter')
   return (
-    <DialogSample title={LEARN_TITLE} low panes>
+    <DialogSample title={learnWords().title} low panes>
       <LearnView entryId={entryId} onSelect={setEntryId} wide={wide} />
     </DialogSample>
   )

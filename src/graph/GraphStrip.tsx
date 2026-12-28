@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react'
+import { areaWords } from '../language/words/areas'
+import { graphWords } from '../language/words/graph'
 import { LineKey } from './LineKey'
 import './Graph.css'
 
@@ -12,22 +14,23 @@ type GraphStripProps = {
 // 고르기가 없어 선은 늘 트래픽과 올 모양이다. 넓은 화면은 그래프 판과 카드의 요소 그래프다(SPEC-014)
 export function GraphStrip({ open, onToggle, children }: GraphStripProps) {
   const bodyId = useId()
+  const words = graphWords()
   return (
-    <section className="graph-strip" aria-label="그래프">
+    <section className="graph-strip" aria-label={areaWords().sheets.graph}>
       <div className="graph-head">
         <button type="button" className="graph-toggle" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={onToggle}>
-          그래프{' '}
+          {words.graph}{' '}
           <span className="graph-chevron" aria-hidden="true">
             ▾
           </span>
         </button>
-        <ul className="graph-legend" aria-label="범례">
+        <ul className="graph-legend" aria-label={words.legend}>
           <li>
             <LineKey line="traffic" />
-            트래픽
+            {words.traffic}
           </li>
           <li>
-            <LineKey line="upcoming" />올 모양
+            <LineKey line="upcoming" />{words.upcoming}
           </li>
         </ul>
       </div>

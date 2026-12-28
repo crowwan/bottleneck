@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { graphWords } from '../language/words/graph'
 import type { SimLoop } from '../loop/simLoop'
 import { useSimValue } from '../loop/useSimLoop'
 import type { Architecture, SimElement } from '../sim/architecture'
@@ -36,6 +37,7 @@ export function LiveElementGraph({ loop, history, architecture, picked }: LiveEl
 }
 
 function labelOf({ kind }: SimElement, hasLimit: boolean): string {
-  if (kind === 'queue') return '시간에 따라 쌓인 것'
-  return hasLimit ? '시간에 따른 들어오는 양과 처리 한도' : '시간에 따른 들어오는 양'
+  const words = graphWords()
+  if (kind === 'queue') return words.waitingOverTime
+  return hasLimit ? words.incomingAndCapacityOverTime : words.incomingOverTime
 }

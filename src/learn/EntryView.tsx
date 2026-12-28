@@ -1,7 +1,8 @@
 import type { Ref } from 'react'
+import { learnWords } from '../language/words/learn'
 import { ENTRY_BY_ID, type EntryId, type LearnEntry } from './entries'
 import { EntryText } from './EntryText'
-import { DOC_LABEL, docLinkName, ENTRY_FIELDS, RELATED_LABEL } from './learnText'
+import { ENTRY_FIELDS } from './learnText'
 import './Learn.css'
 
 type EntryViewProps = {
@@ -12,6 +13,7 @@ type EntryViewProps = {
 
 // 항목 하나의 글: 이름과 곁이름 → 한 줄 → 네 칸 → 이어진 항목 → 공식 문서. 머리는 창의 제목(h2) 아래로 h3 · h4
 export function EntryView({ entry, onFollow, titleRef }: EntryViewProps) {
+  const words = learnWords()
   return (
     <article className="learn-entry">
       <header>
@@ -21,16 +23,16 @@ export function EntryView({ entry, onFollow, titleRef }: EntryViewProps) {
         <p className="learn-sub">{entry.sub}</p>
         <p>{entry.one}</p>
       </header>
-      {ENTRY_FIELDS.map(({ key, label }) => (
+      {ENTRY_FIELDS.map((key) => (
         <section key={key} data-field={key}>
-          <h4>{label}</h4>
+          <h4>{words.fields[key]}</h4>
           <p>
             <EntryText text={entry[key]} />
           </p>
         </section>
       ))}
       <section>
-        <h4>{RELATED_LABEL}</h4>
+        <h4>{words.related}</h4>
         <ul role="list" className="learn-related">
           {entry.related.map((id) => (
             <li key={id}>
@@ -42,8 +44,8 @@ export function EntryView({ entry, onFollow, titleRef }: EntryViewProps) {
         </ul>
       </section>
       <section>
-        <h4>{DOC_LABEL}</h4>
-        <a className="learn-doc" href={entry.doc.url} target="_blank" rel="noopener noreferrer" aria-label={docLinkName(entry.doc.label)}>
+        <h4>{words.doc}</h4>
+        <a className="learn-doc" href={entry.doc.url} target="_blank" rel="noopener noreferrer" aria-label={words.newTab(entry.doc.label)}>
           {entry.doc.label} <span aria-hidden="true">↗</span>
         </a>
       </section>

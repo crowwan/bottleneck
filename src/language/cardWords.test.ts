@@ -74,7 +74,7 @@ describe('SPEC-021 카드와 조각의 영어', () => {
     expect(insertReasonText(ends, 'queue')).toBe('Queue cannot be inserted between 캐시 and DB')
     expect(fileFailureText({ code: 'newerVersion' })).toBe('Could not open the file — it was made with a newer version')
     expect(fileFailureText({ code: 'invalid', problems: [{ code: 'outOfRange', target: 'architecture', id: null, field: 'outage.start' }] })).toBe(
-      'Could not open the file — the architecture has a problem (a Region outage value is out of range)',
+      'Could not open the file — the architecture has a problem (a region outage value is out of range)',
     )
   })
 })

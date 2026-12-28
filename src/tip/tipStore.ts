@@ -1,11 +1,12 @@
 // 떠 있는 요소의 내용 (SPEC-002 "올리면 뜨는 정보"). 고리가 알릴 때마다 그 요소의 내용을 만들고,
-// 값이 그대로면 앞 객체를 돌려줘 떠 있는 층이 다시 그려지지 않는다. 떠 있는 요소 하나만 묻는다(blockStore 처럼 전부를 만들지 않는다)
+// 언어가 바뀔 때도 알린다(SPEC-021). 값이 그대로면 앞 객체를 돌려줘 떠 있는 층이 다시 그려지지 않는다. 떠 있는 요소 하나만 묻는다(blockStore 처럼 전부를 만들지 않는다)
 import type { BlockStore } from '../canvas/blockStore'
 import { latencyLineOf } from '../display/latency'
 import { flowLineOf, outageLineOf } from '../display/road'
 import { destinationRegionOf, userLinesOf } from '../display/routes'
 import { tipOf, withBlockState, type Tip, type TipRow } from '../display/tips'
 import { modeLabel } from '../element/kinds'
+import { withLanguage } from '../language/language'
 import type { SimLoop } from '../loop/simLoop'
 import { connectionMode } from '../sim/architecture'
 
@@ -62,7 +63,7 @@ export function createTipStore(loop: SimLoop, blocks: BlockStore): TipStore {
   }
 
   return {
-    subscribe: loop.subscribe,
+    subscribe: withLanguage(loop.subscribe),
     get(targetId) {
       const next = contentOf(targetId)
       if (last && next && sameContent(last, next)) return last

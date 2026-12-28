@@ -1,4 +1,5 @@
 import { useId, type ReactNode, type Ref } from 'react'
+import { releaseWords } from '../language/words/release'
 import './TitledDialog.css'
 
 type TitledDialogProps = {
@@ -20,14 +21,14 @@ export function TitledDialog({ title, onClose, children, panes = false, open, re
     <dialog ref={ref} className="titled-dialog" data-panes={panes} aria-labelledby={titleId} open={open}>
       <div className="titled-dialog-head">
         <h2 id={titleId}>{title}</h2>
-        <button type="button" className="titled-dialog-close" aria-label="닫기" title="닫기" onClick={onClose}>
+        <button type="button" className="titled-dialog-close" aria-label={releaseWords().close} title={releaseWords().close} onClick={onClose}>
           <span aria-hidden="true">×</span>
         </button>
       </div>
       {panes ? (
         children
       ) : (
-        <div className="titled-dialog-body" role="group" aria-label="내용" tabIndex={0}>
+        <div className="titled-dialog-body" role="group" aria-label={releaseWords().body} tabIndex={0}>
           {children}
         </div>
       )}

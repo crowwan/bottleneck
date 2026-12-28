@@ -1,15 +1,15 @@
 // 결과의 클러스터 → 캔버스 틀의 머리 (SPEC-010 "캔버스의 틀"). React 를 모르는 순수 함수. 클러스터의 이름과 머리의 글자가 여기 있다
+import { elementWords } from '../language/words/element'
+import { clusterWords } from '../language/words/cluster'
 import type { SimResult } from '../sim/step'
 import { formatCount } from './format'
 import { createShownClusterReader, isNodeCapped, type ClusterArchitectures, type ShownCluster } from './shownCluster'
 
-export const CLUSTER_NAME = 'EKS 클러스터'
-// regionName: 리전의 이름(regions.ts 의 regionLabelOf). 리전이 둘 이상이면 이름에 리전이 든다(SPEC-018): "버지니아 · EKS 클러스터"
+// regionName: 리전의 이름(regionNames.ts 의 regionLabelOf). 리전이 둘 이상이면 이름에 리전이 든다(SPEC-018): "버지니아 · EKS 클러스터"
 export function clusterNameOf(regionName: string | null): string {
-  return regionName === null ? CLUSTER_NAME : `${regionName} · ${CLUSTER_NAME}`
+  const { name } = clusterWords()
+  return regionName === null ? name : `${regionName} · ${name}`
 }
-
-export const NODE_CAP_LABEL = '노드 최대'
 
 export type ClusterHead = {
   readonly up: number // 뜬 노드
@@ -25,7 +25,7 @@ export function clusterHeadOf(shown: ShownCluster): ClusterHead {
 
 // 보이는 글자: "노드 3" 과 "+1"
 export function nodeCountText(up: number): string {
-  return `노드 ${formatCount(up)}`
+  return clusterWords().nodes(formatCount(up))
 }
 
 export function startingText(starting: number): string {
@@ -34,12 +34,13 @@ export function startingText(starting: number): string {
 
 // 단추의 이름. "+1" 은 읽으면 뜻이 없어 "뜨는 중 1" 로. 고른 것은 요소 블록처럼 이름 끝에
 export function clusterHeadLabel({ up, starting, capped }: ClusterHead, selected: boolean, regionName: string | null = null): string {
+  const words = clusterWords()
   return [
     clusterNameOf(regionName),
     nodeCountText(up),
-    ...(starting > 0 ? [`뜨는 중 ${formatCount(starting)}`] : []),
-    ...(capped ? [NODE_CAP_LABEL] : []),
-    ...(selected ? ['고름'] : []),
+    ...(starting > 0 ? [`${words.starting} ${formatCount(starting)}`] : []),
+    ...(capped ? [words.caps.nodes] : []),
+    ...(selected ? [elementWords().picked] : []),
   ].join(', ')
 }
 

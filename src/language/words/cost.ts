@@ -37,7 +37,7 @@ const en = {
   clusterHow: (price, instance, nodes) => `Cluster ${price} + ${instance} × ${nodes}`,
   excluded: 'Estimate only. Data transfer, storage, free tier, and discounts are not included. The external API is not billed by AWS.',
   noCost: 'No elements with a cost',
-  checked: (date) => `On-demand prices in the Seoul Region, checked ${date}`,
+  checked: (date) => `On-demand prices in the Seoul region, checked ${date}`,
   perMillionRequests: (price) => `${price} per million requests`,
   runtime: 'execution time',
   loadBalancerPrice: (perHour) => `${perHour} + traffic`,
