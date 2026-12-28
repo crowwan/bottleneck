@@ -1,10 +1,11 @@
 import { kindLabel } from '../element/kinds'
+import { panelWords } from '../language/words/panel'
 import { KINDS, type Kind } from '../sim/architecture'
 
 // 여럿을 고른 설정 패널의 글자(SPEC-009 "여럿을 골랐을 때")
 
 export function elementCountText(count: number): string {
-  return `요소 ${count}개`
+  return panelWords().elementCount(count)
 }
 
 const NBSP = '\u00a0'

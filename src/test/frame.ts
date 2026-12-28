@@ -23,9 +23,9 @@ export function openGroup(title: string): void {
   if (head.getAttribute('aria-expanded') === 'false') fireEvent.click(head)
 }
 
-// 고른 것이 없으면 카드가 없다
+// 고른 것이 없으면 카드가 없다. 언어를 바꾸는 테스트도 쓴다(SPEC-021)
 export function queryCard(): HTMLElement | null {
-  return screen.queryByRole('region', { name: '고른 것' })
+  return screen.queryByRole('region', { name: /^(고른 것|Selection)$/ })
 }
 
 // 트래픽 판(발생원마다의 트래픽 · 모양과 시험 길이). 닫혀 있으면 null

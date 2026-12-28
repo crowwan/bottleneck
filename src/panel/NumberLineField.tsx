@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { sliderMax } from '../controls/traffic'
 import { useDraft } from '../controls/useDraft'
 import type { EditCommand } from '../edit/commands'
+import { panelWords } from '../language/words/panel'
 import type { NumberLine } from './elementLines'
 import { NumberField, SliderField } from './fields'
 import { accepted, type PanelActions } from './panelActions'
-import { checkScreenText, fromScreen, rejectText, screenText, toScreen } from './units'
+import { checkScreenText, fromScreen, rejectText, screenText, toScreen, unitText } from './units'
 
 type NumberLineFieldProps = {
   // 줄의 모양(값 이름·레이블·단위·슬라이더·값). 요소의 줄과 연결의 줄이 같이 쓴다
@@ -29,18 +30,17 @@ export function NumberLineField({ line, command, actions }: NumberLineFieldProps
   // 받은 값이 끝보다 크면 끝을 늘린다(받은 값은 곧 line.value 로 돌아온다)
   if (slider === 'count' && screenValue > countMax) setCountMax(screenValue)
 
-  if (slider === null) return <NumberField label={label} hint={hint} unit={unit ?? undefined} {...text} />
-  const suffix = slider === 'count' ? '개' : '%'
+  if (slider === null) return <NumberField label={label} hint={hint} unit={unitText(unit)} {...text} />
   return (
     <SliderField
       label={label}
       hint={hint}
-      unit={unit ?? undefined}
+      unit={unitText(unit)}
       {...text}
       slider={{
         value: screenValue,
         max: slider === 'count' ? countMax : 100,
-        valueText: `${screenValue}${suffix}`,
+        valueText: slider === 'count' ? panelWords().countValue(screenValue) : `${screenValue}%`,
         onChange: (value) => actions.slide(command(fromScreen(value, unit))),
         onSettle: actions.settle,
       }}

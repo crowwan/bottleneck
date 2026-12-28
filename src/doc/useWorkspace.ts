@@ -5,15 +5,14 @@
 // - 저장이 실패하면 알림 한 번(실패가 이어지는 동안은 다시 띄우지 않는다 — 저장소가 정한다)
 // 뒤 이슈(이름 메뉴·방금 것·파일)는 돌려받은 저장소의 전이를 부른다
 import { useEffect, useState } from 'react'
+import { getLanguage } from '../language/language'
+import { noticeWords } from '../language/words/notice'
 import type { Visibility } from '../loop/simLoop'
 import type { NoticeStore } from '../notice/noticeStore'
 import type { Timer } from '../timer'
 import type { WorkDocument } from '../workspace/document'
 import { loadWorkspace, type KeyValueStorage, type LoadResult } from '../workspace/storage'
 import { createWorkspaceStore, type WorkspaceStore } from '../workspace/workspaceStore'
-
-export const UNREADABLE_TEXT = '저장된 것을 읽지 못해 예시를 열었습니다'
-export const SAVE_FAILED_TEXT = '이 브라우저에 저장하지 못했습니다 — 파일로 내보내 두세요'
 
 // 페이지가 닫힐 때를 알리는 곳(브라우저의 pagehide). 테스트는 src/test/frames.ts 의 manualPageHide
 export type PageHide = {
@@ -56,12 +55,12 @@ export function useWorkspace({ initialDocument, storage, timer, notices, visibil
   const [start] = useState(() => {
     const loaded: LoadResult = initialDocument
       ? { workspace: { current: initialDocument, kept: null }, unreadable: false }
-      : loadWorkspace(storage)
+      : loadWorkspace(storage, getLanguage())
     const store = createWorkspaceStore({
       initial: loaded.workspace,
       storage,
       timer,
-      onSaveFailed: () => notices.show(SAVE_FAILED_TEXT),
+      onSaveFailed: () => notices.show(() => noticeWords().saveFailed),
     })
     return { store, unreadable: loaded.unreadable }
   })
@@ -70,7 +69,7 @@ export function useWorkspace({ initialDocument, storage, timer, notices, visibil
   // 읽지 못한 저장 값. 알림은 캔버스가 그려진 뒤에 띄운다(알림 영역이 붙은 뒤 글자가 들어가야 보조 기술이 읽는다)
   useEffect(() => {
     if (!start.unreadable) return
-    notices.show(UNREADABLE_TEXT)
+    notices.show(() => noticeWords().unreadable)
     start.store.saveNow()
   }, [start, notices])
 

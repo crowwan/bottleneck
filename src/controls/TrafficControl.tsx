@@ -1,8 +1,9 @@
 import type { ChangeEvent, KeyboardEvent } from 'react'
-import { formatCount } from '../display/format'
+import { formatRate } from '../display/format'
 import { ShapeSelect } from '../graph/ShapeSelect'
+import { controlsWords } from '../language/words/controls'
 import { isLoadShape, type LoadShape } from '../sim/architecture'
-import { SHAPE_OPTIONS, shapePoints } from './loadTest'
+import { shapeOptions, shapePoints } from './loadTest'
 import { Slider } from './Slider'
 import { arrowStep, draggedTraffic, parseTraffic } from './traffic'
 import { useDraft } from './useDraft'
@@ -37,9 +38,9 @@ export function TrafficControl({ name, value, max, shape, onChange, onSlide, onS
       <TrafficSlider name={name} value={value} max={max} onSlide={onSlide} onSettle={onSettle} />
       <TrafficNumber name={name} value={value} onChange={onChange} />
       <ShapeSelect
-        name={`${name} 모양`}
+        name={controlsWords().shapeOf(name)}
         value={shape}
-        options={SHAPE_OPTIONS}
+        options={shapeOptions()}
         points={shapePoints(shape)}
         onChange={(next) => {
           if (isLoadShape(next)) onShapeChange(next)
@@ -62,8 +63,8 @@ export function TrafficSlider({ name, value, max, onSlide, onSettle }: TrafficSl
   return (
     <Slider
       className="traffic-slider"
-      label={`${name} 트래픽`}
-      valueText={`초당 ${formatCount(value)}`}
+      label={controlsWords().trafficOf(name)}
+      valueText={formatRate(value)}
       value={value}
       max={max}
       onChange={(dragged) => onSlide(draggedTraffic(dragged, max))}
@@ -98,19 +99,21 @@ export function TrafficNumber({ name, value, onChange }: TrafficNumberProps) {
     }
   }
 
+  const { rate, requestsPerSecondOf } = controlsWords()
   return (
     <label className="traffic-number">
-      <span>초당</span>
+      {!rate.isAfter && <span>{rate.unit}</span>}
       <input
         type="text"
         inputMode="numeric"
         className="traffic-input"
-        aria-label={`${name} 초당 요청 수`}
+        aria-label={requestsPerSecondOf(name)}
         value={field.text}
         onChange={onType}
         onKeyDown={onKey}
         onBlur={field.onLeave}
       />
+      {rate.isAfter && <span>{rate.unit}</span>}
     </label>
   )
 }

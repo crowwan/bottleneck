@@ -25,9 +25,9 @@ export function PanelLines<Change extends KindSettings | NodeSettings | Connecti
     if (line.type === 'group') {
       return (
         <FieldGroup
-          key={line.title}
+          key={line.key}
           title={line.title}
-          fold={{ summary: line.summary, open: folds.isOpen(line.title), onToggle: () => folds.toggle(line.title) }}
+          fold={{ summary: line.summary, open: folds.isOpen(line.key), onToggle: () => folds.toggle(line.key) }}
           action={line.learn && <MethodLearnButton entryId={line.learn} onLearn={onLearn} />}
         >
           {line.lines.map(renderLine)}

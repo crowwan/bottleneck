@@ -4,6 +4,7 @@
 // match 가 없는 줄은 여기서 받지 않는다: 누르기·끌기는 캔버스가 받고, 숫자는 한 줄만 갖는다. 블록에 포커스가 있을 때의 화살표는 블록(ElementNode)이 받는다
 import { KINDS, type Kind } from '../sim/architecture'
 import { nudgeOf, type Nudge } from '../edit/moves'
+import { shortcutsWords } from '../language/words/shortcuts'
 import { LEARN_TITLE } from '../learn/learnText'
 import { historyKeyOf } from './historyKeys'
 import type { ShortcutGroup, ShortcutRow } from './ShortcutList'
@@ -68,7 +69,7 @@ type Rule = {
 }
 
 type Shortcut = {
-  readonly label: string
+  readonly label: () => string // 목록을 그릴 때의 언어로(SPEC-021)
   readonly keys: (mac: boolean) => ShortcutRow['keys']
   readonly rule?: Rule
   readonly insideRule?: Rule // 클러스터 안에서는 이것이 대신 받는다(SPEC-017)
@@ -133,20 +134,20 @@ const DIGITS = `1~${KINDS.length}`
 
 const EDIT: readonly Shortcut[] = [
   // 끄는 중에 놓으면 끌던 것이 두 단계로 갈리고 고른 것이 바뀌어 손동작 중에는 받지 않는다(되돌리기와 같다)
-  { label: '이어 놓기(요소 하나를 고른 채)', keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onFrame: ['region'], layers: OUTSIDE }) },
-  { label: '끼워 넣기(연결을 고른 채)', keys: () => [[DIGITS]] },
-  { label: '가운데에 놓기(고른 것이 없을 때)', keys: () => [[DIGITS]] },
-  { label: '네모로 고르기', keys: () => [['Shift', '끌기']] },
-  { label: '더하고 빼기', keys: () => [['Shift', '누르기']] },
-  { label: '모두 고르기', keys: (mac) => [[commandKey(mac), 'A']], rule: newKey(command('KeyA', 'selectAll'), { layers: OUTSIDE }) },
-  { label: '복제', keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate'), { onFrame: [], layers: OUTSIDE }) },
+  { label: () => shortcutsWords().connectNext, keys: () => [[DIGITS]], rule: newKey(digit, { whileHeld: false, onFrame: ['region'], layers: OUTSIDE }) },
+  { label: () => shortcutsWords().insert, keys: () => [[DIGITS]] },
+  { label: () => shortcutsWords().place, keys: () => [[DIGITS]] },
+  { label: () => shortcutsWords().selectBox, keys: () => [['Shift', shortcutsWords().drag]] },
+  { label: () => shortcutsWords().toggleSelect, keys: () => [['Shift', shortcutsWords().click]] },
+  { label: () => shortcutsWords().selectAll, keys: (mac) => [[commandKey(mac), 'A']], rule: newKey(command('KeyA', 'selectAll'), { layers: OUTSIDE }) },
+  { label: () => shortcutsWords().duplicate, keys: (mac) => [[commandKey(mac), 'D']], rule: newKey(command('KeyD', 'duplicate'), { onFrame: [], layers: OUTSIDE }) },
   {
-    label: '지우기',
+    label: () => shortcutsWords().remove,
     keys: () => [['Delete'], ['Backspace']],
     rule: { ...EARLIER, match: keyNamed(['Delete', 'Backspace'], 'deleteSelected'), ownedBy: isTypingTarget, onFrame: [] },
   },
   {
-    label: '옮기기',
+    label: () => shortcutsWords().move,
     keys: () => [['←', '↑', '↓', '→']],
     // 끄는 중에 옮기면 끌던 것과 한 묶음이 되어 손동작 중에는 받지 않는다
     rule: { match: arrow, ownedBy: takesArrows, during: [], repeats: true, whileHeld: false, onFrame: [], layers: OUTSIDE },
@@ -154,30 +155,30 @@ const EDIT: readonly Shortcut[] = [
   // 설정 패널 칸의 Esc 는 칸에서 멈춰 여기까지 오지 않는다(친 글자만 버린다)
   // 클러스터 안에서는 나온다(SPEC-017). 무엇이든 떠 있으면 그것이 먼저라 받지 않는다
   {
-    label: '고른 것 풀기 · 클러스터에서 나오기',
+    label: () => shortcutsWords().unselect,
     keys: () => [['Esc']],
     rule: { ...EARLIER, match: keyNamed(['Escape'], 'unselect'), ownedBy: () => false },
     insideRule: newKey(keyNamed(['Escape'], 'leaveCluster'), { ownedBy: () => false }),
   },
   {
-    label: '되돌리기 · 다시 하기',
+    label: () => shortcutsWords().history,
     keys: (mac) => [[commandKey(mac), 'Z'], mac ? ['⇧', '⌘', 'Z'] : ['Ctrl', 'Shift', 'Z']],
     rule: { ...EARLIER, match: history, ownedBy: isTextField, whileHeld: false, layers: BOTH },
   },
 ]
 
 const VIEW: readonly Shortcut[] = [
-  { label: '멈춤 · 이어 가기', keys: () => [['Space']], rule: newKey(plain({ Space: 'toggleRunning' }), { ownedBy: takesSpace }) },
-  { label: '처음부터', keys: () => [['R']], rule: newKey(plain({ KeyR: 'reset' })) },
-  { label: '빠르기 올리기 · 내리기', keys: () => [[']'], ['[']], rule: newKey(plain({ BracketRight: 'speedUp', BracketLeft: 'speedDown' })) },
-  { label: '전체 보기', keys: () => [['F']], rule: newKey(plain({ KeyF: 'fitView' })) },
-  { label: '그래프 접기 · 펼치기', keys: () => [['G']], rule: newKey(plain({ KeyG: 'toggleGraph' })) },
+  { label: () => shortcutsWords().running, keys: () => [['Space']], rule: newKey(plain({ Space: 'toggleRunning' }), { ownedBy: takesSpace }) },
+  { label: () => shortcutsWords().restart, keys: () => [['R']], rule: newKey(plain({ KeyR: 'reset' })) },
+  { label: () => shortcutsWords().speed, keys: () => [[']'], ['[']], rule: newKey(plain({ BracketRight: 'speedUp', BracketLeft: 'speedDown' })) },
+  { label: () => shortcutsWords().fitView, keys: () => [['F']], rule: newKey(plain({ KeyF: 'fitView' })) },
+  { label: () => shortcutsWords().graph, keys: () => [['G']], rule: newKey(plain({ KeyG: 'toggleGraph' })) },
   // 고르는 칸에서는 글자로 항목("EKS")을 찾는 키라 칸의 것이다
-  { label: '클러스터 안으로 들어가기 · 나오기', keys: () => [['E']], rule: newKey(plain({ KeyE: 'toggleLayer' }), { ownedBy: isTypingTarget }), wideOnly: true },
+  { label: () => shortcutsWords().layer, keys: () => [['E']], rule: newKey(plain({ KeyE: 'toggleLayer' }), { ownedBy: isTypingTarget }), wideOnly: true },
   // 창이 떠 있을 때도 받아 같은 키로 닫는다. 좁은 창의 항목을 고르는 칸에서는 글자로 항목을 찾는 키라 고르는 칸의 것이다
-  { label: LEARN_TITLE, keys: () => [['I']], rule: newKey(plain({ KeyI: 'toggleLearn' }), { ownedBy: isTypingTarget, during: ['learn'] }) },
+  { label: () => LEARN_TITLE, keys: () => [['I']], rule: newKey(plain({ KeyI: 'toggleLearn' }), { ownedBy: isTypingTarget, during: ['learn'] }) },
   // 단축키 목록이 떠 있을 때도 받아 같은 키로 닫는다
-  { label: '단축키 보기', keys: () => [['?']], rule: newKey(plain({ Slash: 'toggleShortcuts' }, true), { during: ['shortcuts'] }) },
+  { label: () => shortcutsWords().shortcuts, keys: () => [['?']], rule: newKey(plain({ Slash: 'toggleShortcuts' }, true), { during: ['shortcuts'] }) },
 ]
 
 const viewOf = (wide: boolean): readonly Shortcut[] => VIEW.filter(({ wideOnly = false }) => wide || !wideOnly)
@@ -199,9 +200,9 @@ export function shortcutOf(press: KeyPress, { mac, wide, overlay, pointerHeld, f
 export function shortcutGroups({ mac, wide }: Pick<ShortcutContext, 'mac' | 'wide'>): readonly ShortcutGroup[] {
   const groupOf = (title: string, shortcuts: readonly Shortcut[]): ShortcutGroup => ({
     title,
-    rows: shortcuts.map(({ label, keys }) => ({ label, keys: keys(mac) })),
+    rows: shortcuts.map(({ label, keys }) => ({ label: label(), keys: keys(mac) })),
   })
-  return [...(wide ? [groupOf('고치기', EDIT)] : []), groupOf('보기', viewOf(wide))]
+  return [...(wide ? [groupOf(shortcutsWords().edit, EDIT)] : []), groupOf(shortcutsWords().view, viewOf(wide))]
 }
 
 // ⌘ 를 쓰는 컴퓨터인가(navigator.platform). 자판을 이은 아이패드·아이폰도 ⌘ 다

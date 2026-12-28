@@ -1,3 +1,4 @@
+import { noticeWords } from '../language/words/notice'
 import type { NoticeAction } from './noticeStore'
 import './Notice.css'
 
@@ -23,7 +24,7 @@ export function NoticeLine({ text, action, onClose }: NoticeLineProps) {
         </button>
       )}
       {text !== null && onClose && (
-        <button type="button" className="notice-close" aria-label="알림 닫기" title="알림 닫기" onClick={onClose}>
+        <button type="button" className="notice-close" aria-label={noticeWords().close} title={noticeWords().close} onClick={onClose}>
           <span aria-hidden="true">×</span>
         </button>
       )}

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import type { FieldText } from '../controls/useDraft'
+import { docWords } from '../language/words/doc'
 import { FieldInput } from '../panel/fields'
 import type { Architecture } from '../sim/architecture'
 import type { SaveState } from '../workspace/workspaceStore'
@@ -19,10 +20,10 @@ type DocMenuProps = {
 export function DocMenu({ id, name, saveState, children }: DocMenuProps) {
   const nameId = useId()
   return (
-    <div id={id} className="doc-menu" role="group" aria-label="이름 메뉴">
+    <div id={id} className="doc-menu" role="group" aria-label={docWords().menu}>
       <div className="doc-menu-name">
         <label htmlFor={nameId} className="doc-menu-label">
-          이름
+          {docWords().name}
         </label>
         <FieldInput {...name} id={nameId} className="panel-name" />
       </div>
@@ -34,13 +35,13 @@ export function DocMenu({ id, name, saveState, children }: DocMenuProps) {
 
 // 저장 상태 한 줄. 저장하지 못하면 먹 동그라미의 "!"와 문장(앱의 알림에는 빨강을 쓰지 않는다, design.md 오버라이드)
 function SaveLine({ state }: { state: SaveState }) {
-  if (state === 'saved') return <p className="doc-menu-save">이 브라우저에 저절로 저장됩니다</p>
+  if (state === 'saved') return <p className="doc-menu-save">{docWords().saved}</p>
   return (
     <p className="doc-menu-save" data-failing="true">
       <span className="panel-alert-mark" aria-hidden="true">
         !
       </span>
-      저장하지 못하고 있습니다
+      {docWords().saveFailing}
     </p>
   )
 }
@@ -117,7 +118,7 @@ export function ExampleRow({ name, description, architecture, current, onSelect 
 
 // 방금 것 줄: 점선 테두리, "방금 것 되살리기" + 방금 것의 이름과 작은 그림
 export function KeptRow({ name, architecture, onSelect }: { name: string; architecture: Architecture; onSelect(): void }) {
-  return <MenuRow title="방금 것 되살리기" description={name} architecture={architecture} kept onSelect={onSelect} />
+  return <MenuRow title={docWords().restoreKept} description={name} architecture={architecture} kept onSelect={onSelect} />
 }
 
 // 파일 줄(파일로 내보내기·파일 불러오기): 글자만

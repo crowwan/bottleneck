@@ -3,7 +3,7 @@ import { LanguageButton } from '../language/LanguageButton'
 import { LEARN_TITLE } from '../learn/learnText'
 import { EnterIcon } from '../inside/EnterButton'
 import { LEAVE_LABEL } from '../inside/insideText'
-import { TIDY } from './problemText'
+import { placementText } from './problemText'
 import './Canvas.css'
 
 type CanvasButtonsProps = {
@@ -37,7 +37,7 @@ export function CanvasButtons({ onFitView, onTidy, onShowLearn, onSwitchLanguage
       )}
       {onTidy && (
         <button type="button" className="canvas-button" onClick={onTidy}>
-          {TIDY}
+          {placementText('tidy')}
         </button>
       )}
       {onShowLearn && (

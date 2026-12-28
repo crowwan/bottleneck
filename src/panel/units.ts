@@ -1,12 +1,20 @@
 // 설정 패널의 화면 단위 (SPEC-003 "설정 패널: 요소"). 화면 값 ↔ 아키텍처 값을 바꾸는 곳은 여기 하나다.
 // 아키텍처는 시간이 초, 적중률·기준 사용률이 0~1 이다(SPEC-001). 화면은 자기 일 시간을 ms, 비율을 % 로 보인다
-import { K8S_WORDS } from '../display/k8sWords'
 import type { RejectReason } from '../edit/commands'
 import { checkValue } from '../edit/values'
+import { panelWords } from '../language/words/panel'
 import { rangeOf, type Range, type ValueField } from '../sim/validate'
 
-// 칸 뒤의 단위 글자. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번·건·m·Mi 는 아키텍처 값 그대로다
+// 칸의 단위. 화면의 글자는 unitText 가 지금 언어로 붙인다. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번·건·m·Mi 는 아키텍처 값 그대로다
 export type Unit = 'ms' | '%' | '초' | '번' | '건' | 'm' | 'Mi' | null
+
+const UNIT_WORDS = { 초: 'seconds', 번: 'times', 건: 'requests' } as const
+
+// 칸 뒤에 붙는 글자
+export function unitText(unit: Unit): string | undefined {
+  if (unit === null) return undefined
+  return unit === '초' || unit === '번' || unit === '건' ? panelWords().units[UNIT_WORDS[unit]] : unit
+}
 
 // 화면 값 = 아키텍처 값 × 배수
 function scaleOf(unit: Unit): number {
@@ -47,23 +55,23 @@ export function checkScreenText(field: ValueField, unit: Unit, text: string, max
 
 const NUMBER_FORMAT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 6 })
 
-// 문장 속의 값(접힌 묶음의 요약): "70%", "3,600초"
+// 문장 속의 값(접힌 묶음의 요약): "70%", "3,600초" / "3,600 s"
 export function summaryNumber(value: number, unit: Unit): string {
-  return `${NUMBER_FORMAT.format(toScreen(value, unit))}${unit ?? ''}`
+  const amount = NUMBER_FORMAT.format(toScreen(value, unit))
+  // %·m·Mi 는 어느 언어에서나 붙여 적는다
+  return unit === null || unit === '%' || unit === 'm' || unit === 'Mi' ? `${amount}${unit ?? ''}` : panelWords().withUnit(amount, unitText(unit) ?? '')
 }
 
 // 받는 범위 문장: "0~100 사이의 값만 받습니다", "0~5 사이의 정수만 받습니다", "0 이상의 값만 받습니다"
 export function rangeText(range: Range, unit: Unit): string {
-  const what = range.integer ? '정수만' : '값만'
+  const what = range.integer ? 'integer' : 'number'
   const min = NUMBER_FORMAT.format(toScreen(range.min, unit))
-  if (range.max === Number.POSITIVE_INFINITY) return `${min} 이상의 ${what} 받습니다`
-  return `${min}~${NUMBER_FORMAT.format(toScreen(range.max, unit))} 사이의 ${what} 받습니다`
+  if (range.max === Number.POSITIVE_INFINITY) return panelWords().atLeast[what](min)
+  return panelWords().between[what](min, NUMBER_FORMAT.format(toScreen(range.max, unit)))
 }
 
 // 명령이 받지 않은 이유 → 칸 아래 알림 문장. 두 줄이 어긋난 것은 어느 두 줄인지를 줄 이름으로, 방식에 맞지 않는 것은 방식과 함께, 그 밖은 그 줄이 받는 범위로 알린다
 export function rejectText(reason: RejectReason, field: ValueField, unit: Unit): string {
-  if (reason === 'minAboveMax') return `${K8S_WORDS.minReplicas.word}는 ${K8S_WORDS.maxReplicas.word}보다 클 수 없습니다`
-  if (reason === 'podMinZero') return `사용률 기준의 ${K8S_WORDS.minReplicas.word}는 1 이상이어야 합니다`
-  if (reason === 'nodeMinAboveMax') return '노드 최소는 노드 최대보다 클 수 없습니다'
+  if (reason === 'minAboveMax' || reason === 'podMinZero' || reason === 'nodeMinAboveMax') return panelWords()[reason]
   return rangeText(rangeOf(field), unit)
 }

@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react'
+import { controlsWords } from '../language/words/controls'
 import { Sheet } from '../layout/Sheet'
 import { SelectField } from '../panel/fields'
 import type { LoadShape } from '../sim/architecture'
-import { DURATION_OPTIONS } from './loadTest'
+import { durationOptions } from './loadTest'
 import type { TrafficSource } from './traffic'
 import { TrafficControl, TrafficNumber, TrafficSlider } from './TrafficControl'
 import { useOutsidePress } from './useOutsidePress'
@@ -93,7 +94,7 @@ export function TrafficPart({ sources, actions, duration, onDurationChange, with
         aria-controls={open ? sheetId : undefined}
         onClick={() => (open ? closeToButton() : onOpenChange(true))}
       >
-        모양 · 길이
+        {controlsWords().shapeAndDuration}
       </button>
       {open && (
         <Sheet place="traffic" id={sheetId} ref={sheet}>
@@ -104,7 +105,7 @@ export function TrafficPart({ sources, actions, duration, onDurationChange, with
               ))}
             </div>
           )}
-          <SelectField label="시험 길이" value={String(duration)} options={DURATION_OPTIONS} onChange={(value) => onDurationChange(Number(value))} />
+          <SelectField label={controlsWords().duration} value={String(duration)} options={durationOptions()} onChange={(value) => onDurationChange(Number(value))} />
         </Sheet>
       )}
     </div>

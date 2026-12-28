@@ -24,7 +24,8 @@ import {
 } from '../sim/architecture'
 import type { Outage } from '../sim/failover'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from '../sim/methods'
-import { createElement, isProductId, PRODUCTS, type ProductId } from '../sim/products'
+import { DEFAULT_NAME_LANGUAGE, NAME_LANGUAGES, type NameLanguage } from '../sim/names'
+import { createElement, isProductId, productNameOf, PRODUCTS, type ProductId } from '../sim/products'
 import { validateArchitecture, type Problem, type ProblemCode } from '../sim/validate'
 import { GRID, isAllKnown, misfitsOf, nearestFit, shiftElements, shifted, snap, type Misfits } from './fit'
 import { freeSpot, overlapsAny, type Spot } from './footprint'
@@ -119,16 +120,17 @@ const PLUS_ROW = TIDY_ROW // ＋ 자리가 겹치면 내려가는 한 줄
 
 const NOTHING_CREATED: Created = { elementId: null, connectionId: null, duplicatedIds: [], regionId: null }
 
-export function applyCommand(architecture: Architecture, command: EditCommand, nextId: number): CommandResult {
+// language: 새로 생기는 이름(새 요소 · 제품을 바꾼 요소)의 언어(SPEC-021)
+export function applyCommand(architecture: Architecture, command: EditCommand, nextId: number, language: NameLanguage = DEFAULT_NAME_LANGUAGE): CommandResult {
   switch (command.type) {
     case 'addElement': {
-      const placed = placeNear(architecture, command.kind, { x: snap(command.x), y: snap(command.y) }, nextId)
+      const placed = placeNear(architecture, command.kind, { x: snap(command.x), y: snap(command.y) }, nextId, language)
       return changed(placed.architecture, { ...NOTHING_CREATED, elementId: placed.id }, nextId + 1)
     }
     case 'addAtHome': {
       const region = command.region ?? firstRegionOf(architecture).id
       if (!hasRegion(architecture, region)) return rejected('unknownRegion')
-      const placed = placeAtHome(architecture, command.kind, region, { x: snap(command.x), y: snap(command.y) }, nextId)
+      const placed = placeAtHome(architecture, command.kind, region, { x: snap(command.x), y: snap(command.y) }, nextId, language)
       return changed(placed.architecture, { ...NOTHING_CREATED, elementId: placed.id }, nextId + 1)
     }
     case 'tidy':
@@ -138,9 +140,9 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
     case 'connect':
       return connect(architecture, command.from, command.to, nextId)
     case 'addConnected':
-      return addConnected(architecture, command.from, command.kind, nextId)
+      return addConnected(architecture, command.from, command.kind, nextId, language)
     case 'insertElement':
-      return insertElement(architecture, command.connection, command.element, nextId)
+      return insertElement(architecture, command.connection, command.element, nextId, language)
     case 'removeElements':
       return removeElements(architecture, command.ids, nextId)
     case 'removeConnection':
@@ -156,7 +158,7 @@ export function applyCommand(architecture: Architecture, command: EditCommand, n
       if (command.name.trim() === '') return rejected('emptyName')
       return updateElement(architecture, command.id, (element) => ({ ...element, name: command.name }), nextId)
     case 'changeProduct':
-      return changeProduct(architecture, command.id, command.product, nextId)
+      return changeProduct(architecture, command.id, command.product, nextId, language)
     case 'setSettings':
       return setSettings(architecture, command.id, command.change, nextId)
     case 'setScaleMethod':
@@ -247,19 +249,19 @@ function fittedNear(architecture: Architecture, ids: readonly string[], known: M
 }
 
 // 놓은 자리에. 틀이 맞으면 겹친 블록만 비키고, 어긋나면 놓은 자리에서 가장 가까운 맞는 자리로. 가까이 없으면 새 요소는 돌아갈 자리가 없으므로 제 틀의 곁에
-function placeNear(architecture: Architecture, kind: Kind, spot: Spot, nextId: number) {
+function placeNear(architecture: Architecture, kind: Kind, spot: Spot, nextId: number, language: NameLanguage) {
   const known = misfitsOf(architecture)
   const region = regionAt(architecture, spot)
-  const dropped = placeElement(architecture, kind, region, spot, nextId)
-  const placed = isAllKnown(misfitsOf(dropped.architecture), known) ? placeElement(architecture, kind, region, freeSpot(architecture.elements, spot, NUDGE), nextId) : dropped
+  const dropped = placeElement(architecture, kind, region, spot, nextId, language)
+  const placed = isAllKnown(misfitsOf(dropped.architecture), known) ? placeElement(architecture, kind, region, freeSpot(architecture.elements, spot, NUDGE), nextId, language) : dropped
   const fitted = fittedNear(placed.architecture, [placed.id], known)
-  return fitted ? { ...placed, architecture: fitted } : placeAtHome(architecture, kind, region, spot, nextId)
+  return fitted ? { ...placed, architecture: fitted } : placeAtHome(architecture, kind, region, spot, nextId, language)
 }
 
 // 제 틀의 블록들 곁에 놓는다. empty(앞 요소를 통째로 받기도 해 x · y 만 쓴다. id 까지 옮겨 가면 자리를 찾을 때 그 요소도 같이 움직인다): 요소가 하나도 없을 때의 자리. front: 이어 놓을 앞 요소
-function placeAtHome(architecture: Architecture, kind: Kind, region: string, empty: Spot, nextId: number, front: SimElement | null = null) {
+function placeAtHome(architecture: Architecture, kind: Kind, region: string, empty: Spot, nextId: number, language: NameLanguage, front: SimElement | null = null) {
   const block = createElement(firstProductOf(kind), { id: '', name: '', x: empty.x, y: empty.y }, region)
-  return placeElement(architecture, kind, region, homeSpot(architecture, block, front), nextId)
+  return placeElement(architecture, kind, region, homeSpot(architecture, block, front), nextId, language)
 }
 
 // 이어 놓거나 끼운 요소의 리전(SPEC-018): 앞 요소의 리전, 앞이 틀 밖의 것이면 뒤 요소의 리전. 둘 다 아니면 null
@@ -289,24 +291,29 @@ function uniqueName(takenNames: readonly string[], base: string): string {
 }
 
 // 제품 이름 그대로이거나 거기에 번호만 붙은 이름인가
-function isProductName(name: string, productName: string): boolean {
+function isNumberedName(name: string, productName: string): boolean {
   if (name === productName) return true
   return name.startsWith(`${productName} `) && /^\d+$/.test(name.slice(productName.length + 1))
 }
 
+// 요소의 이름이 제품 이름(번호 포함)이면 그 제품 이름, 아니면 null. 다른 언어의 화면에서 놓은 것일 수 있어 모든 언어의 이름과 견준다(SPEC-021)
+function productNameIn({ name, product }: SimElement): string | null {
+  return NAME_LANGUAGES.map((language) => productNameOf(product, language)).find((productName) => isNumberedName(name, productName)) ?? null
+}
+
 // 그 종류를 놓으면 붙을 이름(첫 제품 이름, 같은 이름이 있으면 번호). 놓기 줄에서 끄는 동안의 요소도 이 이름을 보인다
-export function newElementName(architecture: Architecture, kind: Kind): string {
+export function newElementName(architecture: Architecture, kind: Kind, language: NameLanguage = DEFAULT_NAME_LANGUAGE): string {
   return uniqueName(
     architecture.elements.map((element) => element.name),
-    PRODUCTS[firstProductOf(kind)].name,
+    productNameOf(firstProductOf(kind), language),
   )
 }
 
 // region: 들 리전(id). 틀 밖의 종류면 쓰지 않는다
-function placeElement(architecture: Architecture, kind: Kind, region: string, spot: Spot, nextId: number) {
+function placeElement(architecture: Architecture, kind: Kind, region: string, spot: Spot, nextId: number, language: NameLanguage) {
   const product = firstProductOf(kind)
   const id = elementId(nextId)
-  const element = createElement(product, { id, name: newElementName(architecture, kind), ...spot }, region)
+  const element = createElement(product, { id, name: newElementName(architecture, kind, language), ...spot }, region)
   return { id, architecture: { ...architecture, elements: [...architecture.elements, element] } }
 }
 
@@ -317,16 +324,16 @@ function connect(architecture: Architecture, from: string, to: string, nextId: n
 }
 
 // 요소와 연결이 한 번에 생긴다(되돌리기 한 단계)
-function addConnected(architecture: Architecture, fromId: string, kind: Kind, nextId: number): CommandResult {
+function addConnected(architecture: Architecture, fromId: string, kind: Kind, nextId: number, language: NameLanguage): CommandResult {
   const from = architecture.elements.find((element) => element.id === fromId)
   if (from === undefined) return rejected('unknownElement')
   const connection = connectionId(nextId + 1)
   const linked = withConnections(architecture, createConnection(connection, fromId, elementId(nextId)))
   const spot = freeSpot(linked.elements, { x: from.x + PLUS_COLUMN, y: from.y }, { x: 0, y: PLUS_ROW })
   const region = regionBetween({ from }) ?? firstRegionOf(architecture).id
-  const beside = placeElement(linked, kind, region, spot, nextId)
+  const beside = placeElement(linked, kind, region, spot, nextId, language)
   const fits = isAllKnown(misfitsOf(beside.architecture), misfitsOf(linked))
-  const placed = fits ? beside : placeAtHome(linked, kind, region, spot, nextId, from)
+  const placed = fits ? beside : placeAtHome(linked, kind, region, spot, nextId, language, from)
   return checked(placed.architecture, 'connection', connection, { ...NOTHING_CREATED, elementId: placed.id, connectionId: connection }, nextId + 2)
 }
 
@@ -337,7 +344,7 @@ function withConnections(architecture: Architecture, ...added: readonly Connecti
 }
 
 // 연결을 지우고, 요소를 그 사이에 두고, 둘을 잇는 것이 한 번에 된다(되돌리기 한 단계)
-function insertElement(architecture: Architecture, connection: string, what: Insertable, nextId: number): CommandResult {
+function insertElement(architecture: Architecture, connection: string, what: Insertable, nextId: number, language: NameLanguage): CommandResult {
   const replaced = architecture.connections.find(({ id }) => id === connection)
   const ends = endsOf(architecture, connection)
   if (replaced === undefined || ends === null) return rejected('unknownConnection')
@@ -351,7 +358,7 @@ function insertElement(architecture: Architecture, connection: string, what: Ins
 
   const between = regionBetween(ends)
   const region = between ?? firstRegionOf(architecture).id
-  const placed = 'kind' in what ? placeElement(opened, what.kind, region, spotBetween(opened, ends), nextId) : moveBetween(opened, ends, what.id, between)
+  const placed = 'kind' in what ? placeElement(opened, what.kind, region, spotBetween(opened, ends), nextId, language) : moveBetween(opened, ends, what.id, between)
   if (placed === null) return rejected('unknownElement')
   // 이어진 것이 하나도 없는 블록만 끼운다. 새 요소에는 이어진 것이 없다
   if (architecture.connections.some(({ from, to }) => from === id || to === id)) return rejected('alreadyConnected')
@@ -361,7 +368,7 @@ function insertElement(architecture: Architecture, connection: string, what: Ins
   const others = { ...opened, elements: opened.elements.filter((element) => element.id !== id) }
   const fitted =
     fittedNear(placed.architecture, [id], misfitsOf(others)) ??
-    ('kind' in what ? placeAtHome(opened, what.kind, region, ends.from, nextId, ends.from).architecture : placed.architecture)
+    ('kind' in what ? placeAtHome(opened, what.kind, region, ends.from, nextId, language, ends.from).architecture : placed.architecture)
 
   const checkedFront = checked(fitted, 'connection', front, NOTHING_CREATED, nextId)
   if (!checkedFront.ok) return checkedFront
@@ -462,8 +469,8 @@ function duplicate(architecture: Architecture, ids: readonly string[], nextId: n
 // 복제한 이름에 번호를 붙일 바탕. 제품 이름(번호 포함)이면 놓을 때처럼 제품 이름, 번호를 뗀 이름이 이미 있으면 그 이름(API 서버 2 → API 서버 3),
 // 그 밖은 적힌 이름 그대로(포트 8080 → 포트 8080 2)
 function numberingBase(takenNames: readonly string[], element: SimElement): string {
-  const productName = PRODUCTS[element.product].name
-  if (isProductName(element.name, productName)) return productName
+  const productName = productNameIn(element)
+  if (productName !== null) return productName
   const unnumbered = element.name.replace(/ \d+$/, '')
   return takenNames.includes(unnumbered) ? unnumbered : element.name
 }
@@ -484,14 +491,14 @@ function updateElement(
   return changed(replaceElement(architecture, update(element)), NOTHING_CREATED, nextId)
 }
 
-function changeProduct(architecture: Architecture, id: string, productId: ProductId, nextId: number): CommandResult {
+function changeProduct(architecture: Architecture, id: string, productId: ProductId, nextId: number, language: NameLanguage): CommandResult {
   const element = architecture.elements.find((candidate) => candidate.id === id)
   if (element === undefined) return rejected('unknownElement')
   const product = PRODUCTS[productId]
   if (product.kind !== element.kind) return rejected('kindMismatch')
   if (element.product === productId) return changed(architecture, NOTHING_CREATED, nextId)
   const otherNames = architecture.elements.filter((other) => other.id !== id).map((other) => other.name)
-  const name = isProductName(element.name, PRODUCTS[element.product].name) ? uniqueName(otherNames, product.name) : element.name
+  const name = productNameIn(element) === null ? element.name : uniqueName(otherNames, productNameOf(productId, language))
   const next = createElement(productId, { id, name, x: element.x, y: element.y }, regionOf(architecture, element)?.id)
   return changed(replaceElement(architecture, next), NOTHING_CREATED, nextId)
 }

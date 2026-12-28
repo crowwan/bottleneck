@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type Ref, type SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
-import type { Architecture, Kind, LoadShape, RegionCode } from './sim/architecture'
+import type { Architecture, Kind, LoadShape, RegionCode, SimElement } from './sim/architecture'
 import { deploymentsIn } from './sim/products'
 import { regionLabelOf } from './sim/regions'
 import { validateArchitecture, type Problem } from './sim/validate'
@@ -13,7 +13,7 @@ import type { CanvasPlacement, DropPlace } from './canvas/placement'
 import { inPlusMenu } from './canvas/inPlusMenu'
 import { ProblemList } from './canvas/ProblemList'
 import { pickedRegionOf } from './canvas/pickedRegion'
-import { BLOCKED_TEXT, insertReasonText, MISFIT_TEXT, placeAfterReasonText, RETURNED_TEXT, TAKEN_TEXT, TIDY } from './canvas/problemText'
+import { insertReasonText, placeAfterReasonText, placementText } from './canvas/problemText'
 import {
   addElements,
   elementsSelection,
@@ -73,7 +73,7 @@ import { DragLayer } from './palette/DragLayer'
 import { Palette } from './palette/Palette'
 import { usePaletteDrop } from './palette/usePaletteDrop'
 import { NoticeLayer } from './notice/NoticeLayer'
-import { createNoticeStore, type NoticeStore } from './notice/noticeStore'
+import { createNoticeStore, type NoticeStore, type NoticeText } from './notice/noticeStore'
 import { clusterNameOf } from './display/clusterHead'
 import { DocPath } from './doc/DocPath'
 import { ExampleRows } from './doc/ExampleRows'
@@ -88,8 +88,10 @@ import type { WorkspaceStore } from './workspace/workspaceStore'
 import { RELEASE_NOTES, WHATS_NEW } from './release/notes'
 import { APP_VERSION, versionLabel } from './release/version'
 import { chooseLanguage, opensEnglish } from './language/chosenLanguage'
-import { otherLanguage } from './language/language'
+import { getLanguage, otherLanguage } from './language/language'
 import { useDocumentLanguage, useLanguage } from './language/useLanguage'
+import { controlsWords } from './language/words/controls'
+import { noticeWords } from './language/words/notice'
 import { useNewVersion } from './release/useNewVersion'
 import { VersionButton } from './release/VersionButton'
 import { WhatsNewDialog } from './release/WhatsNewDialog'
@@ -192,7 +194,12 @@ export function App({
       if (loop.current?.isFinished()) setRunning(true)
       const document = workspace.get().workspace.current
       setOpened((current) => ({ document, count: current.count + 1 }))
-      notices.show(openedNotice(document.name, kept))
+      // 손대지 않은 예시는 떠 있는 동안 언어를 바꾸면 이름도 바뀐다
+      const nameNow = (): string => {
+        const { current } = workspace.get().workspace
+        return current.modified ? document.name : current.name
+      }
+      notices.show(() => openedNotice(nameNow(), kept))
     },
     [closeMenu, workspace, notices],
   )
@@ -353,7 +360,7 @@ function ProblemView({ docParts, problems, speed, wide, roomy, onToggleShortcuts
         <fieldset className="controls-off" disabled>
           <ControlsBar running={false} finished={false} onRunningChange={ignore} onReset={ignore} speed={speed} onSpeedChange={ignore}>
             <button type="button" className="control-button">
-              모양 · 길이
+              {controlsWords().shapeAndDuration}
             </button>
           </ControlsBar>
         </fieldset>
@@ -457,7 +464,10 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   // 부하 테스트가 끝나서 멈췄는가. 끝난 순간 알림 한 줄(SPEC-005 "모양이 끝나면")
   const finished = useSyncExternalStore(loop.subscribe, loop.isFinished)
   useEffect(() => {
-    if (finished) notices.show(finishedNotice(loop.getArchitecture().duration))
+    if (finished) {
+      const { duration } = loop.getArchitecture()
+      notices.show(() => finishedNotice(duration))
+    }
   }, [finished, loop, notices])
   // 편집 상태의 지금 아키텍처를 작업 공간에 넘긴다(같은 객체면 아무 일도 없다 — 고친 것 표시·저장은 작업 공간이 정한다)
   useEffect(() => editorStore.subscribe(() => workspace.changeArchitecture(editorStore.get().present)), [editorStore, workspace])
@@ -508,15 +518,16 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     [editorStore],
   )
   // 놓거나 끼울 수 없다는 알림. 다음에 놓이면 이미 틀린 말이라 거둔다
-  const refusal = useRef<string | null>(null)
-  function refuse(text: string): void {
-    refusal.current = text
-    notices.show(text)
+  const refusal = useRef<(() => void) | null>(null)
+  function refuse(text: NoticeText): void {
+    refusal.current = notices.show(text)
   }
   const withdrawRefusal = useCallback(() => {
-    if (refusal.current !== null && notices.get()?.text === refusal.current) notices.close()
+    refusal.current?.()
     refusal.current = null
-  }, [notices])
+  }, [])
+  // 알림에 드는 요소의 이름은 읽을 때 찾는다: 손대지 않은 예시는 언어를 바꾸면 이름도 바뀐다
+  const named = ({ id, name: before }: SimElement) => ({ name: editorStore.get().present.elements.find((element) => element.id === id)?.name ?? before })
   const editActions = useMemo((): EditActions => {
     const actions = createEditActions(editorStore, setSelection)
     return {
@@ -537,13 +548,13 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         const { editor: landed, landing } = land(editorStore.get(), ids)
         editorStore.update(() => landed)
         if (landing === 'moved') revealCreated(ids)
-        if (landing === 'returned') notices.show(RETURNED_TEXT)
-        if (landing === 'taken') notices.show(TAKEN_TEXT)
+        if (landing === 'returned') notices.show(() => placementText('returned'))
+        if (landing === 'taken') notices.show(() => placementText('taken'))
       },
       moveBy(ids, dx, dy) {
         const { editor: moved, blocked } = nudge(editorStore.get(), ids, dx, dy)
         editorStore.update(() => moved)
-        if (blocked) notices.show(BLOCKED_TEXT)
+        if (blocked) notices.show(() => placementText('blocked'))
       },
     }
   }, [editorStore, revealCreated, notices, withdrawRefusal])
@@ -551,7 +562,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   // 새 요소 id(받지 않았으면 null)
   const placeBy = useCallback(
     (command: EditCommand, dropped?: Spot): string | null => {
-      const result = edit(editorStore.get(), command)
+      const result = edit(editorStore.get(), command, getLanguage())
       if (!result.ok || result.created.elementId === null) return null
       editorStore.update(() => result.editor)
       setSelection(elementsSelection([result.created.elementId]))
@@ -598,7 +609,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     if (!asksTidy) return
     let withdraw: (() => void) | null = null
     function ask(): void {
-      if (notices.get() === null) withdraw = notices.showWithAction(MISFIT_TEXT, { label: TIDY, run: tidy }, workspace.declineTidy)
+      if (notices.get() === null) withdraw = notices.showWithAction(() => placementText('misfit'), { label: () => placementText('tidy'), run: tidy }, workspace.declineTidy)
     }
     const stop = notices.subscribe(ask)
     ask()
@@ -691,6 +702,15 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     },
     [editorStore, selection, inside],
   )
+  // 언어 단추. 손대지 않은 예시가 열려 있으면 이름도 바꿀 언어의 것으로 갈아 끼운다(SPEC-021). id 와 값이 같아 시험이 이어 돌고 고른 것도 그대로다.
+  // 이름이 먼저다: 언어가 바뀌었다는 알림을 받는 쪽(떠 있는 알림)이 새 이름을 읽는다
+  const switchLanguage =
+    onSwitchLanguage &&
+    ((): void => {
+      const translated = workspace.changeLanguage(otherLanguage(getLanguage()))
+      if (translated !== null) editorStore.update(() => createEditor(translated.architecture))
+      onSwitchLanguage()
+    })
   // 포인터를 누른 손동작 중인가. 화면이 있는 동안 내내 본다
   const pointer = useRef<PointerHeld | null>(null)
   useEffect(() => {
@@ -751,7 +771,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     }
     const kinds = editActions.connectableKinds(from.id)
     if (kinds.includes(kind)) focusPlaced(editActions.addConnected(from.id, kind))
-    else refuse(placeAfterReasonText(from.name, kind, kinds))
+    else refuse(() => placeAfterReasonText(named(from).name, kind, kinds))
     return true
   }
   function fitView(): void {
@@ -762,7 +782,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     const ends = endsOf(architecture, connection)
     if (ends === null) return false
     const created = insertInto(kind, connection)
-    if (created === null) refuse(insertReasonText(ends, kind))
+    if (created === null) refuse(() => insertReasonText({ from: named(ends.from), to: named(ends.to) }, kind))
     focusPlaced(created)
     return true
   }
@@ -872,7 +892,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           {cost}
         </AppTop>
         <div className="app-stage">
-          <Canvas ref={canvas} architecture={architecture} loop={loop} traces={traces} selection={selection} onTidy={tidy} onShowLearn={onToggleLearn} onSwitchLanguage={onSwitchLanguage}>
+          <Canvas ref={canvas} architecture={architecture} loop={loop} traces={traces} selection={selection} onTidy={tidy} onShowLearn={onToggleLearn} onSwitchLanguage={switchLanguage}>
             {notice}
           </Canvas>
           <GraphStrip open={graphOpen} onToggle={onGraphToggle}>
@@ -950,7 +970,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
             onRedo={() => travel('redo')}
             showDigits
             onShowLearn={onToggleLearn}
-            onSwitchLanguage={onSwitchLanguage}
+            onSwitchLanguage={switchLanguage}
             onShowShortcuts={onToggleShortcuts}
           />
         }
@@ -1034,14 +1054,14 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           <LiveInside key={stageRegion} ref={insideView} loop={loop} region={stageRegion} picked={pickedDeployment} pickedNode={pickedNode} onPick={setInsidePick} cover={cover} leaving={!inside} frameBox={() => canvas.current?.clusterBox(stageRegion) ?? null} onLeft={() => setLeavingRegion(null)} />
         )}
       </WideFrame>
-      <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging)} />
+      <DragLayer drag={palette.drag} name={palette.dragging && newElementName(architecture, palette.dragging, getLanguage())} />
     </>
   )
 }
 
 // 다른 것을 열었다는 알림 한 줄. 고치던 것을 방금 것 칸에 넣었으면 뒷말을 붙인다(SPEC-004 "다른 것 열기" 3)
 function openedNotice(name: string, kept: boolean): string {
-  return kept ? `${name} 열림 · 방금 것은 메뉴에 남았습니다` : `${name} 열림`
+  return kept ? noticeWords().openedAndKept(name) : noticeWords().opened(name)
 }
 
 // 발생원의 초당 양(꼭대기)을 바꾸는 명령(트래픽도 되돌리기 기록에 쌓인다). 모양과 위치는 그대로 둔다
@@ -1115,7 +1135,7 @@ function createEditActions(store: EditorStore, setSelection: Dispatch<SetStateAc
     },
     addConnected(from, kind) {
       // 요소와 연결이 한 단계로 생기고(addConnected 명령), 새 요소를 고른다
-      const result = edit(store.get(), { type: 'addConnected', from, kind })
+      const result = edit(store.get(), { type: 'addConnected', from, kind }, getLanguage())
       if (!result.ok || result.created.elementId === null) return null
       const created = result.created.elementId
       store.update(() => result.editor)

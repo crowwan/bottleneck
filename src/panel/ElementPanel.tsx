@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { useDraft } from '../controls/useDraft'
 import { kindWordOf } from '../display/k8sWords'
+import { panelWords } from '../language/words/panel'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_PRODUCT } from '../learn/entryOf'
 import type { InstanceType, SimElement } from '../sim/architecture'
 import { isDeployment, isProductId } from '../sim/products'
-import { CLUSTER_SETTINGS_LABEL, hasProductField, linesOf, NODES_NOTE, productOptions } from './elementLines'
+import { hasProductField, linesOf, productOptions } from './elementLines'
 import { PanelNote, SelectField } from './fields'
 import { LearnGroup } from './LearnGroup'
 import { accepted, type PanelActions } from './panelActions'
@@ -58,7 +59,7 @@ export function ElementPanel({ element, badge, now, graph, routes, warnings = []
           {warnings.map((text) => (
             <PanelNote key={text}>{text}</PanelNote>
           ))}
-          {hasProduct && <SelectField label="제품" value={element.product} options={productOptions(element.kind)} onChange={changeProduct} />}
+          {hasProduct && <SelectField label={panelWords().product} value={element.product} options={productOptions(element.kind)} onChange={changeProduct} />}
           {price !== null && <PanelNote>{price}</PanelNote>}
           {/* 제품을 바꾸면 줄을 새로 연 것으로 본다(개수 슬라이더의 끝이 새 제품의 값에서 다시 4배) */}
           <PanelLines key={element.product} lines={lines} commandOf={(change) => ({ type: 'setSettings', id, change })} actions={actions} folds={folds} routes={routes} onLearn={onLearn} />
@@ -73,9 +74,9 @@ export function ElementPanel({ element, badge, now, graph, routes, warnings = []
 function ClusterLink({ onPickCluster }: { onPickCluster(): void }) {
   return (
     <>
-      <PanelNote>{NODES_NOTE}</PanelNote>
+      <PanelNote>{panelWords().nodesNote}</PanelNote>
       <button type="button" className="panel-button" onClick={onPickCluster}>
-        {CLUSTER_SETTINGS_LABEL}
+        {panelWords().clusterSettings}
       </button>
     </>
   )

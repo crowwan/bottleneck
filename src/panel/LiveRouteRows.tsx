@@ -1,6 +1,7 @@
 import { useId, type MouseEvent } from 'react'
 import { useDraft } from '../controls/useDraft'
 import { routeAmountOf, routeRowsOf, type RouteRow } from '../display/routes'
+import { panelWords } from '../language/words/panel'
 import type { SimLoop } from '../loop/simLoop'
 import { useSimValue } from '../loop/useSimLoop'
 import type { Architecture } from '../sim/architecture'
@@ -21,7 +22,7 @@ export function LiveRouteRows({ loop, architecture, dnsId, actions }: LiveRouteR
   const rows = routeRowsOf(architecture, dnsId)
   if (rows.length === 0) return null
   return (
-    <ul className="panel-routes" aria-label="리전마다 가는 양">
+    <ul className="panel-routes" aria-label={panelWords().routes}>
       {rows.map(({ connection, name, value }) => (
         <li key={connection} tabIndex={-1}>
           <div className="panel-route">
@@ -47,7 +48,7 @@ function RouteValueField({ connectionId, name, value, actions }: { connectionId:
     case 'weighted':
       return <WeightField connectionId={connectionId} name={name} weight={value.weight} share={value.share} actions={actions} />
     case 'failover':
-      return value.primary ? <span>주</span> : <StandbyField connectionId={connectionId} name={name} actions={actions} />
+      return value.primary ? <span>{panelWords().primary}</span> : <StandbyField connectionId={connectionId} name={name} actions={actions} />
   }
 }
 
@@ -64,7 +65,7 @@ function WeightField({ connectionId, name, weight, share, actions }: WeightField
   return (
     <>
       <span className="panel-route-weight">
-        <FieldInput {...text} className="panel-input-number" ariaLabel={`${name} 가중치`} inputMode="decimal" describedBy={text.alert ? alertId : undefined} />
+        <FieldInput {...text} className="panel-input-number" ariaLabel={panelWords().weightOf(name)} inputMode="decimal" describedBy={text.alert ? alertId : undefined} />
         <span className="panel-route-share">{share}</span>
       </span>
       <FieldAlert id={alertId} alert={text.alert} />
@@ -80,8 +81,8 @@ function StandbyField({ connectionId, name, actions }: { connectionId: string; n
     actions.edit({ type: 'setPrimary', id: connectionId })
   }
   return (
-    <button type="button" className="panel-button" aria-label={`${name} 주로`} onClick={makePrimary}>
-      주로
+    <button type="button" className="panel-button" aria-label={panelWords().makePrimaryOf(name)} onClick={makePrimary}>
+      {panelWords().makePrimary}
     </button>
   )
 }

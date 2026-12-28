@@ -1,4 +1,5 @@
-import { checkedText, EXCLUDED_TEXT, formatHourly, NO_COST_TEXT, totalText } from './costText'
+import { costWords } from '../language/words/cost'
+import { checkedText, formatHourly, totalText } from './costText'
 import './Cost.css'
 
 // 내역의 줄 하나에 그릴 값
@@ -26,19 +27,18 @@ type CostBreakdownProps = {
   checkedOn: string // 요금 표를 확인한 날짜(YYYY-MM-DD)
 }
 
-const ROWS_LABEL = '요소마다의 비용'
-
 // 비용 단추 아래에 펼쳐지는 내역(SPEC-013 "내역"). 이름 메뉴와 같은 떠 있는 흰 면이다.
 // 줄이 많으면 줄 목록만 스크롤하고 합과 덧붙이는 말은 늘 보인다. 고를 것이 없어 목록이 포커스를 받는다(키보드로 스크롤할 수 있게).
 // 리전이 둘 이상이면 줄이 리전마다 묶이고, 묶음의 머리에 리전의 이름과 그 합이 있다(SPEC-018)
 export function CostBreakdown({ id, groups, hourly, monthly, checkedOn }: CostBreakdownProps) {
+  const words = costWords()
   return (
-    <div id={id} className="cost-breakdown" role="group" aria-label="비용 내역">
+    <div id={id} className="cost-breakdown" role="group" aria-label={words.breakdown}>
       {groups.length === 0 ? (
-        <p className="cost-note">{NO_COST_TEXT}</p>
+        <p className="cost-note">{words.noCost}</p>
       ) : (
         // list-style 을 없앤 목록은 Safari 가 목록으로 읽지 않아 역할을 적는다
-        <ul className="cost-rows" role="list" aria-label={ROWS_LABEL} tabIndex={0}>
+        <ul className="cost-rows" role="list" aria-label={words.rows} tabIndex={0}>
           {groups.map((group) =>
             group.name === null ? (
               <CostRows key={group.id} rows={group.rows} total={hourly} />
@@ -47,7 +47,7 @@ export function CostBreakdown({ id, groups, hourly, monthly, checkedOn }: CostBr
                 <p className="cost-row-head">
                   <b>{group.name}</b> <span className="cost-row-price">{formatHourly(group.hourly)}</span>
                 </p>
-                <ul className="cost-region-rows" role="list" aria-label={`${group.name} ${ROWS_LABEL}`}>
+                <ul className="cost-region-rows" role="list" aria-label={words.rowsOf(group.name)}>
                   <CostRows rows={group.rows} total={hourly} />
                 </ul>
               </li>
@@ -56,9 +56,9 @@ export function CostBreakdown({ id, groups, hourly, monthly, checkedOn }: CostBr
         </ul>
       )}
       <p className="cost-total">
-        <span>합</span> <span>{totalText(hourly, monthly)}</span>
+        <span>{words.total}</span> <span>{totalText(hourly, monthly)}</span>
       </p>
-      <p className="cost-note">{EXCLUDED_TEXT}</p>
+      <p className="cost-note">{words.excluded}</p>
       <p className="cost-note">{checkedText(checkedOn)}</p>
     </div>
   )

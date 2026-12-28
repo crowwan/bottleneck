@@ -1,0 +1,56 @@
+// 단축키 목록 창. 키 이름(Shift · Esc · ⌘)은 두 언어가 같아 src/controls/shortcuts.ts 에 있다
+import { wordsOf } from '../language'
+
+const ko = {
+  title: '단축키',
+  edit: '고치기',
+  view: '보기',
+  drag: '끌기',
+  click: '누르기',
+  connectNext: '이어 놓기(요소 하나를 고른 채)',
+  insert: '끼워 넣기(연결을 고른 채)',
+  place: '가운데에 놓기(고른 것이 없을 때)',
+  selectBox: '네모로 고르기',
+  toggleSelect: '더하고 빼기',
+  selectAll: '모두 고르기',
+  duplicate: '복제',
+  remove: '지우기',
+  move: '옮기기',
+  unselect: '고른 것 풀기 · 클러스터에서 나오기',
+  history: '되돌리기 · 다시 하기',
+  running: '멈춤 · 이어 가기',
+  restart: '처음부터',
+  speed: '빠르기 올리기 · 내리기',
+  fitView: '전체 보기',
+  graph: '그래프 접기 · 펼치기',
+  layer: '클러스터 안으로 들어가기 · 나오기',
+  shortcuts: '단축키 보기',
+}
+
+const en = {
+  title: 'Keyboard shortcuts',
+  edit: 'Edit',
+  view: 'View',
+  drag: 'Drag',
+  click: 'Click',
+  connectNext: 'Add a connected element (one element selected)',
+  insert: 'Insert (a connection selected)',
+  place: 'Add at the center (nothing selected)',
+  selectBox: 'Select with a selection box',
+  toggleSelect: 'Add to or remove from the selection',
+  selectAll: 'Select all',
+  duplicate: 'Duplicate',
+  remove: 'Delete',
+  move: 'Move',
+  unselect: 'Clear the selection · Leave cluster',
+  history: 'Undo · Redo',
+  running: 'Pause · Resume',
+  restart: 'Restart',
+  speed: 'Speed up · Slow down',
+  fitView: 'Zoom to fit',
+  graph: 'Collapse · Expand the graph',
+  layer: 'Enter cluster · Leave cluster',
+  shortcuts: 'Show keyboard shortcuts',
+} satisfies typeof ko
+
+export const shortcutsWords = wordsOf({ ko, en })

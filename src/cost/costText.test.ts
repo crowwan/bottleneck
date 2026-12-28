@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { costWords } from '../language/words/cost'
 import {
   checkedText,
   clusterHow,
   clusterPriceText,
   costButtonName,
-  EXCLUDED_TEXT,
   formatHourly,
   formatMonthly,
   functionHow,
@@ -75,7 +75,7 @@ describe('SPEC-013 비용의 글자', () => {
   })
 
   it('뺀 것과 확인한 날짜의 줄이 스펙의 글이다', () => {
-    expect(EXCLUDED_TEXT).toBe('어림입니다. 데이터 전송 · 스토리지 · 무료 사용량 · 할인은 세지 않았습니다. 외부 API 는 AWS 요금이 아닙니다.')
+    expect(costWords().excluded).toBe('어림입니다. 데이터 전송 · 스토리지 · 무료 사용량 · 할인은 세지 않았습니다. 외부 API 는 AWS 요금이 아닙니다.')
     expect(checkedText('2026-12-23')).toBe('서울 리전 온디맨드 요금, 2026-12-23 확인')
   })
 

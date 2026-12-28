@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { FieldText } from '../controls/useDraft'
 import { KindIcon } from '../element/KindIcon'
+import { panelWords } from '../language/words/panel'
 import { Card } from '../layout/Card'
 import type { Kind } from '../sim/architecture'
 import { useWordTip } from '../tip/useWordTip'
@@ -26,7 +27,7 @@ export function SettingsPanel({ head, onDelete, now, graph, children, learn }: S
           {head}
           {onDelete && (
             <button type="button" className="panel-delete" onClick={onDelete}>
-              지우기
+              {panelWords().remove}
             </button>
           )}
         </div>
@@ -56,7 +57,7 @@ export function ElementHead({ kind, kindLabel, kindHint, name, badge, readOnly }
         <KindIcon kind={kind} />
       </span>
       <div className="panel-head">
-        <FieldInput {...name} className="panel-name" ariaLabel="이름" readOnly={readOnly} />
+        <FieldInput {...name} className="panel-name" ariaLabel={panelWords().name} readOnly={readOnly} />
         <div className="panel-state">
           {kindHint === undefined ? <span className="panel-kind">{kindLabel}</span> : <HintedKind word={kindLabel} hint={kindHint} />}
           {badge}
@@ -81,7 +82,7 @@ function HintedKind({ word, hint }: { word: string; hint: string }) {
 export function ConnectionHead({ from, to, modeLabel }: { from: string; to: string; modeLabel: string }) {
   return (
     <div className="panel-head">
-      <h2 className="panel-title" aria-label={`${from}에서 ${to}까지`}>
+      <h2 className="panel-title" aria-label={panelWords().fromTo(from, to)}>
         {from} → {to}
       </h2>
       <span className="panel-kind">{modeLabel}</span>

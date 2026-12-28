@@ -1,3 +1,4 @@
+import { panelWords } from '../language/words/panel'
 import type { Kind } from '../sim/architecture'
 import { elementCountText, kindCountsText } from './elementsText'
 import { SettingsPanel } from './SettingsPanel'
@@ -22,7 +23,7 @@ export function ElementsPanel({ kinds, onDuplicate, onDelete }: ElementsPanelPro
     <SettingsPanel head={head} onDelete={onDelete}>
       {onDuplicate && (
         <button type="button" className="panel-button" onClick={onDuplicate}>
-          복제
+          {panelWords().duplicate}
         </button>
       )}
     </SettingsPanel>

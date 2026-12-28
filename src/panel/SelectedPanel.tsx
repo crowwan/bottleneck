@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { onlyElementId, selectedElementIds, type Selection } from '../canvas/selection'
-import { WARNING_TEXTS } from '../canvas/problemText'
+import { warningText } from '../canvas/problemText'
 import type { EntryId } from '../learn/entries'
 import { RegionPanel } from '../region/RegionPanel'
 import { firstRegionOf, regionOf, type Architecture, type RegionCode } from '../sim/architecture'
@@ -77,7 +77,7 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
       if (element) {
         // 틀 밖의 것은 이 값을 쓰지 않는다
         const { instanceType } = (regionOf(architecture, element) ?? firstRegionOf(architecture)).cluster.nodes
-        const warnings = warningsOf(architecture).filter(({ elementId }) => elementId === element.id).map(({ code }) => WARNING_TEXTS[code])
+        const warnings = warningsOf(architecture).filter(({ elementId }) => elementId === element.id).map(({ code }) => warningText(code))
         // Route 53 의 "지금"은 지나가는 양 하나인데 블록에 있고, 카드에는 리전마다의 양이 있다. 카드에 되풀이하지 않는다(SPEC-019)
         const nowOf = element.kind === 'dns' ? undefined : now
         return <ElementPanel key={element.id} element={element} badge={badge} now={nowOf} graph={graph} routes={routes} warnings={warnings} instanceType={instanceType} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />

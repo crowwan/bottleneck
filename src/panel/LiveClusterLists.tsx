@@ -31,7 +31,7 @@ export function LiveClusterLists({ loop, region, folds, onPick }: LiveClusterLis
         rows={workloads.map((workload) => ({ key: workload.id, name: workload.name, value: podCountsText(workload) }))}
         onPick={(id) => onPick({ type: 'deployment', id })}
       />
-      <FieldGroup title={NODES_GROUP_TITLE} fold={{ summary: nodeCountsText(nodes), open: folds.isOpen(NODES_GROUP_TITLE), onToggle: () => folds.toggle(NODES_GROUP_TITLE) }}>
+      <FieldGroup title={NODES_GROUP_TITLE} fold={{ summary: nodeCountsText(nodes), open: folds.isOpen('nodeList'), onToggle: () => folds.toggle('nodeList') }}>
         <PickList
           label={NODES_GROUP_TITLE}
           rows={nodes.map((node) => ({ key: node.number, name: nodeNameOf(node.number), value: nodeValueOf(node) }))}

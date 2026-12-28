@@ -4,10 +4,11 @@
 // 저장이 실패하면 저장 상태가 'failing' 이 되고 onSaveFailed 를 부른다 — 실패가 이어지는 동안은 한 번만, 저장이 되면 'saved' 로.
 // 이름 메뉴(#89)는 open(다른 것 열기)·rename(이름 바꾸기)을, 방금 것 줄(#90)은 restore(방금 것 되살리기)를 부른다
 import type { Architecture } from '../sim/architecture'
+import type { NameLanguage } from '../sim/names'
 import type { Timer } from '../timer'
 import { createDeferredSaver } from './deferredSaver'
 import { saveWorkspace, type KeyValueStorage } from './storage'
-import type { WorkDocument } from './document'
+import { isOpenUntouched, untouchedIn, type WorkDocument } from './document'
 import { changeCurrent, declineTidy, openDocument, restoreKept, type Workspace } from './workspace'
 
 // 브라우저에 저장되고 있는가(이름 메뉴의 한 줄 "이 브라우저에 저절로 저장됩니다" / "저장하지 못하고 있습니다")
@@ -35,6 +36,9 @@ export type WorkspaceStore = {
   restore(): boolean | null
   // 지금 문서의 이름을 바꾼다(고친 것이 된다, 되돌리기 기록에는 들어가지 않는다). 같은 이름이면 아무 일도 없다
   rename(name: string): void
+  // 화면의 언어를 바꾼다(SPEC-021): 손대지 않은 예시면 그 언어의 이름으로 된 것으로 갈아 끼운다. 고친 것이 되지 않고 방금 것 칸도 그대로다.
+  // 답: 갈아 끼운 문서. 고친 문서나 사람이 만든 문서, 이미 그 언어의 것이면 아무 일도 없이 null
+  changeLanguage(language: NameLanguage): WorkDocument | null
   // 틀이 겹친다는 알림을 사람이 닫았다(SPEC-016). 지금 문서에 적혀 새로 고치거나 되살려도 남는다
   declineTidy(): void
 }
@@ -83,6 +87,13 @@ export function createWorkspaceStore(options: {
     },
     rename(name) {
       change(changeCurrent(snapshot.workspace, { name }))
+    },
+    changeLanguage(language) {
+      const { current } = snapshot.workspace
+      const translated = untouchedIn(current, language)
+      if (translated === null || isOpenUntouched(current, translated)) return null
+      change({ ...snapshot.workspace, current: translated })
+      return translated
     },
     declineTidy() {
       change(declineTidy(snapshot.workspace))

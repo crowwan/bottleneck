@@ -28,7 +28,7 @@ export function LiveClusterGroup({ loop, region, picked, folds, onEnter, enterRe
     <FieldGroup
       title={CLUSTER_GROUP_TITLE}
       action={onEnter && <EnterButton ref={enterRef} onEnter={onEnter} />}
-      fold={{ summary: clusterLineOf(data), open: folds.isOpen(CLUSTER_GROUP_TITLE), onToggle: () => folds.toggle(CLUSTER_GROUP_TITLE) }}
+      fold={{ summary: clusterLineOf(data), open: folds.isOpen('cluster'), onToggle: () => folds.toggle('cluster') }}
     >
       <Cluster data={data} inCard />
     </FieldGroup>
