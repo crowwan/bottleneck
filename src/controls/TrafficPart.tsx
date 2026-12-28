@@ -94,7 +94,7 @@ export function TrafficPart({ sources, actions, duration, onDurationChange, with
         aria-controls={open ? sheetId : undefined}
         onClick={() => (open ? closeToButton() : onOpenChange(true))}
       >
-        {controlsWords().shapeAndDuration}
+        <span className="control-button-text">{controlsWords().shapeAndDuration}</span>
       </button>
       {open && (
         <Sheet place="traffic" id={sheetId} ref={sheet}>

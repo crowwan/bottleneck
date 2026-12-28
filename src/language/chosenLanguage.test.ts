@@ -11,7 +11,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.restoreAllMocks()
-  vi.unstubAllEnvs()
   visit('/')
 })
 
@@ -57,18 +56,5 @@ describe('SPEC-021 영어로 보기 — 고른 언어를 적기', () => {
     expect([getLanguage(), address()]).toEqual(['en', '/?lang=en'])
     chooseLanguage('ko', storage)
     expect([getLanguage(), address()]).toEqual(['ko', '/?lang=ko'])
-  })
-
-  it('배포 빌드(VITE_ENGLISH 없음)는 ?lang 과 적어 둔 언어를 받지 않고 늘 한국어이며, 주소와 저장소를 건드리지 않는다', () => {
-    vi.stubEnv('DEV', false)
-    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
-    const storage = memoryStorage({ [LANGUAGE_KEY]: 'en' })
-    visit('/?lang=en')
-    openLanguage(storage)
-    expect([getLanguage(), address(), storage.writes]).toEqual(['ko', '/?lang=en', 0])
-
-    vi.stubEnv('VITE_ENGLISH', '1')
-    openLanguage(storage)
-    expect([getLanguage(), address()]).toEqual(['en', '/'])
   })
 })

@@ -58,6 +58,20 @@
   padding-block: 0;
 }
 
+/* 영어 화면(SPEC-021): 두 줄인 이름이 셋이라(한국어는 하나) 줄 높이를 글자 크기까지 조여 높이 720 에 다 들게 한다.
+ * 가장 긴 한 낱말(Database)은 옆 여백을 줄여 들인다. 단추 둘레에 링의 자리가 없어 링은 안쪽에 그린다 */
+.palette-kinds:lang(en) {
+  padding-inline: calc(var(--space-stack-tight) / 4);
+}
+
+.palette-kinds .kind-button:lang(en) {
+  line-height: 1;
+}
+
+.palette-kinds .kind-button:lang(en):focus-visible {
+  outline-offset: calc(var(--ring-w) * -1);
+}
+
 /* 숫자 키(SPEC-009): 오른쪽 위, 그림 옆의 빈 자리. 색은 단추의 글자색을 따라가 올림·눌림에서도 대비가 같다 */
 .kind-button-digit {
   position: absolute;

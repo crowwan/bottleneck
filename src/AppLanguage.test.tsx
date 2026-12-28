@@ -1,6 +1,6 @@
 // SPEC-021 언어 단추: 화면을 다시 열지 않고 글자가 바뀐다. 옮긴 영역(블록 · 요약 · 놓기 조각)에서 본다
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { LANGUAGE_KEY } from './language/chosenLanguage'
 import type { Architecture } from './sim/architecture'
@@ -13,8 +13,6 @@ import { documentFromExample } from './workspace/document'
 
 const TO_ENGLISH = 'Switch to English'
 const TO_KOREAN = '한국어로 바꾸기'
-
-afterEach(() => vi.unstubAllEnvs())
 
 // 기준 예시를 초당 1,500 으로 seconds 초 돌린다(DB 가 먼저 무너지고 큐가 쌓인다)
 function renderApp({ architecture = baselineAt(1500), wide = true, seconds = 0 }: { architecture?: Architecture; wide?: boolean; seconds?: number } = {}) {
@@ -157,11 +155,5 @@ describe('SPEC-021 영어로 보기 — 언어 단추', () => {
     press(TO_ENGLISH)
     expect(document.querySelector('.inside-stage')).toBe(inside)
     expect(screen.getByRole('button', { name: TO_KOREAN })).toHaveFocus()
-  })
-
-  it.each([true, false])('배포 빌드(VITE_ENGLISH 없음)에는 단추가 없다(넓은 화면 %s)', (wide) => {
-    vi.stubEnv('DEV', false)
-    renderApp({ wide })
-    expect(screen.queryByRole('button', { name: TO_ENGLISH })).toBeNull()
   })
 })

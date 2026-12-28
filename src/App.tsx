@@ -88,7 +88,8 @@ import type { WorkspaceStore } from './workspace/workspaceStore'
 import { releaseWords } from './language/words/release'
 import { RELEASE_NOTES } from './release/notes'
 import { APP_VERSION, versionLabel } from './release/version'
-import { chooseLanguage, opensEnglish } from './language/chosenLanguage'
+import { chooseLanguage } from './language/chosenLanguage'
+import { CutTextTip } from './tip/CutTextTip'
 import { getLanguage, otherLanguage } from './language/language'
 import { useDocumentLanguage, useLanguage } from './language/useLanguage'
 import { controlsWords } from './language/words/controls'
@@ -240,10 +241,10 @@ export function App({
     else learn.open()
   }
 
-  // 언어(SPEC-021). 여기서 구독해 아래를 모두 다시 그린다. 한국어만 여는 빌드에는 단추가 없다
+  // 언어(SPEC-021). 여기서 구독해 아래를 모두 다시 그린다
   const language = useLanguage()
   useDocumentLanguage(language)
-  const switchLanguage = opensEnglish() ? () => chooseLanguage(otherLanguage(language), usedStorage) : undefined
+  const switchLanguage = () => chooseLanguage(otherLanguage(language), usedStorage)
 
   const docParts = (
     <>
@@ -309,6 +310,7 @@ export function App({
       {dialog === 'whatsNew' && <WhatsNewDialog notes={RELEASE_NOTES} seen={whatsNew.seenAtOpen} onClose={closeWhatsNew} />}
       {dialog === 'shortcuts' && <ShortcutsDialog ref={shortcutsDialog} mac={mac} wide={wide} onClose={closeShortcuts} />}
       {dialog === 'learn' && <LearnDialog ref={learnDialog} entryId={learn.entryId} onSelect={learn.select} wide={wide} onClose={closeLearn} />}
+      <CutTextTip />
     </>
   )
 }
@@ -333,7 +335,7 @@ type ProblemViewProps = {
   roomy: boolean
   onToggleShortcuts(): void
   onToggleLearn(): void
-  onSwitchLanguage?(): void
+  onSwitchLanguage(): void
 }
 
 // 검사를 통과하지 못한 아키텍처의 화면. 넓으면 조각 넷은 그대로이고 캔버스 자리에 문제 목록이 온다(SPEC-014).
@@ -344,11 +346,9 @@ function ProblemView({ docParts, problems, speed, wide, roomy, onToggleShortcuts
       <div className="app">
         <AppTop>{docParts}</AppTop>
         <ProblemList problems={problems} />
-        {onSwitchLanguage && (
-          <div className="app-problem-tools">
-            <CanvasButtons onSwitchLanguage={onSwitchLanguage} />
-          </div>
-        )}
+        <div className="app-problem-tools">
+          <CanvasButtons onSwitchLanguage={onSwitchLanguage} />
+        </div>
       </div>
     )
   }
@@ -430,7 +430,7 @@ type LiveViewProps = {
   // 알아보기 창을 그 항목으로 연다(카드의 "더 보기"와 방식 옆 단추)
   onLearnEntry(id: EntryId): void
   // 언어 단추(놓기 조각, 좁은 화면은 캔버스의 단추 줄). 없으면 단추가 없다
-  onSwitchLanguage?(): void
+  onSwitchLanguage(): void
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 화면의 부품(요약·캔버스·그래프·조작)에 잇는다.
@@ -705,13 +705,11 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   )
   // 언어 단추. 손대지 않은 예시가 열려 있으면 이름도 바꿀 언어의 것으로 갈아 끼운다(SPEC-021). id 와 값이 같아 시험이 이어 돌고 고른 것도 그대로다.
   // 이름이 먼저다: 언어가 바뀌었다는 알림을 받는 쪽(떠 있는 알림)이 새 이름을 읽는다
-  const switchLanguage =
-    onSwitchLanguage &&
-    ((): void => {
-      const translated = workspace.changeLanguage(otherLanguage(getLanguage()))
-      if (translated !== null) editorStore.update(() => createEditor(translated.architecture))
-      onSwitchLanguage()
-    })
+  function switchLanguage(): void {
+    const translated = workspace.changeLanguage(otherLanguage(getLanguage()))
+    if (translated !== null) editorStore.update(() => createEditor(translated.architecture))
+    onSwitchLanguage()
+  }
   // 포인터를 누른 손동작 중인가. 화면이 있는 동안 내내 본다
   const pointer = useRef<PointerHeld | null>(null)
   useEffect(() => {

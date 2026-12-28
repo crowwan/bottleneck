@@ -228,7 +228,7 @@ export function FieldGroup({ title, children, fold: { summary, open, onToggle },
           </span>
         </span>
         {!open && (
-          <span id={ids.summary} className="panel-fold-summary" title={summary}>
+          <span id={ids.summary} className="panel-fold-summary">
             {summary}
           </span>
         )}

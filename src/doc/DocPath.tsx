@@ -16,7 +16,7 @@ type DocPathProps = {
 export function DocPath({ name, place, outage = false, onLeave, ref }: DocPathProps) {
   return (
     <nav className="doc-path" aria-label={docWords().path}>
-      <button ref={ref} type="button" className="doc-name-button" title={name} onClick={onLeave}>
+      <button ref={ref} type="button" className="doc-name-button" onClick={onLeave}>
         <span className="doc-name-text">{name}</span>
       </button>
       <span className="doc-path-mark" aria-hidden="true">
