@@ -1,6 +1,6 @@
 import type { PointerEvent } from 'react'
 import { KindIcon } from '../element/KindIcon'
-import { KIND_LABELS } from '../element/kinds'
+import { kindLabel } from '../element/kinds'
 import type { Kind } from '../sim/architecture'
 import './Palette.css'
 
@@ -29,7 +29,7 @@ export function KindButton({ kind, onClick, onPointerDown, disabled, dragging, d
       onPointerDown={onPointerDown}
     >
       <KindIcon kind={kind} />
-      <span>{KIND_LABELS[kind]}</span>
+      <span>{kindLabel(kind)}</span>
       {digit !== undefined && (
         <span className="kind-button-digit" aria-hidden="true">
           {digit}

@@ -1,5 +1,6 @@
 // 비용의 글자 (SPEC-013). 받은 값을 화면의 말로 바꾸기만 한다: 무엇을 어떻게 세는지는 모른다(요금 표와 계산은 src/sim)
 import { formatCount, withoutNoise } from '../display/format'
+import { unitWords } from '../language/words/units'
 
 // 시간당 값(달러): 소수 둘째 자리까지($0.50), 10달러부터 한 자리($12.3), 100달러부터 정수($123), 1,000달러부터 쉼표($1,234).
 // 자릿수는 반올림한 뒤의 값으로 정한다(9.996 은 "$10.00" 이 아니라 "$10.0"). 0 만 "$0" 이라, 아주 작은 값은 "$0.00" 으로 0 과 갈린다
@@ -26,12 +27,12 @@ export function costButtonName(hourly: number, monthly: number): string {
 }
 
 export function hourlyText(hourly: number): string {
-  return `시간당 ${formatHourly(hourly)}`
+  return unitWords().perHour(formatHourly(hourly))
 }
 
 // 내역의 합
 export function totalText(hourly: number, monthly: number): string {
-  return `${hourlyText(hourly)} · 한 달 ${formatMonthly(monthly)}`
+  return `${hourlyText(hourly)} · ${unitWords().perMonth(formatMonthly(monthly))}`
 }
 
 // ── 내역의 줄마다 어떻게 센 것인지 ──

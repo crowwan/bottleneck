@@ -1,6 +1,7 @@
 import type { MouseEvent, PointerEvent } from 'react'
 import { BOOK_PATH } from '../learn/bookPath'
-import { LEARN_TITLE } from '../learn/learnText'
+import { LanguageButton } from '../language/LanguageButton'
+import { paletteWords } from '../language/words/palette'
 import { KINDS, type Kind } from '../sim/architecture'
 import { KindButton } from './KindButton'
 import './Palette.css'
@@ -20,16 +21,19 @@ type PaletteProps = {
   showDigits?: boolean
   // ? 위의 알아보기 단추를 누름(SPEC-011). ? 처럼 부르기 전에 단추가 포커스를 받는다. 없으면 단추가 없다
   onShowLearn?(): void
+  // ? 위의 언어 단추를 누름(SPEC-021). 없으면 단추가 없다(한국어만 여는 빌드)
+  onSwitchLanguage?(): void
   // 맨 아래 ? 단추를 누름(단축키 목록). 부르기 전에 단추가 포커스를 받는다. 없으면 단추가 없다
   onShowShortcuts?(): void
 }
 
-// 놓기 줄: 놓기 조각의 안(SPEC-014 "화면 틀", 폭 --rail-w). 종류 여덟 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기·알아보기(SPEC-011)와 ?(단축키, SPEC-009).
+// 놓기 줄: 놓기 조각의 안(SPEC-014 "화면 틀", 폭 --rail-w). 종류 여덟 개를 그림과 이름으로 세로로, 맨 아래 되돌리기·다시 하기·알아보기(SPEC-011)·언어(SPEC-021)와 ?(단축키, SPEC-009).
 // 길이가 화면보다 길면 종류만 세로로 스크롤한다
-export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUndo, onRedo, showDigits = false, onShowLearn, onShowShortcuts }: PaletteProps) {
+export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUndo, onRedo, showDigits = false, onShowLearn, onSwitchLanguage, onShowShortcuts }: PaletteProps) {
+  const words = paletteWords()
   return (
     <div className="palette">
-      <div className="palette-kinds" role="group" aria-label="요소 놓기">
+      <div className="palette-kinds" role="group" aria-label={words.kinds}>
         {KINDS.map((kind, index) => (
           <KindButton
             key={kind}
@@ -43,10 +47,11 @@ export function Palette({ onPick, onDragStart, dragging, canUndo, canRedo, onUnd
         ))}
       </div>
       <div className="palette-tools">
-        <ToolButton label="되돌리기" path={UNDO} disabled={!canUndo} onClick={onUndo} />
-        <ToolButton label="다시 하기" path={REDO} disabled={!canRedo} onClick={onRedo} />
-        {onShowLearn && <ToolButton label={LEARN_TITLE} path={BOOK_PATH} onClick={onShowLearn} focusOnClick />}
-        {onShowShortcuts && <ToolButton label="단축키" path={HELP} onClick={onShowShortcuts} focusOnClick />}
+        <ToolButton label={words.undo} path={UNDO} disabled={!canUndo} onClick={onUndo} />
+        <ToolButton label={words.redo} path={REDO} disabled={!canRedo} onClick={onRedo} />
+        {onShowLearn && <ToolButton label={words.learn} path={BOOK_PATH} onClick={onShowLearn} focusOnClick />}
+        {onSwitchLanguage && <LanguageButton className="tool-button" onSwitch={onSwitchLanguage} />}
+        {onShowShortcuts && <ToolButton label={words.shortcuts} path={HELP} onClick={onShowShortcuts} focusOnClick />}
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { setLanguage } from '../language/language'
 import { ElementBlock } from './ElementBlock'
 
 describe('SPEC-015 바꾼 흔적 — 막대', () => {
@@ -186,5 +187,16 @@ describe('SPEC-008 "쉬는 중" 배지', () => {
 
     expect(within(block).getByText('쉬는 중')).toHaveAttribute('data-tone', 'ok')
     expect(block).toHaveAttribute('data-state', 'ok')
+  })
+})
+
+describe('SPEC-021 영어로 보기 — 요소 블록', () => {
+  it('AC-5 바깥이 다시 그리지 않아도 언어가 바뀌면 읽히는 이름이 바뀐다(React Flow 가 요소 모양을 memo 로 감싼다)', () => {
+    render(<ElementBlock kind="queue" name="큐" state="ok" usage={0.4} primary="40%" selected />)
+    expect(screen.getByRole('group')).toHaveAccessibleName('큐, 괜찮음, 대기 40%, 고름')
+
+    act(() => setLanguage('en'))
+
+    expect(screen.getByRole('group')).toHaveAccessibleName('큐, Healthy, Wait 40%, selected')
   })
 })

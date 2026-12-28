@@ -2,8 +2,8 @@
 // 발생원이 여럿이면 응답 시간과 오류율은 보내는 양(그 시각의 양, 설정의 꼭대기가 아니다 — SPEC-005)으로 무게를 둔 평균이다
 // 이어지지 않은(나가는 연결이 없는) 발생원은 뺀다. 보낼 곳이 없어 응답 시간 0 이 평균을 끌어내린다(SPEC-003 #73)
 import { formatDuration, formatErrorRate } from '../display/format'
+import { summaryWords } from '../language/words/summary'
 import { connectedSourcesOf, type Architecture } from '../sim/architecture'
-import { REGION_INFO } from '../sim/regions'
 import type { ElementResult, SimResult } from '../sim/step'
 
 export type Summary = {
@@ -55,7 +55,7 @@ export function summaryOf(architecture: Architecture, result: SummarySource): Su
 }
 
 function outageNamesOf({ regions }: Architecture, outages: ReadonlySet<string>): string | null {
-  const names = regions.filter(({ id }) => outages.has(id)).map(({ code }) => REGION_INFO[code].name)
+  const names = regions.filter(({ id }) => outages.has(id)).map(({ code }) => summaryWords().regions[code])
   return names.length === 0 ? null : names.join(' · ')
 }
 

@@ -1,5 +1,6 @@
 import type { SimLoop } from '../loop/simLoop'
-import { OUTAGE_STATE } from '../element/kinds'
+import { outageLabel } from '../element/kinds'
+import { summaryWords } from '../language/words/summary'
 import { useSimValue } from '../loop/useSimLoop'
 import { NO_VALUE, summaryOf, type Summary as SummaryValues } from './summarize'
 import './Summary.css'
@@ -27,14 +28,15 @@ function useSummary(loop: SimLoop): SummaryValues {
 // 알림 영역(role="status")에는 먼저 무너진 곳만 둔다: 그 글자가 바뀔 때만 스크린 리더가 한 번 읽는다.
 // 응답 시간·오류율은 걸음마다 바뀌므로 알림 영역 밖에 둔다
 export function SummaryView({ responseTime, errorRate, firstDown, outage }: SummaryValues) {
+  const words = summaryWords()
   return (
     <div className="summary">
-      <SummaryItem label="응답 시간" value={responseTime} />
-      <SummaryItem label="오류율" value={errorRate} />
+      <SummaryItem label={words.responseTime} value={responseTime} />
+      <SummaryItem label={words.errorRate} value={errorRate} />
       <p className="summary-item" role="status">
-        <span className="summary-label">{outage === null ? '먼저 무너진 곳' : OUTAGE_STATE}</span>{' '}
+        <span className="summary-label">{outage === null ? words.firstDown : outageLabel()}</span>{' '}
         <span className="summary-value" data-down={firstDown !== null || outage !== null}>
-          {firstDown ?? outage ?? '없음'}
+          {firstDown ?? outage ?? words.none}
         </span>
       </p>
     </div>
@@ -49,21 +51,22 @@ type SummaryPieceViewProps = {
 // 요약 조각의 모양: 답(먼저 무너진 곳, 없으면 장애 중인 리전, 그것도 없으면 "모두 버팀")이 맨 앞이고 그것만 굵다. 알림 영역은 여기서도 답 하나다
 export function SummaryPieceView({ values, brief }: SummaryPieceViewProps) {
   const { responseTime, errorRate, firstDown, outage } = values ?? { responseTime: NO_VALUE, errorRate: NO_VALUE, firstDown: NO_VALUE, outage: null }
+  const words = summaryWords()
   return (
     <div className="summary-brief">
       <p className="summary-answer" role="status" data-down={values !== null && (firstDown !== null || outage !== null)}>
         {firstDown === null ? (
-          <span>{outage === null ? '모두 버팀' : `${OUTAGE_STATE} ${outage}`}</span>
+          <span>{outage === null ? words.allHealthy : words.outageIn(outage)}</span>
         ) : (
           <>
-            <span className="summary-answer-label">먼저 무너진 곳</span> <span>{firstDown}</span>
+            <span className="summary-answer-label">{words.firstDown}</span> <span>{firstDown}</span>
           </>
         )}
       </p>
       {!brief && (
         <>
-          <SummaryItem label="응답 시간" value={responseTime} />
-          <SummaryItem label="오류율" value={errorRate} />
+          <SummaryItem label={words.responseTime} value={responseTime} />
+          <SummaryItem label={words.errorRate} value={errorRate} />
         </>
       )}
     </div>

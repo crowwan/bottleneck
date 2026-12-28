@@ -3,9 +3,10 @@
 // 여기서 블록 상태(ElementState)와 배지 글자를 붙인다
 import type { ElementBlockProps } from '../element/ElementBlock'
 import type { ElementState } from '../element/kinds'
+import { elementWords } from '../language/words/element'
 import { connectionMode, emptyDnsOf, isInRegion, type Architecture, type SimElement } from '../sim/architecture'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
-import { formatCount, formatPercent } from './format'
+import { formatPercent, formatRate } from './format'
 
 // 컴퓨트를 칸으로 그리는 개수의 끝. 넘으면 칸이 너무 가늘어 막대로 그린다(스펙 열린 질문, 카탈로그에서 24·25 를 본다)
 export const MAX_CELLS = 24
@@ -34,10 +35,10 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
 
   switch (element.kind) {
     case 'source':
-      return { kind: 'source', name, primary: `초당 ${formatCount(result.outgoing)}` }
+      return { kind: 'source', name, primary: formatRate(result.outgoing) }
     case 'dns': {
-      const primary = `초당 ${formatCount(result.incoming)}`
-      return context.emptyDns.has(element.id) ? { kind: 'dns', name, state: 'warn', badge: '연결 없음', primary } : { kind: 'dns', name, state: 'ok', primary }
+      const primary = formatRate(result.incoming)
+      return context.emptyDns.has(element.id) ? { kind: 'dns', name, state: 'warn', badge: elementWords().badges.unconnected, primary } : { kind: 'dns', name, state: 'ok', primary }
     }
     case 'queue': {
       const queue = context.result.queues.get(element.id) ?? EMPTY_QUEUE
@@ -48,7 +49,7 @@ function blockOf(element: SimElement, context: BlockContext): ElementBlockProps 
         ...stateOf(element, result, context),
         usage,
         // 쌓였는데 빠져나가는 것이 없으면(끝이 없음) 올리면 뜨는 정보의 대기 시간처럼 "막힘"
-        primary: queue.waitTime === null ? '막힘' : formatPercent(usage),
+        primary: queue.waitTime === null ? elementWords().stalled : formatPercent(usage),
       }
     }
     case 'compute':
@@ -76,15 +77,16 @@ export function isStopped(element: SimElement, { outages }: SimResult): boolean 
 // 괜찮음인데 파드가 하나도 없으면 "쉬는 중"(SPEC-008). 들어오는 것이 있으면 무너짐이라 여기 오지 않는다
 // 원인인 무너짐: 늘어날 파드·노드가 남아 있으면 "늘리는 중"(SPEC-006). 상태는 무너짐 그대로이고 글자만 다르다
 function stateOf(element: SimElement, result: ElementResult, context: BlockContext): { state: ElementState; badge?: string } {
+  const { badges, states } = elementWords()
   switch (result.status) {
     case 'ok':
-      return isResting(result) ? { state: 'ok', badge: '쉬는 중' } : { state: 'ok' }
+      return isResting(result) ? { state: 'ok', badge: badges.resting } : { state: 'ok' }
     case 'warn':
       return { state: 'warn', badge: warnBadge(element, context) }
     case 'down':
-      if (result.downRole?.role === 'follow') return { state: 'follow', badge: '따라 무너짐' }
-      if (result.canGrow) return { state: 'down', badge: '늘리는 중' }
-      return { state: 'down', badge: context.result.firstDown === element.id ? '먼저 무너짐' : '무너짐' }
+      if (result.downRole?.role === 'follow') return { state: 'follow', badge: states.follow }
+      if (result.canGrow) return { state: 'down', badge: badges.scalingUp }
+      return { state: 'down', badge: context.result.firstDown === element.id ? badges.firstDown : states.down }
   }
 }
 
@@ -99,12 +101,13 @@ function isResting({ count, starting, unplaced }: ElementResult): boolean {
 //   꺼내는 요소는 남는 한도만큼 다 꺼내 가므로, 꺼낸 뒤에도 남아 있으면 한도가 다 찬 것이다
 // - 그 밖: "아슬아슬"
 function warnBadge(element: SimElement, context: BlockContext): string {
+  const { badges, states } = elementWords()
   if (element.kind === 'queue') {
-    return (context.result.queues.get(element.id)?.growth ?? 0) > 0 ? '쌓이는 중' : '밀려 있음'
+    return (context.result.queues.get(element.id)?.growth ?? 0) > 0 ? badges.queuing : badges.backlogged
   }
   const pulled = context.pulledQueues.get(element.id) ?? []
   const full = pulled.some((id) => (context.result.queues.get(id)?.stored ?? 0) > 0)
-  return full ? '밀림' : '아슬아슬'
+  return full ? badges.backlog : states.warn
 }
 
 // 사용률: 숫자와 게이지. 처리 한도가 없으면 "—" 와 빈 게이지

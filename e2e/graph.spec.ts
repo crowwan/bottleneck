@@ -132,20 +132,20 @@ test.describe('SPEC-014 그래프 판과 작은 그래프(SPEC-005 의 규칙)',
     expect(await downs.evaluate((path) => getComputedStyle(path).stroke)).toBe('rgb(200, 30, 30)') // --color-down
   })
 
-  test('AC-15 1280×720 에서 놓기 줄의 종류 여덟과 되돌리기·다시 하기·알아보기·단축키가 스크롤 없이 다 보인다', async ({ page }) => {
+  test('AC-15 1280×720 에서 놓기 줄의 종류 여덟과 되돌리기·다시 하기·알아보기·언어·단축키가 스크롤 없이 다 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/')
     await opened(page)
     const kinds = kindsOf(page)
     expect(await kinds.evaluate((list) => list.scrollHeight - list.clientHeight)).toBe(0)
     await expect(kinds.getByRole('button')).toHaveCount(8)
-    const tools = ['되돌리기', '다시 하기', '알아보기', '단축키'].map((name) => railOf(page).getByRole('button', { name }))
+    const tools = ['되돌리기', '다시 하기', '알아보기', 'Switch to English', '단축키'].map((name) => railOf(page).getByRole('button', { name }))
     for (const button of [...(await kinds.getByRole('button').all()), ...tools]) {
       await expect(button).toBeInViewport({ ratio: 1 })
     }
   })
 
-  test('화면이 낮아 놓기 줄이 모자라면 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있고, 되돌리기·다시 하기·알아보기·단축키는 늘 보인다', async ({ page }) => {
+  test('화면이 낮아 놓기 줄이 모자라면 종류 목록만 스크롤되어 마지막 종류까지 놓을 수 있고, 되돌리기·다시 하기·알아보기·언어·단축키는 늘 보인다', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 })
     await page.goto('/')
     await opened(page)
@@ -153,7 +153,7 @@ test.describe('SPEC-014 그래프 판과 작은 그래프(SPEC-005 의 규칙)',
     const rail = await boxOf(railOf(page))
     expect(await kinds.evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true)
 
-    for (const name of ['되돌리기', '다시 하기', '알아보기', '단축키']) {
+    for (const name of ['되돌리기', '다시 하기', '알아보기', 'Switch to English', '단축키']) {
       const button = await boxOf(page.getByRole('button', { name }))
       expect(button.y).toBeGreaterThanOrEqual(rail.y)
       expect(button.y + button.height).toBeLessThanOrEqual(rail.y + rail.height)

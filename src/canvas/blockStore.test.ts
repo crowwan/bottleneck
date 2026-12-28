@@ -1,6 +1,7 @@
 // @vitest-environment node
 // 요소마다 자기 블록 값만 받는 저장소. 값이 그대로인 요소는 같은 객체를 받아 다시 그리지 않는다
 import { describe, expect, it } from 'vitest'
+import { setLanguage } from '../language/language'
 import { createSimLoop } from '../loop/simLoop'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
@@ -97,5 +98,24 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 연결마다�
     expect(loop.getResult()).not.toBe(before)
     expect(store.getService('c2')).toBe(service)
     expect(store.getService('c1')).toBeNull()
+  })
+})
+
+describe('SPEC-021 영어로 보기 — 블록 값의 언어', () => {
+  it('AC-5 걸음이 없어도 언어가 바뀌면 알리고 바뀐 언어의 값을 준다. 글자가 없는 블록은 같은 객체다', () => {
+    const { frames, store } = setup(1000)
+    for (let step = 0; step < 4; step += 1) frames.advance(500)
+    const alb = store.get('alb')
+    expect(store.get('queue')).toMatchObject({ badge: '쌓이는 중' })
+    let told = 0
+    const stop = store.subscribe(() => (told += 1))
+
+    setLanguage('en')
+
+    expect(told).toBe(1)
+    expect(store.get('queue')).toMatchObject({ badge: 'Queuing' })
+    expect(store.get('user')).toMatchObject({ primary: '1,000 req/s' })
+    expect(store.get('alb')).toBe(alb)
+    stop()
   })
 })

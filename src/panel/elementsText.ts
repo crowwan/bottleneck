@@ -1,4 +1,4 @@
-import { KIND_LABELS } from '../element/kinds'
+import { kindLabel } from '../element/kinds'
 import { KINDS, type Kind } from '../sim/architecture'
 
 // 여럿을 고른 설정 패널의 글자(SPEC-009 "여럿을 골랐을 때")
@@ -14,6 +14,6 @@ const NBSP = '\u00a0'
 export function kindCountsText(kinds: readonly Kind[]): string {
   return KINDS.map((kind) => ({ kind, count: kinds.filter((each) => each === kind).length }))
     .filter(({ count }) => count > 0)
-    .map(({ kind, count }) => `${KIND_LABELS[kind]} ${count}`.replaceAll(' ', NBSP))
+    .map(({ kind, count }) => `${kindLabel(kind)} ${count}`.replaceAll(' ', NBSP))
     .join(`${NBSP}· `)
 }

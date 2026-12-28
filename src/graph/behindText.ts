@@ -1,3 +1,4 @@
+import { formatLength } from '../display/format'
 import type { BehindTime } from './graphData'
 
 const NBSP = '\u00a0' // 줄이 바뀌면 "앞 시험"의 앞에서만
@@ -11,8 +12,5 @@ export function behindTimeText({ now, previous }: BehindTime): string {
 
 // 1초가 안 되는 길이는 1초로 올려, 없던 것과 가른다
 function lengthText(length: number): string {
-  const whole = length > 0 ? Math.max(1, Math.floor(length)) : 0
-  const [minutes, seconds] = [Math.floor(whole / 60), whole % 60]
-  if (minutes === 0) return `${seconds}초`
-  return seconds === 0 ? `${minutes}분` : `${minutes}분${NBSP}${seconds}초`
+  return formatLength(length > 0 ? Math.max(1, Math.floor(length)) : 0)
 }

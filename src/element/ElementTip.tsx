@@ -1,4 +1,4 @@
-import { STATE_LABELS, type ElementState } from './kinds'
+import { stateLabel, type ElementState } from './kinds'
 import { StatusBadge } from './StatusBadge'
 import './ElementTip.css'
 
@@ -21,7 +21,7 @@ export function ElementTip({ id, name, state, badge, description, rows }: Elemen
     <div id={id} role="tooltip" className="element-tip">
       <div className="element-tip-head">
         <span className="element-tip-name">{name}</span>
-        {(state !== 'ok' || badge !== undefined) && <StatusBadge state={state} label={badge ?? STATE_LABELS[state]} />}
+        {(state !== 'ok' || badge !== undefined) && <StatusBadge state={state} label={badge ?? stateLabel(state)} />}
       </div>
       <p className="element-tip-description">{description}</p>
       <dl className="element-tip-values">

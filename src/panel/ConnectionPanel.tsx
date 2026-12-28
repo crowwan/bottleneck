@@ -1,6 +1,6 @@
 import type { ConnectionValues } from '../edit/commands'
 import { latencyLineOf, latencySourceText } from '../display/latency'
-import { MODE_LABELS } from '../element/kinds'
+import { modeLabel } from '../element/kinds'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_MODE } from '../learn/entryOf'
 import { connectionMode, type Architecture, type Connection, type SimElement } from '../sim/architecture'
@@ -32,7 +32,7 @@ export function ConnectionPanel({ architecture, connection, from, to, actions, f
   const latency = latencyLineOf(architecture, connection)
   return (
     <SettingsPanel
-      head={<ConnectionHead from={from.name} to={to.name} modeLabel={MODE_LABELS[mode]} />}
+      head={<ConnectionHead from={from.name} to={to.name} modeLabel={modeLabel(mode)} />}
       onDelete={onDelete}
       learn={<LearnGroup entryId={ENTRY_OF_MODE[mode]} folds={folds} onLearn={onLearn} />}
     >

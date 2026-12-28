@@ -87,6 +87,9 @@ import type { KeyValueStorage } from './workspace/storage'
 import type { WorkspaceStore } from './workspace/workspaceStore'
 import { RELEASE_NOTES, WHATS_NEW } from './release/notes'
 import { APP_VERSION, versionLabel } from './release/version'
+import { chooseLanguage, opensEnglish } from './language/chosenLanguage'
+import { otherLanguage } from './language/language'
+import { useDocumentLanguage, useLanguage } from './language/useLanguage'
 import { useNewVersion } from './release/useNewVersion'
 import { VersionButton } from './release/VersionButton'
 import { WhatsNewDialog } from './release/WhatsNewDialog'
@@ -229,6 +232,11 @@ export function App({
     else learn.open()
   }
 
+  // 언어(SPEC-021). 여기서 구독해 아래를 모두 다시 그린다. 한국어만 여는 빌드에는 단추가 없다
+  const language = useLanguage()
+  useDocumentLanguage(language)
+  const switchLanguage = opensEnglish() ? () => chooseLanguage(otherLanguage(language), usedStorage) : undefined
+
   const docParts = (
     <>
       <h1>bottleneck</h1>
@@ -251,7 +259,7 @@ export function App({
   return (
     <>
       {problems.length > 0 ? (
-        <ProblemView docParts={docParts} problems={problems} speed={speed} wide={wide} roomy={roomy} onToggleShortcuts={toggleShortcuts} onToggleLearn={toggleLearn} />
+        <ProblemView docParts={docParts} problems={problems} speed={speed} wide={wide} roomy={roomy} onToggleShortcuts={toggleShortcuts} onToggleLearn={toggleLearn} onSwitchLanguage={switchLanguage} />
       ) : (
         <LiveView
           key={opened.count}
@@ -285,6 +293,7 @@ export function App({
           onToggleShortcuts={toggleShortcuts}
           onToggleLearn={toggleLearn}
           onLearnEntry={learn.openAt}
+          onSwitchLanguage={switchLanguage}
         />
       )}
       {/* 틀 밖에 둔다: 파일을 고르는 동안 화면이 넓어지거나 좁아져 틀이 바뀌어도 고른 파일을 받는다 */}
@@ -316,16 +325,22 @@ type ProblemViewProps = {
   roomy: boolean
   onToggleShortcuts(): void
   onToggleLearn(): void
+  onSwitchLanguage?(): void
 }
 
 // 검사를 통과하지 못한 아키텍처의 화면. 넓으면 조각 넷은 그대로이고 캔버스 자리에 문제 목록이 온다(SPEC-014).
-// 돌 계산이 없어 요약에는 값이 없고 놓기와 조작의 단추는 꺼져 있다. 이름 메뉴로 다른 것을 열면 돌아온다. 좁으면 위 줄과 문제 목록뿐이다
-function ProblemView({ docParts, problems, speed, wide, roomy, onToggleShortcuts, onToggleLearn }: ProblemViewProps) {
+// 돌 계산이 없어 요약에는 값이 없고 놓기와 조작의 단추는 꺼져 있다. 이름 메뉴로 다른 것을 열면 돌아온다. 좁으면 위 줄과 문제 목록, 그 아래 언어 단추뿐이다
+function ProblemView({ docParts, problems, speed, wide, roomy, onToggleShortcuts, onToggleLearn, onSwitchLanguage }: ProblemViewProps) {
   if (!wide) {
     return (
       <div className="app">
         <AppTop>{docParts}</AppTop>
         <ProblemList problems={problems} />
+        {onSwitchLanguage && (
+          <div className="app-problem-tools">
+            <CanvasButtons onSwitchLanguage={onSwitchLanguage} />
+          </div>
+        )}
       </div>
     )
   }
@@ -333,7 +348,7 @@ function ProblemView({ docParts, problems, speed, wide, roomy, onToggleShortcuts
     <WideFrame
       doc={docParts}
       summary={<SummaryPieceView values={null} brief={!roomy} />}
-      palette={<Palette canUndo={false} canRedo={false} onUndo={ignore} onRedo={ignore} showDigits onShowLearn={onToggleLearn} onShowShortcuts={onToggleShortcuts} />}
+      palette={<Palette canUndo={false} canRedo={false} onUndo={ignore} onRedo={ignore} showDigits onShowLearn={onToggleLearn} onSwitchLanguage={onSwitchLanguage} onShowShortcuts={onToggleShortcuts} />}
       controls={
         <fieldset className="controls-off" disabled>
           <ControlsBar running={false} finished={false} onRunningChange={ignore} onReset={ignore} speed={speed} onSpeedChange={ignore}>
@@ -406,13 +421,15 @@ type LiveViewProps = {
   onToggleLearn(): void
   // 알아보기 창을 그 항목으로 연다(카드의 "더 보기"와 방식 옆 단추)
   onLearnEntry(id: EntryId): void
+  // 언어 단추(놓기 조각, 좁은 화면은 캔버스의 단추 줄). 없으면 단추가 없다
+  onSwitchLanguage?(): void
 }
 
 // 검사를 통과한 아키텍처를 계산 고리에 올려 화면의 부품(요약·캔버스·그래프·조작)에 잇는다.
 // 고치는 중인 아키텍처는 편집 상태(Editor, 되돌리기 기록)의 present 다. 옮기기·트래픽 바꾸기 모두 명령으로 고치고,
 // 편집 상태 저장소가 화면에 알리기 전에 고리에 넘긴다(다음 걸음부터 새 값, 대기열과 시각은 이어진다).
 // 고른 것(요소 여럿, 연결 하나, 클러스터 또는 리전)도 여기서 갖는다. 좁은 화면(760 미만)은 놓기 줄·카드 없이 보기만 한다
-function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, frames, visibility, timer, wide, roomy, cornered, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry }: LiveViewProps) {
+function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, frames, visibility, timer, wide, roomy, cornered, notices, onNoticeClosed, running, onRunningChange, speed, onSpeedChange, graphOpen, onGraphToggle, folds, overlay, costOpen, onCostOpenChange, trafficOpen, onTrafficOpenChange, mac, onToggleShortcuts, onToggleLearn, onLearnEntry, onSwitchLanguage }: LiveViewProps) {
   // 고리는 처음 아키텍처로 만들고, 그 뒤의 아키텍처는 편집 상태 저장소가 넘긴다
   const loop = useSimLoop(initial, { frames, visibility, speed, running, onRunningChange })
   useImperativeHandle(loopRef, () => loop, [loop])
@@ -855,7 +872,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
           {cost}
         </AppTop>
         <div className="app-stage">
-          <Canvas ref={canvas} architecture={architecture} loop={loop} traces={traces} selection={selection} onTidy={tidy} onShowLearn={onToggleLearn}>
+          <Canvas ref={canvas} architecture={architecture} loop={loop} traces={traces} selection={selection} onTidy={tidy} onShowLearn={onToggleLearn} onSwitchLanguage={onSwitchLanguage}>
             {notice}
           </Canvas>
           <GraphStrip open={graphOpen} onToggle={onGraphToggle}>
@@ -933,6 +950,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
             onRedo={() => travel('redo')}
             showDigits
             onShowLearn={onToggleLearn}
+            onSwitchLanguage={onSwitchLanguage}
             onShowShortcuts={onToggleShortcuts}
           />
         }
