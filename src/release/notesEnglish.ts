@@ -38,7 +38,7 @@ export const ENGLISH: readonly ReleaseNote[] = [
         text: 'Route 53, Routing policy, Health check, and Failover are new. They open straight from the Route 53 card and the region\'s card.',
       },
     ],
-    also: 'A single-region architecture gives the same results as the previous version, and documents made in earlier versions open as they are. Files exported from v0.5 do not open in earlier versions. If nothing is overloaded during an outage, the summary shows "Region outage Seoul" instead of "All healthy". The small graph in the controls at the bottom is slightly narrower.',
+    also: 'A single-region architecture gives the same results as the previous version, and documents made in earlier versions open as they are. Files exported from v0.5 do not open in earlier versions. If nothing is overloaded during an outage, the summary shows "Region outage: Seoul" instead of "All healthy". The small graph in the controls at the bottom is slightly narrower.',
   },
   {
     version: '0.4',
