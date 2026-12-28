@@ -1,5 +1,7 @@
 # bottleneck
 
+**한국어** · [English](README.en.md)
+
 인프라 요소를 놓고 잇고 가상 트래픽을 흘려, **어디가 먼저 무너지는지** 눈으로 보는 웹 플레이그라운드입니다.
 
 **[바로 써 보기 → bottleneck-red.vercel.app](https://bottleneck-red.vercel.app)**
