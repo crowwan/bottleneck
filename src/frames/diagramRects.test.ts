@@ -5,7 +5,7 @@ import { createConnection, FIRST_REGION_ID, type Architecture, type SimElement }
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, PRODUCTS, type ProductId } from '../sim/products'
 import { SECOND_REGION_ID, twoRegions } from '../test/architectures'
-import { diagramFrameNameOf, diagramFramesOf, regionFramesOf, type DiagramFrameKind } from './diagramRects'
+import { diagramFramesOf, regionFramesOf, type DiagramFrameKind } from './diagramRects'
 import { BADGE_SPACE, blockBoxOf, clusterFrameOf, FRAME_PAD } from './frameRect'
 
 function at(product: ProductId, x: number, y: number, name = '가'): SimElement {
@@ -124,11 +124,5 @@ describe('SPEC-018 리전마다 그리기 — 틀의 네모', () => {
     const cluster = clusterFrameOf(BASELINE_ARCHITECTURE)
     expect(regionFramesOf(BASELINE_ARCHITECTURE)).toEqual([{ region: FIRST_REGION_ID, cluster, frames: diagramFramesOf(BASELINE_ARCHITECTURE.elements, cluster) }])
     expect(regionFramesOf({ ...BASELINE_ARCHITECTURE, elements: [], connections: [] })).toEqual([])
-  })
-
-  it('AC-16 이름표는 리전이 하나면 코드만이고, 둘 이상이면 이름이 붙는다', () => {
-    expect(diagramFrameNameOf('region', 'us-east-1', null)).toBe('리전 us-east-1')
-    expect(diagramFrameNameOf('region', 'us-east-1', '버지니아')).toBe('리전 us-east-1 · 버지니아')
-    expect(diagramFrameNameOf('vpc', 'us-east-1', '버지니아')).toBe('VPC')
   })
 })

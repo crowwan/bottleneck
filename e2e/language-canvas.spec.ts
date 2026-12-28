@@ -12,7 +12,6 @@ import { canvasOf } from './docPage'
 // 검사에서 빼는 것(#392 가 셋이 다 들어온 뒤 전체를 닫는다):
 // - 요소의 이름과 제품의 이름("사용자" · "RDS 보통"): #390 이 옮긴다. 저장된 한국어 문서로 열어, 그 뒤에도 이 테스트는 그대로다
 // - 영역을 찾는 데 쓰는 이름(캔버스 · 조각과 카드의 이름 · 그래프 판): 병렬 PR 의 테스트가 영어 화면에서도 이 이름으로 영역을 찾는다. 그래서 그 영역의 안만 본다
-// - 틀의 글자에 올리면 뜨는 뜻 한 줄: 알아보기의 글이라 #391 이 옮긴다. 여기서는 올리지 않는다
 
 const PRODUCT_NAMES = Object.values(PRODUCTS).map(({ name }) => name)
 
@@ -83,6 +82,15 @@ for (const example of EXAMPLES.map(louder)) {
       await line.dispatchEvent('pointermove', { pointerType: 'mouse', clientX: 600, clientY: 300 })
       await expect(tip.locator('.element-tip-lines')).toBeVisible()
       await expectNoKorean(tip, example, '연결의 정보')
+    }
+
+    // 틀의 글자(이름표 · 영역 띠)에 뜨는 뜻 한 줄
+    const words = canvas.locator('.frame-word')
+    expect(await words.count()).toBeGreaterThan(0)
+    for (const word of await words.all()) {
+      await word.focus()
+      await expect(word).toHaveAttribute('aria-describedby')
+      await expectNoKorean(page.locator('.tip-line'), example, '틀의 뜻 한 줄')
     }
 
     await page.getByRole('button', { name: 'Graph', exact: true }).click()
