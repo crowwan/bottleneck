@@ -14,7 +14,7 @@ import { SelectedPanel } from './SelectedPanel'
 import { useGroupFolds, type GroupFolds } from './useGroupFolds'
 
 // 이 파일은 칸마다의 값과 명령을 본다. 값이 든 묶음은 펼친 채 두고(처음에 접혀 있는 것과 늘 보이는 칸은 src/AppCard.test.tsx) 확장 방식의 묶음은 테스트가 펼친다
-const VALUE_GROUPS: readonly string[] = ['처리', '요청량', '호출', '노드 확장']
+const VALUE_GROUPS: readonly string[] = ['work', 'requests', 'call', 'nodes']
 
 // 패널을 실제 편집 상태 저장소와 명령에 잇는다(App 과 같은 길). 고른 것은 바꿔 그릴 수 있다.
 // 글자만 주면 요소를 고른 것이다
@@ -24,7 +24,7 @@ function renderPanel(selected: string | Selection, architecture: Architecture = 
     const editor = useSyncExternalStore(store.subscribe, store.get)
     const actions = useMemo(() => createPanelActions(store), [])
     const real = useGroupFolds(null)
-    const folds: GroupFolds = { ...real, isOpen: (title) => real.isOpen(title) !== opened.includes(title) }
+    const folds: GroupFolds = { ...real, isOpen: (key) => real.isOpen(key) !== opened.includes(key) }
     return <SelectedPanel architecture={editor.present} selection={selection} actions={actions} folds={folds} badge={null} now={null} clusterCounts="Deployment 1개 · 파드 16" onPickCluster={pickCluster} onLearn={noop} onDelete={onDelete} />
   }
   const view = render(<Harness selection={selectionOf(selected)} />)

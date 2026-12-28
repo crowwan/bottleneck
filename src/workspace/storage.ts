@@ -3,8 +3,9 @@
 // 저장소는 넣어 받는다(브라우저에서는 localStorage, 없으면 null). 읽기·쓰기 모두 던지지 않고 값으로 돌려준다
 // 키 둘(지금 문서, 방금 것), 값은 { modified, tidyDeclined?, file }: file 은 저장 형식(판 4, SPEC-008) 글자 그대로. 판 1(v0.1)·판 2(SPEC-005)·판 3(SPEC-006)으로 저장된 것도 알림 없이 읽힌다.
 // 계산 상태·고른 것·화면 자리·되돌리기 기록은 문서에 없으므로 저장되지 않는다(AC-6)
-import { BLANK_NAME, exampleById } from '../sim/examples'
+import { BLANK_NAMES, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
+import { DEFAULT_NAME_LANGUAGE, type NameLanguage } from '../sim/names'
 import { documentFromExample, readSavedText, type WorkDocument } from './document'
 import type { Workspace } from './workspace'
 
@@ -35,14 +36,15 @@ export function saveWorkspace(storage: KeyValueStorage | null, workspace: Worksp
 }
 
 // 저장된 작업 공간을 읽는다. 저장된 것이 없거나 읽지 못하면 기준 예시 "큐로 나눈 비동기 작업"을 연다.
-// 저장소가 없거나 읽기가 던지면 처음 방문처럼(저장이 안 되는 것은 쓸 때 알린다). 방금 것을 읽지 못하면 없는 것으로 본다
-export function loadWorkspace(storage: KeyValueStorage | null): LoadResult {
-  const current = readStored(storage, CURRENT_KEY)
-  const kept = readStored(storage, KEPT_KEY)
+// 저장소가 없거나 읽기가 던지면 처음 방문처럼(저장이 안 되는 것은 쓸 때 알린다). 방금 것을 읽지 못하면 없는 것으로 본다.
+// language: 여는 예시와, 이름 없이 저장된 문서에 붙일 이름의 언어. 저장된 이름은 그대로 읽는다
+export function loadWorkspace(storage: KeyValueStorage | null, language: NameLanguage = DEFAULT_NAME_LANGUAGE): LoadResult {
+  const current = readStored(storage, CURRENT_KEY, language)
+  const kept = readStored(storage, KEPT_KEY, language)
   const keptDocument = kept.status === 'found' ? kept.document : null
   if (current.status === 'found') return { workspace: { current: current.document, kept: keptDocument }, unreadable: false }
   return {
-    workspace: { current: documentFromExample(exampleById('asyncQueue')), kept: keptDocument },
+    workspace: { current: documentFromExample(exampleById('asyncQueue', language)), kept: keptDocument },
     unreadable: current.status === 'unreadable',
   }
 }
@@ -62,7 +64,7 @@ function storedText(document: WorkDocument): string {
   return JSON.stringify({ modified: document.modified, tidyDeclined: document.tidyDeclined, file: serializeArchitecture(document.architecture, document.name) })
 }
 
-function readStored(storage: KeyValueStorage | null, key: string): StoredRead {
+function readStored(storage: KeyValueStorage | null, key: string, language: NameLanguage): StoredRead {
   const text = getItemSafely(storage, key)
   if (text === null) return { status: 'empty' }
   const value = parseJson(text)
@@ -74,7 +76,7 @@ function readStored(storage: KeyValueStorage | null, key: string): StoredRead {
   return {
     status: 'found',
     document: {
-      name: read.name ?? BLANK_NAME,
+      name: read.name ?? BLANK_NAMES[language],
       architecture: read.architecture,
       modified: value.modified,
       ...(value.tidyDeclined === true && { tidyDeclined: true }),

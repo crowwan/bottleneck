@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { DURATION_OPTIONS, finishedNotice, SHAPE_OPTIONS, shapePoints } from './loadTest'
+import { durationOptions, finishedNotice, shapeOptions, shapePoints } from './loadTest'
 
 describe('SPEC-005 부하 테스트 — 조작 줄에서 고르는 값', () => {
   it('AC-7·8 모양은 일정·서서히·갑자기·계단·몰아서, 시험 길이는 5분·10분이다', () => {
-    expect(SHAPE_OPTIONS.map((option) => option.label)).toEqual(['일정', '서서히', '갑자기', '계단', '몰아서'])
-    expect(DURATION_OPTIONS).toEqual([
+    expect(shapeOptions().map((option) => option.label)).toEqual(['일정', '서서히', '갑자기', '계단', '몰아서'])
+    expect(durationOptions()).toEqual([
       { value: '300', label: '5분' },
       { value: '600', label: '10분' },
     ])

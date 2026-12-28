@@ -19,6 +19,7 @@ import { useCallback, useContext, useEffect, useEffectEvent, useId, useImperativ
 import { type Architecture, type Kind, type RegionCode, type SimElement } from '../sim/architecture'
 import { regionLabelOf } from '../display/regionNames'
 import { canvasWords } from '../language/words/canvas'
+import { areaWords } from '../language/words/areas'
 import { RegionCopy } from '../region/RegionCopy'
 import type { SimLoop } from '../loop/simLoop'
 import { DotContext } from '../dots/DotContext'
@@ -160,7 +161,7 @@ export function Canvas({ architecture, loop, traces = NO_TRACE_STORE, dotSources
   }
 
   return (
-    <section ref={section} className="canvas" aria-label="캔버스" tabIndex={-1} inert={covered} onPointerDownCapture={(event) => inserting.pressed(event.clientX, event.clientY)} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
+    <section ref={section} className="canvas" aria-label={areaWords().canvas} tabIndex={-1} inert={covered} onPointerDownCapture={(event) => inserting.pressed(event.clientX, event.clientY)} onPointerMoveCapture={(event) => tips.pointerSeen(event.clientX, event.clientY)}>
       <ElementContexts blocks={blocks} tipLink={tipLink} editActions={editActions} selectedIds={selectedElementIds(selection)} connecting={connecting.session}>
         <DotContext value={dots}>
         <RoadContext value={roads}>

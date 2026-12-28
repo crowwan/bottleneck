@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { blockNamed, boxOf, canvasOf, cardOf, enterButtonOf, insideOf, opened } from './docPage'
+import { blockNamed, boxOf, canvasOf, enterButtonOf, insideOf, opened } from './docPage'
 
 // SPEC-021 언어 정하기와 바꾸기: 브라우저의 언어 · 주소의 lang · 새로 고침 · 저장소를 쓸 수 없는 브라우저 · 좁은 화면,
 // 도는 중에 바꾸기, 놓기 조각의 높이. 글자는 옮긴 영역(놓기 조각 · 요약 · 블록)에서 본다. 배포 빌드(영어를 열지 않음)는 src/AppLanguage.test.tsx
@@ -59,7 +59,7 @@ test.describe('SPEC-021 언어 정하기와 바꾸기', () => {
     await expectEnglish(page)
     await expect(toKorean(page)).toBeFocused()
     await expect(page.locator('body')).toHaveAttribute('data-same-page', '')
-    await expect(page.getByRole('region', { name: '요약' }).getByRole('status')).toHaveText('All healthy')
+    await expect(page.getByRole('region', { name: 'Summary' }).getByRole('status')).toHaveText('All healthy')
     await page.reload()
     await expectEnglish(page)
     await toKorean(page).click()
@@ -108,7 +108,7 @@ test.describe('SPEC-021 언어 정하기와 바꾸기', () => {
     await page.getByRole('radio', { name: '16배' }).check()
     await blockNamed(page, 'API 서버').click()
     await page.clock.runFor(2000)
-    const timer = page.getByRole('timer', { name: '지난 시간' })
+    const timer = page.getByRole('timer', { name: /^(지난 시간|Elapsed time)$/ })
     const seconds = async (): Promise<number> => {
       const [minutes, rest] = ((await timer.textContent()) ?? '').split(' ')[0].split(':')
       return Number(minutes) * 60 + parseInt(rest, 10)
@@ -119,9 +119,9 @@ test.describe('SPEC-021 언어 정하기와 바꾸기', () => {
     await toEnglish(page).click()
 
     expect(await seconds()).toBe(before)
-    await expect(blockNamed(page, 'API 서버')).toHaveAccessibleName(/^API 서버, Healthy, Utilization \d+%, selected$/)
-    expect(await boxOf(blockNamed(page, 'API 서버'))).toEqual(spot)
-    await expect(cardOf(page)).toBeVisible()
+    await expect(blockNamed(page, 'API server')).toHaveAccessibleName(/^API server, Healthy, Utilization \d+%, selected$/)
+    expect(await boxOf(blockNamed(page, 'API server'))).toEqual(spot)
+    await expect(page.getByRole('region', { name: 'Selection' })).toBeVisible()
     await page.clock.runFor(1000)
     expect(await seconds()).toBeGreaterThan(before)
     expect(await seconds()).toBeLessThan(before + 30)

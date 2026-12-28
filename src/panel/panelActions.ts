@@ -4,6 +4,7 @@ import type { DraftResult } from '../controls/useDraft'
 import type { EditCommand, RejectReason } from '../edit/commands'
 import { edit, editInBatch, endBatch, type Editor, type EditResult } from '../edit/editor'
 import type { EditorStore } from '../edit/editorStore'
+import { getLanguage } from '../language/language'
 
 export type EditOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 
@@ -27,7 +28,8 @@ export function createPanelActions(store: EditorStore): PanelActions {
   }
 
   return {
-    edit: (command) => applyWith(edit, command),
+    // 제품을 바꾸면 이름이 새로 생길 수 있다(SPEC-021)
+    edit: (command) => applyWith((editor, next) => edit(editor, next, getLanguage()), command),
     slide(command) {
       applyWith(editInBatch, command)
     },

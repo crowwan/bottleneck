@@ -15,6 +15,7 @@
 //   values.ts    설정값 하나의 검사와 받는 범위(숫자 칸 알림)
 //   editor.ts    되돌리기 기록 + 세는 값을 묶은 편집 상태
 import type { Architecture } from '../sim/architecture'
+import { DEFAULT_NAME_LANGUAGE, type NameLanguage } from '../sim/names'
 import { applyCommand, type CommandResult, type Created, type EditCommand } from './commands'
 import { firstUnusedNumber } from './ids'
 
@@ -39,18 +40,18 @@ export function createEditor(architecture: Architecture): Editor {
 
 // 명령을 적용하고 한 단계로 기록한다. 열린 묶음은 먼저 닫는다(화살표 키로 옮기던 블록에서 Delete 를 눌러도 두 단계).
 // 받지 않은 명령은 기록을 바꾸지 않고 이유를 돌려준다
-export function edit(editor: Editor, command: EditCommand): EditResult {
-  return applyAndRecord(endBatch(editor), command)
+export function edit(editor: Editor, command: EditCommand, language: NameLanguage = DEFAULT_NAME_LANGUAGE): EditResult {
+  return applyAndRecord(endBatch(editor), command, language)
 }
 
-// 묶음 안에서 명령을 적용한다(끄는 동안·화살표 키를 잇달아). 묶음이 없으면 연다. 기록에는 endBatch 에서 한 단계로 쌓인다
+// 묶음 안에서 명령을 적용한다(끄는 동안·화살표 키를 잇달아). 묶음이 없으면 연다. 기록에는 endBatch 에서 한 단계로 쌓인다. 요소를 옮기고 값을 바꾸는 것뿐이라 새 이름이 생기지 않는다
 export function editInBatch(editor: Editor, command: EditCommand): EditResult {
-  return applyAndRecord(beginBatch(editor), command)
+  return applyAndRecord(beginBatch(editor), command, DEFAULT_NAME_LANGUAGE)
 }
 
 // 받지 않은 명령이면 편집 상태(닫거나 연 묶음 포함)를 바꾸지 않는다
-function applyAndRecord(editor: Editor, command: EditCommand): EditResult {
-  const result = applyCommand(editor.present, command, editor.nextId)
+function applyAndRecord(editor: Editor, command: EditCommand, language: NameLanguage): EditResult {
+  const result = applyCommand(editor.present, command, editor.nextId, language)
   if (!result.ok) return result
   return { ok: true, editor: record(editor, result.architecture, result.nextId), created: result.created }
 }

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { isInRegion, type Architecture, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
-import { BLANK_ARCHITECTURE, BLANK_NAME, EXAMPLES, exampleById, type Example } from './examples'
+import { BLANK_ARCHITECTURE, BLANK_NAMES, EXAMPLES, exampleById, type Example } from './examples'
 import { isDeployment, PRODUCTS, seoulOnly } from './products'
 import { nodesOf } from './testing'
 import { validateArchitecture } from './validate'
@@ -97,7 +97,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
 
   it('AC-21 빈 캔버스는 요소·연결이 없고 이름은 "이름 없는 아키텍처"다', () => {
     expect(BLANK_ARCHITECTURE).toEqual({ duration: 300, regions: seoulOnly(), elements: [], connections: [] })
-    expect(BLANK_NAME).toBe('이름 없는 아키텍처')
+    expect(BLANK_NAMES.ko).toBe('이름 없는 아키텍처')
     expect(validateArchitecture(BLANK_ARCHITECTURE)).toEqual([])
   })
 })

@@ -8,7 +8,6 @@ import { CanvasEmpty } from './canvas/CanvasEmpty'
 import { setLanguage } from './language/language'
 import type { Architecture } from './sim/architecture'
 import { exampleById, type ExampleId } from './sim/examples'
-import { PRODUCTS } from './sim/products'
 import { baselineAt, regionOutage } from './test/architectures'
 import { koreanLeft } from './test/koreanLeft'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility } from './test/frames'
@@ -43,19 +42,8 @@ function renderPaused(opened: ExampleId | Architecture, seconds: number, wide = 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const toEnglish = () => press('Switch to English')
 const toKorean = () => press('한국어로 바꾸기')
-// 캔버스의 이름은 아직 한국어다(#392 가 옮긴다)
-const canvas = () => within(screen.getByRole('region', { name: '캔버스' }))
+const canvas = () => within(screen.getByRole('region', { name: /^(캔버스|Canvas)$/ }))
 const block = (name: string) => canvas().getByRole('group', { name: new RegExp(`^${name},`) })
-
-// 그 안의 보이는 글자와 읽히는 이름
-function textsIn(root: Element | null): string[] {
-  if (root === null) throw new Error('찾는 것이 없다')
-  const all = [root, ...root.querySelectorAll('*')]
-  return all.flatMap((element) => [
-    ...[...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent ?? ''),
-    ...['aria-label', 'title'].map((name) => element.getAttribute(name) ?? ''),
-  ])
-}
 
 describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
   it('AC-5 블록에 떠 있는 정보의 이름과 값이 바뀐다', () => {
@@ -68,8 +56,7 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
 
     const tip = screen.getByRole('tooltip')
     expect(tip).toHaveTextContent(/Database · .* · Concurrency \d+Incoming[\d,]+ req\/sCapacity[\d,]+ req\/sUtilization\d+%Backlog[\d,]+Response time/)
-    // 제품의 이름("RDS 보통")은 #390 이 옮긴다
-    expect(koreanLeft(textsIn(tip), [...names, ...Object.values(PRODUCTS).map(({ name }) => name)])).toEqual([])
+    expect(koreanLeft(tip, names)).toEqual([])
     toKorean()
     expect(screen.getByRole('tooltip')).toHaveTextContent('들어오는 양초당')
   })
@@ -87,7 +74,7 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
     expect(canvas().getByRole('img', { name: '500 req/s · Capacity 400' })).toBeInTheDocument()
     expect(canvas().getByRole('img', { name: 'Call: API 서버 to DB' })).toBeInTheDocument()
     expect(screen.getByRole('tooltip')).toHaveTextContent('Call500 req/s · 100 dropped')
-    expect(koreanLeft(textsIn(screen.getByRole('tooltip')), names)).toEqual([])
+    expect(koreanLeft(screen.getByRole('tooltip'), names)).toEqual([])
   })
 
   it('AC-5 떠 있는 바꾼 흔적의 이름표가 바뀌고, 사라지는 때는 그대로다', () => {
@@ -120,7 +107,7 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
       expect(canvas().getAllByRole('button', { name }).length).toBeGreaterThan(0)
     }
     const frames = [...document.querySelectorAll('.diagram-frame, .cluster-frame')]
-    expect(koreanLeft(frames.flatMap(textsIn), names)).toEqual([])
+    expect(frames.flatMap((frame) => koreanLeft(frame, names))).toEqual([])
   })
 
   it('AC-5 그래프의 이름표 · 장애의 구간과 세로선이 바뀐다. 포인터를 올려 둔 값도 그렇다', () => {
@@ -136,8 +123,7 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
       expect.stringMatching(/^Marked unhealthy \d:\d\d — \d failed health checks$/),
       expect.stringMatching(/^Failover complete \d:\d\d — all DNS caches expired$/),
     ])
-    // 판의 이름 "그래프"는 영역을 찾는 데 쓰는 이름이라 남아 있다(#392)
-    expect(koreanLeft(textsIn(sheet()).slice(1), []).filter((text) => text !== '그래프')).toEqual([])
+    expect(koreanLeft(sheet())).toEqual([])
   })
 
   it('AC-5 고른 요소의 그래프: 선의 이름, 노드가 뜬 시각, 못 따라간 동안', () => {
@@ -153,7 +139,7 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
     expect(graph()).toHaveAccessibleName('Incoming requests and capacity over time')
     expect(document.querySelector('.graph-names')).toHaveTextContent('IncomingCapacity')
     expect(document.querySelector('.graph-behind-time')).toHaveTextContent(/^Scaling lag \d/)
-    expect(koreanLeft(['.graph-names', '.graph-behind-time'].flatMap((part) => textsIn(document.querySelector(part))).concat(textsIn(graph())), [])).toEqual([])
+    expect(koreanLeft(document.querySelector('.card .card-section:has(.graph)'))).toEqual([])
     expect(canvas().getByRole('button', { name: 'Add next element' })).toBeInTheDocument()
   })
 
@@ -168,8 +154,8 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
     expect(within(document.body).getByRole('button', { name: 'Back to diagram' })).toBeInTheDocument()
     expect(inside()?.querySelector('svg')).toHaveAccessibleName(/^EKS cluster\. Nodes \d.*\. CPU \d+%, Memory \d+%\. API 서버 pods Running \d/)
     expect(inside()).toHaveTextContent(/Node 1/)
-    expect(koreanLeft(textsIn(inside()), names)).toEqual([])
-    expect(koreanLeft(textsIn(document.querySelector('.bar-legend')), [])).toEqual([])
+    expect(koreanLeft(inside(), names)).toEqual([])
+    expect(koreanLeft(document.querySelector('.bar-legend'))).toEqual([])
   })
 
   it('AC-5 좁은 화면: 단추 줄 · 그래프 띠의 범례 · 클러스터 칸', () => {
@@ -183,7 +169,7 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
     expect(canvas().getByRole('button', { name: 'Zoom to fit' })).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Legend' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Traffic', 'Upcoming load'])
     expect(cluster()).toHaveTextContent('Top bar: CPUBottom bar: Memory')
-    expect(koreanLeft(textsIn(cluster()), names)).toEqual([])
+    expect(koreanLeft(cluster(), names)).toEqual([])
   })
 })
 
@@ -191,7 +177,7 @@ describe('SPEC-021 영어로 보기 — 캔버스의 안내', () => {
   it('AC-9 빈 캔버스의 안내와 문제 목록의 머리가 영어다', () => {
     setLanguage('en')
     render(<><CanvasEmpty editable /><CanvasEmpty editable={false} /><ProblemList problems={[]} /></>)
-    expect(koreanLeft(textsIn(document.body), [])).toEqual([])
+    expect(koreanLeft(document.body)).toEqual([])
     expect(screen.getByRole('heading', { name: 'The baseline example cannot be drawn' })).toBeInTheDocument()
   })
 })

@@ -2,6 +2,7 @@ import { Fragment, useId, type ChangeEvent, type KeyboardEvent, type ReactNode }
 import { Slider } from '../controls/Slider'
 import type { FieldText } from '../controls/useDraft'
 import { formatPercent } from '../display/format'
+import { panelWords } from '../language/words/panel'
 import { useWordTip } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
 import './Panel.css'
@@ -167,7 +168,7 @@ export function SwitchField({ label, aside, checked, onChange }: SwitchFieldProp
         <span className="switch-knob" />
       </span>
       <span className="switch-text" aria-hidden="true">
-        {checked ? '켬' : '끔'}
+        {checked ? panelWords().on : panelWords().off}
       </span>
     </span>
   )
@@ -251,7 +252,7 @@ export function PanelNote({ children }: { children: string }) {
 export function ShareNote({ count, share }: { count: number; share: number }) {
   return (
     <p className="panel-note">
-      나가는 호출 {count}개 가운데 이 연결의 몫 <b className="panel-share">{formatPercent(share)}</b>
+      {panelWords().shareOf(count)} <b className="panel-share">{formatPercent(share)}</b>
     </p>
   )
 }

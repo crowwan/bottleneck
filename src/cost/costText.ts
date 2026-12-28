@@ -1,5 +1,6 @@
 // 비용의 글자 (SPEC-013). 받은 값을 화면의 말로 바꾸기만 한다: 무엇을 어떻게 세는지는 모른다(요금 표와 계산은 src/sim)
-import { formatCount, withoutNoise } from '../display/format'
+import { formatCount, formatLessThan, formatRate, withoutNoise } from '../display/format'
+import { costWords } from '../language/words/cost'
 import { unitWords } from '../language/words/units'
 
 // 시간당 값(달러): 소수 둘째 자리까지($0.50), 10달러부터 한 자리($12.3), 100달러부터 정수($123), 1,000달러부터 쉼표($1,234).
@@ -23,7 +24,7 @@ function formatUnitPrice(dollars: number): string {
 
 // 비용 단추의 접근성 이름
 export function costButtonName(hourly: number, monthly: number): string {
-  return `비용 시간당 ${formatHourly(hourly)}, 한 달 ${formatMonthly(monthly)}. 내역 보기`
+  return costWords().button(hourlyText(hourly), unitWords().perMonth(formatMonthly(monthly)))
 }
 
 export function hourlyText(hourly: number): string {
@@ -39,53 +40,50 @@ export function totalText(hourly: number, monthly: number): string {
 
 // ALB: 켜 둔 시간의 단가 + 지금의 LCU. 요청 하나의 크기는 어림값이라 같이 적는다
 export function loadBalancerHow(base: number, lcu: number, requestKilobytes: number): string {
-  return `${formatUnitPrice(base)} + 지나간 양 ${formatLcu(lcu)} LCU (요청 하나 ${requestKilobytes}KB)`
+  return costWords().loadBalancerHow(formatUnitPrice(base), formatLcu(lcu), requestKilobytes)
 }
 
 // RDS · ElastiCache: 인스턴스와 대수
 export function instanceHow(instance: string, count: number): string {
-  return `${instance} ${count}대`
+  return costWords().instanceHow(instance, count)
 }
 
 // Lambda: 초당 요청, 메모리(어림값) × 한 건에 걸리는 시간(뒤 요소를 기다린 시간도)
 export function functionHow(perSecond: number, gigabytes: number, seconds: number): string {
-  return `초당 ${formatCount(perSecond)}건 · ${gigabytes}GB × ${Number(seconds.toPrecision(3))}초`
+  return costWords().functionHow(formatRate(perSecond), gigabytes, Number(seconds.toPrecision(3)))
 }
 
 // SQS: 초당 메시지 × 메시지 하나가 내는 요청(보내기 · 받기 · 지우기)
 export function queueHow(perSecond: number, requestsPerMessage: number): string {
-  return `초당 ${formatCount(perSecond)}건 × ${requestsPerMessage}`
+  return costWords().queueHow(formatRate(perSecond), requestsPerMessage)
 }
 
 // EKS: 클러스터의 단가 + 노드의 인스턴스 × 대수
 export function clusterHow(clusterPrice: number, instance: string, nodes: number): string {
-  return `클러스터 ${formatUnitPrice(clusterPrice)} + ${instance} × ${nodes}`
+  return costWords().clusterHow(formatUnitPrice(clusterPrice), instance, nodes)
 }
-
-export const EXCLUDED_TEXT = '어림입니다. 데이터 전송 · 스토리지 · 무료 사용량 · 할인은 세지 않았습니다. 외부 API 는 AWS 요금이 아닙니다.'
-export const NO_COST_TEXT = '값을 세는 요소가 없습니다'
 
 // checkedOn: 요금 표를 확인한 날짜(YYYY-MM-DD)
 export function checkedText(checkedOn: string): string {
-  return `서울 리전 온디맨드 요금, ${checkedOn} 확인`
+  return costWords().checked(checkedOn)
 }
 
 // ── 설정 패널의 값 한 줄 ──
 
 // 시간으로 내는 것(RDS · ElastiCache)
 export function instancePriceText(instance: string, hourly: number): string {
-  return `${instance} · 시간당 ${formatHourly(hourly)}`
+  return `${instance} · ${hourlyText(hourly)}`
 }
 
 // 쓴 만큼 내는 것(Lambda · SQS). extra 는 요청 말고 더 내는 것("실행 시간")
 export function requestPriceText(perMillion: number, extra?: string): string {
-  const price = `요청 100만 건에 ${formatUnitPrice(perMillion)}`
+  const price = costWords().perMillionRequests(formatUnitPrice(perMillion))
   return extra === undefined ? price : `${price} + ${extra}`
 }
 
 // 둘 다인 것(ALB)
 export function loadBalancerPriceText(base: number): string {
-  return `시간당 ${formatUnitPrice(base)} + 지나간 양`
+  return costWords().loadBalancerPrice(unitWords().perHour(formatUnitPrice(base)))
 }
 
 // 인스턴스 종류를 고르는 줄: 이미 있는 글자 뒤에 시간당 값을 붙인다
@@ -96,7 +94,7 @@ export function withHourlyPrice(option: string, hourly: number): string {
 // 10 아래는 소수 한 자리(5.4), 그 위는 정수. 양이 있는데 0 으로 보이지 않게 한다
 function formatLcu(lcu: number): string {
   const tenths = rounded(lcu, 1)
-  if (lcu > 0 && tenths === 0) return '0.1 미만'
+  if (lcu > 0 && tenths === 0) return formatLessThan('0.1')
   return tenths < 10 ? String(tenths) : formatCount(lcu)
 }
 
@@ -107,10 +105,10 @@ function rounded(value: number, digits: number): number {
 
 // EKS(Deployment)의 패널: 클러스터 하나의 값. 노드의 값은 클러스터의 인스턴스 종류가 정해 여기서는 어디 있는지만 말한다
 export function clusterPriceText(hourly: number): string {
-  return `클러스터 시간당 ${formatUnitPrice(hourly)} + 노드 — 노드의 값은 클러스터에서 정합니다`
+  return costWords().clusterPrice(unitWords().perHour(formatUnitPrice(hourly)))
 }
 
 // 고른 인스턴스 종류의 값. 닫힌 고르는 칸에서는 끝의 값이 말줄임되어 칸 아래에 따로 보인다
 export function nodePriceText(hourly: number): string {
-  return `노드 하나에 시간당 ${formatHourly(hourly)}`
+  return costWords().nodePrice(hourlyText(hourly))
 }

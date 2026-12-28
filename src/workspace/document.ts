@@ -2,9 +2,11 @@
 // 쓰는 법: 예시는 documentFromExample, 빈 캔버스는 blankDocument, 파일은 documentFromFile(글자, 파일 이름).
 // 새로 만든 문서는 모두 고친 것이 아니다. 고치는 것은 workspace.ts 의 changeCurrent 로
 // 이름은 아키텍처 밖에 둔다(계산은 이름을 모른다, SPEC-004 기술 메모)
+// 앱이 붙이는 이름은 언어를 인자로 받는다(SPEC-021). 사람이 적은 이름과 파일의 이름은 언어와 상관없이 그대로다
 import type { Architecture } from '../sim/architecture'
-import { BLANK_ARCHITECTURE, BLANK_NAME, type Example } from '../sim/examples'
+import { BLANK_ARCHITECTURE, BLANK_NAMES, examplesIn, type Example } from '../sim/examples'
 import { parseArchitecture, serializeArchitecture, type ParseFailureCode } from '../sim/format'
+import { DEFAULT_NAME_LANGUAGE, NAME_LANGUAGES, type NameLanguage } from '../sim/names'
 import { validateArchitecture, type Problem } from '../sim/validate'
 
 export type WorkDocument = {
@@ -33,15 +35,15 @@ export function documentFromExample(example: Example): WorkDocument {
   return { name: example.name, architecture: example.architecture, modified: false }
 }
 
-export function blankDocument(): WorkDocument {
-  return { name: BLANK_NAME, architecture: BLANK_ARCHITECTURE, modified: false }
+export function blankDocument(language: NameLanguage = DEFAULT_NAME_LANGUAGE): WorkDocument {
+  return { name: BLANK_NAMES[language], architecture: BLANK_ARCHITECTURE, modified: false }
 }
 
 // 이름은 파일의 name, 없으면 파일 이름에서 .json 을 뺀 것, 그것도 비면 빈 캔버스의 이름
-export function documentFromFile(text: string, fileName: string): FileResult {
+export function documentFromFile(text: string, fileName: string, language: NameLanguage = DEFAULT_NAME_LANGUAGE): FileResult {
   const read = readSavedText(text)
   if (!read.ok) return read
-  const name = read.name ?? nonEmpty(fileName.replace(/\.json$/i, '')) ?? BLANK_NAME
+  const name = read.name ?? nonEmpty(fileName.replace(/\.json$/i, '')) ?? BLANK_NAMES[language]
   return { ok: true, document: { name, architecture: read.architecture, modified: false } }
 }
 
@@ -64,6 +66,23 @@ export function readSavedText(text: string): ReadResult {
 export function isOpenUntouched(current: WorkDocument, candidate: WorkDocument): boolean {
   if (current.modified) return false
   return savedTextOf(current) === savedTextOf(candidate)
+}
+
+// 손대지 않은 예시나 빈 캔버스면 그 언어의 이름으로 된 같은 것, 아니면 null(SPEC-021 "옮기지 않는 것").
+// 어느 언어의 것인지도 들고 다니지 않으므로 모든 언어의 것과 견준다. 이름만 다르고 id 와 값은 같다
+export function untouchedIn(current: WorkDocument, language: NameLanguage): WorkDocument | null {
+  if (current.modified) return null
+  const inTarget = templatesIn(language)
+  for (const candidates of NAME_LANGUAGES.map(templatesIn)) {
+    const index = candidates.findIndex((candidate) => isOpenUntouched(current, candidate))
+    if (index >= 0) return inTarget[index]
+  }
+  return null
+}
+
+// 이름 메뉴의 "예시" 묶음에 있는 것. 차례가 언어마다 같다
+function templatesIn(language: NameLanguage): readonly WorkDocument[] {
+  return [...examplesIn(language).map(documentFromExample), blankDocument(language)]
 }
 
 function savedTextOf(document: WorkDocument): string {

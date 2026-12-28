@@ -4,7 +4,7 @@ import { canvasWords } from '../language/words/canvas'
 import { clusterWords } from '../language/words/cluster'
 import { learnWords } from '../language/words/learn'
 import { EnterIcon } from '../inside/EnterButton'
-import { TIDY } from './problemText'
+import { placementText } from './problemText'
 import './Canvas.css'
 
 type CanvasButtonsProps = {
@@ -38,7 +38,7 @@ export function CanvasButtons({ onFitView, onTidy, onShowLearn, onSwitchLanguage
       )}
       {onTidy && (
         <button type="button" className="canvas-button" onClick={onTidy}>
-          {TIDY}
+          {placementText('tidy')}
         </button>
       )}
       {onShowLearn && (

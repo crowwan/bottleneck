@@ -3,11 +3,12 @@
 // 블록의 숫자는 하나(얼마나 찼나)라 나머지 값은 모두 여기에 이름과 함께 있다(SPEC-016)
 import type { ElementBlockProps } from '../element/ElementBlock'
 import { outageLabel, policyLabel, type ElementState } from '../element/kinds'
+import { getLanguage } from '../language/language'
 import { elementWords } from '../language/words/element'
 import { tipWords } from '../language/words/tips'
 import type { Architecture, SimElement } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
-import { PRODUCTS } from '../sim/products'
+import { productNameOf } from '../sim/products'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { isStopped } from './blocks'
 import { formatDuration, formatErrorRate, formatPercent, formatWait, perSecond } from './format'
@@ -57,7 +58,7 @@ export function tipOf(architecture: Architecture, result: SimResult, elementId: 
   const values = result.elements.get(elementId) ?? IDLE
   return {
     name: element.name,
-    description: [kindWordOf(element).word, PRODUCTS[element.product].name, mainSetting(element)]
+    description: [kindWordOf(element).word, productNameOf(element.product, getLanguage()), mainSetting(element)]
       .filter((part) => part !== null)
       .join(' · '),
     rows: [...(isStopped(element, result) ? stoppedRows(rowsOf(element, values, result)) : rowsOf(element, values, result)), ...destinationRows(architecture, result, elementId), ...causeRows(values, architecture)],

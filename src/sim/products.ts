@@ -16,6 +16,7 @@ import {
 } from './architecture'
 import { DEFAULT_HEALTH_CHECK } from './failover'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
+import { DEFAULT_NAME_LANGUAGE, type NameLanguage } from './names'
 
 export type Source = '임의' | '어림' | `https://${string}`
 
@@ -143,6 +144,25 @@ export const PRODUCTS = {
 } as const satisfies Record<string, Product>
 
 export type ProductId = keyof typeof PRODUCTS
+
+// 제품의 영어 이름(SPEC-021). 한국어 이름은 위 표의 name 이다. 제품을 더하면 타입이 빠진 것을 잡는다
+const ENGLISH_NAMES: Readonly<Record<ProductId, string>> = {
+  user: 'Users',
+  alb: 'ALB',
+  eks: 'EKS',
+  lambda: 'Lambda',
+  sqs: 'SQS',
+  elasticache: 'ElastiCache',
+  rdsSmall: 'RDS small',
+  rdsMedium: 'RDS medium',
+  rdsLarge: 'RDS large',
+  externalAi: 'External AI API',
+  route53: 'Route 53',
+}
+
+export function productNameOf(product: ProductId, language: NameLanguage = DEFAULT_NAME_LANGUAGE): string {
+  return language === 'en' ? ENGLISH_NAMES[product] : PRODUCTS[product].name
+}
 
 export function isProductId(value: string): value is ProductId {
   return Object.hasOwn(PRODUCTS, value)

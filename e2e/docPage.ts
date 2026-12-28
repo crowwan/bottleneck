@@ -14,7 +14,7 @@ export type SavedFile = { name: string; text: string }
 // 옮긴 글자로 찾는 것은 두 언어를 다 받는다(SPEC-021): 언어를 바꾼 뒤에도 같은 도우미로 찾는다
 
 export function canvasOf(page: Page): Locator {
-  return page.getByRole('region', { name: '캔버스' })
+  return page.getByRole('region', { name: /^(캔버스|Canvas)$/ })
 }
 
 export function blocksOf(page: Page): Locator {
@@ -172,10 +172,10 @@ export async function elapsedSeconds(page: Page): Promise<number> {
   return Number(match[1]) * 60 + Number(match[2])
 }
 
-// 처음 방문 문서("큐로 나눈 비동기 작업")가 캔버스에 그려지고 글꼴이 실릴 때까지. 자리를 재는 테스트는 열거나 새로 고친 뒤 이것을 지나서 잰다.
+// 처음 방문 문서("큐로 나눈 비동기 작업", 영어 화면이면 영어 이름, SPEC-021)가 캔버스에 그려지고 글꼴이 실릴 때까지. 자리를 재는 테스트는 열거나 새로 고친 뒤 이것을 지나서 잰다.
 // 글꼴이 늦게 실리면 재는 사이에 대체 글꼴에서 바뀌어 글자의 폭과 줄 높이가 달라진다(#242)
 export async function opened(page: Page): Promise<void> {
-  await expect(blockNamed(page, '외부 AI API')).toBeVisible()
+  await expect(blockNamed(page, '(외부|External) AI API')).toBeVisible()
   await loadFonts(page)
 }
 

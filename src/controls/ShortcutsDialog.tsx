@@ -1,4 +1,5 @@
 import { useImperativeHandle, type Ref } from 'react'
+import { shortcutsWords } from '../language/words/shortcuts'
 import { TitledDialog } from '../release/TitledDialog'
 import { useModalDialog } from '../release/useModalDialog'
 import { ShortcutList } from './ShortcutList'
@@ -17,7 +18,7 @@ export function ShortcutsDialog({ mac, wide, onClose, ref }: ShortcutsDialogProp
   const dialog = useModalDialog(onClose)
   useImperativeHandle(ref, () => ({ close: () => dialog.current?.close() }), [dialog])
   return (
-    <TitledDialog ref={dialog} title="단축키" onClose={() => dialog.current?.close()}>
+    <TitledDialog ref={dialog} title={shortcutsWords().title} onClose={() => dialog.current?.close()}>
       <ShortcutList groups={shortcutGroups({ mac, wide })} />
     </TitledDialog>
   )

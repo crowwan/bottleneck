@@ -1,4 +1,4 @@
-// 캔버스: 단추 줄, 빈 캔버스의 안내, 문제 목록 화면, 연결의 읽히는 이름, React Flow 가 보조 기술에 주는 설명, 카드의 구역
+// 캔버스: 단추 줄, 빈 캔버스의 안내, 문제 목록 화면, 연결의 읽히는 이름, React Flow 가 보조 기술에 주는 설명
 import { wordsOf } from '../language'
 
 const ko = {
@@ -21,8 +21,6 @@ const ko = {
     'node.a11yDescription.keyboardDisabled': 'Enter 로 요소를 고르고 Shift + Enter 로 더하고 뺀다. 고른 요소는 화살표 키로 20px 씩 옮긴다',
     'edge.a11yDescription.default': '연결 선을 누르면 고른다',
   },
-  cardNow: '지금',
-  cardSettings: '설정',
 }
 
 const en = {
@@ -43,8 +41,6 @@ const en = {
     'node.a11yDescription.keyboardDisabled': 'Press Enter to select an element and Shift + Enter to add or remove it from the selection. Arrow keys move the selected element by 20px',
     'edge.a11yDescription.default': 'Click a connection line to select it',
   },
-  cardNow: 'Current values',
-  cardSettings: 'Settings',
 } satisfies typeof ko
 
 export const canvasWords = wordsOf({ ko, en })

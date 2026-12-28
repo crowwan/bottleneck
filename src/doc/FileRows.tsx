@@ -1,4 +1,6 @@
 import type { ChangeEvent, Ref } from 'react'
+import { getLanguage } from '../language/language'
+import { docWords } from '../language/words/doc'
 import type { NoticeStore } from '../notice/noticeStore'
 import { serializeArchitecture } from '../sim/format'
 import { documentFromFile, type FileResult, type WorkDocument } from '../workspace/document'
@@ -33,10 +35,11 @@ export function FileRows({ workspace, onChoose, onDone, download = downloadText 
     onDone()
   }
 
+  const words = docWords()
   return (
-    <MenuGroup title="파일">
-      <FileRow title="파일로 내보내기" description="지금 아키텍처를 .json 으로" onSelect={exportCurrent} />
-      <FileRow title="파일 불러오기" onSelect={choose} />
+    <MenuGroup title={words.file}>
+      <FileRow title={words.exportFile} description={words.exportDescription} onSelect={exportCurrent} />
+      <FileRow title={words.importFile} onSelect={choose} />
     </MenuGroup>
   )
 }
@@ -61,7 +64,7 @@ export function FileInput({ ref, onOpen, notices }: FileInputProps) {
     if (file === undefined) return
     const result = await readFile(file)
     if (result.ok) onOpen(result.document)
-    else notices.showUntilClosed(fileFailureText(result.failure))
+    else notices.showUntilClosed(() => fileFailureText(result.failure))
   }
 
   return (
@@ -69,7 +72,7 @@ export function FileInput({ ref, onOpen, notices }: FileInputProps) {
       ref={ref}
       type="file"
       accept=".json,application/json"
-      aria-label="불러올 파일"
+      aria-label={docWords().fileInput}
       hidden
       onChange={(event) => void onChange(event)}
     />
@@ -81,7 +84,7 @@ type ReadFileResult = FileResult | { readonly ok: false; readonly failure: FileF
 // 파일의 글자를 읽어 문서로(이름은 파일의 name, 없으면 파일 이름). 읽기 자체가 실패해도 던지지 않는다
 async function readFile(file: File): Promise<ReadFileResult> {
   try {
-    return documentFromFile(await file.text(), file.name)
+    return documentFromFile(await file.text(), file.name, getLanguage())
   } catch {
     return { ok: false, failure: { code: 'unreadable' } }
   }

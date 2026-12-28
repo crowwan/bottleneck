@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { EXAMPLES, type Example } from '../src/sim/examples'
-import { PRODUCTS } from '../src/sim/products'
+import { examplesIn, type Example } from '../src/sim/examples'
 import { koreanLeft } from '../src/test/koreanLeft'
 import { documentFromExample } from '../src/workspace/document'
 import { saveWorkspace } from '../src/workspace/storage'
@@ -8,12 +7,7 @@ import { canvasOf } from './docPage'
 
 // SPEC-021 AC-9 영어로 연 예시 아홉의 캔버스 · 무너진 뒤 · 올리면 뜨는 정보 · 그래프 판 · 클러스터의 안쪽 화면에 한글이 없다.
 // 멈춘 채로 바꾸는 것은 src/AppLanguageCanvas.test.tsx
-//
-// 검사에서 빼는 것(#392 가 셋이 다 들어온 뒤 전체를 닫는다):
-// - 요소의 이름과 제품의 이름("사용자" · "RDS 보통"): #390 이 옮긴다. 저장된 한국어 문서로 열어, 그 뒤에도 이 테스트는 그대로다
-// - 영역을 찾는 데 쓰는 이름(캔버스 · 조각과 카드의 이름 · 그래프 판): 병렬 PR 의 테스트가 영어 화면에서도 이 이름으로 영역을 찾는다. 그래서 그 영역의 안만 본다
-
-const PRODUCT_NAMES = Object.values(PRODUCTS).map(({ name }) => name)
+// 영어 이름의 예시로 열어 빼는 것이 없다. 카드와 조각은 e2e/language-cards.spec.ts
 
 // 트래픽을 다섯 배로 올린 예시: 기본값에서는 버티는 예시도 무너진다
 function louder({ architecture, ...example }: Example): Example {
@@ -34,30 +28,15 @@ async function openExample(page: Page, example: Example): Promise<void> {
   await page.clock.pauseAt('2026-01-01T00:10:00')
 }
 
-// 그 안의 보이는 글자와 읽히는 이름. 자기의 이름은 빼고 안의 것만
-async function textsInside(area: Locator): Promise<string[]> {
-  return area.evaluateAll((roots) =>
-    roots.flatMap((root) => {
-      const texts: string[] = []
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-      while (walker.nextNode()) texts.push(walker.currentNode.textContent ?? '')
-      for (const element of root.querySelectorAll('*')) texts.push(...['aria-label', 'title', 'aria-description', 'placeholder'].map((name) => element.getAttribute(name) ?? ''))
-      return texts
-    }),
-  )
+async function expectNoKorean(area: Locator, what: string): Promise<void> {
+  expect(await area.evaluate(koreanLeft), what).toEqual([])
 }
 
-async function expectNoKorean(area: Locator, { architecture }: Example, what: string): Promise<void> {
-  const texts = await textsInside(area)
-  expect(texts.length, what).toBeGreaterThan(0)
-  expect(koreanLeft(texts, [...architecture.elements.map(({ name }) => name), ...PRODUCT_NAMES]), what).toEqual([])
-}
-
-for (const example of EXAMPLES.map(louder)) {
+for (const example of examplesIn('en').map(louder)) {
   test(`SPEC-021 AC-9 영어로 연 "${example.name}"의 캔버스 · 무너진 뒤 · 뜨는 정보 · 그래프 · 클러스터의 안에 한글이 없다`, async ({ page }) => {
     await openExample(page, example)
     const canvas = canvasOf(page)
-    await expectNoKorean(canvas, example, '처음 화면')
+    await expectNoKorean(canvas, '처음 화면')
 
     await page.getByRole('radio').last().check() // 가장 빠르게(16배)
     // 계산의 2분 반을 넘긴다: 예시마다 무너진 것이나 리전 장애가 있다
@@ -66,7 +45,7 @@ for (const example of EXAMPLES.map(louder)) {
     for (let half = 0; half < 20; half += 1) {
       await page.clock.runFor(500)
       everDown ||= (await down.count()) > 0
-      await expectNoKorean(canvas, example, `도는 중 ${half}`)
+      await expectNoKorean(canvas, `도는 중 ${half}`)
     }
 
     expect((await page.getByRole('timer').first().textContent()) ?? '').toMatch(/^2:[3-5]\d/)
@@ -76,12 +55,12 @@ for (const example of EXAMPLES.map(louder)) {
     const blocks = canvas.getByRole('group')
     for (let index = 0; index < example.architecture.elements.length; index += 1) {
       await blocks.nth(index).focus()
-      await expectNoKorean(tip, example, `요소 ${index} 의 정보`)
+      await expectNoKorean(tip, `요소 ${index} 의 정보`)
     }
     for (const line of await canvas.getByTestId('connection').all()) {
       await line.dispatchEvent('pointermove', { pointerType: 'mouse', clientX: 600, clientY: 300 })
       await expect(tip.locator('.element-tip-lines')).toBeVisible()
-      await expectNoKorean(tip, example, '연결의 정보')
+      await expectNoKorean(tip, '연결의 정보')
     }
 
     // 틀의 글자(이름표 · 영역 띠)에 뜨는 뜻 한 줄
@@ -90,19 +69,19 @@ for (const example of EXAMPLES.map(louder)) {
     for (const word of await words.all()) {
       await word.focus()
       await expect(word).toHaveAttribute('aria-describedby')
-      await expectNoKorean(page.locator('.tip-line'), example, '틀의 뜻 한 줄')
+      await expectNoKorean(page.locator('.tip-line'), '틀의 뜻 한 줄')
     }
 
     await page.getByRole('button', { name: 'Graph', exact: true }).click()
     const graph = page.getByRole('img', { name: 'Traffic and response time over time' })
     await graph.hover({ position: { x: 60, y: 40 } })
-    await expectNoKorean(page.locator('.sheet[data-place="graph"]'), example, '그래프 판')
+    await expectNoKorean(page.locator('.sheet[data-place="graph"]'), '그래프 판')
 
     for (const enter of (await canvas.getByRole('button', { name: /^Enter cluster/ }).all()).slice(0, 1)) {
       await enter.click()
       const inside = page.locator('.inside-stage')
       await expect(inside.getByRole('img', { name: /EKS cluster\. Nodes \d/ })).toBeVisible()
-      await expectNoKorean(inside, example, '클러스터의 안')
+      await expectNoKorean(inside, '클러스터의 안')
       await expect(page.getByRole('button', { name: 'Back to diagram' })).toBeVisible()
     }
   })

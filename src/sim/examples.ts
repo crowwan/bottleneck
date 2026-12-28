@@ -4,6 +4,7 @@
 import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type ClusterSettings, type SimElement, type UserLocation } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
+import { DEFAULT_NAME_LANGUAGE, type NameLanguage } from './names'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 
 export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker' | 'twoRegions' | 'regionOutage'
@@ -292,6 +293,7 @@ const REGION_OUTAGE: Architecture = {
   elements: TWO_REGIONS.elements.map(readyForFailover),
 }
 
+// 한국어 이름의 예시. 화면은 examplesIn(언어)로 읽는다
 export const EXAMPLES: readonly Example[] = [
   { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: API_DB },
   { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다', architecture: CACHED_API },
@@ -339,12 +341,52 @@ export const EXAMPLES: readonly Example[] = [
   },
 ]
 
-export function exampleById(id: ExampleId): Example {
-  const found = EXAMPLES.find((example) => example.id === id)
+// 예시의 영어 이름과 설명(SPEC-021)
+const ENGLISH_EXAMPLES: Readonly<Record<ExampleId, Pick<Example, 'name' | 'description'>>> = {
+  apiDb: { name: 'API server + DB', description: 'The simplest setup. The DB fills up first' },
+  cachedApi: { name: 'API with a cache', description: 'A cache cuts the load on the DB' },
+  asyncQueue: { name: 'Async jobs behind a queue', description: 'A slow external API behind a queue' },
+  autoscaleApi: { name: 'Autoscaling API', description: 'Falls behind a spike while scaling up' },
+  idleWorker: { name: 'Worker that scales from zero', description: 'Wakes on a backlog, rests when it clears' },
+  sharedNodes: { name: 'API and worker sharing nodes', description: 'No room left, so pods wait for a node' },
+  memoryWorker: { name: 'Worker that runs out of memory first', description: 'Nodes are added with CPU to spare' },
+  twoRegions: { name: 'Service across two regions', description: 'Try weighted and failover routing' },
+  regionOutage: { name: 'Service that loses a region', description: 'Set the interval to 10 s and run it again' },
+}
+
+// 예시 안의 요소의 영어 이름. 여기 없는 이름(ALB · DB · api · Route 53)은 두 언어가 같다
+const ENGLISH_ELEMENTS: ReadonlyMap<string, string> = new Map([
+  ['사용자', 'Users'],
+  ['한국 사용자', 'Users in Korea'],
+  ['미국 사용자', 'Users in the US'],
+  ['API 서버', 'API server'],
+  ['접수', 'Intake'],
+  ['캐시', 'Cache'],
+  ['큐', 'Queue'],
+  ['워커', 'Worker'],
+  ['작업 처리', 'Job worker'],
+  ['외부 AI API', 'External AI API'],
+])
+
+// 이름만 다르다: id · 자리 · 설정값은 한국어 예시의 것 그대로라 계산의 결과가 같다
+function inEnglish(example: Example): Example {
+  const elements = example.architecture.elements.map((element) => ({ ...element, name: ENGLISH_ELEMENTS.get(element.name) ?? element.name }))
+  return { ...example, ...ENGLISH_EXAMPLES[example.id], architecture: { ...example.architecture, elements } }
+}
+
+const EXAMPLES_IN: Readonly<Record<NameLanguage, readonly Example[]>> = { ko: EXAMPLES, en: EXAMPLES.map(inEnglish) }
+
+// 그 언어의 이름으로 된 예시. 부를 때마다 같은 객체다
+export function examplesIn(language: NameLanguage): readonly Example[] {
+  return EXAMPLES_IN[language]
+}
+
+export function exampleById(id: ExampleId, language: NameLanguage = DEFAULT_NAME_LANGUAGE): Example {
+  const found = examplesIn(language).find((example) => example.id === id)
   if (found === undefined) throw new Error(`예시 ${id} 가 없다`)
   return found
 }
 
 // 빈 캔버스: 요소가 하나도 없는 문서
-export const BLANK_NAME = '이름 없는 아키텍처'
+export const BLANK_NAMES: Readonly<Record<NameLanguage, string>> = { ko: '이름 없는 아키텍처', en: 'Untitled architecture' }
 export const BLANK_ARCHITECTURE: Architecture = { duration: DEFAULT_DURATION, regions: seoulOnly(), elements: [], connections: [] }

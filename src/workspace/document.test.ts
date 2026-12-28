@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { BLANK_NAME, exampleById } from '../sim/examples'
+import { BLANK_NAMES, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { V1_API_DB_TEXT } from '../test/savedV1'
 import { exampleInV2, OLD_EXAMPLES } from '../test/examplesInV2'
@@ -28,7 +28,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
 
   it('AC-21 빈 캔버스 문서는 요소가 없고 이름이 "이름 없는 아키텍처"이며 고친 것이 아니다', () => {
     const blank = blankDocument()
-    expect(blank.name).toBe(BLANK_NAME)
+    expect(blank.name).toBe(BLANK_NAMES.ko)
     expect(blank.architecture.elements).toEqual([])
     expect(blank.architecture.connections).toEqual([])
     expect(blank.modified).toBe(false)
@@ -51,7 +51,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   it('name 도 없고 파일 이름도 .json 뿐이면 "이름 없는 아키텍처"로 연다', () => {
     const text = JSON.stringify({ version: 1, ...BASELINE_ARCHITECTURE })
     const result = documentFromFile(text, '.json')
-    expect(result.ok && result.document.name).toBe(BLANK_NAME)
+    expect(result.ok && result.document.name).toBe(BLANK_NAMES.ko)
   })
 
   it('AC-34 JSON 이 아닌 파일은 notJson 실패 값이다(던지지 않는다)', () => {

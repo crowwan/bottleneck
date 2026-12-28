@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { controlsWords } from '../language/words/controls'
 import { RunButton, SpeedChoice } from './TimeControls'
 import './Controls.css'
 
@@ -21,7 +22,7 @@ export function ControlsBar({ running, finished, onRunningChange, onReset, graph
     <div className="controls-bar">
       <RunButton running={running} finished={finished} onRunningChange={onRunningChange} />
       <button type="button" className="text-button" onClick={onReset}>
-        처음부터
+        {controlsWords().restart}
       </button>
       <div className="controls-graph-room">{graph}</div>
       {elapsed}

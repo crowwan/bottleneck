@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { docWords } from '../language/words/doc'
 import { withOutage } from '../region/regionText'
 import './Doc.css'
 
@@ -14,7 +15,7 @@ type DocPathProps = {
 // 이름은 여기서 메뉴를 열지 않고 바깥으로 나간다(▾ 가 없다). 메뉴는 나온 뒤에 연다
 export function DocPath({ name, place, outage = false, onLeave, ref }: DocPathProps) {
   return (
-    <nav className="doc-path" aria-label="지금 있는 곳">
+    <nav className="doc-path" aria-label={docWords().path}>
       <button ref={ref} type="button" className="doc-name-button" title={name} onClick={onLeave}>
         <span className="doc-name-text">{name}</span>
       </button>

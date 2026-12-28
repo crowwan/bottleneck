@@ -139,4 +139,30 @@
 | 요소 놓기 · 이어 놓을 종류 | Add elements · Element to add next | 놓기 조각, ＋ 의 종류 판 |
 | 서울 · 도쿄 · 버지니아 · 프랑크푸르트 | Seoul · Tokyo · N. Virginia · Frankfurt | AWS 의 이름 그대로 |
 | 한국 · 일본 · 미국 동부 · 유럽 중부 | Korea · Japan · US East · Central Europe | 사용자의 위치 |
+| 들어오는 양 · 보내는 양 · 지나가는 양 | Incoming · Outgoing · Throughput | 올리면 뜨는 정보, 그래프 |
+| 꺼내 가는 양 · 못 받음 | Dequeued · dropped | 큐의 정보, 넘치는 길("100 dropped") |
+| 합쳐 초당 3,000 · 한도 400 | 3,000 req/s total · Capacity 400 | 넘침의 이름표 |
+| 가는 곳 · 리전마다 가는 양 · 주로 | Routed to · Traffic by region · Make primary | 사용자의 정보, Route 53 의 카드 |
+| 리전 사이 177ms | Cross-region latency 177 ms | 연결의 정보와 카드 |
+| 모두 실패 · 건강하지 않다고 판정해 보내지 않는다 | All requests fail · Marked unhealthy — no requests are routed here | 멈춘 리전의 요소와 길 |
+| 판정 · 다시 건강함 · 다 돌아옴 | Marked unhealthy · Marked healthy · Failback complete | 그래프의 장애 세로선 |
+| 끝까지 · 바꾸면 처음부터 다시 돕니다 | Until the end · Changes restart the test | 리전의 카드의 장애 절 |
+| 리전 복제 · 리전 지우기 · 리전은 셋까지 둡니다 | Duplicate region · Delete region · Up to three regions | 리전의 단추 |
+| 노드 3 · 파드 4 · 3개 · 뜨는 중 1개 | Nodes 3 · Pods 4 · Ready 3 · Starting 1 | 클러스터 틀의 머리, 접힌 묶음 "노드" |
+| 파드 최대 · 노드 최대 · 노드보다 큰 파드 | Max replicas · Max nodes · Pod too large for a node | 걸린 까닭 |
+| 노드를 기다림 · 노드가 없습니다 | Waiting for a node · No nodes | 클러스터의 안쪽 화면 |
+| 흐름으로 · 클러스터 안으로 들어가기 | Back to diagram · Enter cluster | 안쪽 화면을 오가는 단추 |
+| 이어 놓기 | Add next element | 고른 블록의 ＋ |
+| 처리 · 개수 · 하나당 동시 처리 수 | Processing · Instances · Concurrency per instance | 카드의 묶음과 칸 |
+| 켬 · 끔 · 번 · 건 | On · Off · times · requests | 스위치, 칸의 단위 |
+| 모양 · 길이 · 지난 시간 | Load profile · Duration · Elapsed time | 조작 조각 |
+| 문서 · 요약 · 놓기 · 조작 · 고른 것 · 내용 · 지금 · 설정 | Document · Summary · Palette · Controls · Selection · Content · Current values · Settings | 조각과 카드의 읽히는 이름 |
+| 이름 메뉴 · 방금 것 되살리기 · 이름 없는 아키텍처 | Document menu · Restore previous document · Untitled architecture | 이름 메뉴, 새 문서 |
+| 비용 내역 · 합 | Cost breakdown · Total | 비용 |
+| RDS 작게 · 보통 · 크게 | RDS small · medium · large | 제품 |
+| 한국 사용자 · 미국 사용자 | Users in Korea · Users in the US | 예시의 요소 |
+| 고치기 · 보기 · 끌기 · 누르기 | Edit · View · Drag · Click | 단축키 창 |
+| 틀이 겹칩니다 | Some frames overlap | 알림 |
+| 항목 · 이어진 항목 · 공식 문서 · 더 보기 | Articles · Related · Docs · More | 알아보기 |
+| 새로 · 닫기 · 내용 | New · Close · Content | "새로운 기능"의 표시, 창의 틀 |
 | 사건 | Incident | 아직 화면에 없다(v0.8) |

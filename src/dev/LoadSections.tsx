@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DURATION_OPTIONS, SHAPE_OPTIONS, shapePoints } from '../controls/loadTest'
+import { durationOptions, shapeOptions, shapePoints } from '../controls/loadTest'
 import { ElementGraph } from '../graph/ElementGraph'
 import type { BehindTime, ElementData, GraphMarkerData, OverviewData } from '../graph/graphData'
 import { GraphStrip } from '../graph/GraphStrip'
@@ -89,7 +89,7 @@ export function LoadSections() {
       <Section title="모양·길이 고르는 칸">
         <p className="catalog-caption">조작 줄에서 부하 테스트의 모양(일정·서서히·갑자기·계단·몰아서)과 시험 길이. 레이블은 보이지 않고 이름만 있다. 골라 보면 그림이 바뀐다</p>
         <div className="catalog-floor catalog-controls">
-          {SHAPE_OPTIONS.map((shape) => (
+          {shapeOptions().map((shape) => (
             <ShapeSample key={shape.value} initial={shape.value} name={`${shape.label} 견본 모양`} />
           ))}
           <LengthSample />
@@ -152,12 +152,12 @@ function MiniSample({ caption, data }: { caption: string; data: OverviewData }) 
 
 function ShapeSample({ initial, name }: { initial: LoadShape; name: string }) {
   const [value, setValue] = useState(initial)
-  return <ShapeSelect name={name} value={value} options={SHAPE_OPTIONS} points={shapePoints(value)} onChange={(next) => isLoadShape(next) && setValue(next)} />
+  return <ShapeSelect name={name} value={value} options={shapeOptions()} points={shapePoints(value)} onChange={(next) => isLoadShape(next) && setValue(next)} />
 }
 
 function LengthSample() {
   const [value, setValue] = useState(String(DEFAULT_DURATION))
-  return <SelectBox name="시험 길이" value={value} options={DURATION_OPTIONS} onChange={setValue} />
+  return <SelectBox name="시험 길이" value={value} options={durationOptions()} onChange={setValue} />
 }
 
 function StripSample({ folded = false }: { folded?: boolean }) {

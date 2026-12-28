@@ -1,10 +1,11 @@
 import type { ClusterNode } from '../cluster/clusterData'
 import { nodeNameOf, nodePlaceText, podsPerDeployment, usageAmountOf } from '../cluster/clusterText'
 import { resourceLabel } from '../display/resourceText'
+import { clusterWords } from '../language/words/cluster'
+import { panelWords } from '../language/words/panel'
 import type { EntryId } from '../learn/entries'
 import { ENTRY_OF_NODE } from '../learn/entryOf'
 import type { InstanceType, RegionCode } from '../sim/architecture'
-import { CLUSTER_SETTINGS_LABEL } from './elementLines'
 import { LearnGroup } from './LearnGroup'
 import { SettingsPanel } from './SettingsPanel'
 import type { GroupFolds } from './useGroupFolds'
@@ -22,11 +23,12 @@ type NodePanelProps = {
 export function NodePanel({ node, regionCode, instanceType, folds, onPickCluster, onLearn }: NodePanelProps) {
   const { number, usage, pods } = node
   const placed = podsPerDeployment(pods)
+  const words = panelWords()
   const rows = [
-    { key: 'instanceType', term: '인스턴스 종류', value: instanceType },
+    { key: 'instanceType', term: words.instanceType, value: instanceType },
     ...(['cpu', 'memory'] as const).map((resource) => ({ key: resource, term: resourceLabel(resource), value: usageAmountOf(resource, usage) })),
-    ...placed.map(({ id, name, count }) => ({ key: `deployment-${id}`, term: name, value: `파드 ${count}` })),
-    ...(placed.length === 0 ? [{ key: 'none', term: '파드', value: '없음' }] : []),
+    ...placed.map(({ id, name, count }) => ({ key: `deployment-${id}`, term: name, value: clusterWords().pods(String(count)) })),
+    ...(placed.length === 0 ? [{ key: 'none', term: words.pods, value: words.none }] : []),
   ]
   const head = (
     <div className="panel-head">
@@ -49,7 +51,7 @@ export function NodePanel({ node, regionCode, instanceType, folds, onPickCluster
   return (
     <SettingsPanel head={head} now={now} learn={<LearnGroup entryId={ENTRY_OF_NODE} folds={folds} onLearn={onLearn} />}>
       <button type="button" className="panel-button" onClick={onPickCluster}>
-        {CLUSTER_SETTINGS_LABEL}
+        {words.clusterSettings}
       </button>
     </SettingsPanel>
   )

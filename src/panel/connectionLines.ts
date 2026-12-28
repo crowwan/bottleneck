@@ -3,6 +3,8 @@
 // 값을 바꾸면 명령 setConnectionValues 에 넘길 "연결 값 통째로"를 돌려준다(나머지 값은 그대로)
 import type { ConnectionValues } from '../edit/commands'
 import { connectionMode, type Architecture, type Connection, type SimElement } from '../sim/architecture'
+import { modeLabel } from '../element/kinds'
+import { panelWords } from '../language/words/panel'
 import { outgoingRatios } from '../sim/rules'
 import { numberLine, type GroupLine, type NumberLine } from './elementLines'
 import { summaryNumber } from './units'
@@ -12,8 +14,6 @@ export type ShareLine = { readonly type: 'share'; readonly count: number; readon
 
 export type ConnectionLine = NumberLine<ConnectionValues> | GroupLine<ConnectionValues> | ShareLine
 
-export const CALL_GROUP_TITLE = '호출'
-
 // Route 53 에서 나가는 연결은 비율 · 타임아웃 · 재시도를 쓰지 않아 줄이 없다(SPEC-019. 정책에 딸린 값은 Route 53 의 카드에서 고친다)
 // 연결의 앞·뒤가 아키텍처에 없으면 줄이 없다(부르는 쪽이 고른 것을 찾지 못한 것)
 export function connectionLinesOf(architecture: Architecture, connection: Connection): ConnectionLine[] {
@@ -22,7 +22,8 @@ export function connectionLinesOf(architecture: Architecture, connection: Connec
   if (!from || !to || from.kind === 'dns') return []
   const { share, timeout, retries } = connection
   const values = (change: Partial<ConnectionValues>): ConnectionValues => ({ share, timeout, retries, ...change })
-  const shareLine = numberLine({ field: 'share', label: '비율', unit: '%', slider: 'percent', value: share, change: (value) => values({ share: value }) })
+  const words = panelWords()
+  const shareLine = numberLine({ field: 'share', label: words.ratio, unit: '%', slider: 'percent', value: share, change: (value) => values({ share: value }) })
 
   switch (connectionMode(from.kind, to.kind)) {
     case 'dequeue':
@@ -35,11 +36,12 @@ export function connectionLinesOf(architecture: Architecture, connection: Connec
         ...shareNoteOf(architecture, from, connection),
         {
           type: 'group',
-          title: CALL_GROUP_TITLE,
-          summary: `타임아웃 ${summaryNumber(timeout, '초')} · 재시도 ${summaryNumber(retries, '번')}`,
+          key: 'call',
+          title: modeLabel('call'),
+          summary: words.callSummary(summaryNumber(timeout, '초'), summaryNumber(retries, null)),
           lines: [
-            numberLine({ field: 'timeout', label: '타임아웃', unit: '초', value: timeout, change: (value) => values({ timeout: value }) }),
-            numberLine({ field: 'retries', label: '재시도', unit: '번', value: retries, change: (value) => values({ retries: value }) }),
+            numberLine({ field: 'timeout', label: words.timeout, unit: '초', value: timeout, change: (value) => values({ timeout: value }) }),
+            numberLine({ field: 'retries', label: words.retries, unit: '번', value: retries, change: (value) => values({ retries: value }) }),
           ],
         },
       ]

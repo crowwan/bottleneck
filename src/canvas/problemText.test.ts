@@ -4,7 +4,7 @@ import { warningsOf, type Problem } from '../sim/validate'
 import type { RejectReason } from '../edit/commands'
 import { KINDS, type Kind } from '../sim/architecture'
 import { createElement, seoulOnly } from '../sim/products'
-import { connectReasonText, insertHintText, insertReasonText, placeAfterReasonText, problemText, WARNING_TEXTS } from './problemText'
+import { connectReasonText, insertHintText, insertReasonText, placeAfterReasonText, problemText, warningText } from './problemText'
 
 describe('SPEC-002 흐름 보기 — 검사 문제를 글자로', () => {
   it.each<[Problem, string]>([
@@ -49,7 +49,7 @@ describe('SPEC-019 리전에 나누기 — 막지 않는 문제를 글자로', (
   it('AC-3 나가는 연결이 없는 Route 53', () => {
     const route53 = createElement('route53', { id: 'dns', name: '이름', x: 0, y: 0 })
     const warnings = warningsOf({ duration: 300, regions: seoulOnly(), elements: [route53], connections: [] })
-    expect(warnings.map(({ code }) => WARNING_TEXTS[code])).toEqual(['Route 53 에서 나가는 연결이 없습니다'])
+    expect(warnings.map(({ code }) => warningText(code))).toEqual(['Route 53 에서 나가는 연결이 없습니다'])
   })
 })
 

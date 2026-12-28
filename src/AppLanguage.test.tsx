@@ -45,9 +45,9 @@ function broken(): Architecture {
 }
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
-const canvas = () => screen.getByRole('region', { name: '캔버스' })
+const canvas = () => screen.getByRole('region', { name: /^(캔버스|Canvas)$/ })
 const answer = () => within(screen.getByRole('region', { name: '요약' })).getByRole('status')
-const timer = () => screen.getByRole('timer', { name: '지난 시간' })
+const timer = () => screen.getByRole('timer', { name: /^(지난 시간|Elapsed time)$/ })
 
 describe('SPEC-021 영어로 보기 — 언어 단추', () => {
   it('AC-3 AC-6 누르면 다시 열지 않고 바뀌고, 포커스가 단추에 남으며, 단추 · 문서의 언어 · 탭의 제목이 따라온다', () => {
@@ -93,8 +93,8 @@ describe('SPEC-021 영어로 보기 — 언어 단추', () => {
     expect(words.filter((text) => /[가-힣]/.test(text))).toEqual([])
     expect(words).toEqual(expect.arrayContaining([', Healthy, 1,500 req/s', expect.stringMatching(/^, Bottleneck, Utilization \d+%$/), expect.stringMatching(/^, Cascading failure, /)]))
     expect(within(canvas()).getByText('Bottleneck')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '요약' }).querySelector('.summary-brief')?.textContent).toMatch(/^Bottleneck DBResponse time .* m?sError rate \d+(\.\d)?%$/)
-    const palette = screen.getByRole('region', { name: '놓기' })
+    expect(screen.getByRole('region', { name: 'Summary' }).querySelector('.summary-brief')?.textContent).toMatch(/^Bottleneck DBResponse time .* m?sError rate \d+(\.\d)?%$/)
+    const palette = screen.getByRole('region', { name: 'Palette' })
     expect(within(palette).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.querySelector('span')?.textContent)).toEqual([
       'Traffic source', 'Load balancer', 'Compute', 'Queue', 'Cache', 'Database', 'External API', 'DNS', 'Undo', 'Redo', 'Learn', TO_KOREAN, 'Keyboard shortcuts',
     ])

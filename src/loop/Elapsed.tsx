@@ -1,4 +1,5 @@
 import { formatElapsed } from '../display/format'
+import { controlsWords } from '../language/words/controls'
 import type { SimLoop } from './simLoop'
 import { useSimValue } from './useSimLoop'
 import './Elapsed.css'
@@ -10,8 +11,8 @@ export function Elapsed({ loop }: { loop: SimLoop }) {
 
   return (
     <p className="elapsed">
-      <span aria-hidden="true">지난 시간</span>
-      <span role="timer" aria-label="지난 시간" className="elapsed-value">
+      <span aria-hidden="true">{controlsWords().elapsed}</span>
+      <span role="timer" aria-label={controlsWords().elapsed} className="elapsed-value">
         {elapsed}
       </span>
     </p>
@@ -28,7 +29,7 @@ export function ElapsedOfTest({ loop, duration }: { loop: SimLoop; duration: num
 export function ElapsedOfTestView({ elapsed, duration }: { elapsed: string; duration: number }) {
   return (
     <p className="elapsed-of-test">
-      <span role="timer" aria-label="지난 시간" className="elapsed-value">
+      <span role="timer" aria-label={controlsWords().elapsed} className="elapsed-value">
         {elapsed}
       </span>{' '}
       / {formatElapsed(duration)}

@@ -11,9 +11,6 @@ import type { CappedBy, ClusterData, ClusterNode, ClusterPod, PodState, Resource
 
 // 파드의 상태. 범례(설명도)·올리면 뜨는 정보·요약 문장·"Pending N" 이 같이 쓴다
 export const POD_WORDS: Readonly<Record<PodState, K8sWord>> = { running: K8S_WORDS.running, starting: K8S_WORDS.containerCreating, waiting: K8S_WORDS.pending }
-// 카드의 접는 묶음(SPEC-014 · SPEC-017)의 열쇠. 화면에 적지 않는다: 언어를 바꿔도 펼친 것이 이어지게 글자와 떼어 둔다. 제목은 사전의 clusterGroup · nodesGroup
-export const CLUSTER_GROUP_TITLE = '클러스터'
-export const NODES_GROUP_TITLE = '노드'
 // 걸린 까닭. Pending 줄과 요약 문장이 같이 쓴다
 export function capLabel(cappedBy: CappedBy): string {
   return clusterWords().caps[cappedBy]

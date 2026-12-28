@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { areaWords } from '../language/words/areas'
 import { graphWords } from '../language/words/graph'
 import { LineKey } from './LineKey'
 import './Graph.css'
@@ -15,7 +16,7 @@ export function GraphStrip({ open, onToggle, children }: GraphStripProps) {
   const bodyId = useId()
   const words = graphWords()
   return (
-    <section className="graph-strip" aria-label="그래프">
+    <section className="graph-strip" aria-label={areaWords().sheets.graph}>
       <div className="graph-head">
         <button type="button" className="graph-toggle" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={onToggle}>
           {words.graph}{' '}

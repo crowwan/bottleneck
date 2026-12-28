@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { createConnection, type Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { BLANK_NAME, exampleById } from '../sim/examples'
+import { BLANK_NAMES, exampleById } from '../sim/examples'
 import { serializeArchitecture } from '../sim/format'
 import { nodesOf } from '../sim/testing'
 import { V1_API_DB_TEXT } from '../test/savedV1'
@@ -127,7 +127,7 @@ describe('SPEC-004 저장과 예시 — 브라우저에서 읽기', () => {
   it('저장된 이름이 없으면 "이름 없는 아키텍처"로 읽는다', () => {
     const value = JSON.stringify({ modified: true, file: JSON.stringify({ version: 1, ...BASELINE_ARCHITECTURE }) })
     const storage = memoryStorage({ [CURRENT_KEY]: value })
-    expect(loadWorkspace(storage).workspace.current.name).toBe(BLANK_NAME)
+    expect(loadWorkspace(storage).workspace.current.name).toBe(BLANK_NAMES.ko)
   })
 
   it('AC-40 저장소가 아예 없으면(null) 처음 방문처럼 연다', () => {
