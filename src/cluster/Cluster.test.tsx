@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Cluster } from './Cluster'
 import { MAX_WAITING_PODS, type ClusterData, type ClusterNode, type ClusterPod, type PodState } from './clusterData'
+import { ALL_STATES, PLAIN_STATES } from './podStates'
 
 const SUMMARY = 'EKS 클러스터. 노드 2, 뜨는 중 1. CPU 50%, 메모리 25%. API 서버 파드 Running 5, ContainerCreating 2, Pending 3'
 const ALLOCATABLE = { cpu: 2000, memory: 8000 }
@@ -34,6 +35,7 @@ const DATA: ClusterData = {
   ],
   waiting: 3,
   waitingPods: waitingPods(3),
+  states: PLAIN_STATES,
   deployments: ['api'],
   workloads: [],
   instanceType: 'm7g.large',
@@ -303,5 +305,44 @@ describe('SPEC-012 클러스터 칸 — 가용 영역 묶음과 노드 밖의 �
     rerender(<Cluster data={{ ...DATA, waiting: 0, waitingPods: [] }} />)
     expect(within(cluster()).queryByText(text)).toBeNull()
     expect(cluster().querySelector('.cluster-stuck')).toBeNull()
+  })
+})
+
+describe('SPEC-022 클러스터 칸 — 파드의 한살이', () => {
+  const PLACED: readonly PodState[] = ['running', 'notReady', 'starting', 'terminating']
+  const LIFECYCLE: ClusterData = { ...DATA, nodes: [node(1, PLACED.map((state) => pod(state)))], states: ALL_STATES }
+  const legendOf = (words: readonly string[]) => words.map((word) => within(cluster()).getByText(word).querySelector<HTMLElement>('[data-pod]')?.dataset.pod)
+  const legendWords = () => [...cluster().querySelectorAll('.cluster-word')].map(({ textContent }) => textContent)
+
+  it('AC-11 다섯 상태의 칸이 저마다의 모양으로 있고, 올리면 그 상태의 말이 뜬다', () => {
+    render(<Cluster data={LIFECYCLE} />)
+    const cells = [...cellsIn(boxOf(1)), ...cellsIn(cluster()).filter((cell) => cell.closest('[data-box="waiting"]')).slice(0, 1)]
+    expect(cells.map(({ dataset }) => dataset.pod)).toEqual([...PLACED, 'waiting'])
+    const words = cells.map((cell) => {
+      fireEvent.pointerMove(cell)
+      return tip()?.split(' · ')[1]
+    })
+    expect(words).toEqual(['Running 1/1', 'Running 0/1', 'ContainerCreating', 'Terminating', 'Pending'])
+  })
+
+  it('AC-12 범례에 다섯 말이 파드가 거치는 차례로 견본과 함께 있다', () => {
+    render(<Cluster data={LIFECYCLE} />)
+    expect(legendWords()).toEqual(['Pending', 'ContainerCreating', 'Running 0/1', 'Running 1/1', 'Terminating'])
+    expect(legendOf(['Pending', 'ContainerCreating', 'Running 0/1', 'Running 1/1', 'Terminating'])).toEqual(['waiting', 'starting', 'notReady', 'running', 'terminating'])
+  })
+
+  it('AC-12 준비까지와 끝나는 시간이 모두 0초인 문서의 범례는 말과 차례가 앞 버전과 같다', () => {
+    render(<Cluster data={DATA} />)
+    expect(legendWords()).toEqual(['Running', 'ContainerCreating', 'Pending'])
+  })
+
+  it.each([
+    ['Running 0/1', '컨테이너는 떴지만 준비 확인(readinessProbe)을 지나기 전이다. Service 가 아직 요청을 보내지 않는다'],
+    ['Running 1/1', '준비 확인을 지났다(Ready). Service 가 요청을 보낸다'],
+    ['Terminating', '지워지는 중이다. 요청은 받지 않고, 끝날 때까지 노드의 자리를 차지한다'],
+  ])('AC-12 범례의 %s 에 올리면 한 줄이 뜬다', (word, hint) => {
+    render(<Cluster data={LIFECYCLE} />)
+    fireEvent.pointerEnter(within(cluster()).getByText(word), { clientX: 10, clientY: 10 })
+    expect(screen.getByRole('tooltip')).toHaveTextContent(hint)
   })
 })

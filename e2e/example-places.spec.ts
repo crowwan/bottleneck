@@ -208,14 +208,14 @@ test.describe('SPEC-012 노드의 크기 — 새 예시', () => {
     // 파드 열이 다 돌면 큐가 비어도 한동안 그대로다. 1배로 늦춰 두고 인스턴스 종류를 바꾼다.
     // 바꾸면 처음 상태(파드 넷)로 맞춰진다. m7g.large 에서 노드 둘이던 넷이 노드 하나에 든다
     await page.getByRole('radio', { name: '16배' }).check()
-    await expect(cluster).toHaveAccessibleName('EKS 클러스터. 노드 5. CPU 26%, 메모리 82%. 워커 파드 Running 10', { timeout: 30_000 })
+    await expect(cluster).toHaveAccessibleName('EKS 클러스터. 노드 5. CPU 26%, 메모리 82%. 워커 파드 Ready 10', { timeout: 30_000 })
     await page.getByRole('radio', { name: '1배', exact: true }).check()
     expect(await nodes()).toEqual(Array.from({ length: 5 }, () => [2, '26%', '82%']))
 
     const panel = page.getByRole('region', { name: '고른 것' })
     await panel.getByRole('button', { name: '클러스터 설정' }).click()
     await panel.getByRole('combobox', { name: '인스턴스 종류' }).selectOption('r7g.large')
-    await expect(cluster).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 52%, 메모리 78%. 워커 파드 Running 4')
+    await expect(cluster).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 52%, 메모리 78%. 워커 파드 Ready 4')
     expect(await nodes()).toEqual([[4, '52%', '78%']])
   })
 })

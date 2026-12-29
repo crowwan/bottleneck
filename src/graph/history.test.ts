@@ -82,6 +82,15 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
     expect(history.getRevision()).toBe(10)
   })
 
+  it('SPEC-022 준비 전인 파드는 뜨는 중인 것과 함께 세고 Terminating 은 세지 않는다', () => {
+    const autoscale = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 4, interval: 5, startupTime: 3, readyTime: 30, terminationTime: 60 }
+    const { pass, of, loop } = setup({ ...userAndServer(source('사용자', 500)), elements: [source('사용자', 500), compute('서버', { ...HUNDRED, autoscale })] })
+    pass(12)
+    const { count, starting, notReady } = loop.getResult().elements.get('서버') ?? expect.fail('서버')
+    expect(notReady).toBeGreaterThan(0)
+    expect(of('서버').at(-1)).toMatchObject({ count, starting: (starting ?? 0) + (notReady ?? 0) })
+  })
+
   it('점의 값은 그 시각까지 걸은 결과의 값이다(들어오는 양·처리 한도·개수·뜨는 중·쌓인 것)', () => {
     const architecture: Architecture = {
       duration: 300,

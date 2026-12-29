@@ -64,7 +64,7 @@ export type GraphHistory = {
   setArchitecture(architecture: Architecture): void
 }
 
-// 요소의 결과에서 기록하는 값
+// 요소의 결과에서 기록하는 값. 그래프의 "4+2"는 받는 것과 곧 받을 것이라 준비 전인 파드도 뜨는 중이고 Terminating 은 없다(블록의 배지와 같은 규칙, SPEC-022)
 function elementValuesOf({ incoming, capacity, count, starting, notReady, unplaced, queue }: ElementResult): Omit<ElementPoint, 'at'> {
   return { incoming, capacity, count, starting: starting === null ? null : starting + (notReady ?? 0), unplaced, queue }
 }

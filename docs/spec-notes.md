@@ -15,6 +15,16 @@ E2E 요령: 자리를 재는 테스트는 열거나 새로 고친 뒤 `e2e/docPa
     - **화면은 #408 까지 앞의 모양**: 준비 전은 "뜨는 중"에 넣어 세고 그린다(클러스터 칸 `SHOWN_AS`, 올리면 뜨는 정보의 파드 줄, 그래프의 "+N"). Terminating 은 그리지 않되 노드의 막대는 그 요청량까지 찬 것으로 센다
     - **앞 판과 견주기**: 고치기 전의 계산으로 뽑은 `src/test/v9Runs.ts` · `savedV9.ts`(다시 만들지 않는다). 앞 판의 문서가 열릴 모습은 `src/test/examplesBeforeLifecycle.ts`(뜨는 시간 30초 · 0초 · 0초의 예시)이고, 파드의 한살이를 보지 않는 테스트는 `OLD_LIFECYCLE`(`src/sim/testing.ts`)을 덮어쓴다
     - **달라진 숫자**: 예시 아홉의 걸음마다의 처리 한도 · 나가는 양 · 대기열은 600초까지 앞과 같다. 달라진 것은 줄어든 뒤 빈 노드가 사라지는 때뿐이다("자동 확장하는 API" 9:00.05 → 9:05.05, "쉬다가 깨어나는 워커" 8:15.05 → 8:20.05). 둘 다 시험이 끝난 뒤다
+  - #408: 보기와 알아보기. 구현하며 정한 것
+    - **상태의 이름은 계산의 것과 같다**: `PodState` 가 `PodPhase` 넷에 `waiting`(Pending)을 더한 다섯이라 옮기는 표가 없다
+    - **있을 수 있는 상태는 한곳에서**: `src/cluster/podStates.ts` 의 `podStatesOf` 가 문서의 값과 지금 있는 파드로 넷 가운데 하나(`PLAIN_STATES` …)를 고른다. 범례의 말과 차례, "Running"이냐 "Running 1/1"이냐, "Running 4"냐 "Ready 4"냐가 모두 `ClusterData.states` 를 읽는다. 0초로 바꾼 뒤에도 앞의 값으로 끝나는 중인 파드가 남은 동안은 말이 있다
+    - **수에 붙는 말은 "Ready"**: "Running 4, 준비 전 2"는 준비 전인 것도 Running 이라 헷갈린다. `Running 0/1` 이 없는 문서는 요약 문장까지 앞과 같게 "Running 4"로 둔다. Service 의 한 줄은 스펙대로 늘 "Ready"다
+    - **안쪽 화면의 범례는 새로 생겼다**(`src/inside/PodLegend`): 전에는 막대의 범례뿐이었다. 견본은 등각 상자가 아니라 클러스터 칸의 네모(시안과 같다)이고 Pending 만 그림처럼 빨갛다. 단추 줄(`.wide-tools`)이 카드 곁의 폭에서 줄을 바꾼다
+    - **그래프의 "4+2"와 블록의 배지는 준비 전을 뜨는 중으로 센다**(`history.ts`): 임시로 두었던 것을 그대로 정했다. 스펙의 배지 규칙과 같고, 그래프에 말을 더하지 않는다
+    - **새 상자를 알아보는 법을 바꿨다**(`settled.ts`): 파드의 수로 세면, 끝난 파드의 자리에 같은 걸음에 다른 파드가 놓일 때(AC-6) 수가 그대로라 내려앉지 않는다. 앞의 모습과 차례로 짝지어(같은 Deployment, 상태는 한쪽으로만 간다) 남는 것이 새 파드이고, 그 번호가 그림의 key 다
+    - **Terminating 의 윤곽은 진한 것 `--color-ink-sub` · 옅은 것 `--color-edge`**: 둘 다 `--color-edge` 이면 고른 것과 갈리지 않는다. 면은 셋이 한 색이라 옅은 파드의 찬 상자와 갈린다
+    - **띠의 클러스터 칸은 높이가 그대로다**: 말이 다섯이면 폭 360 에서 두 줄에 들지 않아 범례가 세 줄이다. 칸을 그만큼(14px) 높이면 폭 390 의 캔버스가 예시의 구성도보다 낮아져 블록이 가운데에 놓이지 않는다(`initialViewport`). 그 한 줄은 노드 상자들의 자리에서 온다: 노드 한 줄의 묶음은 그대로 다 보인다
+    - **숫자 줄의 알아보기 단추**: `NumberLine.learn` → `NumberField` 의 `aside`. 슬라이더가 있는 줄에는 없다
 
 - 끝난 스펙: SPEC-010 클러스터 하나에 워크로드 여럿 (`docs/specs/SPEC-010-shared-cluster.md`, done 2026-12-23, 상위 이슈 #225, 하위 #226~#234, 수동 QA AC-26·43 의 눈으로 보기와 AC-44·45·46 이 남음 — `docs/qa-checklist.md`). v0.3 의 첫 단계. 시안 `docs/sian/workloads-v1.html`(https://claude.ai/artifact/5oPAQyye2DSnXhgt79BVrq)에서 셋 다 추천안: 틀은 저절로(클러스터 하나) · 고른 워크로드만 진하게 · Service 는 연결 선의 이름표. EKS 컴퓨트가 클러스터 하나의 Deployment 가 되고 노드는 클러스터의 것이 된다(저장 형식 판 5). 차례: #226 계산과 저장(바탕) → #227 도는 중 설정 · #228 클러스터 칸 · #230 틀과 고르기 · #232 Service 이름표(서로 겹치지 않음) → #229 말 · #231 클러스터 패널 · #233 예시 → #234 마무리
   - #226(PR #236): 클러스터 하나의 계산과 저장 형식 판 5. 문서에 `Architecture.cluster`(기본값 `DEFAULT_CLUSTER`), Deployment 인지는 `isDeployment` 하나로 묻는다. 파드는 만든 차례의 한 목록(`src/sim/cluster.ts`), `nextAutoscale` 이 걸음의 처음에 클러스터를 한 번 맞춘다(Deployment 마다 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기). 노드 목록은 `SimResult.cluster`, 요소에는 `unplaced`·`canGrow`. 명령 `setNodes`. v0.2 와 같은지는 `src/test/v02Runs.ts` 와 견준다(다시 만들지 않는다), v0.2.0 이 쓴 판 4 글자는 `src/test/savedV4.ts`. 예시 "쉬다가 깨어나는 워커"는 노드 최소 3·최대 20

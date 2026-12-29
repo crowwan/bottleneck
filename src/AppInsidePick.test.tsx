@@ -192,7 +192,7 @@ describe('SPEC-017 안에서 고르기 — 카드에서', () => {
 
   it('AC-24 클러스터 카드의 Deployment 줄을 누르면 그것이 골라지고 그림에서 그 파드만 진하다', () => {
     enter('sharedNodes')
-    expect(deploymentRows().map((row) => row.textContent)).toEqual([expect.stringMatching(/^.+ Running \d+$/), expect.stringMatching(/^.+ Running \d+$/)])
+    expect(deploymentRows().map((row) => row.textContent)).toEqual([expect.stringMatching(/^.+ Ready \d+$/), expect.stringMatching(/^.+ Ready \d+$/)])
     const [, second] = deploymentRows()
     fireEvent.click(found(second))
     const picked = found([...new Set(all('.inside-pod').map((pod) => pod.dataset.deployment))].find((id) => id !== undefined && podsOf(id).every((pod) => pod.dataset.other === undefined)))
@@ -238,7 +238,7 @@ describe('SPEC-017 안에서 고르기 — 카드에서', () => {
     fireEvent.click(card().getByRole('button', { name: '클러스터 설정' }))
     expect(card().queryByRole('button', { name: '클러스터' })).toBeNull()
     expect(screen.getAllByRole('img', { name: /^EKS 클러스터\. / })).toHaveLength(1)
-    expect(picture()).toHaveAccessibleName(/^EKS 클러스터\. 노드 1\. CPU \d+%, 메모리 \d+%\. API 서버 파드 Running 3/)
+    expect(picture()).toHaveAccessibleName(/^EKS 클러스터\. 노드 1\. CPU \d+%, 메모리 \d+%\. API 서버 파드 Ready 3/)
     expect(picture().closest('[aria-live]')).toBeNull()
 
     press('KeyE', 'e')
@@ -327,7 +327,7 @@ describe('SPEC-017 안쪽 화면 — 올리면 뜨는 정보', () => {
   it('파드 상자에는 이름 · 상태 · 요청량, 노드 판에는 CPU 와 메모리의 쓴 양과 줄 수 있는 양이 뜨고, 빈 곳에서는 없어진다', () => {
     enter()
     hover(found(all('.inside-pod')[0]))
-    expect(tip()).toBe('API 서버 · Running · 450m · 1,024Mi')
+    expect(tip()).toBe('API 서버 · Running 1/1 · 450m · 1,024Mi')
     // 바닥은 조각과 카드보다 아래에 쌓인다. 정보가 그 밑으로 들어가지 않게 바깥에 그린다
     expect(region('캔버스').closest('.floating-area')).not.toContainElement(screen.getByRole('tooltip'))
     hover(plate(1))

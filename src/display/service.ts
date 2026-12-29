@@ -1,5 +1,5 @@
 // 계산 결과 → Service 이름표와 연결에 올리면 뜨는 정보의 글자 (SPEC-010 "Service 이름표")
-// Service 는 Deployment 로 들어오는 호출을 Running 인 파드에 나눠 주는 것이다(SPEC-022 부터 준비된 것만). 계산에 따로 있는 것이 아니라 지금 파드 수를 보이게 할 뿐이다
+// Service 는 Deployment 로 들어오는 호출을 Ready 인 파드에 나눠 주는 것이다. 계산에 따로 있는 것이 아니라 지금 파드 수를 보이게 할 뿐이다
 import { tipWords } from '../language/words/tips'
 import { connectionMode, type Architecture } from '../sim/architecture'
 import { isDeployment } from '../sim/products'
@@ -21,10 +21,10 @@ export function servicesOf(architecture: Architecture, result: SimResult): Map<s
     const to = elements.get(connection.to)
     if (from === undefined || to === undefined || !isDeployment(to)) continue
     if (connectionMode(from.kind, to.kind) !== 'call') continue
-    const { running, total } = podsOf(result.elements.get(to.id))
+    const { ready, total } = podsOf(result.elements.get(to.id))
     services.set(connection.id, {
-      label: `Service ${formatWhole(running)}/${formatWhole(total)}`,
-      line: tipWords().service(formatWhole(total), formatWhole(running)),
+      label: `Service ${formatWhole(ready)}/${formatWhole(total)}`,
+      line: tipWords().service(formatWhole(total), formatWhole(ready)),
     })
   }
   return services
@@ -35,8 +35,8 @@ export function sameService(a: ServiceText, b: ServiceText): boolean {
 }
 
 // Ready 인 파드 수와 replicas(Terminating 을 뺀 수). 멈춘 동안 놓았거나 제품을 바꿔 아직 클러스터에 들어오지 않은 것(자리 없는 수가 null)은 파드가 없다
-function podsOf(result: ElementResult | undefined): { running: number; total: number } {
-  if (result === undefined || result.unplaced === null) return { running: 0, total: 0 }
-  const running = result.count ?? 0
-  return { running, total: running + (result.starting ?? 0) + (result.notReady ?? 0) + result.unplaced }
+function podsOf(result: ElementResult | undefined): { ready: number; total: number } {
+  if (result === undefined || result.unplaced === null) return { ready: 0, total: 0 }
+  const ready = result.count ?? 0
+  return { ready, total: ready + (result.starting ?? 0) + (result.notReady ?? 0) + result.unplaced }
 }

@@ -2,8 +2,8 @@
 // 숫자와 상태만 넘긴다: 화면의 글자는 clusterText.ts 가 만들고, 요약 문장만 받는 쪽(clusterView.ts)이 채운다
 import type { InstanceType, PodRequests, RegionCode } from '../sim/architecture'
 
-// 파드의 세 상태: Running / ContainerCreating / Pending(노드 밖)
-export type PodState = 'running' | 'starting' | 'waiting'
+// 파드의 다섯 상태(SPEC-022): Running 1/1 / ContainerCreating / Running 0/1 / Pending(노드 밖) / Terminating
+export type PodState = 'running' | 'starting' | 'notReady' | 'waiting' | 'terminating'
 
 // 파드 칸 하나. 같은 Deployment 의 같은 상태면 같은 객체다
 export type ClusterPod = {
@@ -22,7 +22,7 @@ export type ClusterNode = {
   readonly number: number // 뜬 차례의 번호("노드 2"). 가용 영역도 이 번호로 정해진다
   readonly ready: boolean // 뜬 것인가. 뜨는 중이면 번호 대신 "뜨는 중"
   readonly usage: ResourceUsage
-  readonly pods: readonly ClusterPod[] // 놓인 파드 모두, 놓인 차례. 칸은 MAX_NODE_PODS 개까지 그린다
+  readonly pods: readonly ClusterPod[] // 놓인 파드 모두(Terminating 도), 놓인 차례. 칸은 MAX_NODE_PODS 개까지 그린다
 }
 
 // 걸린 까닭: 파드 최대 / 노드 최대 / 빈 노드에도 들어가지 않는 파드가 있다
@@ -42,6 +42,7 @@ export type ClusterData = {
   readonly nodes: readonly ClusterNode[] // 클러스터의 모든 노드, 번호 차례. 칸은 모든 Deployment 의 파드다(SPEC-010)
   readonly waiting: number // 클러스터의 자리 없는 파드 수(모든 Deployment)
   readonly waitingPods: readonly ClusterPod[] // 그 가운데 칸으로 그릴 것, 만든 차례. MAX_WAITING_PODS 개까지
+  readonly states: readonly PodState[] // 이 문서의 파드에 있을 수 있는 상태, 범례의 차례(SPEC-022). notReady 가 없으면 running 의 말은 "Running 1/1"이 아니라 "Running"이다
   readonly deployments: readonly string[] // 클러스터의 Deployment 들의 id, 요소 목록의 차례. 파드가 없는 것도 있다
   readonly workloads: ReadonlyArray<WorkloadCounts & { readonly id: string }> // 그 Deployment 들의 파드 수, 같은 차례
   readonly hasOthers: boolean // 고른 것 말고 다른 Deployment 가 있는가. 범례에 "다른 워크로드"

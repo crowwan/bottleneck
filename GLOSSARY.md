@@ -127,6 +127,7 @@
 | 줄이기까지 · 부르기까지 · 빈 노드를 지우기까지 | Scale-down delay · Provisioning delay · Empty-node delay | |
 | 파드가 뜨는 시간 · 노드가 뜨는 시간 | Pod startup time · Node startup time | |
 | 파드의 한살이 · 준비까지 · 끝나는 시간 | Pod lifecycle · Readiness delay · Termination time | 카드의 묶음과 칸 |
+| 준비 전 | Not ready | 수 앞에 붙는 `Running 0/1` 의 말(SPEC-022). `Ready` · `Running 0/1` · `Running 1/1` · `Terminating` 은 두 언어가 같다 |
 | 준비 확인 · 받기까지 · 끝나는 데 | Readiness probe · Ready in · terminates in | 뒤의 둘은 접힌 한 줄 |
 | 쉬는 중 · 늘리는 중 | Scaled to zero · Scaling up | 배지 |
 | 층: 바깥 · 안, 들어가기 | Diagram · Inside the cluster, Enter cluster | |

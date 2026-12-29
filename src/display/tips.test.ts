@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { PRODUCTS, seoulOnly } from '../sim/products'
-import { readResult } from '../sim/step'
+import { readResult, type ElementResult } from '../sim/step'
 import { compute, connect, externalApi, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { blocksOf } from './blocks'
@@ -311,6 +311,17 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 올리면 뜨는 정보의 파
   it('AC-16 ContainerCreating·Pending 은 있는 것만 붙는다', () => {
     expect(clusterRows(rowsOf(growingApi(true), 2, 'api'))).toEqual([['파드', '6 · ContainerCreating 2'], ['노드', '2']])
     expect(clusterRows(rowsOf(growingApi(true), 3, 'api'))).toEqual([['파드', '6 · ContainerCreating 2 · Pending 1'], ['노드', '2 · 뜨는 중 1']])
+  })
+
+  it('SPEC-022 AC-13 파드 줄은 Ready 의 수 · ContainerCreating · 준비 전 · Pending · Terminating 차례이고 0 인 것은 없다', () => {
+    const architecture = growingApi(false)
+    const result = readResult(run(architecture, 1))
+    const podsWith = (counts: Partial<ElementResult>) => {
+      const elements = new Map([...result.elements].map(([id, values]) => [id, id === 'api' ? { ...values, ...counts } : values]))
+      return clusterRows(tipOf(architecture, { ...result, elements }, 'api')?.rows ?? [])[0]
+    }
+    expect(podsWith({ count: 6, starting: 1, notReady: 2, unplaced: 3, terminating: 4 })).toEqual(['파드', '6 · ContainerCreating 1 · 준비 전 2 · Pending 3 · Terminating 4'])
+    expect(podsWith({ count: 0, terminating: 4 })).toEqual(['파드', '0 · Terminating 4'])
   })
 
   it('AC-16 자동 확장을 꺼도 파드 줄과 노드 줄이 보인다', () => {

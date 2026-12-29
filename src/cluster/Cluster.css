@@ -193,7 +193,7 @@
   line-height: var(--pod-size);
 }
 
-/* 파드 칸: 채움 / 빗금 / 테두리만 / 주황 점선. 색을 못 봐도 모양으로 갈린다 */
+/* 파드 칸: 채움(Running 1/1) / 빗금(ContainerCreating) / 빈 실선(Running 0/1) / 주황 점선(Pending) / 회색 면에 점선(Terminating). 색을 못 봐도 모양으로 갈린다 */
 .pod {
   flex: none;
   width: var(--pod-size);
@@ -216,6 +216,16 @@
 .pod[data-pod='starting'] {
   border-color: var(--color-ink);
   background: repeating-linear-gradient(135deg, var(--color-ink) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
+}
+
+.pod[data-pod='notReady'] {
+  border-color: var(--color-ink);
+  background: var(--color-block);
+}
+
+.pod[data-pod='terminating'] {
+  border: var(--border-w-thin) dashed var(--color-pod-gone-line);
+  background: var(--color-pod-gone);
 }
 
 .pod[data-pod='waiting'] {
@@ -290,11 +300,12 @@
   cursor: help;
 }
 
-/* 범례: 늘 두 줄. 앞의 두 칸에 말(Running · ContainerCreating / Pending · 다른 워크로드), 셋째 칸에 막대 둘의 이름이 상자에서처럼 위아래로.
+/* 범례: 말이 셋이면 두 줄, 더 많으면(SPEC-022) 세 줄이고 그 한 줄은 가운데에서 온다(노드 한 줄의 묶음은 다 보인다). 앞의 두 칸에 말(Running · ContainerCreating / Pending · 다른 워크로드), 셋째 칸에 막대 둘의 이름이 상자에서처럼 위아래로.
  * 글자의 폭에 따라 감기면 가운데의 높이가 글꼴마다 달라진다. 말이 셋이어도 둘째 줄의 자리는 있다 */
 .cluster-legend {
   display: grid;
   flex: none;
+  grid-template-rows: repeat(2, 1lh);
   grid-template-columns: repeat(2, max-content) minmax(0, max-content);
   gap: 0 var(--space-gutter);
   line-height: 1;

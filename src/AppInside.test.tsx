@@ -9,6 +9,7 @@ import { createElement } from './sim/products'
 import { graphButton, openGroup, queryCard } from './test/frame'
 import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility, type ManualFrames } from './test/frames'
 import { memoryStorage } from './test/storage'
+import { beforeLifecycle } from './test/examplesBeforeLifecycle'
 import { documentFromExample } from './workspace/document'
 
 const EXAMPLE = documentFromExample(exampleById('autoscaleApi'))
@@ -367,5 +368,28 @@ describe('SPEC-017 들어가고 나오기 — 안에서의 조각', () => {
     fireEvent.click(frameEnter())
     expect(screen.getByText('CPU')).toBeInTheDocument()
     expect(screen.getByText('메모리')).toBeInTheDocument()
+  })
+})
+
+describe('SPEC-022 안쪽 화면의 파드의 범례', () => {
+  const WORDS = ['Pending', 'ContainerCreating', 'Running 0/1', 'Running 1/1', 'Terminating']
+  const shown = () => ['Running', ...WORDS].filter((word) => screen.queryByText(word, { selector: '.cluster-word' }) !== null)
+
+  it('AC-12 들어가면 다섯 말이 있고 올리면 한 줄이 뜬다. 나오면 없다', () => {
+    renderApp()
+    expect(shown()).toEqual([])
+    fireEvent.click(frameEnter())
+    expect(shown()).toEqual(WORDS)
+    fireEvent.pointerEnter(screen.getByText('Terminating'), { clientX: 10, clientY: 10 })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('지워지는 중이다. 요청은 받지 않고, 끝날 때까지 노드의 자리를 차지한다')
+    pressE()
+    expect(shown()).toEqual([])
+  })
+
+  it('AC-12 준비까지와 끝나는 시간이 모두 0초인 문서에는 앞 버전처럼 없다', () => {
+    renderApp({ change: beforeLifecycle })
+    fireEvent.click(frameEnter())
+    expect(shown()).toEqual([])
+    expect(screen.getByText('CPU', { selector: '.bar-legend *' })).toBeInTheDocument()
   })
 })

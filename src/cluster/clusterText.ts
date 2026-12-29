@@ -8,9 +8,14 @@ import { clusterWords } from '../language/words/cluster'
 import type { RegionCode } from '../sim/architecture'
 import { REGION_INFO, zonePrefixOf } from '../sim/regions'
 import type { CappedBy, ClusterData, ClusterNode, ClusterPod, PodState, ResourceUsage, WorkloadCounts } from './clusterData'
+import { PLAIN_STATES } from './podStates'
 
-// 파드의 상태. 범례(설명도)·올리면 뜨는 정보·요약 문장·"Pending N" 이 같이 쓴다
-export const POD_WORDS: Readonly<Record<PodState, K8sWord>> = { running: K8S_WORDS.running, starting: K8S_WORDS.containerCreating, waiting: K8S_WORDS.pending }
+const POD_WORDS: Readonly<Record<PodState, K8sWord>> = { running: K8S_WORDS.ready, starting: K8S_WORDS.containerCreating, notReady: K8S_WORDS.notReady, waiting: K8S_WORDS.pending, terminating: K8S_WORDS.terminating }
+
+// 파드의 상태. 범례(설명도)·올리면 뜨는 정보·"Pending N" 이 같이 쓴다. 준비 확인이 없는 문서의 도는 파드는 "Running 1/1"이 아니라 "Running"이다(SPEC-022)
+export function podWordOf(state: PodState, states: ClusterData['states']): K8sWord {
+  return state === 'running' && !states.includes('notReady') ? K8S_WORDS.running : POD_WORDS[state]
+}
 // 걸린 까닭. Pending 줄과 요약 문장이 같이 쓴다
 export function capLabel(cappedBy: CappedBy): string {
   return clusterWords().caps[cappedBy]
@@ -65,16 +70,26 @@ export function nodeCountsText(nodes: readonly Pick<ClusterNode, 'ready'>[]): st
   return [words.readyCount(formatWhole(ready)), ...(starting > 0 ? [words.startingCount(formatWhole(starting))] : [])].join(' · ')
 }
 
-// 노드에 놓인 파드를 Deployment 마다 센 것(뜨는 중인 파드도 놓인 것이다). 차례는 먼저 놓인 것부터
-export function podsPerDeployment(pods: readonly ClusterPod[]): { id: string; name: string; count: number }[] {
-  const counts = new Map<string, { id: string; name: string; count: number }>()
-  for (const { deployment, workload } of pods) counts.set(deployment, { id: deployment, name: workload, count: (counts.get(deployment)?.count ?? 0) + 1 })
+// 노드에 놓인 파드를 Deployment 마다 센 것(뜨는 중인 파드도 놓인 것이다). Terminating 은 파드의 수에 들지 않지만 자리를 쥐고 있어 따로 센다. 차례는 먼저 놓인 것부터
+export function podsPerDeployment(pods: readonly ClusterPod[]): { id: string; name: string; count: number; terminating: number }[] {
+  const counts = new Map<string, { id: string; name: string; count: number; terminating: number }>()
+  for (const { deployment, workload, state } of pods) {
+    const { count, terminating } = counts.get(deployment) ?? { count: 0, terminating: 0 }
+    const gone = state === 'terminating'
+    counts.set(deployment, { id: deployment, name: workload, count: count + (gone ? 0 : 1), terminating: terminating + (gone ? 1 : 0) })
+  }
   return [...counts.values()]
 }
 
-// 파드 칸에 올리면 뜨는 정보: "api · Running · 450m · 1,024Mi"
-export function podTipOf({ workload, state, requests }: ClusterPod): string {
-  return [workload, POD_WORDS[state].word, resourceText('cpu', requests.cpu), resourceText('memory', requests.memory)].join(' · ')
+// 노드의 카드에서 Deployment 이름 뒤의 값: "파드 3", "파드 3 · Terminating 1"
+export function placedPodsText({ count, terminating }: { count: number; terminating: number }): string {
+  const placed = clusterWords().pods(formatWhole(count))
+  return terminating === 0 ? placed : `${placed} · ${K8S_WORDS.terminating.word} ${formatWhole(terminating)}`
+}
+
+// 파드 칸에 올리면 뜨는 정보: "api · Running 1/1 · 450m · 1,024Mi"
+export function podTipOf({ workload, state, requests }: ClusterPod, states: ClusterData['states']): string {
+  return [workload, podWordOf(state, states).word, resourceText('cpu', requests.cpu), resourceText('memory', requests.memory)].join(' · ')
 }
 
 // 쓴 양과 줄 수 있는 양: "1,800m / 1,930m"
@@ -118,25 +133,33 @@ type SummaryCounts = {
   readonly startingNodes: number
   readonly usage: ResourceUsage // 클러스터 전체의 채움(SPEC-012)
   readonly workloads: readonly WorkloadCounts[]
+  readonly states?: ClusterData['states'] // 없으면 준비 확인도 끝나는 시간도 없는 문서의 것
   readonly cappedBy: CappedBy | null
 }
 
 // 요약 문장. Deployment 는 받은 차례로 넷까지 읽고 나머지는 "외 N개"
-export function summaryOf({ name = clusterNameOf(null), readyNodes, startingNodes, usage, workloads, cappedBy }: SummaryCounts): string {
+export function summaryOf({ name = clusterNameOf(null), readyNodes, startingNodes, usage, workloads, states = PLAIN_STATES, cappedBy }: SummaryCounts): string {
   const words = clusterWords()
   const rest = workloads.length - MAX_SUMMARY_WORKLOADS
   return [
     name,
     `${words.nodes(formatWhole(readyNodes))}${startingNodes > 0 ? `, ${words.starting} ${formatWhole(startingNodes)}` : ''}`,
     usageTexts(usage).join(', '),
-    ...workloads.slice(0, MAX_SUMMARY_WORKLOADS).map((workload) => words.workload(workload.name, podCountsText(workload))),
+    ...workloads.slice(0, MAX_SUMMARY_WORKLOADS).map((workload) => words.workload(workload.name, podCountsText(workload, states))),
     ...(rest > 0 ? [words.moreWorkloads(String(rest))] : []),
     ...(cappedBy === null ? [] : [capLabel(cappedBy)]),
   ].join('. ')
 }
 
-// "Running 4, Pending 2". 0 인 것은 빼고, 파드가 하나도 없으면 "0"
-export function podCountsText(counts: Readonly<Record<PodState, number>>): string {
-  const states = (['running', 'starting', 'waiting'] as const).filter((state) => counts[state] > 0)
-  return states.length === 0 ? '0' : states.map((state) => `${POD_WORDS[state].word} ${formatWhole(counts[state])}`).join(', ')
+// "Ready 4, 준비 전 1, Pending 2". 0 인 것은 빼고, 파드가 하나도 없으면 "0". 뒤에 수가 붙어 "Running 0/1 2"로 읽히지 않게 두 Running 은 말이 다르다. 준비 확인이 없는 문서는 "Running 4"다
+export function podCountsText(counts: Readonly<Record<PodState, number>>, states: ClusterData['states']): string {
+  const labels: Readonly<Record<PodState, string>> = {
+    running: states.includes('notReady') ? 'Ready' : K8S_WORDS.running.word,
+    starting: K8S_WORDS.containerCreating.word,
+    notReady: clusterWords().notReady,
+    waiting: K8S_WORDS.pending.word,
+    terminating: K8S_WORDS.terminating.word,
+  }
+  const shown = (['running', 'starting', 'notReady', 'waiting', 'terminating'] as const).filter((state) => counts[state] > 0)
+  return shown.length === 0 ? '0' : shown.map((state) => `${labels[state]} ${formatWhole(counts[state])}`).join(', ')
 }

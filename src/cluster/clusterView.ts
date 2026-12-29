@@ -1,7 +1,7 @@
 // 결과의 클러스터 → 클러스터 칸이 그릴 값 (SPEC-006·SPEC-012 "클러스터 칸"). React 를 모르는 순수 함수.
 // 어느 Deployment 를 골랐는지, 걸린 까닭, 요약 문장도 여기서 정한다
 import type { Architecture, ComputeElement, PodRequests, RegionCode, SimElement } from '../sim/architecture'
-import { pendingIn, podsIn, type ClusterResult, type PodPhase } from '../sim/cluster'
+import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
 import { INSTANCES } from '../sim/instances'
 import { regionLabelOf } from '../display/regionNames'
 import { deploymentsIn, isDeployment } from '../sim/products'
@@ -11,6 +11,7 @@ import { getLanguage, type Language } from '../language/language'
 import { createShownClusterReader, isNodeCapped, oversizedIn, type ClusterArchitectures, type ShownCluster } from '../display/shownCluster'
 import { MAX_WAITING_PODS, type CappedBy, type ClusterData, type ClusterPod, type PodState } from './clusterData'
 import { summaryOf } from './clusterText'
+import { PLAIN_STATES, podStatesOf } from './podStates'
 
 // 고른 요소가 Deployment(EKS)면 그것. 자동 확장을 꺼도 칸이 있다
 export function pickedClusterOf(picked: SimElement | null): ComputeElement | null {
@@ -40,9 +41,10 @@ export function createClusterReader(): (picked: ComputeElement | null, architect
     const cappedBy = cappedByOf(shown, deployment, (deployment && result.elements.get(deployment.id)?.utilization) ?? null)
     const workloads = workloadsOf(shown, architectures.current, result)
     const name = clusterNameOf(regionLabelOf(architectures.current, region.id))
+    const states = podStatesOf(architectures.current, cluster)
     const language = getLanguage() // 요약 문장과 이름의 글자가 든다
-    const same = last !== null && last.language === language && last.name === name && last.pickedId === pickedId && last.cluster === cluster && last.data.cappedBy === cappedBy && last.data.regionCode === region.code && sameWorkloads(last.workloads, workloads, pickedId)
-    const data = last !== null && same ? last.data : clusterDataOf(cluster, workloads, pickedId, cappedBy, region.code, name)
+    const same = last !== null && last.language === language && last.name === name && last.pickedId === pickedId && last.cluster === cluster && last.data.cappedBy === cappedBy && last.data.regionCode === region.code && last.data.states === states && sameWorkloads(last.workloads, workloads, pickedId)
+    const data = last !== null && same ? last.data : clusterDataOf(cluster, workloads, pickedId, cappedBy, region.code, name, states)
     last = { language, name, pickedId, cluster, workloads, data }
     return data
   }
@@ -61,15 +63,15 @@ function sameWorkloads(before: readonly Workload[], after: readonly Workload[], 
 
 // picked: 고른 Deployment 의 id. 그 파드만 진하고 나머지는 옅다(머리의 파드 수도 그것의 것). null(클러스터를 고름)이면 모두 진하다.
 // 노드 수·자리 없는 묶음·요약 문장은 늘 클러스터의 것이다(SPEC-010)
-export function clusterDataOf(cluster: ClusterResult, workloads: readonly Workload[], picked: string | null, cappedBy: CappedBy | null, regionCode: RegionCode, name = clusterNameOf(null)): ClusterData {
+export function clusterDataOf(cluster: ClusterResult, workloads: readonly Workload[], picked: string | null, cappedBy: CappedBy | null, regionCode: RegionCode, name = clusterNameOf(null), states = PLAIN_STATES): ClusterData {
   const { instanceType, nodes, pending } = cluster
   const { allocatable } = INSTANCES[instanceType]
   const ready = nodes.filter(({ up }) => up)
   const readyNodes = ready.length
   const usage = { used: sumOf(ready.map(({ used }) => used)), allocatable: { cpu: allocatable.cpu * readyNodes, memory: allocatable.memory * readyNodes } }
   const counts = workloads.map(({ id, name }) => {
-    const { count, starting, notReady, unplaced } = podsIn(cluster, id)
-    return { id, name, running: count, starting: starting + notReady, waiting: unplaced }
+    const { count, starting, notReady, unplaced, terminating } = podsIn(cluster, id)
+    return { id, name, running: count, starting, notReady, waiting: unplaced, terminating }
   })
   const shown = counts.filter(({ id }) => picked === null || id === picked)
   const podsOf = new Map(workloads.map((workload) => [workload.id, podsByState(workload, picked !== null && workload.id !== picked)]))
@@ -86,28 +88,26 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
       number,
       ready: up,
       usage: { used, allocatable },
-      pods: pods.flatMap(({ deployment, phase }) => (phase === 'terminating' ? [] : podOf(deployment, SHOWN_AS[phase]))),
+      pods: pods.flatMap(({ deployment, phase }) => podOf(deployment, phase)),
     })),
     waiting: pendingIn(pending),
     waitingPods: firstPending(pending, MAX_WAITING_PODS).flatMap((deployment) => podOf(deployment, 'waiting')),
+    states,
     deployments: workloads.map(({ id }) => id),
     workloads: counts,
     hasOthers: counts.length > shown.length,
-    summary: summaryOf({ name, readyNodes, startingNodes: nodes.length - readyNodes, usage, workloads: counts, cappedBy }),
+    summary: summaryOf({ name, readyNodes, startingNodes: nodes.length - readyNodes, usage, workloads: counts, states, cappedBy }),
   }
 }
-
-// 새 상태의 모양은 #408 이 그린다. 그때까지 준비 전인 파드는 뜨는 중으로 보이고 Terminating 은 그리지 않는다(노드의 막대는 그 요청량을 찬 것으로 센다)
-const SHOWN_AS: Readonly<Record<Exclude<PodPhase, 'terminating'>, PodState>> = { starting: 'starting', notReady: 'starting', running: 'running' }
 
 function sumOf(amounts: readonly PodRequests[]): PodRequests {
   return amounts.reduce((total, { cpu, memory }) => ({ cpu: total.cpu + cpu, memory: total.memory + memory }), { cpu: 0, memory: 0 })
 }
 
-// Deployment 하나의 파드 칸 셋. 칸마다 새로 만들지 않고 이것을 나눠 쓴다
+// Deployment 하나의 파드 칸, 상태마다 하나. 칸마다 새로 만들지 않고 이것을 나눠 쓴다
 function podsByState({ id, name, down, requests }: Workload, other: boolean): Record<PodState, ClusterPod> {
   const pod = (state: PodState): ClusterPod => ({ deployment: id, workload: name, state, other, down: state === 'running' && down && !other, requests })
-  return { running: pod('running'), starting: pod('starting'), waiting: pod('waiting') }
+  return { running: pod('running'), starting: pod('starting'), notReady: pod('notReady'), waiting: pod('waiting'), terminating: pod('terminating') }
 }
 
 // 자리 없는 파드 가운데 앞의 max 개가 어느 Deployment 의 것인가, 만든 차례. 수가 100만이어도 max 개만 만든다
@@ -137,7 +137,7 @@ function isPodCapped(cluster: ClusterResult, { id, settings: { autoscale } }: Co
   return count + starting + notReady + unplaced >= autoscale.max
 }
 
-// 클러스터를 고른 패널의 파드 수: 모든 Deployment 의 Running 인 파드(클러스터를 고른 칸의 머리와 같은 수). Deployment 가 없으면 0
+// 클러스터를 고른 패널의 파드 수: 모든 Deployment 의 Ready 인 파드(클러스터를 고른 칸의 머리와 같은 수). Deployment 가 없으면 0
 export function createRunningPodsReader(): (architectures: ClusterArchitectures, result: SimResult) => number {
   const readShown = createShownClusterReader()
   return (architectures, result) => {

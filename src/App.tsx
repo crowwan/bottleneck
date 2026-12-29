@@ -58,6 +58,7 @@ import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { BarLegend } from './inside/BarLegend'
 import type { InsideHandle } from './inside/InsideStage'
 import { LiveInside } from './inside/LiveInside'
+import { LivePodLegend } from './inside/PodLegend'
 import { CLUSTER_PICK, pickOf, remainingPick, selectionOfPick, type InsidePick } from './inside/insidePick'
 import { layerDuration } from './layout/layerMotion'
 import { Sheet } from './layout/Sheet'
@@ -975,6 +976,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         }
         tools={
           <>
+            {insideRegion !== null && <LivePodLegend loop={loop} region={insideRegion} />}
             {inside && <BarLegend />}
             <CanvasButtons onFitView={fitView} onTidy={inside ? undefined : tidy} onLeave={inside ? leaveCluster : undefined} />
           </>

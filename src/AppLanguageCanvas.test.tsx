@@ -152,7 +152,7 @@ describe('SPEC-021 영어로 보기 — 멈춘 채로 바꾼 캔버스', () => {
     toEnglish()
 
     expect(within(document.body).getByRole('button', { name: 'Back to diagram' })).toBeInTheDocument()
-    expect(inside()?.querySelector('svg')).toHaveAccessibleName(/^EKS cluster\. Nodes \d.*\. CPU \d+%, Memory \d+%\. API 서버 pods Running \d/)
+    expect(inside()?.querySelector('svg')).toHaveAccessibleName(/^EKS cluster\. Nodes \d.*\. CPU \d+%, Memory \d+%\. API 서버 pods Ready \d/)
     expect(inside()).toHaveTextContent(/Node 1/)
     expect(koreanLeft(inside(), names)).toEqual([])
     expect(koreanLeft(document.querySelector('.bar-legend'))).toEqual([])

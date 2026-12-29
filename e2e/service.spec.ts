@@ -188,7 +188,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
     await expect(labelsOf(page)).toBeVisible()
   })
 
-  test('AC-22 늘리는 동안 N 은 Running, M 은 만들어진 파드 모두이고, 꺼내기 연결에는 붙지 않는다', async ({ page }) => {
+  test('AC-22 늘리는 동안 N 은 Ready, M 은 만들어진 파드 모두이고, 꺼내기 연결에는 붙지 않는다', async ({ page }) => {
     const user = source('사용자', 0, 0, 5000)
     const api = deployment('api', 'api', 200, 0, { enabled: true }, {})
     const queue = { id: 'queue', kind: 'queue', product: 'sqs', name: '큐', x: 400, y: 0, settings: { maxWait: 60 } }
@@ -202,14 +202,14 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
 
     const { middle } = await lineOf(page, '호출: 사용자에서 api까지')
     await page.mouse.move(middle.x, middle.y)
-    await expect(page.getByRole('tooltip')).toContainText('Service — 파드 30개 가운데 Running 2개가 받는다')
+    await expect(page.getByRole('tooltip')).toContainText('Service — 파드 30개 가운데 Ready 2개가 받는다')
   })
 
   test('AC-23 연결에 올리면 Service 의 한 줄이 뜨고 벗어나면 사라진다. Service 가 없는 호출에는 그 줄 없이 흐르는 양만 뜬다(SPEC-015)', async ({ page }) => {
     const { middle } = await lineOf(page, LINE)
     await page.mouse.move(middle.x, middle.y)
     await expect(page.getByRole('tooltip')).toContainText('ALB → API 서버')
-    await expect(page.getByRole('tooltip')).toContainText('Service — 파드 16개 가운데 Running 16개가 받는다')
+    await expect(page.getByRole('tooltip')).toContainText('Service — 파드 16개 가운데 Ready 16개가 받는다')
 
     const other = await lineOf(page, '호출: 작업 처리에서 외부 AI API까지')
     await page.mouse.move(other.middle.x, other.middle.y)
@@ -231,7 +231,7 @@ test.describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service �
       expect(label.x + label.width).toBeLessThanOrEqual(390)
       const { middle } = await lineOf(page, LINE)
       await page.touchscreen.tap(middle.x, middle.y)
-      await expect(page.getByRole('tooltip')).toContainText('Running 16개가 받는다', { timeout: 500 })
+      await expect(page.getByRole('tooltip')).toContainText('Ready 16개가 받는다', { timeout: 500 })
     }).toPass()
 
     const canvas = await boxOf(canvasOf(page))

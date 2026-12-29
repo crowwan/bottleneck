@@ -74,7 +74,7 @@ test.describe('SPEC-017 안에서 고르기 — 눌리는 자리', () => {
     await enter(page)
     const pod = await boxOf(podsOf(page).last())
     await page.mouse.move(pod.x + pod.width / 2, pod.y + pod.height / 2)
-    await expect(page.getByRole('tooltip')).toHaveText(/ · Running · [\d,]+m · [\d,]+Mi$/)
+    await expect(page.getByRole('tooltip')).toHaveText(/ · Running 1\/1 · [\d,]+m · [\d,]+Mi$/)
     const tip = await boxOf(page.getByRole('tooltip'))
     expect(Math.abs(tip.x - pod.x)).toBeLessThan(80)
     await page.mouse.move(1100, 120)

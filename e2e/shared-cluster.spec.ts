@@ -77,7 +77,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     // 노드 셋(열두 자리)에 API 서버 6 과 워커 6, 워커 둘은 자리가 없다
     await openShared(page, { api: 6, worker: 8, nodeMax: 3 })
     const [ink, faint, warn] = await Promise.all(['--color-ink', '--color-pod-other', '--color-warn'].map((token) => colorOf(page, token)))
-    const summary = 'EKS 클러스터. 노드 3. CPU 93%, 메모리 54%. API 서버 파드 Running 6. 워커 파드 Running 6, Pending 2. 노드 최대'
+    const summary = 'EKS 클러스터. 노드 3. CPU 93%, 메모리 54%. API 서버 파드 Ready 6. 워커 파드 Ready 6, Pending 2. 노드 최대'
 
     await pick(page, 'API 서버')
     await expect(clusterOf(page)).toHaveAccessibleName(summary)
@@ -114,8 +114,8 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     await pick(page, 'API 서버')
     const tip = page.getByRole('tooltip')
     const cases = [
-      [podsOf(page, 'running', 'picked').first(), 'API 서버 · Running · 450m · 1,024Mi'],
-      [podsOf(page, 'running', 'other').first(), '워커 · Running · 450m · 1,024Mi'],
+      [podsOf(page, 'running', 'picked').first(), 'API 서버 · Running 1/1 · 450m · 1,024Mi'],
+      [podsOf(page, 'running', 'other').first(), '워커 · Running 1/1 · 450m · 1,024Mi'],
     ] as const
     for (const [cell, text] of cases) {
       await cell.hover()
@@ -148,7 +148,7 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
       }
     }
     const area = await boxOf(cluster)
-    for (const label of ['Running', 'ContainerCreating', 'Pending', '다른 워크로드']) {
+    for (const label of ['Pending', 'ContainerCreating', 'Running 0/1', 'Running 1/1', 'Terminating', '다른 워크로드']) {
       const box = await boxOf(cluster.getByText(label, { exact: true }))
       expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width)
       expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 0.5)
@@ -160,7 +160,9 @@ test.describe('SPEC-010 클러스터 칸 — 고른 워크로드만 진하게', 
     await pick(page, 'API 서버')
     const tip = page.getByRole('tooltip')
     for (const [word, hint] of [
-      ['Running', '처리 한도에 드는 파드'],
+      ['Running 0/1', '컨테이너는 떴지만 준비 확인(readinessProbe)을 지나기 전이다. Service 가 아직 요청을 보내지 않는다'],
+      ['Running 1/1', '준비 확인을 지났다(Ready). Service 가 요청을 보낸다'],
+      ['Terminating', '지워지는 중이다. 요청은 받지 않고, 끝날 때까지 노드의 자리를 차지한다'],
       ['ContainerCreating', '노드에 놓였고 파드가 뜨는 시간이 지나는 중'],
       ['Pending', '만들어졌지만 놓일 노드가 없는 파드'],
     ]) {
