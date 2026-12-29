@@ -6,7 +6,7 @@ export const ENGLISH: readonly ReleaseNote[] = [
   {
     version: '0.6',
     name: 'In English',
-    date: '2026-12-28',
+    date: '2026-12-29',
     lead: 'The app now opens in Korean or English. It follows your browser\'s language at first, and a button in the palette switches the language while everything on screen stays as it is.',
     features: [
       {
@@ -31,7 +31,7 @@ export const ENGLISH: readonly ReleaseNote[] = [
       },
       {
         title: 'Long text',
-        text: 'English wording is longer, so on the English screen the controls at the bottom and the summary at the top grow to fit their text. Text is cut with "…" only when the window is too narrow or a name is very long; hover it or move to it with Tab to see the whole thing. Numbers are never cut.',
+        text: 'English wording is longer, so on the English screen the controls at the bottom and the summary at the top grow to fit their text. Text is cut with "…" only when the window is too narrow or a name is long; hover it or move to it with Tab to see the whole thing. Numbers are never cut.',
       },
     ],
     also: 'The Korean screen is the same as in the previous version, except that the kinds in the palette sit slightly closer together. Saved documents and exported files open in both v0.5 and v0.6. The language you pick is not stored in files; it stays in your browser.',
