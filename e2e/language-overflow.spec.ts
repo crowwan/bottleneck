@@ -255,17 +255,40 @@ test.describe('SPEC-021 말줄임된 글자의 전체', () => {
     await page.keyboard.press('Escape')
     await expect(tip(page)).toHaveCount(0)
 
+    // 넓은 화면에서는 메뉴가 늘어나 예시의 줄이 다 보인다(SPEC-024). 말줄임되는 것은 이름의 길이에 끝이 없는 방금 것의 줄이다
     await page.setViewportSize({ width: 1280, height: 720 })
+    const longName = 'Checkout, orders, notifications, settlement, search indexing and recommendations in one service'
+    const menu = page.getByRole('group', { name: 'Document menu' })
+    const tabTo = async (row: Locator): Promise<void> => {
+      for (let count = 0; count < 20 && !(await row.evaluate((element) => element === document.activeElement)); count += 1) await page.keyboard.press('Tab')
+      await expect(row).toBeFocused()
+    }
+    await nameButton(page).click()
+    const field = menu.getByRole('textbox', { name: 'Name' })
+    await field.fill(longName)
+    await field.press('Enter')
+    await menu.getByRole('button', { name: longest.name, exact: true }).click()
+    await expect(menu).toHaveCount(0)
+    await page.mouse.move(640, 640) // 누르고 가만히 둔 포인터가 포커스로 뜬 것을 가로채지 않게
     await nameButton(page).focus()
     await page.keyboard.press('Enter')
-    const menu = page.getByRole('group', { name: 'Document menu' })
-    await page.addStyleTag({ content: '.doc-menu-row { letter-spacing: 0.2em; }' }) // 메뉴의 폭에 예시의 글자가 다 들어(#416) 벌려야 말줄임된다
+    const kept = menu.getByRole('button', { name: 'Restore previous document', exact: true })
+    await tabTo(kept)
+    await expect(tip(page)).toHaveText(longName)
+    const [box, shown] = [await boxOf(kept), await boxOf(tip(page))]
+    expect(overlaps(box, shown)).toBe(false)
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+
+    // 가장 좁은 폰에서는 예시의 이름도 설명도 말줄임되어 같이 뜬다
+    await page.setViewportSize({ width: 320, height: 844 })
+    await expect(page.locator('.app-top')).toHaveCount(1)
+    await nameButton(page).focus()
+    await page.keyboard.press('Enter')
     const row = menu.getByRole('button', { name: longest.name, exact: true })
     await expect(row).toHaveAccessibleDescription(longest.description)
-    for (let count = 0; count < 20 && !(await row.evaluate((element) => element === document.activeElement)); count += 1) await page.keyboard.press('Tab')
+    await tabTo(row)
     await expect(tip(page)).toHaveText(`${longest.name} · ${longest.description}`)
-    const [box, shown] = [await boxOf(row), await boxOf(tip(page))]
-    expect(shown.x >= box.x + box.width || shown.y >= box.y + box.height || shown.x + shown.width <= box.x || shown.y + shown.height <= box.y).toBe(true)
     // 줄이 사라지면 그 글자도 사라진다. 포커스가 돌아간 이름 단추의 것이 뜬다
     await page.keyboard.press('Enter')
     await expect(menu).toHaveCount(0)

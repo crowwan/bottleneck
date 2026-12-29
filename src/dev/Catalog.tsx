@@ -677,7 +677,7 @@ function SaveSections() {
 
       <Section title="이름 메뉴">
         <p className="catalog-caption">
-          저절로 저장 중 · 방금 것이 있고 지금 열린 예시에 ✓ / 저장하지 못하고 있음 · 방금 것 없음. 폭은 --doc-menu-w, 좁은 화면에서는 화면 폭에 맞춰 줄어든다
+          저절로 저장 중 · 방금 것이 있고 지금 열린 예시에 ✓ / 저장하지 못하고 있음 · 방금 것 없음. 폭은 예시의 글자만큼 늘어나고(--doc-menu-min-w 부터), 좁은 화면에서는 화면 폭에서 멈춘다
         </p>
         <div className="catalog-floor catalog-edit">
           <MenuSample saveState="saved" kept current="큐로 나눈 비동기 작업" />

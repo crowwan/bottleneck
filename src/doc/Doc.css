@@ -86,13 +86,15 @@
   border-color: var(--color-ink);
 }
 
-/* 메뉴: 떠 있는 흰 면(＋ 의 종류 판과 같은 테두리·그림자). 폭은 --doc-menu-w, 좁은 화면에서는 화면 폭 − 양쪽 --tip-edge.
+/* 메뉴: 떠 있는 흰 면(＋ 의 종류 판과 같은 테두리·그림자). 폭은 예시의 이름과 설명이 한 줄에 다 드는 만큼 늘어난다(--doc-menu-min-w 부터 화면 폭 − 양쪽 --tip-edge 까지).
  * 높이는 화면 높이에서 위 줄과 끝 여백을 뺀 만큼까지, 넘으면 메뉴만 세로로 스크롤 */
 .doc-menu {
   display: flex;
   flex-direction: column;
   gap: var(--space-stack-tight);
-  width: min(var(--doc-menu-w), calc(100vw - var(--tip-edge) * 2));
+  width: max-content;
+  min-width: min(var(--doc-menu-min-w), calc(100vw - var(--tip-edge) * 2));
+  max-width: calc(100vw - var(--tip-edge) * 2);
   max-height: calc(100dvh - var(--control-h) - var(--space-stack) * 2 - var(--tip-edge));
   padding: var(--space-stack-tight);
   overflow-y: auto;
@@ -201,8 +203,9 @@
   background: var(--color-canvas);
 }
 
-/* 방금 것 줄: 점선 테두리(끄는 동안의 종류 단추와 같은 선) */
+/* 방금 것 줄: 점선 테두리(끄는 동안의 종류 단추와 같은 선). 설명이 문서 이름이라 길이 상한이 없어 메뉴의 폭을 정하는 데 넣지 않는다(contain) */
 .doc-menu-row[data-kept='true'] {
+  contain: inline-size;
   border: var(--border-w-thin) dashed var(--color-edge);
 }
 
@@ -221,7 +224,7 @@
   color: var(--color-ink-sub);
 }
 
-/* 예시의 이름과 설명은 한 줄씩이다(방금 것 줄의 설명은 문서 이름이라 길이 상한이 없다, #90). 두 줄이 되면 그 줄만 높아진다. 메뉴의 폭은 두 언어의 설명이 다 드는 값이고, 글꼴이 더 넓거나 화면이 좁으면 말줄임된다 */
+/* 이름과 설명은 한 줄씩이다: 두 줄이 되면 그 줄만 높아진다. 예시는 메뉴가 늘어나 다 보이고, 화면이 좁을 때와 방금 것의 긴 이름(#90)만 말줄임된다 */
 :is(.doc-menu-row-title, .doc-menu-row-description) {
   overflow: hidden;
   text-overflow: ellipsis;

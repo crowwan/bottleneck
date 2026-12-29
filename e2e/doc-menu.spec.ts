@@ -330,7 +330,8 @@ test.describe('SPEC-019 리전에 나누기 — 이름 메뉴의 스크롤', () 
     await openFullMenu(page, { width: 1280, height: 720 })
     expect(await overflowOf(page)).toBeGreaterThan(0)
     // 스크롤바의 폭(--menu-scroll-w) = 상자의 폭 − 테두리 둘 − 안의 폭
-    expect(await menuOf(page).evaluate((menu) => menu.getBoundingClientRect().width - menu.clientWidth - menu.clientLeft * 2)).toBe(4)
+    // 상자의 폭은 글자만큼이라 소수가 있고 안의 폭은 정수다
+    expect(await menuOf(page).evaluate((menu) => Math.round(menu.getBoundingClientRect().width - menu.clientWidth - menu.clientLeft * 2))).toBe(4)
     const heights = new Set<number>()
     // 예시 열은 내리지 않아도 다 보인다. 빈 캔버스부터는 내려야 다 보인다
     for (const { name } of EXAMPLES) {
@@ -381,15 +382,22 @@ test.describe('SPEC-024 롤링 배포 — 이름 메뉴의 예시 열째', () =>
         await button.click()
         await expect(rows.nth(9)).toHaveAttribute('aria-current', 'true')
         await expect(rows).toHaveCount(width >= 760 ? 11 : 10) // 좁은 화면에는 빈 캔버스가 없다
-        for (const spacing of ['normal', '0.01em', '0.06em']) {
-          // 단추는 글자 사이를 물려받지 않아 줄에 바로 건다
+        for (const spacing of ['normal', '0.01em', '0.06em', '0.09em']) {
+          // CI 의 글꼴은 로컬보다 넓어 0.09em 까지 벌려 본다(language-overflow.spec.ts 의 LEGEND_FONTS 와 같은 까닭). 단추는 글자 사이를 물려받지 않아 줄에 바로 건다
           await rows.evaluateAll((all, value) => all.forEach((row) => row instanceof HTMLElement && row.style.setProperty('letter-spacing', value)), spacing)
           const heights = await rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)))
           expect(new Set(heights).size, spacing).toBe(1)
           expect(await menu.evaluate((element) => element.scrollWidth - element.clientWidth), spacing).toBe(0)
-          // 폭이 다 나는 화면에서는 말줄임도 없다. 390 과 0.06em 은 영어의 긴 설명이 말줄임될 수 있다
-          if (width === 390 || spacing === '0.06em') continue
-          const cut = await rows.locator('.doc-menu-row-title, .doc-menu-row-description').evaluateAll((texts) => texts.filter((text) => text.scrollWidth > text.clientWidth).map((text) => text.textContent))
+          const box = await boxOf(menu)
+          expect(box.x, spacing).toBeGreaterThanOrEqual(EDGE)
+          expect(box.x + box.width, spacing).toBeLessThanOrEqual(width - EDGE)
+          // 자리가 있으면 메뉴가 글자만큼 늘어나 말줄임이 없다. 390 은 자리가 없어 영어의 긴 설명이 말줄임될 수 있다
+          if (width === 390) continue
+          const cut = await rows.locator('.doc-menu-row-title, .doc-menu-row-description').evaluateAll((texts) => texts.filter((text) => {
+            const range = document.createRange()
+            range.selectNodeContents(text)
+            return range.getBoundingClientRect().width > text.getBoundingClientRect().width + 0.01 // 1px 이 안 되게 모자라도 …이 된다
+          }).map((text) => text.textContent))
           expect(cut, spacing).toEqual([])
         }
       })
