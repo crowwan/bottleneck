@@ -1,8 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { serializeArchitecture } from '../src/sim/format'
 import type { Architecture } from '../src/sim/architecture'
+import { exampleById, type ExampleId } from '../src/sim/examples'
 import { largeCluster } from '../src/test/architectures'
 import { blockNamed, blocksOf, boxOf, cardOf, elapsedSeconds, enterButtonOf, importFile, insideOf, nameButtonOf, opened, openFromMenu, openGroup } from './docPage'
+import { openEnglishExample } from './englishPage'
 import { expectSmooth, measureFrames } from './frameMeter'
 
 // SPEC-022 파드의 한살이(#408) 가운데 실제 배치와 브라우저가 있어야 확인되는 것: 올렸다 내리는 전체 흐름, 한꺼번에 끝나는 동안의 프레임, 안쪽 화면의 범례의 자리.
@@ -154,3 +156,31 @@ test('SPEC-022 AC-18 카드의 묶음 머리와 "준비까지" 칸 곁의 단추
     await expect(opener).toBeFocused()
   }
 })
+
+async function openExampleIn(page: Page, id: ExampleId, language: 'ko' | 'en'): Promise<void> {
+  const example = exampleById(id, language)
+  if (language === 'en') return openEnglishExample(page, example)
+  await page.goto('/')
+  await opened(page)
+  await openFromMenu(page, example.name)
+  await expect(nameButtonOf(page)).toHaveAccessibleName(example.name)
+}
+
+// 말이 다섯인 것과, 다른 워크로드가 있어 여섯인 것
+for (const [language, group, id, count] of [['ko', '클러스터', 'autoscaleApi', 5], ['ko', '클러스터', 'sharedNodes', 6], ['en', 'Cluster', 'autoscaleApi', 5], ['en', 'Cluster', 'sharedNodes', 6]] as const) {
+  test(`SPEC-022 카드의 클러스터 칸(${language}, 말 ${count})에서 막대 둘의 이름은 파드의 말들 아래에 따로 한 줄이고, 범례는 네 줄을 넘지 않는다`, async ({ page }) => {
+    await openExampleIn(page, id, language)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.locator('.react-flow__node[data-id="api"] [role="group"]').first().click()
+    await page.locator('.card').getByRole('button', { name: group, exact: true }).click()
+    // 칸은 그림 하나라 안의 줄에는 역할이 없다
+    const { height, words, keys } = await page.locator('.card .cluster-legend').evaluate((legend) => {
+      const rows = [...legend.children].map((part) => ({ key: part.matches('.cluster-usage-key'), y: part.getBoundingClientRect().top }))
+      return { height: legend.getBoundingClientRect().height, words: rows.filter(({ key }) => !key).map(({ y }) => y), keys: rows.filter(({ key }) => key).map(({ y }) => y) }
+    })
+    expect(words).toHaveLength(count)
+    expect(new Set(keys).size).toBe(1)
+    expect(keys[0]).toBeGreaterThan(Math.max(...words))
+    expect(height).toBeLessThanOrEqual(14 * 4 + 2 * 3)
+  })
+}

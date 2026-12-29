@@ -371,3 +371,15 @@
   flex-wrap: wrap;
   gap: var(--pod-gap) var(--space-stack);
 }
+
+/* 파드의 말이 셋보다 많으면(SPEC-022) 막대 둘의 이름은 그 뒤에서 줄을 바꿔 따로 한 줄이다. 높이가 없는 칸이 줄을 끊고, 그 칸이 더하는 줄 사이는 막대의 이름이 도로 뺀다 */
+.cluster[data-in-card] > .cluster-legend:has(> .cluster-word:nth-child(4))::after {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+}
+
+.cluster[data-in-card] > .cluster-legend:has(> .cluster-word:nth-child(4)) > .cluster-usage-key {
+  order: 2;
+  margin-top: calc(var(--pod-gap) * -1);
+}
