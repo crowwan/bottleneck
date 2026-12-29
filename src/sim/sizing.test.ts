@@ -174,7 +174,7 @@ describe('SPEC-012 노드의 크기 — 도는 중에 설정을 바꾸면', () =
 
   it('AC-9 요청량을 빈 노드보다 크게 바꾸면 그 Deployment 만 모두 Pending 이 되고 다른 Deployment 는 그대로다', () => {
     const after = step(cluster(sizes(HUGE), {}, BUSY), before)
-    expect(clusterOf(readResult(after)).pending).toEqual([{ deployment: 'a', count: 3 }])
+    expect(clusterOf(readResult(after)).pending).toEqual([{ deployment: 'a', version: 1, count: 3 }])
     expect(podsOf(after, 'b')).toEqual(['1:o', '2:ooo~~~~'])
   })
 

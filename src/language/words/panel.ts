@@ -16,7 +16,7 @@ const ko = {
   off: '끔',
   turnedOff: '꺼짐',
   // 묶음의 제목
-  groups: { work: '처리', requests: '요청량', pods: '파드 확장', lifecycle: '파드의 한살이', nodes: '노드 확장', check: '상태 확인' },
+  groups: { work: '처리', requests: '요청량', pods: '파드 확장', lifecycle: '파드의 한살이', rollout: '배포', nodes: '노드 확장', check: '상태 확인' },
   // 요소
   product: '제품',
   location: '위치',
@@ -65,6 +65,12 @@ const ko = {
   podTermination: '끝나는 시간',
   podTerminationHint: '지워진 파드가 사라질 때까지. 앱이 하던 요청을 마치고 꺼지는 시간이고, terminationGracePeriodSeconds(기본 30초)를 넘기면 강제로 꺼진다',
   lifecycleSummary: (ready: string, gone: string) => `받기까지 ${ready} · 끝나는 데 ${gone}`,
+  // 배포
+  rolloutHint: '새 버전으로 파드를 차례로 바꾼다(롤링 업데이트). 새 파드가 준비되는 만큼 옛 파드를 지운다',
+  rolloutStart: '시작',
+  rolloutRestarts: '시작을 바꾸면 처음부터 다시 돕니다',
+  rolloutNow: '지금 배포',
+  rollingOut: '배포 중',
   // 클러스터와 노드
   instanceType: '인스턴스 종류',
   minNodes: '노드 최소',
@@ -91,6 +97,7 @@ const ko = {
   between: { integer: (min: string, max: string) => `${min}~${max} 사이의 정수만 받습니다`, number: (min: string, max: string) => `${min}~${max} 사이의 값만 받습니다` },
   minAboveMax: 'minReplicas는 maxReplicas보다 클 수 없습니다',
   podMinZero: '사용률 기준의 minReplicas는 1 이상이어야 합니다',
+  rolloutStuck: 'maxSurge 와 maxUnavailable 이 둘 다 0 일 수는 없습니다',
   nodeMinAboveMax: '노드 최소는 노드 최대보다 클 수 없습니다',
 }
 
@@ -106,7 +113,7 @@ const en = {
   on: 'On',
   off: 'Off',
   turnedOff: 'Off',
-  groups: { work: 'Processing', requests: 'Requests', pods: 'Pod scaling', lifecycle: 'Pod lifecycle', nodes: 'Node scaling', check: 'Health check' },
+  groups: { work: 'Processing', requests: 'Requests', pods: 'Pod scaling', lifecycle: 'Pod lifecycle', rollout: 'Rollout', nodes: 'Node scaling', check: 'Health check' },
   product: 'Product',
   location: 'Location',
   limitPerSecond: 'Rate limit (per second)',
@@ -151,6 +158,11 @@ const en = {
   podTermination: 'Termination time',
   podTerminationHint: 'From deletion until the pod is gone. This is how long the app takes to finish in-flight requests and exit. Past terminationGracePeriodSeconds (30 s by default) it is killed',
   lifecycleSummary: (ready, gone) => `Ready in ${ready} · terminates in ${gone}`,
+  rolloutHint: 'Replaces pods with a new version step by step (rolling update). Old pods are deleted as new ones become ready',
+  rolloutStart: 'Start',
+  rolloutRestarts: 'Changing the start restarts the test',
+  rolloutNow: 'Roll out now',
+  rollingOut: 'Rolling out',
   instanceType: 'Instance type',
   minNodes: 'Min nodes',
   maxNodes: 'Max nodes',
@@ -173,6 +185,7 @@ const en = {
   between: { integer: (min, max) => `Enter a whole number from ${min} to ${max}`, number: (min, max) => `Enter a value from ${min} to ${max}` },
   minAboveMax: 'minReplicas cannot be greater than maxReplicas',
   podMinZero: 'minReplicas must be at least 1 when scaling by utilization',
+  rolloutStuck: 'maxSurge and maxUnavailable cannot both be 0',
   nodeMinAboveMax: 'Min nodes cannot be greater than max nodes',
 } satisfies typeof ko
 

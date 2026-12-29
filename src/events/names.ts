@@ -1,6 +1,7 @@
 // Events 의 글자에 들어가는 이름 (SPEC-023 "이름"). 실제의 모양으로 지어낸 것이고, 무작위와 시각을 쓰지 않아 같은 문서면 늘 같은 이름이다
 // 쿠버네티스의 말이라 화면의 언어를 타지 않는다
 import type { Architecture, RegionCode } from '../sim/architecture'
+import { FIRST_VERSION } from '../sim/cluster'
 import { deploymentsIn } from '../sim/products'
 
 // 쿠버네티스가 이름을 지을 때 쓰는 글자: 모음과 헷갈리는 숫자가 없다
@@ -29,9 +30,10 @@ export function deploymentNamesIn(architecture: Architecture, regionId: string):
   return names
 }
 
-// ReplicaSet 의 이름. 뒤의 글자는 pod-template-hash 와 같은 법으로 짓는다: 32비트 해시를 십진수로 적고 숫자마다 글자로 바꾼다(controller_utils.go 의 ComputeHash)
-export function replicaSetNameOf(deploymentName: string, deployment: string): string {
-  const hash = [...String(hashOf(deployment))].map((digit) => LETTERS[digit.charCodeAt(0) % LETTERS.length]).join('')
+// ReplicaSet 의 이름. 버전마다 다르다(배포가 새 버전을 만든다, SPEC-024). 뒤의 글자는 pod-template-hash 와 같은 법으로 짓는다: 32비트 해시를 십진수로 적고 숫자마다 글자로 바꾼다(controller_utils.go 의 ComputeHash)
+export function replicaSetNameOf(deploymentName: string, deployment: string, version: number): string {
+  const template = version === FIRST_VERSION ? deployment : `${deployment}/v${version}`
+  const hash = [...String(hashOf(template))].map((digit) => LETTERS[digit.charCodeAt(0) % LETTERS.length]).join('')
   return `${deploymentName}-${hash}`
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createConnection, firstRegionOf, type Architecture, type AutoscaleSettings, type ComputeSettings, type NodeSettings } from './architecture'
+import { createConnection, firstRegionOf, type Architecture, type AutoscaleSettings, type ComputeSettings, type NodeSettings, type RolloutSettings } from './architecture'
 import { FORMAT_VERSION, parseArchitecture, serializeArchitecture, type ParseFailureCode } from './format'
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { BLANK_ARCHITECTURE, exampleById, EXAMPLES, type Example } from './examples'
@@ -67,15 +67,15 @@ describe('SPEC-001 흐름 계산 — 저장 형식', () => {
     expect(result).toEqual({ ok: true, name: NAME, architecture: ARCHITECTURE })
   })
 
-  it('AC-7 내보낸 JSON 의 판 번호가 10 이다', () => {
+  it('AC-7 내보낸 JSON 의 판 번호가 11 이다', () => {
     const saved = JSON.parse(serializeArchitecture(ARCHITECTURE, NAME))
-    expect(saved.version).toBe(10)
-    // 이름(name)은 SPEC-004 에서, 시험 길이(duration)와 판 2 는 SPEC-005 에서, 판 3(노드 설정)은 SPEC-006 에서, 판 4(확장 방식)는 SPEC-008 에서, 판 5(클러스터)는 SPEC-010 에서, 판 6(요청량·인스턴스 종류)은 SPEC-012 에서, 판 7(리전)은 SPEC-018 에서, 판 8(Route 53 과 연결의 가중치·주)은 SPEC-019 에서, 판 9(리전의 장애와 상태 확인)는 SPEC-020 에서, 판 10(파드의 한살이)은 SPEC-022 에서 더했다
+    expect(saved.version).toBe(11)
+    // 이름(name)은 SPEC-004 에서, 시험 길이(duration)와 판 2 는 SPEC-005 에서, 판 3(노드 설정)은 SPEC-006 에서, 판 4(확장 방식)는 SPEC-008 에서, 판 5(클러스터)는 SPEC-010 에서, 판 6(요청량·인스턴스 종류)은 SPEC-012 에서, 판 7(리전)은 SPEC-018 에서, 판 8(Route 53 과 연결의 가중치·주)은 SPEC-019 에서, 판 9(리전의 장애와 상태 확인)는 SPEC-020 에서, 판 10(파드의 한살이)은 SPEC-022 에서, 판 11(배포)은 SPEC-024 에서 더했다
     expect(Object.keys(saved)).toEqual(['version', 'name', 'duration', 'regions', 'elements', 'connections'])
   })
 
-  it('AC-7 판 번호가 1~10 이 아니면 읽지 않는다', () => {
-    const result = parseArchitecture(withChange((saved) => (saved.version = 11)))
+  it('AC-7 판 번호가 1~11 이 아니면 읽지 않는다', () => {
+    const result = parseArchitecture(withChange((saved) => (saved.version = 12)))
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.errors.join('\n')).toContain('판 번호')
   })
@@ -168,11 +168,11 @@ describe('SPEC-004 저장과 예시 — 저장 형식의 이름과 실패의 종
   })
 
   it('AC-34 판 번호가 더 크면 실패의 종류는 newerVersion 이다', () => {
-    expect(failureCodeOf(withChange((saved) => (saved.version = 11)))).toBe('newerVersion')
-    expect(failureCodeOf(withChange((saved) => (saved.version = 10.5)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 12)))).toBe('newerVersion')
+    expect(failureCodeOf(withChange((saved) => (saved.version = 11.5)))).toBe('newerVersion')
   })
 
-  it('AC-34 판 번호가 수이지만 더 크지 않고 1~10 도 아니면 실패의 종류는 otherVersion 이다', () => {
+  it('AC-34 판 번호가 수이지만 더 크지 않고 1~11 도 아니면 실패의 종류는 otherVersion 이다', () => {
     expect(failureCodeOf(withChange((saved) => (saved.version = 0)))).toBe('otherVersion')
     expect(failureCodeOf(withChange((saved) => (saved.version = -1)))).toBe('otherVersion')
     expect(failureCodeOf(withChange((saved) => (saved.version = 1.5)))).toBe('otherVersion')
@@ -218,7 +218,7 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험
   it('AC-38 쓴 글자에 모양·길이가 들어 있으며, 다시 읽으면 같은 값이다', () => {
     const text = serializeArchitecture(SPIKE, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(10)
+    expect(saved.version).toBe(11)
     expect(saved.duration).toBe(600)
     expect(saved.elements[0].settings).toEqual({ requestsPerSecond: 500, shape: 'spike', location: 'korea' })
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: SPIKE })
@@ -228,7 +228,7 @@ describe('SPEC-005 부하 테스트 모양 — 저장 형식의 모양과 시험
     const { name, architecture } = exampleById('idleWorker')
     const text = serializeArchitecture(architecture, name)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(10)
+    expect(saved.version).toBe(11)
     expect(saved.elements[0].settings).toEqual({ requestsPerSecond: 300, shape: 'burst', location: 'korea' })
     expect(parseArchitecture(text)).toEqual({ ok: true, name, architecture })
   })
@@ -280,7 +280,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 저장 형식의 노드 설정
     const edited: Architecture = { ...ARCHITECTURE, regions: seoulOnly({ nodes }) }
     const text = serializeArchitecture(edited, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(10)
+    expect(saved.version).toBe(11)
     expect(saved.regions).toEqual(seoulOnly({ nodes }))
     for (const index of [2, 6]) expect(saved.elements[index].settings).not.toHaveProperty('nodes')
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: edited })
@@ -387,7 +387,7 @@ describe('SPEC-008 확장 방식 설정 — 저장 형식 판 4', () => {
     }
     const text = serializeArchitecture(edited, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(10)
+    expect(saved.version).toBe(11)
     expect(saved.elements[2].settings).toMatchObject({ autoscale: AUTOSCALE })
     expect(saved.regions).toEqual(seoulOnly({ nodes: NODES }))
     expect(parseArchitecture(text)).toEqual({ ok: true, name: NAME, architecture: edited })
@@ -415,7 +415,7 @@ describe('SPEC-008 확장 방식 설정 — 저장 형식 판 4', () => {
   })
 
   it('AC-29 판 3 의 Lambda 는 자동 확장이 없는(null) 그대로다', () => {
-    expect(computeOf(V3_EXAMPLE_TEXTS.asyncQueue, 'worker')).toEqual({ count: 30, concurrency: 1, workTime: 0, requests: { cpu: 450, memory: 1024 }, autoscale: null })
+    expect(computeOf(V3_EXAMPLE_TEXTS.asyncQueue, 'worker')).toEqual({ count: 30, concurrency: 1, workTime: 0, requests: { cpu: 450, memory: 1024 }, autoscale: null, rollout: null })
   })
 
   it('판 3 에 방식과 새 값이 들어 있어도 보지 않는다(판 4 전에는 없던 필드다)', () => {
@@ -512,7 +512,7 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — 저장 형식 
     const architecture = architectureIn(old)
     expect(validateArchitecture(architecture)).toEqual([])
     const text = serializeArchitecture(architecture, NAME)
-    expect(JSON.parse(text).version).toBe(10)
+    expect(JSON.parse(text).version).toBe(11)
     expect(architectureIn(text)).toEqual(architecture)
   })
 
@@ -549,7 +549,7 @@ describe('SPEC-012 노드의 크기 — 저장 형식 판 6', () => {
     }
     const text = serializeArchitecture(edited, NAME)
     const saved = JSON.parse(text)
-    expect(saved.version).toBe(10)
+    expect(saved.version).toBe(11)
     expect(saved.regions[0].cluster.nodes).toMatchObject({ instanceType: 'r7g.large' })
     expect(saved.regions[0].cluster.nodes).not.toHaveProperty('podsPerNode')
     expect(saved.elements[2].settings.requests).toEqual(requests)
@@ -791,5 +791,50 @@ describe('SPEC-022 파드의 한살이 — 저장 형식 판 10', () => {
   it('AC-7 판 9 의 문서는 뜨는 시간 그대로, 준비까지 0초 · 끝나는 시간 0초로 열린다. 두 값이 들어 있어도 보지 않는다(판 10 전에는 없던 필드다)', () => {
     const old = TEXT.replace(`"version": ${FORMAT_VERSION}`, '"version": 9')
     expect(computeOf(old, 'api').autoscale).toMatchObject({ startupTime: 12.5, readyTime: 0, terminationTime: 0 })
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 저장 형식 판 11', () => {
+  const withRollout = (rollout: Partial<RolloutSettings>, duration: Architecture['duration'] = 300): Architecture => ({
+    ...ARCHITECTURE,
+    duration,
+    elements: ARCHITECTURE.elements.map((element) =>
+      element.kind === 'compute' && element.settings.rollout !== null ? { ...element, settings: { ...element.settings, rollout: { ...element.settings.rollout, ...rollout } } } : element,
+    ),
+  })
+  const ROLLED = withRollout({ enabled: true, start: 300, maxSurge: 100, maxUnavailable: 0 })
+  const TEXT = serializeArchitecture(ROLLED, NAME)
+
+  it('AC-1 내보낸 파일을 다시 불러오면 배포의 값이 그대로다. Lambda 는 배포가 없다(null)', () => {
+    expect(validateArchitecture(ROLLED)).toEqual([])
+    expect(parseArchitecture(TEXT)).toEqual({ ok: true, name: NAME, architecture: ROLLED })
+    expect(computeOf(TEXT, 'api').rollout).toEqual({ enabled: true, start: 300, maxSurge: 100, maxUnavailable: 0 })
+    expect(computeOf(TEXT, 'worker').rollout).toBeNull()
+  })
+
+  it('AC-12 판 10 의 문서는 배포가 꺼진 채 25% · 25% 로 열린다. 값이 들어 있어도 보지 않는다(판 11 전에는 없던 필드다)', () => {
+    const old = TEXT.replace(`"version": ${FORMAT_VERSION}`, '"version": 10')
+    expect(computeOf(old, 'api').rollout).toEqual({ enabled: false, start: 60, maxSurge: 25, maxUnavailable: 25 })
+    expect(computeOf(old, 'worker').rollout).toBeNull()
+  })
+
+  it('판 11 에 maxSurge 가 없으면 채우지 않고 그 자리와 함께 wrongShape 이다', () => {
+    const read = parseArchitecture(TEXT.replace('"maxSurge"', '"other"'))
+    expect(read).toMatchObject({ ok: false, code: 'wrongShape' })
+    expect(!read.ok && read.errors).toContain('elements[2].settings.rollout.maxSurge: 수가 아니다')
+  })
+
+  it.each<[string, Partial<RolloutSettings>, string, string]>([
+    ['시작이 시험 길이를 넘으면', { start: 301 }, 'outOfRange', 'rollout.start'],
+    ['시작이 정수 초가 아니면', { start: 1.5 }, 'outOfRange', 'rollout.start'],
+    ['maxSurge 가 100% 를 넘으면', { maxSurge: 101 }, 'outOfRange', 'rollout.maxSurge'],
+    ['maxUnavailable 이 정수가 아니면', { maxUnavailable: 12.5 }, 'outOfRange', 'rollout.maxUnavailable'],
+    ['AC-4 둘 다 0% 면', { maxSurge: 0, maxUnavailable: 0 }, 'rolloutStuck', 'rollout.maxSurge'],
+  ])('%s 요소의 문제로 알린다', (_, rollout, code, field) => {
+    expect(validateArchitecture(withRollout(rollout))).toEqual([{ code, target: 'element', id: 'api', field }])
+  })
+
+  it('시작의 끝은 그 문서의 시험 길이다', () => {
+    expect(validateArchitecture(withRollout({ start: 600 }, 600))).toEqual([])
   })
 })

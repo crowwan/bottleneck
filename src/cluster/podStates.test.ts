@@ -17,7 +17,7 @@ function withLifecycle(readyTime: number, terminationTime: number): Architecture
 }
 
 function clusterWith(...phases: PodPhase[]): ClusterResult {
-  const pods = phases.map((phase) => ({ deployment: 'api', phase }))
+  const pods = phases.map((phase) => ({ deployment: 'api', version: 1, phase }))
   return { instanceType: 'm7g.large', nodes: [{ number: 1, up: true, upAt: 0, used: { cpu: 0, memory: 0 }, pods }], pending: [] }
 }
 

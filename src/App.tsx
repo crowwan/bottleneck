@@ -103,6 +103,7 @@ import { LiveClusterLists } from './panel/LiveClusterLists'
 import { LiveNodePanel } from './panel/LiveNodePanel'
 import { LivePodCap } from './panel/LivePodCap'
 import { LiveBadge, LiveNow } from './panel/LiveNow'
+import { LiveRolloutButton } from './panel/LiveRolloutButton'
 import { LiveRouteRows } from './panel/LiveRouteRows'
 import { LiveOutageFailures } from './region/LiveOutageFailures'
 import { createPanelActions } from './panel/panelActions'
@@ -1004,6 +1005,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
               }
               graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
               routes={pickedId !== null && <LiveRouteRows loop={loop} architecture={architecture} dnsId={pickedId} actions={panelActions} />}
+              rolloutButton={pickedDeployment !== null && <LiveRolloutButton loop={loop} elementId={pickedDeployment.id} />}
               clusterCounts={clusterRegion !== null && <LiveClusterCounts loop={loop} region={clusterRegion} deployments={deploymentsIn(architecture, clusterRegion).length} />}
               regionCost={pickedRegion !== null && <LiveRegionCost costs={costs} architecture={architecture} region={pickedRegion} />}
               outageFailures={pickedRegion !== null && <LiveOutageFailures history={history} region={pickedRegion} />}

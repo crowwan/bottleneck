@@ -12,7 +12,7 @@ function cluster(ups: readonly boolean[], pending = 0): ClusterResult {
   return {
     instanceType: 'm7g.large',
     nodes: ups.map((up, index) => ({ number: index + 1, up, upAt: 0, used: { cpu: 0, memory: 0 }, pods: [] })),
-    pending: pending === 0 ? [] : [{ deployment: 'api', count: pending }],
+    pending: pending === 0 ? [] : [{ deployment: 'api', version: 1, count: pending }],
   }
 }
 

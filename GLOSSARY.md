@@ -53,6 +53,9 @@
 - **파드의 한살이**: 파드가 만들어져 사라질 때까지. Deployment 의 값 셋이 정한다(SPEC-022): **파드가 뜨는 시간**(놓인 뒤 컨테이너가 뜰 때까지) · **준비까지**(뜬 뒤 준비 확인 readinessProbe 를 지날 때까지) · **끝나는 시간**(지워진 뒤 사라질 때까지)
 - **준비됨**(Ready): 준비 확인을 지나 Service 가 요청을 보내는 것. 떴지만 아직이면 **준비 전**이다. _피할 말_: 뜸(컨테이너가 뜬 것과 헷갈림)
 - **Terminating**: 지워지는 중인 파드. 요청을 받지 않고 replicas 에도 들지 않지만 끝날 때까지 노드의 자리를 차지한다
+- **배포**(롤링 배포): Deployment 의 파드를 새 버전으로 차례로 바꾸는 것(SPEC-024). 적어 둔 시각에 한 번 하거나 "지금 배포"로 건다. **진행 중**인 배포는 옛 버전의 파드가 0 이고 새 버전의 파드가 모두 Ready 인 때 끝난다. _피할 말_: 릴리스(앱의 버전을 내는 것), 업데이트
+- **버전**: 배포마다 하나씩 느는 파드의 갈래. 버전마다 ReplicaSet 이 하나다(쿠버네티스의 revision). 배포 중에만 **옛 버전**과 **새 버전**이 같이 있다. _피할 말_: 리비전
+- **replicas**(N): Deployment 에 있어야 할 파드의 수. 배포 중에는 떠 있는 파드의 수와 다르다: `maxSurge` 만큼 많고 `maxUnavailable` 만큼 덜 준비될 수 있다
 - **Events**: 클러스터의 컨트롤러 · 스케줄러 · kubelet · 오토스케일러가 남기는 줄의 목록(SPEC-023). 쿠버네티스의 말 그대로 적고, 줄 하나는 "Events 의 줄"이라 부른다. **사건**(배포 · 장애)은 아키텍처에 일어나는 일이고 Events 는 그때 클러스터에 남는 기록이다. _피할 말_: 이벤트, 로그
 - **노드**: 파드가 놓이는 자리의 묶음. **클러스터**의 것이고 모든 EKS 컴퓨트의 파드가 같이 쓴다(Lambda 는 없다, SPEC-010). **뜬 것**이면 파드를 놓을 수 있고 **뜨는 중**이면 놓을 수 없다. 요소를 노드라고 부르지 않는다
 - **클러스터**: 노드와 그 설정을 가진 것. 아키텍처에 하나이고, 제품이 EKS 인 컴퓨트가 모두 속한다(SPEC-010)
@@ -130,6 +133,9 @@
 | 파드의 한살이 · 준비까지 · 끝나는 시간 | Pod lifecycle · Readiness delay · Termination time | 카드의 묶음과 칸 |
 | 준비 전 | Not ready | 수 앞에 붙는 `Running 0/1` 의 말(SPEC-022). `Ready` · `Running 0/1` · `Running 1/1` · `Terminating` 은 두 언어가 같다 |
 | 준비 확인 · 받기까지 · 끝나는 데 | Readiness probe · Ready in · terminates in | 뒤의 둘은 접힌 한 줄 |
+| 배포 · 지금 배포 · 배포 중 | Rollout · Roll out now · Rolling out | 카드의 묶음과 스위치, 단추. `maxSurge` · `maxUnavailable` 은 두 언어가 같다(SPEC-024) |
+| 시작 · 시작을 바꾸면 처음부터 다시 돕니다 | Start · Changing the start restarts the test | 배포의 칸과 한 줄 |
+| 옛 버전 · 새 버전 | Old version · New version | 배포 중의 파드 |
 | 쉬는 중 · 늘리는 중 | Scaled to zero · Scaling up | 배지 |
 | 층: 바깥 · 안, 들어가기 | Diagram · Inside the cluster, Enter cluster | |
 | 문서 · 예시 · 방금 것 · 빈 캔버스 | Document · Examples · Previous document · Blank canvas | |

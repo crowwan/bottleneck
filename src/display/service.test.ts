@@ -28,7 +28,7 @@ const ARCHITECTURE: Architecture = {
   ],
 }
 
-function resultWith(pods: Partial<Pick<ElementResult, 'count' | 'starting' | 'notReady' | 'unplaced' | 'terminating'>>): SimResult {
+function resultWith(pods: Partial<Pick<ElementResult, 'count' | 'starting' | 'notReady' | 'unplaced' | 'terminating' | 'rollout'>>): SimResult {
   const result = readResult(createState(ARCHITECTURE))
   const api = result.elements.get('api')
   if (api === undefined) throw new Error('api 의 결과가 없다')
@@ -54,6 +54,12 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service 의 �
     const services = servicesOf(ARCHITECTURE, resultWith({ count: 4, starting: 1, notReady: 2, unplaced: 1, terminating: 3 }))
 
     expect(services.get('from-user')?.label).toBe('Service 4/8')
+  })
+
+  it('SPEC-024 배포 중의 M 은 떠 있는 파드의 수가 아니라 배포가 지키는 replicas 다', () => {
+    const rolling: ElementResult['rollout'] = { state: 'running', version: 2, replicas: 8, updated: 4, startedAt: 60 }
+    expect(servicesOf(ARCHITECTURE, resultWith({ count: 6, starting: 2, unplaced: 2, rollout: rolling })).get('from-user')?.label).toBe('Service 6/8')
+    expect(servicesOf(ARCHITECTURE, resultWith({ count: 8, rollout: { state: 'finished', startedAt: 60, finishedAt: 125 } })).get('from-user')?.label).toBe('Service 8/8')
   })
 
   it('AC-23 올리면 뜨는 정보의 한 줄이 같은 수를 문장으로 말한다', () => {

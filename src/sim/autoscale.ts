@@ -1,4 +1,4 @@
-// 자동 확장 (SPEC-001 "한 걸음" 6, SPEC-006 "한 걸음에서", SPEC-008 "파드 확장"·"노드 확장", SPEC-010 "한 걸음에서"). 파드·노드는
+// 자동 확장 (SPEC-001 "한 걸음" 6, SPEC-006 "한 걸음에서", SPEC-008 "파드 확장"·"노드 확장", SPEC-010 "한 걸음에서", SPEC-024 "배포 중의 자동 확장"). 파드·노드는
 // 계산 중의 상태이고, 아키텍처의 설정값(개수)은 고치지 않는다. 클러스터는 리전마다 하나이고(SPEC-018) 서로 모른다: 한 클러스터에 그 리전의 모든 Deployment(EKS)의 파드가 놓인다. Lambda 는 상태가 없고 개수가 설정값 그대로다
 //
 // 파드 수 확인은 Deployment 마다(요소 목록의 차례) 세 단계다: 원하는 수 구하기(desiredPods) → 한 번에 늘리기로 자르기 → 줄이기 창으로 자르기(checkPods)
@@ -31,7 +31,6 @@ import {
   noteArrivals,
   noteNotPlaced,
   placePods,
-  podCountOf,
   readCluster,
   readPods,
   removePods,
@@ -45,6 +44,7 @@ import {
   type RequestsOf,
 } from './cluster'
 import { NOTHING, type Happening, type Note } from './happenings'
+import { cutShort, isStartDue, NO_ROLLOUT, readRollout, replicasOf, stepRollout, type Rolled, type RolloutReading, type RolloutState } from './rollout'
 import { deploymentsIn } from './products'
 
 // 클러스터 하나의 계산 중 상태
@@ -66,7 +66,8 @@ export type DeploymentState = {
   readonly settings: ComputeSettings // 이 상태를 만든 설정값. 무엇이 바뀌었는지 여기서 안다
   readonly lastCheck: number // 마지막으로 확인한(또는 처음 상태로 맞춘) 걸음
   readonly desires: readonly Desire[] // 줄이기 창: 확인마다 구한 원하는 수, 오래된 것부터. 창 밖의 것은 확인할 때 버린다
-  readonly reading: PodReading // 이 걸음의 요소 결과에 나가는 값
+  readonly rollout: RolloutState
+  readonly reading: DeploymentReading // 이 걸음의 요소 결과에 나가는 값
 }
 
 // 확인 한 번에 구한 원하는 파드 수(파드 최소·최대 안)
@@ -74,11 +75,17 @@ export type Desire = { readonly step: number; readonly pods: number }
 
 type Checks = Omit<DeploymentState, 'reading'>
 
+// 파드 수 확인을 마친 Deployment 하나. 배포의 셈은 아직이다
+type Scaled = Pick<Checks, 'lastCheck' | 'desires'> & { readonly rolled: Rolled }
+
+export type DeploymentReading = PodReading & { readonly rollout: RolloutReading | null }
+
 // 파드 수를 확인할 때 보는 앞 걸음의 값
 export type DeploymentLoad = {
   readonly utilization: number | null // 앞 걸음의 사용률
   readonly backlog: number // 앞 걸음의 쌓인 건수: 꺼내 오는 큐에 쌓인 것 + 대기열(step.ts 의 backlogOf)
   readonly inFlight: number // 앞 걸음의 처리 중인 건수(step.ts 의 inFlightOf)
+  readonly rolloutRequested: boolean // "지금 배포"를 눌렀는가(SPEC-024)
 }
 
 // 켜져 있는 자동 확장. 없거나 꺼져 있으면 null
@@ -88,7 +95,7 @@ function enabledAutoscaleOf({ autoscale }: ComputeSettings): AutoscaleSettings |
 
 // 모든 리전의 클러스터의 처음 상태
 export function initialClusters(architecture: Architecture, clockOf: ClockOf): ClusterStates {
-  return clustersOf(architecture, ({ id, cluster }, deployments) => initialAutoscale(cluster, deployments, clockOf(id), null))
+  return clustersOf(architecture, ({ id, cluster }, deployments) => initialAutoscale(cluster, deployments, clockOf(id), null, NO_ROLLOUTS))
 }
 
 // 모든 리전의 클러스터를 한 걸음 맞춘다. 다른 리전으로 옮긴 Deployment 는 앞 리전에서는 나간 것, 새 리전에서는 새로 들어온 것이다
@@ -119,17 +126,19 @@ function clustersOf(architecture: Architecture, stateOf: (region: Region, deploy
 
 type LoadOf = (element: ComputeElement) => DeploymentLoad
 
-// 클러스터 하나의 처음 상태(SPEC-010 "처음 상태")
-function initialAutoscale({ nodes }: ClusterSettings, deployments: readonly ComputeElement[], clock: Clock, previous: AutoscaleState | null): AutoscaleState {
-  const demands = deployments.map(({ id, settings }) => ({ deployment: id, count: initialPodsOf(settings) }))
-  const checks = deployments.map(({ id, settings }) => [id, initialChecksOf(settings, clock)] as const)
+const NO_ROLLOUTS = () => NO_ROLLOUT
+
+// 클러스터 하나의 처음 상태(SPEC-010 "처음 상태"). rolloutOf: Deployment 마다 이어 받을 배포
+function initialAutoscale({ nodes }: ClusterSettings, deployments: readonly ComputeElement[], clock: Clock, previous: AutoscaleState | null, rolloutOf: (element: ComputeElement) => RolloutState): AutoscaleState {
+  const checks = deployments.map((element) => [element.id, initialChecksOf(element.settings, clock, rolloutOf(element))] as const)
+  const demands = checks.map(([deployment, { settings, rollout: { version } }]) => ({ deployment, count: initialPodsOf(settings), version }))
   const cluster = initialCluster(demands, nodes, requestsFrom(new Map(checks)), clock.steps, previous?.cluster.nextSerial)
   return stateOf({ nodes, cluster, lastCall: clock.steps, triedNodes: upNodesOf(cluster, clock), happenings: NOTHING }, new Map(checks), clock, previous)
 }
 
 // 처음 파드 수를 원하는 수로 적어 두어, 시작하자마자 줄지 않고 줄이기 전 기다림을 다 기다린다(HPA 와 같다)
-function initialChecksOf(settings: ComputeSettings, { steps }: Clock): Checks {
-  return { settings, lastCheck: steps, desires: [{ step: steps, pods: initialPodsOf(settings) }] }
+function initialChecksOf(settings: ComputeSettings, { steps }: Clock, rollout: RolloutState): Checks {
+  return { settings, rollout, lastCheck: steps, desires: [{ step: steps, pods: initialPodsOf(settings) }] }
 }
 
 function initialPodsOf(settings: ComputeSettings): number {
@@ -157,13 +166,13 @@ function stateOf(
   const deployments = new Map(
     [...checks].map(([id, check]) => {
       const podMax = enabledAutoscaleOf(check.settings)?.max ?? null
-      return [id, { ...check, reading: readPods(result, id, requestsOf, podMax, shared.nodes.max) }] as const
+      return [id, { ...check, reading: { ...readPods(result, id, requestsOf, podMax, shared.nodes.max), rollout: readRollout(shared.cluster, id, check.rollout, clock) } }] as const
     }),
   )
   return { ...shared, deployments, result }
 }
 
-// 걸음의 처음에 클러스터의 파드와 노드를 맞춘다(SPEC-010 · SPEC-022 "한 걸음에서"): 파드 수 확인 → 끝난 파드 치우기 → 놓기 → 노드 늘리기 → 노드 줄이기
+// 걸음의 처음에 클러스터의 파드와 노드를 맞춘다(SPEC-010 · SPEC-022 "한 걸음에서"): 파드 수 확인 → 배포(SPEC-024) → 끝난 파드 치우기 → 놓기 → 노드 늘리기 → 노드 줄이기
 function nextAutoscale(
   settings: ClusterSettings,
   deployments: readonly ComputeElement[],
@@ -172,7 +181,15 @@ function nextAutoscale(
   loadOf: LoadOf,
 ): AutoscaleState {
   const { nodes } = settings
-  if (previous === null || previous.nodes.instanceType !== nodes.instanceType) return initialAutoscale(settings, deployments, clock, previous)
+  // 이 걸음에 시작할 배포까지 넣은, 이어 가는 배포. 진행 중에 누른 "지금 배포"는 받지 않는다
+  const rolloutOf = ({ id, settings: { rollout: values } }: ComputeElement, isRequested: boolean): RolloutState => {
+    const rollout = previous?.deployments.get(id)?.rollout ?? NO_ROLLOUT
+    const starts = (values !== null && isStartDue(values, clock)) || (isRequested && rollout.active === null)
+    return starts ? { ...rollout, queued: true } : rollout
+  }
+  if (previous === null || previous.nodes.instanceType !== nodes.instanceType) {
+    return initialAutoscale(settings, deployments, clock, previous, (element) => cutShort(rolloutOf(element, loadOf(element).rolloutRequested), clock))
+  }
 
   // 앞 상태를 이어 가는 Deployment. 나머지(나간 것, 처음 상태로 맞출 것)의 파드는 먼저 모두 비운다
   const continued = new Map(
@@ -188,24 +205,31 @@ function nextAutoscale(
   if (hasStarting(previous)) noteArrivals(cluster, clock.steps, note)
   const madeBefore = cluster.nextSerial
   const requestsOf = requestsFrom(new Map(deployments.map((element) => [element.id, element])))
+  // 새로 들어왔거나 처음 상태로 맞출 Deployment. 진행 중이던 배포는 끝난 것이 된다
+  const entered = (state: ClusterState, { id, settings }: ComputeElement, before: RolloutState): Scaled => {
+    const { rollout, lastCheck, desires } = initialChecksOf(settings, clock, cutShort(before, clock))
+    const demand = { deployment: id, count: initialPodsOf(settings), version: rollout.version }
+    return { rolled: { cluster: admitPods(state, demand, nodes, requestsOf, clock.steps), rollout }, lastCheck, desires }
+  }
+  // 이어 가는 Deployment 의 파드 수 확인
+  const scaled = (state: Rolled, { id, settings }: ComputeElement, { lastCheck, desires, reading }: DeploymentState, load: DeploymentLoad): Scaled => {
+    const autoscale = enabledAutoscaleOf(settings)
+    if (autoscale === null) return { rolled: state, lastCheck, desires }
+    const fitted = fitPods(state, id, autoscale, clock, note)
+    if (!isCheckDue(replicasOf(fitted.cluster, id, fitted.rollout), autoscale, lastCheck, clock)) return { rolled: fitted, lastCheck, desires }
+    const checked = checkPods(fitted, id, autoscale, { ...clock, ...load, running: reading.count, desires }, note)
+    return { rolled: checked, lastCheck: clock.steps, desires: checked.desires }
+  }
   const checks = new Map<string, Checks>()
   for (const element of deployments) {
     const { id, settings } = element
     const before = continued.get(id)
-    if (before === undefined) {
-      cluster = admitPods(cluster, { deployment: id, count: initialPodsOf(settings) }, nodes, requestsOf, clock.steps)
-      checks.set(id, initialChecksOf(settings, clock))
-      continue
-    }
-    const autoscale = enabledAutoscaleOf(settings)
-    if (autoscale) cluster = fitPods(cluster, id, autoscale, clock, note)
-    if (autoscale && isCheckDue(podCountOf(cluster, id), autoscale, before.lastCheck, clock)) {
-      const checked = checkPods(cluster, id, autoscale, { ...clock, ...loadOf(element), running: before.reading.count, desires: before.desires }, note)
-      cluster = checked.cluster
-      checks.set(id, { settings, lastCheck: clock.steps, desires: checked.desires })
-    } else {
-      checks.set(id, { settings, lastCheck: before.lastCheck, desires: before.desires })
-    }
+    const load = loadOf(element)
+    const rollout = rolloutOf(element, load.rolloutRequested)
+    const { rolled, ...check } = before === undefined ? entered(cluster, element, rollout) : scaled({ cluster, rollout }, element, before, load)
+    const moved = settings.rollout === null ? rolled : stepRollout(rolled.cluster, id, rolled.rollout, settings.rollout, settings.autoscale?.terminationTime ?? 0, clock, note)
+    cluster = moved.cluster
+    checks.set(id, { ...check, settings, rollout: moved.rollout })
   }
 
   const startOf = (id: string): PodStart => checks.get(id)?.settings.autoscale ?? NO_WAIT
@@ -277,14 +301,14 @@ type CheckInput = Clock & DeploymentLoad & {
 // 파드 수 확인: 원하는 수가 지금 있는 수(replicas)보다 크면 한 번에 늘릴 수 있는 만큼까지 만들고,
 // 작으면 줄이기 창 안의 가장 큰 원하는 수까지 없앤다
 function checkPods(
-  cluster: ClusterState,
+  rolled: Rolled,
   id: string,
   autoscale: AutoscaleSettings,
   input: CheckInput,
   note: Note,
-): { readonly cluster: ClusterState; readonly desires: readonly Desire[] } {
+): Rolled & { readonly desires: readonly Desire[] } {
   const { steps, stepSeconds } = input
-  const count = podCountOf(cluster, id)
+  const count = replicasOf(rolled.cluster, id, rolled.rollout)
   const desired = clamp(desiredPods(count, autoscale, input), autoscale.min, autoscale.max)
   const wait = stepsFor(autoscale.scaleDownWait, stepSeconds)
   const desires = [...input.desires.filter(({ step }) => steps - step < wait), { step: steps, pods: desired }]
@@ -292,15 +316,18 @@ function checkPods(
   const kept = Math.max(...desires.map(({ pods }) => pods))
   const next = desired > count ? count + Math.min(desired - count, stepLimitOf(count, autoscale)) : Math.min(count, kept)
   if (next !== count) note({ type: 'rescaled', deployment: id, method: autoscale.method, from: count, to: next })
-  return { cluster: setReplicas(cluster, id, next, autoscale.terminationTime, input, note), desires }
+  return { ...setReplicas(rolled, id, next, autoscale.terminationTime, input, note), desires }
 }
 
 // replicas 를 바꾼다: 모자라면 만들고(놓이기를 기다린다) 넘치면 가장 나중에 만든 것부터 없앤다
-function setReplicas(cluster: ClusterState, id: string, next: number, terminationTime: number, clock: Clock, note: Note): ClusterState {
-  const count = podCountOf(cluster, id)
-  if (next === count) return cluster
-  note({ type: 'replicasChanged', deployment: id, from: count, to: next })
-  return next > count ? createPods(cluster, id, next - count) : removePods(cluster, id, count - next, terminationTime, clock, note)
+// 배포 중에는 있어야 할 수만 바꾼다. 어느 버전을 만들고 없앨지는 배포의 셈(stepRollout)이 정한다
+function setReplicas({ cluster, rollout }: Rolled, id: string, next: number, terminationTime: number, clock: Clock, note: Note): Rolled {
+  const { version, active } = rollout
+  const count = replicasOf(cluster, id, rollout)
+  if (next === count) return { cluster, rollout }
+  if (active !== null) return { cluster, rollout: { ...rollout, active: { ...active, replicas: next } } }
+  note({ type: 'replicasChanged', deployment: id, version, from: count, to: next })
+  return { cluster: next > count ? createPods(cluster, id, next - count, version) : removePods(cluster, id, count - next, terminationTime, clock, note), rollout }
 }
 
 const TOLERANCE = 0.1 // 사용률이 기준의 ±10% 안이면 그대로 둔다(HPA 의 기본값)
@@ -323,8 +350,8 @@ function stepLimitOf(count: number, { step }: AutoscaleSettings): number {
 }
 
 // 파드 수를 파드 최소·최대 안으로. 확인한 것이 아니라 설정을 바꾼 것이라 rescaled 는 알리지 않는다
-function fitPods(cluster: ClusterState, id: string, { min, max, terminationTime }: AutoscaleSettings, clock: Clock, note: Note): ClusterState {
-  return setReplicas(cluster, id, clamp(podCountOf(cluster, id), min, max), terminationTime, clock, note)
+function fitPods(rolled: Rolled, id: string, { min, max, terminationTime }: AutoscaleSettings, clock: Clock, note: Note): Rolled {
+  return setReplicas(rolled, id, clamp(replicasOf(rolled.cluster, id, rolled.rollout), min, max), terminationTime, clock, note)
 }
 
 function clamp(value: number, min: number, max: number): number {

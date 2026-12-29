@@ -59,7 +59,7 @@ describe('SPEC-004 저장과 예시 — 문서 만들기', () => {
   })
 
   it('AC-34 판 번호가 더 큰 파일은 newerVersion 실패 값이다', () => {
-    const text = JSON.stringify({ version: 11, name: 'x', ...BASELINE_ARCHITECTURE })
+    const text = JSON.stringify({ version: 12, name: 'x', ...BASELINE_ARCHITECTURE })
     expect(documentFromFile(text, 'a.json')).toEqual({ ok: false, failure: { code: 'newerVersion' } })
   })
 

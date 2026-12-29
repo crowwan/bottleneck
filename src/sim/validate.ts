@@ -12,6 +12,7 @@ import {
   type Kind,
   type NodeSettings,
   type Region,
+  type RolloutSettings,
   type SimElement,
 } from './architecture'
 import type { Outage } from './failover'
@@ -28,6 +29,7 @@ export type ProblemCode =
   | 'outOfRange' // 설정값이 범위를 벗어났다
   | 'minAboveMax' // 자동 확장의 최소가 최대보다 크다
   | 'podMinZero' // 사용률 기준인데 파드 최소가 0 이다(0개까지는 큐 기준만, SPEC-008)
+  | 'rolloutStuck' // maxSurge 와 maxUnavailable 이 둘 다 0 이다(SPEC-024). 늘릴 수도 줄일 수도 없어 실제 API 도 받지 않는다
   | 'nodeMinAboveMax' // 노드 최소가 노드 최대보다 크다
   | 'unknownShape' // 발생원의 모양이 다섯(SHAPES) 가운데 하나가 아니다
   | 'unknownDuration' // 시험 길이가 고를 수 있는 것(DURATIONS)이 아니다
@@ -39,7 +41,7 @@ export type Problem = {
   readonly code: ProblemCode
   readonly target: 'element' | 'connection' | 'architecture'
   readonly id: string | null // 요소·연결의 id. 아키텍처 전체의 값(시험 길이, 리전, 클러스터의 노드)이면 null
-  // 값 이름. 아키텍처는 duration · regions 와 클러스터의 노드(nodes.min 처럼) · 리전의 장애(outage.start), 연결은 from·to·share·timeout·retries·weight, 요소는 설정값 이름(자동 확장·요청량 안은 autoscale.min·requests.cpu 처럼)
+  // 값 이름. 아키텍처는 duration · regions 와 클러스터의 노드(nodes.min 처럼) · 리전의 장애(outage.start), 연결은 from·to·share·timeout·retries·weight, 요소는 설정값 이름(자동 확장·요청량·배포 안은 autoscale.min·requests.cpu·rollout.start 처럼)
   readonly field: string | null
 }
 
@@ -71,7 +73,8 @@ const TIMEOUT: Range = { min: 0.1, max: 60, integer: false }
 const RETRIES: Range = { min: 0, max: 5, integer: true }
 const WEIGHT: Range = { min: 0, max: 255, integer: true } // Route 53 의 가중치 레코드와 같다
 const HEALTH_THRESHOLD: Range = { min: 1, max: 10, integer: true } // Route 53 의 실패 임계값과 같다
-const OUTAGE_START: Range = { min: 0, max: Math.max(...DURATIONS), integer: true } // 끝은 그 문서의 시험 길이다(outageProblems)
+const START: Range = { min: 0, max: Math.max(...DURATIONS), integer: true } // 장애와 배포의 시작. 끝은 그 문서의 시험 길이다(outageProblems · elementProblems)
+const ROLLOUT_PERCENT: Range = { min: 0, max: 100, integer: true }
 const OUTAGE_LENGTH: Range = { min: 10, max: Number.POSITIVE_INFINITY, integer: true }
 
 // 값 이름마다 범위. 비율·적중률·기준 사용률은 0~1, 개수를 세는 값은 0 이상의 정수, 노드의 수(SPEC-006)와 확장 방식의 값(SPEC-008)과 요청량(SPEC-012)은 따로, 그 밖의 수는 0 이상. 이름은 Problem.field 와 같다
@@ -96,6 +99,9 @@ const RANGE_OF_FIELD = {
   'autoscale.startupTime': NON_NEGATIVE,
   'autoscale.readyTime': NON_NEGATIVE,
   'autoscale.terminationTime': NON_NEGATIVE,
+  'rollout.start': START,
+  'rollout.maxSurge': ROLLOUT_PERCENT,
+  'rollout.maxUnavailable': ROLLOUT_PERCENT,
   'nodes.min': NODE_COUNT,
   'nodes.max': NODE_COUNT,
   'nodes.callInterval': CALL_SECONDS,
@@ -106,7 +112,7 @@ const RANGE_OF_FIELD = {
   retries: RETRIES,
   weight: WEIGHT,
   'healthCheck.threshold': HEALTH_THRESHOLD,
-  'outage.start': OUTAGE_START,
+  'outage.start': START,
   'outage.length': OUTAGE_LENGTH,
 } as const satisfies Record<string, Range>
 
@@ -132,7 +138,7 @@ export function validateArchitecture(architecture: Architecture): readonly Probl
     ...regionProblems(architecture),
     ...architecture.regions.flatMap(({ cluster, outage }) => [...clusterProblems(cluster), ...(outage === undefined ? [] : outageProblems(outage, architecture.duration))]),
     ...duplicateIds('element', elements),
-    ...elements.flatMap(elementProblems),
+    ...elements.flatMap((element) => elementProblems(element, architecture.duration)),
     ...duplicateIds('connection', connections),
     ...connections.flatMap((connection) => connectionProblems(connection, elementOf, connections)),
     ...cycleConnections(linked).map((connection) => problemOf('cycle', 'connection', connection.id)),
@@ -191,7 +197,7 @@ function duplicateIds(target: 'element' | 'connection', items: readonly { readon
     .map((item) => problemOf('duplicateId', target, item.id))
 }
 
-function elementProblems(element: SimElement): Problem[] {
+function elementProblems(element: SimElement, duration: number): Problem[] {
   const problems = settingValues(element)
     .filter(([field, value]) => !isInRange(value, rangeOf(field)))
     .map(([field]) => problemOf('outOfRange', 'element', element.id, field))
@@ -201,6 +207,11 @@ function elementProblems(element: SimElement): Problem[] {
     if (method === 'utilization' && min === 0) problems.push(problemOf('podMinZero', 'element', element.id, 'autoscale.min'))
     if (min > max) problems.push(problemOf('minAboveMax', 'element', element.id, 'autoscale.min'))
   }
+  if (element.kind === 'compute' && element.settings.rollout !== null) {
+    const { start, maxSurge, maxUnavailable } = element.settings.rollout
+    if (isInRange(start, rangeOf('rollout.start')) && start > duration) problems.push(problemOf('outOfRange', 'element', element.id, 'rollout.start'))
+    if (maxSurge === 0 && maxUnavailable === 0) problems.push(problemOf('rolloutStuck', 'element', element.id, 'rollout.maxSurge'))
+  }
   return problems
 }
 
@@ -209,7 +220,7 @@ export function unknownShape(elementId: string): Problem {
   return problemOf('unknownShape', 'element', elementId, 'shape')
 }
 
-// 종류마다 범위를 볼 설정값. 자동 확장이 꺼져 있거나 지금 방식에 없는 값도 본다(켜거나 방식을 바꾸면 쓰이는 값이다)
+// 종류마다 범위를 볼 설정값. 자동 확장이나 배포가 꺼져 있거나 지금 방식에 없는 값도 본다(켜거나 방식을 바꾸면 쓰이는 값이다)
 function settingValues(element: SimElement): readonly CheckedValue[] {
   switch (element.kind) {
     case 'source':
@@ -217,7 +228,7 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
     case 'loadBalancer':
       return [['limit', element.settings.limit]]
     case 'compute': {
-      const { count, concurrency, workTime, requests, autoscale } = element.settings
+      const { count, concurrency, workTime, requests, autoscale, rollout } = element.settings
       return [
         ['count', count],
         ['concurrency', concurrency],
@@ -225,6 +236,7 @@ function settingValues(element: SimElement): readonly CheckedValue[] {
         ['requests.cpu', requests.cpu],
         ['requests.memory', requests.memory],
         ...(autoscale === null ? [] : autoscaleValues(autoscale)),
+        ...(rollout === null ? [] : rolloutValues(rollout)),
       ]
     }
     case 'queue':
@@ -268,6 +280,14 @@ function autoscaleValues(autoscale: AutoscaleSettings): readonly CheckedValue[] 
     ['autoscale.startupTime', autoscale.startupTime],
     ['autoscale.readyTime', autoscale.readyTime],
     ['autoscale.terminationTime', autoscale.terminationTime],
+  ]
+}
+
+function rolloutValues({ start, maxSurge, maxUnavailable }: RolloutSettings): readonly CheckedValue[] {
+  return [
+    ['rollout.start', start],
+    ['rollout.maxSurge', maxSurge],
+    ['rollout.maxUnavailable', maxUnavailable],
   ]
 }
 

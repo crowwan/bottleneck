@@ -20,11 +20,11 @@ const GROWING: ClusterResult = {
     { number: 2, up: true, upAt: 60, used: usedBy(3), pods: podsOf('api', 'running', 'starting', 'starting') },
     { number: 3, up: false, upAt: 120, used: usedBy(0), pods: [] },
   ],
-  pending: [{ deployment: 'api', count: 1 }],
+  pending: [{ deployment: 'api', version: 1, count: 1 }],
 }
 
 function podsOf(deployment: string, ...phases: PodPhase[]): PodResult[] {
-  return phases.map((phase) => ({ deployment, phase }))
+  return phases.map((phase) => ({ deployment, version: 1, phase }))
 }
 
 const API: Workload = { id: 'api', name: 'API 서버', down: false, requests: EKS.requests }
@@ -128,7 +128,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     const summary = (cluster: ClusterResult, cappedBy: ClusterData['cappedBy'] = null) => clusterDataOf(cluster, [API], 'api', cappedBy, 'ap-northeast-2').summary
     expect(summary(GROWING)).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. CPU 82%, 메모리 48%. API 서버 파드 Running 5, ContainerCreating 2, Pending 1')
     expect(summary({ ...GROWING, pending: [], nodes: GROWING.nodes.slice(0, 1) })).toBe('EKS 클러스터. 노드 1. CPU 93%, 메모리 54%. API 서버 파드 Running 4')
-    expect(summary({ ...GROWING, pending: [{ deployment: 'api', count: 999_968 }], nodes: [] }, 'nodes')).toBe(
+    expect(summary({ ...GROWING, pending: [{ deployment: 'api', version: 1, count: 999_968 }], nodes: [] }, 'nodes')).toBe(
       'EKS 클러스터. 노드 0. CPU 0%, 메모리 0%. API 서버 파드 Pending 999,968. 노드 최대',
     )
   })
@@ -164,7 +164,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
         { number: 1, up: true, upAt: 0, used: usedBy(4), pods: [...podsOf('api', 'running', 'running'), ...podsOf('worker', 'running', 'running')] },
         { number: 2, up: true, upAt: 60, used: usedBy(1), pods: podsOf('worker', 'starting') },
       ],
-      pending: [{ deployment: 'api', count: 3 }, { deployment: 'worker', count: 2 }],
+      pending: [{ deployment: 'api', version: 1, count: 3 }, { deployment: 'worker', version: 1, count: 2 }],
     }
 
     // 칸마다 "이름:상태", 옅으면 뒤에 "-", 문제 색이면 "!"
@@ -213,7 +213,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     })
 
     it(`자리 없는 파드가 아주 많아도 칸으로 그릴 것은 앞의 ${MAX_WAITING_PODS}개까지다`, () => {
-      const pending = [{ deployment: 'worker', count: 6 }, { deployment: 'api', count: 1_000_000 }]
+      const pending = [{ deployment: 'worker', version: 1, count: 6 }, { deployment: 'api', version: 1, count: 1_000_000 }]
       const data = clusterDataOf({ ...SHARED, pending }, [API, WORKER], 'api', null, 'ap-northeast-2')
       expect(data.waiting).toBe(1_000_006)
       expect(data.waitingPods.map(({ other }) => other)).toEqual([...Array.from({ length: 6 }, () => true), false, false])
@@ -230,7 +230,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     it('노드 최대는 다른 Deployment 의 파드만 자리가 없어도 걸린 것이고, 파드 최대는 고른 Deployment 의 수로 본다', () => {
       const [api, worker] = [eks('api', { autoscale: { max: 5 } }), eks('worker', { autoscale: { max: 6 } })]
       const cappedBy = (picked: ComputeElement, max: number, cluster = SHARED) => cappedByOf(shownOf(cluster, [api, worker], { max }), picked, 1.5)
-      expect(cappedBy(api, 2, { ...SHARED, pending: [{ deployment: 'worker', count: 2 }] })).toBe('nodes')
+      expect(cappedBy(api, 2, { ...SHARED, pending: [{ deployment: 'worker', version: 1, count: 2 }] })).toBe('nodes')
       expect(cappedBy(api, 3)).toBe('pods')
       expect(cappedBy(worker, 3)).toBeNull()
       expect(cappedBy(eks('worker', { autoscale: { max: 5 } }), 3)).toBe('pods')

@@ -40,7 +40,7 @@ function linesIn(architecture: Architecture, seconds: number, from: SimState = c
 const textOf = ({ at, type, reason, object, message, pods }: Timed) => `${at} ${type} ${reason} ${object}${pods && pods.count > 1 ? ` ×${pods.count}` : ''} | ${message}`
 const only = (lines: readonly Timed[], ...reasons: EventReason[]) => lines.filter(({ reason }) => reasons.includes(reason)).map(textOf)
 
-const RS = replicaSetNameOf('api', 'c')
+const RS = replicaSetNameOf('api', 'c', 1)
 const pod = (serial: number) => podNameOf(RS, 'c', serial)
 const NODE_1 = 'ip-10-0-1-11.ap-northeast-2.compute.internal'
 const NODE_2 = 'ip-10-0-2-12.ap-northeast-2.compute.internal'
@@ -79,9 +79,9 @@ describe('SPEC-023 Events — 남는 줄', () => {
     it('AC-2 0 에서 깨우면 KEDAScaleTargetActivated 가, 1 이상에서 올리면 keda-hpa- 의 SuccessfulRescale 이 남는다', () => {
       expect(only(linesIn(queued(100, 0, { max: 5 }), 15), 'SuccessfulRescale', 'KEDAScaleTargetActivated', 'ScalingReplicaSet')).toEqual([
         `5 Normal KEDAScaleTargetActivated scaledobject/worker | Scaled apps/v1.Deployment default/worker from 0 to 1, triggered by ${METRIC}`,
-        `5 Normal ScalingReplicaSet deployment/worker | Scaled up replica set ${replicaSetNameOf('worker', 'c')} from 0 to 1`,
+        `5 Normal ScalingReplicaSet deployment/worker | Scaled up replica set ${replicaSetNameOf('worker', 'c', 1)} from 0 to 1`,
         `15 Normal SuccessfulRescale horizontalpodautoscaler/keda-hpa-worker | New size: 5; reason: external metric ${METRIC}(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: worker,},MatchExpressions:[]LabelSelectorRequirement{},}) above target`,
-        `15 Normal ScalingReplicaSet deployment/worker | Scaled up replica set ${replicaSetNameOf('worker', 'c')} from 1 to 5`,
+        `15 Normal ScalingReplicaSet deployment/worker | Scaled up replica set ${replicaSetNameOf('worker', 'c', 1)} from 1 to 5`,
       ])
     })
 
@@ -265,7 +265,7 @@ describe('SPEC-023 Events — 남는 줄', () => {
   })
 
   it('AC-9 사이에 다른 파드가 끼어 번호가 이어지지 않아도 한 줄이고, 파드가 아주 많아도 이름을 펴 두지 않는다', () => {
-    const started = (first: number, count: number): Happening => ({ type: 'started', deployment: 'c', pods: [{ first, count }] })
+    const started = (first: number, count: number): Happening => ({ type: 'started', deployment: 'c', version: 1, pods: [{ first, count }] })
     const [line, ...others] = linesOf(architectureOf(50, [api(1)]), 'r0', [started(9, 1), started(3, 1), started(20, 1e12)])
     expect(others).toEqual([])
     expect(line.pods).toMatchObject({ count: 1e12 + 2, runs: [{ first: 3, count: 1 }, { first: 9, count: 1 }, { first: 20, count: 1e12 }] })
@@ -313,6 +313,39 @@ describe('SPEC-023 Events — 남는 줄', () => {
     const before = createState(architectureOf(50, [api(3, { interval: 1000, min: 3 })]))
     const renamed = architectureOf(50, [api(3, { interval: 1000, min: 4 }, 'Web 서버')])
     expect([...deploymentNamesIn(renamed, 'r0').values()]).toEqual(['web'])
-    expect(linesIn(renamed, STEP_SECONDS, before).map(({ object }) => object)).toEqual(['deployment/web', `pod/${podNameOf(replicaSetNameOf('web', 'c'), 'c', 4)}`])
+    expect(linesIn(renamed, STEP_SECONDS, before).map(({ object }) => object)).toEqual(['deployment/web', `pod/${podNameOf(replicaSetNameOf('web', 'c', 1), 'c', 4)}`])
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 남는 줄', () => {
+  const NEW_RS = replicaSetNameOf('api', 'c', 2)
+  const rolling = (count: number, maxUnavailable = 25) => {
+    const element = api(count, { enabled: false })
+    if (element.kind !== 'compute') throw new Error('컴퓨트가 아니다')
+    return architectureOf(0, [{ ...element, settings: { ...element.settings, rollout: { enabled: true, start: 5, maxSurge: 25, maxUnavailable } } }])
+  }
+
+  it('AC-18 배포가 늘리고 줄인 것이 새 ReplicaSet 과 옛 ReplicaSet 의 이름으로 번갈아 남는다', () => {
+    const lines = linesIn(rolling(8), 40)
+    expect(only(lines, 'ScalingReplicaSet').slice(0, 3)).toEqual([
+      `5 Normal ScalingReplicaSet deployment/api | Scaled up replica set ${NEW_RS} from 0 to 2`,
+      `5.05 Normal ScalingReplicaSet deployment/api | Scaled down replica set ${RS} from 8 to 6`,
+      `5.1 Normal ScalingReplicaSet deployment/api | Scaled up replica set ${NEW_RS} from 2 to 4`,
+    ])
+    expect(only(lines, 'ScalingReplicaSet').at(-1)).toContain(`Scaled down replica set ${RS} from 2 to 0`)
+    expect(NEW_RS).toMatch(/^api-[456789bcdf]{1,10}$/)
+    expect(NEW_RS).not.toBe(RS)
+  })
+
+  it('AC-18 새 버전의 파드는 새 ReplicaSet 의 이름을, 지워지는 파드는 옛 ReplicaSet 의 이름을 딴다', () => {
+    const named = (reason: EventReason) => linesIn(rolling(8), 40).filter((line) => line.reason === reason).map(({ pods }) => pods?.replicaSet)
+    expect(new Set(named('Started'))).toEqual(new Set([NEW_RS]))
+    expect(new Set(named('Killing'))).toEqual(new Set([RS]))
+  })
+
+  it('같은 걸음에 같은 까닭으로 놓이지 못한 두 버전의 파드는 저마다 한 줄이다', () => {
+    const waiting = (version: number, first: number): Happening => ({ type: 'notPlaced', deployment: 'c', version, pods: [{ first, count: 2 }], upNodes: 1, shortage: { cpu: 1, memory: 0, pods: 0 }, tooLarge: false })
+    const lines = linesOf(rolling(8), 'r0', [waiting(1, 7), waiting(2, 9)])
+    expect(lines.map(({ pods }) => [pods?.replicaSet, pods?.count])).toEqual([[RS, 2], [NEW_RS, 2]])
   })
 })

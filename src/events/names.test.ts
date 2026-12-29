@@ -33,9 +33,9 @@ describe('SPEC-023 Events — 이름', () => {
 
   it('AC-8 ReplicaSet 의 뒤는 32비트 해시의 십진수를 쿠버네티스의 글자로 바꾼 것이고, 요소에서 정해진다', () => {
     // 십진수의 숫자 0~9 는 글자표에서 이 열 개로만 간다
-    for (const id of ['api', 'worker', 'e1', 'e2']) expect(replicaSetNameOf('api', id)).toMatch(/^api-[456789bcdf]{1,10}$/)
-    expect(replicaSetNameOf('api', 'e1')).toBe(replicaSetNameOf('api', 'e1'))
-    expect(replicaSetNameOf('api', 'e1')).not.toBe(replicaSetNameOf('api', 'e2'))
+    for (const id of ['api', 'worker', 'e1', 'e2']) expect(replicaSetNameOf('api', id, 1)).toMatch(/^api-[456789bcdf]{1,10}$/)
+    expect(replicaSetNameOf('api', 'e1', 1)).toBe(replicaSetNameOf('api', 'e1', 1))
+    expect(replicaSetNameOf('api', 'e1', 1)).not.toBe(replicaSetNameOf('api', 'e2', 1))
   })
 
   it('AC-8 파드의 이름은 ReplicaSet 에 다섯 글자를 붙인 것이고, 파드마다 다르다', () => {
