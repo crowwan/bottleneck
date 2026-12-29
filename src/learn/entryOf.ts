@@ -39,6 +39,9 @@ export const ENTRY_OF_OUTAGE: EntryId = 'failover'
 export const ENTRY_OF_POD_LIFECYCLE: EntryId = 'podLifecycle'
 export const ENTRY_OF_READINESS: EntryId = 'readinessProbe'
 
+/** Deployment 의 묶음 "배포"의 항목(SPEC-024) */
+export const ENTRY_OF_ROLLOUT: EntryId = 'rollingUpdate'
+
 /** 카드의 묶음 "Events"의 항목(SPEC-023) */
 export const ENTRY_OF_EVENTS: EntryId = 'events'
 

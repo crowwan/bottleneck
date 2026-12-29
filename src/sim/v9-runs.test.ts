@@ -13,7 +13,8 @@ import { EXAMPLES } from './examples'
 import { ONE_SECOND } from './testing'
 import { createState, readResult, step } from './step'
 
-const CASES = EXAMPLES.map(({ id, name, architecture }) => [name, id, architecture] as const)
+// 열째 "배포하는 동안의 서비스"는 판 11 에 생겨 앞 판의 파일이 없다
+const CASES = EXAMPLES.flatMap(({ id, name, architecture }) => (id === 'rollingUpdate' ? [] : [[name, id, architecture] as const]))
 
 function runOf(architecture: Architecture, { run: { seconds } }: (typeof V9_RUNS)[keyof typeof V9_RUNS]) {
   return { run: recordRun(architecture, seconds), sources: recordSources(architecture, seconds) }

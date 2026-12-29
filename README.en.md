@@ -67,7 +67,7 @@ An estimate of what the current architecture costs per hour and per month, from 
 
 ![The Learn window, explaining what an element does and when to use it](docs/readme/en/learn.png)
 
-Read, inside the app, what 30 terms do and when to use them: elements, connections, Kubernetes, and networking. Where the app simplifies reality, it says so under "In this app".
+Read, inside the app, what 31 terms do and when to use them: elements, connections, Kubernetes, and networking. Where the app simplifies reality, it says so under "In this app".
 
 ### Editing
 
@@ -76,7 +76,7 @@ Read, inside the app, what 30 terms do and when to use them: elements, connectio
 - 50 steps of undo, autosave, export and import as JSON
 - Press `?` to see every keyboard shortcut
 
-## Nine examples
+## Ten examples
 
 | Example | What it shows |
 |---|---|
@@ -89,6 +89,7 @@ Read, inside the app, what 30 terms do and when to use them: elements, connectio
 | Worker that runs out of memory first | CPU is free, but nodes are still added |
 | Service across two regions | The routing policy changes the response time and the bottleneck |
 | Service that loses a region | Requests are lost until the outage is detected and traffic fails over |
+| Service during a rollout | Requests back up while fewer pods are ready |
 
 ## It is a simulation
 

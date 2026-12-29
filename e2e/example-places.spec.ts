@@ -8,7 +8,7 @@ const FIRST_NAME = '큐로 나눈 비동기 작업' // 처음에 열려 있는 �
 const SHARED_NAME = '노드를 나눠 쓰는 API 와 워커'
 const MEMORY_NAME = '메모리가 먼저 차는 워커'
 
-// 리전이 하나인 예시 일곱(여덟째는 regions.spec.ts). 예시마다 Deployment 와 다른 종류의 이름. Service 이름표는 Deployment 로 들어오는 호출에 붙어서, 큐에서 꺼내기만 하는 워커뿐인 예시에는 없다
+// 리전이 하나인 예시 여덟(여덟째와 아홉째는 리전이 둘이라 regions.spec.ts). 예시마다 Deployment 와 다른 종류의 이름. Service 이름표는 Deployment 로 들어오는 호출에 붙어서, 큐에서 꺼내기만 하는 워커뿐인 예시에는 없다
 const EXAMPLES = [
   { name: FIRST_NAME, deployments: ['API 서버'], others: ['사용자', 'ALB', '캐시', 'DB', '큐', '작업 처리', '외부 AI API'] },
   { name: 'API 서버 + DB', deployments: ['API 서버'], others: ['사용자', 'ALB', 'DB'] },
@@ -17,6 +17,7 @@ const EXAMPLES = [
   { name: '쉬다가 깨어나는 워커', deployments: ['API 서버', '워커'], others: ['사용자', '큐', 'DB'] },
   { name: SHARED_NAME, deployments: ['api', 'worker'], others: ['사용자', 'ALB', '큐'] },
   { name: MEMORY_NAME, deployments: ['워커'], others: ['사용자', '접수', '큐'] },
+  { name: '배포하는 동안의 서비스', deployments: ['API 서버'], others: ['사용자', 'ALB', 'DB'] },
 ] as const
 const WITH_SERVICE = EXAMPLES.filter(({ name }) => name !== MEMORY_NAME)
 

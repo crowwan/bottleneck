@@ -818,6 +818,16 @@ describe('SPEC-024 롤링 배포 — 저장 형식 판 11', () => {
     expect(computeOf(old, 'worker').rollout).toBeNull()
   })
 
+  // 저절로 생기지 않는 파일이다(손으로 고친 것). 자동 확장(autoscale)과 같게 제품과 견주지 않고 적힌 대로 읽는다
+  it.each(['autoscale', 'rollout'] as const)('EKS 의 %s 가 null 이면 채우거나 거절하지 않고 그것이 없는 채로 열려 돈다', (key) => {
+    const [api] = ARCHITECTURE.elements.filter(({ id }) => id === 'api')
+    if (api.kind !== 'compute') throw new Error('api 는 컴퓨트다')
+    const without: Architecture = { ...ARCHITECTURE, elements: ARCHITECTURE.elements.map((element) => (element === api ? { ...api, settings: { ...api.settings, [key]: null } } : element)) }
+    expect(parseArchitecture(serializeArchitecture(without, NAME))).toEqual({ ok: true, name: NAME, architecture: without })
+    expect(validateArchitecture(without)).toEqual([])
+    expect(readResult(run(without, ONE_SECOND)).elements.get('api')?.rollout).toBeNull()
+  })
+
   it('판 11 에 maxSurge 가 없으면 채우지 않고 그 자리와 함께 wrongShape 이다', () => {
     const read = parseArchitecture(TEXT.replace('"maxSurge"', '"other"'))
     expect(read).toMatchObject({ ok: false, code: 'wrongShape' })

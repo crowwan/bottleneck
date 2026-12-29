@@ -1,6 +1,6 @@
 # 알아보기 원고 — 영어
 
-`entries.md`(한국어)를 옮긴 영어 원고다(SPEC-021). 항목 30개의 차례 · id · 칸이 한국어 원고와 같다. **글을 고칠 때는 두 원고를 같이 고친다.**
+`entries.md`(한국어)를 옮긴 영어 원고다(SPEC-021). 항목 31개의 차례 · id · 칸이 한국어 원고와 같다. **글을 고칠 때는 두 원고를 같이 고친다.**
 
 - 항목 하나는 `## 이름` 으로 시작하고, 칸은 `- 칸 이름: 글` 한 줄이다. 칸의 이름은 한국어 원고의 차례대로 `Alias`(곁이름) · `Summary`(한 줄) · `What it does`(역할) · `When to use it`(언제 쓰나) · `Watch out for`(주의할 점) · `In this app`(이 앱에서는) · `Related`(이어진 항목) · `Docs`(공식 문서)다.
 - `Related` 는 이 원고의 항목 이름을 `, ` 로 나열한다.
@@ -153,7 +153,7 @@
 - What it does: You write replicas, and the controller, through a ReplicaSet, brings the actual pod count to that number. When a pod dies it creates a new one, and when the number changes it creates or removes pods. Changing the pod template (the image, for example) triggers a rolling update that moves to a new ReplicaSet a little at a time.
 - When to use it: Servers that keep no state in the pod: API servers, and workers that take work off a queue. If each pod needs a stable name and disk, use a StatefulSet, and for one pod per node, a DaemonSet.
 - Watch out for: A pod is placed only where a node has room for the CPU and memory it requests (requests). With no room it waits in Pending until nodes are added. Even once placed, it receives traffic only after pulling its image and becoming ready (readiness), so there is a gap between raising replicas and capacity going up. During a rolling update, by default up to 25% of the desired count may be missing (maxUnavailable) or extra (maxSurge).
-- In this app: One pod's capacity is concurrency per pod ÷ time per request, and requests (requests.cpu · requests.memory) only determine the room taken on a node: raising the CPU request does not change capacity. There are no limits. Starting, becoming ready, and terminating are three values (Pod lifecycle). Rolling updates, pod crashes and restarts, and readiness failures of a pod that was ready are not modeled.
+- In this app: One pod's capacity is concurrency per pod ÷ time per request, and requests (requests.cpu · requests.memory) only determine the room taken on a node: raising the CPU request does not change capacity. There are no limits. Starting, becoming ready, and terminating are three values (Pod lifecycle). Moving to a new version is started from the "Rollout" group (Rolling update). Pod crashes and restarts, and readiness failures of a pod that was ready are not modeled.
 - Related: Pod, Service, HPA, Pending
 - Docs: [Kubernetes — Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
 
@@ -274,8 +274,20 @@
 - When to use it: Add one when the app needs time after the container starts before it can serve. A rolling update removes old pods only after new pods are Ready, so a readiness probe is what keeps it from swapping in pods that cannot serve yet. The defaults are `periodSeconds` 10, `timeoutSeconds` 1, `failureThreshold` 3, `successThreshold` 1, and `initialDelaySeconds` 0.
 - Watch out for: Without a readinessProbe the pod is treated as Ready as soon as the container is running, so requests arrive even if the app cannot serve yet. With one, the pod is not Ready until the first check succeeds. It does a different job from a livenessProbe: a failing liveness probe restarts the container, while a failing readiness probe only stops the requests.
 - In this app: It is folded into one value, the readiness delay: the time from the container starting to the first successful check. During it the pod is `Running 0/1` and receives no requests. Zero means there is no readiness probe. A pod that was Ready becoming not Ready again, the probe period and thresholds, and liveness and startup probes are not modeled.
-- Related: Pod lifecycle, Service, Deployment
+- Related: Pod lifecycle, Service, Deployment, Rolling update
 - Docs: [Kubernetes — Liveness, Readiness, and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
+
+## Rolling update
+
+- id: rollingUpdate
+- Alias: RollingUpdate
+- Summary: Starts new-version pods a few at a time and removes old ones a few at a time, replacing them without downtime
+- What it does: When a Deployment's pod template changes, the controller creates a new ReplicaSet and repeatedly scales the new one up and the old one down. Two values set the pace: `maxSurge` is how many pods may exist above replicas, and `maxUnavailable` is how many pods may be not ready. Both default to 25%, and as percentages `maxSurge` rounds up while `maxUnavailable` rounds down.
+- When to use it: It is the default strategy of a Deployment, so rollouts happen this way without choosing it. If capacity must not drop during a rollout, set `maxUnavailable` to 0 and leave room on the nodes for `maxSurge` pods. If room is tight and no extra pods can start, set `maxSurge` to 0 and accept capacity dropping by `maxUnavailable`. With 8 replicas and the defaults, pods grow to at most 10 and ready pods never drop below 6.
+- Watch out for: The controller removes more old pods only after new pods are Ready. Without a readiness probe a pod is Ready the moment its container starts, so old pods are swapped for pods that cannot serve yet. Terminating pods are not counted, so during a rollout the pods actually on the nodes can exceed replicas + maxSurge. If new pods never become ready the rollout stays stuck, and passing `progressDeadlineSeconds` (600 seconds by default) only changes a condition; nothing is rolled back automatically.
+- In this app: Start one from the Deployment's card, either by setting a start time or with "Roll out now". New-version pods have the same values as the old ones, so they always become ready: failed rollouts and rollbacks are not modeled. `maxSurge` and `maxUnavailable` are percentages only. If autoscaling changes replicas during a rollout, added pods are created as the new version and removed pods are taken from the old version (the real controller scales both ReplicaSets proportionally).
+- Related: Deployment, Readiness probe, Pod lifecycle, Events
+- Docs: [Kubernetes — Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment)
 
 ## Events
 

@@ -21,6 +21,7 @@ describe('SPEC-021 영어로 보기 — 앱이 붙이는 이름', () => {
       'Worker that runs out of memory first',
       'Service across two regions',
       'Service that loses a region',
+      'Service during a rollout',
     ])
     const texts = examplesIn('en').flatMap(({ name, description, architecture }) => [name, description, ...architecture.elements.map((element) => element.name)])
     expect(texts.filter((text) => HANGUL.test(text))).toEqual([])

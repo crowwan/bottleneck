@@ -125,6 +125,21 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expectWithin(await countText(page), TWO_REGIONS_OUTAGE, '끝까지 돌린 뒤')
   })
 
+  test('SPEC-024 AC-19 "배포하는 동안의 서비스"의 처음 화면과 배포로 넘친 동안, API 서버를 고른 뒤와 배포가 끝난 뒤가 상한을 넘지 않는다', async ({ page }) => {
+    await openExample(page, '배포하는 동안의 서비스')
+    const restart = page.getByRole('button', { name: '처음부터', exact: true })
+    expectWithin(await countText(page), BEFORE_PICK, '처음 화면')
+    await restart.click()
+    await page.mouse.move(640, 640)
+    await page.clock.runFor(100_000)
+    await expect(page.getByRole('region', { name: '요약' }).getByRole('status')).toHaveText('먼저 무너진 곳 API 서버')
+    expectWithin(await countText(page), BEFORE_PICK, '배포로 넘친 동안')
+    await pickApi(page)
+    expectWithin(await countText(page), PICKED, '넘친 동안 API 서버를 고른 때')
+    await page.clock.runFor(60_000)
+    expectWithin(await countText(page), PICKED, '배포가 끝난 뒤')
+  })
+
   // 따로 세는 것이 틀의 글자뿐인지: 다른 글자가 여기에 섞이면 상한을 빠져나간다
   test('SPEC-016 AC-25 상한과 따로 세는 것은 틀의 이름표 여섯과 영역 이름 셋뿐이고, 고르거나 노드가 늘어도 그대로다', async ({ page }) => {
     const NAMES = ['2a', '2b', '2c', 'VPC', '가용 영역 2a · 2b · 2c', '데이터 서브넷', '리전 ap-northeast-2', '퍼블릭 서브넷', '프라이빗 서브넷'].sort()

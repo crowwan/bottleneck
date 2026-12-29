@@ -268,3 +268,17 @@ describe('SPEC-022 묶음 "파드의 한살이"의 알아보기', () => {
     expect(lifecycle().getByRole('textbox', { name: '준비까지' })).toHaveValue('10')
   })
 })
+
+describe('SPEC-024 묶음 "배포"의 알아보기', () => {
+  it('AC-22 머리의 단추는 접혀 있어도, 펴도 하나이고 "롤링 배포"를 연다', () => {
+    const { onLearn } = renderPanel(element('api'))
+    const opener = () => within(panel().getByRole('group', { name: '배포' })).getByRole('button', { name: / 알아보기$/ })
+    expect(opener()).toHaveAccessibleName('롤링 배포 알아보기')
+    fireEvent.click(opener())
+    expect(onLearn).toHaveBeenLastCalledWith('rollingUpdate')
+    expect(opener()).toHaveFocus()
+
+    fireEvent.click(headAt('배포'))
+    expect(opener()).toHaveAccessibleName('롤링 배포 알아보기')
+  })
+})

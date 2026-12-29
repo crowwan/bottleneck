@@ -12,7 +12,7 @@ import { policyLabel } from '../element/kinds'
 import { getLanguage } from '../language/language'
 import { panelWords } from '../language/words/panel'
 import type { EntryId } from '../learn/entries'
-import { ENTRY_OF_HEALTH_CHECK, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_LIFECYCLE, ENTRY_OF_POD_METHOD, ENTRY_OF_READINESS, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
+import { ENTRY_OF_HEALTH_CHECK, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_LIFECYCLE, ENTRY_OF_POD_METHOD, ENTRY_OF_READINESS, ENTRY_OF_ROLLOUT, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
 import {
   INSTANCE_TYPES,
   NODE_SCALE_METHODS,
@@ -87,7 +87,7 @@ export type GroupLine<Change = KindSettings> = {
   readonly key: GroupKey
   readonly title: string
   readonly summary: string
-  readonly learn?: EntryId // 묶음의 일을 알아보는 항목(상태 확인 · 파드의 한살이). 있으면 머리의 오른쪽 끝에 단추가 있다(SPEC-020)
+  readonly learn?: EntryId // 묶음의 일을 알아보는 항목(상태 확인 · 파드의 한살이 · 배포). 있으면 머리의 오른쪽 끝에 단추가 있다(SPEC-020)
   readonly lines: readonly FieldLine<Change>[]
 }
 
@@ -363,6 +363,7 @@ function rolloutGroup(rollout: RolloutSettings, duration: number, compute: Chang
     type: 'group',
     key: 'rollout',
     title: words.groups.rollout,
+    learn: ENTRY_OF_ROLLOUT,
     summary: rolloutSummary(rollout), // 진행 중에는 받는 쪽이 바꿔 끼운다(LiveRolloutSummary)
     lines: [
       { type: 'rolloutStatus' },

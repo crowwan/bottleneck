@@ -4,7 +4,7 @@ import { koreanLeft } from '../src/test/koreanLeft'
 import { canvasOf } from './docPage'
 import { louder, openEnglishExample } from './englishPage'
 
-// SPEC-021 AC-9 영어로 연 예시 아홉의 캔버스 · 무너진 뒤 · 올리면 뜨는 정보 · 그래프 판 · 클러스터의 안쪽 화면에 한글이 없다.
+// SPEC-021 AC-9 영어로 연 예시 열의 캔버스 · 무너진 뒤 · 올리면 뜨는 정보 · 그래프 판 · 클러스터의 안쪽 화면에 한글이 없다.
 // 멈춘 채로 바꾸는 것은 src/AppLanguageCanvas.test.tsx
 // 영어 이름의 예시로 열어 빼는 것이 없다. 카드와 조각은 e2e/language-cards.spec.ts
 

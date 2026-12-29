@@ -185,9 +185,9 @@
   /* 끼울 수 있는 연결 위에서 끌고 있는 요소(SPEC-015): 블록이 길보다 넓어 덮으므로, 옅어져 밑의 파란 길이 비친다 */
   --opacity-over-road: var(--opacity-dimmed);
 
-  /* 저장과 예시(SPEC-004). 이름 메뉴의 폭(시안 그대로. 좁은 화면에서는 화면 폭 − 양쪽 --tip-edge),
+  /* 저장과 예시(SPEC-004). 이름 메뉴의 가장 좁은 폭(예시의 글자만큼 늘어난다. 끝은 화면 폭 − 양쪽 --tip-edge),
    * 예시 작은 그림의 폭(높이는 그림 좌표 64×36 의 비율) */
-  --doc-menu-w: 296px;
+  --doc-menu-min-w: 296px;
   --doc-thumb-w: 64px;
   --menu-scroll-w: 4px;
 

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { setLanguage } from './language/language'
 import type { Architecture } from './sim/architecture'
+import { exampleById } from './sim/examples'
 import { seoulOnly } from './sim/products'
 import { compute, connect, source } from './sim/testing'
 import { openGroup } from './test/frame'
@@ -28,7 +29,7 @@ function open(architecture = SERVICE) {
     />,
   )
   act(() => frames.advance(0))
-  fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: /^API,/ }))
+  fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: /^API( 서버)?,/ }))
   openGroup('배포')
   // 1배로 계산의 시각을 옮긴다. 프레임 하나가 열 걸음(0.5초)이다
   return { step: () => act(() => frames.advance(50)), pass: (seconds: number) => act(() => { for (let count = 0; count < seconds * 2; count += 1) frames.advance(500) }) }
@@ -241,5 +242,26 @@ describe('SPEC-024 보기 — 도는 계산에 이어진 것', () => {
     expect(selection.getByText('New version')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: /^API, Rolling out/ })).toBeInTheDocument()
     expect(within(selection.getByRole('img', { name: 'Incoming requests and capacity over time' })).getByText('Rollout')).toBeInTheDocument()
+  })
+})
+
+describe('SPEC-024 예시 열째 — 카드의 배포', () => {
+  it('AC-21 그대로 돌리면 배포에 1분 5초가 걸리고 실패한 요청이 있고, maxUnavailable 을 0% 로 바꿔 다시 돌리면 2분이 걸리고 실패가 없다', () => {
+    const { pass } = open(exampleById('rollingUpdate').architecture)
+    pass(80)
+    expect(card().getByText(/^새 버전 \d\/8 · Ready 6\/8$/)).toBeInTheDocument()
+    pass(60)
+    expect(card().getByText('배포에 1분 5초')).toBeInTheDocument()
+    expect(card().getByText('배포 동안 실패한 요청 약 1,400건')).toBeInTheDocument()
+
+    const field = card().getByRole('textbox', { name: 'maxUnavailable' })
+    fireEvent.change(field, { target: { value: '0' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    clickButton('처음부터')
+    pass(80)
+    expect(card().getByText(/^새 버전 \d\/8 · Ready 8\/8$/)).toBeInTheDocument()
+    pass(110)
+    expect(card().getByText('배포에 2분')).toBeInTheDocument()
+    expect(card().queryByText(/실패한 요청/)).not.toBeInTheDocument()
   })
 })

@@ -286,11 +286,12 @@ describe('SPEC-024 롤링 배포 — 배포 중의 변화', () => {
 
 describe('SPEC-024 롤링 배포 — 걸지 않은 것', () => {
   it.each(EXAMPLES.map(({ id, name }) => [name, id] as const))('AC-12 예시 "%s"는 배포의 값이 무엇이든 걸지 않으면 걸음마다의 결과가 같다', (_, id) => {
-    const { architecture } = exampleById(id)
-    const other: Architecture = {
-      ...architecture,
-      elements: architecture.elements.map((element) => (element.kind === 'compute' && element.settings.rollout !== null ? { ...element, settings: { ...element.settings, rollout: { enabled: false, start: 5, maxSurge: 100, maxUnavailable: 0 } } } : element)),
-    }
+    const example = exampleById(id).architecture
+    const turnedOff = (values: Partial<RolloutSettings>): Architecture => ({
+      ...example,
+      elements: example.elements.map((element) => (element.kind === 'compute' && element.settings.rollout !== null ? { ...element, settings: { ...element.settings, rollout: { ...element.settings.rollout, ...values, enabled: false } } } : element)),
+    })
+    const [architecture, other] = [turnedOff({}), turnedOff({ start: 5, maxSurge: 100, maxUnavailable: 0 })]
     let [a, b] = [createState(architecture), createState(other)]
     for (let index = 0; index < 120 * ONE_SECOND; index += 1) {
       a = step(architecture, a)

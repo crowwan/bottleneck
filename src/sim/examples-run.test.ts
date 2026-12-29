@@ -6,6 +6,7 @@
 // 일곱째 "메모리가 먼저 차는 워커" 는 SPEC-012 AC-28(모양 "갑자기"를 끝까지, 인스턴스 종류를 바꿔 한 번 더)
 // 여덟째 "두 리전에 나눈 서비스" 는 SPEC-019 AC-14(모양 "일정"을 끝까지, 정책 셋으로)
 // 아홉째 "리전 하나가 죽는 서비스" 는 SPEC-020 AC-17(상태 확인의 간격 둘로 끝까지)
+// 열째 "배포하는 동안의 서비스" 는 SPEC-024 AC-21(maxUnavailable 둘로 끝까지)
 // 계산을 고쳐 여기가 깨지면 예시의 값을 다시 재서 스펙의 숫자(SPEC-004 "예시 셋", SPEC-008·SPEC-010·SPEC-012 "예시")와 함께 고친다
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Architecture, InstanceType, RoutingPolicy } from './architecture'
@@ -673,5 +674,91 @@ describe('SPEC-020 리전 장애 — 예시 아홉째 "리전 하나가 죽는 �
   // 파드가 한꺼번에 들어와 밀린 것이 DB 로 쏟아지는 때가 가장 높다
   it('AC-17 버지니아의 DB 는 88% 까지 찬다', () => {
     expect(Math.max(...runs[30].map((result) => usageAt(result, 'virginia-db')))).toBe(87.5)
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 예시 열째 "배포하는 동안의 서비스"', () => {
+  const END = 300
+
+  // maxUnavailable 만 바꿔 시험의 끝까지, 걸음마다의 결과. 첨자는 걸음의 수
+  function resultsWith(maxUnavailable: number): readonly SimResult[] {
+    const { architecture } = exampleById('rollingUpdate')
+    const changed: Architecture = {
+      ...architecture,
+      elements: architecture.elements.map((element) =>
+        element.kind === 'compute' && element.settings.rollout !== null ? { ...element, settings: { ...element.settings, rollout: { ...element.settings.rollout, maxUnavailable } } } : element,
+      ),
+    }
+    let state = createState(changed)
+    const results = [readResult(state)]
+    for (let count = 0; count < END * ONE_SECOND; count += 1) {
+      state = step(changed, state)
+      results.push(readResult(state))
+    }
+    return results
+  }
+
+  let runs: Record<25 | 0, readonly SimResult[]>
+  beforeAll(() => {
+    runs = { 25: resultsWith(25), 0: resultsWith(0) }
+  })
+
+  const apiOf = (result: SimResult) => elementOf(result, 'api')
+  const usageOf = (result: SimResult, id: string) => Math.round((elementOf(result, id).utilization ?? 0) * 100)
+  const readyLeast = (results: readonly SimResult[]) => Math.min(...results.map((result) => apiOf(result).count ?? 0))
+  const failedIn = (results: readonly SimResult[]) => results.reduce((sum, result) => sum + (apiOf(result).rejected + apiOf(result).timedOut) / ONE_SECOND, 0)
+  const pendingIn = (results: readonly SimResult[]) => Math.max(...results.map((result) => apiOf(result).unplaced ?? 0))
+  const secondsWhere = (results: readonly SimResult[], when: (result: SimResult) => boolean) => results.flatMap((result, index) => (when(result) ? [index / ONE_SECOND] : []))
+
+  it('AC-21 평소에는 버틴다: 파드 여덟로 API 서버 81% · DB 41%, 응답 시간 80ms 이고 실패가 없다', () => {
+    const before = runs[25][59 * ONE_SECOND]
+    expect([apiOf(before).count, usageOf(before, 'api'), usageOf(before, 'db')]).toEqual([8, 81, 41])
+    expect(Math.round((before.sources.get('user')?.responseTime ?? 0) * 1000)).toBe(80)
+    expect(secondsWhere(runs[25], (result) => downIds(result).length > 0)[0]).toBeGreaterThan(60)
+    expect(failedIn(runs[25].slice(0, 60 * ONE_SECOND))).toBe(0)
+  })
+
+  it('AC-21 그대로 돌리면 1:00 에 배포가 시작해 Ready 가 6 까지 내려가고 2:05 에 끝난다. API 서버만 1:00 부터 2:17 까지 넘친다', () => {
+    const results = runs[25]
+    expect(apiOf(results[60 * ONE_SECOND]).rollout).toMatchObject({ state: 'running', replicas: 8, startedAt: 60 })
+    expect(apiOf(results[END * ONE_SECOND]).rollout).toEqual(expect.objectContaining({ state: 'finished', startedAt: 60, finishedAt: 125 }))
+    expect(readyLeast(results)).toBe(6)
+
+    const down = secondsWhere(results, (result) => apiOf(result).status === 'down')
+    expect([down[0], down[down.length - 1]]).toEqual([60.05, 136.9])
+    expect(down).toHaveLength(Math.round((136.9 - 60.05) * ONE_SECOND) + 1) // 한 번 이어서다
+    expect(new Set(results.flatMap(downIds))).toEqual(new Set(['api']))
+  })
+
+  // 스펙의 표와 같은 차례: [Ready, API 서버의 사용률(%), 응답 시간(ms), 오류율(%)]
+  it.each([
+    [59, [8, 81, 80, 0]],
+    [61, [6, 108, 155, 0]],
+    [90, [6, 108, 2572, 0]],
+    [120, [6, 108, 3000, 8]],
+    [135, [8, 100, 464, 0]],
+    [150, [8, 81, 80, 0]],
+  ])('AC-21 그대로 돌린 %d초가 스펙의 표와 같다', (seconds, row) => {
+    const result = runs[25][seconds * ONE_SECOND]
+    const user = result.sources.get('user')
+    expect([apiOf(result).count, usageOf(result, 'api'), Math.round((user?.responseTime ?? 0) * 1000), Math.round((user?.errorRate ?? 0) * 100)]).toEqual(row)
+  })
+
+  it('AC-21 실패한 요청은 약 1,400건이고, 밀린 것이 쏟아져도 DB 는 50% 까지다. 자리를 기다리는 파드는 5초 동안 둘이다', () => {
+    expect(Math.floor(failedIn(runs[25]) / 100) * 100).toBe(1400)
+    expect(Math.max(...runs[25].map((result) => usageOf(result, 'db')))).toBe(50)
+    expect(pendingIn(runs[25])).toBe(2)
+    expect(secondsWhere(runs[25], (result) => (apiOf(result).unplaced ?? 0) > 0).length / ONE_SECOND).toBeCloseTo(4.85)
+  })
+
+  it('AC-21 maxUnavailable 을 0% 로 바꾸면 Ready 가 8 아래로 내려가지 않아 넘치지도 실패하지도 않고, 배포는 3:00 에 끝나 더 걸린다', () => {
+    const results = runs[0]
+    expect(readyLeast(results)).toBe(8)
+    expect(results.flatMap(downIds)).toEqual([])
+    expect(failedIn(results)).toBe(0)
+    expect(pendingIn(results)).toBe(0)
+    expect(Math.max(...results.map((result) => usageOf(result, 'api')))).toBe(81)
+    const { rollout } = apiOf(results[END * ONE_SECOND])
+    expect(rollout?.state === 'finished' && Math.round((rollout.finishedAt - rollout.startedAt) * 100) / 100).toBe(120.15)
   })
 })

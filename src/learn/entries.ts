@@ -32,6 +32,7 @@ export type EntryId =
   | 'pending'
   | 'podLifecycle'
   | 'readinessProbe'
+  | 'rollingUpdate'
   | 'events'
   | 'region'
   | 'availabilityZone'
@@ -222,7 +223,7 @@ const KOREAN: EntryTable = {
     role: 'replicas 를 적어 두면 컨트롤러가 ReplicaSet 을 통해 실제 파드 수를 그 수에 맞춘다. 파드가 죽으면 새로 만들고, 수를 바꾸면 만들거나 없앤다. 파드 템플릿(이미지 등)을 바꾸면 새 ReplicaSet 으로 조금씩 옮기는 롤링 업데이트를 한다.',
     when: '상태를 파드 안에 두지 않는 서버 — API 서버, 큐에서 꺼내 일하는 워커. 파드마다 고유한 이름과 디스크가 필요하면 StatefulSet, 노드마다 하나씩이면 DaemonSet 이다.',
     care: '파드는 요청한 CPU · 메모리(requests)만큼의 자리가 노드에 있어야 놓인다. 자리가 없으면 Pending 으로 기다리고 노드가 늘어야 풀린다. 놓인 뒤에도 이미지를 받고 준비(readiness)가 끝나야 트래픽을 받으므로, replicas 를 올린 시각과 처리 한도가 오르는 시각 사이에 틈이 있다. 롤링 업데이트 동안에는 기본값으로 원하는 수의 25% 까지 모자라거나(maxUnavailable) 더 뜰(maxSurge) 수 있다.',
-    here: '파드 하나의 처리 한도는 파드당 동시 처리 수 ÷ 한 건에 걸리는 시간이고, 요청량(requests.cpu · requests.memory)은 노드에서 차지하는 자리만 정한다 — CPU 요청을 늘려도 처리 한도는 그대로다. limits 는 없다. 파드가 뜨고 준비되고 끝나는 시간은 값 셋이다(파드의 한살이). 롤링 업데이트, 파드의 죽음과 재시작, 한 번 준비된 파드의 readiness 실패는 없다.',
+    here: '파드 하나의 처리 한도는 파드당 동시 처리 수 ÷ 한 건에 걸리는 시간이고, 요청량(requests.cpu · requests.memory)은 노드에서 차지하는 자리만 정한다 — CPU 요청을 늘려도 처리 한도는 그대로다. limits 는 없다. 파드가 뜨고 준비되고 끝나는 시간은 값 셋이다(파드의 한살이). 새 버전으로 바꾸는 것은 묶음 "배포"에서 건다(롤링 배포). 파드의 죽음과 재시작, 한 번 준비된 파드의 readiness 실패는 없다.',
     related: ['pod', 'service', 'hpa', 'pending'],
     doc: { label: 'Kubernetes — Deployments', url: 'https://kubernetes.io/docs/concepts/workloads/controllers/deployment/' },
   },
@@ -353,8 +354,21 @@ const KOREAN: EntryTable = {
     when: '컨테이너가 뜬 뒤 요청을 받기까지 시간이 걸리는 앱이면 붙인다. 롤링 업데이트는 새 파드가 Ready 가 되어야 옛 파드를 지우므로, 준비 확인이 있어야 아직 받지 못하는 파드로 갈아 끼우는 일이 없다. 기본값은 `periodSeconds` 10초 · `timeoutSeconds` 1초 · `failureThreshold` 3 · `successThreshold` 1 이고 `initialDelaySeconds` 는 0초다.',
     care: 'readinessProbe 가 없으면 컨테이너가 돌기 시작한 때 바로 Ready 로 친다 — 앱이 아직 받지 못해도 요청이 간다. 있으면 처음 확인이 성공하기 전에는 Ready 가 아니다. livenessProbe 와는 하는 일이 다르다: liveness 가 실패하면 컨테이너를 다시 띄우고, readiness 가 실패하면 요청만 끊는다.',
     here: '값 하나 "준비까지"로 뭉쳤다 — 컨테이너가 뜬 뒤 처음 확인이 성공할 때까지의 시간이다. 그동안 파드는 `Running 0/1` 이고 요청을 받지 않는다. 0초면 준비 확인이 없는 것이다. 한 번 Ready 가 된 파드가 다시 Ready 가 아니게 되는 일, 확인의 주기와 임계값, livenessProbe 와 startupProbe 는 없다.',
-    related: ['podLifecycle', 'service', 'deployment'],
+    related: ['podLifecycle', 'service', 'deployment', 'rollingUpdate'],
     doc: { label: 'Kubernetes — Liveness, Readiness, and Startup Probes', url: 'https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/' },
+  },
+  rollingUpdate: {
+    id: 'rollingUpdate',
+    group: 'kubernetes',
+    name: '롤링 배포',
+    sub: 'RollingUpdate',
+    one: '새 버전의 파드를 조금씩 띄우고 옛 파드를 조금씩 지워 끊김 없이 바꾼다',
+    role: 'Deployment 의 파드 템플릿이 바뀌면 컨트롤러가 새 ReplicaSet 을 만들고, 새 것을 늘리고 옛 것을 줄이기를 되풀이한다. 폭은 두 값이 정한다 — `maxSurge` 는 replicas 보다 더 띄울 수 있는 파드의 수, `maxUnavailable` 은 준비되지 않아도 되는 파드의 수다. 둘 다 기본값이 25% 이고, 비율일 때 `maxSurge` 는 올림, `maxUnavailable` 은 내림한다.',
+    when: 'Deployment 의 기본 전략이라 따로 고르지 않아도 이렇게 배포된다. 배포 동안 받는 힘이 줄면 안 되면 `maxUnavailable` 을 0 으로 두고 `maxSurge` 만큼의 자리를 노드에 남긴다. 자리가 빠듯해 더 띄울 수 없으면 `maxSurge` 를 0 으로 두고 `maxUnavailable` 만큼 줄어드는 것을 받아들인다. replicas 8 에 기본값이면 파드는 10 까지 늘고 준비된 파드는 6 아래로 내려가지 않는다.',
+    care: '컨트롤러는 새 파드가 Ready 가 되어야 옛 파드를 더 지운다. 준비 확인이 없으면 컨테이너가 뜨자마자 Ready 라, 아직 받지 못하는 파드로 갈아 끼운다. 끝나는 중(Terminating)인 파드는 수에 들지 않아, 배포 중에 노드에 떠 있는 파드는 replicas + maxSurge 를 넘을 수 있다. 새 파드가 끝내 준비되지 않으면 배포는 멈춘 채 남고, `progressDeadlineSeconds`(기본 600초)가 지나도 조건만 바뀔 뿐 저절로 되돌리지 않는다.',
+    here: 'Deployment 의 카드에서 시작 시각을 적어 두거나 "지금 배포"로 건다. 새 버전의 파드는 옛 것과 값이 같아 늘 준비된다 — 실패하는 배포와 되돌리기는 없다. `maxSurge` · `maxUnavailable` 은 비율로만 적는다. 배포 중에 자동 확장이 replicas 를 바꾸면 늘어난 몫은 새 버전으로 만들고 줄어든 몫은 옛 버전에서 뺀다(실제는 두 ReplicaSet 에 비율대로 나눈다).',
+    related: ['deployment', 'readinessProbe', 'podLifecycle', 'events'],
+    doc: { label: 'Kubernetes — Deployments', url: 'https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment' },
   },
   events: {
     id: 'events',
