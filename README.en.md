@@ -6,7 +6,7 @@ A web playground where you place infrastructure elements, connect them, and send
 
 **[Try it now → bottleneck-red.vercel.app](https://bottleneck-red.vercel.app/?lang=en)**
 
-No install, no sign-up. It runs entirely in your browser, and what you make is saved only in that browser.
+No install, no sign-up. It runs entirely in your browser, and what you make is saved only in that browser. It opens in English or Korean: it follows your browser's language at first, and a button in the palette switches it.
 
 ![An architecture diagram inside Region, VPC, and subnet frames. Traffic has spiked, the path into the API server is overflowing in red, and nodes are being added](docs/readme/en/hero.png)
 
