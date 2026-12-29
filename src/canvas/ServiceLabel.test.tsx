@@ -117,10 +117,10 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service 이름
     const tip = screen.getByRole('tooltip')
     expect(within(tip).getByText('사용자 → api')).toBeVisible()
     expect(within(tip).getByText('호출')).toBeVisible()
-    expect(within(tip).getByText('Service — 파드 2개 가운데 Running 2개가 받는다')).toBeVisible()
+    expect(within(tip).getByText('Service — 파드 2개 가운데 Ready 2개가 받는다')).toBeVisible()
 
     runFor(8)
-    expect(within(tip).getByText('Service — 파드 12개 가운데 Running 8개가 받는다')).toBeVisible()
+    expect(within(tip).getByText('Service — 파드 12개 가운데 Ready 8개가 받는다')).toBeVisible()
 
     fireEvent.pointerLeave(lineOf('호출: 사용자에서 api까지'), { pointerType: 'mouse' })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()

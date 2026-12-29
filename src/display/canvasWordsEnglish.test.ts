@@ -21,7 +21,7 @@ describe('SPEC-021 영어로 보기 — 캔버스의 글자를 만드는 함수'
   it('클러스터 틀의 머리 · 요약 문장 · 영역 띠', () => {
     expect(clusterHeadLabel({ up: 3, starting: 1, capped: true }, true, 'Seoul')).toBe('Seoul · EKS cluster, Nodes 3, Starting 1, Max nodes, selected')
     const usage = { used: { cpu: 500, memory: 100 }, allocatable: { cpu: 1000, memory: 1000 } }
-    const workloads = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ id: name, name, running: 2, starting: 0, waiting: 1 }))
+    const workloads = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ id: name, name, running: 2, starting: 0, notReady: 0, waiting: 1, terminating: 0 }))
     expect(summaryOf({ readyNodes: 2, startingNodes: 1, usage, workloads, cappedBy: 'pods' })).toBe(
       'EKS cluster. Nodes 2, Starting 1. CPU 50%, Memory 10%. a pods Running 2, Pending 1. b pods Running 2, Pending 1. c pods Running 2, Pending 1. d pods Running 2, Pending 1. 1 more. Max replicas',
     )

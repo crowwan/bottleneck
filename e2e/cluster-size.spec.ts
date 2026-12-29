@@ -46,7 +46,7 @@ test.describe('SPEC-012 클러스터 칸 — 카드 안(SPEC-014)', () => {
       await visit(page, width, 720)
       await openCluster(page, { count: 28, nodeMax: 6 })
       await pickApi(page)
-      await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 6. CPU 93%, 메모리 54%. API 서버 파드 Running 24, Pending 4. 노드 최대')
+      await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 6. CPU 93%, 메모리 54%. API 서버 파드 Ready 24, Pending 4. 노드 최대')
       await expect(podsOf(page, 'running')).toHaveCount(24)
       await expect(podsOf(page, 'waiting')).toHaveCount(4)
 
@@ -61,7 +61,7 @@ test.describe('SPEC-012 클러스터 칸 — 카드 안(SPEC-014)', () => {
         expect(await hiddenHeight(page)).toBe(0)
         expect(await outsideOf(page)).toBe(0)
         await expect(clusterOf(page).getByText('노드 최대')).toBeInViewport({ ratio: 1 })
-        for (const word of ['Running', 'ContainerCreating', 'Pending']) await expect(clusterOf(page).getByText(word, { exact: true })).toBeInViewport({ ratio: 1 })
+        for (const word of ['Pending', 'ContainerCreating', 'Running 0/1', 'Running 1/1', 'Terminating']) await expect(clusterOf(page).getByText(word, { exact: true })).toBeInViewport({ ratio: 1 })
       }
     })
 
@@ -100,7 +100,7 @@ test.describe('SPEC-012 클러스터 칸 — 카드 안(SPEC-014)', () => {
     const node = nodeBoxesOf(page).first()
     const tip = page.getByRole('tooltip')
     for (const [target, text] of [
-      [node.locator('[data-pod]').first(), 'API 서버 · Running · 450m · 1,024Mi'],
+      [node.locator('[data-pod]').first(), 'API 서버 · Running 1/1 · 450m · 1,024Mi'],
       [podsOf(page, 'waiting').first(), 'API 서버 · Pending · 450m · 1,024Mi'],
       [node.locator('.node-usage-track').first(), 'CPU 1,800m / 1,930m'],
       [node.locator('.node-usage-track').last(), '메모리 4,096Mi / 7,518Mi'],

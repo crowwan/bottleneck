@@ -9,7 +9,7 @@ import { placeInside, type InsidePlaces, type PlacedBand, type PlacedNode, type 
 import { BAR_FROM, BAR_GAP, BAR_H, FILL_STEP, HATCH_STEP, PLATE_H, POD, RING_GAP, SIDE_PAD, ZONE_LABEL_GAP } from './insideSize'
 import type { InsideData, WaitingFor } from './insideView'
 import { facesOf, hatchOf, outlineOf, pathOf, pointsOf, project, type Box, type FloorPoint } from './iso'
-import { settledIn, type Settled } from './settled'
+import { settledIn, type PodMark, type Settled } from './settled'
 import './Inside.css'
 
 // Deployment 마다 둘: 따라가는 찬 높이와, 파드가 읽는 끊은 찬 높이
@@ -85,12 +85,12 @@ const Picture = memo(function Picture({ places: { bands, nodes, pending, reasonA
       ))}
       {nodes.map((placed) => {
         const { number, ready } = placed.node
-        const { up = false, pods = 0 } = settled.get(number) ?? {}
+        const { up = false, pods } = settled.get(number) ?? {}
         return (
           <g key={number}>
             {number === pickedNode && <path className="inside-ring" d={ringOf(placed.plate)} />}
             {ready ? <Plate placed={placed} rising={!up} /> : <LowPlate placed={placed} />}
-            <Pods placed={placed} deployments={deployments} settled={pods} faded={pickedNode !== null && number !== pickedNode} />
+            <Pods placed={placed} deployments={deployments} marks={pods} faded={pickedNode !== null && number !== pickedNode} />
           </g>
         )
       })}
@@ -211,13 +211,13 @@ function Tether({ box }: { box: Box }) {
   )
 }
 
-// settled: 앞에서부터 처음부터 있던 파드의 수. 그 뒤의 것은 내려앉는다. 떠 있는 것은 움직이지 않는다
-function Pods({ placed: { pods, more }, deployments, settled = pods.length, faded }: { placed: PlacedPods; deployments: readonly string[]; settled?: number; faded: boolean }) {
+// marks: 놓인 파드마다의 표시(settled.ts). 처음부터 있던 것이 아니면 내려앉는다. 떠 있는 것은 표시가 없고 움직이지 않는다
+function Pods({ placed: { pods, more }, deployments, marks, faded }: { placed: PlacedPods; deployments: readonly string[]; marks?: readonly PodMark[]; faded: boolean }) {
   const last = pods.at(-1)?.box
   return (
     <>
       {pods.map((placed, index) => (
-        <PodBox key={index} placed={placed} level={levelVar(deployments.indexOf(placed.pod.deployment))} landing={index >= settled} faded={faded} />
+        <PodBox key={marks?.[index]?.id ?? index} placed={placed} level={levelVar(deployments.indexOf(placed.pod.deployment))} landing={marks?.[index]?.settled === false} faded={faded} />
       ))}
       {more > 0 && last !== undefined && (
         <Label at={topOf(last)} middle>{`+${formatWhole(more)}`}</Label>
@@ -238,7 +238,7 @@ const FILL = { left: pointsOf(FACES.left), right: pointsOf(FACES.right), top: po
 const OUTLINE = pathOf(outlineOf(SHAPE))
 const HATCH = pathOf(hatchOf(SHAPE, HATCH_STEP))
 
-// 파드 하나: 윤곽은 늘 가득 찬 높이이고, Running 이면 그 안에 사용률만큼 찬다. ContainerCreating 은 옆면에 빗금, Pending 은 점선 윤곽(Inside.css)
+// 파드 하나: 윤곽은 늘 가득 찬 높이이고, 요청을 받는 것(Running 1/1)만 그 안에 사용률만큼 찬다. ContainerCreating 은 옆면에 빗금, Running 0/1 은 빈 상자, Pending 은 점선 윤곽, Terminating 은 회색 면에 점선 윤곽(Inside.css)
 function PodBox({ placed: { pod, box }, level, landing, faded }: { placed: PlacedPod; level: LevelVar; landing: boolean; faded: boolean }) {
   const { deployment, state, other, down } = pod
   const running = state === 'running'

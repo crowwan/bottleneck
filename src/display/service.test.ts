@@ -43,7 +43,7 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service 의 �
     expect(services.get('from-user')).toMatchObject({ label: 'Service 8/8' })
   })
 
-  it('AC-22 N 은 Running, M 은 Running·ContainerCreating·Pending 을 모두 센 수다', () => {
+  it('AC-22 N 은 Ready, M 은 Running·ContainerCreating·Pending 을 모두 센 수다', () => {
     const services = servicesOf(ARCHITECTURE, resultWith({ count: 5, starting: 1, unplaced: 2 }))
 
     expect(services.get('from-user')?.label).toBe('Service 5/8')
@@ -59,7 +59,7 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service 의 �
   it('AC-23 올리면 뜨는 정보의 한 줄이 같은 수를 문장으로 말한다', () => {
     const services = servicesOf(ARCHITECTURE, resultWith({ count: 5, starting: 1, unplaced: 2 }))
 
-    expect(services.get('from-user')?.line).toBe('Service — 파드 8개 가운데 Running 5개가 받는다')
+    expect(services.get('from-user')?.line).toBe('Service — 파드 8개 가운데 Ready 5개가 받는다')
   })
 
   it('파드가 하나도 없으면(쉬는 중) 0/0 이고, 천이 넘으면 쉼표를 넣는다', () => {

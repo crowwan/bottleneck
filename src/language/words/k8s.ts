@@ -9,6 +9,9 @@ const ko = {
   requestsMemory: '파드 하나가 노드에서 차지하는 메모리의 자리',
   running: '처리 한도에 드는 파드',
   containerCreating: '노드에 놓였고 파드가 뜨는 시간이 지나는 중',
+  notReady: '컨테이너는 떴지만 준비 확인(readinessProbe)을 지나기 전이다. Service 가 아직 요청을 보내지 않는다',
+  ready: '준비 확인을 지났다(Ready). Service 가 요청을 보낸다',
+  terminating: '지워지는 중이다. 요청은 받지 않고, 끝날 때까지 노드의 자리를 차지한다',
 }
 
 const en = {
@@ -19,6 +22,9 @@ const en = {
   requestsMemory: 'Memory one pod reserves on a node',
   running: 'Pods that count toward capacity',
   containerCreating: 'Placed on a node, pod startup time still passing',
+  notReady: 'The container is running but has not passed its readiness probe. The Service does not send it requests yet',
+  ready: 'Passed its readiness probe (Ready). The Service sends it requests',
+  terminating: 'Being deleted. It receives no requests and holds its room on the node until it is gone',
 } satisfies typeof ko
 
 export const k8sWords = wordsOf({ ko, en })

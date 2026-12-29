@@ -204,13 +204,21 @@ describe('디자인 카탈로그', () => {
     const cells = within(screen.getByRole('region', { name: '클러스터 칸' })).getAllByRole('img', { name: /클러스터/ })
     const strips = within(screen.getByRole('region', { name: '그래프 띠의 클러스터 칸' }))
 
-    expect(cells.map((cell) => cell.querySelectorAll('[data-node]').length)).toEqual([1, 4, 2, 2, 3, 3, 2, 1, 1, 3, 12, 12, 2])
+    expect(cells.map((cell) => cell.querySelectorAll('[data-node]').length)).toEqual([1, 2, 4, 2, 2, 3, 3, 2, 1, 1, 3, 12, 12, 2])
     for (const cell of cells) expect(cell.querySelectorAll('[data-zone]')).toHaveLength(3)
     for (const cap of ['파드 최대', '노드 최대', '노드보다 큰 파드']) expect(cells.some((cell) => cell.textContent?.includes(cap))).toBe(true)
     expect(cells.some((cell) => cell.textContent?.includes('+1,192'))).toBe(true)
     expect(cells.some((cell) => cell.querySelector('[data-box="waiting"] [data-other]'))).toBe(true)
-    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(3)
-    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(3)
+    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(4)
+    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(4)
+  })
+
+  it('SPEC-022 AC-11 클러스터 칸과 안쪽 그림에 파드의 다섯 상태가 고른 것과 옅은 것으로 있다', () => {
+    render(<Catalog />)
+    // 칸과 상자에는 역할이 없다(그림 하나)
+    const statesIn = (name: string, selector: string) => new Set([...screen.getByRole('region', { name }).querySelectorAll<HTMLElement>(selector)].map(({ dataset }) => `${dataset.pod}${dataset.other === undefined ? '' : ' 옅음'}`))
+    const states = ['running', 'notReady', 'starting', 'waiting', 'terminating']
+    for (const drawn of [statesIn('클러스터 칸', '[data-box] .pod'), statesIn('클러스터 안', '.inside-pod')]) expect(drawn).toEqual(new Set(states.flatMap((state) => [state, `${state} 옅음`])))
   })
 
   it('SPEC-006 그래프의 노드가 뜬 시각을 세 경우로, 설정 패널의 "노드 확장" 묶음을 펼치면 그 줄을 클러스터 견본에 보인다', () => {

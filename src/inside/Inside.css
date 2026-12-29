@@ -86,6 +86,7 @@
   --pod-left: var(--color-pod-left);
   --pod-right: var(--color-pod-right);
   --pod-line: var(--color-ink);
+  --pod-empty: var(--color-block);
 }
 
 /* 무너진 Deployment 의 도는 파드. 고르지 않은 것에는 이 표시가 없다(ClusterPod.down) */
@@ -100,6 +101,12 @@
   --pod-line: var(--color-down);
 }
 
+/* 지워지는 파드: 면 셋이 한 색이고 윤곽이 점선이라, 옅은 파드의 찬 상자(면마다 밝기가 다르고 실선)와 갈린다 */
+.inside-pod[data-pod='terminating'] {
+  --pod-line: var(--color-pod-gone-line);
+  --pod-empty: var(--color-pod-gone);
+}
+
 .inside-pod[data-other] {
   --pod-top: var(--color-pod-other-top);
   --pod-left: var(--color-pod-other-left);
@@ -111,12 +118,12 @@
   stroke: var(--pod-line);
 }
 
-/* 찬 것이 없는 둘은 빈 흰 상자다: 뜨는 중인 파드는 옆면에 빗금, 자리 없는 파드는 점선 윤곽 */
+/* 요청을 받지 않는 것은 찬 것이 없는 흰 상자다: 뜨는 중인 파드는 옆면에 빗금, 준비 전인 파드는 빈 채로, 자리 없는 파드는 점선 윤곽 */
 .inside-pod:not([data-pod='running']) path:not(.inside-hatch) {
-  fill: var(--color-block);
+  fill: var(--pod-empty);
 }
 
-.inside-pod[data-pod='waiting'] path {
+.inside-pod:is([data-pod='waiting'], [data-pod='terminating']) path {
   stroke-dasharray: var(--inside-dash);
 }
 

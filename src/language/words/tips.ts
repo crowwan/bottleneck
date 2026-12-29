@@ -36,7 +36,7 @@ const ko = {
   podRange: (min: string, max: string) => `파드 ${min}~${max} 자동 확장`,
   concurrency: (count: string) => `동시 ${count}`,
   // 연결의 줄
-  service: (total: string, running: string) => `Service — 파드 ${total}개 가운데 Running ${running}개가 받는다`,
+  service: (total: string, ready: string) => `Service — 파드 ${total}개 가운데 Ready ${ready}개가 받는다`,
   overflowing: (wanted: string, lost: string) => `${wanted} · ${lost} ${topicParticle(lost)} 못 받음`,
   goesDown: '리전 장애 — 가서 모두 실패한다',
   cutOff: '건강하지 않다고 판정해 보내지 않는다',
@@ -81,7 +81,7 @@ const en = {
   podCount: (count) => `Pods ${count}`,
   podRange: (min, max) => `Pods ${min}–${max}, autoscaling`,
   concurrency: (count) => `Concurrency ${count}`,
-  service: (total, running) => `Service — routes to Running pods (${running} of ${total})`,
+  service: (total, ready) => `Service — routes to Ready pods (${ready} of ${total})`,
   overflowing: (wanted, lost) => `${wanted} · ${lost} dropped`,
   goesDown: 'Region outage — every request sent here fails',
   cutOff: 'Marked unhealthy — no requests are routed here',

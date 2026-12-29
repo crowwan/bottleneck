@@ -1,4 +1,6 @@
+import type { ClusterData } from '../cluster/clusterData'
 import { clusterDataOf, type Workload } from '../cluster/clusterView'
+import { ALL_STATES } from '../cluster/podStates'
 import { createInsideReader, type InsideData, type WaitingFor } from '../inside/insideView'
 import { FIRST_REGION_ID, type PodRequests } from '../sim/architecture'
 import type { ClusterResult, PodPhase } from '../sim/cluster'
@@ -16,7 +18,7 @@ const REQUESTS: Readonly<Record<string, PodRequests>> = { [API]: { cpu: 450, mem
 const SMALL: PodRequests = { cpu: 180, memory: 512 } // m7g.large 에 열까지
 const TINY: PodRequests = { cpu: 90, memory: 256 } // m7g.large 에 스물하나까지
 
-// 노드에 놓인 파드 하나를 적는 말: 'api' 는 Running, 'api~' 는 ContainerCreating. 노드가 STARTING 이면 뜨는 중이다
+// 노드에 놓인 파드 하나를 적는 말: 'api' 는 도는 중, 'api~' 는 ContainerCreating, 'api?' 는 Running 0/1, 'api!' 는 Terminating. 노드가 STARTING 이면 뜨는 중이다
 const STARTING = 'starting'
 type NodeLine = readonly string[] | typeof STARTING
 
@@ -27,9 +29,10 @@ type Look = {
   readonly picked?: string | null
   readonly down?: string // 무너진 Deployment
   readonly utilizations?: readonly [api: number, worker: number]
+  readonly states?: ClusterData['states'] // 새 상태를 보이는 견본만
 }
 
-function clusterOf(lines: readonly NodeLine[], { requests = REQUESTS, pending = [], waitingFor = null, picked = API, down, utilizations = [0.83, 0.33] }: Look = {}): InsideData {
+function clusterOf(lines: readonly NodeLine[], { requests = REQUESTS, pending = [], waitingFor = null, picked = API, down, utilizations = [0.83, 0.33], states }: Look = {}): InsideData {
   const placed = lines.map((line) => (line === STARTING ? [] : line.map(podOf)))
   const usedBy = (pods: ReturnType<typeof podOf>[], of: keyof PodRequests) => pods.reduce((total, { deployment }) => total + requests[deployment][of], 0)
   const cluster: ClusterResult = {
@@ -38,11 +41,14 @@ function clusterOf(lines: readonly NodeLine[], { requests = REQUESTS, pending = 
     pending,
   }
   const workloads = [API, WORKER].map((id): Workload => ({ id, name: id, down: id === down, requests: requests[id] }))
-  return { cluster: clusterDataOf(cluster, workloads, picked, null, 'ap-northeast-2'), utilizations: new Map([[API, utilizations[0]], [WORKER, utilizations[1]]]), waitingFor }
+  return { cluster: clusterDataOf(cluster, workloads, picked, null, 'ap-northeast-2', undefined, states), utilizations: new Map([[API, utilizations[0]], [WORKER, utilizations[1]]]), waitingFor }
 }
 
+const PHASE_MARKS: ReadonlyMap<string, PodPhase> = new Map([['~', 'starting'], ['?', 'notReady'], ['!', 'terminating']])
+
 function podOf(line: string): { deployment: string; phase: PodPhase } {
-  return line.endsWith('~') ? { deployment: line.slice(0, -1), phase: 'starting' } : { deployment: line, phase: 'running' }
+  const phase = PHASE_MARKS.get(line.slice(-1))
+  return phase === undefined ? { deployment: line, phase: 'running' } : { deployment: line.slice(0, -1), phase }
 }
 
 function repeat<T>(count: number, value: T): T[] {
@@ -66,6 +72,14 @@ export const SMALL_SAMPLE: InsideSample = {
 
 // 파드의 상태와 고른 것
 export const STATE_SAMPLES: readonly InsideSample[] = [
+  {
+    caption: '다섯 상태: 노드 1 의 앞에서부터 Running 1/1(찬 상자) · Running 0/1(빈 상자) · ContainerCreating(빗금) · Terminating(회색 점선), 떠 있는 것이 Pending. 클러스터를 골라 모두 진하다',
+    data: clusterOf([[API, 'api?', 'api~', 'api!'], [API, API, API, WORKER]], { picked: null, pending: [{ deployment: API, count: 2 }], waitingFor: 'nodes', states: ALL_STATES }),
+  },
+  {
+    caption: '다섯 상태의 옅은 것: api 를 골라 노드 1 의 worker 가 옅고, 노드 2 의 api 는 진하다',
+    data: clusterOf([[WORKER, 'worker?', 'worker~', 'worker!'], [API, 'api?', 'api~', 'api!']], { requests: { [API]: REQUESTS[API], [WORKER]: { cpu: 250, memory: 1024 } }, pending: [{ deployment: API, count: 1 }, { deployment: WORKER, count: 1 }], waitingFor: 'nodes', states: ALL_STATES }),
+  },
   { caption: 'ContainerCreating 은 빗금의 빈 상자다. 클러스터를 골라 모두 진하다', data: clusterOf([[API, 'api~', 'worker~'], [API, WORKER], [WORKER, WORKER, 'worker~']], { picked: null }) },
   { caption: 'api 가 무너짐: 도는 파드만 빨갛다', data: clusterOf([[API, API, WORKER], [API, 'api~', WORKER], [API, WORKER]], { down: API, utilizations: [1.8, 0.33] }) },
   {
@@ -97,6 +111,11 @@ export const ROOMY_SAMPLE: InsideSample = {
 export const LARGE_SAMPLE: InsideSample = {
   caption: '노드 서른 · 파드 삼백: 노드마다 하나는 ContainerCreating',
   data: clusterOf(repeat(30, [...repeat(6, API), 'api~', ...repeat(3, WORKER)]), { requests: { [API]: SMALL, [WORKER]: SMALL }, utilizations: [0.72, 0.4] }),
+}
+
+export const LARGE_GONE_SAMPLE: InsideSample = {
+  caption: '노드 서른 · 파드 삼백: 노드마다 넷이 Terminating. 줄여도 점선과 실선이 갈린다',
+  data: clusterOf(repeat(30, [...repeat(4, API), 'api?', 'api~', ...repeat(4, 'api!')]), { requests: { [API]: SMALL, [WORKER]: SMALL }, utilizations: [0.72, 0], states: ALL_STATES }),
 }
 
 export const OVER_SAMPLE: InsideSample = {

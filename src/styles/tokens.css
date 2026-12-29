@@ -275,6 +275,9 @@
   --color-pod-other-top: var(--color-track);
   --color-pod-other-left: #C9CED6;
   --color-pod-other-right: var(--color-ink-disabled);
+  /* 지워지는 파드(SPEC-022): 면 셋이 한 색인 옅은 회색과 점선 윤곽. 클러스터 칸의 파드 칸도 같다 */
+  --color-pod-gone: var(--color-line);
+  --color-pod-gone-line: var(--color-ink-sub);
   --inside-plate-h: 24px;
   --inside-pod-h: 34px;
   --inside-pending-lift: 96px;

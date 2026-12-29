@@ -45,12 +45,12 @@ function koreanIn(root: HTMLElement): string[] {
 }
 
 describe('SPEC-021 영어로 보기 — 알아보기 창', () => {
-  it('AC-20 묶음 · 항목 목록 · 27개의 글 · 칸의 머리 · 창의 단추에 한글이 없다', () => {
+  it('AC-20 묶음 · 항목 목록 · 29개의 글 · 칸의 머리 · 창의 단추에 한글이 없다', () => {
     renderApp('en')
     press('Learn')
     const dialog = screen.getByRole('dialog', { name: 'Learn' })
     const list = within(dialog).getByRole('navigation', { name: 'Articles' })
-    expect(within(list).getAllByRole('list').map((group) => within(group).getAllByRole('button').length)).toEqual([9, 2, 9, 7])
+    expect(within(list).getAllByRole('list').map((group) => within(group).getAllByRole('button').length)).toEqual([9, 2, 11, 7])
     for (const group of ['Elements', 'Connections', 'Kubernetes', 'Networking']) expect(within(list).getByRole('list', { name: group })).toBeInTheDocument()
 
     for (const { name, role, doc } of ENTRIES) {
@@ -58,7 +58,7 @@ describe('SPEC-021 영어로 보기 — 알아보기 창', () => {
       const text = within(within(dialog).getByRole('group', { name: 'Content' }))
       expect(text.getByRole('heading', { level: 3 })).toHaveTextContent(name)
       expect(text.getAllByRole('heading', { level: 4 }).map((head) => head.textContent)).toEqual(['What it does', 'When to use it', 'Watch out for', 'In this app', 'Related', 'Docs'])
-      expect(dialog).toHaveTextContent(role)
+      expect(dialog).toHaveTextContent(role.replaceAll('`', '')) // 백틱 짝은 코드로 그린다
       expect(text.getByRole('link', { name: `${doc.label}, new tab` })).toHaveAttribute('href', doc.url)
       expect(koreanIn(dialog), name).toEqual([])
     }
@@ -70,7 +70,7 @@ describe('SPEC-021 영어로 보기 — 알아보기 창', () => {
     renderApp('en', { wide: false })
     press('Learn')
     const dialog = screen.getByRole('dialog', { name: 'Learn' })
-    expect(within(within(dialog).getByRole('combobox', { name: 'Articles' })).getAllByRole('option')).toHaveLength(27)
+    expect(within(within(dialog).getByRole('combobox', { name: 'Articles' })).getAllByRole('option')).toHaveLength(29)
     expect(koreanIn(dialog)).toEqual([])
   })
 })

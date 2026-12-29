@@ -3,16 +3,13 @@ import type { Resource } from '../display/resourceText'
 import { formatWhole } from '../display/tipFormat'
 import { useLanguage } from '../language/useLanguage'
 import { clusterWords } from '../language/words/cluster'
-import { useWordTip } from '../tip/useWordTip'
-import { WordTip } from '../tip/WordTip'
-import type { ClusterData, PodState } from './clusterData'
-import { capLabel, POD_WORDS, podNodeText, podTipOf, usageTexts, usageTipOf } from './clusterText'
+import type { ClusterData } from './clusterData'
+import { capLabel, podNodeText, podTipOf, podWordOf, usageTexts, usageTipOf } from './clusterText'
 import { Pod } from './Pod'
 import { PodTip } from './PodTip'
+import { PodWords } from './PodWords'
 import { UsageKey, ZoneGroups } from './ZoneGroups'
 import './Cluster.css'
-
-const LEGEND: readonly PodState[] = ['running', 'starting', 'waiting']
 
 // 포인터 아래의 칸이나 막대. 파드가 아니라 자리를 기억해, 포인터가 그대로인 채 그 자리의 파드가 바뀌면 글자도 바뀐다
 type Spot = {
@@ -39,7 +36,7 @@ export function Cluster({ data, inCard = false }: { data: ClusterData; inCard?: 
 // 그림 하나라 안의 글자·상자는 따로 읽히지 않고, 걸음마다 바뀌어도 읽지 않는다. 넘치면 가운데(노드 상자들)만 스크롤한다
 const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { data: ClusterData; inCard: boolean; onSpot: (spot: Spot | null) => void }) {
   useLanguage() // memo 안이라 스스로 구독한다
-  const { name, usage, nodes, cappedBy, waiting, hasOthers, summary } = data
+  const { name, usage, nodes, cappedBy, waiting, states, hasOthers, summary } = data
   // 터치는 눌러서 띄우고 손가락을 떼도 남는다(다른 곳을 누르면 PodTip 이 닫는다). 마우스는 따라다닌다
   function hover(event: PointerEvent<HTMLElement>): void {
     if (event.pointerType !== 'touch') onSpot(spotOf(event))
@@ -67,9 +64,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { 
         </div>
       )}
       <div className="cluster-legend">
-        {LEGEND.map((state) => (
-          <LegendWord key={state} state={state} />
-        ))}
+        <PodWords states={states} />
         {hasOthers && (
           <span>
             <i className="pod" data-pod="running" data-other />
@@ -83,10 +78,10 @@ const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { 
 })
 
 // 노드 밖의 파드: 정확한 수와 앞의 몇 칸, 그리지 않은 것은 "+N"
-function PendingPods({ data: { waiting, waitingPods } }: { data: ClusterData }) {
+function PendingPods({ data: { waiting, waitingPods, states } }: { data: ClusterData }) {
   return (
     <div className="cluster-pending" data-box="waiting">
-      <span className="cluster-pending-label">{`${POD_WORDS.waiting.word} ${formatWhole(waiting)}`}</span>
+      <span className="cluster-pending-label">{`${podWordOf('waiting', states).word} ${formatWhole(waiting)}`}</span>
       <div className="cluster-pods">
         {waitingPods.map((pod, index) => (
           <Pod key={index} pod={pod} />
@@ -94,19 +89,6 @@ function PendingPods({ data: { waiting, waitingPods } }: { data: ClusterData }) 
         {waiting > waitingPods.length && <span className="cluster-more">+{formatWhole(waiting - waitingPods.length)}</span>}
       </div>
     </div>
-  )
-}
-
-// 범례의 말 하나. 올리면 설명 한 줄이 뜬다. 칸은 그림 하나라 포커스는 받지 않는다(SPEC-010 "클러스터 칸")
-function LegendWord({ state }: { state: PodState }) {
-  const { word, hint } = POD_WORDS[state]
-  const { id, anchor, pointer, describedBy } = useWordTip<HTMLSpanElement>()
-  return (
-    <span ref={anchor} className="cluster-word" {...pointer}>
-      <i className="pod" data-pod={state} />
-      {word}
-      {describedBy && <WordTip id={id} hint={hint} anchor={anchor} />}
-    </span>
   )
 }
 
@@ -128,9 +110,9 @@ function partOf(target: Element): Spot['part'] | null {
 }
 
 // 그 자리의 글자. 자리가 없어졌으면(노드가 사라졌거나 기다리던 것이 놓였으면) undefined
-function tipAt({ nodes, waitingPods }: ClusterData, { node: number, part }: Spot): string | undefined {
+function tipAt({ nodes, waitingPods, states }: ClusterData, { node: number, part }: Spot): string | undefined {
   const node = nodes.find((candidate) => candidate.number === number)
   if (typeof part === 'string') return node && usageTipOf(part, node.usage)
   const pod = (number === null ? waitingPods : node?.pods)?.[part]
-  return pod && podTipOf(pod)
+  return pod && podTipOf(pod, states)
 }

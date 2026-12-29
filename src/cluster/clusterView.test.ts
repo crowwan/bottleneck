@@ -103,14 +103,25 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     expect(data).toMatchObject({ name: 'API 서버', running: 5, readyNodes: 2, waiting: 1, hasOthers: false })
   })
 
-  // 새 상태의 모양은 #408 이 그린다. 그때까지의 모습이다
-  it('SPEC-022 준비 전인 파드는 뜨는 중으로 보이고, Terminating 인 파드는 그리지 않지만 노드의 막대는 그 요청량까지 찬 것으로 센다', () => {
+  it('SPEC-022 AC-11 AC-14 준비 전과 Terminating 인 파드도 놓인 차례에 저마다의 상태로 있고, 노드의 막대는 Terminating 의 요청량까지 찬 것이다', () => {
     const nodes = [{ number: 1, up: true, upAt: 0, used: usedBy(4), pods: podsOf('api', 'running', 'terminating', 'notReady', 'starting') }]
     const data = clusterDataOf({ instanceType: 'm7g.large', nodes, pending: [] }, [API], 'api', null, 'ap-northeast-2')
 
-    expect(statesOf(data)).toEqual([['running', 'starting', 'starting']])
+    expect(statesOf(data)).toEqual([['running', 'terminating', 'notReady', 'starting']])
     expect(data.nodes[0].usage.used).toEqual(usedBy(4))
-    expect(data.workloads).toEqual([{ id: 'api', name: 'API 서버', running: 1, starting: 2, waiting: 0 }])
+    expect(data.running).toBe(1)
+    expect(data.workloads).toEqual([{ id: 'api', name: 'API 서버', running: 1, starting: 1, notReady: 1, waiting: 0, terminating: 1 }])
+  })
+
+  it('SPEC-022 AC-12 멈춘 동안 준비까지와 끝나는 시간을 바꾸면 범례의 상태가 바로 따라 바뀐다. 바뀌지 않으면 앞의 객체 그대로다', () => {
+    const before = architectureWith(eks('api', { autoscale: { readyTime: 0, terminationTime: 0 } }))
+    const after = architectureWith(eks('api'))
+    const state = run(before, 1)
+    const read = createClusterReader()
+    const plain = read(null, same(before), readResult(state))
+    expect(plain?.states).toEqual(['running', 'starting', 'waiting'])
+    expect(read(null, same(before), readResult(state))).toBe(plain)
+    expect(read(null, edited(after, before, state), readResult(state))?.states).toEqual(['waiting', 'starting', 'notReady', 'running', 'terminating'])
   })
 
   it('AC-26 요약 문장에 노드와 파드의 수가 있고, 0 인 것은 빼고, 걸린 까닭은 뒤에 붙는다', () => {
@@ -242,9 +253,9 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       const result = readResult(createState(both))
       const read = createClusterReader()
       const summaryAfter = (elements: Architecture['elements']) => read(api, { ...same(both), current: { ...both, elements } }, result)?.summary
-      expect(summaryAfter(both.elements)).toMatch(/\. api 파드 Running 3\. worker 파드 Running 3$/)
-      expect(summaryAfter([...architecture.elements, { ...worker, name: '워커' }])).toMatch(/\. 워커 파드 Running 3$/)
-      expect(summaryAfter(architecture.elements)).toMatch(/\. worker 파드 Running 3$/)
+      expect(summaryAfter(both.elements)).toMatch(/\. api 파드 Ready 3\. worker 파드 Ready 3$/)
+      expect(summaryAfter([...architecture.elements, { ...worker, name: '워커' }])).toMatch(/\. 워커 파드 Ready 3$/)
+      expect(summaryAfter(architecture.elements)).toMatch(/\. worker 파드 Ready 3$/)
       expect(summaryAfter([...both.elements, eks('added')])).not.toContain('added')
     })
 
@@ -440,7 +451,8 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
         const drawnPods = data?.nodes.flatMap((node) => node.pods) ?? []
         expect(drawnPods).toHaveLength(cluster.nodes.reduce((total, { pods }) => total + pods.length, 0))
         expect(drawnPods.filter(({ state }) => state === 'running')).toHaveLength(result.elements.get('api')?.count ?? -1)
-        expect(drawnPods.filter(({ state }) => state === 'starting')).toHaveLength((result.elements.get('api')?.starting ?? -1) + (result.elements.get('api')?.notReady ?? -1)) // 준비 전은 뜨는 중으로 보인다
+        expect(drawnPods.filter(({ state }) => state === 'starting')).toHaveLength(result.elements.get('api')?.starting ?? -1)
+        expect(drawnPods.filter(({ state }) => state === 'notReady')).toHaveLength(result.elements.get('api')?.notReady ?? -1)
         expect(data?.waiting).toBe(result.elements.get('api')?.unplaced)
       }
       // 노드가 늘 만큼 돌았고, 새로 만든 것은 모습·걸린 까닭·무너짐이 바뀐 때뿐이다

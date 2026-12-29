@@ -193,7 +193,7 @@
   line-height: var(--pod-size);
 }
 
-/* 파드 칸: 채움 / 빗금 / 테두리만 / 주황 점선. 색을 못 봐도 모양으로 갈린다 */
+/* 파드 칸: 채움(Running 1/1) / 빗금(ContainerCreating) / 빈 실선(Running 0/1) / 주황 점선(Pending) / 회색 면에 점선(Terminating). 색을 못 봐도 모양으로 갈린다 */
 .pod {
   flex: none;
   width: var(--pod-size);
@@ -216,6 +216,16 @@
 .pod[data-pod='starting'] {
   border-color: var(--color-ink);
   background: repeating-linear-gradient(135deg, var(--color-ink) 0 var(--pod-hatch-w), var(--color-block) var(--pod-hatch-w) var(--pod-hatch-step));
+}
+
+.pod[data-pod='notReady'] {
+  border-color: var(--color-ink);
+  background: var(--color-block);
+}
+
+.pod[data-pod='terminating'] {
+  border: var(--border-w-thin) dashed var(--color-pod-gone-line);
+  background: var(--color-pod-gone);
 }
 
 .pod[data-pod='waiting'] {
@@ -290,11 +300,12 @@
   cursor: help;
 }
 
-/* 범례: 늘 두 줄. 앞의 두 칸에 말(Running · ContainerCreating / Pending · 다른 워크로드), 셋째 칸에 막대 둘의 이름이 상자에서처럼 위아래로.
+/* 범례: 말이 셋이면 두 줄, 더 많으면(SPEC-022) 세 줄이고 그 한 줄은 가운데에서 온다(노드 한 줄의 묶음은 다 보인다). 앞의 두 칸에 말(Running · ContainerCreating / Pending · 다른 워크로드), 셋째 칸에 막대 둘의 이름이 상자에서처럼 위아래로.
  * 글자의 폭에 따라 감기면 가운데의 높이가 글꼴마다 달라진다. 말이 셋이어도 둘째 줄의 자리는 있다 */
 .cluster-legend {
   display: grid;
   flex: none;
+  grid-template-rows: repeat(2, 1lh);
   grid-template-columns: repeat(2, max-content) minmax(0, max-content);
   gap: 0 var(--space-gutter);
   line-height: 1;
@@ -315,6 +326,23 @@
 
 .cluster-legend > .cluster-usage-key[data-key='memory'] {
   grid-row: 2;
+}
+
+/* 영어는 말이 셋보다 많으면(SPEC-022) 폭 390 의 셋째 칸에 "Bottom bar: Memory" 가 들지 않는다. 칸을 나누지 않고 말을 차례대로 감고, 막대 둘의 이름은 그 아래 한 줄이다. 줄은 그대로 셋이다 */
+.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4)) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-stack);
+}
+
+.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4))::after {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+}
+
+.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4)) > .cluster-usage-key {
+  order: 2;
 }
 
 /* 카드의 묶음 안(SPEC-014): 폭은 카드의 안쪽 그대로, 높이는 내용만큼이다. 노드가 많으면 가운데만 스크롤해 Pending 줄과 범례가 멀어지지 않는다 */
@@ -359,4 +387,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--pod-gap) var(--space-stack);
+}
+
+/* 파드의 말이 셋보다 많으면(SPEC-022) 막대 둘의 이름은 그 뒤에서 줄을 바꿔 따로 한 줄이다. 높이가 없는 칸이 줄을 끊고, 그 칸이 더하는 줄 사이는 막대의 이름이 도로 뺀다 */
+.cluster[data-in-card] > .cluster-legend:has(> .cluster-word:nth-child(4))::after {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+}
+
+.cluster[data-in-card] > .cluster-legend:has(> .cluster-word:nth-child(4)) > .cluster-usage-key {
+  order: 2;
+  margin-top: calc(var(--pod-gap) * -1);
 }

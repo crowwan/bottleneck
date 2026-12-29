@@ -238,11 +238,33 @@ describe('SPEC-011 방식 옆 단추', () => {
   it('AC-14 자동 확장을 끄면 방식 칸과 함께 단추도 없고, "한 번에 늘리기"와 제품 옆에는 단추가 없다', () => {
     renderPanel(element('api'), { architecture: AUTOSCALE_ON })
     fireEvent.click(headAt('파드 확장'))
-    expect(panel().getAllByRole('button', { name: / 알아보기$/ })).toHaveLength(1)
+    const scope = within(panel().getByRole('group', { name: '파드 확장' }))
+    expect(scope.getAllByRole('button', { name: / 알아보기$/ })).toHaveLength(1)
 
     fireEvent.click(panel().getByRole('switch', { name: '자동 확장' }))
 
     expect(panel().queryByRole('combobox', { name: '방식' })).not.toBeInTheDocument()
-    expect(panel().queryByRole('button', { name: / 알아보기$/ })).not.toBeInTheDocument()
+    expect(scope.queryByRole('button', { name: / 알아보기$/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('SPEC-022 묶음 "파드의 한살이"의 알아보기', () => {
+  const lifecycle = () => within(panel().getByRole('group', { name: '파드의 한살이' }))
+  const names = () => lifecycle().getAllByRole('button', { name: / 알아보기$/ }).map((button) => button.getAttribute('aria-label'))
+
+  it('AC-18 머리의 단추는 접혀 있어도 "파드의 한살이"를 열고, 펴면 "준비까지" 칸 곁의 단추가 "준비 확인"을 연다. 누르면 포커스를 받는다', () => {
+    const { onLearn } = renderPanel(element('api'))
+    expect(names()).toEqual(['파드의 한살이 알아보기'])
+    fireEvent.click(lifecycle().getByRole('button', { name: '파드의 한살이 알아보기' }))
+    expect(onLearn).toHaveBeenLastCalledWith('podLifecycle')
+
+    fireEvent.click(headAt('파드의 한살이'))
+    expect(names()).toEqual(['파드의 한살이 알아보기', '준비 확인 알아보기'])
+    const opener = lifecycle().getByRole('button', { name: '준비 확인 알아보기' })
+    fireEvent.click(opener)
+    expect(opener).toHaveFocus()
+    expect(onLearn).toHaveBeenLastCalledWith('readinessProbe')
+    // 칸의 이름에 단추의 이름이 섞이지 않는다
+    expect(lifecycle().getByRole('textbox', { name: '준비까지' })).toHaveValue('10')
   })
 })

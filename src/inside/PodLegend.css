@@ -1,0 +1,28 @@
+/* 안쪽 화면의 파드의 범례: 막대의 범례와 같은 줄에 두고, 자리가 모자라면 말들이 줄을 바꾼다. 그림을 밀어 겹쳐도 읽히게 말마다 바닥색을 깐다(칸 전체에 깔면 맨 앞에 떠 있는 상자의 바닥 자리까지 덮는다) */
+.pod-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: 0 var(--space-stack-tight);
+  min-width: 0;
+  color: var(--color-ink-sub);
+  font-size: var(--text-canvas-sub);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.pod-legend > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-tight);
+  padding: 0 calc(var(--space-stack-tight) / 2);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+}
+
+/* 떠 있는 상자의 윤곽은 클러스터 칸의 주황이 아니라 빨강이다(Inside.css) */
+.pod-legend .pod[data-pod='waiting'] {
+  border-color: var(--color-down);
+  background: var(--color-block);
+}

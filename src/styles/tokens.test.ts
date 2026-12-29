@@ -287,6 +287,16 @@ describe('디자인 토큰', () => {
       expect(faint?.has('border-style')).toBe(false)
     })
 
+    it('SPEC-022 AC-11 다섯 상태가 색 말고 모양으로 갈린다: 채움 · 빗금 · 빈 실선 · 흰 바탕의 점선 · 회색 면의 점선', () => {
+      expect(podStyle('running')?.get('background')).toBe('var(--color-ink)')
+      expect(podStyle('starting')?.get('background')).toContain('repeating-linear-gradient')
+      expect([podStyle('notReady')?.get('background'), podStyle('notReady')?.has('border')]).toEqual(['var(--color-block)', false]) // 테두리는 .pod 의 실선 그대로
+      expect(podStyle('terminating')?.get('border')).toContain('dashed')
+      expect(podStyle('terminating')?.get('background')).toBe('var(--color-pod-gone)')
+      expect(ratio('--color-pod-gone-line', '--color-pod-gone')).toBeGreaterThanOrEqual(3)
+      expect(ratio('--color-pod-gone', '--color-warn-fill')).toBeGreaterThanOrEqual(1.4) // 둘 다 점선이라 회색조에서는 면이 가른다
+    })
+
     it('색을 못 봐도 진하기로 갈린다: 다른 것은 흰 면에서 보이되 고른 것의 먹·빨강·주황보다 옅고 노드 상자의 테두리보다도 옅다', () => {
       const faint = ratio('--color-pod-other', '--color-block')
       expect(faint).toBeGreaterThanOrEqual(2.5)
@@ -448,6 +458,13 @@ describe('디자인 토큰', () => {
         expect(ratio(face, '--color-plate-top')).toBeGreaterThanOrEqual(3)
         expect(ratio(face, '--color-pod-other-top')).toBeGreaterThanOrEqual(3)
       }
+    })
+
+    it('SPEC-022 AC-11 지워지는 파드의 면은 회색조에서도 빈 흰 상자와 1.4:1 넘게 다르고, 점선 윤곽은 진한 것이 그 면과 판에서, 옅은 것이 판에서 3:1 을 넘는다', () => {
+      expect(ratio('--color-pod-gone', '--color-plate-top')).toBeGreaterThanOrEqual(1.4)
+      for (const [line, face] of [['--color-pod-gone-line', '--color-pod-gone'], ['--color-pod-gone-line', '--color-plate-top'], ['--color-edge', '--color-plate-top']]) expect(ratio(line, face)).toBeGreaterThanOrEqual(3)
+      const css = withoutComments(readFileSync(new URL('../inside/Inside.css', import.meta.url), 'utf8'))
+      expect(css).toMatch(/\[data-pod='terminating'\]\) path \{\s*stroke-dasharray: var\(--inside-dash\)/)
     })
 
     it('AC-12 AC-15 떠 있는 상자의 빨간 윤곽과 무너진 파드의 면 셋은 판과 바닥에서 3:1 을 넘고, 옆면 막대의 찬 것은 빈 자리와 3:1 로 갈린다', () => {

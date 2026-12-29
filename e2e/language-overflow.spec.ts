@@ -179,6 +179,23 @@ for (const example of examplesIn('en').map(louder)) {
   })
 }
 
+// 범례의 말이 다섯(SPEC-022), 다른 워크로드가 있어 여섯, 리전이 둘이라 칸이 둘인 것. 띠는 조각이 아니라 widen 이 닿지 않는다.
+// 범례에만 건다: 칸 전체를 벌리면 노드 상자의 이름까지 넓어진다. CI 의 글꼴은 이 글자에서 0.02em 쯤 넓어 0.06em 을 얹으면 0.08em 이 되는데, 범례는 로컬의 0.12em 에서도 든다
+for (const id of ['autoscaleApi', 'sharedNodes', 'twoRegions'] as const) {
+  test(`SPEC-021 AC-15 SPEC-022 AC-16 "${exampleById(id, 'en').name}": 폭 390 의 그래프 띠를 펼친 클러스터 칸의 글자가 넘치지 않고, 범례는 넓은 글꼴(글자 사이 0.01em · 0.06em)에서도 넘치지 않는 세 줄이다`, async ({ page }) => {
+    await openEnglishExample(page, exampleById(id, 'en'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await graphButton(page).click()
+    const legend = page.locator('.cluster-legend').first()
+    await expect(legend).toBeVisible()
+    for (const spacing of ['0', '0.01em', '0.06em']) {
+      await page.addStyleTag({ content: `.cluster-legend { letter-spacing: ${spacing}; }` })
+      await expectFits(page, `글자 사이 ${spacing}`)
+      expect((await boxOf(legend)).height, `글자 사이 ${spacing}`).toBeCloseTo(14 * 3, 0)
+    }
+  })
+}
+
 test.describe('SPEC-021 말줄임된 글자의 전체', () => {
   const longest = exampleById('memoryWorker', 'en')
 

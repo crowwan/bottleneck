@@ -73,6 +73,15 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 | 상태 확인 | How Route 53 determines whether a health check is healthy, How Route 53 chooses records when health checking is configured, Values that you specify when you create health checks, Route 53 FAQ | 간격 30초 · 빠른 확인 10초, 실패 임계값 1~10. 상태 확인이 없는 레코드는 늘 건강한 것으로 친다. 모두 건강하지 않으면 모두 건강한 것으로 친다. 같은 임계값만큼 성공하면 건강함으로 돌아온다 | 임계값의 기본 3번은 개발자 가이드가 아니라 FAQ 에서 읽었다. "임계값을 낮추면 빠졌다 들어왔다 한다"는 풀어 쓴 것 |
 | 넘어가기 | Configuring DNS failover, AWS 블로그 "Route 53 Health Check Improvements"(2014-02-18) | 식 "Failover = TTL + (Interval * Threshold)"는 블로그에 있다. 개발자 가이드에는 같은 식이 없다 | 150초는 식에 기본값을 넣은 것. 남은 리전의 여유, 데이터의 복제는 풀어 쓴 것. 판정 뒤 TTL 동안 고르게 준다는 것은 이 앱의 어림 |
 
+## 6차 — 2026-12-29 (SPEC-022 의 글 둘: 파드의 한살이 · 준비 확인, Pod · Deployment · Service · HPA · Pending 의 "이 앱에서는")
+
+사실은 조사 `docs/ideas/pod-lifecycle.md`(2026-12-29, Kubernetes v1.38 의 소스와 문서) 1 · 2절에서 왔다. "이 앱에서는"은 SPEC-022 와 `src/sim/cluster.ts` 와 견줬다.
+
+| 항목 | 본 곳 | 문서에서 본 것 | 풀어 쓴 것 · 못 본 것 |
+|---|---|---|---|
+| 파드의 한살이 | Pod Lifecycle, kubectl 의 `printPod`(STATUS 열을 만드는 곳) | phase 는 다섯(`Pending` · `Running` · `Succeeded` · `Failed` · `Unknown`). STATUS 는 phase 가 아니라 컨테이너 상태의 reason 과 `deletionTimestamp` 로 만드는 글자다. `terminationGracePeriodSeconds` 의 기본은 30초 | "어느 상태에 머물러 있는지를 보면 까닭이 갈린다"는 풀어 쓴 것. 실제 클러스터의 출력으로 확인한 것은 아니다 |
+| 준비 확인 | Liveness, Readiness, and Startup Probes, Configure Liveness, Readiness and Startup Probes, API 의 기본값(`SetDefaults_Probe`) | 기본값 `periodSeconds` 10 · `timeoutSeconds` 1 · `failureThreshold` 3 · `successThreshold` 1 · `initialDelaySeconds` 0. readinessProbe 가 없으면 컨테이너가 돌 때 Ready 로 친다. readiness 실패는 컨테이너를 다시 띄우지 않는다 | "롤링 업데이트는 새 파드가 Ready 가 되어야 옛 파드를 지운다"는 Deployment 문서의 내용을 줄인 것 |
+
 ## 본 문서의 주소
 
 글마다의 링크는 원고에 있다. 그 밖에 견준 문서:

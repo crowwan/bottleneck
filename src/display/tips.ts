@@ -4,6 +4,7 @@
 import type { ElementBlockProps } from '../element/ElementBlock'
 import { outageLabel, policyLabel, type ElementState } from '../element/kinds'
 import { getLanguage } from '../language/language'
+import { clusterWords } from '../language/words/cluster'
 import { elementWords } from '../language/words/element'
 import { tipWords } from '../language/words/tips'
 import type { Architecture, SimElement } from '../sim/architecture'
@@ -175,22 +176,24 @@ function usageOf(values: ElementResult): string {
   return values.utilization === null ? tipWords().none : formatUsage(values.utilization)
 }
 
-// Deployment 의 파드와 클러스터의 노드(SPEC-006 "올리면 뜨는 정보", SPEC-010). 앞의 수는 Running 인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
+// Deployment 의 파드와 클러스터의 노드(SPEC-006 "올리면 뜨는 정보", SPEC-010). 앞의 수는 Ready 인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
 // 클러스터에 없는 컴퓨트(Lambda, 계산 전)는 줄이 없다
-// 준비 전(Running 0/1)인 파드는 아직 뜨는 중에 넣어 센다. 따로 적는 것과 Terminating 은 #408
-function podRows({ count, starting, notReady, unplaced }: ElementResult, cluster: ClusterResult | undefined): TipRow[] {
+function podRows({ count, starting, notReady, unplaced, terminating }: ElementResult, cluster: ClusterResult | undefined): TipRow[] {
   if (unplaced === null || cluster === undefined) return []
   const words = tipWords()
   const upNodes = cluster.nodes.filter(({ up }) => up).length
   return [
-    [words.pods, countsOf(count ?? 0, [K8S_WORDS.containerCreating.word, (starting ?? 0) + (notReady ?? 0)], [K8S_WORDS.pending.word, unplaced])],
+    [
+      words.pods,
+      countsOf(count ?? 0, [K8S_WORDS.containerCreating.word, starting ?? 0], [clusterWords().notReady, notReady ?? 0], [K8S_WORDS.pending.word, unplaced], [K8S_WORDS.terminating.word, terminating ?? 0]),
+    ],
     [words.nodes, countsOf(upNodes, [words.starting, cluster.nodes.length - upNodes])],
   ]
 }
 
-// 말과 수는 줄이 바뀌어도 떨어지지 않는다(줄이 바뀌지 않는 빈칸): 세 상태가 모두 있으면 값이 두 줄이 된다
+// 말과 수는 줄이 바뀌어도 떨어지지 않는다(줄이 바뀌지 않는 빈칸): 상태가 여럿이면 값이 두 줄이 된다
 function countsOf(ready: number, ...others: ReadonlyArray<readonly [string, number]>): string {
-  return [formatWhole(ready), ...others.filter(([, count]) => count > 0).map(([label, count]) => `${label}${NBSP}${formatWhole(count)}`)].join(' · ')
+  return [formatWhole(ready), ...others.filter(([, count]) => count > 0).map(([label, count]) => `${label.replaceAll(' ', NBSP)}${NBSP}${formatWhole(count)}`)].join(' · ')
 }
 
 // 값이 보일 만큼(소수 한 자리에서 0 이 아님) 있을 때만 그 줄

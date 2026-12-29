@@ -7,6 +7,7 @@ const ko = {
   pods: (count: string) => `파드 ${count}`,
   nodeName: (number: number) => `노드 ${number}`,
   starting: '뜨는 중', // 노드의 상태
+  notReady: '준비 전', // 수 앞에 붙는 Running 0/1 의 말(SPEC-022)
   // 카드의 접는 묶음
   clusterGroup: '클러스터',
   nodesGroup: '노드',
@@ -40,6 +41,7 @@ const en = {
   pods: (count) => `Pods ${count}`,
   nodeName: (number) => `Node ${number}`,
   starting: 'Starting',
+  notReady: 'Not ready',
   clusterGroup: 'Cluster',
   nodesGroup: 'Nodes',
   readyCount: (count) => `Ready ${count}`,

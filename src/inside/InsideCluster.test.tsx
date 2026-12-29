@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ClusterData, ClusterNode, ClusterPod, PodState } from '../cluster/clusterData'
+import { PLAIN_STATES } from '../cluster/podStates'
 import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
 import { isDeployment } from '../sim/products'
@@ -23,7 +24,7 @@ const starting = (number: number) => node(number, [], { ready: false })
 
 function clusterWith(nodes: readonly ClusterNode[], waiting = 0): ClusterData {
   const usage = { used: REQUESTS, allocatable: REQUESTS }
-  return { regionCode: 'ap-northeast-2', name: 'api', running: 0, readyNodes: nodes.length, usage, cappedBy: null, nodes, waiting, waitingPods: pods(Math.min(waiting, 8), 'api', 'waiting'), deployments: ['api', 'worker', 'batch'], workloads: [], instanceType: 'm7g.large', hasOthers: false, summary: 'EKS 클러스터. 노드 3' }
+  return { regionCode: 'ap-northeast-2', name: 'api', running: 0, readyNodes: nodes.length, usage, cappedBy: null, nodes, waiting, waitingPods: pods(Math.min(waiting, 8), 'api', 'waiting'), deployments: ['api', 'worker', 'batch'], workloads: [], states: PLAIN_STATES, instanceType: 'm7g.large', hasOthers: false, summary: 'EKS 클러스터. 노드 3' }
 }
 
 type Extra = { waiting?: number; utilizations?: ReadonlyMap<string, number>; waitingFor?: WaitingFor | null }
@@ -252,5 +253,39 @@ describe('SPEC-017 계산의 결과를 그대로 그린다', () => {
     render(<InsideCluster data={insideOf(architecture, resultAt(architecture, 180), null)} />)
     expect(all('.inside-plate')).toHaveLength(3)
     expect(all('[data-rising], [data-landing]')).toEqual([])
+  })
+})
+
+describe('SPEC-022 파드의 한살이', () => {
+  const LIFE: readonly PodState[] = ['running', 'notReady', 'starting', 'terminating']
+  const shapeOf = (shape: SVGElement) => ({ pod: shape.dataset.pod, filled: shape.querySelector('polygon') !== null, hatched: shape.querySelector('.inside-hatch') !== null })
+
+  it('AC-11 찬 상자는 요청을 받는 Running 1/1 뿐이고 빗금은 ContainerCreating 뿐이다. 준비 전과 Terminating 은 상태로 갈린다', () => {
+    render(<InsideCluster data={dataOf([node(1, LIFE.flatMap((state) => pods(1, 'api', state)))], { waiting: 1 })} />)
+    expect(all('.inside-pod').map(shapeOf)).toEqual([
+      { pod: 'running', filled: true, hatched: false },
+      { pod: 'notReady', filled: false, hatched: false },
+      { pod: 'starting', filled: false, hatched: true },
+      { pod: 'terminating', filled: false, hatched: false },
+      { pod: 'waiting', filled: false, hatched: false },
+    ])
+  })
+
+  it('Terminating 이 되고 사라지는 것은 움직임이 없고, 비운 자리에 놓인 파드만 새 상자로 내려앉는다', () => {
+    const { rerender } = render(<InsideCluster data={dataOf([node(1, pods(2))])} />)
+    const [first, second] = all('.inside-pod')
+    rerender(<InsideCluster data={dataOf([node(1, [...pods(1), ...pods(1, 'api', 'terminating')])])} />)
+    expect(all('.inside-pod')).toEqual([first, second])
+    expect(marksOf('.inside-pod', 'landing')).toEqual(['', ''])
+    rerender(<InsideCluster data={dataOf([node(1, [...pods(1), ...pods(1, 'api', 'starting')])])} />)
+    expect(all('.inside-pod')[0]).toBe(first)
+    expect(all('.inside-pod')[1]).not.toBe(second)
+    expect(marksOf('.inside-pod', 'landing')).toEqual(['', 'landing'])
+  })
+
+  it('그리는 끝(노드마다 파드 16)에는 Terminating 도 센다', () => {
+    render(<InsideCluster data={dataOf([node(1, [...pods(12), ...pods(8, 'api', 'terminating')])])} />)
+    expect(all('.inside-pod')).toHaveLength(16)
+    expect(within(picture()).getByText('+4')).toBeInTheDocument()
   })
 })

@@ -36,9 +36,9 @@ function nodeOf(plate: Element | null): number | null {
 }
 
 // 그 자리의 글자. 자리가 없어졌으면(노드가 사라졌거나 기다리던 것이 놓였으면) undefined
-export function tipAt({ nodes, waitingPods }: ClusterData, { node: number, pod: index }: HoverSpot): string | undefined {
+export function tipAt({ nodes, waitingPods, states }: ClusterData, { node: number, pod: index }: HoverSpot): string | undefined {
   const node = nodes.find((candidate) => candidate.number === number)
   if (index === null) return node && nodeTipOf(node.usage)
   const pod = (number === null ? waitingPods : node?.pods)?.[index]
-  return pod && podTipOf(pod)
+  return pod && podTipOf(pod, states)
 }

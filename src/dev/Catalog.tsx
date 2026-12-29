@@ -414,7 +414,7 @@ export function Catalog() {
       <RoadSections />
 
       <Section title="Service 이름표">
-        <p className="catalog-caption">Deployment 로 들어오는 호출의 끝 곁에 붙는다(SPEC-010). Running 인 파드 수 / 파드 수. 오른쪽은 그 연결에 올리면 뜨는 정보, 그 뒤는 리전을 건너는 연결의 것(SPEC-018)과 Route 53 에서 나가는 연결의 것(SPEC-019)</p>
+        <p className="catalog-caption">Deployment 로 들어오는 호출의 끝 곁에 붙는다(SPEC-010). Ready 인 파드 수 / 파드 수. 오른쪽은 그 연결에 올리면 뜨는 정보, 그 뒤는 리전을 건너는 연결의 것(SPEC-018)과 Route 53 에서 나가는 연결의 것(SPEC-019)</p>
         <div className="catalog-floor catalog-tips">
           <figure className="catalog-service">
             <svg className="catalog-edge" viewBox="0 0 120 12" aria-hidden="true">
@@ -423,7 +423,7 @@ export function Catalog() {
             {/* 견본 그림에서 선의 끝 자리 */}
             <ServiceLabel label="Service 5/8" place={{ side: 'left', x: 'before', y: 'above', row: 0, crowded: false }} x={112} y={6} />
           </figure>
-          <ConnectionTip from="ALB" to="API 서버" mode="호출" lines={['초당 500', 'Service — 파드 8개 가운데 Running 5개가 받는다']} />
+          <ConnectionTip from="ALB" to="API 서버" mode="호출" lines={['초당 500', 'Service — 파드 8개 가운데 Ready 5개가 받는다']} />
           <ConnectionTip from="API 서버" to="DB" mode="호출" lines={['초당 50', '리전 사이 177ms']} />
           <ConnectionTip from="Route 53" to="ALB" mode="호출" lines={['초당 250', '한국 사용자 초당 150', '미국 사용자 초당 100']} />
         </div>

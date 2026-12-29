@@ -20,8 +20,12 @@ export const K8S_WORDS = {
   maxReplicas: { word: 'maxReplicas', get hint() { return k8sWords().maxReplicas } },
   requestsCpu: { word: 'requests.cpu', get hint() { return k8sWords().requestsCpu } },
   requestsMemory: { word: 'requests.memory', get hint() { return k8sWords().requestsMemory } },
+  // 준비 확인이 없는 문서의 도는 파드. 있으면 둘로 갈린다(SPEC-022)
   running: { word: 'Running', get hint() { return k8sWords().running } },
+  notReady: { word: 'Running 0/1', get hint() { return k8sWords().notReady } },
+  ready: { word: 'Running 1/1', get hint() { return k8sWords().ready } },
   containerCreating: { word: 'ContainerCreating', get hint() { return k8sWords().containerCreating } },
+  terminating: { word: 'Terminating', get hint() { return k8sWords().terminating } },
   pending: { word: 'Pending', get hint() { return ENTRY_BY_ID.pending.one } },
 } as const satisfies Readonly<Record<string, K8sWord>>
 

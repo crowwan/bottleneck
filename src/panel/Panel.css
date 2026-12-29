@@ -115,6 +115,11 @@
   right: 0;
 }
 
+/* 레이블이 아니라 카드의 끝에 붙는다: 줄 밖으로 뺀 여백을 두면 카드의 안쪽 여백을 넘는다 */
+.panel-fold-action > .panel-learn-button {
+  margin: 0;
+}
+
 /* 단추가 있으면 요약이 그 앞에서 말줄임된다 */
 .panel-fold:has(> .panel-fold-action) > .panel-fold-head {
   padding-right: var(--touch-min);

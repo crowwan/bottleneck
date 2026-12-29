@@ -36,16 +36,16 @@ test.describe('SPEC-012 노드의 크기 — 전체 흐름', () => {
     await pickApi(page)
     await openGroup(page, '요청량')
     await expect(panel.getByText('m7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
-    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 41%. API 서버 파드 Running 3')
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 41%. API 서버 파드 Ready 3')
 
     await memory.fill('3072')
     await memory.press('Enter')
     await expect(panel.getByText('m7g.large 하나에 2개 — 메모리가 먼저 찬다')).toBeVisible()
-    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 2. CPU 35%, 메모리 61%. API 서버 파드 Running 3')
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 2. CPU 35%, 메모리 61%. API 서버 파드 Ready 3')
 
     // CPU 는 반도 안 찼는데 메모리에 자리가 없어 노드가 다섯까지 는다
     await speed('16배').check()
-    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 5. CPU 42%, 메모리 74%. API 서버 파드 Running 9', GROWN)
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 5. CPU 42%, 메모리 74%. API 서버 파드 Ready 9', GROWN)
     expect(await bars()).toEqual([['47%', '82%'], ['47%', '82%'], ['47%', '82%'], ['47%', '82%'], ['23%', '41%']])
 
     // 메모리가 두 배인 인스턴스에는 넷이 들고, 이번에는 CPU 가 먼저 찬다
@@ -55,9 +55,9 @@ test.describe('SPEC-012 노드의 크기 — 전체 흐름', () => {
     await page.getByRole('button', { name: '처음부터' }).click()
     await blockNamed(page, 'API 서버').click()
     await expect(panel.getByText('r7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
-    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 59%. API 서버 파드 Running 3')
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 59%. API 서버 파드 Ready 3')
     await speed('16배').check()
-    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 3. CPU 70%, 메모리 59%. API 서버 파드 Running 9', GROWN)
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 3. CPU 70%, 메모리 59%. API 서버 파드 Ready 9', GROWN)
     expect(await bars()).toEqual([['93%', '78%'], ['93%', '78%'], ['23%', '20%']])
 
     await page.reload()
@@ -67,7 +67,7 @@ test.describe('SPEC-012 노드의 크기 — 전체 흐름', () => {
     await openGroup(page, '요청량')
     await expect(memory).toHaveValue('3072')
     await expect(panel.getByText('r7g.large 하나에 4개 — CPU 가 먼저 찬다')).toBeVisible()
-    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 59%. API 서버 파드 Running 3')
+    await expect(clusterOf(page)).toHaveAccessibleName('EKS 클러스터. 노드 1. CPU 70%, 메모리 59%. API 서버 파드 Ready 3')
     await clusterHeadOf(page).click()
     await expect(instance).toHaveValue('r7g.large')
   })

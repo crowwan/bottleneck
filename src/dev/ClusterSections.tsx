@@ -1,6 +1,7 @@
 import { Cluster } from '../cluster/Cluster'
 import { MAX_WAITING_PODS, type CappedBy, type ClusterData, type ClusterNode, type ClusterPod, type PodState, type ResourceUsage } from '../cluster/clusterData'
 import { summaryOf } from '../cluster/clusterText'
+import { ALL_STATES, PLAIN_STATES } from '../cluster/podStates'
 import { clusterNameOf } from '../display/clusterHead'
 import { ElementGraph } from '../graph/ElementGraph'
 import type { GraphNodeUp } from '../graph/graphData'
@@ -23,10 +24,14 @@ const NONE: PodRequests = { cpu: 0, memory: 0 }
 
 const api: ClusterPod = { deployment: API, workload: API, state: 'running', other: false, down: false, requests: API_SIZE }
 const apiStarting: ClusterPod = { ...api, state: 'starting' }
+const apiNotReady: ClusterPod = { ...api, state: 'notReady' }
+const apiTerminating: ClusterPod = { ...api, state: 'terminating' }
 const apiPending: ClusterPod = { ...api, state: 'waiting' }
 const apiDown: ClusterPod = { ...api, down: true }
 const worker: ClusterPod = { deployment: WORKER, workload: WORKER, state: 'running', other: true, down: false, requests: WORKER_SIZE }
 const workerStarting: ClusterPod = { ...worker, state: 'starting' }
+const workerNotReady: ClusterPod = { ...worker, state: 'notReady' }
+const workerTerminating: ClusterPod = { ...worker, state: 'terminating' }
 const workerPending: ClusterPod = { ...worker, state: 'waiting' }
 const small: ClusterPod = { ...api, requests: SMALL_SIZE }
 
@@ -46,15 +51,15 @@ function booting(number: number): ClusterNode {
   return { ...up(number, []), ready: false }
 }
 
-type Extra = { name?: string; waiting?: number; othersWaiting?: number; cappedBy?: CappedBy | null }
+type Extra = { name?: string; waiting?: number; othersWaiting?: number; cappedBy?: CappedBy | null; states?: ClusterData['states'] }
 
-function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, othersWaiting = 0, cappedBy = null }: Extra = {}): ClusterData {
+function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, othersWaiting = 0, cappedBy = null, states = PLAIN_STATES }: Extra = {}): ClusterData {
   const pods = nodes.flatMap((node) => node.pods)
   const ready = nodes.filter((node) => node.ready)
   const usage: ResourceUsage = { used: sumOf(ready.map((node) => node.usage.used)), allocatable: sumOf(ready.map((node) => node.usage.allocatable)) }
   const count = (state: PodState, workload: string) => pods.filter((pod) => pod.state === state && pod.workload === workload).length
-  const workloads = [API, WORKER].map((workload) => ({ id: workload, name: workload, running: count('running', workload), starting: count('starting', workload), waiting: workload === API ? waiting : othersWaiting }))
-  const shown = workloads.filter(({ running, starting, waiting: pending }) => running + starting + pending > 0)
+  const workloads = [API, WORKER].map((workload) => ({ id: workload, name: workload, running: count('running', workload), starting: count('starting', workload), notReady: count('notReady', workload), waiting: workload === API ? waiting : othersWaiting, terminating: count('terminating', workload) }))
+  const shown = workloads.filter(({ running, starting, notReady, waiting: pending, terminating }) => running + starting + notReady + pending + terminating > 0)
   return {
     regionCode: 'ap-northeast-2',
     name,
@@ -66,14 +71,17 @@ function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, oth
     nodes,
     waiting: waiting + othersWaiting,
     waitingPods: [...repeat(Math.min(waiting, MAX_WAITING_PODS), apiPending), ...repeat(othersWaiting, workerPending)].slice(0, MAX_WAITING_PODS),
+    states,
     deployments: [API, WORKER],
     workloads,
     hasOthers: pods.some(({ other }) => other),
-    summary: summaryOf({ readyNodes: ready.length, startingNodes: nodes.length - ready.length, usage, workloads: shown, cappedBy }),
+    summary: summaryOf({ readyNodes: ready.length, startingNodes: nodes.length - ready.length, usage, workloads: shown, states, cappedBy }),
   }
 }
 
 const MIXED = clusterOf([up(1, [api, api, worker]), up(2, [api, worker, worker]), up(3, [api, apiStarting]), booting(4)], { waiting: 2 })
+// 다섯 상태(SPEC-022)가 고른 것과 다른 워크로드에 모두 있다
+const LIFECYCLE = clusterOf([up(1, [api, apiNotReady, apiStarting, apiTerminating]), up(2, [worker, workerNotReady, workerStarting, workerTerminating].map((pod) => ({ ...pod, requests: API_SIZE })))], { waiting: 2, othersWaiting: 1, states: ALL_STATES })
 const MANY = clusterOf(
   Array.from({ length: 12 }, (_, index) => up(index + 1, index % 3 === 2 ? [api, worker, worker] : repeat(4, api))),
   { waiting: 4, cappedBy: 'nodes' },
@@ -82,6 +90,7 @@ const BIG = clusterOf([up(1, [worker, worker])], { waiting: 3, cappedBy: 'oversi
 
 const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '노드 하나: 나머지 영역은 비어 있다', data: clusterOf([up(1, [api, api, api])]) },
+  { caption: '다섯 상태: Running 1/1(채움) · Running 0/1(빈 실선) · ContainerCreating(빗금) · Terminating(회색 점선) · Pending(주황 점선). 노드 2 는 다른 워크로드의 것', data: LIFECYCLE },
   { caption: '크기가 다른 파드가 한 노드에 섞임, 뜨는 중인 노드, Pending', data: MIXED },
   {
     caption: '다른 워크로드의 파드는 옅게(Running·ContainerCreating·Pending)',
@@ -112,7 +121,7 @@ export function ClusterSections() {
   return (
     <>
       <Section title="클러스터 칸">
-        <p className="catalog-caption">클러스터의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 Running, 빗금 ContainerCreating, 주황 점선 Pending), 옅은 것은 고르지 않은 워크로드의 파드. 노드마다 놓인 파드의 요청량 합 ÷ 줄 수 있는 양을 막대의 길이와 숫자로, 노드는 가용 영역 셋의 묶음으로. 파드 칸에 올리면 요청량이, 막대에 올리면 쓴 양과 줄 수 있는 양이, 범례의 말에 올리면 설명이 뜬다</p>
+        <p className="catalog-caption">클러스터의 지금 모습. 상자는 노드(실선 뜬 것, 점선 뜨는 중), 칸은 파드(채움 Running, 빗금 ContainerCreating, 주황 점선 Pending. 준비까지나 끝나는 시간이 있는 문서면 빈 실선 Running 0/1, 회색 점선 Terminating 이 더 있다), 옅은 것은 고르지 않은 워크로드의 파드. 노드마다 놓인 파드의 요청량 합 ÷ 줄 수 있는 양을 막대의 길이와 숫자로, 노드는 가용 영역 셋의 묶음으로. 파드 칸에 올리면 요청량이, 막대에 올리면 쓴 양과 줄 수 있는 양이, 범례의 말에 올리면 설명이 뜬다</p>
         <div className="catalog-clusters">
           {CLUSTERS.map(({ caption, data }) => (
             <Sample key={caption} caption={caption} data={data} />
@@ -128,6 +137,10 @@ export function ClusterSections() {
         <p className="catalog-caption">좁은 화면: 영역 셋이 그대로 나란하다</p>
         <div className="catalog-narrow">
           <StripSample data={MIXED} />
+        </div>
+        <p className="catalog-caption">좁은 화면의 다섯 상태: 범례가 세 줄이고 칸의 높이는 그대로다</p>
+        <div className="catalog-narrow">
+          <StripSample data={LIFECYCLE} />
         </div>
         <p className="catalog-caption">글꼴이 넓은 기기: 상자의 자리는 같고 영역은 "2a" 만 남는다</p>
         <div className="catalog-narrow catalog-wide-font">

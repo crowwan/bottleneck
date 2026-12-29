@@ -75,7 +75,7 @@ test.describe('SPEC-006 클러스터 펼쳐 보기 — 클러스터 칸', () => 
     expect(await middleOf(page).evaluate((middle) => middle.scrollWidth - middle.clientWidth)).toBe(0)
     await expect(podsOf(page, 'waiting')).toHaveCount(8)
     for (const text of ['+999,752', 'Pending 999,760']) await expect(clusterOf(page).getByText(text)).toBeInViewport({ ratio: 1 })
-    await expect(clusterOf(page).getByText('Running')).toBeInViewport()
+    await expect(clusterOf(page).getByText('Running 1/1')).toBeInViewport()
     expect(await cardBodyOf(page).evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(0)
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720)
   })

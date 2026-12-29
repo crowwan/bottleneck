@@ -30,6 +30,8 @@ export type EntryId =
   | 'clusterAutoscaler'
   | 'karpenter'
   | 'pending'
+  | 'podLifecycle'
+  | 'readinessProbe'
   | 'region'
   | 'availabilityZone'
   | 'vpc'
@@ -219,7 +221,7 @@ const KOREAN: EntryTable = {
     role: 'replicas 를 적어 두면 컨트롤러가 ReplicaSet 을 통해 실제 파드 수를 그 수에 맞춘다. 파드가 죽으면 새로 만들고, 수를 바꾸면 만들거나 없앤다. 파드 템플릿(이미지 등)을 바꾸면 새 ReplicaSet 으로 조금씩 옮기는 롤링 업데이트를 한다.',
     when: '상태를 파드 안에 두지 않는 서버 — API 서버, 큐에서 꺼내 일하는 워커. 파드마다 고유한 이름과 디스크가 필요하면 StatefulSet, 노드마다 하나씩이면 DaemonSet 이다.',
     care: '파드는 요청한 CPU · 메모리(requests)만큼의 자리가 노드에 있어야 놓인다. 자리가 없으면 Pending 으로 기다리고 노드가 늘어야 풀린다. 놓인 뒤에도 이미지를 받고 준비(readiness)가 끝나야 트래픽을 받으므로, replicas 를 올린 시각과 처리 한도가 오르는 시각 사이에 틈이 있다. 롤링 업데이트 동안에는 기본값으로 원하는 수의 25% 까지 모자라거나(maxUnavailable) 더 뜰(maxSurge) 수 있다.',
-    here: '파드 하나의 처리 한도는 파드당 동시 처리 수 ÷ 한 건에 걸리는 시간이고, 요청량(requests.cpu · requests.memory)은 노드에서 차지하는 자리만 정한다 — CPU 요청을 늘려도 처리 한도는 그대로다. limits 는 없다. 파드가 뜨는 시간은 값 하나다. 롤링 업데이트, 파드의 죽음과 재시작, readiness 실패는 없다.',
+    here: '파드 하나의 처리 한도는 파드당 동시 처리 수 ÷ 한 건에 걸리는 시간이고, 요청량(requests.cpu · requests.memory)은 노드에서 차지하는 자리만 정한다 — CPU 요청을 늘려도 처리 한도는 그대로다. limits 는 없다. 파드가 뜨고 준비되고 끝나는 시간은 값 셋이다(파드의 한살이). 롤링 업데이트, 파드의 죽음과 재시작, 한 번 준비된 파드의 readiness 실패는 없다.',
     related: ['pod', 'service', 'hpa', 'pending'],
     doc: { label: 'Kubernetes — Deployments', url: 'https://kubernetes.io/docs/concepts/workloads/controllers/deployment/' },
   },
@@ -232,8 +234,8 @@ const KOREAN: EntryTable = {
     role: '쿠버네티스가 만들고 관리하는 가장 작은 배포 단위다. 컨테이너 하나 이상이 네트워크와 스토리지를 함께 쓰고, 늘 같은 노드에 같이 놓인다. 파드마다 자기 IP 주소를 받는다.',
     when: '파드를 직접 만드는 일은 드물다 — Deployment 같은 워크로드 오브젝트가 템플릿으로 찍어 낸다. 한 파드에 컨테이너를 여럿 두는 것은 서로 떼어 놓을 수 없을 때(프록시, 로그 수집 같은 사이드카)이고, 따로 확장해야 하는 것은 다른 파드로 둔다.',
     care: '파드는 언제든 사라질 수 있는 것으로 다룬다 — 노드가 줄거나 교체되면 다른 노드에 새 파드(새 IP 주소)로 다시 만들어진다. 그래서 상태를 파드 안에 두지 않고, 주소는 Service 로 받는다. phase 가 Running 이어도 컨테이너가 준비(Ready)되어야 트래픽을 받는다. requests 는 놓일 자리를 정하는 값이고 실제 사용량과 다르다.',
-    here: '파드는 세 상태다 — Pending(놓일 자리 없음), ContainerCreating(놓였고 뜨는 중), Running(처리 한도에 들어감). 한 Deployment 의 파드는 요청량이 모두 같고, Running 이면 곧 준비된 것으로 본다. 죽음과 재시작, 축출(eviction), 컨테이너 여럿은 없다.',
-    related: ['deployment', 'node', 'pending', 'service'],
+    here: '파드의 상태는 다섯이다 — Pending(놓일 자리 없음), ContainerCreating(놓였고 뜨는 중), Running 0/1(떴지만 준비 전), Running 1/1(준비됨, 처리 한도에 들어감), Terminating(지워지는 중). 한 Deployment 의 파드는 요청량이 모두 같다. 죽음과 재시작, 축출(eviction), 컨테이너 여럿은 없다.',
+    related: ['deployment', 'node', 'pending', 'podLifecycle'],
     doc: { label: 'Kubernetes — Pods', url: 'https://kubernetes.io/docs/concepts/workloads/pods/' },
   },
   node: {
@@ -258,7 +260,7 @@ const KOREAN: EntryTable = {
     role: '레이블 셀렉터로 고른 파드 묶음 앞에 변하지 않는 가상 IP(ClusterIP)와 DNS 이름을 둔다. 파드가 바뀔 때마다 컨트롤 플레인이 EndpointSlice 를 고쳐 지금의 파드 IP 주소 목록을 유지하고, 요청은 그 가운데 ready 인 엔드포인트로 간다.',
     when: '파드를 부르는 쪽이 있으면 늘 쓴다 — 파드의 IP 주소는 다시 만들어질 때마다 바뀌어 직접 부를 수 없다. 클러스터 밖에서 받으려면 type LoadBalancer 나 Ingress 로 로드 밸런서를 앞에 둔다. 큐에서 꺼내기만 하는 워커는 불리는 일이 없어 Service 가 필요 없다.',
     care: '엔드포인트의 ready 는 "요청을 받을 수 있고(serving) 내려가는 중(terminating)이 아니다"라는 뜻이다. 파드가 지워질 때는 엔드포인트가 terminating 이 되어 대상에서 빠지고, 컨테이너는 종료 유예 시간(기본 30초) 안에 끝난다 — 그 안에 진행 중인 요청을 마치게 한다. Service 는 요청을 나눌 뿐 파드마다 얼마나 바쁜지는 보지 않는다.',
-    here: 'Deployment 로 들어오는 호출의 끝에 "Service N/M"(Running 인 파드 수 / 전체 파드 수)으로만 보인다. 들어온 양은 Running 인 파드에 고르게 나뉜다. ClusterIP · DNS · 포트, Service 의 종류, 파드마다 다른 부하는 없다.',
+    here: 'Deployment 로 들어오는 호출의 끝에 "Service N/M"(준비된 파드 수 / replicas)으로만 보인다. 들어온 양은 준비된(Running 1/1) 파드에 고르게 나뉘고, Terminating 인 파드는 받지 않으며 수에도 들지 않는다. ClusterIP · DNS · 포트, Service 의 종류, 파드마다 다른 부하는 없다.',
     related: ['deployment', 'pod', 'loadBalancer', 'call'],
     doc: { label: 'Kubernetes — Service', url: 'https://kubernetes.io/docs/concepts/services-networking/service/' },
   },
@@ -271,7 +273,7 @@ const KOREAN: EntryTable = {
     role: '주기(기본 15초)마다 지표를 읽어 원하는 수 = ceil(지금 수 × 지금 값 ÷ 목표 값)을 구하고 replicas 를 고친다. 그 비율이 1 에서 10% 안이면 그대로 둔다(tolerance). 지표는 CPU 사용률 같은 resource 지표 말고도 커스텀 지표와 외부 지표를 쓸 수 있다.',
     when: '부하가 CPU 사용률이나 요청 수에 비례하는 서버. 트래픽이 시간에 따라 오르내리고, 파드가 수십 초 안에 뜨는 서비스. 큐에 쌓인 일의 양으로 늘려야 하는 워커에는 KEDA 가 맞다.',
     care: '늘린 파드는 놓이고 뜨는 시간이 지나야 일한다 — 그사이는 못 따라간다. 늘릴 때는 기본으로 15초마다 지금 수의 100% 와 4개 가운데 큰 쪽까지만 늘린다. 줄일 때는 지난 300초 동안의 권고 가운데 가장 큰 값을 따라 천천히 준다(stabilization window). CPU 같은 resource 지표는 도는 파드가 있어야 잴 수 있어 0개까지 줄이지 못한다 — minReplicas 0 은 object · external 지표에서만 된다(Kubernetes v1.37 부터 베타).',
-    here: '지표는 사용률(들어오는 양 ÷ 처리 한도) 하나이고, 확인할 때 앞 걸음의 값만 본다(주기 동안의 평균을 내지 않는다). 원하는 수는 Running 인 파드 수로 계산하고, 뜨는 중이거나 Pending 인 파드는 이미 만든 것으로 센다. minReplicas 는 1 이상이어야 한다.',
+    here: '지표는 사용률(들어오는 양 ÷ 처리 한도) 하나이고, 확인할 때 앞 걸음의 값만 본다(주기 동안의 평균을 내지 않는다). 원하는 수는 준비된(Running 1/1) 파드 수로 계산하고, 뜨는 중 · 준비 전이거나 Pending 인 파드는 이미 만든 것으로 센다. Terminating 인 파드는 세지 않는다. minReplicas 는 1 이상이어야 한다.',
     related: ['deployment', 'keda', 'pending', 'karpenter'],
     doc: { label: 'Kubernetes — Horizontal Pod Autoscaling', url: 'https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/' },
   },
@@ -323,9 +325,35 @@ const KOREAN: EntryTable = {
     role: '파드가 API 에는 만들어졌지만 아직 돌지 못하는 상태다. 스케줄러는 파드마다 조건에 맞는 노드를 거르고(filtering) 점수를 매겨(scoring) 하나에 배정하는데, 맞는 노드가 하나도 없으면 파드는 배정되지 않은 채 남는다. 가장 흔한 까닭은 어느 노드에도 requests 만큼의 자리가 없는 것이다.',
     when: '고르는 것이 아니라 읽는 신호다. Pending 이 잠깐 생겼다 풀리는 것은 노드 확장이 일하고 있다는 뜻이다 — Cluster Autoscaler 와 Karpenter 는 바로 이 파드를 보고 노드를 늘린다. 풀리지 않고 남으면 노드가 최대에 닿았거나 조건(nodeSelector, taint, 영역)에 맞는 노드를 만들 수 없는 것이다.',
     care: 'Pending 인 파드는 처리 한도에 들어가지 않으므로 replicas 가 올랐어도 버티는 힘은 그대로다. 까닭은 `kubectl describe pod` 에 나오는 스케줄러의 메시지에 적혀 있다. Kubernetes 의 phase 로는 노드에 놓인 뒤 이미지를 받는 동안도 Pending 이어서, 놓이지 못한 것인지 뜨는 중인지는 PodScheduled 조건으로 가른다.',
-    here: 'Pending 은 놓일 노드가 없다는 뜻 하나로만 쓰고, 놓인 뒤 뜨는 동안은 ContainerCreating 으로 따로 부른다. 까닭도 자리 부족 하나다 — 어느 노드에 놓아도 CPU · 메모리의 요청량 합이 줄 수 있는 양을 넘거나 파드 수 상한에 닿고, 새 노드가 아직 뜨는 중이거나 노드 최대에 닿았을 때 생긴다. 다른 Deployment 가 자리를 차지해서 생기는 것도 이 경우다. 요청량이 빈 노드의 줄 수 있는 양보다 큰 파드는 노드를 부르지 않고 계속 Pending 으로 남는다.',
+    here: 'Pending 은 놓일 노드가 없다는 뜻 하나로만 쓰고, 놓인 뒤 뜨는 동안은 ContainerCreating 으로 따로 부른다(그 뒤의 상태는 파드의 한살이). 까닭도 자리 부족 하나다 — 어느 노드에 놓아도 CPU · 메모리의 요청량 합이 줄 수 있는 양을 넘거나 파드 수 상한에 닿고, 새 노드가 아직 뜨는 중이거나 노드 최대에 닿았을 때 생긴다. 다른 Deployment 가 자리를 차지해서 생기는 것도 이 경우다. 요청량이 빈 노드의 줄 수 있는 양보다 큰 파드는 노드를 부르지 않고 계속 Pending 으로 남는다.',
     related: ['pod', 'node', 'karpenter', 'clusterAutoscaler'],
     doc: { label: 'Kubernetes — Scheduler', url: 'https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/' },
+  },
+  podLifecycle: {
+    id: 'podLifecycle',
+    group: 'kubernetes',
+    name: '파드의 한살이',
+    sub: 'Pod lifecycle',
+    one: '파드가 만들어져 요청을 받고 지워지기까지 거치는 상태',
+    role: '파드가 만들어지면 스케줄러가 노드를 정하고, 그 노드의 kubelet 이 이미지를 받아 컨테이너를 띄우고, 준비 확인을 지나면 Service 의 요청을 받는다. 지워질 때는 바로 사라지지 않고 TERM 신호를 받아 하던 일을 마친 뒤 끝난다. `kubectl get pods` 의 STATUS 는 이 과정의 어디인지를 보이는 글자이고, READY 는 준비된 컨테이너의 수다.',
+    when: '고르는 것이 아니라 읽는 것이다. 파드를 늘렸는데 버티는 힘이 바로 오르지 않거나 줄였는데 노드가 비지 않을 때, 파드가 어느 상태에 머물러 있는지를 보면 까닭이 갈린다 — `Pending` 이면 놓일 노드가 없고, `ContainerCreating` 이면 이미지를 받거나 컨테이너를 띄우는 중이며, `0/1 Running` 이면 준비 확인을 기다리고, `Terminating` 이면 끝나는 중이다.',
+    care: 'STATUS 의 글자는 phase 가 아니다. phase 는 `Pending` · `Running` · `Succeeded` · `Failed` · `Unknown` 다섯뿐이고, `ContainerCreating` 인 파드의 phase 는 아직 `Pending` 이며 `Terminating` 은 지우는 시각(`deletionTimestamp`)이 적힌 파드에 붙는 글자다. `Running` 은 컨테이너가 돈다는 뜻일 뿐 준비됐다는 뜻이 아니다. 지워지는 파드는 `terminationGracePeriodSeconds`(기본 30초) 안에 끝나지 않으면 강제로 꺼지고, 끝날 때까지 노드의 자리를 차지한다.',
+    here: '상태는 다섯이다 — `Pending`(놓일 노드가 없음) · `ContainerCreating`("파드가 뜨는 시간" 동안) · `Running 0/1`("준비까지" 동안) · `Running 1/1`(요청을 받음) · `Terminating`("끝나는 시간" 동안). 요청은 `Running 1/1` 인 파드만 받고, `Terminating` 인 파드는 replicas 에 들지 않지만 노드의 자리는 차지한다. 이미지를 받는 시간은 "파드가 뜨는 시간"에 들어 있고, 계속 죽는 파드(`CrashLoopBackOff`)와 초기화 컨테이너는 없다.',
+    related: ['pod', 'pending', 'readinessProbe', 'service'],
+    doc: { label: 'Kubernetes — Pod Lifecycle', url: 'https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/' },
+  },
+  readinessProbe: {
+    id: 'readinessProbe',
+    group: 'kubernetes',
+    name: '준비 확인',
+    sub: 'readinessProbe',
+    one: '컨테이너가 요청을 받을 준비가 됐는지를 kubelet 이 주기적으로 묻는다',
+    role: 'kubelet 은 readinessProbe 에 적힌 방법(HTTP 요청, TCP 연결, 명령 실행)으로 컨테이너를 주기적으로 확인한다. 성공하면 파드가 Ready 가 되어 Service 의 엔드포인트에 ready 로 실리고, 실패가 이어지면 Ready 가 아니게 되어 요청이 가지 않는다. 컨테이너를 다시 띄우지는 않는다 — 요청을 보낼지 말지만 정한다.',
+    when: '컨테이너가 뜬 뒤 요청을 받기까지 시간이 걸리는 앱이면 붙인다. 롤링 업데이트는 새 파드가 Ready 가 되어야 옛 파드를 지우므로, 준비 확인이 있어야 아직 받지 못하는 파드로 갈아 끼우는 일이 없다. 기본값은 `periodSeconds` 10초 · `timeoutSeconds` 1초 · `failureThreshold` 3 · `successThreshold` 1 이고 `initialDelaySeconds` 는 0초다.',
+    care: 'readinessProbe 가 없으면 컨테이너가 돌기 시작한 때 바로 Ready 로 친다 — 앱이 아직 받지 못해도 요청이 간다. 있으면 처음 확인이 성공하기 전에는 Ready 가 아니다. livenessProbe 와는 하는 일이 다르다: liveness 가 실패하면 컨테이너를 다시 띄우고, readiness 가 실패하면 요청만 끊는다.',
+    here: '값 하나 "준비까지"로 뭉쳤다 — 컨테이너가 뜬 뒤 처음 확인이 성공할 때까지의 시간이다. 그동안 파드는 `Running 0/1` 이고 요청을 받지 않는다. 0초면 준비 확인이 없는 것이다. 한 번 Ready 가 된 파드가 다시 Ready 가 아니게 되는 일, 확인의 주기와 임계값, livenessProbe 와 startupProbe 는 없다.',
+    related: ['podLifecycle', 'service', 'deployment'],
+    doc: { label: 'Kubernetes — Liveness, Readiness, and Startup Probes', url: 'https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/' },
   },
   region: {
     id: 'region',
