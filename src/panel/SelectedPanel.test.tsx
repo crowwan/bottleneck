@@ -83,6 +83,18 @@ function toggleGroup(...titles: string[]): void {
   for (const title of titles) fireEvent.click(within(panel()).getByRole('button', { name: title }))
 }
 
+// 접는 묶음의 머리. 접혀 있으면 요약이 설명으로 붙는다
+function head(title: string): HTMLElement {
+  return within(panel()).getByRole('button', { name: title })
+}
+
+// 펼친 묶음 안의 칸의 이름, 줄 순서대로
+function labelsIn(title: string): string[] {
+  return within(within(panel()).getByRole('group', { name: title }))
+    .getAllByRole('textbox')
+    .map((field) => (field instanceof HTMLInputElement ? (field.labels?.[0]?.textContent ?? '') : ''))
+}
+
 function enter(name: string): void {
   fireEvent.keyDown(textbox(name), { key: 'Enter' })
 }
@@ -301,7 +313,6 @@ describe('SPEC-003 설정 패널: 요소 — 자동 확장', () => {
       ['기준 사용률', '70'],
       ['확인 주기', '15'],
       ['줄이기 전 기다림', '300'],
-      ['파드가 뜨는 시간', '30'],
     ])
     expect(settingsOf(store, 'api').autoscale).toMatchObject({ enabled: true })
     fireEvent.click(within(panel()).getByRole('switch', { name: '자동 확장' }))
@@ -445,22 +456,12 @@ describe('SPEC-006 설정 패널의 노드 묶음', () => {
 })
 
 describe('SPEC-008 설정 패널의 확장 묶음', () => {
-  function head(title: string): HTMLElement {
-    return within(panel()).getByRole('button', { name: title })
-  }
-
   function methodOf(title: string): HTMLElement {
     return within(within(panel()).getByRole('group', { name: title })).getByRole('combobox', { name: '방식' })
   }
 
   function choose(select: HTMLElement, value: string): void {
     fireEvent.change(select, { target: { value } })
-  }
-
-  function labelsIn(title: string): string[] {
-    return within(within(panel()).getByRole('group', { name: title }))
-      .getAllByRole('textbox')
-      .map((field) => (field instanceof HTMLInputElement ? (field.labels?.[0]?.textContent ?? '') : ''))
   }
 
   it('AC-13 "파드 확장"은 처음에 접혀 요약이 보이고, 클러스터의 "노드 확장"도 그렇다(SPEC-014). 누르면 펼쳐지고 다시 누르면 접힌다', () => {
@@ -500,14 +501,13 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
     expect(head('노드 확장')).toHaveAccessibleDescription('Cluster Autoscaler · 뜨는 데 180초')
   })
 
-  it('AC-15 파드 방식을 바꾸면 그 방식의 줄이 보이고 기본값이 채워진다. maxReplicas·파드가 뜨는 시간은 그대로다', () => {
+  it('AC-15 파드 방식을 바꾸면 그 방식의 줄이 보이고 기본값이 채워진다. maxReplicas는 그대로다', () => {
     const { store } = renderPanel('api', AUTOSCALE_ON)
     toggleGroup('파드 확장')
     for (const [label, value] of [
       ['maxReplicas', '40'],
       ['확인 주기', '3'],
       ['줄이기 전 기다림', '10'],
-      ['파드가 뜨는 시간', '12'],
     ]) {
       type(label, value)
       enter(label)
@@ -523,13 +523,12 @@ describe('SPEC-008 설정 패널의 확장 묶음', () => {
       ['확인 주기', '15'],
       ['0개에서 깨우는 주기', '30'],
       ['줄이기 전 기다림', '300'],
-      ['파드가 뜨는 시간', '12'],
     ])
     expect(textbox('파드 하나가 맡을 건수')).toHaveAccessibleDescription('건')
 
     choose(methodOf('파드 확장'), 'utilization')
-    expect(labelsIn('파드 확장')).toEqual(['minReplicas', 'maxReplicas', '기준 사용률', '확인 주기', '줄이기 전 기다림', '파드가 뜨는 시간'])
-    expect(settingsOf(store, 'api').autoscale).toMatchObject({ method: 'utilization', min: 2, max: 40, targetUtilization: 0.7, startupTime: 12 })
+    expect(labelsIn('파드 확장')).toEqual(['minReplicas', 'maxReplicas', '기준 사용률', '확인 주기', '줄이기 전 기다림'])
+    expect(settingsOf(store, 'api').autoscale).toMatchObject({ method: 'utilization', min: 2, max: 40, targetUtilization: 0.7 })
   })
 
   it('AC-16 노드 방식을 바꾸면 부르기까지·노드가 뜨는 시간·빈 노드를 지우기까지가 채워지고 나머지는 그대로다', () => {
@@ -878,6 +877,64 @@ describe('SPEC-003 설정 패널: 연결 — 값 바꾸기', () => {
   })
 })
 
+describe('SPEC-022 설정 패널의 묶음 "파드의 한살이"', () => {
+  const FIELDS = ['파드가 뜨는 시간', '준비까지', '끝나는 시간']
+
+  it.each([
+    ['끈', BASELINE_ARCHITECTURE],
+    ['켠', AUTOSCALE_ON],
+  ])('AC-1 자동 확장을 %s Deployment 의 카드에 접힌 묶음으로 있고, 펴면 세 칸이 초로 보인다', (_, architecture) => {
+    renderPanel('api', architecture)
+    expect(head('파드의 한살이')).toHaveAttribute('aria-expanded', 'false')
+    expect(head('파드의 한살이')).toHaveAccessibleDescription('받기까지 30초 · 끝나는 데 5초')
+
+    toggleGroup('파드의 한살이')
+    expect(labelsIn('파드의 한살이')).toEqual(FIELDS)
+    expect(FIELDS.map((label) => textbox(label)).map((field) => field instanceof HTMLInputElement && field.value)).toEqual(['20', '10', '5'])
+    expect(textbox('파드가 뜨는 시간')).toHaveAccessibleDescription('초')
+  })
+
+  it('AC-1 세 값을 고치면 저마다 되돌리기 한 단계이고, 접힌 한 줄이 따라 바뀐다. 되돌리면 돌아온다', () => {
+    const { store } = renderPanel('api')
+    toggleGroup('파드의 한살이')
+    for (const [label, value] of [['파드가 뜨는 시간', '12.5'], ['준비까지', '0'], ['끝나는 시간', '30']]) {
+      type(label, value)
+      enter(label)
+    }
+    expect(settingsOf(store, 'api').autoscale).toEqual({ ...PRODUCTS.eks.settings.autoscale, startupTime: 12.5, readyTime: 0, terminationTime: 30 })
+    expect(steps(store)).toBe(3)
+    toggleGroup('파드의 한살이')
+    expect(head('파드의 한살이')).toHaveAccessibleDescription('받기까지 12.5초 · 끝나는 데 30초')
+
+    act(() => store.update(undo))
+    expect(settingsOf(store, 'api').autoscale).toMatchObject({ readyTime: 0, terminationTime: 5 })
+    expect(head('파드의 한살이')).toHaveAccessibleDescription('받기까지 12.5초 · 끝나는 데 5초')
+  })
+
+  it('AC-1 0 보다 작은 값은 받지 않는다', () => {
+    const { store } = renderPanel('api')
+    toggleGroup('파드의 한살이')
+    type('끝나는 시간', '-1')
+    enter('끝나는 시간')
+    expect(within(panel()).getByText('0 이상의 값만 받습니다')).toBeVisible()
+    expect(steps(store)).toBe(0)
+  })
+
+  it('준비까지와 끝나는 시간에 포커스가 가면 실제의 무엇인지 한 줄로 말한다', () => {
+    renderPanel('api')
+    toggleGroup('파드의 한살이')
+    fireEvent.focus(textbox('준비까지'))
+    expect(textbox('준비까지')).toHaveAccessibleDescription(/readinessProbe 가 처음 성공할 때까지/)
+    fireEvent.focus(textbox('끝나는 시간'))
+    expect(textbox('끝나는 시간')).toHaveAccessibleDescription(/terminationGracePeriodSeconds\(기본 30초\)/)
+  })
+
+  it('AC-1 Lambda 의 카드에는 없다', () => {
+    renderPanel('worker')
+    expect(within(panel()).queryByRole('group', { name: '파드의 한살이' })).not.toBeInTheDocument()
+  })
+})
+
 describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
   const tip = () => screen.queryByRole('tooltip')
 
@@ -898,7 +955,6 @@ describe('SPEC-010 설정 패널의 쿠버네티스의 말', () => {
       '기준 사용률',
       '확인 주기',
       '줄이기 전 기다림',
-      '파드가 뜨는 시간',
     ])
   })
 

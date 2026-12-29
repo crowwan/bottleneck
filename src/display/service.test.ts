@@ -28,7 +28,7 @@ const ARCHITECTURE: Architecture = {
   ],
 }
 
-function resultWith(pods: Partial<Pick<ElementResult, 'count' | 'starting' | 'unplaced'>>): SimResult {
+function resultWith(pods: Partial<Pick<ElementResult, 'count' | 'starting' | 'notReady' | 'unplaced' | 'terminating'>>): SimResult {
   const result = readResult(createState(ARCHITECTURE))
   const api = result.elements.get('api')
   if (api === undefined) throw new Error('api 의 결과가 없다')
@@ -48,6 +48,12 @@ describe('SPEC-010 클러스터 하나에 워크로드 여럿 — Service 의 �
 
     expect(services.get('from-user')?.label).toBe('Service 5/8')
     expect(services.get('from-lambda')?.label).toBe('Service 5/8')
+  })
+
+  it('SPEC-022 AC-4 N 은 Ready 인 파드뿐이고, M 은 준비 전인 파드를 세고 Terminating 인 파드는 세지 않는다', () => {
+    const services = servicesOf(ARCHITECTURE, resultWith({ count: 4, starting: 1, notReady: 2, unplaced: 1, terminating: 3 }))
+
+    expect(services.get('from-user')?.label).toBe('Service 4/8')
   })
 
   it('AC-23 올리면 뜨는 정보의 한 줄이 같은 수를 문장으로 말한다', () => {

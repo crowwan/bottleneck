@@ -103,6 +103,16 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
     expect(data).toMatchObject({ name: 'API 서버', running: 5, readyNodes: 2, waiting: 1, hasOthers: false })
   })
 
+  // 새 상태의 모양은 #408 이 그린다. 그때까지의 모습이다
+  it('SPEC-022 준비 전인 파드는 뜨는 중으로 보이고, Terminating 인 파드는 그리지 않지만 노드의 막대는 그 요청량까지 찬 것으로 센다', () => {
+    const nodes = [{ number: 1, up: true, upAt: 0, used: usedBy(4), pods: podsOf('api', 'running', 'terminating', 'notReady', 'starting') }]
+    const data = clusterDataOf({ instanceType: 'm7g.large', nodes, pending: [] }, [API], 'api', null, 'ap-northeast-2')
+
+    expect(statesOf(data)).toEqual([['running', 'starting', 'starting']])
+    expect(data.nodes[0].usage.used).toEqual(usedBy(4))
+    expect(data.workloads).toEqual([{ id: 'api', name: 'API 서버', running: 1, starting: 2, waiting: 0 }])
+  })
+
   it('AC-26 요약 문장에 노드와 파드의 수가 있고, 0 인 것은 빼고, 걸린 까닭은 뒤에 붙는다', () => {
     const summary = (cluster: ClusterResult, cappedBy: ClusterData['cappedBy'] = null) => clusterDataOf(cluster, [API], 'api', cappedBy, 'ap-northeast-2').summary
     expect(summary(GROWING)).toBe('EKS 클러스터. 노드 2, 뜨는 중 1. CPU 82%, 메모리 48%. API 서버 파드 Running 5, ContainerCreating 2, Pending 1')
@@ -430,7 +440,7 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
         const drawnPods = data?.nodes.flatMap((node) => node.pods) ?? []
         expect(drawnPods).toHaveLength(cluster.nodes.reduce((total, { pods }) => total + pods.length, 0))
         expect(drawnPods.filter(({ state }) => state === 'running')).toHaveLength(result.elements.get('api')?.count ?? -1)
-        expect(drawnPods.filter(({ state }) => state === 'starting')).toHaveLength(result.elements.get('api')?.starting ?? -1)
+        expect(drawnPods.filter(({ state }) => state === 'starting')).toHaveLength((result.elements.get('api')?.starting ?? -1) + (result.elements.get('api')?.notReady ?? -1)) // 준비 전은 뜨는 중으로 보인다
         expect(data?.waiting).toBe(result.elements.get('api')?.unplaced)
       }
       // 노드가 늘 만큼 돌았고, 새로 만든 것은 모습·걸린 까닭·무너짐이 바뀐 때뿐이다

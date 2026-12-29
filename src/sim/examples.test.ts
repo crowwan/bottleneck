@@ -120,7 +120,7 @@ describe('SPEC-005 부하 테스트 — 예시 넷째의 구성', () => {
       concurrency: 8,
       workTime: 0.06,
       requests: { cpu: 450, memory: 1024 },
-      autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 },
+      autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 20, readyTime: 10, terminationTime: 5 },
     })
   })
 
@@ -160,7 +160,9 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
         wakeInterval: 30,
         step: 'double',
         scaleDownWait: 300,
-        startupTime: 30,
+        startupTime: 20,
+        readyTime: 10,
+        terminationTime: 5,
       },
     })
   })

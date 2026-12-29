@@ -7,7 +7,7 @@ import { shortcutGroups } from '../controls/shortcuts'
 import { clusterHow, clusterPriceText, costButtonName, functionHow, instancePriceText, loadBalancerHow, queueHow } from '../cost/costText'
 import { fileFailureText } from '../doc/fileFailureText'
 import { connectionLinesOf } from '../panel/connectionLines'
-import { clusterLines, linesOf, nodeSummary, podSummary, productOptions } from '../panel/elementLines'
+import { clusterLines, lifecycleSummary, linesOf, nodeSummary, podSummary, productOptions } from '../panel/elementLines'
 import { fitText } from '../panel/sizingText'
 import { rangeText, rejectText, summaryNumber } from '../panel/units'
 import { exampleById } from '../sim/examples'
@@ -24,6 +24,7 @@ describe('SPEC-021 카드와 조각의 영어', () => {
     expect(podSummary({ ...autoscale, enabled: true })).toBe('Utilization 70% · every 15 s')
     expect(podSummary({ ...autoscale, enabled: true, method: 'queue' })).toBe('5 requests per pod · every 15 s')
     expect(podSummary(autoscale)).toBe('Off')
+    expect(lifecycleSummary(autoscale)).toBe('Ready in 30 s · terminates in 5 s')
     expect(nodeSummary(DEFAULT_CLUSTER.nodes)).toBe('Karpenter · starts in 60 s')
     expect(fitText('m7g.large', { cpu: 450, memory: 1024 })).toBe('4 per m7g.large — CPU fills up first')
   })
@@ -31,9 +32,9 @@ describe('SPEC-021 카드와 조각의 영어', () => {
   it('줄의 레이블과 묶음의 제목. 묶음의 열쇠는 언어와 상관없다', () => {
     const { elements, connections } = exampleById('autoscaleApi').architecture
     const groupsOf = () => elements.flatMap((element) => linesOf(element, 'm7g.large')).flatMap((line) => (line.type === 'group' ? [[line.key, line.title]] : []))
-    expect(groupsOf()).toEqual([['work', 'Processing'], ['requests', 'Requests'], ['pods', 'Pod scaling'], ['work', 'Processing']])
+    expect(groupsOf()).toEqual([['work', 'Processing'], ['requests', 'Requests'], ['pods', 'Pod scaling'], ['lifecycle', 'Pod lifecycle'], ['work', 'Processing']])
     setLanguage('ko')
-    expect(groupsOf()).toEqual([['work', '처리'], ['requests', '요청량'], ['pods', '파드 확장'], ['work', '처리']])
+    expect(groupsOf()).toEqual([['work', '처리'], ['requests', '요청량'], ['pods', '파드 확장'], ['lifecycle', '파드의 한살이'], ['work', '처리']])
     setLanguage('en')
     expect(clusterLines('r0', DEFAULT_CLUSTER.nodes).at(-1)).toMatchObject({ key: 'nodes', title: 'Node scaling' })
     expect(connectionLinesOf(exampleById('autoscaleApi').architecture, connections[1]).at(-1)).toMatchObject({ key: 'call', title: 'Call', summary: 'Timeout 3 s · Retries 0' })

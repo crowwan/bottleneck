@@ -5,7 +5,7 @@ import { costOf, type Cost, type CostSource } from './cost'
 import { exampleById } from './examples'
 import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly, type ProductId } from './products'
 import { createState, readResult, type SimState } from './step'
-import { cache, clusterOf, clusterWith, compute, connect, db, externalApi, HUNDRED, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
+import { OLD_LIFECYCLE, cache, clusterOf, clusterWith, compute, connect, db, externalApi, HUNDRED, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
 
 function architectureOf(elements: readonly SimElement[], cluster = DEFAULT_CLUSTER): Architecture {
   return { duration: 300, regions: seoulOnly(cluster), elements, connections: [] }
@@ -61,7 +61,7 @@ describe('SPEC-013 비용 보기 — EKS', () => {
 
   it('AC-3 노드가 뜨기 시작하면 오르고, 다 떠도 그대로이고, 사라지면 내린다', () => {
     // 처음에는 파드 넷이 노드 하나를 채운다. 초당 1,000 이 와서 파드 여덟까지 늘고, 노드 하나를 더 부른다(뜨는 시간 10초)
-    const autoscale = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 8, interval: 1, scaleDownWait: 0, startupTime: 1 }
+    const autoscale = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 8, interval: 1, scaleDownWait: 0, startupTime: 1 }
     const busy: Architecture = {
       duration: 300,
       regions: seoulOnly(clusterWith({ callInterval: 1, startupTime: 10, emptyWait: 5 })),

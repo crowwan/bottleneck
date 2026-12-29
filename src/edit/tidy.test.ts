@@ -4,9 +4,10 @@ import { connectionLineOf } from '../frames/connectionLine'
 import { diagramFramesOf, regionFramesOf } from '../frames/diagramRects'
 import { blockBoxOf, clusterFrameOf } from '../frames/frameRect'
 import { createConnection, FIRST_REGION_ID, type Architecture } from '../sim/architecture'
-import { exampleById, EXAMPLES } from '../sim/examples'
+import { EXAMPLES } from '../sim/examples'
 import { createElement } from '../sim/products'
 import { routedRegions, SECOND_REGION_ID, thirtyElements, twentyInTwoRegions, twoRegions } from '../test/architectures'
+import { exampleBeforeLifecycle } from '../test/examplesBeforeLifecycle'
 import { exampleBeforeFrames, EXAMPLES_BEFORE_FRAMES } from '../test/examplesBeforeFrames'
 import { recordRun } from '../test/recordRun'
 import { createEditor, edit, undo, type Editor } from './editor'
@@ -186,7 +187,7 @@ describe('SPEC-016 SPEC-019 예시의 자리', () => {
 
   it.each(EXAMPLES_BEFORE_FRAMES)('AC-20 $name: 돌린 결과가 자리를 바꾸기 전과 같다', ({ id, architecture }) => {
     const seconds = architecture.duration
-    expect(recordRun(exampleById(id).architecture, seconds)).toEqual(recordRun(architecture, seconds))
+    expect(recordRun(exampleBeforeLifecycle(id).architecture, seconds)).toEqual(recordRun(architecture, seconds))
   })
 
   it.each(EXAMPLES)('$name: 선이 이름표나 다른 블록, 클러스터 틀의 머리를 지나지 않는다', ({ architecture }) => {

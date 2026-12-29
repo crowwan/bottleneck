@@ -5,11 +5,11 @@ import { blocksOf } from '../display/blocks'
 import type { Architecture, AutoscaleSettings, InstanceType, NodeSettings, PodRequests, SimElement } from './architecture'
 import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 import { createState, readResult, step, type SimState } from './step'
-import { clusterOf, compute, connect, elementOf, HUNDRED, ONE_SECOND, run, source } from './testing'
+import { OLD_LIFECYCLE, clusterOf, compute, connect, elementOf, HUNDRED, ONE_SECOND, run, source } from './testing'
 
 // 노드는 부르기까지 1초·뜨는 시간 10초·빈 뒤 5초
 const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, callInterval: 1, startupTime: 10, emptyWait: 5 }
-const PODS: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: false, min: 1, max: 30, interval: 5, scaleDownWait: 0, startupTime: 2 }
+const PODS: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: false, min: 1, max: 30, interval: 5, scaleDownWait: 0, startupTime: 2 }
 
 // m7g.large 는 CPU 1,930m · 메모리 7,518Mi · 파드 29개까지
 const HALF: PodRequests = { cpu: 900, memory: 256 } // 하나에 둘

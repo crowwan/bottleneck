@@ -49,7 +49,10 @@
 - **그래프 띠**: 캔버스 바로 아래, 캔버스와 같은 폭의 시간 그래프와 그 머리 줄(접는 단추·범례). _피할 말_: 차트, 타임라인
 - **올 모양**: 그래프에서 지금부터 시험 길이까지 앞으로 올 트래픽(점선)
 - **못 따라간 동안**: 들어오는 양이 처리 한도를 넘은 동안(그래프의 빨간 면). 밀린 대기열을 비우는 동안은 들지 않아, 블록의 무너짐보다 먼저 끝난다
-- **파드**: Deployment 의 replicas 하나(SPEC-006). 상태는 **Running**(처리 한도에 든다) · **ContainerCreating**(노드에 자리를 얻었고 파드가 뜨는 시간이 지나는 중) · **Pending** 셋(SPEC-010). 말은 `src/display/k8sWords.ts`
+- **파드**: Deployment 의 replicas 하나(SPEC-006). 상태는 다섯이다(SPEC-022): **Pending**(놓일 노드가 없다) → **ContainerCreating**(노드에 놓여 컨테이너를 띄우는 중) → **Running 0/1**(떴지만 준비 전) → **Running 1/1**(준비됨. 요청을 받고 처리 한도에 드는 것은 이것뿐) → **Terminating**. 말은 `src/display/k8sWords.ts`
+- **파드의 한살이**: 파드가 만들어져 사라질 때까지. Deployment 의 값 셋이 정한다(SPEC-022): **파드가 뜨는 시간**(놓인 뒤 컨테이너가 뜰 때까지) · **준비까지**(뜬 뒤 준비 확인 readinessProbe 를 지날 때까지) · **끝나는 시간**(지워진 뒤 사라질 때까지)
+- **준비됨**(Ready): 준비 확인을 지나 Service 가 요청을 보내는 것. 떴지만 아직이면 **준비 전**이다. _피할 말_: 뜸(컨테이너가 뜬 것과 헷갈림)
+- **Terminating**: 지워지는 중인 파드. 요청을 받지 않고 replicas 에도 들지 않지만 끝날 때까지 노드의 자리를 차지한다
 - **노드**: 파드가 놓이는 자리의 묶음. **클러스터**의 것이고 모든 EKS 컴퓨트의 파드가 같이 쓴다(Lambda 는 없다, SPEC-010). **뜬 것**이면 파드를 놓을 수 있고 **뜨는 중**이면 놓을 수 없다. 요소를 노드라고 부르지 않는다
 - **클러스터**: 노드와 그 설정을 가진 것. 아키텍처에 하나이고, 제품이 EKS 인 컴퓨트가 모두 속한다(SPEC-010)
 - **층**: 지금 있는 곳(SPEC-017). **바깥**은 구성도(캔버스), **안**은 클러스터 안을 입체로 그린 화면이다. 계산은 하나이고 보는 곳만 바뀐다. _피할 말_: 모드, 페이지
@@ -123,6 +126,8 @@
 | 한 번에 늘리기: 하나씩 · 두 배까지 | Scale-up step: One at a time · Up to double | |
 | 줄이기까지 · 부르기까지 · 빈 노드를 지우기까지 | Scale-down delay · Provisioning delay · Empty-node delay | |
 | 파드가 뜨는 시간 · 노드가 뜨는 시간 | Pod startup time · Node startup time | |
+| 파드의 한살이 · 준비까지 · 끝나는 시간 | Pod lifecycle · Readiness delay · Termination time | 카드의 묶음과 칸 |
+| 준비 확인 · 받기까지 · 끝나는 데 | Readiness probe · Ready in · terminates in | 뒤의 둘은 접힌 한 줄 |
 | 쉬는 중 · 늘리는 중 | Scaled to zero · Scaling up | 배지 |
 | 층: 바깥 · 안, 들어가기 | Diagram · Inside the cluster, Enter cluster | |
 | 문서 · 예시 · 방금 것 · 빈 캔버스 | Document · Examples · Previous document · Blank canvas | |

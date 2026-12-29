@@ -77,7 +77,10 @@ export type AutoscaleSettings = {
   readonly wakeInterval: number // 0개에서 깨우는 주기(큐 기준)
   readonly step: ScaleStep // 한 번에 늘리기
   readonly scaleDownWait: number // 줄이기 전 기다림
-  readonly startupTime: number // 뜨는 시간
+  // 파드의 한살이(SPEC-022). 자동 확장이 꺼져 있어도 쓰인다. 값을 바꾸면 그 뒤에 놓이거나 없어지는 파드부터다
+  readonly startupTime: number // 파드가 뜨는 시간: 놓인 뒤 컨테이너가 뜰 때까지(ContainerCreating)
+  readonly readyTime: number // 준비까지: 뜬 뒤 준비 확인을 지날 때까지(Running 0/1). 0 이면 준비 확인이 없다
+  readonly terminationTime: number // 끝나는 시간: 지워진 뒤 사라질 때까지(Terminating)
 }
 
 // 고를 수 있는 인스턴스 종류(SPEC-012). 이름은 저장 형식과 같고 차례는 고르는 칸의 차례다. 크기는 instances.ts

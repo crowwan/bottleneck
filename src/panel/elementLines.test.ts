@@ -27,9 +27,10 @@ function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
   })
 }
 
-const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15, startupTime: 30 }
+const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 30, targetUtilization: 0.7, interval: 15 }
 const NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
 const REQUEST_LINES = ['[요청량]', 'requests.cpu 450 m', 'requests.memory 1024 Mi', 'm7g.large 하나에 4개 — CPU 가 먼저 찬다']
+const LIFECYCLE_LINES = ['[파드의 한살이]', '파드가 뜨는 시간 20 초', '준비까지 10 초', '끝나는 시간 5 초']
 const NODE_LINES = [
   '인스턴스 종류 m7g.large · 2 vCPU · 8 GiB · $0.10',
   '노드 하나에 시간당 $0.10',
@@ -83,7 +84,7 @@ function lineOf(element: SimElement, title: string, label: string): FieldLine {
 
 describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
   it('AC-15 컴퓨트(EKS)는 replicas·하나당 동시 처리 수·자기 일 시간(ms)·자동 확장 켬/끔. 꺼져 있으면 그 아래 줄이 없다', () => {
-    expect(shown(linesFor(baseline('api')))).toEqual(['replicas 16', '[처리]', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', ...REQUEST_LINES, '[파드 확장]', '자동 확장 끔'])
+    expect(shown(linesFor(baseline('api')))).toEqual(['replicas 16', '[처리]', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', ...REQUEST_LINES, '[파드 확장]', '자동 확장 끔', ...LIFECYCLE_LINES])
   })
 
   it('AC-19 자동 확장을 켜면 방식과 그 방식(사용률 기준)의 줄이 더 있다', () => {
@@ -102,7 +103,7 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
       '확인 주기 15 초',
       '한 번에 늘리기 두 배까지',
       '줄이기 전 기다림 300 초',
-      '파드가 뜨는 시간 30 초',
+      ...LIFECYCLE_LINES,
     ])
   })
 
@@ -151,13 +152,13 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
 describe('SPEC-006 설정 패널의 노드 묶음 — 줄 목록', () => {
   it('AC-31·SPEC-010 AC-34 AC-35 "노드 확장"은 클러스터의 묶음이고, EKS 컴퓨트의 줄에는 없다(자동 확장을 꺼도 켜도)', () => {
     expect(shown(clusterLines(FIRST_REGION_ID, NODES))).toEqual(NODE_LINES)
-    for (const element of [baseline('api'), AUTOSCALE_ON]) expect(groupsOf(element).map(({ title }) => title)).toEqual(['처리', '요청량', '파드 확장'])
+    for (const element of [baseline('api'), AUTOSCALE_ON]) expect(groupsOf(element).map(({ title }) => title)).toEqual(['처리', '요청량', '파드 확장', '파드의 한살이'])
   })
 
   it('AC-31 Lambda 와 컴퓨트가 아닌 요소에는 확장 묶음이 없다. SPEC-014 AC-26 처리가 있는 종류만 묶음 "처리"가 있고 접힌 한 줄이 그 값이다', () => {
     const summaries = ['worker', 'user', 'alb', 'queue', 'cache', 'db', 'ai'].map((id) => groupsOf(baseline(id)).map(({ title, summary }) => `${title}: ${summary}`))
     expect(summaries).toEqual([['처리: 하나당 1건 · 0ms'], [], [], [], ['처리: 초당 20,000 · 2ms'], ['처리: 동시 8 · 20ms'], ['처리: 2,000ms']])
-    expect(groupsOf(baseline('api')).map(({ summary }) => summary)).toEqual(['하나당 8건 · 60ms', '450m · 1,024Mi', '꺼짐'])
+    expect(groupsOf(baseline('api')).map(({ summary }) => summary)).toEqual(['하나당 8건 · 60ms', '450m · 1,024Mi', '꺼짐', '받기까지 30초 · 끝나는 데 5초'])
   })
 
   it('AC-31·SPEC-010 노드 줄의 값을 바꾸면 그 값만 바꾼 클러스터의 노드 설정을 통째로 돌려준다', () => {
@@ -187,7 +188,6 @@ describe('SPEC-008 설정 패널의 확장 묶음 — 줄 목록', () => {
       '0개에서 깨우는 주기 30 초',
       '한 번에 늘리기 두 배까지',
       '줄이기 전 기다림 300 초',
-      '파드가 뜨는 시간 30 초',
     ])
   })
 
@@ -201,6 +201,19 @@ describe('SPEC-008 설정 패널의 확장 묶음 — 줄 목록', () => {
   ])('AC-14 파드 확장의 요약: %o 이면 "%s"', (change, summary) => {
     expect(podSummary({ ...AUTOSCALE, ...change })).toBe(summary)
     expect(groupOf(withPods(change), '파드 확장').summary).toBe(summary)
+  })
+
+  it('SPEC-022 AC-1 묶음 "파드의 한살이"는 자동 확장을 켜도 꺼도 있고, 줄의 값을 바꾸면 그 값만 바뀐다. 요약은 받기까지와 끝나는 데다', () => {
+    for (const element of [baseline('api'), AUTOSCALE_ON]) {
+      const group = groupOf(element, '파드의 한살이')
+      expect(group).toMatchObject({ key: 'lifecycle', summary: '받기까지 30초 · 끝나는 데 5초' })
+      if (element.kind !== 'compute') throw new Error('컴퓨트가 아니다')
+      const { autoscale } = element.settings
+      expect(group.lines.map((line) => line.type === 'number' && line.change(7))).toEqual(
+        [{ startupTime: 7 }, { readyTime: 7 }, { terminationTime: 7 }].map((change) => ({ kind: 'compute', settings: { ...element.settings, autoscale: { ...autoscale, ...change } } })),
+      )
+    }
+    expect(groupOf(withPods({ startupTime: 12.5, readyTime: 0, terminationTime: 0 }), '파드의 한살이').summary).toBe('받기까지 12.5초 · 끝나는 데 0초')
   })
 
   it('AC-14 노드 확장의 요약: 방식의 이름과 노드가 뜨는 시간', () => {

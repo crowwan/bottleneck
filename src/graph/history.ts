@@ -25,7 +25,7 @@ export type ElementPoint = {
   readonly incoming: number // 들어오는 양(초당)
   readonly capacity: number | null // 처리 한도(초당). 한도가 없으면 null
   readonly count: number | null // 컴퓨트의 지금 개수(EKS 는 도는 중인 파드). 다른 종류는 null
-  readonly starting: number | null // 컴퓨트의 뜨는 중인 개수. 다른 종류는 null
+  readonly starting: number | null // 컴퓨트의 뜨는 중인 개수(준비 전인 파드도). 다른 종류는 null
   readonly unplaced: number | null // EKS 컴퓨트의 자리 없는 파드 수. 노드가 없으면(Lambda, 다른 종류) null
   readonly queue: number // 쌓인 것(건)
 }
@@ -65,8 +65,8 @@ export type GraphHistory = {
 }
 
 // 요소의 결과에서 기록하는 값
-function elementValuesOf({ incoming, capacity, count, starting, unplaced, queue }: ElementResult): Omit<ElementPoint, 'at'> {
-  return { incoming, capacity, count, starting, unplaced, queue }
+function elementValuesOf({ incoming, capacity, count, starting, notReady, unplaced, queue }: ElementResult): Omit<ElementPoint, 'at'> {
+  return { incoming, capacity, count, starting: starting === null ? null : starting + (notReady ?? 0), unplaced, queue }
 }
 
 // 고리와 함께 만들고 함께 버린다(구독을 풀지 않는다). 화면보다 먼저 구독하면 화면이 고리의 알림을 받을 때 점이 이미 들어 있다

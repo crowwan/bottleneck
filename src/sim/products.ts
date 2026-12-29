@@ -75,7 +75,10 @@ export const PRODUCTS = {
         enabled: false,
         method: 'utilization',
         max: 30,
-        startupTime: 30,
+        // 받기 시작하기까지 20 + 10 = 30초. 근거는 docs/ideas/pod-lifecycle.md 1 · 2절
+        startupTime: 20,
+        readyTime: 10,
+        terminationTime: 5,
       },
     },
     sources: { count: '임의', concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의' },

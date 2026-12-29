@@ -76,7 +76,7 @@ export type SelectLine = {
 
 // 접는 묶음의 열쇠(SPEC-014 "카드"의 표). 펼침을 이것으로 기억한다: 글자와 떨어져 있어 언어를 바꿔도 펼친 채다(SPEC-021).
 // 'work'(처리)는 종류가 달라도 같은 열쇠라 펼침이 이어진다
-export type GroupKey = 'work' | 'requests' | 'pods' | 'nodes' | 'check' | 'call'
+export type GroupKey = 'work' | 'requests' | 'pods' | 'lifecycle' | 'nodes' | 'check' | 'call'
 
 // 접는 묶음(SPEC-008): 접히면 제목과 한 줄 요약. 묶음 안에 묶음은 두지 않는다
 export type GroupLine<Change = KindSettings> = {
@@ -229,7 +229,8 @@ function labelOf({ word, hint }: K8sWord): Pick<NumberLine, 'label' | 'hint'> {
   return { label: word, hint }
 }
 
-type AutoscaleValue = 'min' | 'max' | 'targetUtilization' | 'perPod' | 'interval' | 'wakeInterval' | 'scaleDownWait' | 'startupTime'
+type AutoscaleValue = 'min' | 'max' | 'targetUtilization' | 'perPod' | 'interval' | 'wakeInterval' | 'scaleDownWait'
+type LifecycleValue = 'startupTime' | 'readyTime' | 'terminationTime'
 type NodeValue = 'min' | 'max' | 'callInterval' | 'startupTime' | 'emptyWait'
 
 // 글자가 든 표는 부를 때마다 지금 언어로 만든다(SPEC-021)
@@ -243,16 +244,14 @@ function autoscaleLines(): { readonly [Key in AutoscaleValue]: Pick<NumberLine, 
     interval: { label: words.checkInterval, unit: '초' },
     wakeInterval: { label: words.wakeInterval, unit: '초' },
     scaleDownWait: { label: words.scaleDownWait, unit: '초' },
-    startupTime: { label: words.podStartup, unit: '초' },
   }
 }
 
-// 방식마다 보이는 숫자 줄. 그 뒤에 "한 번에 늘리기"와 POD_LAST_LINES 가 온다
+// 방식마다 보이는 숫자 줄. 그 뒤에 "한 번에 늘리기"와 "줄이기 전 기다림"이 온다
 const POD_METHOD_LINES: { readonly [Method in PodScaleMethod]: readonly AutoscaleValue[] } = {
   utilization: ['min', 'max', 'targetUtilization', 'interval'],
   queue: ['min', 'max', 'perPod', 'interval', 'wakeInterval'],
 }
-const POD_LAST_LINES: readonly AutoscaleValue[] = ['scaleDownWait', 'startupTime']
 
 function nodeLines(): ReadonlyArray<{ key: NodeValue; label: string; unit: Unit }> {
   const words = panelWords()
@@ -269,7 +268,7 @@ const NODE_METHOD_NAMES: { readonly [Method in NodeScaleMethod]: string } = { ka
 
 type ChangeCompute = (change: Partial<ComputeSettings>) => KindSettings
 
-// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 묶음 "처리" · "요청량" · "파드 확장". Lambda 는 노드에 놓이지 않고 자동 확장이 없어 앞의 둘만
+// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 묶음 "처리" · "요청량" · "파드 확장" · "파드의 한살이". Lambda 는 노드에 놓이지 않고 자동 확장이 없어 앞의 둘만
 function computeLines(element: ComputeElement, instanceType: InstanceType): PanelLine[] {
   const { id, settings } = element
   const words = panelWords()
@@ -281,7 +280,7 @@ function computeLines(element: ComputeElement, instanceType: InstanceType): Pane
       workTimeLine(settings.workTime, (workTime) => compute({ workTime })),
     ]),
     ...(isDeployment(element) ? [requestGroup(settings.requests, instanceType, compute)] : []),
-    ...(settings.autoscale === null ? [] : [podGroup(id, settings.autoscale, compute)]),
+    ...(settings.autoscale === null ? [] : [podGroup(id, settings.autoscale, compute), lifecycleGroup(settings.autoscale, compute)]),
   ]
 }
 
@@ -328,8 +327,22 @@ function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompu
       nameOf: (step) => words.steps[step],
       command: (step) => ({ type: 'setSettings', id, change: withAutoscale({ step }) }),
     }),
-    ...POD_LAST_LINES.map(number),
+    number('scaleDownWait'),
   ]
+}
+
+// 묶음 "파드의 한살이"(SPEC-022): 자동 확장을 꺼도 있다. 배포는 자동 확장 없이도 파드를 새로 띄운다
+function lifecycleGroup(autoscale: AutoscaleSettings, compute: ChangeCompute): GroupLine {
+  const words = panelWords()
+  const line = (key: LifecycleValue, label: string, hint?: string) =>
+    numberLine({ field: `autoscale.${key}`, label, hint, unit: '초', value: autoscale[key], change: (value) => compute({ autoscale: { ...autoscale, [key]: value } }) })
+  return {
+    type: 'group',
+    key: 'lifecycle',
+    title: words.groups.lifecycle,
+    summary: lifecycleSummary(autoscale),
+    lines: [line('startupTime', words.podStartup), line('readyTime', words.podReady, words.podReadyHint), line('terminationTime', words.podTermination, words.podTerminationHint)],
+  }
 }
 
 // 클러스터를 고른 카드의 줄(SPEC-010, SPEC-014): 인스턴스 종류와 그 값의 두 줄, 묶음 "노드 확장". 숫자 줄은 값 하나만 바꾼 노드 설정 통째로를 돌려준다. region: 어느 리전(id)의 클러스터인가(SPEC-018)
@@ -375,6 +388,10 @@ export function podSummary({ enabled, method, targetUtilization, perPod, interva
   if (!enabled) return words.turnedOff
   const every = summaryNumber(interval, '초')
   return method === 'utilization' ? words.podSummary.utilization(summaryNumber(targetUtilization, '%'), every) : words.podSummary.queue(summaryNumber(perPod, null), every)
+}
+
+export function lifecycleSummary({ startupTime, readyTime, terminationTime }: Pick<AutoscaleSettings, LifecycleValue>): string {
+  return panelWords().lifecycleSummary(summaryNumber(startupTime + readyTime, '초'), summaryNumber(terminationTime, '초'))
 }
 
 export function nodeSummary({ method, startupTime }: NodeSettings): string {
