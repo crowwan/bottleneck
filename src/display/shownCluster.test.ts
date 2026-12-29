@@ -28,7 +28,7 @@ const SAME = {
   regionId: SEOUL.id,
   current: TWO,
   stepped: TWO,
-  nextCluster: () => {
+  nextResult: () => {
     throw new Error('결과에 있는 것은 결과의 모습을 쓴다')
   },
 }
@@ -59,7 +59,7 @@ describe('SPEC-018 리전 여럿 — 보일 클러스터', () => {
     const result = readResult(createState(before))
     const next = readResult(createState(moved))
     const read = createShownClusterReader()
-    const shownOf = (regionId: string, pickedId: string | null) => read(pickedId, { regionId, current: moved, stepped: before, nextCluster: (id) => next.clusters.get(id) ?? null }, result)
+    const shownOf = (regionId: string, pickedId: string | null) => read(pickedId, { regionId, current: moved, stepped: before, nextResult: () => next }, result)
     const deploymentsOf = (regionId: string, pickedId: string | null) => {
       const shown = shownOf(regionId, pickedId)
       if (shown === null) throw new Error('클러스터가 없다')

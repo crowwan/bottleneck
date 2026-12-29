@@ -206,6 +206,10 @@ describe('디자인 카탈로그', () => {
     expect(section.getAllByRole('switch', { name: '배포' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([false, true])
     expect(section.getByRole('button', { name: '지금 배포' })).not.toHaveAttribute('aria-disabled')
     expect(section.getByRole('button', { name: '배포 중' })).toHaveAttribute('aria-disabled', 'true')
+    expect(section.getByText('아직 배포하지 않았습니다')).toBeInTheDocument()
+    expect(section.getByText('새 버전 4/16 · Ready 16/16')).toBeInTheDocument()
+    expect(section.getAllByRole('group', { name: /^API 서버, 배포 중/ })).toHaveLength(2)
+    expect(section.getAllByRole('img').map((graph) => within(graph).queryAllByText('배포').length)).toEqual([0, 1, 1])
   })
 
   it('SPEC-020 그래프의 장애를 끝까지 · 돌아옴 · 넷 다 · 짧은 것 · 돌리기 전 · 낮은 트래픽과 좁은 띠로 보인다', () => {
@@ -222,13 +226,13 @@ describe('디자인 카탈로그', () => {
     const cells = within(screen.getByRole('region', { name: '클러스터 칸' })).getAllByRole('img', { name: /클러스터/ })
     const strips = within(screen.getByRole('region', { name: '그래프 띠의 클러스터 칸' }))
 
-    expect(cells.map((cell) => cell.querySelectorAll('[data-node]').length)).toEqual([1, 2, 4, 2, 2, 3, 3, 2, 1, 1, 3, 12, 12, 2])
+    expect(cells.map((cell) => cell.querySelectorAll('[data-node]').length)).toEqual([1, 2, 4, 4, 2, 2, 3, 3, 2, 1, 1, 3, 12, 12, 2])
     for (const cell of cells) expect(cell.querySelectorAll('[data-zone]')).toHaveLength(3)
     for (const cap of ['파드 최대', '노드 최대', '노드보다 큰 파드']) expect(cells.some((cell) => cell.textContent?.includes(cap))).toBe(true)
     expect(cells.some((cell) => cell.textContent?.includes('+1,192'))).toBe(true)
     expect(cells.some((cell) => cell.querySelector('[data-box="waiting"] [data-other]'))).toBe(true)
-    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(4)
-    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(4)
+    expect(strips.getAllByRole('img', { name: /클러스터/ })).toHaveLength(5)
+    expect(strips.getAllByRole('img', { name: '시간에 따른 트래픽과 응답 시간' })).toHaveLength(5)
   })
 
   it('SPEC-022 AC-11 클러스터 칸과 안쪽 그림에 파드의 다섯 상태가 고른 것과 옅은 것으로 있다', () => {

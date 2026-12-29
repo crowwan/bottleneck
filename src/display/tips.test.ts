@@ -8,7 +8,7 @@ import { readResult, type ElementResult } from '../sim/step'
 import { compute, connect, externalApi, LARGE, loadBalancer, ONE_SECOND, queue, run, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { blocksOf } from './blocks'
-import { tipOf, withBlockState, type TipRow, type TipText } from './tips'
+import { nowRowsOf, tipOf, withBlockState, type TipRow, type TipText } from './tips'
 
 // 아키텍처를 seconds 초 돌린 뒤 요소 id 의 내용
 function tipAfter(architecture: Architecture, seconds: number, id: string): TipText {
@@ -355,5 +355,21 @@ describe('SPEC-008 확장 방식 설정 — 쉬는 중인 컴퓨트의 올리면
     expect(text.rows).toContainEqual(['노드', '3']) // 클러스터의 노드: API 서버의 둘과 빈 것 하나(SPEC-010)
     expect(text.description).toBe('Deployment · EKS · 파드 0~8 자동 확장')
     expect(withBlockState(text, block)).toMatchObject({ state: 'ok', badge: '쉬는 중' })
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 올리면 뜨는 정보', () => {
+  it('AC-16 진행 중인 동안에만 "배포 중 — 새 버전 n/N" 한 줄이 더해지고, 카드의 "지금"의 셋은 그대로다', () => {
+    const architecture: Architecture = {
+      duration: 300,
+      regions: seoulOnly(),
+      elements: [source('user', 100), compute('api', { count: 8, rollout: { enabled: true, start: 1, maxSurge: 25, maxUnavailable: 25 } })],
+      connections: [connect('user', 'api')],
+    }
+    const rowAt = (seconds: number) => rowsOf(architecture, seconds, 'api').filter(([term]) => term === '배포 중')
+    expect(rowAt(0.5)).toEqual([])
+    expect(rowAt(1)).toEqual([['배포 중', '새 버전 2/8']])
+    expect(rowAt(200)).toEqual([])
+    expect(nowRowsOf(rowsOf(architecture, 1, 'api')).map(([term]) => term)).toEqual(nowRowsOf(rowsOf(architecture, 0.5, 'api')).map(([term]) => term))
   })
 })

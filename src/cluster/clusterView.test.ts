@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type AutoscaleSettings, type ComputeElement, type InstanceType, type NodeSettings, type PodRequests } from '../sim/architecture'
 import type { ClusterResult, PodPhase, PodResult } from '../sim/cluster'
 import { createElement, PRODUCTS, DEFAULT_CLUSTER, seoulOnly } from '../sim/products'
-import { createState, readResult, step, type SimResult, type SimState } from '../sim/step'
+import { createState, readResult, step, withRollout, type SimResult, type SimState } from '../sim/step'
 import { clusterOf } from '../sim/testing'
 import { createClusterHeadReader } from '../display/clusterHead'
 import type { ShownCluster } from '../display/shownCluster'
@@ -27,8 +27,8 @@ function podsOf(deployment: string, ...phases: PodPhase[]): PodResult[] {
   return phases.map((phase) => ({ deployment, version: 1, phase }))
 }
 
-const API: Workload = { id: 'api', name: 'API 서버', down: false, requests: EKS.requests }
-const WORKER: Workload = { id: 'worker', name: '워커', down: false, requests: EKS.requests }
+const API: Workload = { id: 'api', name: 'API 서버', down: false, requests: EKS.requests, newVersion: null }
+const WORKER: Workload = { id: 'worker', name: '워커', down: false, requests: EKS.requests, newVersion: null }
 
 // 칸마다의 상태만
 function statesOf(data: ClusterData | null): string[][] {
@@ -38,7 +38,8 @@ function statesOf(data: ClusterData | null): string[][] {
 // 받은 Deployment 들의 문서가 낸 모습
 function shownOf(cluster: ClusterResult, elements: readonly ComputeElement[], nodes: Partial<NodeSettings> = {}): ShownCluster {
   const regions = seoulOnly({ nodes: { ...DEFAULT_CLUSTER.nodes, ...nodes } })
-  return { cluster, region: regions[0], drawn: { duration: DEFAULT_DURATION, regions, elements, connections: [] } }
+  const drawn: Architecture = { duration: DEFAULT_DURATION, regions, elements, connections: [] }
+  return { cluster, region: regions[0], result: readResult(createState(drawn)), drawn }
 }
 
 type Change = { count?: number; requests?: PodRequests; autoscale?: Partial<AutoscaleSettings> }
@@ -75,7 +76,7 @@ function run(architecture: Architecture, seconds: number, from: SimState = creat
 }
 
 // 고친 것이 없는 때: 지금 아키텍처가 결과를 낸 아키텍처다
-const same = (architecture: Architecture) => ({ regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextCluster: unused })
+const same = (architecture: Architecture) => ({ regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextResult: unused })
 
 // 결과에 있는 Deployment 는 다음 걸음을 미리 보지 않는다
 function unused(): never {
@@ -87,7 +88,7 @@ const edited = (current: Architecture, stepped: Architecture, state: SimState) =
   current,
   stepped,
   regionId: FIRST_REGION_ID,
-  nextCluster: (region: string) => readResult(step(current, state)).clusters.get(region) ?? null,
+  nextResult: () => readResult(step(current, state)),
 })
 
 describe('SPEC-006 클러스터 칸의 그릴 값', () => {
@@ -521,5 +522,62 @@ describe('SPEC-006 클러스터 칸의 그릴 값', () => {
       expect(pickedClusterOf(off)).toBe(off)
       for (const other of [lambda, createElement('rdsSmall', { id: 'db', name: 'db', x: 0, y: 0 }), null]) expect(pickedClusterOf(other)).toBeNull()
     })
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 새 버전의 파드', () => {
+  const ROLLOUT = { enabled: true, start: 1, maxSurge: 25, maxUnavailable: 25 }
+  const rolling = (change: Change = {}): Architecture => {
+    const api = eks('api', { count: 8, autoscale: { enabled: false }, ...change })
+    return architectureWith({ ...api, settings: { ...api.settings, rollout: ROLLOUT } })
+  }
+  const podsIn = (data: ClusterData | null) => [...(data?.nodes ?? []).flatMap(({ pods }) => pods), ...(data?.waitingPods ?? [])]
+  const pickedIn = (architecture: Architecture) => pickedClusterOf(architecture.elements[1])
+
+  it('AC-14 진행 중인 동안 새 버전의 파드만 새것이다. 자리를 기다리는 것도 그렇고, 끝나면 모두 아니다', () => {
+    const architecture = rolling()
+    const read = createClusterReader()
+    const at = (seconds: number) => read(pickedIn(architecture), same(architecture), readResult(run(architecture, seconds)))
+    expect(at(0.5)).toMatchObject({ rolling: false })
+    const started = at(1)
+    expect(started?.rolling).toBe(true)
+    expect(podsIn(started).filter(({ fresh }) => fresh).map(({ state, version }) => [state, version])).toEqual([['waiting', 2], ['waiting', 2]])
+    const during = podsIn(at(40))
+    expect(during.some(({ fresh }) => fresh)).toBe(true)
+    for (const { fresh, version } of during) expect(fresh).toBe(version === 2)
+    const done = at(200)
+    expect(done?.rolling).toBe(false)
+    expect(podsIn(done)).toHaveLength(8)
+    expect(podsIn(done).filter(({ fresh }) => fresh)).toEqual([])
+    expect(new Set(podsIn(done).map(({ version }) => version))).toEqual(new Set([2]))
+  })
+
+  it('AC-14 멈춘 동안 "지금 배포"를 누르면 다음 한 걸음의 새 파드가 새것이다', () => {
+    const architecture = architectureWith(eks('api', { count: 8, autoscale: { enabled: false } }))
+    const state = withRollout(run(architecture, 3), 'api')
+    const data = createClusterReader()(pickedIn(architecture), edited(architecture, architecture, state), readResult(state))
+    expect(data?.rolling).toBe(true)
+    expect(data?.waitingPods.map(({ fresh }) => fresh)).toEqual([true, true])
+  })
+
+  it('AC-14 고른 것이 아닌 Deployment 의 배포도 범례와 옅은 파드에 보인다', () => {
+    const architecture = rolling()
+    const both: Architecture = { ...architecture, elements: [...architecture.elements, eks('worker', { count: 1, autoscale: { enabled: false } })] }
+    const data = createClusterReader()(pickedClusterOf(both.elements[2]), same(both), readResult(run(both, 1)))
+    expect(data?.rolling).toBe(true)
+    expect(podsIn(data).filter(({ fresh }) => fresh).map(({ other }) => other)).toEqual([true, true])
+  })
+
+  it('배포가 파드를 더 띄워도 replicas 가 파드 최대에 못 미치면 "파드 최대"가 아니다', () => {
+    // 파드 여덟, 최대 아홉: 배포 중에는 열까지 뜬다
+    const api = eks('api', { count: 8, autoscale: { min: 8, max: 9, interval: 300, targetUtilization: 0.1 } })
+    const architecture = architectureWith({ ...api, settings: { ...api.settings, rollout: ROLLOUT } })
+    const result = readResult(run(architecture, 1))
+    expect(result.elements.get('api')).toMatchObject({ count: 8, unplaced: 2, rollout: { state: 'running', replicas: 8 } })
+    const read = createClusterReader()
+    expect(read(pickedIn(architecture), same(architecture), result)?.cappedBy).toBeNull()
+    // 최대가 replicas 와 같으면 배포 중에도 걸린 것이다
+    const full = { ...architecture, elements: architecture.elements.map((element) => (element.kind === 'compute' && element.settings.autoscale !== null ? { ...element, settings: { ...element.settings, autoscale: { ...element.settings.autoscale, max: 8 } } } : element)) }
+    expect(read(pickedIn(full), same(full), readResult(run(full, 1)))?.cappedBy).toBe('pods')
   })
 })

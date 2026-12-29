@@ -5,6 +5,7 @@ import { ENTRY_BY_ID } from '../src/learn/entries'
 import { boxOf, canvasOf, enterButtonOf } from './docPage'
 import { louder, openEnglishExample } from './englishPage'
 import { overflowsIn, sidewaysScroll } from './overflow'
+import { ROLLOUT_START, rollingOut } from './rolloutPage'
 
 // SPEC-021 "긴 글자": 영어 화면에서 글자가 담긴 것 밖으로 나가지 않고, 말줄임된 글자는 올리거나 포커스를 주면 전체가 뜬다.
 // 무엇이 넘침인지는 overflow.ts. 글자 조각과 가리는 넓이는 language-type-count.spec.ts, 알아보기와 "새로운 기능"의 창은 language-articles.spec.ts
@@ -192,6 +193,30 @@ for (const id of ['autoscaleApi', 'sharedNodes', 'twoRegions'] as const) {
       await page.addStyleTag({ content: `.cluster-legend { letter-spacing: ${spacing}; }` })
       await expectFits(page, `글자 사이 ${spacing}`)
       expect((await boxOf(legend)).height, `글자 사이 ${spacing}`).toBeCloseTo(14 * 3, 0)
+    }
+  })
+}
+
+// 배포 중에는 범례에 "새 버전"이 더해져 말이 여섯 · 일곱이다(SPEC-024). 한국어의 것도 여기서 같이 본다
+for (const id of ['autoscaleApi', 'sharedNodes'] as const) {
+  test(`SPEC-024 AC-20 배포 중인 "${exampleById(id, 'en').name}": 폭 390 의 그래프 띠를 펼친 클러스터 칸의 글자가 두 언어와 넓은 글꼴에서 넘치지 않고 범례는 그대로 세 줄이다`, async ({ page }) => {
+    await openEnglishExample(page, rollingOut(exampleById(id, 'en')))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.runFor((ROLLOUT_START + 5) * 1000)
+    await graphButton(page).click()
+    const legend = page.locator('.cluster-legend').first()
+    for (const [language, word] of [['en', 'New version'], ['ko', '새 버전']] as const) {
+      if (language === 'ko') {
+        await page.goto('/?lang=ko')
+        await page.clock.runFor((ROLLOUT_START + 5) * 1000)
+        await page.getByRole('button', { name: '그래프', exact: true }).click()
+      }
+      await expect(legend.getByText(word)).toBeVisible()
+      for (const spacing of ['0', '0.01em', '0.06em']) {
+        await page.addStyleTag({ content: `.cluster-legend { letter-spacing: ${spacing}; }` })
+        await expectFits(page, `${language}, 글자 사이 ${spacing}`)
+        expect((await boxOf(legend)).height, `${language}, 글자 사이 ${spacing}`).toBeCloseTo(14 * 3, 0)
+      }
     }
   })
 }

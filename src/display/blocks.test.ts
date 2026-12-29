@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { connectedSourcesOf, type Architecture, type AutoscaleSettings, type ComputeSettings } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS, seoulOnly } from '../sim/products'
-import { createState, readResult, step, type SimResult } from '../sim/step'
+import { createState, readResult, step, withRollout, type SimResult } from '../sim/step'
 import { OLD_LIFECYCLE, ROOMY_CLUSTER, clusterWith,
   compute,
   connect,
@@ -495,5 +495,41 @@ describe('SPEC-020 멈춘 리전의 블록', () => {
     expect(rows?.[0]).toEqual(['리전 장애', '모두 실패'])
     expect(rows).toContainEqual(['들어오는 양', '초당 300'])
     expect(rows?.map(([term]) => term)).not.toContain('사용률')
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 배지 "배포 중"', () => {
+  // 파드 여덟, 하나가 초당 약 133. 배포는 1초에 시작한다
+  const service = (requests: number, count = 8): Architecture => ({
+    duration: 300,
+    regions: seoulOnly(),
+    elements: [source('user', requests), compute('api', { count, rollout: { enabled: true, start: 1, maxSurge: 25, maxUnavailable: 25 } })],
+    connections: [connect('user', 'api')],
+  })
+  const badgeAt = (architecture: Architecture, seconds: number) => badges(blocksAfter(architecture, seconds))[1]
+
+  it('AC-15 괜찮음이면 시작한 걸음부터 끝날 때까지 "배포 중"이다', () => {
+    expect(badgeAt(service(100), 0)).toEqual(['api', 'ok', undefined])
+    expect(badgeAt(service(100), 1)).toEqual(['api', 'ok', '배포 중'])
+    expect(badgeAt(service(100), 40)).toEqual(['api', 'ok', '배포 중'])
+    expect(badgeAt(service(100), 200)).toEqual(['api', 'ok', undefined])
+  })
+
+  it('AC-15 배포 중이라도 아슬아슬 · 무너짐의 배지가 앞선다', () => {
+    const during = (requests: number) => {
+      const result = readResult(run(service(requests), 12 * ONE_SECOND))
+      expect(elementOf(result, 'api').rollout?.state).toBe('running')
+      return badges(blocksOf(service(requests), result))[1]
+    }
+    expect(during(750)).toEqual(['api', 'warn', '아슬아슬'])
+    expect(during(2000)).toEqual(['api', 'down', '먼저 무너짐'])
+  })
+
+  it('AC-15 "지금 배포"를 눌러 다음 걸음을 기다리는 동안에도 "배포 중"이고, 파드가 없어 쉬던 것도 그렇다', () => {
+    for (const count of [8, 0]) {
+      const architecture = service(0, count)
+      const result = readResult(withRollout(createState(architecture), 'api'))
+      expect(badges(blocksOf(architecture, result))[1]).toEqual(['api', 'ok', '배포 중'])
+    }
   })
 })

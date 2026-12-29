@@ -9,6 +9,7 @@ import { deploymentsIn } from '../sim/products'
 import type { ElementResult, SimResult } from '../sim/step'
 import { connectedLoadOf } from '../summary/summarize'
 import { outageFailuresOf } from './outageFailures'
+import { withRollout, type RolloutRecord } from './rolloutRecords'
 
 // 전체의 점. 응답 시간과 오류율은 위 줄 요약의 값이고, 보내는 요청이 없으면 null 이다(요약은 "—")
 export type HistoryPoint = {
@@ -39,6 +40,8 @@ export type NodeUp = {
 // 이보다 짧게 돌고 처음부터 다시 시작한 것은 앞 시험으로 남기지 않는다(초, SPEC-008). 잘못 누른 것이 견줄 시험을 밀어내지 않게
 const MIN_PREVIOUS_SECONDS = 10
 
+const NO_ROLLOUTS: readonly RolloutRecord[] = []
+
 // 1초의 박자: 앞 알림의 시각(previous)에서 정수 초를 넘었는가. 위 줄의 비용(src/cost/costStore.ts)도 이 박자로 바뀐다
 export function isNewSecond(previous: number, time: number): boolean {
   return Math.floor(time) > Math.floor(previous)
@@ -60,6 +63,8 @@ export type GraphHistory = {
   readPrevious(elementId: string): readonly ElementPoint[]
   // 처음부터 지금까지 그 리전이 장애 중일 때 그리로 가서 실패한 요청의 수(SPEC-020, 어림). 시험 길이보다 오래 돌아도 버리지 않는다
   readOutageFailures(regionId: string): number
+  // 요소 하나의 배포들(SPEC-024), 시작한 차례. 마지막 것은 시험 길이보다 오래되어도 있다. 없으면 빈 목록
+  readRollouts(elementId: string): readonly RolloutRecord[]
   // 고친 아키텍처를 바로 알린다. 고리는 걸음이 있어야 알리므로, 멈춘 동안(또는 프레임 사이에) 지웠다 되돌린 것은 이 길로만 안다
   setArchitecture(architecture: Architecture): void
 }
@@ -78,6 +83,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
   let elements = new Map<string, readonly ElementPoint[]>()
   let previousElements: ReadonlyMap<string, readonly ElementPoint[]> = new Map() // 앞 시험. 하나만 둔다
   let outageFailures = new Map<string, number>() // 리전마다
+  let rollouts = new Map<string, readonly RolloutRecord[]>() // 요소마다
   let revision = 0
   const listeners = new Set<() => void>()
 
@@ -92,7 +98,10 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     architecture = next
     const ids = new Set(next.elements.map((element) => element.id))
     const removed = [...elements.keys()].filter((id) => !ids.has(id))
-    for (const id of removed) elements.delete(id)
+    for (const id of removed) {
+      elements.delete(id)
+      rollouts.delete(id)
+    }
     for (const region of [...nodeUps.keys()]) {
       if (deploymentsIn(next, region).length === 0) nodeUps.delete(region) // 클러스터가 없어졌다
     }
@@ -107,6 +116,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     nodeUps = new Map()
     elements = new Map()
     outageFailures = new Map()
+    rollouts = new Map()
     return true
   }
 
@@ -121,6 +131,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
       const element = result.elements.get(id)
       if (element === undefined) continue
       elements.set(id, appended(elements.get(id) ?? [], [{ at, ...elementValuesOf(element) }], oldest))
+      if (element.rollout !== null) rollouts.set(id, withRollout(rollouts.get(id) ?? [], element, before, at, oldest))
     }
   }
 
@@ -148,6 +159,7 @@ export function createGraphHistory(loop: SimLoop): GraphHistory {
     readNodeUps: (regionId, from, to) => between(nodeUps.get(regionId) ?? [], from, to),
     readPrevious: (elementId) => previousElements.get(elementId) ?? [],
     readOutageFailures: (regionId) => outageFailures.get(regionId) ?? 0,
+    readRollouts: (elementId) => rollouts.get(elementId) ?? NO_ROLLOUTS,
     setArchitecture(next) {
       if (adopt(next)) publish()
     },

@@ -6,6 +6,7 @@ import { outageLabel, policyLabel, type ElementState } from '../element/kinds'
 import { getLanguage } from '../language/language'
 import { clusterWords } from '../language/words/cluster'
 import { elementWords } from '../language/words/element'
+import { rolloutWords } from '../language/words/rollout'
 import { tipWords } from '../language/words/tips'
 import type { Architecture, SimElement } from '../sim/architecture'
 import type { ClusterResult } from '../sim/cluster'
@@ -15,6 +16,7 @@ import { isStopped } from './blocks'
 import { formatDuration, formatErrorRate, formatPercent, formatWait, perSecond } from './format'
 import { K8S_WORDS, kindWordOf } from './k8sWords'
 import { locationLabel } from './locations'
+import { updatedText } from './rolloutText'
 import { destinationsOf } from './routes'
 import { formatAmount, formatUsage, formatWhole } from './tipFormat'
 
@@ -96,6 +98,7 @@ function rowsOf(element: SimElement, values: ElementResult, result: SimResult): 
         [words.responseTime, formatDuration(values.responseTime)],
         ...when(values.timedOut, [words.timeouts, rateOf(values.timedOut)]),
         ...podRows(values, result.clusters.get(element.region)),
+        ...(values.rollout?.state === 'running' ? [[rolloutWords().rollingOut, updatedText(values.rollout)] as const] : []),
       ]
     case 'queue': {
       const queue = result.queues.get(element.id) ?? EMPTY_QUEUE

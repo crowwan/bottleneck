@@ -12,6 +12,7 @@ import { ConnectionPanel } from './ConnectionPanel'
 import { ElementPanel } from './ElementPanel'
 import { ElementsPanel } from './ElementsPanel'
 import type { PanelActions } from './panelActions'
+import type { RolloutParts } from './PanelLines'
 import type { GroupFolds } from './useGroupFolds'
 
 type SelectedPanelProps = {
@@ -25,7 +26,7 @@ type SelectedPanelProps = {
   graph?: ReactNode // "그래프" 구역. 그래프에 그릴 요소 하나를 골랐을 때만
   routes?: ReactNode // Route 53 의 카드의 리전마다의 줄. 그 자리가 Route 53 의 줄 목록에만 있어 다른 요소에서는 그려지지 않는다
   events?: ReactNode // 묶음 "Events"(SPEC-023). Deployment 하나나 클러스터를 골랐을 때만 그린다
-  rolloutButton?: ReactNode // Deployment 의 카드의 "지금 배포" 단추(SPEC-024)
+  rollout?: RolloutParts // Deployment 의 카드의 묶음 "배포"에서 도는 계산의 것(SPEC-024)
   clusterCounts: ReactNode // 클러스터를 고른 패널의 Deployment 와 파드의 수
   regionCost?: ReactNode // 리전을 고른 카드의 시간당 비용
   outageFailures?: ReactNode // 리전을 고른 카드의 이 장애로 실패한 요청의 수(SPEC-020)
@@ -40,7 +41,7 @@ type SelectedPanelProps = {
 // 고른 것의 카드(SPEC-014 "카드", 칸의 규칙은 SPEC-003 "설정 패널"). 요소는 이름·종류·지금 값·그래프·제품과 종류마다의 줄(ElementPanel),
 // 연결은 "앞 → 뒤"·방식과 방식마다의 줄(ConnectionPanel). 둘 다 머리에 "지우기", 맨 아래에 묶음 "알아보기".
 // 요소를 여럿 골랐으면 고른 수와 종류마다의 수, "지우기"와 "복제"(ElementsPanel, SPEC-009). 클러스터는 ClusterPanel(SPEC-010), 리전은 RegionPanel(SPEC-018). 고른 것이 없거나 아키텍처에 없으면 아무것도 그리지 않는다
-export function SelectedPanel({ architecture, selection, actions, folds, badge, now, graph, routes, events, rolloutButton, clusterCounts, regionCost, outageFailures, onCopyRegion, onRemoveRegion, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
+export function SelectedPanel({ architecture, selection, actions, folds, badge, now, graph, routes, events, rollout, clusterCounts, regionCost, outageFailures, onCopyRegion, onRemoveRegion, onPickCluster, onLearn, onDuplicate, onDelete }: SelectedPanelProps) {
   const clusterTitle = useRef<HTMLHeadingElement>(null)
   // 누른 단추가 앞 패널과 함께 사라지므로, 클러스터의 패널을 바로 그려 그 제목에 포커스를 준다
   function openCluster(): void {
@@ -82,7 +83,7 @@ export function SelectedPanel({ architecture, selection, actions, folds, badge, 
         const warnings = warningsOf(architecture).filter(({ elementId }) => elementId === element.id).map(({ code }) => warningText(code))
         // Route 53 의 "지금"은 지나가는 양 하나인데 블록에 있고, 카드에는 리전마다의 양이 있다. 카드에 되풀이하지 않는다(SPEC-019)
         const nowOf = element.kind === 'dns' ? undefined : now
-        return <ElementPanel key={element.id} element={element} badge={badge} now={nowOf} graph={graph} routes={routes} events={events} rolloutButton={rolloutButton} warnings={warnings} instanceType={instanceType} duration={architecture.duration} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
+        return <ElementPanel key={element.id} element={element} badge={badge} now={nowOf} graph={graph} routes={routes} events={events} rollout={rollout} warnings={warnings} instanceType={instanceType} duration={architecture.duration} actions={actions} folds={folds} onPickCluster={openCluster} onLearn={onLearn} onDelete={onDelete} />
       }
 
       const ids = selectedElementIds(selection)

@@ -522,3 +522,71 @@ describe('SPEC-020 장애로 실패한 요청의 수', () => {
     expect(history.readOutageFailures(FIRST_REGION_ID)).toBe(0)
   })
 })
+
+describe('SPEC-024 롤링 배포 — 기록', () => {
+  // 파드 여덟, 하나가 초당 약 133(처리 한도 1,066). 배포는 10초에 시작한다
+  const service = (requests: number, start = 10): Architecture => ({
+    duration: 120,
+    regions: seoulOnly(),
+    elements: [source('사용자', requests), compute('서버', { count: 8, rollout: { enabled: true, start, maxSurge: 25, maxUnavailable: 25 } })],
+    connections: [connect('사용자', '서버')],
+  })
+  const finished = ({ loop }: ReturnType<typeof setup>) => {
+    const rollout = loop.getResult().elements.get('서버')?.rollout
+    if (rollout?.state !== 'finished') throw new Error('배포가 끝나지 않았다')
+    return rollout
+  }
+
+  it('AC-17 진행 중에는 시작부터 마지막 점까지, 끝나면 끝난 시각까지다', () => {
+    const run = setup(service(100))
+    run.pass(9.5)
+    expect(run.history.readRollouts('서버')).toEqual([])
+    run.pass(5.5)
+    expect(run.history.readRollouts('서버')).toEqual([{ from: 10, to: 15, failed: 0 }])
+    run.pass(100)
+    expect(run.history.readRollouts('서버')).toEqual([{ from: 10, to: finished(run).finishedAt, failed: 0 }])
+  })
+
+  it('AC-16 배포 동안 거절되거나 타임아웃된 것만 센다: 시작 전과 끝난 뒤의 실패는 들지 않는다', () => {
+    const run = setup(service(3000)) // 내내 넘친다
+    let lost = 0
+    for (let second = 1; second <= 125; second += 1) {
+      run.pass(1)
+      const element = run.loop.getResult().elements.get('서버')
+      if (element?.rollout?.state === 'running' && second > 10) lost += element.rejected + element.timedOut
+      if (second === 10) expect(run.history.readRollouts('서버').at(-1)?.failed ?? 0).toBe(0)
+    }
+    const { startedAt, finishedAt } = finished(run)
+    const [record] = run.history.readRollouts('서버')
+    expect(record).toMatchObject({ from: startedAt, to: finishedAt })
+    expect(record.failed).toBeGreaterThan(10_000)
+    expect(Math.abs(record.failed - lost)).toBeLessThan(3000) // 끝난 초의 나머지뿐이다
+    run.pass(5)
+    expect(run.history.readRollouts('서버')).toEqual([record])
+  })
+
+  it('AC-16 다음 배포는 0 부터 세고 앞의 구간은 남는다. 처음부터 다시 돌리면 모두 없다', () => {
+    const run = setup(service(3000, 1))
+    run.pass(110)
+    run.loop.startRollout('서버')
+    run.pass(2)
+    const [first, second] = run.history.readRollouts('서버')
+    expect(first.failed).toBeGreaterThan(second.failed)
+    expect(second.from).toBeCloseTo(110.05)
+    run.loop.reset()
+    expect(run.history.readRollouts('서버')).toEqual([])
+  })
+
+  it('AC-16 시험 길이보다 오래 돌아도 마지막 배포의 것은 남는다', () => {
+    const run = setup(service(100, 1))
+    run.pass(300)
+    expect(run.history.readRollouts('서버')).toHaveLength(1)
+  })
+
+  it('요소를 지우면 그 배포의 기록도 없다', () => {
+    const run = setup(service(100, 1))
+    run.pass(5)
+    run.history.setArchitecture(without(service(100, 1), '서버'))
+    expect(run.history.readRollouts('서버')).toEqual([])
+  })
+})

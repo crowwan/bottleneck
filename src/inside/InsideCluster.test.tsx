@@ -13,7 +13,7 @@ import { createInsideReader, type InsideData, type WaitingFor } from './insideVi
 const REQUESTS = { cpu: 100, memory: 256 }
 
 function pods(count: number, deployment = 'api', state: PodState = 'running', change: Partial<ClusterPod> = {}): ClusterPod[] {
-  return Array.from({ length: count }, () => ({ deployment, workload: deployment, state, other: deployment !== 'api', down: false, requests: REQUESTS, ...change }))
+  return Array.from({ length: count }, () => ({ deployment, workload: deployment, state, version: 1, fresh: false, other: deployment !== 'api', down: false, requests: REQUESTS, ...change }))
 }
 
 function node(number: number, placed: readonly ClusterPod[] = [], change: Partial<ClusterNode> = {}): ClusterNode {
@@ -24,7 +24,7 @@ const starting = (number: number) => node(number, [], { ready: false })
 
 function clusterWith(nodes: readonly ClusterNode[], waiting = 0): ClusterData {
   const usage = { used: REQUESTS, allocatable: REQUESTS }
-  return { regionCode: 'ap-northeast-2', name: 'api', running: 0, readyNodes: nodes.length, usage, cappedBy: null, nodes, waiting, waitingPods: pods(Math.min(waiting, 8), 'api', 'waiting'), deployments: ['api', 'worker', 'batch'], workloads: [], states: PLAIN_STATES, instanceType: 'm7g.large', hasOthers: false, summary: 'EKS 클러스터. 노드 3' }
+  return { regionCode: 'ap-northeast-2', name: 'api', running: 0, readyNodes: nodes.length, usage, cappedBy: null, nodes, waiting, waitingPods: pods(Math.min(waiting, 8), 'api', 'waiting'), deployments: ['api', 'worker', 'batch'], workloads: [], states: PLAIN_STATES, rolling: false, instanceType: 'm7g.large', hasOthers: false, summary: 'EKS 클러스터. 노드 3' }
 }
 
 type Extra = { waiting?: number; utilizations?: ReadonlyMap<string, number>; waitingFor?: WaitingFor | null }
@@ -196,7 +196,7 @@ const resultAt = (architecture: Architecture, seconds: number) => readResult(run
 
 function insideOf(architecture: Architecture, result: SimResult, picked: string | null, read = createInsideReader()): InsideData {
   const deployment = architecture.elements.filter(isDeployment).find(({ id }) => id === picked) ?? null
-  const data = read(deployment, { regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextCluster: () => null }, result)
+  const data = read(deployment, { regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextResult: () => result }, result)
   if (data === null) throw new Error('클러스터가 없다')
   return data
 }
@@ -287,5 +287,24 @@ describe('SPEC-022 파드의 한살이', () => {
     render(<InsideCluster data={dataOf([node(1, [...pods(12), ...pods(8, 'api', 'terminating')])])} />)
     expect(all('.inside-pod')).toHaveLength(16)
     expect(within(picture()).getByText('+4')).toBeInTheDocument()
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 안쪽 그림', () => {
+  const FRESH = { version: 2, fresh: true }
+
+  it('AC-14 새 버전의 상자는 어느 상태든, 떠 있는 것도 윗면에 띠가 하나 있고 옛 버전의 상자에는 없다', () => {
+    const placed = [...pods(1), ...pods(1, 'api', 'running', FRESH), ...pods(1, 'api', 'notReady', FRESH), ...pods(1, 'api', 'starting', FRESH), ...pods(1, 'worker', 'terminating', FRESH)]
+    const data = dataOf([node(1, placed)], { waiting: 1 })
+    render(<InsideCluster data={{ ...data, cluster: { ...data.cluster, waitingPods: pods(1, 'api', 'waiting', FRESH) } }} />)
+    expect(all('.inside-pod').map((box) => box.querySelectorAll('.inside-new').length)).toEqual([0, 1, 1, 1, 1, 1])
+  })
+
+  it('AC-14 배포가 끝나면 상자는 그대로인 채 띠만 사라진다', () => {
+    const { rerender } = render(<InsideCluster data={dataOf([node(1, pods(2, 'api', 'running', FRESH))])} />)
+    const before = all('.inside-pod')
+    rerender(<InsideCluster data={dataOf([node(1, pods(2, 'api', 'running', { version: 2 }))])} />)
+    expect(all('.inside-pod')).toEqual(before)
+    expect(all('.inside-new')).toHaveLength(0)
   })
 })

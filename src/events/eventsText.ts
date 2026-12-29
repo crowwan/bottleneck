@@ -40,7 +40,9 @@ export function explain(happening: Happening): string {
       return to > from ? words.scaledUp[method](to) : words.scaledDown(to)
     }
     case 'replicasChanged': {
-      const { from, to } = happening
+      const { from, to, rollout } = happening
+      if (rollout === 'old') return words.rollout.oldRemoved(from, to) // 배포는 옛 버전을 늘리지 않는다
+      if (rollout === 'new') return to > from ? words.rollout.newAdded(from, to) : words.rollout.newRemoved(from, to)
       return to > from ? words.podsAdded(from, to) : words.podsRemoved(from, to)
     }
     case 'placed':

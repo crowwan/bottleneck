@@ -17,6 +17,12 @@ const ko = {
   putToSleep: (replicas: number) => `KEDA 가 Deployment 를 재웠다(${replicas} → 0)`,
   podsAdded: (before: number, after: number) => `Deployment 가 파드를 ${before} 에서 ${to(after)} 늘렸다`,
   podsRemoved: (before: number, after: number) => `Deployment 가 파드를 ${before} 에서 ${to(after)} 줄였다`,
+  // 배포가 바꾼 것(SPEC-024). 수가 그 버전의 것이라 어느 버전인지 말한다
+  rollout: {
+    newAdded: (before: number, after: number) => `배포: 새 버전의 파드를 ${before} 에서 ${to(after)} 늘렸다`,
+    newRemoved: (before: number, after: number) => `배포: 새 버전의 파드를 ${before} 에서 ${to(after)} 줄였다`,
+    oldRemoved: (before: number, after: number) => `배포: 옛 버전의 파드를 ${before} 에서 ${to(after)} 줄였다`,
+  },
   placed: (node: number) => `스케줄러가 파드를 노드 ${node} 에 놓았다`,
   // 못 놓은 까닭
   noNodeUp: '놓을 노드가 없다: 뜬 노드가 하나도 없다',
@@ -58,6 +64,11 @@ const en = {
   putToSleep: (replicas) => `KEDA scaled the Deployment to zero (${replicas} → 0)`,
   podsAdded: (before, after) => `The Deployment scaled its pods up from ${before} to ${after}`,
   podsRemoved: (before, after) => `The Deployment scaled its pods down from ${before} to ${after}`,
+  rollout: {
+    newAdded: (before, after) => `Rollout: scaled the new version up from ${before} to ${after}`,
+    newRemoved: (before, after) => `Rollout: scaled the new version down from ${before} to ${after}`,
+    oldRemoved: (before, after) => `Rollout: scaled the old version down from ${before} to ${after}`,
+  },
   placed: (node) => `The scheduler placed the pod on Node ${node}`,
   noNodeUp: 'No node for this pod: no node is ready',
   notPlaced: (why, rest) => `No node for this pod: ${why}. ${rest}`,

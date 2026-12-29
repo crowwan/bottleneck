@@ -6,7 +6,7 @@ import { useLanguage } from '../language/useLanguage'
 import { clusterWords } from '../language/words/cluster'
 import type { RegionCode } from '../sim/architecture'
 import { placeInside, type InsidePlaces, type PlacedBand, type PlacedNode, type PlacedPod, type PlacedPods } from './insidePlace'
-import { BAR_FROM, BAR_GAP, BAR_H, FILL_STEP, HATCH_STEP, PLATE_H, POD, RING_GAP, SIDE_PAD, ZONE_LABEL_GAP } from './insideSize'
+import { BAR_FROM, BAR_GAP, BAR_H, FILL_STEP, HATCH_STEP, NEW_BAND, PLATE_H, POD, RING_GAP, SIDE_PAD, ZONE_LABEL_GAP } from './insideSize'
 import type { InsideData, WaitingFor } from './insideView'
 import { facesOf, hatchOf, outlineOf, pathOf, pointsOf, project, type Box, type FloorPoint } from './iso'
 import { settledIn, type PodMark, type Settled } from './settled'
@@ -237,14 +237,16 @@ const FACES = facesOf(SHAPE)
 const FILL = { left: pointsOf(FACES.left), right: pointsOf(FACES.right), top: pointsOf(FACES.top) }
 const OUTLINE = pathOf(outlineOf(SHAPE))
 const HATCH = pathOf(hatchOf(SHAPE, HATCH_STEP))
+// 윗면을 파드의 줄과 엇갈리게 가로지르는 띠. 줄과 나란하면 옆 상자의 띠와 이어져 한 줄로 보인다
+const BAND = pointsOf(facesOf({ ...SHAPE, x: SHAPE.x + (SHAPE.w - NEW_BAND.w) / 2, w: NEW_BAND.w, y: SHAPE.y + NEW_BAND.inset, d: SHAPE.d - 2 * NEW_BAND.inset }).top)
 
-// 파드 하나: 윤곽은 늘 가득 찬 높이이고, 요청을 받는 것(Running 1/1)만 그 안에 사용률만큼 찬다. ContainerCreating 은 옆면에 빗금, Running 0/1 은 빈 상자, Pending 은 점선 윤곽, Terminating 은 회색 면에 점선 윤곽(Inside.css)
+// 파드 하나: 윤곽은 늘 가득 찬 높이이고, 요청을 받는 것(Running 1/1)만 그 안에 사용률만큼 찬다. ContainerCreating 은 옆면에 빗금, Running 0/1 은 빈 상자, Pending 은 점선 윤곽, Terminating 은 회색 면에 점선 윤곽(Inside.css). 진행 중인 배포의 새 버전은 어느 상태든 윗면에 굵은 띠가 있다(SPEC-024)
 function PodBox({ placed: { pod, box }, level, landing, faded }: { placed: PlacedPod; level: LevelVar; landing: boolean; faded: boolean }) {
-  const { deployment, state, other, down } = pod
+  const { deployment, state, fresh, other, down } = pod
   const running = state === 'running'
   const style: CSSProperties & { '--fill'?: string } = running ? { '--fill': `var(${level})` } : {}
   return (
-    <g className="inside-pod" data-pod={state} data-deployment={deployment} data-other={other || faded || undefined} data-down={down || undefined} data-landing={landing || undefined} transform={originOf(box)} style={style}>
+    <g className="inside-pod" data-pod={state} data-deployment={deployment} data-new={fresh || undefined} data-other={other || faded || undefined} data-down={down || undefined} data-landing={landing || undefined} transform={originOf(box)} style={style}>
       {running && (
         <>
           <polygon data-face="left" points={FILL.left} />
@@ -254,6 +256,7 @@ function PodBox({ placed: { pod, box }, level, landing, faded }: { placed: Place
       )}
       <path d={OUTLINE} />
       {state === 'starting' && <path className="inside-hatch" d={HATCH} />}
+      {fresh && <polygon className="inside-new" points={BAND} />}
     </g>
   )
 }

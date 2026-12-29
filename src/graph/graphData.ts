@@ -58,9 +58,16 @@ export type ElementData = {
   readonly axis: GraphAxis
   readonly picked: PickedLines
   readonly nodeUps: readonly GraphNodeUp[] // 고른 컴퓨트의 노드가 뜬 시각(SPEC-006). 표시할 것이 없으면 빈 목록
+  readonly rollout?: RolloutData // 고른 Deployment 의 배포(SPEC-024). 보일 것이 없으면 주지 않는다
   // 앞 시험의 선(SPEC-008): 앞 시험의 처리 한도(계단), 큐면 쌓인 것. picked 와 같은 눈금이다.
   // 축 밖의 점은 보이지 않는다(앞 시험이 더 길었으면 지금 축에 드는 데까지). 없으면 주지 않는다
   readonly previous?: readonly GraphPoint[]
+}
+
+// 고른 Deployment 의 배포(SPEC-024). 축 밖의 것은 그리는 쪽이 자른다
+export type RolloutData = {
+  readonly spans: readonly GraphSpan[] // 한 배포의 구간, 시작한 차례
+  readonly planned: number | null // 적어 둔 시작. 그 시각이 지났거나 배포를 켜지 않았으면 null
 }
 
 // 못 따라간 동안의 길이(초, SPEC-008). previous 는 앞 시험의 길이, 앞 시험이 없거나 그 요소가 없었으면 null

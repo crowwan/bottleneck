@@ -21,8 +21,8 @@ export function outageBands(spans: readonly GraphSpan[], { start, end }: GraphAx
 }
 
 // 구간의 글자가 놓이는 줄: 위 칸의 바닥. 글자가 걸치는 동안 트래픽의 선(지난 것 · 올 모양)이 바닥 가까이를 지나면 칸의 위
-export function outageWordRow(lines: ReadonlyArray<readonly GraphPoint[]>, from: number, axis: GraphAxis, max: number): 'top' | 'bottom' {
-  const width = (axis.end - axis.start) * WORD_W
+export function outageWordRow(lines: ReadonlyArray<readonly GraphPoint[]>, from: number, axis: GraphAxis, max: number, wordWidth = WORD_W): 'top' | 'bottom' {
+  const width = (axis.end - axis.start) * wordWidth
   const start = Math.min(from, axis.end - width)
   const values = lines.flatMap((line) => sectionOf(line, { from: start, to: start + width })).map(([, value]) => value)
   if (values.length === 0) return 'bottom'

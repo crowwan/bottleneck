@@ -262,6 +262,17 @@ describe('디자인 토큰', () => {
       }
     })
 
+    it('SPEC-024 AC-17 배포의 구간은 위 끝의 선이 흰 면과, 그 위의 선들과 적어 둔 시작이 3:1, 글자가 4.5:1 을 넘고 장애의 빨강을 쓰지 않는다', () => {
+      const rollout = styleOf('.graph-rollout')
+      expect(rollout?.get('background')).toBe('var(--color-rollout)')
+      const edge = tokensIn(rollout?.get('border-top')).find((name) => name.startsWith('--color-')) ?? ''
+      const start = tokensIn(styleOf('.graph-rollout-start')?.get('border-left')).find((name) => name.startsWith('--color-')) ?? ''
+      const [word] = tokensIn(styleOf('.graph-rollout-word')?.get('color'))
+      expect(edge).not.toBe('--color-down')
+      for (const surface of ['--color-block', '--color-rollout']) for (const line of [edge, start, '--color-ink', '--color-edge', '--color-down']) expect(ratio(line, surface)).toBeGreaterThanOrEqual(3)
+      expect(ratio(word, '--color-rollout')).toBeGreaterThanOrEqual(4.5)
+    })
+
     it('AC-21 못 따라간 동안의 면(고른 단색)과 달리 틈이 보이는 빗금이라 회색조에서도 갈린다', () => {
       expect(band?.get('background')).toContain('repeating-linear-gradient')
       expect(styleOf("[data-line='behind']")?.get('fill')).toBe('var(--color-behind)')

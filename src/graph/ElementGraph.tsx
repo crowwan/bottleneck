@@ -1,9 +1,11 @@
 import { memo } from 'react'
+import { useLanguage } from '../language/useLanguage'
 import { behindTimeText } from './behindText'
 import { axisRatio, behindPath, linePath, percent, stepPath } from './geometry'
 import type { BehindTime, ElementData, GraphMarkerData, PickedLines } from './graphData'
 import { GraphFrame, Lane, LineNames, Ticks } from './GraphFrame'
 import { LineKey } from './LineKey'
+import { RolloutBands } from './RolloutBands'
 
 type ElementGraphProps = {
   label: string
@@ -36,9 +38,12 @@ export function ElementGraph({ data, now, behindTime = null, ...frame }: Element
   )
 }
 
-const ElementLines = memo(function ElementLines({ data: { axis, picked, previous, nodeUps } }: { data: ElementData }) {
+const ElementLines = memo(function ElementLines({ data }: { data: ElementData }) {
+  useLanguage() // memo 안이라 스스로 구독한다(배포의 구간 위의 글자)
+  const { axis, picked, previous, nodeUps } = data
   return (
     <>
+      <RolloutBands data={data} />
       <Ticks axis={axis} />
       <div className="graph-rows">
         <Lane name="rate">

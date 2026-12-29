@@ -4,6 +4,7 @@
 import type { ElementBlockProps } from '../element/ElementBlock'
 import type { ElementState } from '../element/kinds'
 import { elementWords } from '../language/words/element'
+import { rolloutWords } from '../language/words/rollout'
 import { connectionMode, emptyDnsOf, isInRegion, type Architecture, type SimElement } from '../sim/architecture'
 import type { ElementResult, QueueResult, SimResult } from '../sim/step'
 import { formatPercent, formatRate } from './format'
@@ -74,12 +75,14 @@ export function isStopped(element: SimElement, { outages }: SimResult): boolean 
 }
 
 // 블록 상태와 배지 글자 ("상태와 배지" 표)
+// 괜찮음인데 배포가 진행 중이면 "배포 중"(SPEC-024). "쉬는 중"보다 앞선다
 // 괜찮음인데 파드가 하나도 없으면 "쉬는 중"(SPEC-008). 들어오는 것이 있으면 무너짐이라 여기 오지 않는다
 // 원인인 무너짐: 늘어날 파드·노드가 남아 있으면 "늘리는 중"(SPEC-006). 상태는 무너짐 그대로이고 글자만 다르다
 function stateOf(element: SimElement, result: ElementResult, context: BlockContext): { state: ElementState; badge?: string } {
   const { badges, states } = elementWords()
   switch (result.status) {
     case 'ok':
+      if (isRollingOut(element.id, context.result)) return { state: 'ok', badge: rolloutWords().rollingOut }
       return isResting(result) ? { state: 'ok', badge: badges.resting } : { state: 'ok' }
     case 'warn':
       return { state: 'warn', badge: warnBadge(element, context) }
@@ -88,6 +91,11 @@ function stateOf(element: SimElement, result: ElementResult, context: BlockConte
       if (result.canGrow) return { state: 'down', badge: badges.scalingUp }
       return { state: 'down', badge: context.result.firstDown === element.id ? badges.firstDown : states.down }
   }
+}
+
+// 배포가 진행 중인가. "지금 배포"를 눌러 다음 걸음을 기다리는 동안(멈춘 동안)도 그렇다(SPEC-024)
+export function isRollingOut(id: string, { elements, requestedRollouts }: SimResult): boolean {
+  return requestedRollouts.has(id) || elements.get(id)?.rollout?.state === 'running'
 }
 
 // 파드가 하나도 없는가(replicas 0). Terminating 인 것은 없는 것으로 친다(SPEC-022). Deployment 가 아닌 요소(Lambda, 다른 종류)는 자리 없는 수가 null 이라 아니다

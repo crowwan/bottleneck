@@ -6,6 +6,7 @@ import { pickedClusterOf } from '../cluster/clusterView'
 import type { FieldText } from '../controls/useDraft'
 import { createEditor } from '../edit/editor'
 import { createEditorStore } from '../edit/editorStore'
+import { createGraphHistory } from '../graph/history'
 import type { FrameSource } from '../loop/simLoop'
 import { useSimLoop } from '../loop/useSimLoop'
 import { NumberField, SliderField } from '../panel/fields'
@@ -13,9 +14,9 @@ import { LiveClusterGroup } from '../panel/LiveClusterGroup'
 import { LiveClusterLists } from '../panel/LiveClusterLists'
 import { LiveNodePanel } from '../panel/LiveNodePanel'
 import { LiveBadge, LiveNow } from '../panel/LiveNow'
-import { LiveRolloutButton } from '../panel/LiveRolloutButton'
 import { LiveRouteRows } from '../panel/LiveRouteRows'
 import { createPanelActions } from '../panel/panelActions'
+import { rolloutPartsOf } from '../panel/rolloutParts'
 import { SelectedPanel } from '../panel/SelectedPanel'
 import { ConnectionHead, ElementHead, SettingsPanel } from '../panel/SettingsPanel'
 import { useGroupFolds } from '../panel/useGroupFolds'
@@ -81,6 +82,7 @@ function NodeCard() {
 
 export function PickedCard({ selection, inside = false, architecture = EXAMPLE }: { selection: Selection; inside?: boolean; architecture?: Architecture }) {
   const loop = useSimLoop(architecture, { frames: STILL, running: false })
+  const [history] = useState(() => createGraphHistory(loop))
   const [store] = useState(() => createEditorStore(createEditor(architecture), noop))
   const [blocks] = useState(() => createBlockStore(loop))
   const [tips] = useState(() => createTipStore(loop, blocks))
@@ -104,7 +106,7 @@ export function PickedCard({ selection, inside = false, architecture = EXAMPLE }
         </>
       }
       routes={id !== null && <LiveRouteRows loop={loop} architecture={present} dnsId={id} actions={actions} />}
-      rolloutButton={deployment !== null && <LiveRolloutButton loop={loop} elementId={deployment.id} />}
+      rollout={deployment === null ? undefined : rolloutPartsOf(loop, history, deployment.id)}
       clusterCounts={clusterCountsText(1, 16)}
       regionCost="시간당 $0.30"
       onPickCluster={noop}

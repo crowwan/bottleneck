@@ -9,7 +9,7 @@ import { PLATE_H, PLATE_LOW_H, POD, REASON_W, ZONE_LABEL_GAP, ZONE_LABEL_W } fro
 const LARGE: PodRequests = { cpu: 1930, memory: 7518 }
 
 function podOf(requests: PodRequests = { cpu: 450, memory: 1024 }, workload = 'api', state: ClusterPod['state'] = 'running'): ClusterPod {
-  return { deployment: workload, workload, state, other: false, down: false, requests }
+  return { deployment: workload, workload, state, version: 1, fresh: false, other: false, down: false, requests }
 }
 
 function nodeOf(number: number, pods: readonly ClusterPod[] = [], allocatable = LARGE): ClusterNode {

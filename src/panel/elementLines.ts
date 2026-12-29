@@ -91,10 +91,10 @@ export type GroupLine<Change = KindSettings> = {
   readonly lines: readonly FieldLine<Change>[]
 }
 
-// "지금 배포" 단추가 놓이는 자리(SPEC-024). 도는 계산을 읽고 고리를 고치는 것이라 받는 쪽이 그린다(LiveRolloutButton)
-export type RolloutButtonLine = { readonly type: 'rolloutButton' }
+// 배포의 모습(LiveRolloutStatus)과 "지금 배포" 단추(LiveRolloutButton)가 놓이는 자리(SPEC-024). 도는 계산을 읽고 고리를 고치는 것이라 받는 쪽이 그린다
+export type RolloutLine = { readonly type: 'rolloutStatus' } | { readonly type: 'rolloutButton' }
 
-export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<Change> | SelectLine | NoteLine | RolloutButtonLine
+export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<Change> | SelectLine | NoteLine | RolloutLine
 
 // Route 53 의 리전마다의 줄(SPEC-019)이 놓이는 자리. 가는 양이 도는 계산의 것이라 줄은 받는 쪽이 그린다(LiveRouteRows). 여기서는 다른 줄과의 차례만 정한다
 export type RoutesLine = { readonly type: 'routes' }
@@ -363,8 +363,9 @@ function rolloutGroup(rollout: RolloutSettings, duration: number, compute: Chang
     type: 'group',
     key: 'rollout',
     title: words.groups.rollout,
-    summary: rolloutSummary(rollout),
+    summary: rolloutSummary(rollout), // 진행 중에는 받는 쪽이 바꿔 끼운다(LiveRolloutSummary)
     lines: [
+      { type: 'rolloutStatus' },
       { type: 'switch', label: words.groups.rollout, hint: words.rolloutHint, checked: rollout.enabled, change: (enabled) => change({ enabled }) },
       ...(rollout.enabled ? [numberLine({ field: 'rollout.start', label: words.rolloutStart, unit: '초', value: rollout.start, max: duration, change: (start) => change({ start }) })] : []),
       percent('maxSurge'),

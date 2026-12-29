@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { exampleById, type ExampleId } from '../src/sim/examples'
 import { blockNamed, canvasOf } from './docPage'
 import { louder, openEnglishExample } from './englishPage'
+import { ROLLOUT_START, rollingOut } from './rolloutPage'
 import { BEFORE_PICK, countText, expectWithin, inEnglish, PICKED, TWO_REGIONS, TWO_REGIONS_DOWN, TWO_REGIONS_FULL, TWO_REGIONS_OUTAGE, type Limits } from './typeCount'
 
 // SPEC-021 AC-18 영어 화면의 글자 조각 · 굵은 글씨 · 틀의 글자 · 가리는 넓이. 상한은 한국어 화면(type-count.spec.ts)의 것이고 가리는 넓이만 13% 다: 넘으면 상한이 아니라 조각의 가장 넓은 폭(--piece-*-w-en)을 줄인다
@@ -87,4 +88,22 @@ test.describe('SPEC-021 영어 화면의 글자 세기', () => {
     await page.mouse.move(640, 640)
     await expectCount(page, BEFORE_PICK, '끝난 뒤')
   })
+
+  // 첫 예시는 배포와 상관없이 처음 화면이 60 을 넘어(61) 처음 화면은 "Autoscaling API"로, 굵은 글씨가 상한에 닿아 있는 고른 뒤는 둘 다로 본다
+  for (const id of ['autoscaleApi', 'asyncQueue'] as const) {
+    test(`SPEC-024 AC-19 "${exampleById(id, 'en').name}"에서 배포하는 동안의 처음 화면과 API 서버를 고른 뒤가 상한(가리는 넓이는 13%)을 넘지 않는다`, async ({ page }) => {
+      await openEnglishExample(page, rollingOut(exampleById(id, 'en')))
+      await page.getByRole('button', { name: 'Restart' }).click()
+      await page.mouse.move(640, 640)
+      await page.clock.runFor((ROLLOUT_START + 5) * 1000)
+      await expect(blockNamed(page, 'API server').getByText('Rolling out')).toBeVisible()
+      if (id === 'autoscaleApi') await expectCount(page, BEFORE_PICK, '배포 중의 처음 화면')
+      await blockNamed(page, 'API server').click()
+      await expect(cardOf(page).getByRole('button', { name: 'Rollout', exact: true })).toHaveAccessibleDescription(/^Rolling out · New version /)
+      await page.mouse.move(640, 640)
+      await page.clock.runFor(1000)
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+      await expectCount(page, PICKED, '배포 중에 API 서버를 고른 뒤')
+    })
+  }
 })

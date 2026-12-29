@@ -2,7 +2,7 @@
 import { createShownClusterReader, type ClusterArchitectures } from '../display/shownCluster'
 import type { Architecture } from '../sim/architecture'
 import type { ClusterResult, PodPhase } from '../sim/cluster'
-import { isDeployment } from '../sim/products'
+import { deploymentsIn, isDeployment } from '../sim/products'
 import type { SimResult } from '../sim/step'
 import type { PodState } from './clusterData'
 
@@ -30,4 +30,19 @@ export function createPodStatesReader(): (architectures: ClusterArchitectures, r
     const shown = readShown(null, architectures, result)
     return shown === null ? PLAIN_STATES : podStatesOf(architectures.current, shown.cluster)
   }
+}
+
+// 그 리전의 클러스터에 진행 중인 배포가 있는가(SPEC-024). 안쪽 화면의 범례가 읽는다: 클러스터 칸의 것(ClusterData.rolling)과 같다
+export function createRollingReader(): (architectures: ClusterArchitectures, result: SimResult) => boolean {
+  const readShown = createShownClusterReader()
+  return (architectures, result) => {
+    const shown = readShown(null, architectures, result)
+    return shown !== null && deploymentsIn(shown.drawn, shown.region.id).some(({ id }) => newVersionIn(shown.result, id) !== null)
+  }
+}
+
+// 진행 중인 배포의 새 버전. 배포 중이 아니면 null
+export function newVersionIn({ elements }: SimResult, deployment: string): number | null {
+  const rollout = elements.get(deployment)?.rollout
+  return rollout?.state === 'running' ? rollout.version : null
 }

@@ -143,6 +143,22 @@
   transform: skewY(-30deg) scaleY(var(--fill)) skewY(30deg);
 }
 
+/* 새 버전의 띠(SPEC-024): 먹 띠. 찬 윗면은 짙은 회색이라, 둘레에 흰 선을 둘러 떨어뜨린다 */
+.inside-new {
+  fill: var(--color-ink);
+  stroke: var(--color-block);
+  stroke-width: var(--inside-new-halo-w);
+  paint-order: stroke;
+}
+
+.inside-pod[data-down] .inside-new {
+  fill: var(--color-pod-down-line);
+}
+
+.inside-pod[data-other] .inside-new {
+  fill: var(--color-edge);
+}
+
 .inside text {
   dominant-baseline: central;
   fill: var(--color-ink);

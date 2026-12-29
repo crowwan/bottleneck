@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import { exampleById } from '../src/sim/examples'
 import { serializeArchitecture } from '../src/sim/format'
 import { regionOutage, twoRegions } from '../src/test/architectures'
 import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, importFile, insideOf, noticeOf, opened, openFromMenu } from './docPage'
-import { BEFORE_PICK, countText, expectWithin, FRAMES, PICKED, TWO_REGIONS, TWO_REGIONS_DOWN, TWO_REGIONS_FULL, TWO_REGIONS_MOVED, TWO_REGIONS_OUTAGE } from './typeCount'
+import { ROLLOUT_START, rollingOut } from './rolloutPage'
+import { BEFORE_PICK, countText, expectWithin, FRAMES, PICKED, TWO_REGIONS, TWO_REGIONS_DOWN, TWO_REGIONS_FULL, TWO_REGIONS_MOVED, TWO_REGIONS_OUTAGE, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
 // 시계를 멈춰 두고 손으로 넘겨 늘 같은 시각에서 잰다
@@ -250,4 +252,39 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
       expect(other.fontWeight).toBe(picked.fontWeight)
     }
   })
+
+  // 배지는 상태 배지의 자리이고, 카드에는 접힌 한 줄이 바뀔 뿐이다. 카드에서 느는 것은 그래프의 "배포" 하나다
+  for (const id of ['asyncQueue', 'autoscaleApi'] as const) {
+    test(`SPEC-024 AC-19 "${exampleById(id).name}"에서 배포하는 동안 API 서버를 고른 뒤와 끝난 뒤가 95 · 16 · 32% 를 넘지 않고, 처음 화면에는 배지와 뜨는 중인 노드의 수만 는다`, async ({ page }) => {
+      const { name, architecture } = rollingOut(exampleById(id))
+      await openExample(page, '자동 확장하는 API')
+      await importFile(page, { name: '배포.json', text: serializeArchitecture(architecture, name) })
+      const count = async (limits: Limits | null, when: string): Promise<number> => {
+        await page.mouse.move(640, 640)
+        await page.clock.runFor(100)
+        await expect(page.getByRole('tooltip')).toHaveCount(0)
+        const { pieces, covered } = await countText(page)
+        const counted = pieces.filter(({ region }) => region !== FRAMES)
+        test.info().annotations.push({ type: when, description: `글자 조각 ${counted.length} · 굵은 글씨 ${counted.filter(({ bold }) => bold).length}` })
+        if (limits !== null) expectWithin({ pieces, covered }, limits, when)
+        return counted.length
+      }
+      // "큐로 나눈 비동기 작업"은 배포와 상관없이 처음 화면이 60 을 넘어(61), 상한이 아니라 배포 앞뒤를 견준다
+      const beforePick = id === 'autoscaleApi' ? BEFORE_PICK : null
+      await page.clock.runFor(5000) // 알림이 사라진 뒤에 처음부터
+      await expect(noticeOf(page)).toBeEmpty()
+      await page.getByRole('button', { name: '처음부터' }).click()
+      const before = await count(beforePick, '배포 전의 처음 화면')
+      await page.clock.runFor((ROLLOUT_START + 5) * 1000)
+      await expect(blockNamed(page, 'API 서버').getByText('배포 중')).toBeVisible()
+      expect(await count(beforePick, '배포 중의 처음 화면')).toBeLessThanOrEqual(before + 2)
+      await pickApi(page)
+      await expect(cardOf(page).getByRole('button', { name: '배포', exact: true })).toHaveAccessibleDescription(/^배포 중 · 새 버전 /)
+      await count(PICKED, '배포 중에 API 서버를 고른 뒤')
+      await page.getByRole('radio', { name: '16배' }).check()
+      await page.clock.runFor(17_000)
+      await expect(cardOf(page).getByRole('button', { name: '배포', exact: true })).toHaveAccessibleDescription('0:05 · 25% · 25%')
+      await count(PICKED, '배포가 끝난 뒤')
+    })
+  }
 })

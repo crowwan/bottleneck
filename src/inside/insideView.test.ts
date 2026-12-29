@@ -11,7 +11,7 @@ import { createInsideReader, type InsideData } from './insideView'
 const unused = () => {
   throw new Error('결과에 있는 것은 결과의 모습을 쓴다')
 }
-const same = (architecture: Architecture): ClusterArchitectures => ({ regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextCluster: unused })
+const same = (architecture: Architecture): ClusterArchitectures => ({ regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextResult: unused })
 
 function deploymentOf(architecture: Architecture, id: string): ComputeElement {
   const found = architecture.elements.filter(isDeployment).find((element) => element.id === id)
@@ -68,7 +68,7 @@ describe('SPEC-017 안쪽 화면의 그릴 값', () => {
     const state = run(before, 1)
     expect(createInsideReader()(null, same(before), readResult(state))).toBeNull()
     const after = clusterOnly([...before.elements, compute('api', { count: 2 })])
-    const data = createInsideReader()(null, { regionId: FIRST_REGION_ID, current: after, stepped: before, nextCluster: (region) => readResult(step(after, state)).clusters.get(region) ?? null }, readResult(state))
+    const data = createInsideReader()(null, { regionId: FIRST_REGION_ID, current: after, stepped: before, nextResult: () => readResult(step(after, state)) }, readResult(state))
     expect(data?.utilizations).toEqual(new Map([['api', 0]]))
     expect(data?.cluster.nodes[0].pods).toHaveLength(2)
   })

@@ -36,7 +36,7 @@ export function Cluster({ data, inCard = false }: { data: ClusterData; inCard?: 
 // 그림 하나라 안의 글자·상자는 따로 읽히지 않고, 걸음마다 바뀌어도 읽지 않는다. 넘치면 가운데(노드 상자들)만 스크롤한다
 const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { data: ClusterData; inCard: boolean; onSpot: (spot: Spot | null) => void }) {
   useLanguage() // memo 안이라 스스로 구독한다
-  const { name, usage, nodes, cappedBy, waiting, states, hasOthers, summary } = data
+  const { name, usage, nodes, cappedBy, waiting, states, rolling, hasOthers, summary } = data
   // 터치는 눌러서 띄우고 손가락을 떼도 남는다(다른 곳을 누르면 PodTip 이 닫는다). 마우스는 따라다닌다
   function hover(event: PointerEvent<HTMLElement>): void {
     if (event.pointerType !== 'touch') onSpot(spotOf(event))
@@ -64,7 +64,7 @@ const ClusterPicture = memo(function ClusterPicture({ data, inCard, onSpot }: { 
         </div>
       )}
       <div className="cluster-legend">
-        <PodWords states={states} />
+        <PodWords states={states} rolling={rolling} />
         {hasOthers && (
           <span>
             <i className="pod" data-pod="running" data-other />

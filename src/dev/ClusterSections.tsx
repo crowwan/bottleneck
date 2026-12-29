@@ -22,13 +22,13 @@ const LARGE: PodRequests = { cpu: 1930, memory: 7518 } // m7g.large
 const XLARGE: PodRequests = { cpu: 3920, memory: 15_391 } // m7g.xlarge
 const NONE: PodRequests = { cpu: 0, memory: 0 }
 
-const api: ClusterPod = { deployment: API, workload: API, state: 'running', other: false, down: false, requests: API_SIZE }
+const api: ClusterPod = { deployment: API, workload: API, state: 'running', version: 1, fresh: false, other: false, down: false, requests: API_SIZE }
 const apiStarting: ClusterPod = { ...api, state: 'starting' }
 const apiNotReady: ClusterPod = { ...api, state: 'notReady' }
 const apiTerminating: ClusterPod = { ...api, state: 'terminating' }
 const apiPending: ClusterPod = { ...api, state: 'waiting' }
 const apiDown: ClusterPod = { ...api, down: true }
-const worker: ClusterPod = { deployment: WORKER, workload: WORKER, state: 'running', other: true, down: false, requests: WORKER_SIZE }
+const worker: ClusterPod = { deployment: WORKER, workload: WORKER, state: 'running', version: 1, fresh: false, other: true, down: false, requests: WORKER_SIZE }
 const workerStarting: ClusterPod = { ...worker, state: 'starting' }
 const workerNotReady: ClusterPod = { ...worker, state: 'notReady' }
 const workerTerminating: ClusterPod = { ...worker, state: 'terminating' }
@@ -72,6 +72,7 @@ function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, oth
     waiting: waiting + othersWaiting,
     waitingPods: [...repeat(Math.min(waiting, MAX_WAITING_PODS), apiPending), ...repeat(othersWaiting, workerPending)].slice(0, MAX_WAITING_PODS),
     states,
+    rolling: pods.some(({ fresh }) => fresh),
     deployments: [API, WORKER],
     workloads,
     hasOthers: pods.some(({ other }) => other),
@@ -82,6 +83,13 @@ function clusterOf(nodes: readonly ClusterNode[], { name = API, waiting = 0, oth
 const MIXED = clusterOf([up(1, [api, api, worker]), up(2, [api, worker, worker]), up(3, [api, apiStarting]), booting(4)], { waiting: 2 })
 // 다섯 상태(SPEC-022)가 고른 것과 다른 워크로드에 모두 있다
 const LIFECYCLE = clusterOf([up(1, [api, apiNotReady, apiStarting, apiTerminating]), up(2, [worker, workerNotReady, workerStarting, workerTerminating].map((pod) => ({ ...pod, requests: API_SIZE })))], { waiting: 2, othersWaiting: 1, states: ALL_STATES })
+// 배포가 진행 중(SPEC-024): 새 버전은 어느 상태든 위 변이 굵다. 노드 1 은 옛 버전, 2 는 새 버전, 3 은 다른 워크로드의 새 버전
+const fresh = (pod: ClusterPod): ClusterPod => ({ ...pod, version: 2, fresh: true, requests: API_SIZE })
+const ROLLING_BASE = clusterOf(
+  [up(1, [api, api, api, apiTerminating]), up(2, [api, apiNotReady, apiStarting, apiTerminating].map(fresh)), up(3, [worker, workerNotReady, workerStarting, workerTerminating].map(fresh)), up(4, [apiDown, apiDown].map(fresh))],
+  { waiting: 2, states: ALL_STATES },
+)
+const ROLLING: ClusterData = { ...ROLLING_BASE, waitingPods: ROLLING_BASE.waitingPods.map(fresh) }
 const MANY = clusterOf(
   Array.from({ length: 12 }, (_, index) => up(index + 1, index % 3 === 2 ? [api, worker, worker] : repeat(4, api))),
   { waiting: 4, cappedBy: 'nodes' },
@@ -91,6 +99,7 @@ const BIG = clusterOf([up(1, [worker, worker])], { waiting: 3, cappedBy: 'oversi
 const CLUSTERS: ReadonlyArray<{ caption: string; data: ClusterData }> = [
   { caption: '노드 하나: 나머지 영역은 비어 있다', data: clusterOf([up(1, [api, api, api])]) },
   { caption: '다섯 상태: Running 1/1(채움) · Running 0/1(빈 실선) · ContainerCreating(빗금) · Terminating(회색 점선) · Pending(주황 점선). 노드 2 는 다른 워크로드의 것', data: LIFECYCLE },
+  { caption: '배포가 진행 중: 새 버전은 위 변이 굵고 범례에 "새 버전"이 있다. 노드 1 은 옛 버전, 2 는 새 버전, 3 은 다른 워크로드의 새 버전, 4 는 무너진 새 버전', data: ROLLING },
   { caption: '크기가 다른 파드가 한 노드에 섞임, 뜨는 중인 노드, Pending', data: MIXED },
   {
     caption: '다른 워크로드의 파드는 옅게(Running·ContainerCreating·Pending)',
@@ -141,6 +150,10 @@ export function ClusterSections() {
         <p className="catalog-caption">좁은 화면의 다섯 상태: 범례가 세 줄이고 칸의 높이는 그대로다</p>
         <div className="catalog-narrow">
           <StripSample data={LIFECYCLE} />
+        </div>
+        <p className="catalog-caption">좁은 화면의 배포 중: 범례에 말이 하나 더 있어도 칸의 높이는 그대로다</p>
+        <div className="catalog-narrow">
+          <StripSample data={ROLLING} />
         </div>
         <p className="catalog-caption">글꼴이 넓은 기기: 상자의 자리는 같고 영역은 "2a" 만 남는다</p>
         <div className="catalog-narrow catalog-wide-font">

@@ -250,6 +250,29 @@
   background: none;
 }
 
+/* 진행 중인 배포의 새 버전(SPEC-024): 어느 상태든 위 변이 굵다. 찬 칸에서는 줄이 묻히므로 바로 아래에 흰 틈을 둔다 */
+.pod[data-new] {
+  position: relative;
+  overflow: hidden;
+}
+
+.pod[data-new]::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--pod-new-h) + var(--pod-new-gap));
+  border-bottom: var(--pod-new-gap) solid var(--color-block);
+  background: var(--color-ink);
+}
+
+.pod[data-new][data-down]::before {
+  background: var(--color-down);
+}
+
+.pod[data-new][data-other]::before {
+  background: var(--color-pod-other);
+}
+
 /* 노드 아래의 한 줄: 왼쪽에 Pending 과 그 칸, 오른쪽 끝에 걸린 까닭. 늘 한 줄이고, 자리가 모자라면 칸이 먼저 가려진다(수는 글자가 말한다) */
 .cluster-stuck {
   display: flex;

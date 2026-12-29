@@ -10,7 +10,7 @@ const USAGE = { used: { cpu: 1000, memory: 2000 }, allocatable: ALLOCATABLE }
 const EMPTY = { used: { cpu: 0, memory: 0 }, allocatable: ALLOCATABLE }
 
 function pod(state: PodState, change: Partial<ClusterPod> = {}): ClusterPod {
-  return { deployment: 'api', workload: 'API 서버', state, other: false, down: false, requests: { cpu: 450, memory: 1024 }, ...change }
+  return { deployment: 'api', workload: 'API 서버', state, version: 1, fresh: false, other: false, down: false, requests: { cpu: 450, memory: 1024 }, ...change }
 }
 
 function node(number: number, pods: readonly ClusterPod[], change: Partial<ClusterNode> = {}): ClusterNode {
@@ -36,6 +36,7 @@ const DATA: ClusterData = {
   waiting: 3,
   waitingPods: waitingPods(3),
   states: PLAIN_STATES,
+  rolling: false,
   deployments: ['api'],
   workloads: [],
   instanceType: 'm7g.large',
@@ -344,5 +345,30 @@ describe('SPEC-022 클러스터 칸 — 파드의 한살이', () => {
     render(<Cluster data={LIFECYCLE} />)
     fireEvent.pointerEnter(within(cluster()).getByText(word), { clientX: 10, clientY: 10 })
     expect(screen.getByRole('tooltip')).toHaveTextContent(hint)
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 클러스터 칸', () => {
+  const FRESH = { version: 2, fresh: true }
+  const data: ClusterData = { ...DATA, nodes: [node(1, [pod('running'), pod('running', FRESH), pod('starting', FRESH)])], waitingPods: [pod('waiting', FRESH)], waiting: 1, rolling: true }
+  const marks = () => [...cluster().querySelectorAll<HTMLElement>('[data-box] .pod')].map(({ dataset }) => dataset.new !== undefined)
+
+  it('AC-14 새 버전의 칸에는 어느 상태든 표시가 있고 범례에 "새 버전"이 있다', () => {
+    render(<Cluster data={data} />)
+    expect(marks()).toEqual([false, true, true, true])
+    expect(within(cluster()).getByText('새 버전')).toBeInTheDocument()
+  })
+
+  it('AC-14 배포가 끝나면 표시도 범례의 말도 없다', () => {
+    const { rerender } = render(<Cluster data={data} />)
+    rerender(<Cluster data={{ ...data, nodes: [node(1, [pod('running', { version: 2 })])], waitingPods: [], waiting: 0, rolling: false }} />)
+    expect(marks()).toEqual([false])
+    expect(within(cluster()).queryByText('새 버전')).toBeNull()
+  })
+
+  it('AC-14 범례의 말에 올리면 설명 한 줄이 뜬다', () => {
+    render(<Cluster data={data} />)
+    fireEvent.pointerEnter(within(cluster()).getByText('새 버전'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('이번 배포가 띄운 파드(새 ReplicaSet)')
   })
 })

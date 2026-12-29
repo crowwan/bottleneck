@@ -20,6 +20,7 @@ function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
   return lines.flatMap((line) => {
     if (line.type === 'group') return [`[${line.title}]`, ...shown(line.lines)]
     if (line.type === 'note') return line.text
+    if (line.type === 'rolloutStatus') return '(배포의 모습)'
     if (line.type === 'rolloutButton') return '(지금 배포)'
     if (line.type === 'routes') return '(리전마다의 줄)'
     if (line.type === 'switch') return `${line.label} ${line.checked ? '켬' : '끔'}`
@@ -32,7 +33,7 @@ const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, m
 const NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
 const REQUEST_LINES = ['[요청량]', 'requests.cpu 450 m', 'requests.memory 1024 Mi', 'm7g.large 하나에 4개 — CPU 가 먼저 찬다']
 const LIFECYCLE_LINES = ['[파드의 한살이]', '파드가 뜨는 시간 20 초', '준비까지 10 초', '끝나는 시간 5 초']
-const ROLLOUT_LINES = ['[배포]', '배포 끔', 'maxSurge 25 %', 'maxUnavailable 25 %', '시작을 바꾸면 처음부터 다시 돕니다', '(지금 배포)']
+const ROLLOUT_LINES = ['[배포]', '(배포의 모습)', '배포 끔', 'maxSurge 25 %', 'maxUnavailable 25 %', '시작을 바꾸면 처음부터 다시 돕니다', '(지금 배포)']
 const NODE_LINES = [
   '인스턴스 종류 m7g.large · 2 vCPU · 8 GiB · $0.10',
   '노드 하나에 시간당 $0.10',
@@ -79,7 +80,7 @@ function groupOf(element: SimElement, title: string): GroupLine {
 }
 
 function lineOf(element: SimElement, title: string, label: string): FieldLine {
-  const line = groupOf(element, title).lines.find((candidate) => candidate.type !== 'note' && candidate.type !== 'rolloutButton' && candidate.label === label)
+  const line = groupOf(element, title).lines.find((candidate) => candidate.type !== 'note' && candidate.type !== 'rolloutStatus' && candidate.type !== 'rolloutButton' && candidate.label === label)
   if (!line) throw new Error(`"${label}" 줄이 없다`)
   return line
 }
