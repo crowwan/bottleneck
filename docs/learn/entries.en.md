@@ -277,6 +277,18 @@
 - Related: Pod lifecycle, Service, Deployment
 - Docs: [Kubernetes — Liveness, Readiness, and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
 
+## Events
+
+- id: events
+- Alias: Events in kubectl describe
+- Summary: The record of what happened, written to objects by the cluster's components
+- What it does: The scheduler, the kubelet, controllers, and autoscalers write an event to an object when they did something to it or could not. An event carries a type (`Normal` or `Warning`), a reason, and a message. The Events section at the bottom of `kubectl describe` and `kubectl get events` show them.
+- When to use it: Use them to retrace the order of things when the current state alone does not explain the cause. For a Pending pod, the scheduler's `FailedScheduling` message says which resource was short on how many nodes. Why the pod count changed is in the HPA's `SuccessfulRescale` and the Deployment's `ScalingReplicaSet`, and why nodes appeared and disappeared is in the events from Karpenter or Cluster Autoscaler.
+- Watch out for: Events do not last: the default of kube-apiserver's `--event-ttl` is one hour. A repeated event is not stored again; only its count and last timestamp are updated, which `kubectl describe` shows as `(x3 over 2m)`. Not everything that happens leaves one, either: there is no event for a pod becoming Ready. Message text varies a little between versions: `ScalingReplicaSet` changed from `to 8 from 4` to `from 4 to 8` in 1.32.
+- In this app: The card of the selected Deployment, node, or cluster lists its Events, and the text follows the source of Kubernetes 1.38, Karpenter 1.16, Cluster Autoscaler 1.37, and KEDA 2.21. Pod, node, and ReplicaSet names are made up in the real shape. Identical events from the same step are grouped as "×N", each cluster keeps up to 200 lines, and they are not saved. Image pull events (`Pulling`, `Pulled`, `Created`) and ReplicaSet events are not emitted.
+- Related: Pod lifecycle, Pending, HPA, Karpenter
+- Docs: [Kubernetes — Debug Running Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/)
+
 # Networking
 
 ## Region

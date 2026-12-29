@@ -278,6 +278,18 @@ SPEC-011 의 글 19개, SPEC-016 의 네트워크 글 4개, SPEC-019 의 Route 5
 - 이어진 항목: 파드의 한살이, Service, Deployment
 - 공식 문서: [Kubernetes — Liveness, Readiness, and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
 
+## Events
+
+- id: events
+- 곁이름: kubectl describe 의 Events
+- 한 줄: 클러스터의 컴포넌트가 오브젝트에 남기는, 일어난 일의 기록
+- 역할: 스케줄러 · kubelet · 컨트롤러 · 오토스케일러는 무슨 일을 했거나 하지 못했을 때 그 오브젝트에 이벤트를 남긴다. 이벤트에는 종류(`Normal` · `Warning`), 까닭의 이름(reason), 메시지가 적힌다. `kubectl describe` 의 맨 아래 Events 와 `kubectl get events` 가 이것을 보여 준다.
+- 언제 쓰나: 지금 상태만으로 까닭을 알 수 없을 때 차례를 되짚는 데 쓴다. 파드가 Pending 이면 스케줄러의 `FailedScheduling` 메시지에 어느 자원이 몇 노드에서 모자랐는지가 있다. 파드 수가 바뀐 까닭은 HPA 의 `SuccessfulRescale` 과 Deployment 의 `ScalingReplicaSet` 에, 노드가 생기고 사라진 까닭은 Karpenter 나 Cluster Autoscaler 가 남긴 줄에 있다.
+- 주의할 점: 이벤트는 오래 남지 않는다 — kube-apiserver 의 `--event-ttl` 기본값이 1시간이다. 같은 이벤트가 되풀이되면 새로 쌓지 않고 횟수와 마지막 시각만 고쳐, `kubectl describe` 에 `(x3 over 2m)` 처럼 보인다. 일어난 일이 모두 남는 것도 아니다: 파드가 Ready 가 됐다는 이벤트는 없다. 메시지의 글자는 버전마다 조금씩 다르다 — `ScalingReplicaSet` 은 1.32 에서 `to 8 from 4` 가 `from 4 to 8` 로 바뀌었다.
+- 이 앱에서는: 고른 Deployment · 노드 · 클러스터의 카드에 그것의 Events 가 있고, 글자는 Kubernetes 1.38 · Karpenter 1.16 · Cluster Autoscaler 1.37 · KEDA 2.21 의 소스에 적힌 모양이다. 파드 · 노드 · ReplicaSet 의 이름은 실제의 모양으로 지어낸 것이다. 같은 걸음에 생긴 같은 줄은 "×N"으로 묶고, 클러스터마다 200줄까지 남으며 저장하지 않는다. 이미지를 받는 줄(`Pulling` · `Pulled` · `Created`)과 ReplicaSet 의 줄은 남기지 않는다.
+- 이어진 항목: 파드의 한살이, Pending, HPA, Karpenter
+- 공식 문서: [Kubernetes — Debug Running Pods](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/)
+
 # 네트워크
 
 ## 리전
