@@ -360,7 +360,7 @@ describe('SPEC-023 카드의 Events — 다시 그리기', () => {
       const [open] = useState(() => ({ ...folds, isOpen: () => true }))
       return (
         <Profiler id="events" onRender={() => (drawn += 1)}>
-          <LiveEventsGroup events={store} region={FIRST_REGION_ID} subject={subject} folds={open} />
+          <LiveEventsGroup events={store} region={FIRST_REGION_ID} subject={subject} folds={open} onLearn={() => undefined} />
         </Profiler>
       )
     }

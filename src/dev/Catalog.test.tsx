@@ -71,6 +71,7 @@ describe('디자인 카탈로그', () => {
       '카드',
       '클러스터 안',
       'Events',
+      '그래프의 표식',
     ])
   })
 
@@ -79,6 +80,13 @@ describe('디자인 카탈로그', () => {
     const section = within(screen.getByRole('region', { name: 'Events' }))
     expect(section.getAllByRole('list').map((list) => within(list).getAllByRole('listitem').length)).toEqual([3, 2, 2, 1, 30])
     for (const text of ['×2', '×4', '3:35 (x13 over 2m5s)', 'No events', 'Warning 2', '없음']) expect(section.getAllByText(text).length).toBeGreaterThan(0)
+  })
+
+  it('SPEC-023 그래프의 표식을 클러스터가 하나인 것과 두 줄인 것으로 보인다', () => {
+    render(<Catalog />)
+    const layers = within(screen.getByRole('region', { name: '그래프의 표식' })).getAllByRole('group', { name: 'Events 의 시각' })
+    const names = layers.map((layer) => within(layer).getAllByRole('button').map((mark) => mark.getAttribute('aria-label')?.split(' — ')[0]))
+    expect(names).toEqual([['1:15', '1:20', '1:30', '2:00'], ['서울 1:15', '버지니아 1:15', '서울 1:20', '서울 1:30', '버지니아 2:00']])
   })
 
   it('SPEC-017 클러스터 안의 그림을 작은 것 · 상태마다 · 예시의 꼴 · 노드 서른과 파드 삼백 · 그리는 끝을 넘는 것으로 보인다', () => {

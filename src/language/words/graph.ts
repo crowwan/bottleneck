@@ -35,6 +35,9 @@ const ko = {
   checksFailed: (checks: number) => `상태 확인이 ${checks}번 실패`,
   checksPassed: (checks: number) => `상태 확인이 ${checks}번 성공`,
   dnsExpired: 'DNS 캐시가 모두 끝남',
+  // Events 의 표식
+  eventMarks: 'Events 의 시각',
+  moreReasons: (count: number) => `외 ${count}`,
 }
 
 const en = {
@@ -65,6 +68,8 @@ const en = {
   checksFailed: (checks) => `${checks} failed health ${checks === 1 ? 'check' : 'checks'}`,
   checksPassed: (checks) => `${checks} successful health ${checks === 1 ? 'check' : 'checks'}`,
   dnsExpired: 'all DNS caches expired',
+  eventMarks: 'Events timeline',
+  moreReasons: (count) => `+${count} more`,
 } satisfies typeof ko
 
 export const graphWords = wordsOf({ ko, en })

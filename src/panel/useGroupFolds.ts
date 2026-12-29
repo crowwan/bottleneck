@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { GroupKey } from './elementLines'
 import { getItemSafely, writeSafely, type KeyValueStorage } from '../workspace/storage'
 
 // 카드에서 펼친 묶음(SPEC-008, SPEC-014). 묶음의 열쇠마다 하나라 다른 요소를 골라도, 언어를 바꿔도(SPEC-021) 이어진다. 화면의 상태일 뿐이라 되돌릴 것을 만들지 않는다
@@ -12,6 +13,9 @@ type FoldGroup = {
   readonly key: string
   readonly savedAs: string | null // 펼침을 적어 두는 저장소의 키. null 이면 새로 고칠 때 처음으로 돌아간다
 }
+
+// 묶음 "Events"의 열쇠(SPEC-023). 그래프의 표식을 누르면 App 이 이것으로 편다
+export const EVENTS_GROUP: GroupKey = 'events'
 
 // "알아보기" 묶음의 열쇠. 보이는 제목과 떼어 언어를 바꿔도 펼침이 이어진다(SPEC-021)
 export const LEARN_GROUP = 'learn'

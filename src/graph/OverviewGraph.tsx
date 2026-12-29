@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type CSSProperties, type ReactNode } from 'react'
 import { useLanguage } from '../language/useLanguage'
 import { linePath, sectionOf } from './geometry'
 import type { GraphMarkerData, OverviewData } from './graphData'
@@ -13,23 +13,27 @@ type OverviewGraphProps = {
   now: GraphMarkerData | null
   pointer?: GraphMarkerData | null
   onPointer?: OnPointer
+  eventMarks?: ReactNode // Events 의 표식의 층(SPEC-023). 그래프 판에만 있다
+  eventRows?: number // 그 표식의 줄 수(클러스터마다 하나)
 }
 
 // 시험 전체의 그래프: 위 칸은 트래픽과 올 모양, 아래 칸은 응답 시간. 그릴 값만 받는다. 선은 data 가 바뀔 때만 다시 그린다.
 // 이름표는 어디서나(그래프 판 · 좁은 화면의 띠) 칸 위 시각의 줄에 둔다: 세로 선 옆이면 반을 넘은 뒤 지난 선을 덮는다.
-// 장애가 있으면(SPEC-020) 구간은 그래프 안에, 세로선은 그래프 위의 층에 더한다. 없으면 그래프뿐이다
-export function OverviewGraph({ data, ...frame }: OverviewGraphProps) {
+// 장애가 있으면(SPEC-020) 구간은 그래프 안에, 세로선은 그래프 위의 층에 더한다. Events 의 표식도 그 층이다. 둘 다 없으면 그래프뿐이다
+export function OverviewGraph({ data, eventMarks, eventRows = 0, ...frame }: OverviewGraphProps) {
   const { axis, outage } = data
   const graph = (
     <GraphFrame {...frame} axis={axis} lanes={2} labels="above">
       <OverviewLines data={data} />
     </GraphFrame>
   )
-  if (outage === undefined) return graph
+  if (outage === undefined && !eventMarks) return graph
+  const style: CSSProperties & Record<'--event-rows', number> = { '--event-rows': eventRows }
   return (
-    <div className="graph-with-outage">
+    <div className="graph-layers" style={style}>
       {graph}
-      <OutageMarks axis={axis} marks={outage.marks} onPointer={frame.onPointer} />
+      {outage && <OutageMarks axis={axis} marks={outage.marks} onPointer={frame.onPointer} />}
+      {eventMarks}
     </div>
   )
 }

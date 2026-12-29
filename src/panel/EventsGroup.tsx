@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { EventLine } from '../events/eventsStore'
 import { eventTimeText, explain, podTimesText } from '../events/eventsText'
@@ -6,25 +6,40 @@ import { useLanguage } from '../language/useLanguage'
 import { eventsWords } from '../language/words/events'
 import { useWordTip, wordTips } from '../tip/useWordTip'
 import { WordTip } from '../tip/WordTip'
-import type { GroupKey } from './elementLines'
+import type { EntryId } from '../learn/entries'
+import { ENTRY_OF_EVENTS } from '../learn/entryOf'
 import { FieldGroup } from './fields'
-import type { GroupFolds } from './useGroupFolds'
+import { MethodLearnButton } from './LearnOpener'
+import { EVENTS_GROUP, type GroupFolds } from './useGroupFolds'
 import './Events.css'
 
-const EVENTS_GROUP: GroupKey = 'events'
 const TITLE = 'Events' // 쿠버네티스의 말이라 두 언어가 같다
 const PAGE = 30 // 처음에 보이는 줄과, "앞의 것 더 보기"가 더하는 줄
 
 type EventsGroupProps = {
   lines: readonly EventLine[] // 오래된 것부터(저장소의 차례)
   folds: GroupFolds
+  onLearn(id: EntryId): void // 알아보기 창을 그 항목으로 연다
 }
 
 // 카드의 묶음 "Events"(SPEC-023 "카드의 Events"): 접히면 줄의 수와 Warning 의 수, 펴면 새 줄부터의 목록
-export function EventsGroup({ lines, folds }: EventsGroupProps) {
+export function EventsGroup({ lines, folds, onLearn }: EventsGroupProps) {
+  const head = useRef<HTMLButtonElement>(null)
+  const listHasFocus = useRef(false)
+  // 포커스가 있던 줄이 사라지면(처음부터, 200줄 밖으로 밀림) 포커스가 문서로 떨어지지 않게 머리가 받는다
+  useLayoutEffect(() => {
+    if (!listHasFocus.current || document.activeElement !== document.body) return
+    listHasFocus.current = false // 사라진 줄은 벗어남을 알리지 않는다
+    head.current?.focus()
+  })
   return (
-    <FieldGroup title={TITLE} fold={{ summary: <Summary lines={lines} />, open: folds.isOpen(EVENTS_GROUP), onToggle: () => folds.toggle(EVENTS_GROUP) }}>
-      {lines.length === 0 ? <p className="panel-note">No events</p> : <EventList lines={lines} />}
+    <FieldGroup
+      title={TITLE}
+      headRef={head}
+      fold={{ summary: <Summary lines={lines} />, open: folds.isOpen(EVENTS_GROUP), onToggle: () => folds.toggle(EVENTS_GROUP) }}
+      action={<MethodLearnButton entryId={ENTRY_OF_EVENTS} onLearn={onLearn} />}
+    >
+      {lines.length === 0 ? <p className="panel-note">No events</p> : <EventList lines={lines} onFocusChange={(focused) => (listHasFocus.current = focused)} />}
     </FieldGroup>
   )
 }
@@ -43,7 +58,7 @@ function Summary({ lines }: Pick<EventsGroupProps, 'lines'>) {
 }
 
 // 목록은 Tab 한 번에 들어가고 ↑ ↓ 로 옮긴다: 탭 멈춤은 포커스가 있는 줄(밖에 있으면 맨 위의 줄) 하나다
-function EventList({ lines }: Pick<EventsGroupProps, 'lines'>) {
+function EventList({ lines, onFocusChange }: Pick<EventsGroupProps, 'lines'> & { onFocusChange(focused: boolean): void }) {
   const [limit, setLimit] = useState(PAGE)
   const [focused, setFocused] = useState<number | null>(null) // 포커스가 있는 줄의 id
   const list = useRef<HTMLUListElement>(null)
@@ -65,7 +80,9 @@ function EventList({ lines }: Pick<EventsGroupProps, 'lines'>) {
     focusRow(shown.findIndex(({ id }) => id === focused) + step)
   }
   function onBlur({ currentTarget, relatedTarget }: FocusEvent): void {
-    if (!currentTarget.contains(relatedTarget)) setFocused(null)
+    if (currentTarget.contains(relatedTarget)) return
+    onFocusChange(false)
+    setFocused(null)
   }
   function showOlder({ currentTarget: button }: MouseEvent<HTMLButtonElement>): void {
     flushSync(() => setLimit(shown.length + PAGE))
@@ -75,7 +92,7 @@ function EventList({ lines }: Pick<EventsGroupProps, 'lines'>) {
 
   return (
     <>
-      <ul ref={list} className="event-list" aria-label={TITLE} onKeyDown={onKeyDown} onBlur={onBlur}>
+      <ul ref={list} className="event-list" aria-label={TITLE} onKeyDown={onKeyDown} onFocus={() => onFocusChange(true)} onBlur={onBlur}>
         {shown.map((line) => (
           <EventRow key={line.id} line={line} isStop={line.id === stop} onFocused={setFocused} />
         ))}
