@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { getLanguage, setLanguage } from '../language/language'
+import { FIRST_VERSION } from '../sim/cluster'
 import type { Happening } from '../sim/happenings'
 import { eventTimeText, explain, humanDuration } from './eventsText'
 
-const PODS = { deployment: 'api', pods: [{ first: 1, count: 1 }] } as const
+const PODS = { deployment: 'api', version: FIRST_VERSION, pods: [{ first: 1, count: 1 }] } as const
 const NONE = { cpu: 0, memory: 0, pods: 0 }
 const failed = (upNodes: number, shortage: Partial<typeof NONE>, tooLarge = false): Happening => ({ type: 'notPlaced', ...PODS, upNodes, shortage: { ...NONE, ...shortage }, tooLarge })
 const called = (method: 'karpenter' | 'clusterAutoscaler'): Happening => ({ type: 'nodeCalled', ...PODS, node: 4, method, from: 3, to: 4, max: 10 })
@@ -16,8 +17,8 @@ const TEXTS: ReadonlyArray<readonly [Happening, string, string]> = [
   [{ type: 'rescaled', deployment: 'api', method: 'utilization', from: 8, to: 5 }, 'HPA 가 replicas 를 5 로 내렸다: 모든 지표가 기준 아래다', 'The HPA lowered replicas to 5: all metrics are below target'],
   [{ type: 'rescaled', deployment: 'api', method: 'queue', from: 0, to: 1 }, 'KEDA 가 쉬던 Deployment 를 깨웠다(0 → 1)', 'KEDA woke the idle Deployment (0 → 1)'],
   [{ type: 'rescaled', deployment: 'api', method: 'queue', from: 8, to: 0 }, 'KEDA 가 Deployment 를 재웠다(8 → 0)', 'KEDA scaled the Deployment to zero (8 → 0)'],
-  [{ type: 'replicasChanged', deployment: 'api', from: 4, to: 8 }, 'Deployment 가 파드를 4 에서 8 로 늘렸다', 'The Deployment scaled its pods up from 4 to 8'],
-  [{ type: 'replicasChanged', deployment: 'api', from: 8, to: 6 }, 'Deployment 가 파드를 8 에서 6 으로 줄였다', 'The Deployment scaled its pods down from 8 to 6'],
+  [{ type: 'replicasChanged', deployment: 'api', version: FIRST_VERSION, from: 4, to: 8 }, 'Deployment 가 파드를 4 에서 8 로 늘렸다', 'The Deployment scaled its pods up from 4 to 8'],
+  [{ type: 'replicasChanged', deployment: 'api', version: FIRST_VERSION, from: 8, to: 6 }, 'Deployment 가 파드를 8 에서 6 으로 줄였다', 'The Deployment scaled its pods down from 8 to 6'],
   [{ type: 'placed', ...PODS, node: 1 }, '스케줄러가 파드를 노드 1 에 놓았다', 'The scheduler placed the pod on Node 1'],
   [failed(3, { cpu: 3 }), '놓을 노드가 없다: 뜬 노드 3대 모두 CPU 가 모자란다. 내보낼 파드도 없다', 'No node for this pod: all 3 ready nodes are short of CPU. There is no pod to evict either'],
   [failed(1, { memory: 1 }), '놓을 노드가 없다: 뜬 노드 1대에 메모리가 모자란다. 내보낼 파드도 없다', 'No node for this pod: the only ready node is short of memory. There is no pod to evict either'],

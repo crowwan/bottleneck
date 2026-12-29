@@ -51,6 +51,14 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expectWithin(await countText(page), PICKED, 'API 서버를 고른 뒤')
   })
 
+  // 블록이 여덟이라 캔버스의 숫자가 많다. 굵은 글씨가 상한 16 에 닿아 있다: 카드에 굵은 글씨를 하나만 더해도 여기서 걸린다
+  test('SPEC-023 AC-17 처음 열리는 예시 "큐로 나눈 비동기 작업"에서도 API 서버를 고른 뒤 95 · 16 · 32% 를 넘지 않는다', async ({ page }) => {
+    await openExample(page, '큐로 나눈 비동기 작업')
+    await pickApi(page)
+    await expect(cardOf(page).getByRole('button', { name: 'Events', exact: true })).toHaveAttribute('aria-expanded', 'false')
+    expectWithin(await countText(page), PICKED, '첫 예시에서 API 서버를 고른 뒤')
+  })
+
   test('AC-31 AC-32 AC-33 먼저 무너진 곳이 생긴 뒤에도 같은 상한을 지킨다', async ({ page }) => {
     await openAutoscale(page)
     await runUntilDown(page)

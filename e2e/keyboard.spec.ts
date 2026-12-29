@@ -224,7 +224,7 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
 
   test('AC-31 요소 패널(자동 확장을 켠 컴퓨트)의 모든 칸·단추에 이름이 있고, 탭으로 가면 포커스 링이 보인다', async ({ page }) => {
     await blockNamed(page, 'API 서버').click()
-    for (const title of ['클러스터', '처리', '요청량', '파드 확장', '파드의 한살이']) await openGroup(page, title)
+    for (const title of ['클러스터', '처리', '요청량', '파드 확장', '파드의 한살이', '배포']) await openGroup(page, title)
     await panelOf(page).getByText('자동 확장').click()
     await expect(panelOf(page).getByRole('textbox', { name: 'minReplicas' })).toBeVisible()
 
@@ -235,8 +235,9 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     // 처리(머리·하나당 동시 처리 수·자기 일 시간)·요청량(머리·requests.cpu·requests.memory),
     // 파드 확장(머리·자동 확장·HPA 알아보기·방식·minReplicas·maxReplicas·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림),
     // 파드의 한살이(머리·파드의 한살이 알아보기·파드가 뜨는 시간·준비 확인 알아보기·준비까지·끝나는 시간),
-    // 클러스터 설정, Events(접힌 묶음의 머리, SPEC-023 #411), 알아보기
-    expect(visited).toBe(34)
+    // 배포(머리·배포·maxSurge·maxUnavailable·지금 배포, SPEC-024 가 더한 다섯),
+    // 클러스터 설정, Events(접힌 묶음의 머리, SPEC-023 #411 이 더한 하나), 알아보기
+    expect(visited).toBe(39)
   })
 
   test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {

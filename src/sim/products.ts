@@ -17,6 +17,7 @@ import {
 import { DEFAULT_HEALTH_CHECK } from './failover'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 import { DEFAULT_NAME_LANGUAGE, type NameLanguage } from './names'
+import { DEFAULT_ROLLOUT } from './rollout'
 
 export type Source = '임의' | '어림' | `https://${string}`
 
@@ -37,6 +38,9 @@ type ProductOf<K extends Kind> = {
 }
 
 export type Product = { [K in Kind]: ProductOf<K> }[Kind]
+
+// maxSurge · maxUnavailable 의 기본값 25% (공개). 배포를 걸지 않은 채이고 시작 60초는 임의다
+const DEPLOYMENT_STRATEGY = 'https://kubernetes.io/docs/concepts/workloads/controllers/deployment/'
 
 const LAMBDA_QUOTAS = 'https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html'
 
@@ -80,16 +84,17 @@ export const PRODUCTS = {
         readyTime: 10,
         terminationTime: 5,
       },
+      rollout: DEFAULT_ROLLOUT,
     },
-    sources: { count: '임의', concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의' },
+    sources: { count: '임의', concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의', rollout: DEPLOYMENT_STRATEGY },
   },
   // 동시 실행 1,000 = 개수 1,000 × 동시 처리 1. 1,000 은 계정·리전의 공개 기본 한도
   lambda: {
     kind: 'compute',
     name: 'Lambda',
     network: 'private',
-    settings: { count: 1000, concurrency: 1, workTime: 0.2, requests: DEFAULT_REQUESTS, autoscale: null },
-    sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의' },
+    settings: { count: 1000, concurrency: 1, workTime: 0.2, requests: DEFAULT_REQUESTS, autoscale: null, rollout: null },
+    sources: { count: LAMBDA_QUOTAS, concurrency: '임의', workTime: '임의', requests: '임의', autoscale: '임의', rollout: '임의' },
   },
   // 표준 큐는 처리량 한도가 사실상 없다(공개):
   // https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html

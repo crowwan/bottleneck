@@ -23,6 +23,7 @@ import {
   type NodeSettings,
   type PodRequests,
   type Region,
+  type RolloutSettings,
   type SettingsByKind,
   type SimElement,
 } from './architecture'
@@ -30,6 +31,7 @@ import { CHECK_INTERVALS, DEFAULT_HEALTH_CHECK, type HealthCheck, type Outage } 
 import { INSTANCES } from './instances'
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 import { DEFAULT_CLUSTER, DEFAULT_REQUESTS, isProductId, PRODUCTS } from './products'
+import { DEFAULT_ROLLOUT } from './rollout'
 import { rangeOf, unknownShape, type Problem } from './validate'
 
 // 판 2(SPEC-005): 맨 위 duration(시험 길이), 발생원 설정값의 shape(모양)
@@ -41,8 +43,9 @@ import { rangeOf, unknownShape, type Problem } from './validate'
 // 판 8(SPEC-019): 종류 dns(Route 53)와 그 설정값 policy(정책), 모든 연결의 weight(가중치) · primary(주)
 // 판 9(SPEC-020): Route 53 설정값의 healthCheck(상태 확인), 리전의 outage(장애, 걸지 않았으면 없다)
 // 판 10(SPEC-022): 자동 확장 설정값의 readyTime(준비까지) · terminationTime(끝나는 시간)
-// 앞 판은 읽을 때 1 → 2 → … → 10 을 차례로 옮긴다(MIGRATIONS)
-export const FORMAT_VERSION = 10
+// 판 11(SPEC-024): 컴퓨트 설정값의 rollout(배포, Lambda 는 null)
+// 앞 판은 읽을 때 1 → 2 → … → 11 을 차례로 옮긴다(MIGRATIONS)
+export const FORMAT_VERSION = 11
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
@@ -128,6 +131,7 @@ const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string
   fromVersion7,
   fromVersion8,
   fromVersion9,
+  fromVersion10,
 ]
 
 // 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
@@ -298,6 +302,17 @@ function withoutPodWaits(element: unknown): unknown {
   return { ...element, settings: { ...element.settings, autoscale: { ...element.settings.autoscale, readyTime: 0, terminationTime: 0 } } }
 }
 
+// 판 10(SPEC-022) → 판 11: 배포는 꺼진 채이고 두 값은 25%. 걸지 않은 배포는 결과에 쓰이지 않는다. 판 10 에는 없던 필드라 들어 있어도 보지 않는다
+function fromVersion10(data: Record<string, unknown>): Record<string, unknown> {
+  const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withDefaultRollout) : data.elements
+  return { ...data, elements }
+}
+
+function withDefaultRollout(element: unknown): unknown {
+  if (!isRecord(element) || element.kind !== 'compute' || !isRecord(element.settings)) return element
+  return { ...element, settings: { ...element.settings, rollout: element.product === 'eks' ? DEFAULT_ROLLOUT : null } }
+}
+
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
   return { ok: false, code, errors }
 }
@@ -373,6 +388,7 @@ const SETTINGS_READERS: { readonly [K in Kind]: (fields: Fields) => SettingsByKi
     workTime: f.number('workTime'),
     requests: readRequests(f.object('requests')),
     autoscale: f.raw('autoscale') === null ? null : readAutoscale(f.object('autoscale')),
+    rollout: f.raw('rollout') === null ? null : readRollout(f.object('rollout')),
   }),
   queue: (f) => ({ maxWait: f.number('maxWait') }),
   cache: (f) => ({ limit: f.number('limit'), workTime: f.number('workTime'), hitRate: f.number('hitRate') }),
@@ -410,6 +426,10 @@ function readAutoscale(f: Fields): AutoscaleSettings {
     readyTime: f.number('readyTime'),
     terminationTime: f.number('terminationTime'),
   }
+}
+
+function readRollout(f: Fields): RolloutSettings {
+  return { enabled: f.boolean('enabled'), start: f.number('start'), maxSurge: f.number('maxSurge'), maxUnavailable: f.number('maxUnavailable') }
 }
 
 function readNodes(f: Fields): NodeSettings {

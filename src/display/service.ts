@@ -34,9 +34,10 @@ export function sameService(a: ServiceText, b: ServiceText): boolean {
   return a.label === b.label && a.line === b.line
 }
 
-// Ready 인 파드 수와 replicas(Terminating 을 뺀 수). 멈춘 동안 놓았거나 제품을 바꿔 아직 클러스터에 들어오지 않은 것(자리 없는 수가 null)은 파드가 없다
+// Ready 인 파드 수와 replicas. 배포 중에는 새 파드를 더 띄우므로 파드를 세지 않고 배포가 지키는 수를 읽는다(SPEC-024). 멈춘 동안 놓았거나 제품을 바꿔 아직 클러스터에 들어오지 않은 것(자리 없는 수가 null)은 파드가 없다
 function podsOf(result: ElementResult | undefined): { ready: number; total: number } {
   if (result === undefined || result.unplaced === null) return { ready: 0, total: 0 }
   const ready = result.count ?? 0
+  if (result.rollout?.state === 'running') return { ready, total: result.rollout.replicas }
   return { ready, total: ready + (result.starting ?? 0) + (result.notReady ?? 0) + result.unplaced }
 }

@@ -26,6 +26,8 @@ export const K8S_WORDS = {
   ready: { word: 'Running 1/1', get hint() { return k8sWords().ready } },
   containerCreating: { word: 'ContainerCreating', get hint() { return k8sWords().containerCreating } },
   terminating: { word: 'Terminating', get hint() { return k8sWords().terminating } },
+  maxSurge: { word: 'maxSurge', get hint() { return k8sWords().maxSurge } },
+  maxUnavailable: { word: 'maxUnavailable', get hint() { return k8sWords().maxUnavailable } },
   pending: { word: 'Pending', get hint() { return ENTRY_BY_ID.pending.one } },
 } as const satisfies Readonly<Record<string, K8sWord>>
 

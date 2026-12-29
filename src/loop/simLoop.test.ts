@@ -2,9 +2,10 @@
 // 계산 고리: 지난 실제 시간 × 빠르기만큼 고정 걸음을 돈다. 시계와 프레임은 테스트가 넣어 준다(진짜 시간에 기대지 않는다)
 import { describe, expect, it } from 'vitest'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import type { Architecture, LoadShape } from '../sim/architecture'
+import type { Architecture, ComputeSettings, LoadShape } from '../sim/architecture'
 import { PRODUCTS, seoulOnly } from '../sim/products'
 import { DEFAULT_HEALTH_CHECK, type HealthCheck, type Outage } from '../sim/failover'
+import type { SimResult } from '../sim/step'
 import { OLD_LIFECYCLE, connect, compute, dns, HUNDRED, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
@@ -564,5 +565,91 @@ describe('SPEC-020 리전 장애 — 도는 동안 바꾸기', () => {
     const removed: Architecture = { ...before, elements: [USER], connections: [] }
     const policy: Architecture = { ...before, elements: [USER, dns('dns', { policy: 'failover' }), API] }
     for (const after of [copied, policy, removed]) expect(timeAfterChange(before, after)).toBeCloseTo(1)
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 고리', () => {
+  type Rollout = Partial<NonNullable<ComputeSettings['rollout']>>
+  const withRollout = (rollout: Rollout = {}, more: Partial<ComputeSettings> = {}): Architecture => ({
+    duration: 300,
+    regions: seoulOnly(),
+    elements: [source('user', 100), compute('api', { rollout: { enabled: true, start: 60, maxSurge: 25, maxUnavailable: 25, ...rollout }, ...more })],
+    connections: [connect('user', 'api')],
+  })
+
+  // 1초 돌린 고리
+  function ranOneSecond(architecture: Architecture, running = true) {
+    const frames = manualFrames()
+    const loop = createSimLoop(architecture, { frames, visibility: manualVisibility() })
+    loop.start()
+    frames.advance(0)
+    for (let count = 0; count < 10; count += 1) frames.advance(100)
+    expect(loop.getResult().time).toBeCloseTo(1)
+    loop.setRunning(running)
+    return { loop, frames }
+  }
+  const rolloutIn = (result: SimResult) => result.elements.get('api')?.rollout
+
+  it.each<[string, Rollout, number]>([
+    ['스위치를 끄면 처음부터 다시 센다', { enabled: false }, 0],
+    ['시작을 바꾸면 처음부터 다시 센다', { start: 30 }, 0],
+    ['maxSurge 를 바꾸면 이어진다', { maxSurge: 50 }, 1],
+    ['maxUnavailable 을 바꾸면 이어진다', { maxUnavailable: 0 }, 1],
+  ])('AC-2 %s', (_, change, time) => {
+    const { loop } = ranOneSecond(withRollout())
+    loop.setArchitecture(withRollout(change))
+    expect(loop.getResult().time).toBeCloseTo(time)
+  })
+
+  it('AC-2 배포를 건 요소를 지우거나 다른 값을 고치면 시각이 이어진다', () => {
+    const architecture = withRollout()
+    for (const next of [{ ...architecture, elements: architecture.elements.slice(0, 1), connections: [] }, withRollout({}, { workTime: 0.1 })]) {
+      const { loop } = ranOneSecond(architecture)
+      loop.setArchitecture(next)
+      expect(loop.getResult().time).toBeCloseTo(1)
+    }
+  })
+
+  it('AC-3 "지금 배포"를 부르면 다음 걸음에 시작하고, 아키텍처는 그대로다. 처음부터 다시 돌면 없던 일이다', () => {
+    const architecture = withRollout({ enabled: false })
+    const { loop, frames } = ranOneSecond(architecture)
+    loop.startRollout('api')
+    expect(rolloutIn(loop.getResult())).toBeNull()
+    frames.advance(50)
+    expect(rolloutIn(loop.getResult())).toMatchObject({ state: 'running', updated: 2 })
+    expect(loop.getArchitecture()).toBe(architecture)
+
+    loop.reset()
+    frames.advance(100)
+    expect(rolloutIn(loop.getResult())).toBeNull()
+    expect(loop.getResult().requestedRollouts.size).toBe(0)
+  })
+
+  it('AC-3 멈춘 동안 부르면 바로 알리고, 다음 한 걸음의 결과가 시작한 모습이다. 이어 가기 전에 처음부터 하면 없던 일이다', () => {
+    const { loop, frames } = ranOneSecond(withRollout({ enabled: false }), false)
+    let told = 0
+    loop.subscribe(() => (told += 1))
+    loop.startRollout('api')
+    expect(told).toBe(1)
+    expect(loop.getResult().time).toBeCloseTo(1)
+    expect(loop.getResult().requestedRollouts).toEqual(new Set(['api']))
+    expect(rolloutIn(loop.getNextResult())).toMatchObject({ state: 'running', updated: 2 })
+
+    loop.reset()
+    expect(rolloutIn(loop.getNextResult())).toBeNull()
+    loop.startRollout('api')
+    loop.setRunning(true)
+    frames.advance(0)
+    frames.advance(50)
+    expect(rolloutIn(loop.getResult())).toMatchObject({ state: 'running' })
+  })
+
+  it('멈춘 동안 부르고 그 요소를 지우면, 되돌려도 배포가 시작하지 않는다', () => {
+    const architecture = withRollout({ enabled: false })
+    const { loop } = ranOneSecond(architecture, false)
+    loop.startRollout('api')
+    loop.setArchitecture({ ...architecture, elements: architecture.elements.slice(0, 1), connections: [] })
+    loop.setArchitecture(architecture)
+    expect(rolloutIn(loop.getNextResult())).toBeNull()
   })
 })

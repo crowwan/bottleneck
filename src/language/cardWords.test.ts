@@ -31,10 +31,10 @@ describe('SPEC-021 카드와 조각의 영어', () => {
 
   it('줄의 레이블과 묶음의 제목. 묶음의 열쇠는 언어와 상관없다', () => {
     const { elements, connections } = exampleById('autoscaleApi').architecture
-    const groupsOf = () => elements.flatMap((element) => linesOf(element, 'm7g.large')).flatMap((line) => (line.type === 'group' ? [[line.key, line.title]] : []))
-    expect(groupsOf()).toEqual([['work', 'Processing'], ['requests', 'Requests'], ['pods', 'Pod scaling'], ['lifecycle', 'Pod lifecycle'], ['work', 'Processing']])
+    const groupsOf = () => elements.flatMap((element) => linesOf(element, 'm7g.large', 300)).flatMap((line) => (line.type === 'group' ? [[line.key, line.title]] : []))
+    expect(groupsOf()).toEqual([['work', 'Processing'], ['requests', 'Requests'], ['pods', 'Pod scaling'], ['lifecycle', 'Pod lifecycle'], ['rollout', 'Rollout'], ['work', 'Processing']])
     setLanguage('ko')
-    expect(groupsOf()).toEqual([['work', '처리'], ['requests', '요청량'], ['pods', '파드 확장'], ['lifecycle', '파드의 한살이'], ['work', '처리']])
+    expect(groupsOf()).toEqual([['work', '처리'], ['requests', '요청량'], ['pods', '파드 확장'], ['lifecycle', '파드의 한살이'], ['rollout', '배포'], ['work', '처리']])
     setLanguage('en')
     expect(clusterLines('r0', DEFAULT_CLUSTER.nodes).at(-1)).toMatchObject({ key: 'nodes', title: 'Node scaling' })
     expect(connectionLinesOf(exampleById('autoscaleApi').architecture, connections[1]).at(-1)).toMatchObject({ key: 'call', title: 'Call', summary: 'Timeout 3 s · Retries 0' })

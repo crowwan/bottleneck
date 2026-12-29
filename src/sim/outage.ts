@@ -1,6 +1,6 @@
 // 리전 장애(SPEC-020)를 아키텍처에서 읽기: 지금 장애 중인 리전, Route 53 이 보는 리전의 건강함, 멈췄던 만큼 늦은 리전의 시계.
 // 모두 아키텍처와 시각의 함수다(시간의 규칙은 failover.ts). 걸음이 들고 다니는 상태가 없어 되감기 · 이어 돌리기와 맞는다
-import { isInRegion, type Architecture } from './architecture'
+import { isInRegion, type Architecture, type RolloutSettings } from './architecture'
 import type { Clock } from './cluster'
 import { healthAt, isOutageAt, type HealthCheck, type Outage, type RegionHealth } from './failover'
 
@@ -39,10 +39,11 @@ export function regionClock(outage: Outage | undefined, steps: number, stepSecon
   return { steps: steps - Math.min(pause.steps, Math.max(0, steps - from + 1)), stepSeconds, pause }
 }
 
-// 시각에 묶인 값(장애, 상태 확인)이 바뀌었는가. 바뀌면 지난 시각의 것과 이어지지 않아 처음부터 다시 센다. 리전이나 Route 53 을 놓거나 지운 것은 값을 바꾼 것이 아니다
+// 시각에 묶인 값(장애, 상태 확인, 적어 둔 배포)이 바뀌었는가. 바뀌면 지난 시각의 것과 이어지지 않아 처음부터 다시 센다. 리전이나 요소를 놓거나 지운 것은 값을 바꾼 것이 아니다
 export function timedValuesChanged(previous: Architecture, next: Architecture): boolean {
   const regions = new Map(previous.regions.map((region) => [region.id, region]))
   const checks = checksOf(previous)
+  const rollouts = rolloutsOf(previous)
   return (
     next.regions.some(({ id, outage }) => {
       const before = regions.get(id)
@@ -51,10 +52,18 @@ export function timedValuesChanged(previous: Architecture, next: Architecture): 
     [...checksOf(next)].some(([id, check]) => {
       const before = checks.get(id)
       return before !== undefined && (before.enabled !== check.enabled || before.interval !== check.interval || before.threshold !== check.threshold)
+    }) ||
+    [...rolloutsOf(next)].some(([id, rollout]) => {
+      const before = rollouts.get(id)
+      return before !== undefined && (before.enabled !== rollout.enabled || before.start !== rollout.start)
     })
   )
 }
 
 function checksOf({ elements }: Architecture): ReadonlyMap<string, HealthCheck> {
   return new Map(elements.flatMap((element) => (element.kind === 'dns' ? [[element.id, element.settings.healthCheck] as const] : [])))
+}
+
+function rolloutsOf({ elements }: Architecture): ReadonlyMap<string, RolloutSettings> {
+  return new Map(elements.flatMap((element) => (element.kind === 'compute' && element.settings.rollout !== null ? [[element.id, element.settings.rollout] as const] : [])))
 }

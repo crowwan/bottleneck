@@ -50,6 +50,7 @@ import { OutageSections, OutageViewSections } from './OutageSections'
 import { QuickSections } from './QuickSections'
 import { ReleaseSections } from './ReleaseSections'
 import { RegionSections } from './RegionSections'
+import { RolloutSections } from './RolloutSections'
 import { RouteSections } from './RouteSections'
 import { RoadSections } from './RoadSections'
 import { ScaleSections } from './ScaleSections'
@@ -537,6 +538,8 @@ function EditSections() {
       </Section>
 
       <CardSections />
+
+      <RolloutSections />
 
       <Section title="고른 상태">
         <p className="catalog-caption">고른 블록은 상태 테두리 바깥에 먹색 링(상태 색은 안쪽에 그대로). Tab 으로 옮기면 파란 포커스 링이 그 바깥에 더 생긴다. 고른 연결 선은 굵은 먹색</p>

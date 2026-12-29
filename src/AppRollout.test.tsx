@@ -1,0 +1,129 @@
+// SPEC-024 배포를 걸기(#414): 카드의 "지금 배포"와 시각에 묶인 값이 도는 계산에 이어지는 것.
+// 묶음의 칸은 src/panel/SelectedPanel.test.tsx, 셈은 src/sim/rollout.test.ts, 고리는 src/loop/simLoop.test.ts
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { App } from './App'
+import { setLanguage } from './language/language'
+import type { Architecture } from './sim/architecture'
+import { seoulOnly } from './sim/products'
+import { compute, connect, source } from './sim/testing'
+import { openGroup } from './test/frame'
+import { manualFrames, manualPageHide, manualScreenWidth, manualTimer, manualVisibility } from './test/frames'
+import { memoryStorage } from './test/storage'
+
+// 파드 여덟이 노드 둘에 꽉 찬 API 서버
+const SERVICE: Architecture = { duration: 300, regions: seoulOnly(), elements: [source('사용자', 100), { ...compute('API', { count: 8 }), x: 300 }], connections: [connect('사용자', 'API')] }
+
+function open(architecture = SERVICE) {
+  const frames = manualFrames()
+  render(
+    <App
+      initialDocument={{ name: '배포', architecture, modified: false }}
+      frames={frames}
+      visibility={manualVisibility()}
+      screenWidth={manualScreenWidth()}
+      storage={memoryStorage()}
+      timer={manualTimer()}
+      pageHide={manualPageHide()}
+    />,
+  )
+  act(() => frames.advance(0))
+  fireEvent.click(within(screen.getByRole('region', { name: '캔버스' })).getByRole('group', { name: /^API,/ }))
+  openGroup('배포')
+  // 1배로 계산의 시각을 옮긴다. 프레임 하나가 열 걸음(0.5초)이다
+  return { step: () => act(() => frames.advance(50)), pass: (seconds: number) => act(() => { for (let count = 0; count < seconds * 2; count += 1) frames.advance(500) }) }
+}
+
+const card = () => within(screen.getByRole('region', { name: '고른 것' }))
+const rolloutButton = () => card().getByRole('button', { name: /^(지금 배포|배포 중)$/ })
+const elapsed = () => screen.getByRole('timer', { name: '지난 시간' }).textContent
+const clickButton = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const pods = () => card().getByRole('img', { name: /^EKS 클러스터\. / }).getAttribute('aria-label')
+
+describe('SPEC-024 배포를 걸기 — 지금 배포', () => {
+  it('AC-3 누르면 단추가 꺼지고 이름이 "배포 중"이다. 되돌리기에 들지 않고, 끝나면 다시 누를 수 있다', () => {
+    const { pass } = open()
+    pass(1)
+    expect(rolloutButton()).toHaveTextContent('지금 배포')
+    fireEvent.click(rolloutButton())
+    expect(rolloutButton()).toHaveTextContent('배포 중')
+    expect(rolloutButton()).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: '되돌리기' })).toBeDisabled()
+    pass(20)
+    fireEvent.click(rolloutButton()) // 꺼져 있어 아무 일도 없다
+    expect(rolloutButton()).toHaveTextContent('배포 중')
+    pass(120)
+    expect(rolloutButton()).toHaveTextContent('지금 배포')
+    expect(rolloutButton()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('AC-3 "처음부터"를 누르면 없던 일이 된다', () => {
+    const { pass } = open()
+    pass(1)
+    fireEvent.click(rolloutButton())
+    pass(5)
+    clickButton('처음부터')
+    expect(rolloutButton()).toHaveTextContent('지금 배포')
+    pass(5)
+    expect(rolloutButton()).toHaveTextContent('지금 배포')
+  })
+
+  it('AC-3 멈춘 동안 누르면 클러스터가 다음 한 걸음의 모습으로 바뀌고, 지난 시간은 그대로다', () => {
+    const { pass, step } = open()
+    openGroup('클러스터')
+    pass(3)
+    clickButton('멈춤')
+    const before = pods()
+    const at = elapsed()
+    fireEvent.click(rolloutButton())
+    expect(rolloutButton()).toHaveTextContent('배포 중')
+    expect(pods()).not.toBe(before)
+    const shown = pods()
+    expect(elapsed()).toBe(at)
+    // 이어 가면 그 모습이 된다
+    clickButton('이어 가기')
+    step()
+    step()
+    expect(pods()).toBe(shown)
+  })
+
+  it('단추에 포커스가 가면 실제의 명령 한 줄이 뜬다', () => {
+    open()
+    fireEvent.focus(rolloutButton())
+    expect(rolloutButton()).toHaveAccessibleDescription('kubectl rollout restart')
+  })
+})
+
+describe('SPEC-024 배포를 걸기 — 적어 둔 시각', () => {
+  function commit(name: string, value: string): void {
+    const field = card().getByRole('textbox', { name })
+    fireEvent.change(field, { target: { value } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+  }
+
+  it('AC-2 켜거나 시작을 바꾸면 처음부터 다시 돌고 그 시각에 배포가 시작한다. maxSurge · maxUnavailable 을 바꾸면 이어 돈다', () => {
+    const { pass } = open()
+    pass(5)
+    fireEvent.click(card().getByRole('switch', { name: '배포' }))
+    expect(elapsed()).toMatch(/^0:00/)
+    pass(4)
+    commit('시작', '10')
+    expect(elapsed()).toMatch(/^0:00/)
+    pass(8)
+    commit('maxSurge', '50')
+    commit('maxUnavailable', '0')
+    expect(elapsed()).toMatch(/^0:08/)
+    expect(rolloutButton()).toHaveTextContent('지금 배포')
+    pass(3)
+    expect(rolloutButton()).toHaveTextContent('배포 중')
+  })
+
+  it('영어 화면에서는 묶음과 단추가 영어다', () => {
+    open()
+    act(() => setLanguage('en'))
+    const selection = within(screen.getByRole('region', { name: 'Selection' }))
+    expect(selection.getByRole('switch', { name: 'Rollout' })).toBeInTheDocument()
+    expect(selection.getByRole('button', { name: 'Roll out now' })).toBeInTheDocument()
+    expect(selection.getByText('Changing the start restarts the test')).toBeInTheDocument()
+  })
+})

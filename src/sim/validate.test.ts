@@ -276,7 +276,8 @@ describe('SPEC-001 흐름 계산 — 검사', () => {
     })
 
     it.each([0, 299, 301, 3600, Number.NaN])('AC-6 시험 길이 %d 초는 아키텍처의 문제로 알려 준다', (duration) => {
-      expect(validateArchitecture({ ...BASELINE_ARCHITECTURE, duration })).toEqual([
+      // 배포의 시작이 그 길이를 넘는 것은 요소의 문제로 따로 알린다(SPEC-024)
+      expect(validateArchitecture({ ...BASELINE_ARCHITECTURE, duration }).filter(({ target }) => target === 'architecture')).toEqual([
         { code: 'unknownDuration', target: 'architecture', id: null, field: 'duration' },
       ])
     })

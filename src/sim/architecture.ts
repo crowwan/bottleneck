@@ -112,6 +112,16 @@ export type ComputeSettings = {
   readonly workTime: number // 자기 일 시간
   readonly requests: PodRequests // 자리만 정하고 처리 한도에는 들지 않는다. 노드에 놓이지 않는 제품(Lambda)에서는 쓰지 않는다
   readonly autoscale: AutoscaleSettings | null // 자동 확장이 없는 제품(Lambda)은 null
+  readonly rollout: RolloutSettings | null // 배포(SPEC-024). Deployment 가 아닌 제품(Lambda)은 null
+}
+
+// 롤링 배포의 값(SPEC-024). 적어 둔 배포는 시험마다 한 번이고, maxSurge · maxUnavailable 은 단추로 건 배포도 쓴다
+export type RolloutSettings = {
+  readonly enabled: boolean // 적어 둔 배포를 하는가
+  readonly start: number // 시작 시각(초). 시험 길이까지
+  // 0 ~ 100 의 정수 퍼센트. 올림과 내림이 있는 값이라 0~1 의 소수로 두지 않는다(0.07 × 100 이 7 을 살짝 넘는다)
+  readonly maxSurge: number
+  readonly maxUnavailable: number
 }
 
 // 클러스터(SPEC-010): 리전마다 하나(SPEC-018). 그 리전의 요소 가운데 제품이 EKS 인 컴퓨트(Deployment, products.ts 의 isDeployment)가 모두 여기에 속한다

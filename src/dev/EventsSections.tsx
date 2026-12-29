@@ -5,6 +5,7 @@ import { EventsGroup } from '../panel/EventsGroup'
 import { SettingsPanel } from '../panel/SettingsPanel'
 import type { GroupFolds } from '../panel/useGroupFolds'
 import { FIRST_REGION_ID } from '../sim/architecture'
+import { FIRST_VERSION } from '../sim/cluster'
 import { exampleById } from '../sim/examples'
 import type { Happening } from '../sim/happenings'
 import { CardFrame } from './CardSections'
@@ -12,7 +13,7 @@ import { Section } from './Section'
 
 // 카드의 묶음 "Events"(SPEC-023)의 줄 견본. 일은 여기서 적은 것이고 글자는 앱과 같은 길로 만든다
 const API = exampleById('autoscaleApi').architecture
-const pods = (first: number, count: number) => ({ deployment: 'api', pods: [{ first, count }] })
+const pods = (first: number, count: number) => ({ deployment: 'api', version: FIRST_VERSION, pods: [{ first, count }] })
 
 let nextId = 1
 function linesAt(time: number, happenings: readonly Happening[], repeat: Partial<EventLine> = {}): EventLine[] {
@@ -21,7 +22,7 @@ function linesAt(time: number, happenings: readonly Happening[], repeat: Partial
 
 const NORMAL = linesAt(75, [
   { type: 'rescaled', deployment: 'api', method: 'utilization', from: 4, to: 8 },
-  { type: 'replicasChanged', deployment: 'api', from: 4, to: 8 },
+  { type: 'replicasChanged', deployment: 'api', version: FIRST_VERSION, from: 4, to: 8 },
   { type: 'placed', ...pods(5, 1), node: 1 },
 ])
 const GROUPED = linesAt(75, [{ type: 'placed', ...pods(5, 2), node: 1 }, { type: 'started', ...pods(1, 4) }])
