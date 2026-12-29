@@ -351,20 +351,21 @@
   grid-row: 2;
 }
 
-/* 영어는 말이 셋보다 많으면(SPEC-022) 폭 390 의 셋째 칸에 "Bottom bar: Memory" 가 들지 않는다. 칸을 나누지 않고 말을 차례대로 감고, 막대 둘의 이름은 그 아래 한 줄이다. 줄은 그대로 셋이다 */
-.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4)) {
+/* 영어는 말이 셋보다 많으면(SPEC-022) 폭 390 의 셋째 칸에 "Bottom bar: Memory" 가 들지 않는다. 칸을 나누지 않고 말을 차례대로 감고, 막대 둘의 이름은 그 아래 한 줄이다. 줄은 그대로 셋이다.
+ * 말이 여섯이면(배포 중의 "새 버전", SPEC-024) 한국어도 그렇게 놓는다: 넓은 글꼴에서 셋째 칸의 "아래 막대 메모리" 가 잘린다. 다섯까지의 한국어는 칸 그대로다 */
+.cluster:not([data-in-card]) > .cluster-legend:is(:lang(en):has(> .cluster-word:nth-child(4)), :has(> .cluster-word:nth-child(6))) {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-stack);
 }
 
-.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4))::after {
+.cluster:not([data-in-card]) > .cluster-legend:is(:lang(en):has(> .cluster-word:nth-child(4)), :has(> .cluster-word:nth-child(6)))::after {
   content: '';
   order: 1;
   flex-basis: 100%;
 }
 
-.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4)) > .cluster-usage-key {
+.cluster:not([data-in-card]) > .cluster-legend:is(:lang(en):has(> .cluster-word:nth-child(4)), :has(> .cluster-word:nth-child(6))) > .cluster-usage-key {
   order: 2;
 }
 

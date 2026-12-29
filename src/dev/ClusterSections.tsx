@@ -90,6 +90,9 @@ const ROLLING_BASE = clusterOf(
   { waiting: 2, states: ALL_STATES },
 )
 const ROLLING: ClusterData = { ...ROLLING_BASE, waitingPods: ROLLING_BASE.waitingPods.map(fresh) }
+// 좁은 화면에는 고르기가 없어 "다른 워크로드"가 없다
+const vivid = (pod: ClusterPod): ClusterPod => ({ ...pod, other: false })
+const ROLLING_IN_STRIP: ClusterData = { ...ROLLING, name: clusterNameOf(null), nodes: ROLLING.nodes.map((node) => ({ ...node, pods: node.pods.map(vivid) })), hasOthers: false }
 const MANY = clusterOf(
   Array.from({ length: 12 }, (_, index) => up(index + 1, index % 3 === 2 ? [api, worker, worker] : repeat(4, api))),
   { waiting: 4, cappedBy: 'nodes' },
@@ -151,9 +154,9 @@ export function ClusterSections() {
         <div className="catalog-narrow">
           <StripSample data={LIFECYCLE} />
         </div>
-        <p className="catalog-caption">좁은 화면의 배포 중: 범례에 말이 하나 더 있어도 칸의 높이는 그대로다</p>
+        <p className="catalog-caption">좁은 화면의 배포 중: 범례의 말이 여섯이면 차례대로 감기고 막대 둘의 이름은 그 아래 한 줄이다. 줄은 셋, 칸의 높이는 그대로다</p>
         <div className="catalog-narrow">
-          <StripSample data={ROLLING} />
+          <StripSample data={ROLLING_IN_STRIP} />
         </div>
         <p className="catalog-caption">글꼴이 넓은 기기: 상자의 자리는 같고 영역은 "2a" 만 남는다</p>
         <div className="catalog-narrow catalog-wide-font">
