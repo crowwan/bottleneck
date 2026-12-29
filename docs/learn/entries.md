@@ -1,6 +1,6 @@
 # 알아보기 원고
 
-SPEC-011 의 글 19개, SPEC-016 의 네트워크 글 4개, SPEC-019 의 Route 53 글 2개, SPEC-020 의 상태 확인 · 넘어가기 글 2개, SPEC-022 의 파드의 한살이 · 준비 확인 글 2개, SPEC-023 의 Events 글 1개, 모두 30개다. 영어 원고는 `entries.en.md` 이고 항목 · 칸 · 차례가 같다(SPEC-021) — **글을 고칠 때는 두 원고를 같이 고친다.** 앱의 글(`src/learn/entries.ts`)은 이 원고를 옮긴 것이고, 테스트가 둘이 같은지 본다(AC-6). **글을 고칠 때는 이 원고부터 고친다.**
+SPEC-011 의 글 19개, SPEC-016 의 네트워크 글 4개, SPEC-019 의 Route 53 글 2개, SPEC-020 의 상태 확인 · 넘어가기 글 2개, SPEC-022 의 파드의 한살이 · 준비 확인 글 2개, SPEC-023 의 Events 글 1개, SPEC-024 의 롤링 배포 글 1개, 모두 31개다. 영어 원고는 `entries.en.md` 이고 항목 · 칸 · 차례가 같다(SPEC-021) — **글을 고칠 때는 두 원고를 같이 고친다.** 앱의 글(`src/learn/entries.ts`)은 이 원고를 옮긴 것이고, 테스트가 둘이 같은지 본다(AC-6). **글을 고칠 때는 이 원고부터 고친다.**
 
 - 항목 하나는 `## 이름` 으로 시작하고, 칸은 `- 칸 이름: 글` 한 줄이다. 칸의 차례와 이름은 바꾸지 않는다.
 - `이어진 항목` 은 다른 항목의 이름을 `, ` 로 나열한다(1~4개).
@@ -275,8 +275,20 @@ SPEC-011 의 글 19개, SPEC-016 의 네트워크 글 4개, SPEC-019 의 Route 5
 - 언제 쓰나: 컨테이너가 뜬 뒤 요청을 받기까지 시간이 걸리는 앱이면 붙인다. 롤링 업데이트는 새 파드가 Ready 가 되어야 옛 파드를 지우므로, 준비 확인이 있어야 아직 받지 못하는 파드로 갈아 끼우는 일이 없다. 기본값은 `periodSeconds` 10초 · `timeoutSeconds` 1초 · `failureThreshold` 3 · `successThreshold` 1 이고 `initialDelaySeconds` 는 0초다.
 - 주의할 점: readinessProbe 가 없으면 컨테이너가 돌기 시작한 때 바로 Ready 로 친다 — 앱이 아직 받지 못해도 요청이 간다. 있으면 처음 확인이 성공하기 전에는 Ready 가 아니다. livenessProbe 와는 하는 일이 다르다: liveness 가 실패하면 컨테이너를 다시 띄우고, readiness 가 실패하면 요청만 끊는다.
 - 이 앱에서는: 값 하나 "준비까지"로 뭉쳤다 — 컨테이너가 뜬 뒤 처음 확인이 성공할 때까지의 시간이다. 그동안 파드는 `Running 0/1` 이고 요청을 받지 않는다. 0초면 준비 확인이 없는 것이다. 한 번 Ready 가 된 파드가 다시 Ready 가 아니게 되는 일, 확인의 주기와 임계값, livenessProbe 와 startupProbe 는 없다.
-- 이어진 항목: 파드의 한살이, Service, Deployment
+- 이어진 항목: 파드의 한살이, Service, Deployment, 롤링 배포
 - 공식 문서: [Kubernetes — Liveness, Readiness, and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
+
+## 롤링 배포
+
+- id: rollingUpdate
+- 곁이름: RollingUpdate
+- 한 줄: 새 버전의 파드를 조금씩 띄우고 옛 파드를 조금씩 지워 끊김 없이 바꾼다
+- 역할: Deployment 의 파드 템플릿이 바뀌면 컨트롤러가 새 ReplicaSet 을 만들고, 새 것을 늘리고 옛 것을 줄이기를 되풀이한다. 폭은 두 값이 정한다 — `maxSurge` 는 replicas 보다 더 띄울 수 있는 파드의 수, `maxUnavailable` 은 준비되지 않아도 되는 파드의 수다. 둘 다 기본값이 25% 이고, 비율일 때 `maxSurge` 는 올림, `maxUnavailable` 은 내림한다.
+- 언제 쓰나: Deployment 의 기본 전략이라 따로 고르지 않아도 이렇게 배포된다. 배포 동안 받는 힘이 줄면 안 되면 `maxUnavailable` 을 0 으로 두고 `maxSurge` 만큼의 자리를 노드에 남긴다. 자리가 빠듯해 더 띄울 수 없으면 `maxSurge` 를 0 으로 두고 `maxUnavailable` 만큼 줄어드는 것을 받아들인다. replicas 8 에 기본값이면 파드는 10 까지 늘고 준비된 파드는 6 아래로 내려가지 않는다.
+- 주의할 점: 컨트롤러는 새 파드가 Ready 가 되어야 옛 파드를 더 지운다. 준비 확인이 없으면 컨테이너가 뜨자마자 Ready 라, 아직 받지 못하는 파드로 갈아 끼운다. 끝나는 중(Terminating)인 파드는 수에 들지 않아, 배포 중에 노드에 떠 있는 파드는 replicas + maxSurge 를 넘을 수 있다. 새 파드가 끝내 준비되지 않으면 배포는 멈춘 채 남고, `progressDeadlineSeconds`(기본 600초)가 지나도 조건만 바뀔 뿐 저절로 되돌리지 않는다.
+- 이 앱에서는: Deployment 의 카드에서 시작 시각을 적어 두거나 "지금 배포"로 건다. 새 버전의 파드는 옛 것과 값이 같아 늘 준비된다 — 실패하는 배포와 되돌리기는 없다. `maxSurge` · `maxUnavailable` 은 비율로만 적는다. 배포 중에 자동 확장이 replicas 를 바꾸면 늘어난 몫은 새 버전으로 만들고 줄어든 몫은 옛 버전에서 뺀다(실제는 두 ReplicaSet 에 비율대로 나눈다).
+- 이어진 항목: Deployment, 준비 확인, 파드의 한살이, Events
+- 공식 문서: [Kubernetes — Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment)
 
 ## Events
 
