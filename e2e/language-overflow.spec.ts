@@ -86,7 +86,7 @@ async function expectOpenedFits(page: Page, when: string): Promise<void> {
   await expect(page.getByRole('navigation', { name: 'Current location' })).toBeVisible()
   await page.clock.runFor(1000) // 들어가는 움직임
   await look('클러스터의 안')
-  await card(page).getByRole('button', { name: /^Node 1/ }).click()
+  await card(page).getByRole('button', { name: /^Node \d/ }).first().click() // 배포로 비워진 노드는 지워져 1번부터가 아닐 수 있다
   await look('노드의 카드')
   await page.keyboard.press('e')
   await expect(page.getByRole('navigation', { name: 'Current location' })).toHaveCount(0)
@@ -259,6 +259,7 @@ test.describe('SPEC-021 말줄임된 글자의 전체', () => {
     await nameButton(page).focus()
     await page.keyboard.press('Enter')
     const menu = page.getByRole('group', { name: 'Document menu' })
+    await page.addStyleTag({ content: '.doc-menu-row { letter-spacing: 0.2em; }' }) // 메뉴의 폭에 예시의 글자가 다 들어(#416) 벌려야 말줄임된다
     const row = menu.getByRole('button', { name: longest.name, exact: true })
     await expect(row).toHaveAccessibleDescription(longest.description)
     for (let count = 0; count < 20 && !(await row.evaluate((element) => element === document.activeElement)); count += 1) await page.keyboard.press('Tab')

@@ -184,8 +184,8 @@ describe('디자인 토큰', () => {
     for (const red of ['--color-down', '--color-down-ink', '--color-down-soft']) expect(notice).not.toBe(tokenValue(sheet, red))
   })
 
-  it('SPEC-004 이름 메뉴 폭은 시안의 296px 이다(좁은 화면에서는 화면 폭에 맞춰 줄인다)', () => {
-    expect(pixels('--doc-menu-w')).toBe(296)
+  it('SPEC-004 이름 메뉴 폭은 392px 이다. 시안의 296 에서 늘려 예시 열째의 설명이 한 줄에 든다(좁은 화면에서는 화면 폭에 맞춰 줄인다)', () => {
+    expect(pixels('--doc-menu-w')).toBe(392)
   })
 
   describe('SPEC-007 새로운 기능 창', () => {

@@ -164,7 +164,7 @@
 }
 
 /* 묶음: 위에 구분선, 작은 제목(보조 글자). 줄 사이에 틈을 두지 않는다(줄마다 안쪽 여백이 있다):
- * 예시 일곱에 방금 것까지가 화면 높이 720 의 끝이고(#233, #272), 여덟부터는 메뉴 안에서 스크롤된다(#366). 아홉에도 예시와 빈 캔버스는 다 보인다(#371) */
+ * 예시 일곱에 방금 것까지가 화면 높이 720 의 끝이고(#233, #272), 여덟부터는 메뉴 안에서 스크롤된다(#366). 열에도 예시는 다 보이고, 방금 것까지 있으면 빈 캔버스부터 내려야 보인다(#416) */
 .doc-menu-group {
   display: flex;
   flex-direction: column;
@@ -221,15 +221,8 @@
   color: var(--color-ink-sub);
 }
 
-/* 방금 것 줄의 설명은 문서 이름이라 길이 상한이 없다. 한 줄로 두고 넘치면 말줄임(이름은 이름 칸에서 다 보인다, #90) */
-.doc-menu-row[data-kept='true'] .doc-menu-row-description {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 영어 화면(SPEC-021): 예시의 이름과 설명도 한 줄씩이다. 두 줄이 되면 줄이 높아져 예시 아홉이 메뉴에 다 들지 않는다 */
-:is(.doc-menu-row-title, .doc-menu-row-description):lang(en) {
+/* 예시의 이름과 설명은 한 줄씩이다(방금 것 줄의 설명은 문서 이름이라 길이 상한이 없다, #90). 두 줄이 되면 그 줄만 높아진다. 메뉴의 폭은 두 언어의 설명이 다 드는 값이고, 글꼴이 더 넓거나 화면이 좁으면 말줄임된다 */
+:is(.doc-menu-row-title, .doc-menu-row-description) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 예시 아홉의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째"). 돌렸을 때의 숫자는 examples-run.test.ts
+// 예시 열의 구성 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째", SPEC-024 "예시 열째"). 돌렸을 때의 숫자는 examples-run.test.ts
 import { describe, expect, it } from 'vitest'
 import { isInRegion, type Architecture, type SimElement } from './architecture'
 import { BASELINE_ARCHITECTURE } from './baseline'
@@ -31,7 +31,7 @@ function withoutPlace({ name, product, kind, settings }: SimElement) {
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
-  it('AC-16 예시는 아홉이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시", 일곱째는 SPEC-012 AC-28, 여덟째는 SPEC-019 AC-14, 아홉째는 SPEC-020 AC-17) 표의 순서·이름·한 줄 설명 그대로다', () => {
+  it('AC-16 예시는 열이고(넷째는 SPEC-005 AC-41, 다섯째는 SPEC-008 AC-32, 여섯째는 SPEC-010 "예시", 일곱째는 SPEC-012 AC-28, 여덟째는 SPEC-019 AC-14, 아홉째는 SPEC-020 AC-17, 열째는 SPEC-024 AC-21) 표의 순서·이름·한 줄 설명 그대로다', () => {
     expect(EXAMPLES.map(({ id, name, description }) => ({ id, name, description }))).toEqual([
       { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다' },
       { id: 'cachedApi', name: '캐시를 둔 API', description: '캐시가 DB 로 가는 양을 줄인다' },
@@ -42,6 +42,7 @@ describe('SPEC-004 저장과 예시 — 예시의 구성', () => {
       { id: 'memoryWorker', name: '메모리가 먼저 차는 워커', description: 'CPU 는 남는데 노드가 는다' },
       { id: 'twoRegions', name: '두 리전에 나눈 서비스', description: '가중치 · 장애 조치로 바꿔 본다' },
       { id: 'regionOutage', name: '리전 하나가 죽는 서비스', description: '간격을 10초로 바꿔 다시 돌린다' },
+      { id: 'rollingUpdate', name: '배포하는 동안의 서비스', description: 'maxUnavailable 을 0% 로 바꿔 다시 돌린다' },
     ])
   })
 
@@ -171,10 +172,11 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째의 구성', () => {
 })
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 예시의 노드 설정', () => {
-  it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째만 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것)이다. EKS 는 다섯째와 여섯째만 둘이다(여덟째와 아홉째는 리전마다 하나)', () => {
+  it('SPEC-010 예시의 클러스터는 노드 기본값이고, 다섯째는 노드 최소 3(워커가 놓일 빈 노드 하나)·노드 최대 20(둘을 더한 것), 열째는 노드 최소 3(배포가 더 띄울 파드의 자리)이다. EKS 는 다섯째와 여섯째만 둘이다(여덟째와 아홉째는 리전마다 하나)', () => {
     const DEFAULT_NODES = { method: 'karpenter', instanceType: 'm7g.large', min: 1, max: 10, callInterval: 1, startupTime: 60, emptyWait: 0 }
     for (const { id, architecture } of EXAMPLES) {
-      expect(nodesOf(architecture), id).toEqual(id === 'idleWorker' ? { ...DEFAULT_NODES, min: 3, max: 20 } : DEFAULT_NODES)
+      const changed = id === 'idleWorker' ? { min: 3, max: 20 } : id === 'rollingUpdate' ? { min: 3 } : {}
+      expect(nodesOf(architecture), id).toEqual({ ...DEFAULT_NODES, ...changed })
       expect(architecture.elements.filter(isDeployment), id).toHaveLength(['idleWorker', 'sharedNodes', 'twoRegions', 'regionOutage'].includes(id) ? 2 : 1)
     }
   })
@@ -279,5 +281,24 @@ describe('SPEC-020 리전 장애 — 예시 아홉째의 구성', () => {
       { name: 'API 서버', product: 'eks', kind: 'compute', settings: { ...settings, count: 4, autoscale: { ...settings.autoscale, enabled: true, min: 4 } } },
       { name: 'DB', product: 'rdsMedium', kind: 'db', settings: PRODUCTS.rdsMedium.settings },
     ])
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 예시 열째의 구성', () => {
+  const example = exampleById('rollingUpdate')
+
+  it('AC-21 "배포하는 동안의 서비스" 는 사용자 → ALB → API 서버(EKS) → DB(RDS 크게) 다', () => {
+    expect(linksOf(example.architecture)).toEqual(['사용자(user) → ALB(alb)', 'ALB(alb) → API 서버(eks)', 'API 서버(eks) → DB(rdsLarge)'])
+  })
+
+  it('AC-21 사용자의 모양은 "일정", 초당 650, 시험 길이는 5분이다', () => {
+    expect(elementNamed(example, '사용자').settings).toEqual({ requestsPerSecond: 650, shape: 'flat', location: 'korea' })
+    expect(example.architecture.duration).toBe(300)
+  })
+
+  it('AC-21 API 서버는 파드 8 · 자동 확장 끔이고, 1:00 에 maxSurge 25% · maxUnavailable 25% 로 배포한다. 파드의 한살이는 EKS 기본값이다', () => {
+    const { settings } = PRODUCTS.eks
+    expect(elementNamed(example, 'API 서버').settings).toEqual({ ...settings, count: 8, rollout: { enabled: true, start: 60, maxSurge: 25, maxUnavailable: 25 } })
+    expect(settings.autoscale).toMatchObject({ enabled: false, startupTime: 20, readyTime: 10, terminationTime: 5 })
   })
 })

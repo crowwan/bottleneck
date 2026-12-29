@@ -1,4 +1,4 @@
-// 예시 아홉과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
+// 예시 열과 빈 캔버스 (SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째", SPEC-024 "예시 열째"). 이름 메뉴가 이 목록을 그대로 보여 주고 연다
 // 첫째와 둘째는 캐시만 다르다(같은 제품·같은 설정). 요소는 기준 예시의 윗줄에서 가져와 둘이 어긋나지 않게 한다
 // 처음 트래픽은 재서 정했다(examples-run.test.ts). 앞의 셋은 무너지는 곳이 없고, 슬라이더 끝(4배)에서는 무너지는 곳이 생기는 값
 import { createConnection, DEFAULT_DURATION, FIRST_REGION_ID, type Architecture, type ClusterSettings, type SimElement, type UserLocation } from './architecture'
@@ -6,8 +6,9 @@ import { BASELINE_ARCHITECTURE } from './baseline'
 import { POD_METHOD_DEFAULTS } from './methods'
 import { DEFAULT_NAME_LANGUAGE, type NameLanguage } from './names'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
+import { DEFAULT_ROLLOUT } from './rollout'
 
-export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker' | 'twoRegions' | 'regionOutage'
+export type ExampleId = 'apiDb' | 'cachedApi' | 'asyncQueue' | 'autoscaleApi' | 'idleWorker' | 'sharedNodes' | 'memoryWorker' | 'twoRegions' | 'regionOutage' | 'rollingUpdate'
 
 export type Example = {
   readonly id: ExampleId
@@ -293,6 +294,33 @@ const REGION_OUTAGE: Architecture = {
   elements: TWO_REGIONS.elements.map(readyForFailover),
 }
 
+// 사용자 → ALB → API 서버(EKS, 파드 여덟, 1:00 에 배포) → DB(RDS 크게). SPEC-024 "예시 열째"
+// 파드 하나가 초당 100(동시 처리 8 ÷ (자기 일 60ms + DB 20ms))이라 여덟이면 800, 배포가 여섯으로 줄이면 600 이다. 650 은 그 사이다: 평소 81%, 배포 중 108%
+// 평소가 아슬아슬인 까닭: 여섯이 넘치려면 여덟으로는 75% 를 넘어야 한다(6 ÷ 8). 괜찮음(70% 아래, 초당 560 까지)이면 여섯도 93% 라 넘치지 않는다
+// 노드 최소가 3 인 까닭: 여덟이 노드 둘을 채워, 더 띄울 파드의 자리다. 1 이면 노드가 뜨는 1분을 더 기다린다
+// DB 가 RDS 크게(한도 초당 1,600)인 까닭: 파드가 돌아온 뒤 밀린 것까지 초당 800 이 DB 로 간다. RDS 보통(800)이면 그때 DB 까지 무너진다
+const ROLLING_UPDATE: Architecture = {
+  duration: DEFAULT_DURATION,
+  regions: seoulOnly({ nodes: { ...DEFAULT_CLUSTER.nodes, min: 3 } }),
+  elements: [
+    withTraffic(fromBaseline('user'), 650),
+    fromBaseline('alb'),
+    // 제품 기본값에서 배포만 켠다
+    {
+      id: 'api',
+      name: 'API 서버',
+      x: 480,
+      y: 0,
+      product: 'eks',
+      region: FIRST_REGION_ID,
+      kind: 'compute',
+      settings: { ...PRODUCTS.eks.settings, count: 8, rollout: { ...DEFAULT_ROLLOUT, enabled: true } },
+    },
+    createElement('rdsLarge', { id: 'db', name: 'DB', x: 740, y: 0 }),
+  ],
+  connections: [createConnection('c1', 'user', 'alb'), createConnection('c2', 'alb', 'api'), createConnection('c3', 'api', 'db')],
+}
+
 // 한국어 이름의 예시. 화면은 examplesIn(언어)로 읽는다
 export const EXAMPLES: readonly Example[] = [
   { id: 'apiDb', name: 'API 서버 + DB', description: '가장 단순한 구성. DB 가 먼저 찬다', architecture: API_DB },
@@ -339,6 +367,12 @@ export const EXAMPLES: readonly Example[] = [
     description: '간격을 10초로 바꿔 다시 돌린다',
     architecture: REGION_OUTAGE,
   },
+  {
+    id: 'rollingUpdate',
+    name: '배포하는 동안의 서비스',
+    description: 'maxUnavailable 을 0% 로 바꿔 다시 돌린다',
+    architecture: ROLLING_UPDATE,
+  },
 ]
 
 // 예시의 영어 이름과 설명(SPEC-021)
@@ -352,6 +386,7 @@ const ENGLISH_EXAMPLES: Readonly<Record<ExampleId, Pick<Example, 'name' | 'descr
   memoryWorker: { name: 'Worker that runs out of memory first', description: 'Nodes are added with CPU to spare' },
   twoRegions: { name: 'Service across two regions', description: 'Try weighted and failover routing' },
   regionOutage: { name: 'Service that loses a region', description: 'Set the interval to 10 s and run it again' },
+  rollingUpdate: { name: 'Service during a rollout', description: 'Set maxUnavailable to 0% and run it again' },
 }
 
 // 예시 안의 요소의 영어 이름. 여기 없는 이름(ALB · DB · api · Route 53)은 두 언어가 같다

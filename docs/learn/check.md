@@ -86,6 +86,10 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 
 사실은 조사 `docs/ideas/pod-lifecycle.md` 4절(Kubernetes v1.38 · Karpenter v1.16 · Cluster Autoscaler 1.37 · KEDA 2.21 의 소스)에서 왔다. "이 앱에서는"은 SPEC-023 과 `src/events` · `src/graph/EventMarks` 와 견줬다. 공식 문서를 이 차례에 새로 열어 보지는 않았다.
 
+## 8차 — 2026-12-29 (SPEC-024 의 글 하나: 롤링 배포, Deployment 의 "이 앱에서는")
+
+사실은 조사 `docs/ideas/pod-lifecycle.md` 3절(Kubernetes v1.38 의 Deployment 컨트롤러의 소스)에서 왔다. "이 앱에서는"은 SPEC-024 와 `src/sim/rollout.ts` 와 견줬다. Deployment 의 "이 앱에서는"에 있던 "롤링 업데이트는 없다"는 배포가 생겨 틀린 말이 되어 고쳤다. 공식 문서를 이 차례에 새로 열어 보지는 않았다.
+
 ## 본 문서의 주소
 
 글마다의 링크는 원고에 있다. 그 밖에 견준 문서:

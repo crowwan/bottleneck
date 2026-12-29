@@ -45,12 +45,12 @@ function koreanIn(root: HTMLElement): string[] {
 }
 
 describe('SPEC-021 영어로 보기 — 알아보기 창', () => {
-  it('AC-20 묶음 · 항목 목록 · 30개의 글 · 칸의 머리 · 창의 단추에 한글이 없다', () => {
+  it('AC-20 묶음 · 항목 목록 · 31개의 글 · 칸의 머리 · 창의 단추에 한글이 없다', () => {
     renderApp('en')
     press('Learn')
     const dialog = screen.getByRole('dialog', { name: 'Learn' })
     const list = within(dialog).getByRole('navigation', { name: 'Articles' })
-    expect(within(list).getAllByRole('list').map((group) => within(group).getAllByRole('button').length)).toEqual([9, 2, 12, 7])
+    expect(within(list).getAllByRole('list').map((group) => within(group).getAllByRole('button').length)).toEqual([9, 2, 13, 7])
     for (const group of ['Elements', 'Connections', 'Kubernetes', 'Networking']) expect(within(list).getByRole('list', { name: group })).toBeInTheDocument()
 
     for (const { name, role, doc } of ENTRIES) {
@@ -70,7 +70,7 @@ describe('SPEC-021 영어로 보기 — 알아보기 창', () => {
     renderApp('en', { wide: false })
     press('Learn')
     const dialog = screen.getByRole('dialog', { name: 'Learn' })
-    expect(within(within(dialog).getByRole('combobox', { name: 'Articles' })).getAllByRole('option')).toHaveLength(30)
+    expect(within(within(dialog).getByRole('combobox', { name: 'Articles' })).getAllByRole('option')).toHaveLength(31)
     expect(koreanIn(dialog)).toEqual([])
   })
 })

@@ -154,7 +154,7 @@ SPEC-011 의 글 19개, SPEC-016 의 네트워크 글 4개, SPEC-019 의 Route 5
 - 역할: replicas 를 적어 두면 컨트롤러가 ReplicaSet 을 통해 실제 파드 수를 그 수에 맞춘다. 파드가 죽으면 새로 만들고, 수를 바꾸면 만들거나 없앤다. 파드 템플릿(이미지 등)을 바꾸면 새 ReplicaSet 으로 조금씩 옮기는 롤링 업데이트를 한다.
 - 언제 쓰나: 상태를 파드 안에 두지 않는 서버 — API 서버, 큐에서 꺼내 일하는 워커. 파드마다 고유한 이름과 디스크가 필요하면 StatefulSet, 노드마다 하나씩이면 DaemonSet 이다.
 - 주의할 점: 파드는 요청한 CPU · 메모리(requests)만큼의 자리가 노드에 있어야 놓인다. 자리가 없으면 Pending 으로 기다리고 노드가 늘어야 풀린다. 놓인 뒤에도 이미지를 받고 준비(readiness)가 끝나야 트래픽을 받으므로, replicas 를 올린 시각과 처리 한도가 오르는 시각 사이에 틈이 있다. 롤링 업데이트 동안에는 기본값으로 원하는 수의 25% 까지 모자라거나(maxUnavailable) 더 뜰(maxSurge) 수 있다.
-- 이 앱에서는: 파드 하나의 처리 한도는 파드당 동시 처리 수 ÷ 한 건에 걸리는 시간이고, 요청량(requests.cpu · requests.memory)은 노드에서 차지하는 자리만 정한다 — CPU 요청을 늘려도 처리 한도는 그대로다. limits 는 없다. 파드가 뜨고 준비되고 끝나는 시간은 값 셋이다(파드의 한살이). 롤링 업데이트, 파드의 죽음과 재시작, 한 번 준비된 파드의 readiness 실패는 없다.
+- 이 앱에서는: 파드 하나의 처리 한도는 파드당 동시 처리 수 ÷ 한 건에 걸리는 시간이고, 요청량(requests.cpu · requests.memory)은 노드에서 차지하는 자리만 정한다 — CPU 요청을 늘려도 처리 한도는 그대로다. limits 는 없다. 파드가 뜨고 준비되고 끝나는 시간은 값 셋이다(파드의 한살이). 새 버전으로 바꾸는 것은 묶음 "배포"에서 건다(롤링 배포). 파드의 죽음과 재시작, 한 번 준비된 파드의 readiness 실패는 없다.
 - 이어진 항목: Pod, Service, HPA, Pending
 - 공식 문서: [Kubernetes — Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
 

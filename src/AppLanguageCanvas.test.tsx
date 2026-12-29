@@ -1,5 +1,5 @@
 // SPEC-021 캔버스의 글자(#389): 멈춘 채로 언어를 바꿔도 뜨는 정보 · 길의 이름표 · 틀 · 리전 장애 · 그래프 · 클러스터에 앞 언어가 남지 않는다.
-// 언어 단추와 블록 · 요약은 src/AppLanguage.test.tsx, 예시 아홉의 영어 화면은 e2e/language-canvas.spec.ts
+// 언어 단추와 블록 · 요약은 src/AppLanguage.test.tsx, 예시 열의 영어 화면은 e2e/language-canvas.spec.ts
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'

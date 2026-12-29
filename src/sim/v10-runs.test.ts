@@ -15,7 +15,8 @@ function runOf(architecture: Architecture, { run: { seconds } }: (typeof V10_RUN
 }
 
 describe('SPEC-024 롤링 배포 — 앞 판과 같은가', () => {
-  it.each(EXAMPLES.map(({ id, name }) => [name, id] as const))('AC-12 판 10 으로 내보낸 "%s"를 열면 배포가 꺼진 지금의 예시와 같고, 걸음마다의 결과가 앞 판과 같다', (_, id) => {
+  // 열째 "배포하는 동안의 서비스"는 판 11 에 생겨 앞 판의 파일이 없다
+  it.each(EXAMPLES.flatMap(({ id, name }) => (id === 'rollingUpdate' ? [] : [[name, id] as const])))('AC-12 판 10 으로 내보낸 "%s"를 열면 배포가 꺼진 지금의 예시와 같고, 걸음마다의 결과가 앞 판과 같다', (_, id) => {
     const file = documentFromFile(V10_EXAMPLE_TEXTS[id], '파일.json')
     if (!file.ok) throw new Error(`열리지 않는다: ${file.failure.code}`)
     expect(file.document).toEqual(documentFromExample(exampleById(id)))

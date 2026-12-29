@@ -13,7 +13,7 @@ type ExampleRowsProps = {
   onOpen(document: WorkDocument): void
 }
 
-// 이름 메뉴의 "예시" 묶음: 예시 아홉과 빈 캔버스(SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째"). 지금 열린, 손대지 않은 그 문서의 줄에 표시(AC-30).
+// 이름 메뉴의 "예시" 묶음: 예시 열과 빈 캔버스(SPEC-004 "예시 셋", SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째", SPEC-024 "예시 열째"). 지금 열린, 손대지 않은 그 문서의 줄에 표시(AC-30).
 // 예시는 지금 언어의 이름으로 열린다. 표시는 다른 언어의 이름으로 열려 있어도(다른 언어에서 저장한 것) 같은 예시를 가리킨다(SPEC-021).
 // 메뉴가 열려 있는 동안에만 그려져 지금 문서를 구독한다(닫힌 동안은 고칠 때마다 비교하지 않는다)
 export function ExampleRows({ workspace, canPlace, onOpen }: ExampleRowsProps) {

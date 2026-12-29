@@ -14,10 +14,11 @@ const SHARED_NAME = '노드를 나눠 쓰는 API 와 워커'
 const MEMORY_NAME = '메모리가 먼저 차는 워커'
 const REGIONS_NAME = '두 리전에 나눈 서비스'
 const OUTAGE_NAME = '리전 하나가 죽는 서비스'
+const ROLLOUT_NAME = '배포하는 동안의 서비스'
 const LONG_NAME = '결제 서버와 주문 처리와 알림 발송과 정산 배치와 검색 색인과 추천 계산과 쿠폰 발급과 리뷰 모음을 모두 담은 아주아주 긴 이름의 아키텍처'
 const EDGE = 8 // --tip-edge
 
-// 예시 아홉: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표, SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째"(슬라이더는 첫 사용자의 것).
+// 예시 열: 이름, 요소 수, 연결 수, 처음 트래픽(슬라이더 끝은 4배) — SPEC-004 "예시 셋" 표, SPEC-005 "예시 넷째", SPEC-008·SPEC-010·SPEC-012 "예시", SPEC-019 "예시 여덟째", SPEC-020 "예시 아홉째", SPEC-024 "예시 열째"(슬라이더는 첫 사용자의 것).
 // 여는 순서다(메뉴의 순서가 아니다). 처음 방문의 것을 마지막에 둔다
 const EXAMPLES: readonly { name: string; elements: number; connections: number; traffic: number; user?: string }[] = [
   { name: 'API 서버 + DB', elements: 4, connections: 3, traffic: 200 },
@@ -28,6 +29,7 @@ const EXAMPLES: readonly { name: string; elements: number; connections: number; 
   { name: MEMORY_NAME, elements: 4, connections: 3, traffic: 1000 },
   { name: REGIONS_NAME, elements: 9, connections: 8, traffic: 300, user: '한국 사용자' },
   { name: OUTAGE_NAME, elements: 9, connections: 8, traffic: 300, user: '한국 사용자' },
+  { name: ROLLOUT_NAME, elements: 4, connections: 3, traffic: 650 },
   { name: FIRST_NAME, elements: 8, connections: 7, traffic: 500 },
 ]
 
@@ -58,7 +60,7 @@ async function openFullMenu(page: Page, size: { width: number; height: number })
 const overflowOf = (page: Page): Promise<number> => menuOf(page).evaluate((element) => element.scrollHeight - element.clientHeight)
 
 test.describe('SPEC-004 이름 메뉴와 예시 열기', () => {
-  test('AC-16·28·29 예시 아홉을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
+  test('AC-16·28·29 예시 열을 차례로 열면 각 구성대로 열리고, 지난 시간은 처음부터·되돌리기는 꺼짐·슬라이더 끝은 처음 값의 4배다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     await page.getByRole('group', { name: '요소 놓기' }).getByRole('button', { name: '컴퓨트' }).click()
@@ -303,8 +305,8 @@ test.describe('SPEC-005 부하 테스트 — 예시 넷째', () => {
     await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('spike')
   })
 
-  for (const openName of [AUTOSCALE_NAME, IDLE_NAME, SHARED_NAME, MEMORY_NAME, REGIONS_NAME, OUTAGE_NAME]) {
-    test(`"${openName}"가 열려 있어 줄 끝에 표시가 붙어도 설명이 한 줄이다(예시 아홉의 줄 높이가 같다)`, async ({ page }) => {
+  for (const openName of [AUTOSCALE_NAME, IDLE_NAME, SHARED_NAME, MEMORY_NAME, REGIONS_NAME, OUTAGE_NAME, ROLLOUT_NAME]) {
+    test(`"${openName}"가 열려 있어 줄 끝에 표시가 붙어도 설명이 한 줄이다(예시 열의 줄 높이가 같다)`, async ({ page }) => {
       await page.goto('/')
       await opened(page)
       await openFromMenu(page, openName)
@@ -330,20 +332,22 @@ test.describe('SPEC-019 리전에 나누기 — 이름 메뉴의 스크롤', () 
     // 스크롤바의 폭(--menu-scroll-w) = 상자의 폭 − 테두리 둘 − 안의 폭
     expect(await menuOf(page).evaluate((menu) => menu.getBoundingClientRect().width - menu.clientWidth - menu.clientLeft * 2)).toBe(4)
     const heights = new Set<number>()
-    // 예시와 빈 캔버스는 내리지 않아도 다 보인다
-    for (const name of [...EXAMPLES.map((example) => example.name), '빈 캔버스']) {
+    // 예시 열은 내리지 않아도 다 보인다. 빈 캔버스부터는 내려야 다 보인다
+    for (const { name } of EXAMPLES) {
       await expect(rowOf(page, name)).toBeInViewport({ ratio: 1 })
       heights.add(Math.round((await boxOf(rowOf(page, name))).height))
     }
+    heights.add(Math.round((await boxOf(rowOf(page, '빈 캔버스'))).height))
     expect(heights.size).toBe(1)
     await menuOf(page).hover()
     await page.mouse.wheel(0, 500)
+    await expect(rowOf(page, '빈 캔버스')).toBeInViewport({ ratio: 1 })
     await expect(rowOf(page, '파일 불러오기')).toBeInViewport({ ratio: 1 })
   })
 })
 
 test.describe('SPEC-008 확장 방식 설정 — 예시 여섯째', () => {
-  test('AC-31·AC-32 이름 메뉴의 예시 아홉 가운데 다섯째가 "쉬다가 깨어나는 워커"이고, 열면 모양 칸이 "몰아서", 워커가 "쉬는 중"이다', async ({ page }) => {
+  test('AC-31·AC-32 이름 메뉴의 예시 열 가운데 다섯째가 "쉬다가 깨어나는 워커"이고, 열면 모양 칸이 "몰아서", 워커가 "쉬는 중"이다', async ({ page }) => {
     await page.goto('/')
     await opened(page)
     await nameButtonOf(page).click()
@@ -360,4 +364,35 @@ test.describe('SPEC-008 확장 방식 설정 — 예시 여섯째', () => {
     await expect(page.getByRole('combobox', { name: '사용자 모양' })).toHaveValue('burst')
     await expect(blockNamed(page, '워커')).toHaveAccessibleName(/^워커, 쉬는 중,/)
   })
+})
+
+test.describe('SPEC-024 롤링 배포 — 이름 메뉴의 예시 열째', () => {
+  for (const [language, name] of [['ko', ROLLOUT_NAME], ['en', 'Service during a rollout']] as const) {
+    for (const width of [1280, 1024, 760, 390]) {
+      test(`AC-21 폭 ${width}(${language}): 열째가 아홉째 다음 · 빈 캔버스 앞이고, 열려 있어 ✓ 가 붙어도 예시마다 이름과 설명이 한 줄이며 넓은 글꼴에서도 줄 밖으로 나가지 않는다`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 })
+        await page.goto(language === 'en' ? '/?lang=en' : '/')
+        await opened(page)
+        const [button, menu] = [page.locator('.doc-name-button'), page.locator('.doc-menu')] // 두 언어를 한 길로 찾는다
+        await button.click()
+        const rows = menu.getByRole('group').first().getByRole('button')
+        await expect(rows.nth(9)).toHaveAccessibleName(name)
+        await rows.nth(9).click()
+        await button.click()
+        await expect(rows.nth(9)).toHaveAttribute('aria-current', 'true')
+        await expect(rows).toHaveCount(width >= 760 ? 11 : 10) // 좁은 화면에는 빈 캔버스가 없다
+        for (const spacing of ['normal', '0.01em', '0.06em']) {
+          // 단추는 글자 사이를 물려받지 않아 줄에 바로 건다
+          await rows.evaluateAll((all, value) => all.forEach((row) => row instanceof HTMLElement && row.style.setProperty('letter-spacing', value)), spacing)
+          const heights = await rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)))
+          expect(new Set(heights).size, spacing).toBe(1)
+          expect(await menu.evaluate((element) => element.scrollWidth - element.clientWidth), spacing).toBe(0)
+          // 폭이 다 나는 화면에서는 말줄임도 없다. 390 과 0.06em 은 영어의 긴 설명이 말줄임될 수 있다
+          if (width === 390 || spacing === '0.06em') continue
+          const cut = await rows.locator('.doc-menu-row-title, .doc-menu-row-description').evaluateAll((texts) => texts.filter((text) => text.scrollWidth > text.clientWidth).map((text) => text.textContent))
+          expect(cut, spacing).toEqual([])
+        }
+      })
+    }
+  }
 })

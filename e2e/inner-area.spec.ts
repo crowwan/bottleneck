@@ -5,7 +5,7 @@ import { blockNamed, blocksOf, boxOf, canvasOf, cardOf, emptyFloorPoint, innerAr
 // 고르면 캔버스가 밀리는지, 놓는 자리, ＋ 의 종류 판과 올리면 뜨는 정보가 조각에 가려지지 않는지. 네모의 계산은 src/canvas/innerArea.test.ts · viewport.test.ts
 
 const FIRST_NAME = '큐로 나눈 비동기 작업' // 처음에 열려 있는 것
-const EXAMPLES = [FIRST_NAME, 'API 서버 + DB', '캐시를 둔 API', '자동 확장하는 API', '쉬다가 깨어나는 워커', '노드를 나눠 쓰는 API 와 워커', '메모리가 먼저 차는 워커', '두 리전에 나눈 서비스', '리전 하나가 죽는 서비스']
+const EXAMPLES = [FIRST_NAME, 'API 서버 + DB', '캐시를 둔 API', '자동 확장하는 API', '쉬다가 깨어나는 워커', '노드를 나눠 쓰는 API 와 워커', '메모리가 먼저 차는 워커', '두 리전에 나눈 서비스', '리전 하나가 죽는 서비스', '배포하는 동안의 서비스']
 const BLOCK_W = 116 // --block-w
 const GRID = 20
 
