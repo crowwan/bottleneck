@@ -78,8 +78,8 @@ export type SelectLine = {
 }
 
 // 접는 묶음의 열쇠(SPEC-014 "카드"의 표). 펼침을 이것으로 기억한다: 글자와 떨어져 있어 언어를 바꿔도 펼친 채다(SPEC-021).
-// 'work'(처리)는 종류가 달라도 같은 열쇠라 펼침이 이어진다
-export type GroupKey = 'work' | 'requests' | 'pods' | 'lifecycle' | 'rollout' | 'nodes' | 'check' | 'call'
+// 'work'(처리)는 종류가 달라도 같은 열쇠라 펼침이 이어진다. 'events'(SPEC-023)는 줄의 묶음이 아니라 EventsGroup 이 쓰고, Deployment · 노드 · 클러스터의 카드가 같이 쓴다
+export type GroupKey = 'work' | 'requests' | 'pods' | 'lifecycle' | 'rollout' | 'nodes' | 'check' | 'call' | 'events'
 
 // 접는 묶음(SPEC-008): 접히면 제목과 한 줄 요약. 묶음 안에 묶음은 두지 않는다
 export type GroupLine<Change = KindSettings> = {

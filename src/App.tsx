@@ -54,6 +54,7 @@ import { GraphStrip } from './graph/GraphStrip'
 import { LiveElementGraph } from './graph/LiveElementGraph'
 import { LiveMiniGraph } from './graph/LiveMiniGraph'
 import { LiveOverview } from './graph/LiveOverview'
+import { createEventsStore } from './events/eventsStore'
 import { useScreenWidth, type ScreenWidth } from './layout/wideScreen'
 import { BarLegend } from './inside/BarLegend'
 import type { InsideHandle } from './inside/InsideStage'
@@ -100,6 +101,7 @@ import { VersionButton } from './release/VersionButton'
 import { WhatsNewDialog } from './release/WhatsNewDialog'
 import { LiveClusterGroup } from './panel/LiveClusterGroup'
 import { LiveClusterLists } from './panel/LiveClusterLists'
+import { LiveEventsGroup } from './panel/LiveEventsGroup'
 import { LiveNodePanel } from './panel/LiveNodePanel'
 import { LivePodCap } from './panel/LivePodCap'
 import { LiveBadge, LiveNow } from './panel/LiveNow'
@@ -445,6 +447,8 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
   useImperativeHandle(loopRef, () => loop, [loop])
   // 그래프의 기록. 화면(useSyncExternalStore)보다 먼저 고리를 구독해, 화면이 걸음을 알 때는 점이 이미 들어 있다
   const [history] = useState(() => createGraphHistory(loop))
+  // 클러스터마다 쌓이는 Events(SPEC-023). 고리와 함께 만들어 다른 것을 열면 비고, 고른 것이 없는 동안에도 쌓인다
+  const [events] = useState(() => createEventsStore(loop))
   // 시험 전체의 그릴 값. 작은 그래프와 그래프 판(좁은 화면은 그래프 띠)이 같이 쓴다
   const [readOverview] = useState(() => createOverviewReader(history))
   const graphSheetId = useId()
@@ -984,7 +988,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         }
         card={
           insideRegion !== null && pickedNode !== null ? (
-            <LiveNodePanel loop={loop} region={insideRegion} number={pickedNode} folds={folds} onPickCluster={() => pickFromCard(CLUSTER_PICK)} onLearn={onLearnEntry} />
+            <LiveNodePanel loop={loop} region={insideRegion} number={pickedNode} events={<LiveEventsGroup key={pickedNode} events={events} region={insideRegion} subject={{ type: 'node', number: pickedNode }} folds={folds} />} folds={folds} onPickCluster={() => pickFromCard(CLUSTER_PICK)} onLearn={onLearnEntry} />
           ) : (
             <SelectedPanel
               architecture={architecture}
@@ -1005,6 +1009,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
               }
               graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
               routes={pickedId !== null && <LiveRouteRows loop={loop} architecture={architecture} dnsId={pickedId} actions={panelActions} />}
+              events={clusterRegion !== null && <LiveEventsGroup events={events} region={clusterRegion} subject={pickedDeployment === null ? undefined : { type: 'deployment', id: pickedDeployment.id }} folds={folds} />}
               rolloutButton={pickedDeployment !== null && <LiveRolloutButton loop={loop} elementId={pickedDeployment.id} />}
               clusterCounts={clusterRegion !== null && <LiveClusterCounts loop={loop} region={clusterRegion} deployments={deploymentsIn(architecture, clusterRegion).length} />}
               regionCost={pickedRegion !== null && <LiveRegionCost costs={costs} architecture={architecture} region={pickedRegion} />}

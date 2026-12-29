@@ -133,6 +133,9 @@
 | 파드의 한살이 · 준비까지 · 끝나는 시간 | Pod lifecycle · Readiness delay · Termination time | 카드의 묶음과 칸 |
 | 준비 전 | Not ready | 수 앞에 붙는 `Running 0/1` 의 말(SPEC-022). `Ready` · `Running 0/1` · `Running 1/1` · `Terminating` 은 두 언어가 같다 |
 | 준비 확인 · 받기까지 · 끝나는 데 | Readiness probe · Ready in · terminates in | 뒤의 둘은 접힌 한 줄 |
+| 앞의 것 더 보기 | Show older events | Events 의 목록(SPEC-023). `Events` · `Warning` · `No events` 와 reason · 오브젝트 · 메시지는 두 언어가 같다 |
+| 올렸다 · 내렸다 · 깨웠다 · 재웠다 | raised · lowered · woke · scaled to zero | Events 의 풀이. HPA 와 KEDA 가 replicas 를 바꾼 것 |
+| 모자란다 · 파드 수가 상한에 닿았다 | short of · at max pods per node | Events 의 풀이. 파드를 못 놓은 까닭 |
 | 배포 · 지금 배포 · 배포 중 | Rollout · Roll out now · Rolling out | 카드의 묶음과 스위치, 단추. `maxSurge` · `maxUnavailable` 은 두 언어가 같다(SPEC-024) |
 | 시작 · 시작을 바꾸면 처음부터 다시 돕니다 | Start · Changing the start restarts the test | 배포의 칸과 한 줄 |
 | 옛 버전 · 새 버전 | Old version · New version | 배포 중의 파드 |

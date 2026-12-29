@@ -79,11 +79,11 @@ function now(): Array<[string, string]> {
 }
 
 describe('SPEC-014 카드의 구역 — 앱', () => {
-  it('AC-25 요소의 카드는 지금 → 그래프 → 설정 → 알아보기 차례이고, 머리에 이름 칸 · 종류 · 지우기가 있다', () => {
+  it('AC-25 요소의 카드는 지금 → 그래프 → 설정 → 알아보기 차례이고(Deployment 는 알아보기 앞에 Events, SPEC-023), 머리에 이름 칸 · 종류 · 지우기가 있다', () => {
     renderApp('autoscaleApi')
     for (const name of ['API 서버', 'ALB', 'DB']) {
       pick(name)
-      expect(sections()).toEqual(['지금', '그래프', '설정', '알아보기'])
+      expect(sections()).toEqual(['지금', '그래프', '설정', ...(name === 'API 서버' ? ['Events'] : []), '알아보기'])
       expect(within(card()).getByRole('textbox', { name: '이름' })).toHaveValue(name)
       expect(within(body()).queryByRole('textbox', { name: '이름' })).toBeNull()
       expect(within(card()).getByRole('button', { name: '지우기' })).toBeInTheDocument()

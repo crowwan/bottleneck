@@ -70,7 +70,15 @@ describe('디자인 카탈로그', () => {
       '뜬 화면 틀',
       '카드',
       '클러스터 안',
+      'Events',
     ])
+  })
+
+  it('SPEC-023 Events 의 줄을 접힌 것 · Normal · 묶인 것 · Warning · 되풀이한 것 · 서른을 넘는 것 · 없는 것으로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: 'Events' }))
+    expect(section.getAllByRole('list').map((list) => within(list).getAllByRole('listitem').length)).toEqual([3, 2, 2, 1, 30])
+    for (const text of ['×2', '×4', '3:35 (x13 over 2m5s)', 'No events', 'Warning 2', '없음']) expect(section.getAllByText(text).length).toBeGreaterThan(0)
   })
 
   it('SPEC-017 클러스터 안의 그림을 작은 것 · 상태마다 · 예시의 꼴 · 노드 서른과 파드 삼백 · 그리는 끝을 넘는 것으로 보인다', () => {
