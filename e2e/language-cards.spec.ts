@@ -137,7 +137,7 @@ test.describe('SPEC-021 영어 화면의 카드와 조각', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('button', { name: 'Learn', exact: true }).click()
     const articles = page.getByRole('dialog', { name: 'Learn' }).getByRole('navigation', { name: 'Articles' }).getByRole('button')
-    await expect(articles).toHaveCount(29)
+    await expect(articles).toHaveCount(30)
     for (const article of await articles.all()) {
       await article.click()
       await expectNoKorean(page.locator('body'))

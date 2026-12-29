@@ -67,7 +67,7 @@ An estimate of what the current architecture costs per hour and per month, from 
 
 ![The Learn window, explaining what an element does and when to use it](docs/readme/en/learn.png)
 
-Read, inside the app, what 29 terms do and when to use them: elements, connections, Kubernetes, and networking. Where the app simplifies reality, it says so under "In this app".
+Read, inside the app, what 30 terms do and when to use them: elements, connections, Kubernetes, and networking. Where the app simplifies reality, it says so under "In this app".
 
 ### Editing
 

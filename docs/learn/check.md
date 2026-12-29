@@ -82,6 +82,10 @@ SPEC-011 AC-7. 글의 사실과 수를 공식 문서와 견준 날과 본 곳을
 | 파드의 한살이 | Pod Lifecycle, kubectl 의 `printPod`(STATUS 열을 만드는 곳) | phase 는 다섯(`Pending` · `Running` · `Succeeded` · `Failed` · `Unknown`). STATUS 는 phase 가 아니라 컨테이너 상태의 reason 과 `deletionTimestamp` 로 만드는 글자다. `terminationGracePeriodSeconds` 의 기본은 30초 | "어느 상태에 머물러 있는지를 보면 까닭이 갈린다"는 풀어 쓴 것. 실제 클러스터의 출력으로 확인한 것은 아니다 |
 | 준비 확인 | Liveness, Readiness, and Startup Probes, Configure Liveness, Readiness and Startup Probes, API 의 기본값(`SetDefaults_Probe`) | 기본값 `periodSeconds` 10 · `timeoutSeconds` 1 · `failureThreshold` 3 · `successThreshold` 1 · `initialDelaySeconds` 0. readinessProbe 가 없으면 컨테이너가 돌 때 Ready 로 친다. readiness 실패는 컨테이너를 다시 띄우지 않는다 | "롤링 업데이트는 새 파드가 Ready 가 되어야 옛 파드를 지운다"는 Deployment 문서의 내용을 줄인 것 |
 
+## 7차 — 2026-12-29 (SPEC-023 의 글 하나: Events)
+
+사실은 조사 `docs/ideas/pod-lifecycle.md` 4절(Kubernetes v1.38 · Karpenter v1.16 · Cluster Autoscaler 1.37 · KEDA 2.21 의 소스)에서 왔다. "이 앱에서는"은 SPEC-023 과 `src/events` · `src/graph/EventMarks` 와 견줬다. 공식 문서를 이 차례에 새로 열어 보지는 않았다.
+
 ## 본 문서의 주소
 
 글마다의 링크는 원고에 있다. 그 밖에 견준 문서:

@@ -1,4 +1,4 @@
-import { Fragment, useId, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useId, type ChangeEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Slider } from '../controls/Slider'
 import type { FieldText } from '../controls/useDraft'
 import { formatPercent } from '../display/format'
@@ -211,16 +211,18 @@ type FieldGroupProps = {
   title: string
   children: ReactNode
   fold: GroupFold
+  headRef?: Ref<HTMLButtonElement> // 접는 단추. 안의 것이 사라져 포커스를 돌려줄 때 쓴다
   action?: ReactNode // 제목 줄의 오른쪽 끝에 놓이는 단추. 접힌 동안에도 있다
 }
 
 // 접는 묶음: 제목이 묶음의 이름이자 접는 단추다. 접힌 동안 줄을 그리지 않는다
-export function FieldGroup({ title, children, fold: { summary, open, onToggle }, action }: FieldGroupProps) {
+export function FieldGroup({ title, children, fold: { summary, open, onToggle }, headRef, action }: FieldGroupProps) {
   const id = useId()
   const ids = { title: `${id}-title`, summary: `${id}-summary`, body: `${id}-body` }
   return (
     <div className="panel-fold" role="group" aria-labelledby={ids.title}>
       <button
+        ref={headRef}
         type="button"
         className="panel-fold-head"
         aria-expanded={open}
