@@ -60,7 +60,7 @@ updated: 2026-12-29
 - **클러스터의 카드**에는 그 클러스터의 모든 줄이 있다(`kubectl get events` 처럼).
 - `FailedScheduling` 의 앞 문장: `0/N` 의 N 은 뜬 노드의 수, 까닭은 `<노드 수> <까닭>` 을 글자 차례로 `, ` 로 잇는다. 까닭은 셋이다 — `Insufficient cpu` · `Insufficient memory` · `Too many pods`. 한 노드에 둘이 모자라면 둘 다 센다(자리 재기 `room.ts` 와 같은 판정).
   - 뒤 문장은 `preemption: 0/N nodes are available: N No preemption victims found for incoming pod.` 이고, 빈 노드에도 들어가지 않는 크기("노드보다 큰 파드")면 `N Preemption is not helpful for scheduling.` 이다.
-  - 뜬 노드가 하나도 없을 때의 메시지는 조사에 없다. 구현할 때 스케줄러의 소스(`schedule_one.go`)에서 확인해 적는다.
+  - 뜬 노드가 하나도 없으면 메시지는 `no nodes available to schedule pods` 하나다: 노드를 거르기 전에 끝나 `0/0 nodes …` 도 `preemption:` 도 붙지 않는다(Kubernetes v1.38.0 `pkg/scheduler/scheduler.go` 의 `ErrNoNodesAvailable`, `schedule_one.go` 의 `handleSchedulingFailure` 가 그대로 이벤트에 적는다).
 - `FailedScheduling` 은 파드가 Pending 이 된 걸음에 한 번, 그 뒤로는 **뜬 노드의 수가 바뀌었는데도 못 놓은 걸음**에 다시 남는다(메시지의 수가 달라진다). 걸음마다 남기지 않는다.
 - Ready 가 되는 것은 줄이 남지 않는다. 실제 kubelet 에도 "준비됐다"는 이벤트가 없다 — 알아보기의 글이 말한다.
 - 리전 장애 동안에는 클러스터가 멈춰 있어 줄이 남지 않는다.
@@ -75,9 +75,9 @@ Events 의 글자에 들어가는 이름은 실제의 모양으로 **지어낸 �
 | 네임스페이스 | 늘 `default` | |
 | Deployment · 컨테이너 · ScaledObject | 요소의 이름에서 영문자와 숫자만 남겨 소문자로, 그 밖의 것이 이어진 곳은 `-` 하나. 남는 것이 없으면 `app`. 같은 클러스터에서 겹치면 뒤의 것에 `-2`, `-3` | "API 서버" → `api`, "API server" → `api-server`, "워커" → `app` |
 | HPA | 사용률 기준은 Deployment 의 이름, 큐 기준은 `keda-hpa-<이름>` | |
-| ReplicaSet | `<Deployment>-<9자>` — 쿠버네티스가 쓰는 글자(`bcdfghjklmnpqrstvwxz2456789`)로, 요소와 버전에서 정해진다 | `api-7d9f8c5b6` |
+| ReplicaSet | `<Deployment>-<해시>` — 32비트 해시를 십진수로 적고 숫자마다 쿠버네티스가 쓰는 글자(`bcdfghjklmnpqrstvwxz2456789`)로 바꾼다. 그래서 글자 수는 십진수의 자릿수(대개 9 ~ 10자)이고 나오는 글자는 `456789bcdf` 열 개뿐이다. 요소와 버전에서 정해진다 | `api-7d9f8c5b6` |
 | 파드 | `<ReplicaSet>-<5자>` — 같은 글자로, 파드마다 다르다 | `api-7d9f8c5b6-x2kqp` |
-| 노드 | `ip-10-0-<영역의 차례>-<10 + 노드 번호>.<리전 코드>.compute.internal`. us-east-1 은 `….ec2.internal` | 노드 2 → `ip-10-0-2-12.ap-northeast-2.compute.internal` |
+| 노드 | `ip-10-0-<영역의 차례>-<10 + 노드 번호>.<리전 코드>.compute.internal`. us-east-1 은 `….ec2.internal`. 노드 번호가 240 을 넘을 때마다 영역마다의 다음 서브넷으로 넘어가 주소가 255 를 넘지 않는다(241 → `ip-10-0-4-11`) | 노드 2 → `ip-10-0-2-12.ap-northeast-2.compute.internal` |
 | NodeClaim | `default-<5자>` — 노드마다 다르다 | `default-8xk2p` |
 | 노드 그룹 | 리전마다 하나, `eks-default-<UUID 모양>` | |
 | SQS 의 지표 | `s0-aws-sqs-<큐 요소의 이름을 위 규칙으로>`. 꺼내 오는 큐가 없으면 Deployment 의 이름 | `s0-aws-sqs-jobs` |
@@ -157,6 +157,8 @@ Events 의 글자에 들어가는 이름은 실제의 모양으로 **지어낸 �
 - 한 걸음에 수백 줄이 생겨도(파드 300 이 한꺼번에 놓임) 묶여서 몇 줄이다. 묶은 뒤에도 200줄을 넘으면 오래된 것부터 버린다.
 - 요소를 지우면 그 Deployment 의 줄은 클러스터의 카드에 남는다(일어난 일이다). 지운 요소의 카드는 없다.
 - 자동 확장을 끈 Deployment 는 HPA 의 줄이 없다. 설정을 바꿔 클러스터를 처음 상태로 맞추는 것은 줄을 남기지 않는다(파드가 한 번에 맞춰진다).
+- 도는 중에 파드 최소 · 최대를 바꿔 지금 수를 그 안으로 맞추는 것은 `ScalingReplicaSet` 만 남는다(확인이 바꾼 것이 아니라 `SuccessfulRescale` 의 까닭이 맞지 않는다). 노드 최대를 낮춰 없앤 노드도 줄이 없고, 거기 있던 파드는 새 이름으로 다시 기다린다.
+- 큐 기준이 여럿에서 한 번에 0 으로 재우면 메시지의 앞 수는 그때의 수다(`from 8 to 0`).
 - 시험을 시작할 때 이미 있는 파드와 노드는 줄이 없다(0:00 의 `Scheduled` 를 남기지 않는다).
 - 좁은 화면(760 미만)에는 카드가 없어 Events 를 볼 곳이 없다. 이번 범위가 아니다.
 - 안쪽 화면에서 고른 노드가 사라지면 카드가 닫히는 것은 지금과 같다. 그 노드의 줄은 클러스터의 카드에 남는다.
@@ -212,10 +214,10 @@ Events 의 글자에 들어가는 이름은 실제의 모양으로 **지어낸 �
 
 ## 기술 메모
 
-- 줄은 **계산이 낸다**: 클러스터의 걸음(`src/sim/autoscale.ts` 의 `nextAutoscale`)이 그 걸음에 일어난 일을 값으로 돌려준다(종류와 수 · 대상). 글자(메시지 · 이름 · 풀이)는 계산 밖의 순수 함수가 만든다 — 계산은 화면의 말을 모른다. 걸음의 결과에 실어 `SimResult` 로 나가는 것은 "이 걸음에 생긴 것"뿐이고, 쌓는 것은 고리를 구독하는 저장소다(그래프의 기록 `src/graph/history.ts` 와 같은 자리). 16배에서는 한 프레임에 걸음이 여럿이라, 걸음마다 빠짐없이 받는 길이 있어야 한다.
-- 파드에 번호가 든다: 지금 `PlacedPod` 에는 그 파드를 가리킬 값이 없다. Deployment 마다 만든 차례의 번호를 주고(`PendingPods` 는 첫 번호와 수), 이름의 5자는 요소의 id 와 이 번호에서 구한다. SPEC-024 가 파드에 버전을 더한다.
+- 줄은 **계산이 낸다**: 클러스터의 걸음(`src/sim/autoscale.ts` 의 `nextAutoscale`)이 그 걸음에 일어난 일을 값으로 돌려준다(종류와 수 · 대상). 글자(메시지 · 이름 · 풀이)는 계산 밖의 순수 함수가 만든다 — 계산은 화면의 말을 모른다. 쌓는 것은 고리를 구독하는 저장소다(그래프의 기록 `src/graph/history.ts` 와 같은 자리). 16배에서는 한 프레임에 걸음이 여럿이고 `SimResult` 는 프레임마다 하나라, 일은 결과에 싣지 않고 고리가 걸음마다 알린다(`subscribeSteps`).
+- 파드에 번호가 든다: 지금 `PlacedPod` 에는 그 파드를 가리킬 값이 없다. 클러스터에서 만든 차례의 번호를 주고(자리 없는 파드의 묶음은 첫 번호와 수), 이름의 5자는 요소의 id 와 이 번호에서 구한다. SPEC-024 가 파드에 버전을 더한다.
 - 이름의 글자는 작은 해시 하나로 만든다(무작위를 쓰지 않는다 — 결정적이어야 한다).
-- ReplicaSet 이름의 글자 수(9자)와 쓰는 글자는 기억으로 적었다. 구현할 때 `k8s.io/apimachinery/pkg/util/rand` 의 `SafeEncodeString` 에서 확인한다.
+- ReplicaSet 이름의 글자는 확인했다(Kubernetes v1.38.0): `pkg/controller/controller_utils.go` 의 `ComputeHash` 가 FNV-1a 32비트의 값을 십진수로 적어 `k8s.io/apimachinery/pkg/util/rand` 의 `SafeEncodeString` 에 넘기고, 그것이 글자마다 `코드 % 27` 번째 글자로 바꾼다.
 - 풀이는 `src/language/words/events.ts`(두 언어). 메시지는 사전에 넣지 않는다(언어와 무관한 원문).
 - 표식은 SPEC-020 의 세로선 부품(`src/graph/OutageMarks`)과 같은 층에 둔다. 탭 멈춤이 표식마다 늘지 않게 무리 하나가 포커스를 받는다.
 - 묶음 "Events"의 열쇠는 글자와 뗀다(`GroupKey` 에 더한다).

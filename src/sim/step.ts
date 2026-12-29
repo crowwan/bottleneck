@@ -2,11 +2,13 @@
 //   createState(아키텍처) → 처음 상태, step(아키텍처, 상태) → 다음 상태, readResult(상태) → 결과
 // 계산 고리는 하나 더 쓴다: withoutRemoved(아키텍처, 상태) → 지운 요소를 잊은 상태(걸음 없이 지웠다 되돌릴 때)
 // 바꾼 흔적(SPEC-015)도 하나 더 쓴다: withoutWaiting(아키텍처, 상태) → 대기열에서 기다리던 것을 비운 상태(걸음의 계산은 그대로다)
+// 걸음마다의 일(SPEC-023)도 고리만 쓴다: readHappenings(상태) → 그 상태를 만든 걸음에 클러스터에 일어난 일. 결과(SimResult)는 프레임마다 하나라 거기 실으면 사이의 걸음이 빠진다
 // 상태는 바꾸지 않고 새 값을 돌려준다. 난수와 진짜 시계를 쓰지 않아 같은 입력이면 같은 출력이다
 import { isInRegion, type Architecture, type Connection, type ConnectionMode, type SimElement } from './architecture'
 import { initialClusters, nextClusters, withoutDeployments, type ClusterStates } from './autoscale'
 import { callOutcome, combineFailures, downstreamFailureOf, ownFailureOf, waitLimitOf, type CallOutcome, type Downstream } from './calls'
 import type { ClusterResult, Clock } from './cluster'
+import type { Happening } from './happenings'
 import { healthsAt, outagesAt, regionClock, type RegionHealths } from './outage'
 import type { Route, RouteRatios } from './routes'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
@@ -394,6 +396,17 @@ export function readResult(state: SimState): SimResult {
     health: state.health,
     clusters: new Map([...state.clusters].map(([region, { result }]) => [region, result])),
   }
+}
+
+// 그 상태를 만든 걸음에 일어난 일, 리전(id)마다. 일이 있던 리전만 있다
+export type Happenings = ReadonlyMap<string, readonly Happening[]>
+
+const NO_HAPPENINGS: Happenings = new Map()
+
+export function readHappenings({ clusters }: SimState): Happenings {
+  let found: Map<string, readonly Happening[]> | null = null
+  for (const [region, { happenings }] of clusters) if (happenings.length > 0) found = (found ?? new Map<string, readonly Happening[]>()).set(region, happenings)
+  return found ?? NO_HAPPENINGS
 }
 
 // 장애로 멈춘 요소의 결과: 온 것(arrived)은 모두 실패하고 나가는 것이 없다. 대기열과 파드의 수는 멈춘 그대로이고 늘어나지 않는다
