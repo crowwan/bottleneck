@@ -152,6 +152,7 @@ function Select({ id, ariaLabel, describedBy, value, options, onChange, onLeave 
 
 type SwitchFieldProps = {
   label: string
+  hint?: string // 레이블에 올리거나 스위치에 포커스가 가면 뜨는 설명 한 줄
   aside?: ReactNode // 레이블 바로 옆의 단추(장애의 알아보기)
   checked: boolean
   onChange(checked: boolean): void
@@ -159,18 +160,24 @@ type SwitchFieldProps = {
 
 // 켬/끔(자동 확장): 표준 체크박스에 스위치 역할. 줄 전체가 레이블이라 어디를 눌러도 바뀐다.
 // 길·손잡이와 "켬"·"끔" 글자로 보이고(색만으로 알리지 않는다), 보조 기술은 스위치의 상태로 읽는다
-export function SwitchField({ label, aside, checked, onChange }: SwitchFieldProps) {
+export function SwitchField({ label, hint, aside, checked, onChange }: SwitchFieldProps) {
   const id = useId()
-  const name = <span className="panel-label">{label}</span>
+  const { id: tipId, anchor, pointer, focus, describedBy } = useWordTip<HTMLSpanElement>()
+  const name = (
+    <span className="panel-label" data-hint={hint ? true : undefined} {...(hint && pointer)}>
+      {label}
+    </span>
+  )
   const control = (
-    <span className="switch">
-      <input type="checkbox" role="switch" id={id} checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    <span ref={anchor} className="switch" {...(hint && focus)}>
+      <input type="checkbox" role="switch" id={id} aria-describedby={hint ? describedBy : undefined} checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span className="switch-track" aria-hidden="true">
         <span className="switch-knob" />
       </span>
       <span className="switch-text" aria-hidden="true">
         {checked ? panelWords().on : panelWords().off}
       </span>
+      {hint && describedBy && <WordTip id={tipId} hint={hint} anchor={anchor} />}
     </span>
   )
   if (!aside) {

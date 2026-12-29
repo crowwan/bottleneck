@@ -6,7 +6,7 @@ import { DEFAULT_HEALTH_CHECK, type HealthCheck } from '../sim/failover'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS } from '../sim/products'
 import { clusterLines, linesOf, nodeSummary, podSummary, productOptions, type FieldLine, type GroupLine, type PanelLine } from './elementLines'
 import { dns } from '../sim/testing'
-import { screenText } from './units'
+import { screenText, unitText } from './units'
 import { FIRST_REGION_ID } from '../sim/architecture'
 
 function baseline(id: string): SimElement {
@@ -20,10 +20,11 @@ function shown<Change>(lines: readonly PanelLine<Change>[]): string[] {
   return lines.flatMap((line) => {
     if (line.type === 'group') return [`[${line.title}]`, ...shown(line.lines)]
     if (line.type === 'note') return line.text
+    if (line.type === 'rolloutButton') return '(지금 배포)'
     if (line.type === 'routes') return '(리전마다의 줄)'
     if (line.type === 'switch') return `${line.label} ${line.checked ? '켬' : '끔'}`
     if (line.type === 'select') return `${line.label} ${line.options.find((option) => option.value === line.value)?.label}`
-    return [line.label, screenText(line.value, line.unit), line.unit].filter(Boolean).join(' ')
+    return [line.label, screenText(line.value, line.unit), unitText(line.unit)].filter(Boolean).join(' ')
   })
 }
 
@@ -31,6 +32,7 @@ const AUTOSCALE = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, m
 const NODES = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
 const REQUEST_LINES = ['[요청량]', 'requests.cpu 450 m', 'requests.memory 1024 Mi', 'm7g.large 하나에 4개 — CPU 가 먼저 찬다']
 const LIFECYCLE_LINES = ['[파드의 한살이]', '파드가 뜨는 시간 20 초', '준비까지 10 초', '끝나는 시간 5 초']
+const ROLLOUT_LINES = ['[배포]', '배포 끔', 'maxSurge 25 %', 'maxUnavailable 25 %', '시작을 바꾸면 처음부터 다시 돕니다', '(지금 배포)']
 const NODE_LINES = [
   '인스턴스 종류 m7g.large · 2 vCPU · 8 GiB · $0.10',
   '노드 하나에 시간당 $0.10',
@@ -51,12 +53,12 @@ const AUTOSCALE_ON = {
   y: 0,
   region: FIRST_REGION_ID,
   kind: 'compute',
-  settings: { count: 16, concurrency: 8, workTime: 0.06, requests: PRODUCTS.eks.settings.requests, autoscale: AUTOSCALE },
+  settings: { count: 16, concurrency: 8, workTime: 0.06, requests: PRODUCTS.eks.settings.requests, autoscale: AUTOSCALE, rollout: PRODUCTS.eks.settings.rollout },
 } as const satisfies SimElement
 
 // 클러스터가 기본 인스턴스(m7g.large)일 때의 줄
 function linesFor(element: SimElement): PanelLine[] {
-  return linesOf(element, 'm7g.large')
+  return linesOf(element, 'm7g.large', 300)
 }
 
 function groupsOf(element: SimElement): GroupLine[] {
@@ -77,14 +79,14 @@ function groupOf(element: SimElement, title: string): GroupLine {
 }
 
 function lineOf(element: SimElement, title: string, label: string): FieldLine {
-  const line = groupOf(element, title).lines.find((candidate) => candidate.type !== 'note' && candidate.label === label)
+  const line = groupOf(element, title).lines.find((candidate) => candidate.type !== 'note' && candidate.type !== 'rolloutButton' && candidate.label === label)
   if (!line) throw new Error(`"${label}" 줄이 없다`)
   return line
 }
 
 describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
   it('AC-15 컴퓨트(EKS)는 replicas·하나당 동시 처리 수·자기 일 시간(ms)·자동 확장 켬/끔. 꺼져 있으면 그 아래 줄이 없다', () => {
-    expect(shown(linesFor(baseline('api')))).toEqual(['replicas 16', '[처리]', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', ...REQUEST_LINES, '[파드 확장]', '자동 확장 끔', ...LIFECYCLE_LINES])
+    expect(shown(linesFor(baseline('api')))).toEqual(['replicas 16', '[처리]', '하나당 동시 처리 수 8', '자기 일 시간 60 ms', ...REQUEST_LINES, '[파드 확장]', '자동 확장 끔', ...LIFECYCLE_LINES, ...ROLLOUT_LINES])
   })
 
   it('AC-19 자동 확장을 켜면 방식과 그 방식(사용률 기준)의 줄이 더 있다', () => {
@@ -104,6 +106,7 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
       '한 번에 늘리기 두 배까지',
       '줄이기 전 기다림 300 초',
       ...LIFECYCLE_LINES,
+      ...ROLLOUT_LINES,
     ])
   })
 
@@ -152,13 +155,13 @@ describe('SPEC-003 설정 패널: 요소 — 종류마다의 줄', () => {
 describe('SPEC-006 설정 패널의 노드 묶음 — 줄 목록', () => {
   it('AC-31·SPEC-010 AC-34 AC-35 "노드 확장"은 클러스터의 묶음이고, EKS 컴퓨트의 줄에는 없다(자동 확장을 꺼도 켜도)', () => {
     expect(shown(clusterLines(FIRST_REGION_ID, NODES))).toEqual(NODE_LINES)
-    for (const element of [baseline('api'), AUTOSCALE_ON]) expect(groupsOf(element).map(({ title }) => title)).toEqual(['처리', '요청량', '파드 확장', '파드의 한살이'])
+    for (const element of [baseline('api'), AUTOSCALE_ON]) expect(groupsOf(element).map(({ title }) => title)).toEqual(['처리', '요청량', '파드 확장', '파드의 한살이', '배포'])
   })
 
   it('AC-31 Lambda 와 컴퓨트가 아닌 요소에는 확장 묶음이 없다. SPEC-014 AC-26 처리가 있는 종류만 묶음 "처리"가 있고 접힌 한 줄이 그 값이다', () => {
     const summaries = ['worker', 'user', 'alb', 'queue', 'cache', 'db', 'ai'].map((id) => groupsOf(baseline(id)).map(({ title, summary }) => `${title}: ${summary}`))
     expect(summaries).toEqual([['처리: 하나당 1건 · 0ms'], [], [], [], ['처리: 초당 20,000 · 2ms'], ['처리: 동시 8 · 20ms'], ['처리: 2,000ms']])
-    expect(groupsOf(baseline('api')).map(({ summary }) => summary)).toEqual(['하나당 8건 · 60ms', '450m · 1,024Mi', '꺼짐', '받기까지 30초 · 끝나는 데 5초'])
+    expect(groupsOf(baseline('api')).map(({ summary }) => summary)).toEqual(['하나당 8건 · 60ms', '450m · 1,024Mi', '꺼짐', '받기까지 30초 · 끝나는 데 5초', '25% · 25%'])
   })
 
   it('AC-31·SPEC-010 노드 줄의 값을 바꾸면 그 값만 바꾼 클러스터의 노드 설정을 통째로 돌려준다', () => {

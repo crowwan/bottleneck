@@ -16,11 +16,12 @@ type PanelLinesProps<Change> = {
   actions: PanelActions
   folds: GroupFolds
   routes?: ReactNode // Route 53 의 리전마다의 줄(LiveRouteRows). 줄 목록의 'routes' 자리에 온다
+  rolloutButton?: ReactNode // "지금 배포" 단추(LiveRolloutButton). 묶음 "배포"의 'rolloutButton' 자리에 온다
   onLearn(id: EntryId): void // 방식 옆 · 묶음 머리의 단추: 알아보기 창을 그 항목으로 연다
 }
 
 // 줄 목록을 그린다(요소 · 클러스터 · 연결의 카드가 같이 쓴다)
-export function PanelLines<Change extends KindSettings | NodeSettings | ConnectionValues>({ lines, commandOf, actions, folds, routes, onLearn }: PanelLinesProps<Change>) {
+export function PanelLines<Change extends KindSettings | NodeSettings | ConnectionValues>({ lines, commandOf, actions, folds, routes, rolloutButton, onLearn }: PanelLinesProps<Change>) {
   const renderLine = (line: PanelLine<Change>) => {
     if (line.type === 'group') {
       return (
@@ -35,9 +36,10 @@ export function PanelLines<Change extends KindSettings | NodeSettings | Connecti
       )
     }
     if (line.type === 'routes') return <Fragment key="routes">{routes}</Fragment>
+    if (line.type === 'rolloutButton') return <Fragment key="rolloutButton">{rolloutButton}</Fragment>
     if (line.type === 'note') return <PanelNote key={line.text}>{line.text}</PanelNote>
     if (line.type === 'switch') {
-      return <SwitchField key={line.label} label={line.label} checked={line.checked} onChange={(checked) => actions.edit(commandOf(line.change(checked)))} />
+      return <SwitchField key={line.label} label={line.label} hint={line.hint} checked={line.checked} onChange={(checked) => actions.edit(commandOf(line.change(checked)))} />
     }
     if (line.type === 'select') return <SelectLineField key={line.label} line={line} actions={actions} onLearn={onLearn} />
     return <NumberLineField key={line.field} line={line} command={(value) => commandOf(line.change(value))} actions={actions} onLearn={onLearn} />

@@ -21,8 +21,10 @@ type ElementPanelProps = {
   now: ReactNode // "지금" 구역(LiveNow, Deployment 면 묶음 "클러스터"도)
   graph?: ReactNode // "그래프" 구역(LiveElementGraph). 발생원이면 없다
   routes?: ReactNode // Route 53 의 리전마다의 줄(LiveRouteRows)
+  rolloutButton?: ReactNode // Deployment 의 "지금 배포" 단추(LiveRolloutButton)
   warnings?: readonly string[] // 막지 않는 문제의 문장(나가는 연결이 없는 Route 53). "설정" 구역의 맨 위에 한 줄씩
   instanceType: InstanceType // 클러스터의 인스턴스 종류. 요청량 아래의 한 줄이 쓴다
+  duration: number // 시험 길이(초). 배포의 시작의 끝이다
   actions: PanelActions
   folds: GroupFolds
   onPickCluster(): void // 클러스터를 고른다(Deployment 의 "클러스터 설정")
@@ -33,11 +35,11 @@ type ElementPanelProps = {
 // 요소를 골랐을 때의 카드(SPEC-003 "설정 패널: 요소", SPEC-014 "카드"): 종류 그림·이름(고칠 수 있음)·종류·배지·지우기, 지금 값, 요소 그래프, 제품과 그 값의 한 줄(SPEC-013)과 종류마다의 줄,
 // 묶음 "알아보기"(제품의 항목이라 제품을 바꾸면 글도 바뀐다). 발생원은 제품 칸이 없고 위치만 고친다(SPEC-018).
 // 부르는 쪽이 요소 id 를 key 로 준다: 다른 요소를 고르면 치던 글자·슬라이더의 끝이 새 요소의 것으로 처음부터 정해진다
-export function ElementPanel({ element, badge, now, graph, routes, warnings = [], instanceType, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
+export function ElementPanel({ element, badge, now, graph, routes, rolloutButton, warnings = [], instanceType, duration, actions, folds, onPickCluster, onLearn, onDelete }: ElementPanelProps) {
   const { id } = element
   const kind = kindWordOf(element)
   const price = productPriceText(element.product)
-  const lines = linesOf(element, instanceType)
+  const lines = linesOf(element, instanceType, duration)
   const hasProduct = hasProductField(element.kind)
   // 이름은 비울 수 없다(명령이 받지 않으면 알림 없이 앞 이름으로). 같은 이름은 막지 않는다
   const name = useDraft(element.name, (text) => accepted(actions.edit({ type: 'rename', id, name: text }), () => null))
@@ -62,7 +64,7 @@ export function ElementPanel({ element, badge, now, graph, routes, warnings = []
           {hasProduct && <SelectField label={panelWords().product} value={element.product} options={productOptions(element.kind)} onChange={changeProduct} />}
           {price !== null && <PanelNote>{price}</PanelNote>}
           {/* 제품을 바꾸면 줄을 새로 연 것으로 본다(개수 슬라이더의 끝이 새 제품의 값에서 다시 4배) */}
-          <PanelLines key={element.product} lines={lines} commandOf={(change) => ({ type: 'setSettings', id, change })} actions={actions} folds={folds} routes={routes} onLearn={onLearn} />
+          <PanelLines key={element.product} lines={lines} commandOf={(change) => ({ type: 'setSettings', id, change })} actions={actions} folds={folds} routes={routes} rolloutButton={rolloutButton} onLearn={onLearn} />
           {isDeployment(element) && <ClusterLink onPickCluster={onPickCluster} />}
         </>
       )}

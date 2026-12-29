@@ -164,6 +164,7 @@ const IDLE: ElementResult = {
   unplaced: null,
   terminating: null,
   canGrow: false,
+  rollout: null,
   status: 'ok',
   downAt: null,
   downRole: null,

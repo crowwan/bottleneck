@@ -6,13 +6,15 @@ import { panelWords } from '../language/words/panel'
 import { rangeOf, type Range, type ValueField } from '../sim/validate'
 
 // 칸의 단위. 화면의 글자는 unitText 가 지금 언어로 붙인다. null 은 단위 없음(초당 한도처럼 이름이 단위를 말한다). 초·번·건·m·Mi 는 아키텍처 값 그대로다
-export type Unit = 'ms' | '%' | '초' | '번' | '건' | 'm' | 'Mi' | null
+// '%' 는 아키텍처 값이 0~1 인 비율이고, '정수%' 는 값이 이미 퍼센트인 것(배포의 maxSurge · maxUnavailable)이다. 화면의 글자는 같다
+export type Unit = 'ms' | '%' | '정수%' | '초' | '번' | '건' | 'm' | 'Mi' | null
 
 const UNIT_WORDS = { 초: 'seconds', 번: 'times', 건: 'requests' } as const
 
 // 칸 뒤에 붙는 글자
 export function unitText(unit: Unit): string | undefined {
   if (unit === null) return undefined
+  if (unit === '정수%') return '%'
   return unit === '초' || unit === '번' || unit === '건' ? panelWords().units[UNIT_WORDS[unit]] : unit
 }
 
@@ -59,7 +61,7 @@ const NUMBER_FORMAT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 6 
 export function summaryNumber(value: number, unit: Unit): string {
   const amount = NUMBER_FORMAT.format(toScreen(value, unit))
   // %·m·Mi 는 어느 언어에서나 붙여 적는다
-  return unit === null || unit === '%' || unit === 'm' || unit === 'Mi' ? `${amount}${unit ?? ''}` : panelWords().withUnit(amount, unitText(unit) ?? '')
+  return unit === null || unit === '%' || unit === '정수%' || unit === 'm' || unit === 'Mi' ? `${amount}${unitText(unit) ?? ''}` : panelWords().withUnit(amount, unitText(unit) ?? '')
 }
 
 // 받는 범위 문장: "0~100 사이의 값만 받습니다", "0~5 사이의 정수만 받습니다", "0 이상의 값만 받습니다"
@@ -72,6 +74,6 @@ export function rangeText(range: Range, unit: Unit): string {
 
 // 명령이 받지 않은 이유 → 칸 아래 알림 문장. 두 줄이 어긋난 것은 어느 두 줄인지를 줄 이름으로, 방식에 맞지 않는 것은 방식과 함께, 그 밖은 그 줄이 받는 범위로 알린다
 export function rejectText(reason: RejectReason, field: ValueField, unit: Unit): string {
-  if (reason === 'minAboveMax' || reason === 'podMinZero' || reason === 'nodeMinAboveMax') return panelWords()[reason]
+  if (reason === 'minAboveMax' || reason === 'podMinZero' || reason === 'rolloutStuck' || reason === 'nodeMinAboveMax') return panelWords()[reason]
   return rangeText(rangeOf(field), unit)
 }

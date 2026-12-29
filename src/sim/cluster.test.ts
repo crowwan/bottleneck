@@ -203,21 +203,21 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
     const placed = place(create(initial(3, settings, 0), 2), 10)
     const { count, starting, unplaced, canGrow, cluster } = read(growNodes(placed, settings, requestsOf, at(10)), settings, podMax, 10)
     expect({ count, starting, unplaced, canGrow }).toEqual({ count: 3, starting: 1, unplaced: 1, canGrow: true })
-    const running = { deployment: 'api', phase: 'running' }
+    const running = { deployment: 'api', version: 1, phase: 'running' }
     expect(cluster).toEqual({
       instanceType: 'm7g.large',
       nodes: [
-        { number: 1, up: true, upAt: 0, used: { cpu: 1800, memory: 4096 }, pods: [running, running, running, { deployment: 'api', phase: 'starting' }] },
+        { number: 1, up: true, upAt: 0, used: { cpu: 1800, memory: 4096 }, pods: [running, running, running, { deployment: 'api', version: 1, phase: 'starting' }] },
         { number: 2, up: false, upAt: 60.5, used: { cpu: 0, memory: 0 }, pods: [] },
       ],
-      pending: [{ deployment: 'api', count: 1 }],
+      pending: [{ deployment: 'api', version: 1, count: 1 }],
     })
   })
 
   it('AC-12 노드의 파드는 놓인 차례다: 자리를 잃었다가 다시 놓인 앞 파드가 뒤에 온다', () => {
     // 노드 1·2 가 찬 뒤 노드 3 에 새 파드가 놓이고, 노드 2 의 자리를 잃은 파드가 노드 3 에 나중에 놓인 모습
     const state: ClusterState = {
-      pods: [{ deployment: 'api', serial: 1, node: 3, placedAt: 50, startedAt: 650, readyAt: 650 }, { deployment: 'api', serial: 2, node: 3, placedAt: 10, startedAt: 20, readyAt: 20 }],
+      pods: [{ deployment: 'api', version: 1, serial: 1, node: 3, placedAt: 50, startedAt: 650, readyAt: 650 }, { deployment: 'api', version: 1, serial: 2, node: 3, placedAt: 10, startedAt: 20, readyAt: 20 }],
       nodes: [{ number: 3, readyAt: 0, emptySince: null }],
       nextNumber: 4,
       nextSerial: 3,

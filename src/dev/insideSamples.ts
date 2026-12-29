@@ -46,9 +46,9 @@ function clusterOf(lines: readonly NodeLine[], { requests = REQUESTS, pending = 
 
 const PHASE_MARKS: ReadonlyMap<string, PodPhase> = new Map([['~', 'starting'], ['?', 'notReady'], ['!', 'terminating']])
 
-function podOf(line: string): { deployment: string; phase: PodPhase } {
+function podOf(line: string): { deployment: string; version: number; phase: PodPhase } {
   const phase = PHASE_MARKS.get(line.slice(-1))
-  return phase === undefined ? { deployment: line, phase: 'running' } : { deployment: line.slice(0, -1), phase }
+  return phase === undefined ? { deployment: line, version: 1, phase: 'running' } : { deployment: line.slice(0, -1), version: 1, phase }
 }
 
 function repeat<T>(count: number, value: T): T[] {
@@ -74,21 +74,21 @@ export const SMALL_SAMPLE: InsideSample = {
 export const STATE_SAMPLES: readonly InsideSample[] = [
   {
     caption: '다섯 상태: 노드 1 의 앞에서부터 Running 1/1(찬 상자) · Running 0/1(빈 상자) · ContainerCreating(빗금) · Terminating(회색 점선), 떠 있는 것이 Pending. 클러스터를 골라 모두 진하다',
-    data: clusterOf([[API, 'api?', 'api~', 'api!'], [API, API, API, WORKER]], { picked: null, pending: [{ deployment: API, count: 2 }], waitingFor: 'nodes', states: ALL_STATES }),
+    data: clusterOf([[API, 'api?', 'api~', 'api!'], [API, API, API, WORKER]], { picked: null, pending: [{ deployment: API, version: 1, count: 2 }], waitingFor: 'nodes', states: ALL_STATES }),
   },
   {
     caption: '다섯 상태의 옅은 것: api 를 골라 노드 1 의 worker 가 옅고, 노드 2 의 api 는 진하다',
-    data: clusterOf([[WORKER, 'worker?', 'worker~', 'worker!'], [API, 'api?', 'api~', 'api!']], { requests: { [API]: REQUESTS[API], [WORKER]: { cpu: 250, memory: 1024 } }, pending: [{ deployment: API, count: 1 }, { deployment: WORKER, count: 1 }], waitingFor: 'nodes', states: ALL_STATES }),
+    data: clusterOf([[WORKER, 'worker?', 'worker~', 'worker!'], [API, 'api?', 'api~', 'api!']], { requests: { [API]: REQUESTS[API], [WORKER]: { cpu: 250, memory: 1024 } }, pending: [{ deployment: API, version: 1, count: 1 }, { deployment: WORKER, version: 1, count: 1 }], waitingFor: 'nodes', states: ALL_STATES }),
   },
   { caption: 'ContainerCreating 은 빗금의 빈 상자다. 클러스터를 골라 모두 진하다', data: clusterOf([[API, 'api~', 'worker~'], [API, WORKER], [WORKER, WORKER, 'worker~']], { picked: null }) },
   { caption: 'api 가 무너짐: 도는 파드만 빨갛다', data: clusterOf([[API, API, WORKER], [API, 'api~', WORKER], [API, WORKER]], { down: API, utilizations: [1.8, 0.33] }) },
   {
     caption: '노드 셋째가 뜨는 중: 기다리는 파드가 떠 있다(api 셋은 진하게, worker 둘은 옅게)',
-    data: clusterOf([[API, API, API, API], [API, WORKER, WORKER], STARTING], { pending: [{ deployment: API, count: 3 }, { deployment: WORKER, count: 2 }], waitingFor: 'starting' }),
+    data: clusterOf([[API, API, API, API], [API, WORKER, WORKER], STARTING], { pending: [{ deployment: API, version: 1, count: 3 }, { deployment: WORKER, version: 1, count: 2 }], waitingFor: 'starting' }),
   },
-  { caption: '노드 최대에 걸림', data: clusterOf(repeat(3, repeat(4, API)), { pending: [{ deployment: API, count: 12 }], waitingFor: 'nodes', utilizations: [1, 0] }) },
-  { caption: '노드보다 큰 파드 하나', data: clusterOf([[API, API]], { pending: [{ deployment: WORKER, count: 1 }], waitingFor: 'oversized', picked: null }) },
-  { caption: '노드 2 를 고름: 판의 둘레에 선, 다른 노드와 떠 있는 파드는 옅다', data: clusterOf([[API, API, WORKER], [API, WORKER, WORKER], [API, API, API, API]], { picked: null, pending: [{ deployment: API, count: 2 }], waitingFor: 'nodes' }), pickedNode: 2 },
+  { caption: '노드 최대에 걸림', data: clusterOf(repeat(3, repeat(4, API)), { pending: [{ deployment: API, version: 1, count: 12 }], waitingFor: 'nodes', utilizations: [1, 0] }) },
+  { caption: '노드보다 큰 파드 하나', data: clusterOf([[API, API]], { pending: [{ deployment: WORKER, version: 1, count: 1 }], waitingFor: 'oversized', picked: null }) },
+  { caption: '노드 2 를 고름: 판의 둘레에 선, 다른 노드와 떠 있는 파드는 옅다', data: clusterOf([[API, API, WORKER], [API, WORKER, WORKER], [API, API, API, API]], { picked: null, pending: [{ deployment: API, version: 1, count: 2 }], waitingFor: 'nodes' }), pickedNode: 2 },
   { caption: '노드가 하나도 없음', data: clusterOf([]) },
 ]
 
@@ -120,10 +120,10 @@ export const LARGE_GONE_SAMPLE: InsideSample = {
 
 export const OVER_SAMPLE: InsideSample = {
   caption: '그리는 끝을 넘음: 파드 스물인 노드, 노드 마흔, 자리 없는 파드 열둘',
-  data: clusterOf([repeat(20, API), ...repeat(39, [API, API, WORKER, WORKER])], { requests: { [API]: TINY, [WORKER]: TINY }, pending: [{ deployment: API, count: 12 }], waitingFor: 'nodes', utilizations: [1, 0.55] }),
+  data: clusterOf([repeat(20, API), ...repeat(39, [API, API, WORKER, WORKER])], { requests: { [API]: TINY, [WORKER]: TINY }, pending: [{ deployment: API, version: 1, count: 12 }], waitingFor: 'nodes', utilizations: [1, 0.55] }),
 }
 
 // "노드가 뜸 → 파드가 놓임"의 앞과 뒤
-export const MOVE_BEFORE = clusterOf([[API, API, API, API], [API, API, API, WORKER], STARTING, STARTING], { pending: [{ deployment: API, count: 6 }], waitingFor: 'starting', utilizations: [1, 0.33] })
+export const MOVE_BEFORE = clusterOf([[API, API, API, API], [API, API, API, WORKER], STARTING, STARTING], { pending: [{ deployment: API, version: 1, count: 6 }], waitingFor: 'starting', utilizations: [1, 0.33] })
 export const MOVE_AFTER = clusterOf([[API, API, API, API], [API, API, API, WORKER], repeat(4, 'api~'), repeat(2, 'api~')], { utilizations: [0.6, 0.33] })
 

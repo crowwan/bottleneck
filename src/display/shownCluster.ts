@@ -20,6 +20,7 @@ export type ShownCluster = { readonly cluster: ClusterResult; readonly region: R
 
 // pickedId: 고른 요소의 id. 그 리전의 Deployment 가 아니거나 없으면 클러스터 전체로 본다. 그 리전에 Deployment 가 하나도 없으면 null.
 // 볼 Deployment 가 이 리전의 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것, 다른 리전에서 옮겨 온 것) 다음 한 걸음의 모습이다: 고른 것이 그렇거나, 전체로 볼 때는 모두가 그럴 때.
+// "지금 배포"를 누른 뒤 아직 걸음이 없을 때도 그렇다(SPEC-024). 장애 중인 리전은 다음 걸음에도 멈춰 있어 그대로다
 // 다른 리전으로 옮겨 간 Deployment 가 결과에 남아 있어도 그렇다(지운 것은 고리가 바로 뺀다)
 export function createShownClusterReader(): (pickedId: string | null, architectures: ClusterArchitectures, result: SimResult) => ShownCluster | null {
   // 다음 걸음의 모습은 부를 때마다 새로 계산하므로 아키텍처와 결과가 그대로면 앞의 것을 쓴다(값이 그대로인데 다시 그리지 않게)
@@ -36,7 +37,8 @@ export function createShownClusterReader(): (pickedId: string | null, architectu
     const regionNow = new Map(current.elements.map((element) => [element.id, regionIdOf(element)]))
     const here = new Set(deploymentsIn(stepped, regionId).map(({ id }) => id))
     const hasLeft = [...here].some((id) => (regionNow.get(id) ?? regionId) !== regionId)
-    const inResult = !hasLeft && (picked.length > 0 ? picked : deployments).some(({ id }) => here.has(id) && typeof result.elements.get(id)?.unplaced === 'number')
+    const isRolloutWaiting = !result.outages.has(regionId) && deployments.some(({ id }) => result.requestedRollouts.has(id))
+    const inResult = !hasLeft && !isRolloutWaiting && (picked.length > 0 ? picked : deployments).some(({ id }) => here.has(id) && typeof result.elements.get(id)?.unplaced === 'number')
     const cluster = inResult ? result.clusters.get(regionId) : nextClusterOf(architectures, result)
     const drawn = inResult ? stepped : current
     const region = drawn.regions.find(({ id }) => id === regionId)

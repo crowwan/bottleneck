@@ -11,6 +11,7 @@ import {
   type Connection,
   type Kind,
   type NodeSettings,
+  type RolloutSettings,
   type RoutingPolicy,
   type SimElement,
 } from '../sim/architecture'
@@ -835,6 +836,7 @@ describe('SPEC-009 복제', () => {
         readyTime: 7,
         terminationTime: 9,
       },
+      rollout: { enabled: true, start: 90, maxSurge: 50, maxUnavailable: 0 },
     }
     const edited = applyAll(BASE, [{ type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }]).architecture
 
@@ -1291,5 +1293,40 @@ describe('SPEC-020 리전 장애 — 명령', () => {
       expect(elementById(succeeded(applyCommand(SPLIT, setCheck(threshold), START)).architecture, 'dns').settings).toEqual({ policy: 'failover', healthCheck: { enabled: false, interval: 10, threshold } })
     }
     for (const threshold of [0, 11, 2.5]) expect(applyCommand(SPLIT, setCheck(threshold), START)).toEqual({ ok: false, reason: 'outOfRange', field: 'healthCheck.threshold' })
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 고치는 명령', () => {
+  const START = firstUnusedNumber(BASE)
+  const setRollout = (rollout: Partial<RolloutSettings>, architecture = BASE): EditCommand => {
+    const element = elementById(architecture, 'api')
+    if (element.kind !== 'compute' || element.settings.rollout === null) throw new Error('배포가 없는 요소다')
+    return { type: 'setSettings', id: 'api', change: { kind: 'compute', settings: { ...element.settings, rollout: { ...element.settings.rollout, ...rollout } } } }
+  }
+  const rolloutOf = (architecture: Architecture) => {
+    const element = elementById(architecture, 'api')
+    return element.kind === 'compute' ? element.settings.rollout : null
+  }
+
+  it('AC-1 배포를 켜고 값을 바꾸면 되돌리기 한 단계이고, 되돌리면 앞의 문서다', () => {
+    const result = edit(createEditor(BASE), setRollout({ enabled: true, start: 90, maxSurge: 50, maxUnavailable: 0 }))
+    if (!result.ok) throw new Error(result.reason)
+    expect(rolloutOf(result.editor.present)).toEqual({ enabled: true, start: 90, maxSurge: 50, maxUnavailable: 0 })
+    expect(undo(result.editor).present).toEqual(BASE)
+  })
+
+  it('AC-4 둘 다 0% 는 받지 않는다', () => {
+    expect(applyCommand(BASE, setRollout({ maxSurge: 0, maxUnavailable: 0 }), START)).toEqual({ ok: false, reason: 'rolloutStuck', field: 'rollout.maxSurge' })
+    for (const only of [{ maxSurge: 0 }, { maxUnavailable: 0 }]) expect(applyCommand(BASE, setRollout(only), START).ok).toBe(true)
+  })
+
+  it('시험 길이를 줄여 배포의 시작이 길이를 넘으면 시작을 새 길이로 맞추고, 되돌리면 둘 다 돌아온다. 맞출 것이 없으면 요소는 그대로다', () => {
+    const long = { ...BASE, duration: 600 }
+    const late = succeeded(applyCommand(long, setRollout({ start: 400 }, long), START)).architecture
+    const result = edit(createEditor(late), { type: 'setDuration', duration: 300 })
+    if (!result.ok) throw new Error(result.reason)
+    expect(rolloutOf(result.editor.present)?.start).toBe(300)
+    expect(undo(result.editor).present).toEqual(late)
+    expect(succeeded(applyCommand(long, { type: 'setDuration', duration: 300 }, START)).architecture.elements).toBe(long.elements)
   })
 })

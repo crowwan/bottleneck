@@ -26,6 +26,7 @@ describe('디자인 카탈로그', () => {
       '흐르는 점',
       '놓기 줄',
       '설정 패널',
+      '배포',
       '고른 상태',
       '잇기',
       '＋와 종류 판',
@@ -188,6 +189,15 @@ describe('디자인 카탈로그', () => {
     expect(section.getAllByTestId('connection').map((line) => line.getAttribute('data-outage'))).toEqual([null, 'failing', 'failing', 'cut'])
     expect(section.getAllByRole('switch', { name: '장애' }).map((toggle) => toggle.matches(':checked'))).toEqual([false, true, true])
     expect(section.getByText('서울 · EKS 클러스터 · 장애')).toBeInTheDocument()
+  })
+
+  it('SPEC-024 묶음 "배포"를 끈 것과, 켜서 진행 중인 것으로 보인다', () => {
+    render(<Catalog />)
+    const section = within(screen.getByRole('region', { name: '배포' }))
+
+    expect(section.getAllByRole('switch', { name: '배포' }).map((toggle) => toggle instanceof HTMLInputElement && toggle.checked)).toEqual([false, true])
+    expect(section.getByRole('button', { name: '지금 배포' })).not.toHaveAttribute('aria-disabled')
+    expect(section.getByRole('button', { name: '배포 중' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('SPEC-020 그래프의 장애를 끝까지 · 돌아옴 · 넷 다 · 짧은 것 · 돌리기 전 · 낮은 트래픽과 좁은 띠로 보인다', () => {

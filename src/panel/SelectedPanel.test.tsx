@@ -704,7 +704,7 @@ describe('SPEC-003 설정 패널: 요소 — 이름과 제품', () => {
     fireEvent.change(within(panel()).getByRole('combobox', { name: '제품' }), { target: { value: 'lambda' } })
 
     const after = elementOf(store, 'api')
-    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, requests: { cpu: 450, memory: 1024 }, autoscale: null })
+    expect(after.settings).toEqual({ count: 1000, concurrency: 1, workTime: 0.2, requests: { cpu: 450, memory: 1024 }, autoscale: null, rollout: null })
     expect(after).toMatchObject({ name: 'API 서버', x: before.x, y: before.y })
     expect(store.get().present.connections).toBe(BASELINE_ARCHITECTURE.connections)
     expect(numberFields()).toEqual([
@@ -1183,5 +1183,79 @@ describe('SPEC-018 리전마다 그리기 — 연결의 카드', () => {
     connectionPanel('abroad', { ...twoRegions(), connections: [createConnection('abroad', 'korea', 'virginia-alb')] })
     expect(within(panel()).getByText('리전 사이 177ms')).toBeVisible()
     expect(within(panel()).getByText(MEASURED)).toHaveTextContent('사용자와 리전 사이도 리전끼리의 값으로 봅니다')
+  })
+})
+
+describe('SPEC-024 롤링 배포 — 카드의 묶음 "배포"', () => {
+  const toggle = () => within(panel()).getByRole('switch', { name: '배포' })
+  const enterValue = (label: string, value: string) => {
+    type(label, value)
+    enter(label)
+  }
+
+  it('AC-1 Deployment 의 카드에 접힌 묶음으로 있고, 켜면 시작이 생긴다. 접힌 한 줄이 값을 따른다', () => {
+    renderPanel('api')
+    expect(head('배포')).toHaveAttribute('aria-expanded', 'false')
+    expect(head('배포')).toHaveAccessibleDescription('25% · 25%')
+    toggleGroup('배포')
+    expect(toggle()).not.toBeChecked()
+    expect(labelsIn('배포')).toEqual(['maxSurge', 'maxUnavailable'])
+    expect(within(panel()).getByText('시작을 바꾸면 처음부터 다시 돕니다')).toBeVisible()
+
+    fireEvent.click(toggle())
+    expect(labelsIn('배포')).toEqual(['시작', 'maxSurge', 'maxUnavailable'])
+    toggleGroup('배포')
+    expect(head('배포')).toHaveAccessibleDescription('1:00 · 25% · 25%')
+  })
+
+  it('AC-1 켜고 값을 고치면 저마다 되돌리기 한 단계이고, 되돌리면 돌아온다', () => {
+    const { store } = renderPanel('api')
+    toggleGroup('배포')
+    fireEvent.click(toggle())
+    enterValue('시작', '95')
+    enterValue('maxSurge', '50')
+    enterValue('maxUnavailable', '0')
+    expect(settingsOf(store, 'api').rollout).toEqual({ enabled: true, start: 95, maxSurge: 50, maxUnavailable: 0 })
+    expect(steps(store)).toBe(4)
+    for (let count = 0; count < 4; count += 1) act(() => store.update(undo))
+    expect(settingsOf(store, 'api').rollout).toEqual(PRODUCTS.eks.settings.rollout)
+    expect(toggle()).not.toBeChecked()
+  })
+
+  it('받지 않는 시작을 알리는 문장의 끝은 그 문서의 시험 길이다', () => {
+    const { store } = renderPanel('api')
+    toggleGroup('배포')
+    fireEvent.click(toggle())
+    enterValue('시작', '301')
+    expect(within(panel()).getByText('0~300 사이의 정수만 받습니다')).toBeVisible()
+    enterValue('maxSurge', '12.5')
+    expect(within(panel()).getByText('0~100 사이의 정수만 받습니다')).toBeVisible()
+    expect(steps(store)).toBe(1)
+  })
+
+  it('AC-4 둘 다 0% 는 받지 않고 까닭이 칸 아래에 뜬다', () => {
+    const { store } = renderPanel('api')
+    toggleGroup('배포')
+    enterValue('maxSurge', '0')
+    enterValue('maxUnavailable', '0')
+    expect(within(panel()).getByText('maxSurge 와 maxUnavailable 이 둘 다 0 일 수는 없습니다')).toBeVisible()
+    expect(textbox('maxUnavailable')).toBeInvalid()
+    expect(settingsOf(store, 'api').rollout).toMatchObject({ maxSurge: 0, maxUnavailable: 25 })
+  })
+
+  it('스위치와 두 값에 포커스가 가면 뜻이 한 줄로 뜬다', () => {
+    renderPanel('api')
+    toggleGroup('배포')
+    fireEvent.focus(toggle())
+    expect(toggle()).toHaveAccessibleDescription(/롤링 업데이트/)
+    fireEvent.focus(textbox('maxSurge'))
+    expect(textbox('maxSurge')).toHaveAccessibleDescription(/올림한다/)
+    fireEvent.focus(textbox('maxUnavailable'))
+    expect(textbox('maxUnavailable')).toHaveAccessibleDescription(/내림한다/)
+  })
+
+  it('Lambda 의 카드에는 없다', () => {
+    renderPanel('worker')
+    expect(within(panel()).queryByRole('group', { name: '배포' })).not.toBeInTheDocument()
   })
 })

@@ -12,6 +12,8 @@ const ko = {
   notReady: '컨테이너는 떴지만 준비 확인(readinessProbe)을 지나기 전이다. Service 가 아직 요청을 보내지 않는다',
   ready: '준비 확인을 지났다(Ready). Service 가 요청을 보낸다',
   terminating: '지워지는 중이다. 요청은 받지 않고, 끝날 때까지 노드의 자리를 차지한다',
+  maxSurge: '배포 중에 replicas 보다 더 띄울 수 있는 파드의 수. 비율은 올림한다',
+  maxUnavailable: '배포 중에 준비되지 않아도 되는 파드의 수. 비율은 내림한다',
 }
 
 const en = {
@@ -25,6 +27,8 @@ const en = {
   notReady: 'The container is running but has not passed its readiness probe. The Service does not send it requests yet',
   ready: 'Passed its readiness probe (Ready). The Service sends it requests',
   terminating: 'Being deleted. It receives no requests and holds its room on the node until it is gone',
+  maxSurge: 'How many pods a rollout may run above replicas. The percentage rounds up',
+  maxUnavailable: 'How many pods may be not ready during a rollout. The percentage rounds down',
 } satisfies typeof ko
 
 export const k8sWords = wordsOf({ ko, en })

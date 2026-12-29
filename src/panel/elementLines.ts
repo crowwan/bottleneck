@@ -5,7 +5,7 @@
 import { nodePriceText, withHourlyPrice } from '../cost/costText'
 import { locationLabel } from '../display/locations'
 import { K8S_WORDS, type K8sWord } from '../display/k8sWords'
-import { perSecond } from '../display/format'
+import { formatElapsed, perSecond } from '../display/format'
 import { resourceText } from '../display/resourceText'
 import type { EditCommand } from '../edit/commands'
 import { policyLabel } from '../element/kinds'
@@ -31,6 +31,7 @@ import {
   type NodeSettings,
   type PodRequests,
   type PodScaleMethod,
+  type RolloutSettings,
   type SimElement,
 } from '../sim/architecture'
 import { CHECK_INTERVALS, DNS_TTL, failoverSecondsOf, type HealthCheck } from '../sim/failover'
@@ -51,13 +52,14 @@ export type NumberLine<Change = KindSettings> = {
   // 숫자 칸 위에 슬라이더를 더 두는가: 개수(0 ~ 처음 값의 4배), 비율(0~100%). 없으면 null
   readonly slider: 'count' | 'percent' | null
   readonly value: number // 아키텍처 값
-  readonly max?: number // 표의 범위보다 작은 끝. 문서의 다른 값이 정할 때만(장애의 시작은 시험 길이까지, SPEC-020)
+  readonly max?: number // 표의 범위보다 작은 끝. 문서의 다른 값이 정할 때만(장애와 배포의 시작은 시험 길이까지, SPEC-020 · 024)
   change(value: number): Change
 }
 
 export type SwitchLine<Change = KindSettings> = {
   readonly type: 'switch'
   readonly label: string
+  readonly hint?: string // 레이블에 올리면 뜨는 설명
   readonly checked: boolean
   change(checked: boolean): Change
 }
@@ -77,7 +79,7 @@ export type SelectLine = {
 
 // 접는 묶음의 열쇠(SPEC-014 "카드"의 표). 펼침을 이것으로 기억한다: 글자와 떨어져 있어 언어를 바꿔도 펼친 채다(SPEC-021).
 // 'work'(처리)는 종류가 달라도 같은 열쇠라 펼침이 이어진다
-export type GroupKey = 'work' | 'requests' | 'pods' | 'lifecycle' | 'nodes' | 'check' | 'call'
+export type GroupKey = 'work' | 'requests' | 'pods' | 'lifecycle' | 'rollout' | 'nodes' | 'check' | 'call'
 
 // 접는 묶음(SPEC-008): 접히면 제목과 한 줄 요약. 묶음 안에 묶음은 두지 않는다
 export type GroupLine<Change = KindSettings> = {
@@ -89,14 +91,17 @@ export type GroupLine<Change = KindSettings> = {
   readonly lines: readonly FieldLine<Change>[]
 }
 
-export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<Change> | SelectLine | NoteLine
+// "지금 배포" 단추가 놓이는 자리(SPEC-024). 도는 계산을 읽고 고리를 고치는 것이라 받는 쪽이 그린다(LiveRolloutButton)
+export type RolloutButtonLine = { readonly type: 'rolloutButton' }
+
+export type FieldLine<Change = KindSettings> = NumberLine<Change> | SwitchLine<Change> | SelectLine | NoteLine | RolloutButtonLine
 
 // Route 53 의 리전마다의 줄(SPEC-019)이 놓이는 자리. 가는 양이 도는 계산의 것이라 줄은 받는 쪽이 그린다(LiveRouteRows). 여기서는 다른 줄과의 차례만 정한다
 export type RoutesLine = { readonly type: 'routes' }
 
 export type PanelLine<Change = KindSettings> = FieldLine<Change> | GroupLine<Change> | RoutesLine
 
-type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'hint' | 'learn' | 'unit' | 'value' | 'change'> & {
+type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'hint' | 'learn' | 'unit' | 'value' | 'max' | 'change'> & {
   slider?: NumberLine['slider']
 }
 
@@ -110,8 +115,8 @@ export function hasProductField(kind: Kind): boolean {
 }
 
 // 묶음 밖의 줄이 늘 보이는 칸이다(제품까지 셋을 넘지 않는다).
-// instanceType 은 클러스터의 것이다: Deployment 의 요청량이 노드 하나에 몇 개 놓이는지 말하는 데 쓴다
-export function linesOf(element: SimElement, instanceType: InstanceType): PanelLine[] {
+// instanceType 은 클러스터의 것이다: Deployment 의 요청량이 노드 하나에 몇 개 놓이는지 말하는 데 쓴다. duration 은 시험 길이다: 배포의 시작의 끝이다
+export function linesOf(element: SimElement, instanceType: InstanceType, duration: number): PanelLine[] {
   const words = panelWords()
   switch (element.kind) {
     // 트래픽의 양과 모양은 조작 조각에서 고친다(SPEC-014)
@@ -133,7 +138,7 @@ export function linesOf(element: SimElement, instanceType: InstanceType): PanelL
       ]
     }
     case 'compute':
-      return computeLines(element, instanceType)
+      return computeLines(element, instanceType, duration)
     case 'queue': {
       const { settings } = element
       return [
@@ -269,8 +274,8 @@ const NODE_METHOD_NAMES: { readonly [Method in NodeScaleMethod]: string } = { ka
 
 type ChangeCompute = (change: Partial<ComputeSettings>) => KindSettings
 
-// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 묶음 "처리" · "요청량" · "파드 확장" · "파드의 한살이". Lambda 는 노드에 놓이지 않고 자동 확장이 없어 앞의 둘만
-function computeLines(element: ComputeElement, instanceType: InstanceType): PanelLine[] {
+// 컴퓨트: 개수(슬라이더, Deployment 면 replicas), 묶음 "처리" · "요청량" · "파드 확장" · "파드의 한살이" · "배포". Lambda 는 노드에 놓이지 않고 자동 확장이 없어 앞의 둘만
+function computeLines(element: ComputeElement, instanceType: InstanceType, duration: number): PanelLine[] {
   const { id, settings } = element
   const words = panelWords()
   const compute: ChangeCompute = (change) => ({ kind: 'compute', settings: { ...settings, ...change } })
@@ -282,6 +287,7 @@ function computeLines(element: ComputeElement, instanceType: InstanceType): Pane
     ]),
     ...(isDeployment(element) ? [requestGroup(settings.requests, instanceType, compute)] : []),
     ...(settings.autoscale === null ? [] : [podGroup(id, settings.autoscale, compute), lifecycleGroup(settings.autoscale, compute)]),
+    ...(settings.rollout === null ? [] : [rolloutGroup(settings.rollout, duration, compute)]),
   ]
 }
 
@@ -347,6 +353,28 @@ function lifecycleGroup(autoscale: AutoscaleSettings, compute: ChangeCompute): G
   }
 }
 
+// 묶음 "배포"(SPEC-024): maxSurge · maxUnavailable 과 "지금 배포"는 스위치와 상관없이 있다
+function rolloutGroup(rollout: RolloutSettings, duration: number, compute: ChangeCompute): GroupLine {
+  const words = panelWords()
+  const change = (values: Partial<RolloutSettings>) => compute({ rollout: { ...rollout, ...values } })
+  const percent = (key: 'maxSurge' | 'maxUnavailable') =>
+    numberLine({ field: `rollout.${key}`, ...labelOf(K8S_WORDS[key]), unit: '정수%', value: rollout[key], change: (value) => change({ [key]: value }) })
+  return {
+    type: 'group',
+    key: 'rollout',
+    title: words.groups.rollout,
+    summary: rolloutSummary(rollout),
+    lines: [
+      { type: 'switch', label: words.groups.rollout, hint: words.rolloutHint, checked: rollout.enabled, change: (enabled) => change({ enabled }) },
+      ...(rollout.enabled ? [numberLine({ field: 'rollout.start', label: words.rolloutStart, unit: '초', value: rollout.start, max: duration, change: (start) => change({ start }) })] : []),
+      percent('maxSurge'),
+      percent('maxUnavailable'),
+      { type: 'note', text: words.rolloutRestarts },
+      { type: 'rolloutButton' },
+    ],
+  }
+}
+
 // 클러스터를 고른 카드의 줄(SPEC-010, SPEC-014): 인스턴스 종류와 그 값의 두 줄, 묶음 "노드 확장". 숫자 줄은 값 하나만 바꾼 노드 설정 통째로를 돌려준다. region: 어느 리전(id)의 클러스터인가(SPEC-018)
 export function clusterLines(region: string, nodes: NodeSettings): PanelLine<NodeSettings>[] {
   const words = panelWords()
@@ -394,6 +422,10 @@ export function podSummary({ enabled, method, targetUtilization, perPod, interva
 
 export function lifecycleSummary({ startupTime, readyTime, terminationTime }: Pick<AutoscaleSettings, LifecycleValue>): string {
   return panelWords().lifecycleSummary(summaryNumber(startupTime + readyTime, '초'), summaryNumber(terminationTime, '초'))
+}
+
+export function rolloutSummary({ enabled, start, maxSurge, maxUnavailable }: RolloutSettings): string {
+  return [...(enabled ? [formatElapsed(start)] : []), summaryNumber(maxSurge, '정수%'), summaryNumber(maxUnavailable, '정수%')].join(' · ')
 }
 
 export function nodeSummary({ method, startupTime }: NodeSettings): string {

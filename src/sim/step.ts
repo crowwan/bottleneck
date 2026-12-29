@@ -2,6 +2,7 @@
 //   createState(아키텍처) → 처음 상태, step(아키텍처, 상태) → 다음 상태, readResult(상태) → 결과
 // 계산 고리는 하나 더 쓴다: withoutRemoved(아키텍처, 상태) → 지운 요소를 잊은 상태(걸음 없이 지웠다 되돌릴 때)
 // 바꾼 흔적(SPEC-015)도 하나 더 쓴다: withoutWaiting(아키텍처, 상태) → 대기열에서 기다리던 것을 비운 상태(걸음의 계산은 그대로다)
+// "지금 배포"(SPEC-024)도 고리만 쓴다: withRollout(상태, 요소 id) → 다음 걸음에 배포가 시작할 상태
 // 걸음마다의 일(SPEC-023)도 고리만 쓴다: readHappenings(상태) → 그 상태를 만든 걸음에 클러스터에 일어난 일. 결과(SimResult)는 프레임마다 하나라 거기 실으면 사이의 걸음이 빠진다
 // 상태는 바꾸지 않고 새 값을 돌려준다. 난수와 진짜 시계를 쓰지 않아 같은 입력이면 같은 출력이다
 import { isInRegion, type Architecture, type Connection, type ConnectionMode, type SimElement } from './architecture'
@@ -11,6 +12,7 @@ import type { ClusterResult, Clock } from './cluster'
 import type { Happening } from './happenings'
 import { healthsAt, outagesAt, regionClock, type RegionHealths } from './outage'
 import type { Route, RouteRatios } from './routes'
+import type { RolloutReading } from './rollout'
 import { capacityOf, handleInflow, outgoingRatios, workTimeOf, type OutgoingRatio } from './rules'
 import { sourceRateAt } from './shape'
 import { judgeStatuses, NO_STATUSES, OK, type DownRole, type Statuses, type Status } from './status'
@@ -38,6 +40,7 @@ export type ElementResult = {
   readonly unplaced: number | null // 자리 없는 파드 수(Pending). Deployment(EKS)가 아니면 null
   readonly terminating: number | null // 지워지는 중인(Terminating) 파드 수. replicas(위의 넷을 더한 것)에 들지 않는다. Deployment(EKS)가 아니면 null
   readonly canGrow: boolean // 늘어날 것이 남아 있는가(SPEC-006 "늘리는 동안의 표시"). Deployment 가 아니면 false
+  readonly rollout: RolloutReading | null // 진행 중이거나 마지막으로 끝난 배포(SPEC-024). 배포한 적이 없거나 Deployment 가 아니면 null
   readonly status: Status // 괜찮음 · 아슬아슬 · 무너짐 (status.ts)
   readonly downAt: number | null // 무너짐이 된 시각(초). 무너짐이 아니면 null
   readonly downRole: DownRole | null // 무너짐일 때만: 원인, 또는 따라 무너짐과 따라간 원인들
@@ -88,6 +91,7 @@ export type SimResult = {
   readonly health: ReadonlyMap<string, RegionHealths> // Route 53(요소 id)마다, 이은 리전(id)마다의 건강함. 상태 확인이 꺼져 있으면 늘 건강함이다
   // 리전(id)마다 그 클러스터의 노드와 거기 놓인 파드(SPEC-010·018). Deployment 가 없는 리전은 들어 있지 않다. 모습이 그대로인 걸음에는 앞 걸음과 같은 ClusterResult 다
   readonly clusters: ReadonlyMap<string, ClusterResult>
+  readonly requestedRollouts: ReadonlySet<string> // "지금 배포"를 눌러 다음 걸음을 기다리는 Deployment(요소 id). 장애 중인 리전의 것은 끝날 때까지 기다린다
 }
 
 // 계산 중의 요소 상태: 결과의 흐름 값. 문제 신호와 상태는 SimState.statuses 에 따로 둔다
@@ -107,13 +111,14 @@ export type SimState = {
   readonly health: ReadonlyMap<string, RegionHealths>
   // 장애로 멈춘 요소마다 이번 걸음에 온 양(초당). 모두 실패한다. elements 에는 멈추기 전의 값이 그대로 있어, 장애가 끝난 걸음이 거기서 잇는다
   readonly stopped: ReadonlyMap<string, number>
+  readonly requestedRollouts: ReadonlySet<string> // SimResult 의 것과 같다
   readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
 }
 
-type Reading = Pick<ElementResult, 'count' | 'starting' | 'notReady' | 'unplaced' | 'terminating' | 'canGrow'>
+type Reading = Pick<ElementResult, 'count' | 'starting' | 'notReady' | 'unplaced' | 'terminating' | 'canGrow' | 'rollout'>
 
 // 컴퓨트가 아닌 요소
-const NO_READING: Reading = { count: null, starting: null, notReady: null, unplaced: null, terminating: null, canGrow: false }
+const NO_READING: Reading = { count: null, starting: null, notReady: null, unplaced: null, terminating: null, canGrow: false, rollout: null }
 
 const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }
 
@@ -162,6 +167,7 @@ export function createState(architecture: Architecture): SimState {
     outages,
     health: healthsAt(architecture, 0),
     stopped: new Map([...stoppedIn(architecture, outages)].map((id) => [id, 0] as const)),
+    requestedRollouts: NONE,
     statuses: judgeStatuses(architecture, { elements, queues }, NO_STATUSES, 0),
   }
 }
@@ -200,6 +206,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
     utilization: previous.elements.get(element.id)?.utilization ?? null,
     backlog: backlogOf(element, topology, previous),
     inFlight: inFlightOf(previous.elements.get(element.id)),
+    rolloutRequested: previous.requestedRollouts.has(element.id),
   }), outages)
 
   // 2. 발생원에서 시작해 연결 방향 순서로
@@ -317,6 +324,7 @@ export function step(architecture: Architecture, previous: SimState): SimState {
     outages,
     health: healthsAt(architecture, time),
     stopped,
+    requestedRollouts: previous.requestedRollouts.size === 0 ? NONE : new Set([...previous.requestedRollouts].filter((id) => stoppedIds.has(id))),
     statuses: judgeStatuses(architecture, { elements, queues }, previous.statuses, time, stoppedIds),
   }
 }
@@ -343,6 +351,7 @@ export function withoutRemoved(architecture: Architecture, state: SimState): Sim
     outages: outagesAt(architecture, state.steps * STEP_SECONDS),
     health: healthsAt(architecture, state.steps * STEP_SECONDS),
     stopped: kept(state.stopped),
+    requestedRollouts: new Set([...state.requestedRollouts].filter((id) => ids.has(id))),
     statuses: { elements: kept(elements), firstDown: firstDown !== null && ids.has(firstDown) ? firstDown : null },
   }
 }
@@ -356,6 +365,11 @@ export function withoutWaiting(architecture: Architecture, state: SimState): Sim
     elements.set(id, { ...(state.elements.get(id) ?? idle), queue: 0, serviceTime, responseTime: serviceTime })
   }
   return { ...state, elements }
+}
+
+// "지금 배포"(SPEC-024): 다음 걸음에 그 Deployment(요소 id)의 배포를 시작하라. 진행 중이면 그 걸음이 받지 않는다
+export function withRollout(state: SimState, id: string): SimState {
+  return { ...state, requestedRollouts: new Set([...state.requestedRollouts, id]) }
 }
 
 // 상태에서 화면이 읽을 결과를 꺼낸다
@@ -381,6 +395,7 @@ export function readResult(state: SimState): SimResult {
       unplaced: element.unplaced,
       terminating: element.terminating,
       canGrow: element.canGrow,
+      rollout: element.rollout,
       ...(state.statuses.elements.get(id) ?? OK),
     })
   }
@@ -395,6 +410,7 @@ export function readResult(state: SimState): SimResult {
     outages: state.outages,
     health: state.health,
     clusters: new Map([...state.clusters].map(([region, { result }]) => [region, result])),
+    requestedRollouts: state.requestedRollouts,
   }
 }
 

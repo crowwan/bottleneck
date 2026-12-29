@@ -4,7 +4,7 @@
 // 부하 테스트의 끝도 여기서 안다(SPEC-005 "모양이 끝나면"): 시험 길이의 걸음에서 스스로 멈추고, 길이·모양이 바뀌면 처음부터 돈다
 import { connectedSourcesOf, type Architecture } from '../sim/architecture'
 import { timedValuesChanged } from '../sim/outage'
-import { createState, readHappenings, readResult, step, STEP_SECONDS, withoutRemoved, withoutWaiting, type Happenings, type SimResult, type SimState } from '../sim/step'
+import { createState, readHappenings, readResult, step, STEP_SECONDS, withoutRemoved, withoutWaiting, withRollout, type Happenings, type SimResult, type SimState } from '../sim/step'
 
 // 한 프레임에 도는 걸음의 끝. 넘게 밀린 시간은 버린다(화면이 얼지 않게, 스펙 "예외와 경계 상황").
 // 16배는 60프레임에서 5~6 걸음, 30프레임에서 10~11 걸음이라 여기에 걸리지 않는다. 걸리는 것은 그보다 긴 멈춤이다
@@ -57,6 +57,9 @@ export type SimLoop = {
   // 지운 요소는 걸음을 기다리지 않고 상태와 결과에서 바로 뺀다(알리지 않는다). 멈춘 채 되돌려도 처음 상태에서 시작한다.
   // 길이나 장애 · 상태 확인의 값(SPEC-020)이 바뀌었거나, 시각이 길이에 닿은 뒤 모양이 바뀌었으면 시각과 대기열을 0 으로(멈춤·빠르기는 그대로, SPEC-005)
   setArchitecture(architecture: Architecture): void
+  // "지금 배포"(SPEC-024): 다음 걸음에 그 Deployment(요소 id)의 배포가 시작한다. 아키텍처를 고치지 않아 되돌리기에 들지 않고 처음부터 다시 돌면 없던 일이 된다.
+  // 바로 알린다: 멈춘 동안에는 결과의 requestedRollouts 를 보고 화면이 다음 한 걸음(getNextResult)의 모습을 보인다
+  startRollout(elementId: string): void
   setSpeed(speed: number): void
   setRunning(running: boolean): void // 끝난 뒤의 true 는 "끝 값으로 이어 가기": 다시 스스로 멈추지 않는다
   reset(): void // 처음부터: 시각과 대기열을 0 으로. 끝나서 멈춘 채였으면 바로 돈다
@@ -198,6 +201,11 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
         finished = false
         notify()
       }
+    },
+    startRollout(elementId) {
+      state = withRollout(state, elementId)
+      result = readResult(state)
+      notify()
     },
     setSpeed(next) {
       speed = next

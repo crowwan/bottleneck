@@ -53,7 +53,7 @@ export function podNamesOf({ runs, replicaSet, deployment }: EventPods, limit: n
   return names
 }
 
-// 한 리전의 한 걸음에 일어난 일 → 줄, 일어난 차례. 같은 reason 이고 파드의 이름만 다른 것은 한 줄이다
+// 한 리전의 한 걸음에 일어난 일 → 줄, 일어난 차례. 같은 reason 이고 같은 ReplicaSet 의 파드의 이름만 다른 것은 한 줄이다
 export function linesOf(architecture: Architecture, regionId: string, happenings: readonly Happening[]): StepLine[] {
   const code = architecture.regions.find(({ id }) => id === regionId)?.code
   if (code === undefined) throw new Error(`문서에 없는 리전의 일이다: ${regionId}`)
@@ -81,7 +81,7 @@ type PodDraft = Head & { readonly pods: readonly PodRun[]; readonly replicaSet: 
 type Draft = ObjectDraft | PodDraft
 
 function keyOf(draft: Draft): string {
-  return 'pods' in draft ? [draft.reason, draft.deployment, draft.message('')].join('\n') : [draft.reason, draft.object, draft.message].join('\n')
+  return 'pods' in draft ? [draft.reason, draft.replicaSet, draft.message('')].join('\n') : [draft.reason, draft.object, draft.message].join('\n')
 }
 
 // before: 이 걸음에 이미 있는, 이것과 묶일 줄
@@ -113,14 +113,14 @@ function draftsOf(happening: Happening, context: Context): Draft[] {
     case 'rescaled':
       return [rescaleDraft(happening, context)]
     case 'replicasChanged': {
-      const { deployment, from, to } = happening
+      const { deployment, version, from, to } = happening
       const name = nameOf(context, deployment)
       return [
         {
           subject: { type: 'deployment', id: deployment },
           reason: 'ScalingReplicaSet',
           object: `deployment/${name}`,
-          message: `Scaled ${to > from ? 'up' : 'down'} replica set ${replicaSetNameOf(name, deployment)} from ${from} to ${to}`,
+          message: `Scaled ${to > from ? 'up' : 'down'} replica set ${replicaSetNameOf(name, deployment, version)} from ${from} to ${to}`,
         },
       ]
     }
@@ -167,8 +167,8 @@ function nameOf({ names }: Context, deployment: string): string {
   return name
 }
 
-function podDraft(reason: EventReason, { deployment, pods }: { readonly deployment: string; readonly pods: readonly PodRun[] }, context: Context, message: (pod: string) => string): PodDraft {
-  return { subject: { type: 'deployment', id: deployment }, reason, pods, deployment, replicaSet: replicaSetNameOf(nameOf(context, deployment), deployment), message }
+function podDraft(reason: EventReason, { deployment, version, pods }: { readonly deployment: string; readonly version: number; readonly pods: readonly PodRun[] }, context: Context, message: (pod: string) => string): PodDraft {
+  return { subject: { type: 'deployment', id: deployment }, reason, pods, deployment, replicaSet: replicaSetNameOf(nameOf(context, deployment), deployment, version), message }
 }
 
 function nodeDraft(reason: EventReason, node: number, code: RegionCode, message: string): ObjectDraft {

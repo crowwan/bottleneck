@@ -81,7 +81,7 @@ export type EditCommand =
   | { readonly type: 'setInstanceType'; readonly region: string; readonly instanceType: InstanceType }
   // 그 리전의 클러스터의 노드 설정 바꾸기(SPEC-010). 통째로 준다
   | { readonly type: 'setNodes'; readonly region: string; readonly nodes: NodeSettings }
-  // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 그 길이 뒤에 시작하던 장애는 시작을 그 길이로 맞춘다(SPEC-020). 모양은 setSettings(발생원)로 바꾼다
+  // 시험 길이 바꾸기(SPEC-005). 고를 수 있는 길이(DURATIONS)가 아니면 unknownDuration. 그 길이 뒤에 시작하던 장애와 배포는 시작을 그 길이로 맞춘다(SPEC-020 · 024). 모양은 setSettings(발생원)로 바꾼다
   | { readonly type: 'setDuration'; readonly duration: number }
   | { readonly type: 'setConnectionValues'; readonly id: string; readonly values: ConnectionValues }
   // 정책에 딸린 값(SPEC-019). 둘 다 Route 53 에서 나가는 연결에만, 아니면 kindMismatch. 정책 자체는 setSettings 로 바꾼다
@@ -586,14 +586,20 @@ function withOutage({ id, code, cluster }: Region, outage: Outage | null): Regio
   return outage === null ? { id, code, cluster } : { id, code, cluster, outage }
 }
 
-// 짧아진 길이 뒤에 시작하는 장애는 시작을 그 길이로 맞춘다. 막으면 까닭이 다른 카드에 있어 왜 안 바뀌는지 알 수 없다
+// 짧아진 길이 뒤에 시작하는 장애와 배포는 시작을 그 길이로 맞춘다. 막으면 까닭이 다른 카드에 있어 왜 안 바뀌는지 알 수 없다
+// 맞출 것이 없으면 리전과 요소는 앞의 객체 그대로다
 function withDuration(architecture: Architecture, duration: number): Architecture {
-  const isLate = (outage: Outage) => outage.start > duration
-  if (!architecture.regions.some(({ outage }) => outage !== undefined && isLate(outage))) return { ...architecture, duration }
-  const regions = architecture.regions.map((region) =>
-    region.outage !== undefined && isLate(region.outage) ? { ...region, outage: { ...region.outage, start: duration } } : region,
-  )
-  return { ...architecture, duration, regions }
+  const isLate = (timed: { readonly start: number } | null | undefined) => timed != null && timed.start > duration
+  const regions = architecture.regions.some(({ outage }) => isLate(outage))
+    ? architecture.regions.map((region) => (region.outage !== undefined && isLate(region.outage) ? { ...region, outage: { ...region.outage, start: duration } } : region))
+    : architecture.regions
+  const elements = architecture.elements.some((element) => element.kind === 'compute' && isLate(element.settings.rollout))
+    ? architecture.elements.map((element): SimElement => {
+        if (element.kind !== 'compute' || element.settings.rollout === null || !isLate(element.settings.rollout)) return element
+        return { ...element, settings: { ...element.settings, rollout: { ...element.settings.rollout, start: duration } } }
+      })
+    : architecture.elements
+  return { ...architecture, duration, regions, elements }
 }
 
 function setConnectionValues(architecture: Architecture, id: string, values: ConnectionValues, nextId: number): CommandResult {

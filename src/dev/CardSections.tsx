@@ -13,6 +13,7 @@ import { LiveClusterGroup } from '../panel/LiveClusterGroup'
 import { LiveClusterLists } from '../panel/LiveClusterLists'
 import { LiveNodePanel } from '../panel/LiveNodePanel'
 import { LiveBadge, LiveNow } from '../panel/LiveNow'
+import { LiveRolloutButton } from '../panel/LiveRolloutButton'
 import { LiveRouteRows } from '../panel/LiveRouteRows'
 import { createPanelActions } from '../panel/panelActions'
 import { SelectedPanel } from '../panel/SelectedPanel'
@@ -103,6 +104,7 @@ export function PickedCard({ selection, inside = false, architecture = EXAMPLE }
         </>
       }
       routes={id !== null && <LiveRouteRows loop={loop} architecture={present} dnsId={id} actions={actions} />}
+      rolloutButton={deployment !== null && <LiveRolloutButton loop={loop} elementId={deployment.id} />}
       clusterCounts={clusterCountsText(1, 16)}
       regionCost="시간당 $0.30"
       onPickCluster={noop}
