@@ -217,9 +217,10 @@ describe('SPEC-006 클러스터 — 화면이 읽을 모습', () => {
   it('AC-12 노드의 파드는 놓인 차례다: 자리를 잃었다가 다시 놓인 앞 파드가 뒤에 온다', () => {
     // 노드 1·2 가 찬 뒤 노드 3 에 새 파드가 놓이고, 노드 2 의 자리를 잃은 파드가 노드 3 에 나중에 놓인 모습
     const state: ClusterState = {
-      pods: [{ deployment: 'api', node: 3, placedAt: 50, startedAt: 650, readyAt: 650 }, { deployment: 'api', node: 3, placedAt: 10, startedAt: 20, readyAt: 20 }],
+      pods: [{ deployment: 'api', serial: 1, node: 3, placedAt: 50, startedAt: 650, readyAt: 650 }, { deployment: 'api', serial: 2, node: 3, placedAt: 10, startedAt: 20, readyAt: 20 }],
       nodes: [{ number: 3, readyAt: 0, emptySince: null }],
       nextNumber: 4,
+      nextSerial: 3,
     }
     expect(read(state, NODES, podMax, 100, null).cluster.nodes[0].pods.map(({ phase }) => phase)).toEqual(['running', 'starting'])
   })

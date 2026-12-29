@@ -27,6 +27,15 @@ export function fits(room: Room, requests: PodRequests): boolean {
   return fitOf(room, requests).count > 0
 }
 
+// 파드 하나를 놓기에 모자란 것 모두(fits 와 같은 판정). 들어가면 빈 목록이다
+export function lacksOf(room: Room, requests: PodRequests): Fit['limitedBy'][] {
+  const lacks: Fit['limitedBy'][] = []
+  if (room.cpu < requests.cpu) lacks.push('cpu')
+  if (room.memory < requests.memory) lacks.push('memory')
+  if (room.pods < 1) lacks.push('pods')
+  return lacks
+}
+
 // 요청량 합이 used 인 파드 pods 개를 놓고 남는 양
 export function roomAfter(room: Room, used: PodRequests, pods: number): Room {
   return { cpu: room.cpu - used.cpu, memory: room.memory - used.memory, pods: room.pods - pods }

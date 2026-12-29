@@ -4,7 +4,7 @@
 // 부하 테스트의 끝도 여기서 안다(SPEC-005 "모양이 끝나면"): 시험 길이의 걸음에서 스스로 멈추고, 길이·모양이 바뀌면 처음부터 돈다
 import { connectedSourcesOf, type Architecture } from '../sim/architecture'
 import { timedValuesChanged } from '../sim/outage'
-import { createState, readResult, step, STEP_SECONDS, withoutRemoved, withoutWaiting, type SimResult, type SimState } from '../sim/step'
+import { createState, readHappenings, readResult, step, STEP_SECONDS, withoutRemoved, withoutWaiting, type Happenings, type SimResult, type SimState } from '../sim/step'
 
 // 한 프레임에 도는 걸음의 끝. 넘게 밀린 시간은 버린다(화면이 얼지 않게, 스펙 "예외와 경계 상황").
 // 16배는 60프레임에서 5~6 걸음, 30프레임에서 10~11 걸음이라 여기에 걸리지 않는다. 걸리는 것은 그보다 긴 멈춤이다
@@ -31,8 +31,17 @@ export type SimLoopOptions = {
   onRunningChange?: (running: boolean) => void
 }
 
+// 클러스터에 무슨 일이 있던 걸음 하나(SPEC-023)
+export type EventfulStep = {
+  readonly time: number // 그 걸음의 시각(초). 화면의 지난 시간이다(장애로 늦은 리전의 시계가 아니다)
+  readonly architecture: Architecture // 그 걸음을 간 아키텍처
+  readonly happenings: Happenings // 리전(id)마다, 비어 있지 않다
+}
+
 export type SimLoop = {
   subscribe(listener: () => void): () => void
+  // 일이 있던 걸음마다 부른다. 한 프레임에 여러 걸음을 가도 하나씩, 그 프레임의 알림(subscribe)보다 먼저다
+  subscribeSteps(listener: (step: EventfulStep) => void): () => void
   getResult(): SimResult // 알리거나 요소를 지운 아키텍처를 받을 때까지 같은 객체
   isFinished(): boolean // 부하 테스트가 끝나서 멈춰 있는가. 바뀌면 subscribe 로 알린다
   getArchitecture(): Architecture
@@ -68,9 +77,19 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
   let carry = 0 // 걸음이 되지 못하고 남은 계산 시간(초)
   let stopListening: (() => void) | null = null
   const listeners = new Set<() => void>()
+  const stepListeners = new Set<(step: EventfulStep) => void>()
 
   function notify(): void {
     for (const listener of listeners) listener()
+  }
+
+  function walk(): void {
+    state = step(architecture, state)
+    if (stepListeners.size === 0) return
+    const happenings = readHappenings(state)
+    if (happenings.size === 0) return
+    const eventful = { time: state.steps * STEP_SECONDS, architecture, happenings }
+    for (const listener of stepListeners) listener(eventful)
   }
 
   function publish(): void {
@@ -102,7 +121,7 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
       const untilStop = stepsUntilStop()
       const steps = Math.min(due, MAX_STEPS_PER_FRAME, untilStop)
       carry = steps < due ? 0 : Math.max(0, carry - steps * STEP_SECONDS)
-      for (let i = 0; i < steps; i += 1) state = step(architecture, state)
+      for (let i = 0; i < steps; i += 1) walk()
       if (steps === untilStop) {
         running = false
         finished = true
@@ -140,6 +159,10 @@ export function createSimLoop(initial: Architecture, options: SimLoopOptions): S
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
+    },
+    subscribeSteps(listener) {
+      stepListeners.add(listener)
+      return () => stepListeners.delete(listener)
     },
     getResult: () => result,
     isFinished: () => finished,
