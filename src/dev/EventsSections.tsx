@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { EventLine } from '../events/eventsStore'
 import { linesOf } from '../events/lines'
+import { EventMarks } from '../graph/EventMarks'
+import { OverviewGraph } from '../graph/OverviewGraph'
 import { EventsGroup } from '../panel/EventsGroup'
 import { SettingsPanel } from '../panel/SettingsPanel'
 import type { GroupFolds } from '../panel/useGroupFolds'
@@ -9,6 +11,7 @@ import { FIRST_VERSION } from '../sim/cluster'
 import { exampleById } from '../sim/examples'
 import type { Happening } from '../sim/happenings'
 import { CardFrame } from './CardSections'
+import { AXIS, BROKEN, BROKEN_NOW, OVERVIEW_LABEL } from './graphSamples'
 import { Section } from './Section'
 
 // 카드의 묶음 "Events"(SPEC-023)의 줄 견본. 일은 여기서 적은 것이고 글자는 앱과 같은 길로 만든다
@@ -33,8 +36,41 @@ const WARNING = linesAt(75, [
 const REPEATED = linesAt(90, [{ type: 'nodeCapped', ...pods(7, 1), method: 'clusterAutoscaler' }], { last: 215, count: 13 })
 const MANY = Array.from({ length: 40 }, (_, index) => linesAt(80 + index, [{ type: 'nodeReady', node: index + 1 }])).flat()
 
+const noop = () => undefined
 const OPEN: GroupFolds = { isOpen: (key) => key === 'events', toggle: () => undefined }
 const FOLDED: GroupFolds = { ...OPEN, isOpen: () => false }
+
+// 그래프의 표식(SPEC-023): 1:15 은 Warning 이 든 것, 1:16 은 거기 모이고, 1:20 과 1:30 은 Normal, 2:00 은 넷을 넘는 것
+const MARKED = [...NORMAL, ...WARNING, ...linesAt(76, [{ type: 'started', ...pods(5, 1) }]), ...linesAt(80, [{ type: 'started', ...pods(6, 1) }]), ...linesAt(90, [{ type: 'nodeReady', node: 2 }])]
+const CROWDED = linesAt(120, [
+  { type: 'nodeReady', node: 3 },
+  { type: 'rescaled', deployment: 'api', method: 'utilization', from: 8, to: 9 },
+  { type: 'replicasChanged', deployment: 'api', version: FIRST_VERSION, from: 8, to: 9 },
+  { type: 'placed', ...pods(9, 1), node: 3 },
+  { type: 'notPlaced', ...pods(10, 1), upNodes: 3, shortage: { cpu: 3, memory: 0, pods: 0 }, tooLarge: false },
+])
+
+export function EventMarksSection() {
+  return (
+    <Section title="그래프의 표식">
+      <p className="catalog-caption">
+        Events 가 남은 시각의 세모(그래프 판에만). 빨강은 Warning 이 든 것. 올리거나 Tab 으로 들어가 ← → 로 옮기면 시각과 reason 들이 한 줄로 뜬다. 클러스터가 하나인 것, 리전이 둘이라 두 줄인 것
+      </p>
+      <div className="catalog-graph-sheet">
+        <OverviewGraph label={OVERVIEW_LABEL} data={BROKEN} now={BROKEN_NOW} eventRows={1} eventMarks={<EventMarks axis={AXIS} regions={[{ id: 'seoul', name: null }]} lines={[[...MARKED, ...CROWDED]]} onPick={noop} />} />
+      </div>
+      <div className="catalog-graph-sheet">
+        <OverviewGraph
+          label={OVERVIEW_LABEL}
+          data={BROKEN}
+          now={BROKEN_NOW}
+          eventRows={2}
+          eventMarks={<EventMarks axis={AXIS} regions={[{ id: 'seoul', name: '서울' }, { id: 'virginia', name: '버지니아' }]} lines={[MARKED, [...NORMAL, ...CROWDED]]} onPick={noop} />}
+        />
+      </div>
+    </Section>
+  )
+}
 
 export function EventsSections() {
   return (
@@ -44,27 +80,27 @@ export function EventsSections() {
       </p>
       <div className="catalog-floor catalog-edit">
         <Sample title="접힌 한 줄">
-          <EventsGroup lines={[...NORMAL, ...WARNING]} folds={FOLDED} />
-          <EventsGroup lines={NORMAL} folds={FOLDED} />
-          <EventsGroup lines={[]} folds={FOLDED} />
+          <EventsGroup lines={[...NORMAL, ...WARNING]} folds={FOLDED} onLearn={noop} />
+          <EventsGroup lines={NORMAL} folds={FOLDED} onLearn={noop} />
+          <EventsGroup lines={[]} folds={FOLDED} onLearn={noop} />
         </Sample>
         <Sample title="Normal">
-          <EventsGroup lines={NORMAL} folds={OPEN} />
+          <EventsGroup lines={NORMAL} folds={OPEN} onLearn={noop} />
         </Sample>
         <Sample title="묶인 줄">
-          <EventsGroup lines={GROUPED} folds={OPEN} />
+          <EventsGroup lines={GROUPED} folds={OPEN} onLearn={noop} />
         </Sample>
         <Sample title="Warning">
-          <EventsGroup lines={WARNING} folds={OPEN} />
+          <EventsGroup lines={WARNING} folds={OPEN} onLearn={noop} />
         </Sample>
         <Sample title="되풀이한 줄">
-          <EventsGroup lines={REPEATED} folds={OPEN} />
+          <EventsGroup lines={REPEATED} folds={OPEN} onLearn={noop} />
         </Sample>
         <Sample title="서른을 넘는 목록">
-          <EventsGroup lines={MANY} folds={OPEN} />
+          <EventsGroup lines={MANY} folds={OPEN} onLearn={noop} />
         </Sample>
         <Sample title="없음">
-          <EventsGroup lines={[]} folds={OPEN} />
+          <EventsGroup lines={[]} folds={OPEN} onLearn={noop} />
         </Sample>
       </div>
     </Section>

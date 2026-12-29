@@ -39,7 +39,7 @@ import '../App.css'
 import { CardSections } from './CardSections'
 import { ClusterSections } from './ClusterSections'
 import { CostSections } from './CostSections'
-import { EventsSections } from './EventsSections'
+import { EventMarksSection, EventsSections } from './EventsSections'
 import { FloatingSections } from './FloatingSections'
 import { DiagramFrameSection, FrameSections } from './FrameSections'
 import { InsideSections } from './InsideSections'
@@ -465,6 +465,7 @@ export function Catalog() {
       <FloatingSections />
       <InsideSections />
       <EventsSections />
+      <EventMarksSection />
     </main>
   )
 }

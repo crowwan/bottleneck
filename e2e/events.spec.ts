@@ -93,6 +93,7 @@ for (const language of ['ko', 'en'] as const) {
     await page.keyboard.press('Enter')
     const count = await rows(page).count()
     expect(count).toBeGreaterThan(10)
+    await page.keyboard.press('Tab') // 머리의 알아보기 단추
     await page.keyboard.press('Tab')
     await expect(rows(page).first()).toBeFocused()
     for (let index = 1; index < count; index += 1) {
@@ -130,6 +131,7 @@ test('SPEC-023 AC-14 고른 Deployment 의 Events 에서 ↑ ↓ 로 옮기는 �
   await openRun(page, 'ko')
   await blockNamed(page, 'API 서버').click()
   await openGroupNamed(page, 'Events')
+  await page.keyboard.press('Tab') // 머리의 알아보기 단추
   await page.keyboard.press('Tab')
   for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp']) await page.keyboard.press(key)
   await expect(rows(page).nth(1)).toBeFocused()

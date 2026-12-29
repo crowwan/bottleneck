@@ -112,7 +112,8 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: var(--graph-text-h) minmax(0, 3fr) minmax(0, 2fr) var(--graph-text-h);
+  /* 눈금 글자의 줄은 Events 의 표식이 두 줄 이상(리전마다 하나, SPEC-023)일 때 그만큼 높다. 첫 줄은 칸과 글자 사이의 빈 곳에 든다 */
+  grid-template-rows: var(--graph-text-h) minmax(0, 3fr) minmax(0, 2fr) calc(var(--graph-text-h) + max(0, var(--event-rows, 0) - 1) * var(--event-row-h));
   row-gap: var(--space-stack-tight);
 }
 
@@ -307,7 +308,7 @@
   stroke: none;
 }
 
-.graph-with-outage {
+.graph-layers {
   position: relative;
   flex: none;
 }
@@ -344,6 +345,53 @@
 
 .outage-mark:is(:hover, :focus-visible)::before {
   border-left-style: solid;
+}
+
+/* Events 의 표식들(SPEC-023): 그래프 위의 층. 표식 말고는 포인터를 받지 않는다 */
+.event-marks {
+  pointer-events: none;
+  border-radius: var(--radius-sm);
+}
+
+/* 표식 하나: 아래 칸의 바닥을 가리키는 세모. 리전마다 한 줄씩 아래로.
+ * 받는 곳은 제 줄부터 눈금 글자의 끝까지이고 아래 줄이 위에 온다. 폭은 24px 이되 이웃을 덮지 않는다 */
+.event-mark {
+  touch-action: pan-y;
+  position: absolute;
+  z-index: var(--event-row);
+  grid-row: 4;
+  top: calc(var(--event-row) * var(--event-row-h) - var(--space-stack-tight));
+  bottom: 0;
+  width: min(calc(var(--space-gutter) * 2), var(--event-room));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.event-mark[data-warning] {
+  color: var(--color-down);
+}
+
+.event-mark::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--event-mark-w);
+  height: var(--event-mark-h);
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: translateX(-50%);
+  transform-origin: top;
+}
+
+.event-mark:is(:hover, :focus-visible)::before {
+  transform: translateX(-50%) scale(1.5);
 }
 
 /* 노드가 뜬 시각(SPEC-006): 시각 이름표의 줄과 위 칸을 지나는 가는 점선, 글자는 시각 이름표의 줄에 */

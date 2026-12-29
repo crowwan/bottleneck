@@ -58,7 +58,7 @@ function sections(): string[] {
   return within(body())
     .getAllByRole('group')
     .filter((group) => group.parentElement === body())
-    .map((group) => group.getAttribute('aria-label') ?? within(group).getByRole('button').textContent?.replace(/▾.*/, '') ?? '')
+    .map((group) => group.getAttribute('aria-label') ?? within(group).getAllByRole('button')[0].textContent?.replace(/▾.*/, '') ?? '')
 }
 
 // 묶음 밖에서 늘 보이는 칸(글자 칸 · 고르는 칸)의 이름과, 접힌 묶음의 이름과 요약

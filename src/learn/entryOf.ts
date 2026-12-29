@@ -39,6 +39,9 @@ export const ENTRY_OF_OUTAGE: EntryId = 'failover'
 export const ENTRY_OF_POD_LIFECYCLE: EntryId = 'podLifecycle'
 export const ENTRY_OF_READINESS: EntryId = 'readinessProbe'
 
+/** 카드의 묶음 "Events"의 항목(SPEC-023) */
+export const ENTRY_OF_EVENTS: EntryId = 'events'
+
 /** 클러스터의 항목 */
 export const ENTRY_OF_CLUSTER: EntryId = 'eks'
 

@@ -111,7 +111,7 @@ import { LiveOutageFailures } from './region/LiveOutageFailures'
 import { createPanelActions } from './panel/panelActions'
 import { SelectedPanel } from './panel/SelectedPanel'
 import { createTipStore } from './tip/tipStore'
-import { useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
+import { EVENTS_GROUP, useGroupFolds, type GroupFolds } from './panel/useGroupFolds'
 import { Summary, SummaryPiece, SummaryPieceView } from './summary/Summary'
 import './App.css'
 
@@ -763,6 +763,22 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
     next?.focus()
   }
 
+  // 그래프의 표식(SPEC-023)이 설 클러스터들. 안에서는 그 화면의 클러스터 것만이다: 표식을 누르면 그 화면의 카드에 보인다
+  const markedRegions = architecture.regions
+    .filter(({ id }) => (insideRegion === null || id === insideRegion) && deploymentsIn(architecture, id).length > 0)
+    .map(({ id }) => ({ id, name: regionLabelOf(architecture, id) }))
+  // 표식을 눌렀다: 그 리전의 클러스터를 고르고 카드의 묶음 "Events"를 편다. 묶음이 카드의 아래쪽이라 펴기만 하면 줄이 보이지 않아, 머리가 카드의 위에 오게 민다
+  function showEvents(region: string): void {
+    flushSync(() => {
+      if (inside) setInsidePick(CLUSTER_PICK)
+      else editActions.select({ type: 'cluster', region })
+      if (!folds.isOpen(EVENTS_GROUP)) folds.toggle(EVENTS_GROUP)
+    })
+    const body = document.querySelector('.card-body')
+    const group = body?.querySelector('.event-list')?.closest('.panel-fold')
+    if (body && group) body.scrollTop += group.getBoundingClientRect().top - body.getBoundingClientRect().top
+  }
+
   // 숫자 키(SPEC-009): 요소 하나를 골랐으면 그 뒤에 이어 놓고(＋ 와 같은 길), 고른 것이 없거나 리전을 골랐으면 놓기 줄의 단추처럼 놓는다(리전이면 그 리전에).
   // 연결을 골랐으면 그 가운데에 끼운다(SPEC-015).
   // 이을 수 없는 종류면 이유를 알린다. 클러스터나 여럿을 골랐으면 받지 않는다(false). 새 요소는 고른 상태가 되고 포커스도 받는다
@@ -988,7 +1004,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         }
         card={
           insideRegion !== null && pickedNode !== null ? (
-            <LiveNodePanel loop={loop} region={insideRegion} number={pickedNode} events={<LiveEventsGroup key={pickedNode} events={events} region={insideRegion} subject={{ type: 'node', number: pickedNode }} folds={folds} />} folds={folds} onPickCluster={() => pickFromCard(CLUSTER_PICK)} onLearn={onLearnEntry} />
+            <LiveNodePanel loop={loop} region={insideRegion} number={pickedNode} events={<LiveEventsGroup key={pickedNode} events={events} region={insideRegion} subject={{ type: 'node', number: pickedNode }} folds={folds} onLearn={onLearnEntry} />} folds={folds} onPickCluster={() => pickFromCard(CLUSTER_PICK)} onLearn={onLearnEntry} />
           ) : (
             <SelectedPanel
               architecture={architecture}
@@ -1009,7 +1025,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
               }
               graph={picked && <LiveElementGraph loop={loop} history={history} architecture={architecture} picked={picked} />}
               routes={pickedId !== null && <LiveRouteRows loop={loop} architecture={architecture} dnsId={pickedId} actions={panelActions} />}
-              events={clusterRegion !== null && <LiveEventsGroup events={events} region={clusterRegion} subject={pickedDeployment === null ? undefined : { type: 'deployment', id: pickedDeployment.id }} folds={folds} />}
+              events={clusterRegion !== null && <LiveEventsGroup events={events} region={clusterRegion} subject={pickedDeployment === null ? undefined : { type: 'deployment', id: pickedDeployment.id }} folds={folds} onLearn={onLearnEntry} />}
               rollout={pickedDeployment === null ? undefined : rolloutPartsOf(loop, history, pickedDeployment.id)}
               clusterCounts={clusterRegion !== null && <LiveClusterCounts loop={loop} region={clusterRegion} deployments={deploymentsIn(architecture, clusterRegion).length} />}
               regionCost={pickedRegion !== null && <LiveRegionCost costs={costs} architecture={architecture} region={pickedRegion} />}
@@ -1051,7 +1067,7 @@ function LiveView({ loopRef, initial, docParts, name, nameButton, workspace, fra
         graph={
           graphOpen && (
             <Sheet place="graph" id={graphSheetId}>
-              <LiveOverview loop={loop} history={history} read={readOverview} architecture={architecture} />
+              <LiveOverview loop={loop} history={history} read={readOverview} architecture={architecture} eventMarks={markedRegions.length > 0 ? { events, regions: markedRegions, onPick: showEvents } : undefined} />
             </Sheet>
           )
         }
