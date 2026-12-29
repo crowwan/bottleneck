@@ -12,7 +12,7 @@ import { policyLabel } from '../element/kinds'
 import { getLanguage } from '../language/language'
 import { panelWords } from '../language/words/panel'
 import type { EntryId } from '../learn/entries'
-import { ENTRY_OF_HEALTH_CHECK, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_METHOD, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
+import { ENTRY_OF_HEALTH_CHECK, ENTRY_OF_NODE_METHOD, ENTRY_OF_POD_LIFECYCLE, ENTRY_OF_POD_METHOD, ENTRY_OF_READINESS, ENTRY_OF_ROUTING_POLICY } from '../learn/entryOf'
 import {
   INSTANCE_TYPES,
   NODE_SCALE_METHODS,
@@ -46,6 +46,7 @@ export type NumberLine<Change = KindSettings> = {
   readonly field: ValueField // 범위를 찾는 값 이름(src/sim/validate.ts)
   readonly label: string
   readonly hint?: string // 레이블이 쿠버네티스의 말이면 그 설명(SPEC-010 AC-33)
+  readonly learn?: EntryId // 이 값을 알아보는 항목(준비까지). 있으면 레이블 옆에 단추가 있다(SPEC-022)
   readonly unit: Unit
   // 숫자 칸 위에 슬라이더를 더 두는가: 개수(0 ~ 처음 값의 4배), 비율(0~100%). 없으면 null
   readonly slider: 'count' | 'percent' | null
@@ -84,7 +85,7 @@ export type GroupLine<Change = KindSettings> = {
   readonly key: GroupKey
   readonly title: string
   readonly summary: string
-  readonly learn?: EntryId // 묶음의 일을 알아보는 항목(상태 확인). 있으면 머리의 오른쪽 끝에 단추가 있다(SPEC-020)
+  readonly learn?: EntryId // 묶음의 일을 알아보는 항목(상태 확인 · 파드의 한살이). 있으면 머리의 오른쪽 끝에 단추가 있다(SPEC-020)
   readonly lines: readonly FieldLine<Change>[]
 }
 
@@ -95,7 +96,7 @@ export type RoutesLine = { readonly type: 'routes' }
 
 export type PanelLine<Change = KindSettings> = FieldLine<Change> | GroupLine<Change> | RoutesLine
 
-type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'hint' | 'unit' | 'value' | 'change'> & {
+type NumberLineSpec<Change> = Pick<NumberLine<Change>, 'field' | 'label' | 'hint' | 'learn' | 'unit' | 'value' | 'change'> & {
   slider?: NumberLine['slider']
 }
 
@@ -334,14 +335,15 @@ function podLines(id: string, autoscale: AutoscaleSettings, compute: ChangeCompu
 // 묶음 "파드의 한살이"(SPEC-022): 자동 확장을 꺼도 있다. 배포는 자동 확장 없이도 파드를 새로 띄운다
 function lifecycleGroup(autoscale: AutoscaleSettings, compute: ChangeCompute): GroupLine {
   const words = panelWords()
-  const line = (key: LifecycleValue, label: string, hint?: string) =>
-    numberLine({ field: `autoscale.${key}`, label, hint, unit: '초', value: autoscale[key], change: (value) => compute({ autoscale: { ...autoscale, [key]: value } }) })
+  const line = (key: LifecycleValue, label: string, more: Pick<NumberLine, 'hint' | 'learn'> = {}) =>
+    numberLine({ field: `autoscale.${key}`, label, ...more, unit: '초', value: autoscale[key], change: (value) => compute({ autoscale: { ...autoscale, [key]: value } }) })
   return {
     type: 'group',
     key: 'lifecycle',
     title: words.groups.lifecycle,
     summary: lifecycleSummary(autoscale),
-    lines: [line('startupTime', words.podStartup), line('readyTime', words.podReady, words.podReadyHint), line('terminationTime', words.podTermination, words.podTerminationHint)],
+    learn: ENTRY_OF_POD_LIFECYCLE,
+    lines: [line('startupTime', words.podStartup), line('readyTime', words.podReady, { hint: words.podReadyHint, learn: ENTRY_OF_READINESS }), line('terminationTime', words.podTermination, { hint: words.podTerminationHint })],
   }
 }
 

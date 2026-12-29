@@ -28,6 +28,8 @@ const SPEC_TABLE = [
   ['쿠버네티스', 'Cluster Autoscaler', '노드 그룹의 노드 수를 늘리고 줄인다'],
   ['쿠버네티스', 'Karpenter', 'Pending 파드를 보고 맞는 노드를 바로 띄운다'],
   ['쿠버네티스', 'Pending', '만들어졌지만 놓일 노드가 없는 파드'],
+  ['쿠버네티스', '파드의 한살이', '파드가 만들어져 요청을 받고 지워지기까지 거치는 상태'],
+  ['쿠버네티스', '준비 확인', '컨테이너가 요청을 받을 준비가 됐는지를 kubelet 이 주기적으로 묻는다'],
   ['네트워크', '리전', 'AWS 가 데이터 센터를 묶어 둔 지리적 구역'],
   ['네트워크', '가용 영역', '리전 안에서 따로 떨어진 데이터 센터 묶음'],
   ['네트워크', 'VPC', '내 계정만 쓰는 격리된 가상 네트워크'],
@@ -38,8 +40,8 @@ const SPEC_TABLE = [
 ]
 
 describe('SPEC-011 요소 알아보기 — 항목', () => {
-  it('AC-1 SPEC-016 AC-8 SPEC-019 AC-15 SPEC-020 AC-18 항목이 27개이고 "항목"의 표와 묶음 · 이름 · 한 줄 · 차례가 같다', () => {
-    expect(ENTRIES).toHaveLength(27)
+  it('AC-1 SPEC-016 AC-8 SPEC-019 AC-15 SPEC-020 AC-18 SPEC-022 AC-18 항목이 29개이고 "항목"의 표와 묶음 · 이름 · 한 줄 · 차례가 같다', () => {
+    expect(ENTRIES).toHaveLength(29)
     expect(ENTRIES.map(({ group, name, one }) => [learnWords().groups[group], name, one])).toEqual(SPEC_TABLE)
   })
 
@@ -114,8 +116,8 @@ const ENGLISH_ENTRIES = entriesIn('en')
 describe('SPEC-021 영어로 보기 — 알아보기의 글', () => {
   const draft = readLearnDraft('en')
 
-  it('AC-20 영어 글 27개가 영어 원고(docs/learn/entries.en.md)와 모든 칸, 차례까지 같다', () => {
-    expect(ENGLISH_ENTRIES).toHaveLength(27)
+  it('AC-20 영어 글 29개가 영어 원고(docs/learn/entries.en.md)와 모든 칸, 차례까지 같다', () => {
+    expect(ENGLISH_ENTRIES).toHaveLength(29)
     expect(ENGLISH_ENTRIES, '글을 고칠 때는 두 원고부터 고치고 src/learn/entriesEnglish.ts 에 옮긴다').toEqual(parseLearnDraft(draft, 'en'))
   })
 

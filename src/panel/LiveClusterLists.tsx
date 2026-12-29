@@ -24,12 +24,12 @@ export function LiveClusterLists({ loop, region, folds, onPick }: LiveClusterLis
   const [read] = useState(createClusterReader)
   const data = useSimValue(loop, (result) => read(null, clusterArchitecturesOf(loop, region), result))
   if (data === null) return null
-  const { workloads, nodes } = data
+  const { workloads, nodes, states } = data
   return (
     <>
       <PickList
         label={K8S_WORDS.deployment.word}
-        rows={workloads.map((workload) => ({ key: workload.id, name: workload.name, value: podCountsText(workload) }))}
+        rows={workloads.map((workload) => ({ key: workload.id, name: workload.name, value: podCountsText(workload, states) }))}
         onPick={(id) => onPick({ type: 'deployment', id })}
       />
       <FieldGroup title={clusterWords().nodesGroup} fold={{ summary: nodeCountsText(nodes), open: folds.isOpen('nodeList'), onToggle: () => folds.toggle('nodeList') }}>

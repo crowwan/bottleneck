@@ -40,7 +40,7 @@ export function PanelLines<Change extends KindSettings | NodeSettings | Connecti
       return <SwitchField key={line.label} label={line.label} checked={line.checked} onChange={(checked) => actions.edit(commandOf(line.change(checked)))} />
     }
     if (line.type === 'select') return <SelectLineField key={line.label} line={line} actions={actions} onLearn={onLearn} />
-    return <NumberLineField key={line.field} line={line} command={(value) => commandOf(line.change(value))} actions={actions} />
+    return <NumberLineField key={line.field} line={line} command={(value) => commandOf(line.change(value))} actions={actions} onLearn={onLearn} />
   }
   return lines.map(renderLine)
 }

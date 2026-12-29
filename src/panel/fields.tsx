@@ -51,21 +51,22 @@ export function FieldInput({ text, alert, onTextChange, onCommit, onLeave, onCan
 type NumberFieldProps = FieldText & {
   label: string
   hint?: string // 레이블에 올리거나 칸에 포커스가 가면 뜨는 설명 한 줄
+  aside?: ReactNode // 레이블 바로 옆의 단추(준비까지의 알아보기)
   unit?: string // 칸 뒤의 단위 글자(ms, 초, %, 번)
 }
 
 // 숫자 칸: 레이블 왼쪽, 칸과 단위 오른쪽. 알림이 있으면 칸 아래 한 줄
-export function NumberField({ label, hint, unit, ...field }: NumberFieldProps) {
+export function NumberField({ label, hint, aside, unit, ...field }: NumberFieldProps) {
   const ids = useFieldIds()
   return (
     <div className="panel-field">
-      <NumberRow ids={ids} label={label} hint={hint} unit={unit} field={field} />
+      <NumberRow ids={ids} label={label} hint={hint} aside={aside} unit={unit} field={field} />
       <FieldAlert id={ids.alert} alert={field.alert} />
     </div>
   )
 }
 
-type SliderFieldProps = NumberFieldProps & {
+type SliderFieldProps = Omit<NumberFieldProps, 'aside'> & {
   slider: {
     value: number
     max: number // 개수는 처음 값의 4배(숫자 칸에 더 큰 값을 넣으면 늘어난다), 적중률·비율은 100
@@ -264,16 +265,26 @@ function useFieldIds(): FieldIds {
   return { input: `${id}-input`, unit: `${id}-unit`, alert: `${id}-alert` }
 }
 
-type NumberRowProps = { ids: FieldIds; label: string; hint?: string; unit?: string; field: FieldText }
+type NumberRowProps = { ids: FieldIds; label: string; hint?: string; aside?: ReactNode; unit?: string; field: FieldText }
 
 // 레이블과 숫자 칸의 한 줄. 설명이 있으면 레이블에 올릴 때는 포인터 곁에, 칸에 포커스가 가면 줄 옆(패널 밖)에 뜬다
-function NumberRow({ ids, label, hint, unit, field }: NumberRowProps) {
+function NumberRow({ ids, label, hint, aside, unit, field }: NumberRowProps) {
   const { id, anchor, pointer, focus, describedBy } = useWordTip<HTMLDivElement>()
+  const name = (
+    <label htmlFor={ids.input} className="panel-label" data-hint={hint ? true : undefined} {...(hint && pointer)}>
+      <BreakableLabel label={label} />
+    </label>
+  )
   return (
     <div ref={anchor} className="panel-row" {...(hint && focus)}>
-      <label htmlFor={ids.input} className="panel-label" data-hint={hint ? true : undefined} {...(hint && pointer)}>
-        <BreakableLabel label={label} />
-      </label>
+      {aside ? (
+        <span className="panel-label-group">
+          {name}
+          {aside}
+        </span>
+      ) : (
+        name
+      )}
       <NumberInput ids={ids} unit={unit} hintId={describedBy} field={field} />
       {hint && describedBy && <WordTip id={id} hint={hint} anchor={anchor} />}
     </div>

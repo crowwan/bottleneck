@@ -35,6 +35,10 @@ export const ENTRY_OF_HEALTH_CHECK: EntryId = 'healthCheck'
 /** 리전의 카드의 장애 절의 항목(SPEC-020) */
 export const ENTRY_OF_OUTAGE: EntryId = 'failover'
 
+/** Deployment 의 묶음 "파드의 한살이"와 그 안의 "준비까지" 칸의 항목(SPEC-022) */
+export const ENTRY_OF_POD_LIFECYCLE: EntryId = 'podLifecycle'
+export const ENTRY_OF_READINESS: EntryId = 'readinessProbe'
+
 /** 클러스터의 항목 */
 export const ENTRY_OF_CLUSTER: EntryId = 'eks'
 

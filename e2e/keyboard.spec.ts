@@ -11,7 +11,7 @@ import { ringArea } from './focusRing'
 
 const ELEMENT_COUNT = 8
 const BLOCK_W = 116 // --block-w
-const MAX_TABS = 60
+const MAX_TABS = 80
 
 type Box = { x: number; y: number; width: number; height: number }
 
@@ -234,9 +234,9 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     // 이름·Deployment(설명)·지우기·카드의 몸(스크롤)·클러스터(머리·안으로 들어가기)·제품·replicas(칸·슬라이더),
     // 처리(머리·하나당 동시 처리 수·자기 일 시간)·요청량(머리·requests.cpu·requests.memory),
     // 파드 확장(머리·자동 확장·HPA 알아보기·방식·minReplicas·maxReplicas·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림),
-    // 파드의 한살이(머리·파드가 뜨는 시간·준비까지·끝나는 시간),
+    // 파드의 한살이(머리·파드의 한살이 알아보기·파드가 뜨는 시간·준비 확인 알아보기·준비까지·끝나는 시간),
     // 클러스터 설정, 알아보기
-    expect(visited).toBe(31)
+    expect(visited).toBe(33)
   })
 
   test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {
