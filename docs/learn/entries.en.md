@@ -1,6 +1,6 @@
 # 알아보기 원고 — 영어
 
-`entries.md`(한국어)를 옮긴 영어 원고다(SPEC-021). 항목 27개의 차례 · id · 칸이 한국어 원고와 같다. **글을 고칠 때는 두 원고를 같이 고친다.**
+`entries.md`(한국어)를 옮긴 영어 원고다(SPEC-021). 항목 29개의 차례 · id · 칸이 한국어 원고와 같다. **글을 고칠 때는 두 원고를 같이 고친다.**
 
 - 항목 하나는 `## 이름` 으로 시작하고, 칸은 `- 칸 이름: 글` 한 줄이다. 칸의 이름은 한국어 원고의 차례대로 `Alias`(곁이름) · `Summary`(한 줄) · `What it does`(역할) · `When to use it`(언제 쓰나) · `Watch out for`(주의할 점) · `In this app`(이 앱에서는) · `Related`(이어진 항목) · `Docs`(공식 문서)다.
 - `Related` 는 이 원고의 항목 이름을 `, ` 로 나열한다.
@@ -153,7 +153,7 @@
 - What it does: You write replicas, and the controller, through a ReplicaSet, brings the actual pod count to that number. When a pod dies it creates a new one, and when the number changes it creates or removes pods. Changing the pod template (the image, for example) triggers a rolling update that moves to a new ReplicaSet a little at a time.
 - When to use it: Servers that keep no state in the pod: API servers, and workers that take work off a queue. If each pod needs a stable name and disk, use a StatefulSet, and for one pod per node, a DaemonSet.
 - Watch out for: A pod is placed only where a node has room for the CPU and memory it requests (requests). With no room it waits in Pending until nodes are added. Even once placed, it receives traffic only after pulling its image and becoming ready (readiness), so there is a gap between raising replicas and capacity going up. During a rolling update, by default up to 25% of the desired count may be missing (maxUnavailable) or extra (maxSurge).
-- In this app: One pod's capacity is concurrency per pod ÷ time per request, and requests (requests.cpu · requests.memory) only determine the room taken on a node: raising the CPU request does not change capacity. There are no limits. Pod startup time is a single value. Rolling updates, pod crashes and restarts, and readiness failures are not modeled.
+- In this app: One pod's capacity is concurrency per pod ÷ time per request, and requests (requests.cpu · requests.memory) only determine the room taken on a node: raising the CPU request does not change capacity. There are no limits. Starting, becoming ready, and terminating are three values (Pod lifecycle). Rolling updates, pod crashes and restarts, and readiness failures of a pod that was ready are not modeled.
 - Related: Pod, Service, HPA, Pending
 - Docs: [Kubernetes — Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
 
@@ -165,8 +165,8 @@
 - What it does: The smallest deployable unit that Kubernetes creates and manages. One or more containers share network and storage and are always placed together on the same node. Each pod gets its own IP address.
 - When to use it: Creating pods directly is rare: workload objects such as Deployment stamp them out from a template. Putting several containers in one pod is for things that cannot be separated (sidecars such as proxies and log collectors), and anything that must scale independently goes in its own pod.
 - Watch out for: Treat a pod as something that can disappear at any time: when a node is removed or replaced, it is recreated on another node as a new pod with a new IP address. So keep state out of the pod and reach it through a Service. Even with phase Running, a pod receives traffic only once its containers are Ready. Requests determine where the pod fits and differ from actual usage.
-- In this app: A pod has three states: Pending (no room to be placed), ContainerCreating (placed and starting), and Running (counted in capacity). All pods of a Deployment have the same requests, and Running is treated as ready. Crashes and restarts, eviction, and multiple containers are not modeled.
-- Related: Deployment, Node, Pending, Service
+- In this app: A pod has five states: Pending (no room to be placed), ContainerCreating (placed and starting), Running 0/1 (started but not ready), Running 1/1 (ready, counted in capacity), and Terminating (being deleted). All pods of a Deployment have the same requests. Crashes and restarts, eviction, and multiple containers are not modeled.
+- Related: Deployment, Node, Pending, Pod lifecycle
 - Docs: [Kubernetes — Pods](https://kubernetes.io/docs/concepts/workloads/pods/)
 
 ## Node
@@ -189,7 +189,7 @@
 - What it does: Puts an unchanging virtual IP (ClusterIP) and DNS name in front of a set of pods chosen by a label selector. Whenever pods change, the control plane updates EndpointSlices to keep the current list of pod IP addresses, and requests go to the endpoints among them that are ready.
 - When to use it: Always, whenever something calls the pods: a pod's IP address changes each time it is recreated, so it cannot be called directly. To receive traffic from outside the cluster, put a load balancer in front with type LoadBalancer or an Ingress. A worker that only takes work off a queue is never called and needs no Service.
 - Watch out for: An endpoint being ready means "it can accept requests (serving) and is not shutting down (terminating)". When a pod is deleted its endpoint becomes terminating and drops out of the targets, and the containers exit within the termination grace period (30 seconds by default), which is the time in-flight requests have to finish. A Service only distributes requests and does not look at how busy each pod is.
-- In this app: Appears only as "Service N/M" (Running pods / all pods) at the end of calls coming into a Deployment. Incoming volume is split evenly across Running pods. ClusterIP, DNS, and ports, Service types, and per-pod load differences are not modeled.
+- In this app: Appears only as "Service N/M" (ready pods / replicas) at the end of calls coming into a Deployment. Incoming volume is split evenly across ready (Running 1/1) pods, and Terminating pods receive nothing and are not counted. ClusterIP, DNS, and ports, Service types, and per-pod load differences are not modeled.
 - Related: Deployment, Pod, Load balancer · ALB, Call
 - Docs: [Kubernetes — Service](https://kubernetes.io/docs/concepts/services-networking/service/)
 
@@ -201,7 +201,7 @@
 - What it does: Every period (15 seconds by default) it reads metrics, computes desired replicas = ceil(current replicas × current value ÷ target value), and updates replicas. If that ratio is within 10% of 1 it leaves things alone (tolerance). Besides resource metrics such as CPU utilization, it can use custom and external metrics.
 - When to use it: Servers whose load is proportional to CPU utilization or request count. Services whose traffic rises and falls over time and whose pods start within tens of seconds. For workers that should scale on the amount of queued work, KEDA fits.
 - Watch out for: Added pods do work only after they are placed and started, and in between, capacity falls behind. On scale-up, by default it adds at most the larger of 100% of the current count and 4 pods every 15 seconds. On scale-down it follows the highest recommendation of the past 300 seconds and shrinks slowly (stabilization window). Resource metrics such as CPU can only be measured on running pods, so it cannot scale to zero on them: minReplicas 0 works only with object and external metrics (beta as of Kubernetes v1.37).
-- In this app: The only metric is utilization (incoming volume ÷ capacity), and each check looks only at the previous step's value (no averaging over the period). Desired replicas is computed from Running pods, and pods that are starting or Pending count as already created. minReplicas must be at least 1.
+- In this app: The only metric is utilization (incoming volume ÷ capacity), and each check looks only at the previous step's value (no averaging over the period). Desired replicas is computed from ready (Running 1/1) pods, and pods that are starting, not ready, or Pending count as already created. Terminating pods are not counted. minReplicas must be at least 1.
 - Related: Deployment, KEDA, Pending, Karpenter
 - Docs: [Kubernetes — Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)
 
@@ -249,9 +249,33 @@
 - What it does: The state where a pod exists in the API but cannot run yet. For each pod the scheduler filters the nodes that meet its conditions (filtering), scores them (scoring), and binds the pod to one, and if no node qualifies the pod stays unassigned. The most common cause is that no node has room for its requests.
 - When to use it: It is a signal you read, not something you choose. Pending that appears briefly and clears means node scaling is working: Cluster Autoscaler and Karpenter add nodes by watching exactly these pods. If it does not clear, nodes have hit their maximum or no node matching the conditions (nodeSelector, taints, zone) can be created.
 - Watch out for: A Pending pod is not part of capacity, so even though replicas went up, the system can hold no more than before. The cause is written in the scheduler's message shown by `kubectl describe pod`. In terms of the Kubernetes phase, a pod is also Pending while pulling images after being placed on a node, so the PodScheduled condition tells an unplaced pod from a starting one.
-- In this app: Pending is used with one meaning, no node to be placed on, and starting after placement is called ContainerCreating separately. There is one cause too, lack of room: on any node the sum of CPU and memory requests would exceed allocatable or the pod cap would be hit, while a new node is still starting or the node maximum has been reached. Another Deployment taking the room is this same case. A pod whose requests exceed an empty node's allocatable does not trigger a new node and stays Pending.
+- In this app: Pending is used with one meaning, no node to be placed on, and starting after placement is called ContainerCreating separately (the states after that are in Pod lifecycle). There is one cause too, lack of room: on any node the sum of CPU and memory requests would exceed allocatable or the pod cap would be hit, while a new node is still starting or the node maximum has been reached. Another Deployment taking the room is this same case. A pod whose requests exceed an empty node's allocatable does not trigger a new node and stays Pending.
 - Related: Pod, Node, Karpenter, Cluster Autoscaler
 - Docs: [Kubernetes — Scheduler](https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/)
+
+## Pod lifecycle
+
+- id: podLifecycle
+- Alias: Pod lifecycle
+- Summary: The states a pod goes through from creation, to serving requests, to deletion
+- What it does: When a pod is created the scheduler picks a node, the kubelet on that node pulls images and starts the containers, and once the readiness probe passes the pod receives requests from the Service. On deletion it does not vanish at once: it receives a TERM signal, finishes its work, and then exits. The STATUS column of `kubectl get pods` shows where in this process the pod is, and READY shows how many containers are ready.
+- When to use it: It is something you read, not something you choose. When you add pods but capacity does not rise right away, or remove pods but the node does not empty, the state a pod is stuck in tells the cause: `Pending` means no node to be placed on, `ContainerCreating` means pulling images or starting containers, `0/1 Running` means waiting for the readiness probe, and `Terminating` means shutting down.
+- Watch out for: The STATUS text is not the phase. There are only five phases, `Pending`, `Running`, `Succeeded`, `Failed`, and `Unknown`; a pod showing `ContainerCreating` still has phase `Pending`, and `Terminating` is shown for a pod with a `deletionTimestamp`. `Running` only means the containers are running, not that the pod is ready. A pod being deleted is killed if it has not exited within `terminationGracePeriodSeconds` (30 seconds by default), and it holds its room on the node until it is gone.
+- In this app: There are five states: `Pending` (no node to be placed on), `ContainerCreating` (for the pod startup time), `Running 0/1` (for the time to ready), `Running 1/1` (serving requests), and `Terminating` (for the termination time). Only `Running 1/1` pods receive requests, and a `Terminating` pod does not count toward replicas but still holds room on its node. Image pull time is part of the pod startup time, and there are no crash-looping pods (`CrashLoopBackOff`) or init containers.
+- Related: Pod, Pending, Readiness probe, Service
+- Docs: [Kubernetes — Pod Lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/)
+
+## Readiness probe
+
+- id: readinessProbe
+- Alias: readinessProbe
+- Summary: The kubelet periodically checks whether a container is ready to receive requests
+- What it does: The kubelet checks the container periodically using the method in its readinessProbe (an HTTP request, a TCP connection, or a command). When the probe succeeds the pod becomes Ready and is listed as ready in the Service's endpoints; when failures continue it stops being Ready and requests no longer reach it. The container is not restarted: the probe only decides whether requests are sent.
+- When to use it: Add one when the app needs time after the container starts before it can serve. A rolling update removes old pods only after new pods are Ready, so a readiness probe is what keeps it from swapping in pods that cannot serve yet. The defaults are `periodSeconds` 10, `timeoutSeconds` 1, `failureThreshold` 3, `successThreshold` 1, and `initialDelaySeconds` 0.
+- Watch out for: Without a readinessProbe the pod is treated as Ready as soon as the container is running, so requests arrive even if the app cannot serve yet. With one, the pod is not Ready until the first check succeeds. It does a different job from a livenessProbe: a failing liveness probe restarts the container, while a failing readiness probe only stops the requests.
+- In this app: It is folded into one value, the time to ready: the time from the container starting to the first successful check. During it the pod is `Running 0/1` and receives no requests. Zero means there is no readiness probe. A pod that was Ready becoming not Ready again, the probe period and thresholds, and liveness and startup probes are not modeled.
+- Related: Pod lifecycle, Service, Deployment
+- Docs: [Kubernetes — Liveness, Readiness, and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
 
 # Networking
 
