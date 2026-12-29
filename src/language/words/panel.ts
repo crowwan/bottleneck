@@ -70,7 +70,6 @@ const ko = {
   rolloutStart: '시작',
   rolloutRestarts: '시작을 바꾸면 처음부터 다시 돕니다',
   rolloutNow: '지금 배포',
-  rollingOut: '배포 중',
   // 클러스터와 노드
   instanceType: '인스턴스 종류',
   minNodes: '노드 최소',
@@ -162,7 +161,6 @@ const en = {
   rolloutStart: 'Start',
   rolloutRestarts: 'Changing the start restarts the test',
   rolloutNow: 'Roll out now',
-  rollingOut: 'Rolling out',
   instanceType: 'Instance type',
   minNodes: 'Min nodes',
   maxNodes: 'Max nodes',

@@ -8,6 +8,7 @@ export const FILL_STEP = 0.005 // 찬 높이를 끊는 칸. 가장 크게 키워
 export const PENDING_LIFT = 96 // --inside-pending-lift. 판과 파드를 더한 높이(58)보다 한참 위
 
 export const HATCH_STEP = 9 // ContainerCreating 의 빗금 사이
+export const NEW_BAND = { w: 10, inset: 3 } as const // 새 버전의 띠의 폭과, 윤곽을 덮지 않게 양 끝에서 물린 거리(SPEC-024). 작게 맞춰 본 그림(0.4배)에서도 선이 아니라 띠로 보인다
 
 export const PODS_PER_ROW = 4
 export const POD_GAP = 10 // 같은 줄의 파드 사이

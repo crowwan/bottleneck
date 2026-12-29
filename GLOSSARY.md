@@ -138,7 +138,9 @@
 | 모자란다 · 파드 수가 상한에 닿았다 | short of · at max pods per node | Events 의 풀이. 파드를 못 놓은 까닭 |
 | 배포 · 지금 배포 · 배포 중 | Rollout · Roll out now · Rolling out | 카드의 묶음과 스위치, 단추. `maxSurge` · `maxUnavailable` 은 두 언어가 같다(SPEC-024) |
 | 시작 · 시작을 바꾸면 처음부터 다시 돕니다 | Start · Changing the start restarts the test | 배포의 칸과 한 줄 |
-| 옛 버전 · 새 버전 | Old version · New version | 배포 중의 파드 |
+| 옛 버전 · 새 버전 | Old version · New version | 배포 중의 파드. 범례와 "새 버전 3/8" |
+| 아직 배포하지 않았습니다 · 배포에 1분 35초 | No rollout yet · Rollout took 1m 35s | 묶음 "배포"의 맨 위 |
+| 배포 동안 실패한 요청 약 N건 | About N requests failed during the rollout | 리전 장애의 것과 같은 꼴 |
 | 쉬는 중 · 늘리는 중 | Scaled to zero · Scaling up | 배지 |
 | 층: 바깥 · 안, 들어가기 | Diagram · Inside the cluster, Enter cluster | |
 | 문서 · 예시 · 방금 것 · 빈 캔버스 | Document · Examples · Previous document · Blank canvas | |

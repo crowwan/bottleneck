@@ -267,6 +267,42 @@
   bottom: calc((100% + var(--graph-line-w-strong) - var(--space-stack-tight)) * 2 / 5 + var(--space-stack-tight));
 }
 
+/* 배포의 구간(SPEC-024): 요소 그래프의 칸 하나에 회색 면. 장애의 구간과는 색과 빗금으로, 못 따라간 동안의 면(이 위에 그려진다)과는 색과 둘레로 갈린다 */
+.graph-rollout {
+  position: absolute;
+  grid-row: 2 / 3;
+  inset-block: 0;
+  box-sizing: border-box;
+  border-top: var(--graph-line-w-strong) solid var(--color-edge);
+  background: var(--color-rollout);
+}
+
+/* 구간의 글자는 하나뿐이고 자리의 규칙은 장애의 것과 같다 */
+.graph-rollout-word {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateX(min(0%, (1 - var(--outage-at)) * 100cqw - 100%));
+  padding: 0 var(--space-stack-tight);
+  background: var(--color-rollout);
+  color: var(--color-ink-sub);
+  white-space: nowrap;
+}
+
+.graph-rollout[data-word='bottom'] > .graph-rollout-word {
+  top: auto;
+  bottom: 0;
+}
+
+/* 적어 둔 시작: 그 시각이 올 때까지 칸을 지나는 먹 점선 */
+.graph-rollout-start {
+  position: absolute;
+  grid-row: 2 / 3;
+  inset-block: 0;
+  border-left: var(--graph-line-w) dashed var(--color-ink);
+  transform: translateX(-50%);
+}
+
 [data-line='outage'] {
   fill: var(--color-behind);
   stroke: none;

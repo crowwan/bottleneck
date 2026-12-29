@@ -15,11 +15,12 @@ export function InsideSections() {
       <p className="catalog-caption">
         바닥의 띠가 가용 영역, 띠 위의 판이 노드, 판 위의 상자가 파드다. 상자의 찬 높이가 그 Deployment 의 사용률이고, 고르지 않은 Deployment 의 파드는 옅다. 노드의 옆면은 위 막대가 CPU, 아래 막대가 메모리다. 판의 깊이는 노드에 들어갈 수 있는 파드의 수로 정해진다
       </p>
-      <p className="catalog-caption">안에 있는 동안의 경로(리전이 둘 이상이면 리전이 든다)와 파드 · 막대의 범례. 파드의 범례는 준비까지나 끝나는 시간이 있는 문서에만 있고, 말에 올리면 설명이 뜬다</p>
+      <p className="catalog-caption">안에 있는 동안의 경로(리전이 둘 이상이면 리전이 든다)와 파드 · 막대의 범례. 파드의 범례는 준비까지나 끝나는 시간이 있는 문서에만 있고(배포가 진행 중이면 늘, 끝에 "새 버전"), 말에 올리면 설명이 뜬다</p>
       <DocPath name="자동 확장하는 API" place={clusterNameOf(null)} onLeave={() => undefined} />
       <DocPath name="자동 확장하는 API" place={clusterNameOf('버지니아')} onLeave={() => undefined} />
       <div className="catalog-inside">
         <PodLegend states={ALL_STATES} />
+        <PodLegend states={ALL_STATES} rolling />
         <BarLegend />
       </div>
       <Sample sample={SMALL_SAMPLE} />

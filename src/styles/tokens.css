@@ -59,6 +59,8 @@
   --color-behind: #F4D2D2;
   /* 장애의 구간의 면(SPEC-020). 무너짐 빨강을 흰 면에 8% 섞은 단색. 빗금은 --color-behind, 3:1 은 위 끝의 --color-down 선이 지킨다 */
   --color-outage: #FBEDED;
+  /* 배포의 구간의 면(SPEC-024). 문제가 아니라서 회색이다. 옅어서 3:1 은 위 끝의 --color-edge 선이 지킨다 */
+  --color-rollout: var(--color-track);
 
   /* 뜬 창의 뒤 가림(SPEC-007): 먹을 28% 로 깐 막. 글자색이 아니라 뒤를 덮는 막이라 투명도를 쓴다 */
   --color-scrim: rgba(28, 30, 33, 0.28);
@@ -232,6 +234,9 @@
   --pod-gap: 2px;
   --pod-hatch-w: 1.5px;
   --pod-hatch-step: 4px;
+  /* 새 버전의 띠(SPEC-024): 파드 칸의 위 테두리에 더하는 굵기와, 찬 칸에서 그것을 가르는 흰 틈 */
+  --pod-new-h: 2px;
+  --pod-new-gap: 2px;
 
   /* 클러스터 틀(SPEC-010). 안의 옅은 흰 막(바닥의 점이 비친다), 모서리(안의 블록보다 둥글게), 블록과 선 사이, 머리의 높이.
    * 틀의 네모는 src/frames/frameRect.ts 가 같은 값으로 구한다 */
@@ -292,6 +297,8 @@
   --inside-halo-w: 4px;
   /* 고른 노드의 판을 두르는 선. 노드 서른을 한 화면에 줄여도(0.4배쯤) 1px 이 넘게 굵다 */
   --inside-ring-w: 3.5px;
+  /* 새 버전의 띠(SPEC-024)의 둘레 */
+  --inside-new-halo-w: 3px;
   /* 뜨는 중인 판의 높이 ÷ 뜬 판의 높이(insideSize.ts 와 같은 비). 뜨는 중인 판과 떠 있는 상자의 점선, 떠 있는 상자에서 바닥까지의 점선 */
   --inside-plate-low: 0.25;
   --inside-dash: 5px 3.5px;

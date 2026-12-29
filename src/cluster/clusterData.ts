@@ -5,11 +5,13 @@ import type { InstanceType, PodRequests, RegionCode } from '../sim/architecture'
 // 파드의 다섯 상태(SPEC-022): Running 1/1 / ContainerCreating / Running 0/1 / Pending(노드 밖) / Terminating
 export type PodState = 'running' | 'starting' | 'notReady' | 'waiting' | 'terminating'
 
-// 파드 칸 하나. 같은 Deployment 의 같은 상태면 같은 객체다
+// 파드 칸 하나. 같은 Deployment 의 같은 버전의 같은 상태면 같은 객체다
 export type ClusterPod = {
   readonly deployment: string // 어느 Deployment 의 것인가(요소 id). 이름은 같을 수 있어 가르는 것은 늘 이것이다
   readonly workload: string // 그 Deployment 의 이름
   readonly state: PodState
+  readonly version: number // 몇째 버전인가(SPEC-024). 배포마다 하나씩 는다
+  readonly fresh: boolean // 진행 중인 배포의 새 버전인가. 띠를 그린다
   readonly other: boolean // 고른 Deployment 의 것이 아닌가. 옅게 그린다
   readonly down: boolean // 문제 색인가: 진하게 그리는 파드 가운데 무너진 Deployment 의 도는 중
   readonly requests: PodRequests
@@ -43,6 +45,7 @@ export type ClusterData = {
   readonly waiting: number // 클러스터의 자리 없는 파드 수(모든 Deployment)
   readonly waitingPods: readonly ClusterPod[] // 그 가운데 칸으로 그릴 것, 만든 차례. MAX_WAITING_PODS 개까지
   readonly states: readonly PodState[] // 이 문서의 파드에 있을 수 있는 상태, 범례의 차례(SPEC-022). notReady 가 없으면 running 의 말은 "Running 1/1"이 아니라 "Running"이다
+  readonly rolling: boolean // 진행 중인 배포가 있는가. 범례에 "새 버전"(SPEC-024)
   readonly deployments: readonly string[] // 클러스터의 Deployment 들의 id, 요소 목록의 차례. 파드가 없는 것도 있다
   readonly workloads: ReadonlyArray<WorkloadCounts & { readonly id: string }> // 그 Deployment 들의 파드 수, 같은 차례
   readonly hasOthers: boolean // 고른 것 말고 다른 Deployment 가 있는가. 범례에 "다른 워크로드"

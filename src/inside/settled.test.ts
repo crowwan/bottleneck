@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest'
 import type { PodState } from '../cluster/clusterData'
 import { settledIn, type Settled } from './settled'
 
-type Look = { number: number; ready: boolean; pods: { deployment: string; state: PodState }[] }
+type Look = { number: number; ready: boolean; pods: { deployment: string; version: number; state: PodState }[] }
 
-// 파드는 'api:running' 처럼 적는다. 상태를 적지 않으면 도는 중이다
+// 파드는 'api:running' 처럼 적는다. 상태를 적지 않으면 도는 중이고, 둘째 버전이면 'api@2:running' 이다
 const STATES: readonly PodState[] = ['running', 'starting', 'notReady', 'terminating']
 function podOf(text: string) {
-  const [deployment, name] = text.split(':')
-  return { deployment, state: STATES.find((state) => state === name) ?? 'running' }
+  const [pod, name] = text.split(':')
+  const [deployment, version = '1'] = pod.split('@')
+  return { deployment, version: Number(version), state: STATES.find((state) => state === name) ?? 'running' }
 }
 const node = (number: number, pods: readonly string[] = [], ready = true): Look => ({ number, ready, pods: pods.map(podOf) })
 const after = (...looks: ReadonlyArray<readonly Look[]>) => looks.reduce<Settled | null>(settledIn, null)
@@ -61,5 +62,19 @@ describe('SPEC-022 상태가 바뀌고 끝난 자리에 다른 파드가 놓일 
     const settled = after([node(1, ['api', 'api:terminating', 'worker'])], [node(1, ['api', 'worker'])])
     expect(marksOf(settled)).toBe('--')
     expect(idsOf(settled)).toEqual([0, 2])
+  })
+})
+
+describe('SPEC-024 배포 중에 옛 파드가 있던 자리에 새 버전의 파드가 놓일 때', () => {
+  it('상태가 이어질 수 있어도 버전이 다르면 다른 파드다: 새 상자가 내려앉고 번호가 새것이다', () => {
+    const settled = after([node(1, ['api', 'api'])], [node(1, ['api', 'api@2'])])
+    expect(marksOf(settled)).toBe('-새')
+    expect(idsOf(settled)).toEqual([0, 2])
+  })
+
+  it('두 버전이 섞여 있어도 저마다의 앞 모습과 이어진다', () => {
+    const settled = after([node(1, ['api', 'api', 'api@2:starting'])], [node(1, ['api:terminating', 'api@2:notReady', 'api@2:starting'])])
+    expect(marksOf(settled)).toBe('--새')
+    expect(idsOf(settled)).toEqual([0, 2, 3])
   })
 })

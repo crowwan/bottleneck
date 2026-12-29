@@ -4,7 +4,7 @@ import type { CappedBy, ClusterPod, WorkloadCounts } from './clusterData'
 import { nodeLabelOf, placedPodsText, podCountsText, podsPerDeployment, podTipOf, podWordOf, summaryOf, usageTexts, zoneOf } from './clusterText'
 import { ALL_STATES, PLAIN_STATES } from './podStates'
 
-const POD: ClusterPod = { deployment: 'api', workload: 'api', state: 'running', other: false, down: false, requests: { cpu: 450, memory: 1024 } }
+const POD: ClusterPod = { deployment: 'api', workload: 'api', state: 'running', version: 1, fresh: false, other: false, down: false, requests: { cpu: 450, memory: 1024 } }
 const USAGE = { used: { cpu: 3120, memory: 6560 }, allocatable: { cpu: 4000, memory: 16_000 } }
 
 function workload(name: string, counts: Partial<WorkloadCounts> = {}): WorkloadCounts {

@@ -16,6 +16,13 @@ export function formatWhole(value: number): string {
   return Math.round(withoutNoise(value)).toLocaleString('ko-KR')
 }
 
+// 초마다 더한 어림의 건수(실패한 요청, SPEC-020 · 024): 만 건부터는 천 단위로, 그 아래는 더 잘게 반올림한다. 적을 만큼 없으면 null
+export function roundedCount(count: number): string | null {
+  const step = count >= 10_000 ? 1000 : count >= 1000 ? 100 : 10
+  const rounded = Math.round(count / step) * step
+  return rounded === 0 ? null : formatWhole(rounded)
+}
+
 // 사용률(0~1, 넘으면 1 위) → 반올림한 백분율에 쉼표(113%, 1,200%)
 export function formatUsage(utilization: number): string {
   return `${Math.round(withoutNoise(utilization * 100)).toLocaleString('ko-KR')}%`

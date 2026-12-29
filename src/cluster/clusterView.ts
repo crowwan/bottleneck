@@ -1,7 +1,7 @@
 // 결과의 클러스터 → 클러스터 칸이 그릴 값 (SPEC-006·SPEC-012 "클러스터 칸"). React 를 모르는 순수 함수.
 // 어느 Deployment 를 골랐는지, 걸린 까닭, 요약 문장도 여기서 정한다
 import type { Architecture, ComputeElement, PodRequests, RegionCode, SimElement } from '../sim/architecture'
-import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
+import { pendingIn, podsIn, type ClusterResult, type PendingPods } from '../sim/cluster'
 import { INSTANCES } from '../sim/instances'
 import { regionLabelOf } from '../display/regionNames'
 import { deploymentsIn, isDeployment } from '../sim/products'
@@ -11,7 +11,7 @@ import { getLanguage, type Language } from '../language/language'
 import { createShownClusterReader, isNodeCapped, oversizedIn, type ClusterArchitectures, type ShownCluster } from '../display/shownCluster'
 import { MAX_WAITING_PODS, type CappedBy, type ClusterData, type ClusterPod, type PodState } from './clusterData'
 import { summaryOf } from './clusterText'
-import { PLAIN_STATES, podStatesOf } from './podStates'
+import { newVersionIn, PLAIN_STATES, podStatesOf } from './podStates'
 
 // 고른 요소가 Deployment(EKS)면 그것. 자동 확장을 꺼도 칸이 있다
 export function pickedClusterOf(picked: SimElement | null): ComputeElement | null {
@@ -24,6 +24,7 @@ export type Workload = {
   readonly name: string
   readonly down: boolean // 무너짐인가
   readonly requests: PodRequests
+  readonly newVersion: number | null // 진행 중인 배포의 새 버전(SPEC-024). 배포 중이 아니면 null
 }
 
 // 그릴 값을 만든다. picked 는 고른 Deployment, null 이면 클러스터를 고른 것이다.
@@ -51,14 +52,14 @@ export function createClusterReader(): (picked: ComputeElement | null, architect
 }
 
 // 그리는 클러스터의 Deployment 들, 요소 목록의 차례. 이름은 멈춘 동안 바꿔도 바로 바뀐다. 멈춘 동안 지운 것은 앞의 이름이다
-function workloadsOf({ drawn, region }: ShownCluster, current: Architecture, result: SimResult): Workload[] {
+function workloadsOf({ drawn, region, result: shown }: ShownCluster, current: Architecture, result: SimResult): Workload[] {
   const names = new Map(current.elements.map(({ id, name }) => [id, name]))
-  return deploymentsIn(drawn, region.id).map(({ id, name, settings: { requests } }) => ({ id, name: names.get(id) ?? name, down: result.elements.get(id)?.status === 'down', requests }))
+  return deploymentsIn(drawn, region.id).map(({ id, name, settings: { requests } }) => ({ id, name: names.get(id) ?? name, down: result.elements.get(id)?.status === 'down', requests, newVersion: newVersionIn(shown, id) }))
 }
 
 // 그릴 값이 같을 것인가. 모두 자리가 없는 Deployment 는 요청량을 바꿔도 클러스터의 모습이 그대로라 요청량도 묻는다. Deployment 를 골랐으면 고르지 않은 것의 무너짐은 칸에 보이지 않아 묻지 않는다
 function sameWorkloads(before: readonly Workload[], after: readonly Workload[], picked: string | null): boolean {
-  return before.length === after.length && before.every(({ id, name, down, requests }, index) => id === after[index].id && name === after[index].name && requests === after[index].requests && ((picked !== null && id !== picked) || down === after[index].down))
+  return before.length === after.length && before.every(({ id, name, down, requests, newVersion }, index) => id === after[index].id && name === after[index].name && requests === after[index].requests && newVersion === after[index].newVersion && ((picked !== null && id !== picked) || down === after[index].down))
 }
 
 // picked: 고른 Deployment 의 id. 그 파드만 진하고 나머지는 옅다(머리의 파드 수도 그것의 것). null(클러스터를 고름)이면 모두 진하다.
@@ -74,8 +75,8 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
     return { id, name, running: count, starting, notReady, waiting: unplaced, terminating }
   })
   const shown = counts.filter(({ id }) => picked === null || id === picked)
-  const podsOf = new Map(workloads.map((workload) => [workload.id, podsByState(workload, picked !== null && workload.id !== picked)]))
-  const podOf = (deployment: string, state: PodState): ClusterPod | [] => podsOf.get(deployment)?.[state] ?? [] // 없으면 flatMap 이 뺀다
+  const podsOf = new Map(workloads.map((workload) => [workload.id, podsByVersion(workload, picked !== null && workload.id !== picked)]))
+  const podOf = (deployment: string, version: number, state: PodState): ClusterPod | [] => podsOf.get(deployment)?.(version)[state] ?? [] // 없으면 flatMap 이 뺀다
   return {
     name: picked === null ? name : (shown[0]?.name ?? ''),
     running: shown.reduce((total, { running }) => total + running, 0),
@@ -88,11 +89,12 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
       number,
       ready: up,
       usage: { used, allocatable },
-      pods: pods.flatMap(({ deployment, phase }) => podOf(deployment, phase)),
+      pods: pods.flatMap(({ deployment, version, phase }) => podOf(deployment, version, phase)),
     })),
     waiting: pendingIn(pending),
-    waitingPods: firstPending(pending, MAX_WAITING_PODS).flatMap((deployment) => podOf(deployment, 'waiting')),
+    waitingPods: firstPending(pending, MAX_WAITING_PODS).flatMap(({ deployment, version }) => podOf(deployment, version, 'waiting')),
     states,
+    rolling: workloads.some(({ newVersion }) => newVersion !== null),
     deployments: workloads.map(({ id }) => id),
     workloads: counts,
     hasOthers: counts.length > shown.length,
@@ -104,21 +106,26 @@ function sumOf(amounts: readonly PodRequests[]): PodRequests {
   return amounts.reduce((total, { cpu, memory }) => ({ cpu: total.cpu + cpu, memory: total.memory + memory }), { cpu: 0, memory: 0 })
 }
 
-// Deployment 하나의 파드 칸, 상태마다 하나. 칸마다 새로 만들지 않고 이것을 나눠 쓴다
-function podsByState({ id, name, down, requests }: Workload, other: boolean): Record<PodState, ClusterPod> {
-  const pod = (state: PodState): ClusterPod => ({ deployment: id, workload: name, state, other, down: state === 'running' && down && !other, requests })
-  return { running: pod('running'), starting: pod('starting'), notReady: pod('notReady'), waiting: pod('waiting'), terminating: pod('terminating') }
+// Deployment 하나의 파드 칸, 버전과 상태마다 하나. 칸마다 새로 만들지 않고 이것을 나눠 쓴다
+function podsByVersion({ id, name, down, requests, newVersion }: Workload, other: boolean): (version: number) => Record<PodState, ClusterPod> {
+  const made = new Map<number, Record<PodState, ClusterPod>>()
+  return (version) => {
+    const pod = (state: PodState): ClusterPod => ({ deployment: id, workload: name, state, version, fresh: version === newVersion, other, down: state === 'running' && down && !other, requests })
+    const pods = made.get(version) ?? { running: pod('running'), starting: pod('starting'), notReady: pod('notReady'), waiting: pod('waiting'), terminating: pod('terminating') }
+    made.set(version, pods)
+    return pods
+  }
 }
 
-// 자리 없는 파드 가운데 앞의 max 개가 어느 Deployment 의 것인가, 만든 차례. 수가 100만이어도 max 개만 만든다
-function firstPending(pending: ClusterResult['pending'], max: number): string[] {
-  const deployments: string[] = []
-  for (const { deployment, count } of pending) {
-    const room = max - deployments.length
+// 자리 없는 파드 가운데 앞의 max 개가 어느 Deployment 의 어느 버전인가, 만든 차례. 수가 100만이어도 max 개만 만든다
+function firstPending(pending: ClusterResult['pending'], max: number): PendingPods[] {
+  const first: PendingPods[] = []
+  for (const pods of pending) {
+    const room = max - first.length
     if (room === 0) break
-    deployments.push(...Array.from({ length: Math.min(count, room) }, () => deployment))
+    first.push(...Array.from({ length: Math.min(pods.count, room) }, () => pods))
   }
-  return deployments
+  return first
 }
 
 // 걸린 까닭. picked 는 고른 Deployment, utilization 은 그 사용률. picked 가 없으면(클러스터를 고름) 파드 최대는 보지 않는다(Deployment 의 것이다)
@@ -127,12 +134,14 @@ export function cappedByOf(shown: ShownCluster, picked: ComputeElement | undefin
   const oversized = oversizedIn(shown)
   if (picked ? oversized.has(picked.id) : oversized.size > 0) return 'oversized'
   if (isNodeCapped(shown)) return 'nodes'
-  return picked && utilization !== null && isPodCapped(shown.cluster, picked, utilization) ? 'pods' : null
+  return picked && utilization !== null && isPodCapped(shown, picked, utilization) ? 'pods' : null
 }
 
-// 고른 Deployment 의 파드 수(replicas)가 파드 최대인데 사용률이 기준을 넘는가
-function isPodCapped(cluster: ClusterResult, { id, settings: { autoscale } }: ComputeElement, utilization: number): boolean {
+// 고른 Deployment 의 replicas 가 파드 최대인데 사용률이 기준을 넘는가. 배포 중에는 파드를 더 띄우므로 세지 않고 배포가 지키는 수를 읽는다(SPEC-024)
+function isPodCapped({ cluster, result }: ShownCluster, { id, settings: { autoscale } }: ComputeElement, utilization: number): boolean {
   if (!autoscale?.enabled || utilization <= autoscale.targetUtilization) return false
+  const rollout = result.elements.get(id)?.rollout
+  if (rollout?.state === 'running') return rollout.replicas >= autoscale.max
   const { count, starting, notReady, unplaced } = podsIn(cluster, id)
   return count + starting + notReady + unplaced >= autoscale.max
 }

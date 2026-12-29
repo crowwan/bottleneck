@@ -18,7 +18,7 @@ const REQUESTS: Readonly<Record<string, PodRequests>> = { [API]: { cpu: 450, mem
 const SMALL: PodRequests = { cpu: 180, memory: 512 } // m7g.large 에 열까지
 const TINY: PodRequests = { cpu: 90, memory: 256 } // m7g.large 에 스물하나까지
 
-// 노드에 놓인 파드 하나를 적는 말: 'api' 는 도는 중, 'api~' 는 ContainerCreating, 'api?' 는 Running 0/1, 'api!' 는 Terminating. 노드가 STARTING 이면 뜨는 중이다
+// 노드에 놓인 파드 하나를 적는 말: 'api' 는 도는 중, 'api~' 는 ContainerCreating, 'api?' 는 Running 0/1, 'api!' 는 Terminating. 끝에 '+' 가 붙으면 진행 중인 배포의 새 버전이다('api~+'). 노드가 STARTING 이면 뜨는 중이다
 const STARTING = 'starting'
 type NodeLine = readonly string[] | typeof STARTING
 
@@ -40,15 +40,18 @@ function clusterOf(lines: readonly NodeLine[], { requests = REQUESTS, pending = 
     nodes: placed.map((pods, index) => ({ number: index + 1, up: lines[index] !== STARTING, upAt: 0, used: { cpu: usedBy(pods, 'cpu'), memory: usedBy(pods, 'memory') }, pods })),
     pending,
   }
-  const workloads = [API, WORKER].map((id): Workload => ({ id, name: id, down: id === down, requests: requests[id] }))
+  const workloads = [API, WORKER].map((id): Workload => ({ id, name: id, down: id === down, requests: requests[id], newVersion: [...placed.flat(), ...pending].some(({ deployment, version }) => deployment === id && version === NEW_VERSION) ? NEW_VERSION : null }))
   return { cluster: clusterDataOf(cluster, workloads, picked, null, 'ap-northeast-2', undefined, states), utilizations: new Map([[API, utilizations[0]], [WORKER, utilizations[1]]]), waitingFor }
 }
 
 const PHASE_MARKS: ReadonlyMap<string, PodPhase> = new Map([['~', 'starting'], ['?', 'notReady'], ['!', 'terminating']])
 
-function podOf(line: string): { deployment: string; version: number; phase: PodPhase } {
+const NEW_VERSION = 2
+
+function podOf(mark: string): { deployment: string; version: number; phase: PodPhase } {
+  const [line, version] = mark.endsWith('+') ? [mark.slice(0, -1), NEW_VERSION] : [mark, 1]
   const phase = PHASE_MARKS.get(line.slice(-1))
-  return phase === undefined ? { deployment: line, version: 1, phase: 'running' } : { deployment: line.slice(0, -1), version: 1, phase }
+  return phase === undefined ? { deployment: line, version, phase: 'running' } : { deployment: line.slice(0, -1), version, phase }
 }
 
 function repeat<T>(count: number, value: T): T[] {
@@ -60,7 +63,7 @@ function exampleAt(id: ExampleId, seconds: number, caption: string, picked: stri
   const { name, architecture } = exampleById(id)
   const deployment = architecture.elements.filter(isDeployment).find((element) => element.id === picked) ?? null
   const result = readResult(run(architecture, seconds * ONE_SECOND))
-  const data = createInsideReader()(deployment, { regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextCluster: () => null }, result)
+  const data = createInsideReader()(deployment, { regionId: FIRST_REGION_ID, current: architecture, stepped: architecture, nextResult: () => result }, result)
   if (data === null) throw new Error('예시에 클러스터가 없다')
   return { caption: `예시 "${name}" ${caption}`, data }
 }
@@ -80,6 +83,11 @@ export const STATE_SAMPLES: readonly InsideSample[] = [
     caption: '다섯 상태의 옅은 것: api 를 골라 노드 1 의 worker 가 옅고, 노드 2 의 api 는 진하다',
     data: clusterOf([[WORKER, 'worker?', 'worker~', 'worker!'], [API, 'api?', 'api~', 'api!']], { requests: { [API]: REQUESTS[API], [WORKER]: { cpu: 250, memory: 1024 } }, pending: [{ deployment: API, version: 1, count: 1 }, { deployment: WORKER, version: 1, count: 1 }], waitingFor: 'nodes', states: ALL_STATES }),
   },
+  {
+    caption: '배포가 진행 중: 새 버전의 파드는 어느 상태든 윗면에 굵은 띠가 있다. 노드 1 은 진하고(api 를 고름) 노드 2 의 worker 는 옅다. 노드 3 은 옛 버전이다',
+    data: clusterOf([['api+', 'api?+', 'api~+', 'api!+'], ['worker+', 'worker?+', 'worker~+', 'worker!+'], [API, API, 'api!', WORKER]], { requests: { [API]: REQUESTS[API], [WORKER]: { cpu: 250, memory: 1024 } }, pending: [{ deployment: API, version: 2, count: 2 }], waitingFor: 'nodes', states: ALL_STATES }),
+  },
+  { caption: '배포 중에 무너짐: 띠도 무너진 상자의 선의 색이다', data: clusterOf([[API, API, 'api+', 'api~+'], [API, 'api!', 'api+', WORKER]], { down: API, utilizations: [1.3, 0.33], states: ALL_STATES }) },
   { caption: 'ContainerCreating 은 빗금의 빈 상자다. 클러스터를 골라 모두 진하다', data: clusterOf([[API, 'api~', 'worker~'], [API, WORKER], [WORKER, WORKER, 'worker~']], { picked: null }) },
   { caption: 'api 가 무너짐: 도는 파드만 빨갛다', data: clusterOf([[API, API, WORKER], [API, 'api~', WORKER], [API, WORKER]], { down: API, utilizations: [1.8, 0.33] }) },
   {

@@ -19,7 +19,7 @@ function cluster(ups: readonly boolean[], pending = 0): ClusterResult {
 // 노드 최대가 셋인 클러스터의 모습
 function shown(ups: readonly boolean[], pending = 0): ShownCluster {
   const drawn = withNodes(architectureWith('api'), { max: 3 })
-  return { cluster: cluster(ups, pending), region: drawn.regions[0], drawn }
+  return { cluster: cluster(ups, pending), region: drawn.regions[0], result: readResult(createState(drawn)), drawn }
 }
 
 function architectureWith(...ids: string[]): Architecture {
@@ -33,7 +33,7 @@ function architectureWith(...ids: string[]): Architecture {
 
 // state 는 stepped 로 걸은 상태, current 는 그 뒤에 고친 것
 function readingOf(current: Architecture, stepped: Architecture, state: SimState): ClusterArchitectures {
-  return { regionId: FIRST_REGION_ID, current, stepped, nextCluster: (region) => readResult(step(current, state)).clusters.get(region) ?? null }
+  return { regionId: FIRST_REGION_ID, current, stepped, nextResult: () => readResult(step(current, state)) }
 }
 
 describe('SPEC-010 캔버스의 틀 — 머리', () => {

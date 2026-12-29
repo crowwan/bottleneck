@@ -8,15 +8,15 @@ import { emptyRoomOf, fits } from '../sim/room'
 import type { SimResult } from '../sim/step'
 
 // regionId: 어느 리전의 클러스터를 볼 것인가(SPEC-018). current: 지금 아키텍처. stepped: 지금 결과를 낸 아키텍처(멈춘 동안 고친 것이 들어 있지 않다)
-// nextCluster: current 로 한 걸음 가면 될 리전마다의 클러스터의 모습(고리의 getNextResult 에서)
-export type ClusterArchitectures = { readonly regionId: string; readonly current: Architecture; readonly stepped: Architecture; readonly nextCluster: (regionId: string) => ClusterResult | null }
+// nextResult: current 로 한 걸음 가면 될 결과(고리의 getNextResult)
+export type ClusterArchitectures = { readonly regionId: string; readonly current: Architecture; readonly stepped: Architecture; readonly nextResult: () => SimResult }
 
 export function clusterArchitecturesOf(loop: SimLoop, regionId: string): ClusterArchitectures {
-  return { regionId, current: loop.getArchitecture(), stepped: loop.getSteppedArchitecture(), nextCluster: (id) => loop.getNextResult().clusters.get(id) ?? null }
+  return { regionId, current: loop.getArchitecture(), stepped: loop.getSteppedArchitecture(), nextResult: loop.getNextResult }
 }
 
-// region: 그 리전(drawn 의 것). drawn: 그 모습을 낸 아키텍처. 걸린 까닭은 이것의 설정으로 가른다(멈춘 동안 바꾼 설정이 이어 가기 전에 까닭을 붙이거나 떼지 않게)
-export type ShownCluster = { readonly cluster: ClusterResult; readonly region: Region; readonly drawn: Architecture }
+// region: 그 리전(drawn 의 것). result: 그 모습이 든 결과(진행 중인 배포를 여기서 읽는다). drawn: 그 모습을 낸 아키텍처. 걸린 까닭은 이것의 설정으로 가른다(멈춘 동안 바꾼 설정이 이어 가기 전에 까닭을 붙이거나 떼지 않게)
+export type ShownCluster = { readonly cluster: ClusterResult; readonly region: Region; readonly result: SimResult; readonly drawn: Architecture }
 
 // pickedId: 고른 요소의 id. 그 리전의 Deployment 가 아니거나 없으면 클러스터 전체로 본다. 그 리전에 Deployment 가 하나도 없으면 null.
 // 볼 Deployment 가 이 리전의 결과에 아직 없으면(멈춘 동안 놓거나 되돌린 것, 제품을 EKS 로 바꾼 것, 다른 리전에서 옮겨 온 것) 다음 한 걸음의 모습이다: 고른 것이 그렇거나, 전체로 볼 때는 모두가 그럴 때.
@@ -24,10 +24,10 @@ export type ShownCluster = { readonly cluster: ClusterResult; readonly region: R
 // 다른 리전으로 옮겨 간 Deployment 가 결과에 남아 있어도 그렇다(지운 것은 고리가 바로 뺀다)
 export function createShownClusterReader(): (pickedId: string | null, architectures: ClusterArchitectures, result: SimResult) => ShownCluster | null {
   // 다음 걸음의 모습은 부를 때마다 새로 계산하므로 아키텍처와 결과가 그대로면 앞의 것을 쓴다(값이 그대로인데 다시 그리지 않게)
-  let next: { architecture: Architecture; result: SimResult; regionId: string; cluster: ClusterResult | null } | null = null
-  const nextClusterOf = ({ regionId, current, nextCluster }: ClusterArchitectures, result: SimResult) => {
-    if (next?.architecture !== current || next.result !== result || next.regionId !== regionId) next = { architecture: current, result, regionId, cluster: nextCluster(regionId) }
-    return next.cluster
+  let next: { architecture: Architecture; from: SimResult; result: SimResult } | null = null
+  const nextResultOf = ({ current, nextResult }: ClusterArchitectures, from: SimResult) => {
+    if (next?.architecture !== current || next.from !== from) next = { architecture: current, from, result: nextResult() }
+    return next.result
   }
   return (pickedId, architectures, result) => {
     const { regionId, current, stepped } = architectures
@@ -39,10 +39,11 @@ export function createShownClusterReader(): (pickedId: string | null, architectu
     const hasLeft = [...here].some((id) => (regionNow.get(id) ?? regionId) !== regionId)
     const isRolloutWaiting = !result.outages.has(regionId) && deployments.some(({ id }) => result.requestedRollouts.has(id))
     const inResult = !hasLeft && !isRolloutWaiting && (picked.length > 0 ? picked : deployments).some(({ id }) => here.has(id) && typeof result.elements.get(id)?.unplaced === 'number')
-    const cluster = inResult ? result.clusters.get(regionId) : nextClusterOf(architectures, result)
+    const shown = inResult ? result : nextResultOf(architectures, result)
+    const cluster = shown.clusters.get(regionId)
     const drawn = inResult ? stepped : current
     const region = drawn.regions.find(({ id }) => id === regionId)
-    return cluster && region ? { cluster, region, drawn } : null
+    return cluster && region ? { cluster, region, result: shown, drawn } : null
   }
 }
 
