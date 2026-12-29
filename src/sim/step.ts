@@ -30,9 +30,11 @@ export type ElementResult = {
   readonly responseTime: number // 대기열 ÷ 처리 한도 + 한 건에 걸리는 시간
   readonly utilization: number | null // 들어오는 양 ÷ 처리 한도. 한도가 없으면 null
   readonly failureRate: number // 실패 비율(0~1) = 자기 거절·타임아웃 + 뒤 요소에서 거슬러 온 실패
-  readonly count: number | null // 컴퓨트의 지금 개수. EKS 는 도는 중인 파드 수. 다른 종류는 null
-  readonly starting: number | null // 뜨는 중인 파드 수(지금 개수에는 들지 않는다). Lambda 면 0, 다른 종류는 null
+  readonly count: number | null // 컴퓨트의 지금 개수. EKS 는 준비되어 받는(Running 1/1) 파드 수. 다른 종류는 null
+  readonly starting: number | null // 뜨는 중인(ContainerCreating) 파드 수. 지금 개수에는 들지 않는다. Lambda 면 0, 다른 종류는 null
+  readonly notReady: number | null // 떴지만 준비 전인(Running 0/1) 파드 수. 나머지는 starting 과 같다
   readonly unplaced: number | null // 자리 없는 파드 수(Pending). Deployment(EKS)가 아니면 null
+  readonly terminating: number | null // 지워지는 중인(Terminating) 파드 수. replicas(위의 넷을 더한 것)에 들지 않는다. Deployment(EKS)가 아니면 null
   readonly canGrow: boolean // 늘어날 것이 남아 있는가(SPEC-006 "늘리는 동안의 표시"). Deployment 가 아니면 false
   readonly status: Status // 괜찮음 · 아슬아슬 · 무너짐 (status.ts)
   readonly downAt: number | null // 무너짐이 된 시각(초). 무너짐이 아니면 null
@@ -106,10 +108,10 @@ export type SimState = {
   readonly statuses: Statuses // 문제 신호와 상태. 다음 걸음이 앞 걸음에 무너져 있었는지(풀리는 조건)와 무너진 시각을 여기서 읽는다
 }
 
-type Reading = Pick<ElementResult, 'count' | 'starting' | 'unplaced' | 'canGrow'>
+type Reading = Pick<ElementResult, 'count' | 'starting' | 'notReady' | 'unplaced' | 'terminating' | 'canGrow'>
 
 // 컴퓨트가 아닌 요소
-const NO_READING: Reading = { count: null, starting: null, unplaced: null, canGrow: false }
+const NO_READING: Reading = { count: null, starting: null, notReady: null, unplaced: null, terminating: null, canGrow: false }
 
 const EMPTY_QUEUE: QueueResult = { stored: 0, incoming: 0, outgoing: 0, returned: 0, growth: 0, waitTime: 0 }
 
@@ -373,7 +375,9 @@ export function readResult(state: SimState): SimResult {
       failureRate: element.failureRate,
       count: element.count,
       starting: element.starting,
+      notReady: element.notReady,
       unplaced: element.unplaced,
+      terminating: element.terminating,
       canGrow: element.canGrow,
       ...(state.statuses.elements.get(id) ?? OK),
     })
@@ -532,7 +536,7 @@ function sourcesOf(architecture: Architecture, elements: ReadonlyMap<string, Ele
 // 컴퓨트의 개수와 파드의 상태마다의 수. Deployment 가 아닌 컴퓨트(Lambda)는 설정값의 개수 그대로다
 function readingOf(element: SimElement, clusters: ClusterStates): Reading {
   if (element.kind !== 'compute') return NO_READING
-  return clusters.get(element.region)?.deployments.get(element.id)?.reading ?? { ...NO_READING, count: element.settings.count, starting: 0 }
+  return clusters.get(element.region)?.deployments.get(element.id)?.reading ?? { ...NO_READING, count: element.settings.count, starting: 0, notReady: 0 }
 }
 
 // 리전(id)마다의 시계

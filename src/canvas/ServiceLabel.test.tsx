@@ -6,6 +6,7 @@ import { createSimLoop } from '../loop/simLoop'
 import { createConnection, FIRST_REGION_ID, type Architecture, type SimElement } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { createElement, DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from '../sim/products'
+import { OLD_LIFECYCLE } from '../sim/testing'
 import { manualFrames, manualMotion, manualVisibility } from '../test/frames'
 import { Canvas } from './Canvas'
 
@@ -21,7 +22,7 @@ const GROWING_API: SimElement = {
   settings: {
     ...PRODUCTS.eks.settings,
     count: 2,
-    autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 2, max: 12, targetUtilization: 0.7, interval: 1, startupTime: 3 },
+    autoscale: { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 2, max: 12, targetUtilization: 0.7, interval: 1, startupTime: 3 },
   },
 }
 

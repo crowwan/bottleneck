@@ -90,6 +90,9 @@ export function connect(
   return { ...createConnection(`${from}-${to}`, from, to), ...values }
 }
 
+// 파드의 한살이(SPEC-022) 전의 값: 뜨면 바로 받고, 없애면 그 걸음에 사라진다. 파드의 한살이를 보지 않는 테스트가 자동 확장의 기본값에 덮어쓴다
+export const OLD_LIFECYCLE = { startupTime: 30, readyTime: 0, terminationTime: 0 } as const
+
 // 처리 한도 초당 100 인 컴퓨트: 1 × 10 ÷ 0.1초
 export const HUNDRED = { count: 1, concurrency: 10, workTime: 0.1 }
 

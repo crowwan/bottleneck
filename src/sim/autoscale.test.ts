@@ -4,12 +4,12 @@ import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings } f
 import { NODE_METHOD_DEFAULTS, POD_METHOD_DEFAULTS } from './methods'
 import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 import { createState, readResult, step, type SimState } from './step'
-import { clusterOf, compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, requestsFor, run, source, ROOMY_CLUSTER } from './testing'
+import { OLD_LIFECYCLE, clusterOf, compute, connect, db, elementOf, HUNDRED, ONE_SECOND, queue, requestsFor, run, source, ROOMY_CLUSTER } from './testing'
 
 // 확인 주기 1초(20걸음), 뜨는 시간 2초(40걸음). 앞 스펙의 테스트는 늘어나는 차례를 하나씩 보려고
 // 하나씩 늘리고 줄이기 전 기다림이 없는 것으로 둔다. 새 기본값(두 배까지·300초)은 아래 SPEC-008 묶음이 본다
 const AUTOSCALE: AutoscaleSettings = {
-  ...PRODUCTS.eks.settings.autoscale,
+  ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE,
   enabled: true,
   min: 1,
   max: 5,

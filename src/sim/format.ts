@@ -40,15 +40,16 @@ import { rangeOf, unknownShape, type Problem } from './validate'
 // 판 7(SPEC-018): 맨 위 regions(리전마다 코드와 cluster), 틀 안에 드는 요소의 region, 발생원 설정값의 location(위치). 맨 위 cluster 는 없어짐
 // 판 8(SPEC-019): 종류 dns(Route 53)와 그 설정값 policy(정책), 모든 연결의 weight(가중치) · primary(주)
 // 판 9(SPEC-020): Route 53 설정값의 healthCheck(상태 확인), 리전의 outage(장애, 걸지 않았으면 없다)
-// 앞 판은 읽을 때 1 → 2 → … → 9 를 차례로 옮긴다(MIGRATIONS)
-export const FORMAT_VERSION = 9
+// 판 10(SPEC-022): 자동 확장 설정값의 readyTime(준비까지) · terminationTime(끝나는 시간)
+// 앞 판은 읽을 때 1 → 2 → … → 10 을 차례로 옮긴다(MIGRATIONS)
+export const FORMAT_VERSION = 10
 
 // 읽지 못한 이유의 종류. 사람이 읽는 문장은 화면이 붙인다(검사의 문제 코드와 같은 방식, SPEC-004 "파일 불러오기")
 export type ParseFailureCode =
   | 'notJson' // JSON 이 아니다
   | 'wrongShape' // JSON 이지만 저장 형식의 모양이 아니다(판 번호가 없거나 수가 아님, 필드가 빠졌거나 모르는 종류·제품)
   | 'newerVersion' // 판 번호가 이 앱의 것보다 크다(더 새 판에서 만든 파일)
-  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~8)도 아니다
+  | 'otherVersion' // 판 번호가 수이지만 이 앱의 것보다 작고, 옮길 수 있는 판(1~9)도 아니다
 
 // name: 저장 형식의 아키텍처 이름(SPEC-004). 없거나 빈칸뿐이면 null — 부르는 쪽이 파일 이름 같은 것을 쓴다
 // 계산은 이름을 모르므로 Architecture 밖에 둔다
@@ -126,6 +127,7 @@ const MIGRATIONS: ReadonlyArray<(data: Record<string, unknown>) => Record<string
   fromVersion6,
   fromVersion7,
   fromVersion8,
+  fromVersion9,
 ]
 
 // 판 1(v0.1) → 판 2: 발생원의 모양은 일정, 시험 길이는 5분. 판 1 에는 두 필드가 없었으므로 들어 있어도 보지 않는다
@@ -239,7 +241,7 @@ function fromVersion5(data: Record<string, unknown>): Record<string, unknown> {
 
 const OLD_MEMORY = 256 // Mi. 32개가 놓여도 메모리가 먼저 차지 않는 값
 
-// 노드 하나에 파드가 꼭 그만큼 놓이는 크기. 앞 판의 기본값이면 지금의 기본값이라 손대지 않은 예시는 지금의 예시와 같은 문서가 된다(isOpenUntouched)
+// 노드 하나에 파드가 꼭 그만큼 놓이는 크기. 앞 판의 기본값이면 지금의 기본값이다
 // 그 밖에는 CPU 를 그 수로 나눈 값(내림)이다. 30 부터는 m7g.large 의 파드 수 상한(29)을 넘어 한 단계 큰 것으로 한다
 function sizeForPodsPerNode(podsPerNode: unknown): { readonly instanceType: InstanceType; readonly requests: PodRequests } | null {
   if (!isFiniteNumber(podsPerNode) || !Number.isInteger(podsPerNode)) return null
@@ -283,6 +285,17 @@ function fromVersion8(data: Record<string, unknown>): Record<string, unknown> {
 function withDefaultHealthCheck(element: unknown): unknown {
   if (!isRecord(element) || element.kind !== 'dns' || !isRecord(element.settings)) return element
   return { ...element, settings: { ...element.settings, healthCheck: DEFAULT_HEALTH_CHECK } }
+}
+
+// 판 9(SPEC-020) → 판 10: 준비까지 0초 · 끝나는 시간 0초. 뜨면 바로 받고 없애면 그 걸음에 사라지던 때와 결과가 같다. 뜨는 시간은 그대로다. 판 9 에는 없던 필드라 들어 있어도 보지 않는다
+function fromVersion9(data: Record<string, unknown>): Record<string, unknown> {
+  const elements: unknown = Array.isArray(data.elements) ? data.elements.map(withoutPodWaits) : data.elements
+  return { ...data, elements }
+}
+
+function withoutPodWaits(element: unknown): unknown {
+  if (!isRecord(element) || element.kind !== 'compute' || !isRecord(element.settings) || !isRecord(element.settings.autoscale)) return element
+  return { ...element, settings: { ...element.settings, autoscale: { ...element.settings.autoscale, readyTime: 0, terminationTime: 0 } } }
 }
 
 function failure(code: ParseFailureCode, errors: readonly string[]): ParseResult {
@@ -394,6 +407,8 @@ function readAutoscale(f: Fields): AutoscaleSettings {
     step: f.oneOf('step', SCALE_STEPS),
     scaleDownWait: f.number('scaleDownWait'),
     startupTime: f.number('startupTime'),
+    readyTime: f.number('readyTime'),
+    terminationTime: f.number('terminationTime'),
   }
 }
 

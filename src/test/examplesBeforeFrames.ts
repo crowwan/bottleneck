@@ -1,8 +1,9 @@
 // 구성도 틀(SPEC-016) 전의 자리에 놓인 예시. v0.3 까지 저장한 문서는 이 자리로 열린다(전에 저장한 문서의 자리는 고치지 않는다).
-// 값은 지금과 같고 자리만 다르다. 예시의 자리를 바꾸면 여기에 앞의 자리를 더한다
+// 값은 파드의 한살이 전의 것이고(examplesBeforeLifecycle.ts) 자리도 다르다. 예시의 자리를 바꾸면 여기에 앞의 자리를 더한다
 import type { Architecture } from '../sim/architecture'
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
-import { exampleById, type Example, type ExampleId } from '../sim/examples'
+import type { Example, ExampleId } from '../sim/examples'
+import { beforeLifecycle, exampleBeforeLifecycle } from './examplesBeforeLifecycle'
 
 type Places = Readonly<Record<string, { readonly x: number; readonly y: number }>>
 
@@ -39,10 +40,10 @@ function placedAt(architecture: Architecture, places: Places): Architecture {
   return { ...architecture, elements: architecture.elements.map((element) => ({ ...element, ...places[element.id] })) }
 }
 
-export const BASELINE_BEFORE_FRAMES = placedAt(BASELINE_ARCHITECTURE, BASELINE_PLACES)
+export const BASELINE_BEFORE_FRAMES = placedAt(beforeLifecycle(BASELINE_ARCHITECTURE), BASELINE_PLACES)
 
 export function exampleBeforeFrames<Id extends OldExampleId>(id: Id): Example & { readonly id: Id } {
-  const example = exampleById(id)
+  const example = exampleBeforeLifecycle(id)
   return { ...example, id, architecture: placedAt(example.architecture, PLACES[id]) }
 }
 

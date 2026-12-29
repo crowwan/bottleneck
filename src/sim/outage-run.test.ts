@@ -6,7 +6,7 @@ import { isInRegion, type Architecture, type AutoscaleSettings, type Connection,
 import { DEFAULT_HEALTH_CHECK, type HealthCheck, type Outage } from './failover'
 import { PRODUCTS } from './products'
 import { createState, readResult, step, STEP_SECONDS, withoutRemoved, type SimResult, type SimState } from './step'
-import { clusterOf, clusterWith, compute, connect, db, dns, elementOf, flowOf, HUNDRED, inRegion, ONE_SECOND, queue, run, source } from './testing'
+import { OLD_LIFECYCLE, clusterOf, clusterWith, compute, connect, db, dns, elementOf, flowOf, HUNDRED, inRegion, ONE_SECOND, queue, run, source } from './testing'
 
 const [SEOUL, VIRGINIA, TOKYO] = ['seoul', 'virginia', 'tokyo']
 const TWO_MINUTES: Outage = { start: 60, length: 120 }
@@ -111,7 +111,7 @@ describe('SPEC-020 리전 장애 — 장애 동안', () => {
   })
 
   it('AC-2 대기열 · 파드 · 노드 · 자동 확장의 시계가 멈췄다가 그 자리에서 다시 돈다: 끝난 뒤가 장애 없이 이어 돈 것과 같다', () => {
-    const autoscale: AutoscaleSettings | null = PRODUCTS.eks.settings.autoscale && { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, scaleDownWait: 20 }
+    const autoscale: AutoscaleSettings | null = PRODUCTS.eks.settings.autoscale && { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 30, scaleDownWait: 20 }
     // 처음부터 넘쳐 파드와 노드가 늘어나는 중에 멈춘다(노드 하나에 파드 넷, 노드가 뜨는 데 60초)
     const targets = [inRegion(SEOUL, compute('a', { ...HUNDRED, autoscale })), inRegion(VIRGINIA, compute('b', HUNDRED))]
     const setup: Setup = { users: [user('korea', 'korea', 900)], targets, check: { enabled: false } }
@@ -135,7 +135,7 @@ describe('SPEC-020 리전 장애 — 장애 동안', () => {
   })
 
   it('AC-2 장애 동안 뜨는 중이던 노드가 뜨는 시각은 장애의 길이만큼 밀리고, 끝까지인 장애면 오지 않는다', () => {
-    const autoscale: AutoscaleSettings | null = PRODUCTS.eks.settings.autoscale && { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30 }
+    const autoscale: AutoscaleSettings | null = PRODUCTS.eks.settings.autoscale && { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 30 }
     const targets = [inRegion(SEOUL, compute('a', { ...HUNDRED, autoscale })), inRegion(VIRGINIA, compute('b', HUNDRED))]
     const upsOf = (seoul?: Outage) => {
       const result = resultAt(service({ users: [user('korea', 'korea', 900)], targets, seoul }), 39)
@@ -303,7 +303,7 @@ describe('SPEC-020 리전 장애 — 판정과 넘어가기', () => {
     expect(elementOf(fixed, 'b')).toMatchObject({ outgoing: expect.closeTo(100, 6), status: 'down' })
     expect(errorOf(fixed, 'us')).toBeGreaterThan(0)
 
-    const autoscale = PRODUCTS.eks.settings.autoscale && { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1 }
+    const autoscale = PRODUCTS.eks.settings.autoscale && { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1 }
     const targets = [inRegion(SEOUL, compute('a', { ...HUNDRED, count: 2 })), inRegion(VIRGINIA, compute('b', { ...HUNDRED, autoscale }))]
     const [before, after] = resultsAt(service({ users, targets, seoul: UNTIL_END }), [149, 299])
     expect(elementOf(before, 'b').count).toBe(1)

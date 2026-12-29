@@ -5,7 +5,7 @@ import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import type { Architecture, LoadShape } from '../sim/architecture'
 import { PRODUCTS, seoulOnly } from '../sim/products'
 import { DEFAULT_HEALTH_CHECK, type HealthCheck, type Outage } from '../sim/failover'
-import { connect, compute, dns, HUNDRED, source } from '../sim/testing'
+import { OLD_LIFECYCLE, connect, compute, dns, HUNDRED, source } from '../sim/testing'
 import { baselineAt } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
 import { createSimLoop, MAX_STEPS_PER_FRAME } from './simLoop'
@@ -188,7 +188,7 @@ describe('SPEC-002 흐름 보기 — 계산 고리', () => {
   })
 
   it('SPEC-003 SPEC-006 멈춘 채 지웠다가 걸음 없이 되돌린 요소는 처음 상태에서 시작하고, 시각과 다른 요소의 상태는 이어진다', () => {
-    const scaled = compute('c', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1 } })
+    const scaled = compute('c', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1 } })
     const architecture: Architecture = {
       duration: 300,
       regions: seoulOnly(),

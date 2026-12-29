@@ -7,7 +7,7 @@
 // - 시간은 걸은 수로 센다. 확인 주기·부르기까지·뜨는 시간이 걸음 크기의 배수가 아니면 걸음 수를 올림한다(0.12초 → 3걸음)
 //   확인 주기와 부르기까지는 적어도 1걸음이다
 // - 확인은 걸음의 처음에, 앞 걸음의 값(사용률과 그때 도는 중인 파드 수, 쌓인 건수와 처리 중인 건수)만 보고 한다(주기 동안의 평균을 내지 않는다).
-//   그래서 줄이는 것은 그 걸음의 처리 한도에 바로 들어가고, 늘린 것은 뜨는 시간이 지난 걸음부터 들어간다
+//   그래서 줄이는 것은 그 걸음의 처리 한도에 바로 들어가고(Terminating 은 받지 않는다), 늘린 것은 뜨는 시간과 준비까지가 지난 걸음부터 들어간다
 // - 놓기가 노드 늘리기보다 앞이라, 노드가 뜬 걸음에 기다리던 파드가 바로 놓인다
 //   노드가 뜨는 시간이 0 이면 노드 늘리기에서 띄운 노드가 그 걸음에 이미 뜬 것이라, 노드를 늘린 뒤 한 번 더 놓는다
 // - 노드는 부르기까지의 간격마다 부른다. 간격은 자리 없는 파드가 생긴 때가 아니라 처음 상태에서부터 확인 주기처럼 이어 센다
@@ -22,6 +22,7 @@
 import type { Architecture, AutoscaleSettings, ClusterSettings, ComputeElement, ComputeSettings, NodeSettings, Region } from './architecture'
 import {
   admitPods,
+  clearGonePods,
   createPods,
   fitNodes,
   growNodes,
@@ -38,6 +39,7 @@ import {
   type ClusterResult,
   type ClusterState,
   type PodReading,
+  type PodStart,
   type RequestsOf,
 } from './cluster'
 import { deploymentsIn } from './products'
@@ -139,17 +141,18 @@ function stateOf(
   clock: Clock,
   previous: AutoscaleState | null,
 ): AutoscaleState {
-  const result = readCluster(shared.cluster, shared.nodes, requestsFrom(checks), clock, previous?.result ?? null)
+  const requestsOf = requestsFrom(checks)
+  const result = readCluster(shared.cluster, shared.nodes, requestsOf, clock, previous?.result ?? null)
   const deployments = new Map(
     [...checks].map(([id, check]) => {
       const podMax = enabledAutoscaleOf(check.settings)?.max ?? null
-      return [id, { ...check, reading: readPods(result, id, check.settings.requests, podMax, shared.nodes.max) }] as const
+      return [id, { ...check, reading: readPods(result, id, requestsOf, podMax, shared.nodes.max) }] as const
     }),
   )
   return { ...shared, deployments, result }
 }
 
-// 걸음의 처음에 클러스터의 파드와 노드를 맞춘다(SPEC-010 "한 걸음에서"): 파드 수 확인 → 놓기 → 노드 늘리기 → 노드 줄이기
+// 걸음의 처음에 클러스터의 파드와 노드를 맞춘다(SPEC-010 · SPEC-022 "한 걸음에서"): 파드 수 확인 → 끝난 파드 치우기 → 놓기 → 노드 늘리기 → 노드 줄이기
 function nextAutoscale(
   settings: ClusterSettings,
   deployments: readonly ComputeElement[],
@@ -167,7 +170,8 @@ function nextAutoscale(
       return before !== undefined && !needsReset(before.settings, settings) ? [[id, before] as const] : []
     }),
   )
-  let cluster = keepDeployments(previous.cluster, (id) => continued.has(id))
+  // 끝난 파드도 여기서 치운다. 파드 수 확인은 Terminating 을 세지 않아 앞에서 치워도 같고, 처음 상태로 들이는 파드가 그 자리를 쓸 수 있다
+  let cluster = clearGonePods(keepDeployments(previous.cluster, (id) => continued.has(id)), clock.steps)
   const requestsOf = requestsFrom(new Map(deployments.map((element) => [element.id, element])))
   const checks = new Map<string, Checks>()
   for (const element of deployments) {
@@ -179,7 +183,7 @@ function nextAutoscale(
       continue
     }
     const autoscale = enabledAutoscaleOf(settings)
-    if (autoscale) cluster = fitPods(cluster, id, autoscale)
+    if (autoscale) cluster = fitPods(cluster, id, autoscale, clock)
     if (autoscale && isCheckDue(podCountOf(cluster, id), autoscale, before.lastCheck, clock)) {
       const checked = checkPods(cluster, id, autoscale, { ...clock, ...loadOf(element), running: before.reading.count, desires: before.desires })
       cluster = checked.cluster
@@ -189,14 +193,17 @@ function nextAutoscale(
     }
   }
 
-  const startupTimeOf = (id: string) => checks.get(id)?.settings.autoscale?.startupTime ?? 0
-  const place = (state: ClusterState) => placePods(state, nodes, requestsOf, startupTimeOf, clock)
+  const startOf = (id: string): PodStart => checks.get(id)?.settings.autoscale ?? NO_WAIT
+  const place = (state: ClusterState) => placePods(state, nodes, requestsOf, startOf, clock)
   const placed = place(fitNodes(cluster, nodes, clock))
   const callDue = isDue(previous.lastCall, nodes.callInterval, clock)
   const grown = callDue ? growNodes(placed, nodes, requestsOf, clock) : placed
   const shrunk = shrinkNodes(place(grown), nodes, clock)
   return stateOf({ nodes, cluster: shrunk, lastCall: callDue ? clock.steps : previous.lastCall }, checks, clock, previous)
 }
+
+// 자동 확장의 값이 없는 Deployment 의 파드는 놓이면 바로 받는다
+const NO_WAIT: PodStart = { startupTime: 0, readyTime: 0 }
 
 // 문서에 없는 요소(ids 밖)의 파드와 확인 기록을 뺀 상태. 걸음 없이 지웠다 되돌릴 때 step.ts 의 withoutRemoved 가 쓴다
 export function withoutDeployments(clusters: ClusterStates, ids: ReadonlySet<string>, clockOf: ClockOf): ClusterStates {
@@ -230,11 +237,11 @@ function isDue(last: number, seconds: number, { steps, stepSeconds }: Clock): bo
 }
 
 type CheckInput = Clock & DeploymentLoad & {
-  readonly running: number // 사용률을 잰 걸음에 도는 중이던 파드 수
+  readonly running: number // 사용률을 잰 걸음에 준비되어 받던(Running 1/1) 파드 수
   readonly desires: readonly Desire[]
 }
 
-// 파드 수 확인: 원하는 수가 지금 있는 수(세 상태를 모두 센다)보다 크면 한 번에 늘릴 수 있는 만큼까지 만들고,
+// 파드 수 확인: 원하는 수가 지금 있는 수(replicas)보다 크면 한 번에 늘릴 수 있는 만큼까지 만들고,
 // 작으면 줄이기 창 안의 가장 큰 원하는 수까지 없앤다
 function checkPods(
   cluster: ClusterState,
@@ -250,7 +257,7 @@ function checkPods(
 
   if (desired > count) return { cluster: createPods(cluster, id, Math.min(desired - count, stepLimitOf(count, autoscale))), desires }
   const kept = Math.max(...desires.map(({ pods }) => pods))
-  return { cluster: kept < count ? removePods(cluster, id, count - kept) : cluster, desires }
+  return { cluster: kept < count ? removePods(cluster, id, count - kept, autoscale.terminationTime, input) : cluster, desires }
 }
 
 const TOLERANCE = 0.1 // 사용률이 기준의 ±10% 안이면 그대로 둔다(HPA 의 기본값)
@@ -273,10 +280,10 @@ function stepLimitOf(count: number, { step }: AutoscaleSettings): number {
 }
 
 // 파드 수를 파드 최소·최대 안으로. 모자란 파드는 바로 만들고(놓이기를 기다린다) 넘친 파드는 가장 나중에 만든 것부터 없앤다
-function fitPods(cluster: ClusterState, id: string, { min, max }: AutoscaleSettings): ClusterState {
+function fitPods(cluster: ClusterState, id: string, { min, max, terminationTime }: AutoscaleSettings, clock: Clock): ClusterState {
   const count = podCountOf(cluster, id)
   if (count < min) return createPods(cluster, id, min - count)
-  return count > max ? removePods(cluster, id, count - max) : cluster
+  return count > max ? removePods(cluster, id, count - max, terminationTime, clock) : cluster
 }
 
 function clamp(value: number, min: number, max: number): number {

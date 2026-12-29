@@ -6,7 +6,7 @@ import type { Architecture, AutoscaleSettings, ComputeSettings, NodeSettings, Si
 import { BASELINE_ARCHITECTURE } from './baseline'
 import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 import { createState, readResult, step, STEP_SECONDS, type SimState } from './step'
-import { clusterOf, compute, connect, db, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, queue, run, source, ROOMY_CLUSTER } from './testing'
+import { OLD_LIFECYCLE, clusterOf, compute, connect, db, elementOf, flowOf, HUNDRED, LARGE, ONE_SECOND, queue, run, source, ROOMY_CLUSTER } from './testing'
 
 // 아키텍처에서 요소 하나의 설정값을 바꾼 새 아키텍처
 function withElement(architecture: Architecture, id: string, change: (element: SimElement) => SimElement): Architecture {
@@ -69,7 +69,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   })
 
   it('자동 확장이 켜진 채 설정값의 개수를 바꾸면 지금 개수를 새 설정값으로 다시 맞춘다', () => {
-    const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
+    const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
       duration: 300,
       regions: seoulOnly(ROOMY_CLUSTER),
@@ -85,7 +85,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
   })
 
   it('자동 확장의 최대를 지금 개수 아래로 낮추면 다음 걸음부터 최대로 줄인다', () => {
-    const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
+    const autoscale: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, startupTime: 0 }
     const architecture: Architecture = {
       duration: 300,
       regions: seoulOnly(ROOMY_CLUSTER),
@@ -181,7 +181,7 @@ describe('SPEC-001 흐름 계산 — 도는 중에 설정값 바꾸기', () => {
 
 describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸기', () => {
   const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
-  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, step: 'one', scaleDownWait: 0, startupTime: 30 }
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 30, targetUtilization: 0.7, interval: 15, step: 'one', scaleDownWait: 0, startupTime: 30 }
 
   type Change = {
     readonly settings?: Partial<ComputeSettings>
@@ -312,7 +312,7 @@ describe('SPEC-006 클러스터 펼쳐 보기 — 도는 중에 설정값 바꾸
 
 describe('SPEC-008 확장 방식 설정 — 도는 중에 방식 바꾸기', () => {
   const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, startupTime: 60 }
-  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 15, scaleDownWait: 0, startupTime: 30 }
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 30, interval: 15, scaleDownWait: 0, startupTime: 30 }
 
   // 넷이 초당 600 을 받는다: 사용률 기준이면 원하는 수 9, 대기열 기준이면 (쌓인 것 + 처리 중인 것) ÷ 맡을 건수
   function api(autoscale: Partial<AutoscaleSettings> = {}): Architecture {

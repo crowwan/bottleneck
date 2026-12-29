@@ -8,7 +8,7 @@ import { sourceRateAt } from '../sim/shape'
 import { exampleById } from '../sim/examples'
 import { PRODUCTS, seoulOnly } from '../sim/products'
 import { readResult } from '../sim/step'
-import { clusterOf, compute, connect, db, HUNDRED, LARGE, ONE_SECOND, queue, run, source, withNodes } from '../sim/testing'
+import { OLD_LIFECYCLE, clusterOf, compute, connect, db, HUNDRED, LARGE, ONE_SECOND, queue, run, source, withNodes } from '../sim/testing'
 import { summaryOf } from '../summary/summarize'
 import { baselineAt, regionOutage, twoRegions } from '../test/architectures'
 import { manualFrames, manualVisibility } from '../test/frames'
@@ -88,7 +88,7 @@ describe('SPEC-005 그래프의 기록 — 점', () => {
       regions: seoulOnly(),
       elements: [
         source('사용자', 500),
-        compute('서버', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 5, startupTime: 10 } }),
+        compute('서버', { ...HUNDRED, autoscale: { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 5, startupTime: 10 } }),
         queue('큐'),
         db('DB'),
       ],

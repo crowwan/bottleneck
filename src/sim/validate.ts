@@ -94,6 +94,8 @@ const RANGE_OF_FIELD = {
   'autoscale.wakeInterval': CALL_SECONDS,
   'autoscale.scaleDownWait': WAIT_SECONDS,
   'autoscale.startupTime': NON_NEGATIVE,
+  'autoscale.readyTime': NON_NEGATIVE,
+  'autoscale.terminationTime': NON_NEGATIVE,
   'nodes.min': NODE_COUNT,
   'nodes.max': NODE_COUNT,
   'nodes.callInterval': CALL_SECONDS,
@@ -264,6 +266,8 @@ function autoscaleValues(autoscale: AutoscaleSettings): readonly CheckedValue[] 
     ['autoscale.wakeInterval', autoscale.wakeInterval],
     ['autoscale.scaleDownWait', autoscale.scaleDownWait],
     ['autoscale.startupTime', autoscale.startupTime],
+    ['autoscale.readyTime', autoscale.readyTime],
+    ['autoscale.terminationTime', autoscale.terminationTime],
   ]
 }
 

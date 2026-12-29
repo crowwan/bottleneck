@@ -4,7 +4,7 @@ import { blockNamed, boxOf, cardBodyOf, cardOf, clusterHeadOf, opened, openFromM
 // SPEC-014 카드의 구역(#308) 가운데 실제 배치가 있어야 확인되는 것: 묶음을 여럿 펼쳐 길어져도 머리는 그 자리이고 몸만 스크롤하는지,
 // 카드가 조작 조각과 펼친 그래프 판에 겹치지 않는지, 머리의 배지가 떠도 아래가 밀리지 않는지. 구역의 차례와 칸은 src/AppCard.test.tsx, 클러스터 칸의 자리는 e2e/cluster.spec.ts
 
-const GROUPS = ['클러스터', '처리', '요청량', '파드 확장']
+const GROUPS = ['클러스터', '처리', '요청량', '파드 확장', '파드의 한살이']
 
 async function visit(page: Page, width = 1280): Promise<void> {
   await page.setViewportSize({ width, height: 720 })

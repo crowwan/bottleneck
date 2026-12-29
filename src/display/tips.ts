@@ -177,12 +177,13 @@ function usageOf(values: ElementResult): string {
 
 // Deployment 의 파드와 클러스터의 노드(SPEC-006 "올리면 뜨는 정보", SPEC-010). 앞의 수는 Running 인 파드·뜬 노드이고, 나머지 상태는 있는 것만 붙인다
 // 클러스터에 없는 컴퓨트(Lambda, 계산 전)는 줄이 없다
-function podRows({ count, starting, unplaced }: ElementResult, cluster: ClusterResult | undefined): TipRow[] {
+// 준비 전(Running 0/1)인 파드는 아직 뜨는 중에 넣어 센다. 따로 적는 것과 Terminating 은 #408
+function podRows({ count, starting, notReady, unplaced }: ElementResult, cluster: ClusterResult | undefined): TipRow[] {
   if (unplaced === null || cluster === undefined) return []
   const words = tipWords()
   const upNodes = cluster.nodes.filter(({ up }) => up).length
   return [
-    [words.pods, countsOf(count ?? 0, [K8S_WORDS.containerCreating.word, starting ?? 0], [K8S_WORDS.pending.word, unplaced])],
+    [words.pods, countsOf(count ?? 0, [K8S_WORDS.containerCreating.word, (starting ?? 0) + (notReady ?? 0)], [K8S_WORDS.pending.word, unplaced])],
     [words.nodes, countsOf(upNodes, [words.starting, cluster.nodes.length - upNodes])],
   ]
 }
@@ -219,7 +220,9 @@ const IDLE: ElementResult = {
   failureRate: 0,
   count: null,
   starting: null,
+  notReady: null,
   unplaced: null,
+  terminating: null,
   canGrow: false,
   status: 'ok',
   downAt: null,

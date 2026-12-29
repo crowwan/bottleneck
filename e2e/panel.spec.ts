@@ -98,7 +98,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
     await panelOf(page).getByRole('button', { name: '파드 확장' }).click()
     // 진짜 체크박스는 그린 길 아래에 투명하게 깔려 있어, 사람이 누르듯 줄(레이블)을 누른다
     await panelOf(page).getByText('자동 확장').click()
-    await expect(fieldOf(page, '파드가 뜨는 시간')).toBeAttached()
+    await expect(fieldOf(page, '줄이기 전 기다림')).toBeAttached()
     const remove = panelOf(page).getByRole('button', { name: '지우기' })
     await expect(remove).toBeInViewport({ ratio: 1 })
 
@@ -109,7 +109,7 @@ test.describe('SPEC-008 설정 패널의 확장 묶음', () => {
     await page.mouse.wheel(0, 5000)
 
     await expect(remove).toBeInViewport({ ratio: 1 })
-    await expect(fieldOf(page, '파드가 뜨는 시간')).toBeInViewport({ ratio: 1 })
+    await expect(fieldOf(page, '줄이기 전 기다림')).toBeInViewport({ ratio: 1 })
     expect(await rowHeight()).toBe(before)
     await remove.click()
     await expect(blockNamed(page, 'API 서버')).toHaveCount(0)

@@ -5,7 +5,7 @@ import { connectedSourcesOf, type Architecture, type AutoscaleSettings, type Com
 import { BASELINE_ARCHITECTURE } from '../sim/baseline'
 import { PRODUCTS, seoulOnly } from '../sim/products'
 import { createState, readResult, step, type SimResult } from '../sim/step'
-import { ROOMY_CLUSTER, clusterWith,
+import { OLD_LIFECYCLE, ROOMY_CLUSTER, clusterWith,
   compute,
   connect,
   db,
@@ -260,7 +260,7 @@ describe('SPEC-002 흐름 보기 — 계산 결과를 요소 블록 값으로', 
 
 describe('SPEC-006 클러스터 펼쳐 보기 — "늘리는 중" 배지', () => {
   // 1초마다 확인해 하나씩 만들고 파드가 2초 만에 뜬다. 노드 하나에 파드 넷
-  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, step: 'one', startupTime: 2 }
+  const AUTOSCALE: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 10, targetUtilization: 0.7, interval: 1, step: 'one', startupTime: 2 }
     // 파드 하나가 초당 100 을 처리하는 EKS
   function growing(id: string, autoscale: Partial<AutoscaleSettings> = {}, settings: Partial<ComputeSettings> = {}) {
     return compute(id, { ...HUNDRED, ...settings, autoscale: { ...AUTOSCALE, ...autoscale } })
@@ -368,7 +368,7 @@ describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
     return compute(id, {
       ...HUNDRED,
       count: 0,
-      autoscale: { ...PRODUCTS.eks.settings.autoscale, enabled: true, method: 'queue', min: 0, max: 8, wakeInterval: 5, startupTime: 5, ...autoscale },
+      autoscale: { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, method: 'queue', min: 0, max: 8, wakeInterval: 5, startupTime: 5, ...autoscale },
     })
   }
 
@@ -404,6 +404,17 @@ describe('SPEC-008 확장 방식 설정 — "쉬는 중" 배지', () => {
     }
     expect(blockOf(blocksAfter(called, 59), 'api')).toMatchObject(RESTING)
     expect(blockOf(blocksAfter(called, 60), 'api')).toMatchObject({ state: 'down', badge: '늘리는 중' })
+  })
+
+  it('SPEC-022 AC-4 마지막 파드가 Terminating 이 된 걸음부터 "쉬는 중"이고, 준비 전인 파드가 있으면 아니다', () => {
+    const alone = (max: number): Architecture => ({ duration: 300, regions: seoulOnly(ROOMY_CLUSTER), elements: [sleeping('worker', { min: max, max, readyTime: 5, terminationTime: 5 })], connections: [] })
+    const notReady = run(alone(1), 7 * ONE_SECOND, createState(alone(0))) // 하나를 만들어 뜨는 데 5초, 준비까지 5초
+    expect(elementOf(readResult(notReady), 'worker')).toMatchObject({ count: 0, starting: 0, notReady: 1 })
+    expect(blockOf(blocksOf(alone(1), readResult(notReady)), 'worker')).not.toHaveProperty('badge')
+
+    const ended = readResult(step(alone(0), notReady))
+    expect(elementOf(ended, 'worker')).toMatchObject({ count: 0, notReady: 0, terminating: 1 })
+    expect(blockOf(blocksOf(alone(0), ended), 'worker')).toMatchObject(RESTING)
   })
 
   it('도는 파드가 없어도 뜨는 중이거나 자리를 기다리는 파드가 있으면 "쉬는 중"이 아니다', () => {

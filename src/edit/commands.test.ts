@@ -571,6 +571,8 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     step: 'one',
     scaleDownWait: 77,
     startupTime: 12,
+    readyTime: 6,
+    terminationTime: 8,
   }
   const EDITED_NODES: NodeSettings = { method: 'karpenter', instanceType: 'r7g.large', min: 2, max: 20, callInterval: 5, startupTime: 33, emptyWait: 44 }
 
@@ -588,7 +590,7 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
     return succeeded(applyCommand(architecture, { type: 'setScaleMethod', ...change }, NEXT))
   }
 
-  it('AC-15 큐 기준으로 바꾸면 그 표의 값만 기본값이 되고, 켬·파드 최대·파드가 뜨는 시간·표에 없는 기준 사용률·노드는 그대로다', () => {
+  it('AC-15 큐 기준으로 바꾸면 그 표의 값만 기본값이 되고, 켬·파드 최대·파드의 한살이·표에 없는 기준 사용률·노드는 그대로다', () => {
     const before = apiWith()
     const { architecture, created, nextId } = changed(before, { target: 'pods', id: 'api', method: 'queue' })
     expect(elementById(architecture, 'api').settings).toEqual({
@@ -605,6 +607,8 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
         step: 'double',
         scaleDownWait: 300,
         startupTime: 12,
+        readyTime: 6,
+        terminationTime: 8,
       },
     })
     expect(nodesOf(architecture)).toEqual(EDITED_NODES)
@@ -627,6 +631,8 @@ describe('SPEC-008 확장 방식 바꾸기 명령', () => {
         step: 'double',
         scaleDownWait: 300,
         startupTime: 12,
+        readyTime: 6,
+        terminationTime: 8,
       },
     })
     expect(nodesOf(architecture)).toEqual(EDITED_NODES)
@@ -826,6 +832,8 @@ describe('SPEC-009 복제', () => {
         step: 'one',
         scaleDownWait: 123,
         startupTime: 13,
+        readyTime: 7,
+        terminationTime: 9,
       },
     }
     const edited = applyAll(BASE, [{ type: 'setSettings', id: 'api', change: { kind: 'compute', settings } }]).architecture

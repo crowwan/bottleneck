@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { baselineAt } from '../test/architectures'
 import { V02_RUNS, type RecordedRun } from '../test/v02Runs'
 import type { Architecture, AutoscaleSettings, NodeSettings, SimElement } from './architecture'
-import { exampleById } from './examples'
+import { exampleBeforeLifecycle } from '../test/examplesBeforeLifecycle'
 import { NODE_METHOD_DEFAULTS } from './methods'
 import { DEFAULT_CLUSTER, isDeployment, PRODUCTS, seoulOnly } from './products'
 import { createState, readResult, step, withoutRemoved, type SimResult, type SimState } from './step'
-import { clusterOf, compute, connect, elementOf, HUNDRED, nodesOf, ONE_SECOND, run, source } from './testing'
+import { OLD_LIFECYCLE, clusterOf, compute, connect, elementOf, HUNDRED, nodesOf, ONE_SECOND, run, source } from './testing'
 
 // 확인 5초마다 원하는 수까지, 파드가 뜨는 시간 2초. 노드는 부르기까지 1초·뜨는 시간 10초·빈 뒤 5초
-const PODS: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 30, interval: 5, scaleDownWait: 0, startupTime: 2 }
+const PODS: AutoscaleSettings = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 30, interval: 5, scaleDownWait: 0, startupTime: 2 }
 const NODES: NodeSettings = { ...DEFAULT_CLUSTER.nodes, min: 1, max: 10, callInterval: 1, startupTime: 10, emptyWait: 5 }
 
 // 처리 한도가 파드마다 초당 100 인 Deployment
@@ -311,7 +311,7 @@ describe('SPEC-010 EKS 컴퓨트가 하나뿐인 문서는 v0.2 와 같다', () 
     return [up, nodes.length - up]
   }
 
-  const autoscaleApi = exampleById('autoscaleApi').architecture
+  const autoscaleApi = exampleBeforeLifecycle('autoscaleApi').architecture
   const withClusterAutoscaler: Architecture = {
     ...autoscaleApi,
     regions: seoulOnly({ nodes: { ...nodesOf(autoscaleApi), method: 'clusterAutoscaler', ...NODE_METHOD_DEFAULTS.clusterAutoscaler.values } }),
@@ -327,7 +327,7 @@ describe('SPEC-010 EKS 컴퓨트가 하나뿐인 문서는 v0.2 와 같다', () 
   })
 
   it('AC-12·39 "쉬다가 깨어나는 워커"(EKS 둘)도 요소마다의 결과가 v0.2 와 같고, 노드는 저마다 갖던 수를 더한 것이다', () => {
-    const { architecture } = exampleById('idleWorker')
+    const { architecture } = exampleBeforeLifecycle('idleWorker')
     const API_NODES = 2
     const recorded = recordOf(architecture, V02_RUNS.idleWorker.seconds, (result, id) => {
       const [up, starting] = clusterNodes(result)

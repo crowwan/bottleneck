@@ -151,7 +151,7 @@ describe('SPEC-014 카드의 구역 — 앱', () => {
     expect(settings()).toEqual({ fields: ['제품', '초당 한도'], groups: [] })
     pick('API 서버')
     expect(settings().fields).toEqual(['제품', 'replicas'])
-    expect(settings().groups.map((group) => group.split(': ')[0])).toEqual(['처리', '요청량', '파드 확장'])
+    expect(settings().groups.map((group) => group.split(': ')[0])).toEqual(['처리', '요청량', '파드 확장', '파드의 한살이'])
     pick('DB')
     expect(settings().fields).toEqual(['제품'])
     expect(settings().groups).toHaveLength(1)

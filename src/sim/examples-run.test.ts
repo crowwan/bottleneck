@@ -46,12 +46,12 @@ function downIds(result: SimResult): string[] {
   return [...result.elements].flatMap(([id, element]) => (element.status === 'down' ? [id] : []))
 }
 
-// 스펙의 표와 같은 차례: [도는 중, 뜨는 중, 자리 없음, 뜬 노드, 뜨는 중인 노드]
+// 스펙의 표와 같은 차례: [도는 중(Ready), 뜨는 중(준비 전인 Running 0/1 까지), 자리 없음, 뜬 노드, 뜨는 중인 노드]. Terminating 은 표에 없다(SPEC-022)
 function podRowOf(result: SimResult, id: string): number[] {
-  const { count, starting, unplaced } = elementOf(result, id)
+  const { count, starting, notReady, unplaced } = elementOf(result, id)
   const { nodes } = clusterOf(result)
   const up = nodes.filter((node) => node.up).length
-  return [count ?? 0, starting ?? 0, unplaced ?? 0, up, nodes.length - up]
+  return [count ?? 0, (starting ?? 0) + (notReady ?? 0), unplaced ?? 0, up, nodes.length - up]
 }
 
 describe('SPEC-004 저장과 예시 — 예시의 처음 트래픽', () => {
@@ -126,7 +126,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
   const END = 300
   const CAUGHT_UP = 165 // 처리 한도가 들어오는 양을 넘는 시각. 꼭대기가 끝나기 75초 전
   const DRAINED = 171 // 밀린 대기열까지 비운 시각
-  const AFTER_END = 555 // 끝 값으로 이어 가 노드가 하나만 남은(540.05) 뒤까지
+  const AFTER_END = 555 // 끝 값으로 이어 가 노드가 하나만 남은(545.05) 뒤까지
 
   // 걸음마다의 값. 시각은 걸은 수로 세어 소수 오차가 쌓이지 않게 한다
   type Moment = { readonly time: number; readonly api: ElementResult; readonly db: ElementResult; readonly result: SimResult }
@@ -208,7 +208,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
     expect(at(239).api.utilization ?? 0).toBeCloseTo(600 / 900, 2)
   })
 
-  it('AC-30 내린 뒤 300초(줄이기 전 기다림) 동안 파드가 그대로이고, 지나면 한 번에 셋까지 줄고 바로 다음 걸음에 빈 노드가 사라져 하나만 남는다', () => {
+  it('AC-30 내린 뒤 300초(줄이기 전 기다림) 동안 파드가 그대로이고, 지나면 한 번에 셋까지 줄고, 끝나는 시간 5초 뒤 비고 그 다음 걸음에 빈 노드가 사라져 하나만 남는다', () => {
     expect(between(180, DROP + 300).every((moment) => rowOf(moment).join() === '9,0,0,3,0')).toBe(true)
     expect(rowAt(END)).toEqual([9, 0, 0, 3, 0])
     expect(rowAt(DROP + 300)).toEqual([3, 0, 0, 3, 0])
@@ -228,7 +228,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 넷째 "자동 확장하는 A
       [165, 8, 1, 0, 3, 0],
       [180, 9, 0, 0, 3, 0],
       [540, 3, 0, 0, 3, 0],
-      [540.05, 3, 0, 0, 1, 0], // 빈 노드를 지우기까지가 0 이라 바로 다음 걸음
+      [545.05, 3, 0, 0, 1, 0], // Terminating 5초 뒤에 비고, 빈 노드를 지우기까지가 0 이라 바로 다음 걸음
     ])
   })
 
@@ -352,7 +352,7 @@ describe('SPEC-008 확장 방식 설정 — 예시 다섯째 "쉬다가 깨어�
       [165, 4, 4, 0, 2, 0],
       [195, 8, 0, 0, 2, 0],
       [ASLEEP, 0, 0, 0, 2, 0],
-      [ASLEEP + 0.05, 0, 0, 0, 1, 0], // 빈 노드를 지우기까지가 0 이라 바로 다음 걸음. 노드 최소 하나는 남는다
+      [ASLEEP + 5.05, 0, 0, 0, 1, 0], // Terminating 5초 뒤에 비고, 빈 노드를 지우기까지가 0 이라 바로 다음 걸음. 노드 최소 하나는 남는다
     ])
     expect(at(ASLEEP).worker.status).toBe('ok')
   })

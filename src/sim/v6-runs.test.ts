@@ -9,10 +9,10 @@ import { V6_RUNS } from '../test/v6Runs'
 import { documentFromExample, documentFromFile, isOpenUntouched, type WorkDocument } from '../workspace/document'
 import { CURRENT_KEY, KEPT_KEY, loadWorkspace, saveWorkspace } from '../workspace/storage'
 import { FIRST_REGION_ID, isInRegion, type Architecture } from './architecture'
-import { exampleById } from './examples'
+import { exampleBeforeLifecycle } from '../test/examplesBeforeLifecycle'
 
-// 판 6 에 있던 예시 일곱. 그 뒤에 생긴 예시에는 견줄 기록이 없다
-const CASES = EXAMPLES_BEFORE_FRAMES.map(({ id, name }) => [name, id, exampleById(id)] as const)
+// 판 6 에 있던 예시 일곱, 파드의 한살이 전의 값으로(SPEC-022). 그 뒤에 생긴 예시에는 견줄 기록이 없다
+const CASES = EXAMPLES_BEFORE_FRAMES.map(({ id, name }) => [name, id, exampleBeforeLifecycle(id)] as const)
 
 function opened(text: string): WorkDocument {
   const file = documentFromFile(text, '파일.json')
@@ -29,7 +29,7 @@ describe('SPEC-018 리전 여럿 — 앞 판과 같은가', () => {
     expect(runOf(architecture, V6_RUNS[id])).toEqual(V6_RUNS[id])
   })
 
-  it.each(CASES)('AC-1 AC-6 판 6 으로 내보낸 "%s"를 열면 서울 리전 하나에 모든 요소가 든 지금의 그 예시이고, 돌린 결과가 앞 판과 같다', (_, id, example) => {
+  it.each(CASES)('AC-1 AC-6 판 6 으로 내보낸 "%s"를 열면 서울 리전 하나에 모든 요소가 든 그 예시이고, 돌린 결과가 앞 판과 같다', (_, id, example) => {
     const document = opened(V6_EXAMPLE_TEXTS[id])
     const { regions, elements } = document.architecture
     expect(regions.map(({ code }) => code)).toEqual(['ap-northeast-2'])
@@ -47,7 +47,7 @@ describe('SPEC-018 리전 여럿 — 앞 판과 같은가', () => {
     expect(workspace.current.architecture.regions).toEqual([
       { id: FIRST_REGION_ID, code: 'ap-northeast-2', cluster: { nodes: { method: 'clusterAutoscaler', instanceType: 'm7g.xlarge', min: 2, max: 9, callInterval: 20, startupTime: 45, emptyWait: 40 } } },
     ])
-    expect(workspace.kept).toEqual(documentFromExample(exampleById('asyncQueue')))
+    expect(workspace.kept).toEqual(documentFromExample(exampleBeforeLifecycle('asyncQueue')))
     expect(runOf(workspace.current.architecture, V6_RUNS.storedCurrent)).toEqual(V6_RUNS.storedCurrent)
 
     // 다시 저장하고 읽어도 같다

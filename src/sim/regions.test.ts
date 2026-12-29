@@ -6,7 +6,7 @@ import { costOf } from './cost'
 import { DEFAULT_CLUSTER, PRODUCTS, seoulOnly } from './products'
 import { latencyMsBetween, REGION_INFO, zonePrefixOf } from './regions'
 import { createState, readResult, step, withoutRemoved } from './step'
-import { clusterOf, clusterWith, compute, connect, db, elementOf, externalApi, HUNDRED, inRegion, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
+import { OLD_LIFECYCLE, clusterOf, clusterWith, compute, connect, db, elementOf, externalApi, HUNDRED, inRegion, loadBalancer, ONE_SECOND, queue, run, source } from './testing'
 
 const SEOUL = 'seoul'
 const VIRGINIA = 'virginia'
@@ -146,7 +146,7 @@ describe('SPEC-018 리전 여럿 — 리전 사이의 호출', () => {
 })
 
 describe('SPEC-018 리전 여럿 — 리전마다의 클러스터', () => {
-  const PODS = { ...PRODUCTS.eks.settings.autoscale, enabled: true, min: 1, max: 20, interval: 1, scaleDownWait: 0, startupTime: 1 }
+  const PODS = { ...PRODUCTS.eks.settings.autoscale, ...OLD_LIFECYCLE, enabled: true, min: 1, max: 20, interval: 1, scaleDownWait: 0, startupTime: 1 }
   const NODES = { startupTime: 5, max: 10 }
   const api = (id: string) => compute(id, { ...HUNDRED, count: 2, autoscale: PODS })
   // 서울은 한가하고(파드 둘로 넉넉하다) 버지니아는 붐빈다

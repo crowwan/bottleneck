@@ -432,7 +432,7 @@ describe('SPEC-001 흐름 계산 — 한 걸음, 요소 하나', () => {
     const withoutCluster = (result: SimResult) => ({
       ...result,
       clusters: null,
-      elements: new Map([...result.elements].map(([id, element]) => [id, { ...element, unplaced: null }])),
+      elements: new Map([...result.elements].map(([id, element]) => [id, { ...element, unplaced: null, terminating: null }])),
     })
     expect(withoutCluster(lambdaAndLarge)).toEqual(withoutCluster(eksAndSmall))
     expect(lambdaAndLarge.clusters.size).toBe(0)

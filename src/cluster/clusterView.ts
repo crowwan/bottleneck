@@ -1,7 +1,7 @@
 // 결과의 클러스터 → 클러스터 칸이 그릴 값 (SPEC-006·SPEC-012 "클러스터 칸"). React 를 모르는 순수 함수.
 // 어느 Deployment 를 골랐는지, 걸린 까닭, 요약 문장도 여기서 정한다
 import type { Architecture, ComputeElement, PodRequests, RegionCode, SimElement } from '../sim/architecture'
-import { pendingIn, podsIn, type ClusterResult } from '../sim/cluster'
+import { pendingIn, podsIn, type ClusterResult, type PodPhase } from '../sim/cluster'
 import { INSTANCES } from '../sim/instances'
 import { regionLabelOf } from '../display/regionNames'
 import { deploymentsIn, isDeployment } from '../sim/products'
@@ -68,8 +68,8 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
   const readyNodes = ready.length
   const usage = { used: sumOf(ready.map(({ used }) => used)), allocatable: { cpu: allocatable.cpu * readyNodes, memory: allocatable.memory * readyNodes } }
   const counts = workloads.map(({ id, name }) => {
-    const { count, starting, unplaced } = podsIn(cluster, id)
-    return { id, name, running: count, starting, waiting: unplaced }
+    const { count, starting, notReady, unplaced } = podsIn(cluster, id)
+    return { id, name, running: count, starting: starting + notReady, waiting: unplaced }
   })
   const shown = counts.filter(({ id }) => picked === null || id === picked)
   const podsOf = new Map(workloads.map((workload) => [workload.id, podsByState(workload, picked !== null && workload.id !== picked)]))
@@ -86,7 +86,7 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
       number,
       ready: up,
       usage: { used, allocatable },
-      pods: pods.flatMap((pod) => podOf(pod.deployment, pod.phase)),
+      pods: pods.flatMap(({ deployment, phase }) => (phase === 'terminating' ? [] : podOf(deployment, SHOWN_AS[phase]))),
     })),
     waiting: pendingIn(pending),
     waitingPods: firstPending(pending, MAX_WAITING_PODS).flatMap((deployment) => podOf(deployment, 'waiting')),
@@ -96,6 +96,9 @@ export function clusterDataOf(cluster: ClusterResult, workloads: readonly Worklo
     summary: summaryOf({ name, readyNodes, startingNodes: nodes.length - readyNodes, usage, workloads: counts, cappedBy }),
   }
 }
+
+// 새 상태의 모양은 #408 이 그린다. 그때까지 준비 전인 파드는 뜨는 중으로 보이고 Terminating 은 그리지 않는다(노드의 막대는 그 요청량을 찬 것으로 센다)
+const SHOWN_AS: Readonly<Record<Exclude<PodPhase, 'terminating'>, PodState>> = { starting: 'starting', notReady: 'starting', running: 'running' }
 
 function sumOf(amounts: readonly PodRequests[]): PodRequests {
   return amounts.reduce((total, { cpu, memory }) => ({ cpu: total.cpu + cpu, memory: total.memory + memory }), { cpu: 0, memory: 0 })
@@ -127,11 +130,11 @@ export function cappedByOf(shown: ShownCluster, picked: ComputeElement | undefin
   return picked && utilization !== null && isPodCapped(shown.cluster, picked, utilization) ? 'pods' : null
 }
 
-// 고른 Deployment 의 파드 수(세 상태 모두)가 파드 최대인데 사용률이 기준을 넘는가
+// 고른 Deployment 의 파드 수(replicas)가 파드 최대인데 사용률이 기준을 넘는가
 function isPodCapped(cluster: ClusterResult, { id, settings: { autoscale } }: ComputeElement, utilization: number): boolean {
   if (!autoscale?.enabled || utilization <= autoscale.targetUtilization) return false
-  const { count, starting, unplaced } = podsIn(cluster, id)
-  return count + starting + unplaced >= autoscale.max
+  const { count, starting, notReady, unplaced } = podsIn(cluster, id)
+  return count + starting + notReady + unplaced >= autoscale.max
 }
 
 // 클러스터를 고른 패널의 파드 수: 모든 Deployment 의 Running 인 파드(클러스터를 고른 칸의 머리와 같은 수). Deployment 가 없으면 0

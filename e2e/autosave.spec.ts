@@ -305,7 +305,7 @@ test.describe('SPEC-006 노드 설정의 저장', () => {
 
     const exported = await exportFile(page)
     const file: SavedFile = JSON.parse(exported.text)
-    expect(file.version).toBe(9)
+    expect(file.version).toBe(10)
     expect(file.regions[0].cluster.nodes).toMatchObject(changed)
 
     await openFromMenu(page, '빈 캔버스')
