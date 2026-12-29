@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import type { EditCommand } from '../edit/commands'
+import { createEditor, edit } from '../edit/editor'
 import { createSimLoop } from '../loop/simLoop'
 import { FIRST_REGION_ID, type Architecture } from '../sim/architecture'
 import { exampleById } from '../sim/examples'
@@ -25,6 +27,12 @@ function start(architecture: Architecture, speed = 16) {
     while (loop.getResult().time < until - 1e-9) frames.advance(frame)
   }
   return { loop, store, frames, runTo }
+}
+
+function removed(architecture: Architecture, command: EditCommand): Architecture {
+  const result = edit(createEditor(architecture), command)
+  if (!result.ok) throw new Error('지우지 못했다')
+  return result.editor.present
 }
 
 const round = (time: number) => Math.round(time * 100) / 100
@@ -182,5 +190,44 @@ describe('SPEC-023 Events — 쌓기', () => {
     // 못 놓인 그 파드를 따라간다
     const story = lines.filter((line) => names(line).includes(waiting) || line.reason === 'SuccessfulRescale' || (line.subject.type === 'node' && line.subject.number === 2))
     expect(story.filter(({ first }) => first === 75 || first >= 135).map(({ reason }) => reason)).toEqual(['SuccessfulRescale', 'FailedScheduling', 'Nominated', 'Launched', 'NodeReady', 'Scheduled', 'Started'])
+  })
+
+  // 화면이 고친 것은 다음 걸음부터 쓰인다. 고치기 전 걸음의 일과 고친 문서가 한 프레임에 섞이지 않아야 한다
+  it('도는 중에 Deployment 를 지워도 깨지지 않고, 남은 줄은 클러스터에 그대로이며 그 뒤로는 그 Deployment 의 줄이 없다', () => {
+    // 1:15.00 의 걸음이 파드를 늘린다. 그 앞 · 그 걸음 · 뒤에서 지운다
+    for (const at of [74.95, 75, 75.05, 90, 135]) {
+      const { store, loop, frames, runTo } = start(API, 1)
+      runTo(at, 50)
+      const before = textsOf(store.read(REGION))
+      loop.setArchitecture(removed(API, { type: 'removeElements', ids: ['api'] }))
+      for (let step = 0; step < 1200; step += 1) frames.advance(50)
+      expect(textsOf(store.read(REGION)).slice(0, before.length), `${at}초에 지움`).toEqual(before)
+      expect(textsOf(store.read(REGION, { type: 'deployment', id: 'api' })), `${at}초에 지움`).toEqual(before.filter((_, index) => store.read(REGION)[index].subject.type === 'deployment'))
+    }
+  })
+
+  it('도는 중에 리전을 지웠다가 되돌려도 깨지지 않는다', () => {
+    const base = exampleById('regionOutage').architecture
+    const { store, loop, frames, runTo } = start(base)
+    // 버지니아가 서울의 몫까지 받아 늘어나는 동안
+    runTo(240)
+    expect(store.read(SECOND_REGION_ID).length).toBeGreaterThan(0)
+    for (let turn = 0; turn < 20; turn += 1) {
+      loop.setArchitecture(turn % 2 === 0 ? removed(base, { type: 'removeRegion', region: SECOND_REGION_ID }) : base)
+      for (let step = 0; step < 5; step += 1) frames.advance(25)
+    }
+    expect(loop.getResult().time).toBeGreaterThan(270)
+  })
+
+  it('고른 것마다 읽은 것은 열여섯까지만 기억한다: 노드의 번호는 늘 새것이라 오래 켜 두면 앞의 줄들이 쌓인다', () => {
+    const { store, runTo } = start(API)
+    runTo(140)
+    const node = (number: number) => store.read(REGION, { type: 'node', number })
+    const second = node(2)
+    for (let number = 3; number <= 17; number += 1) node(number)
+    expect(node(2)).toBe(second)
+    node(18)
+    expect(node(2)).not.toBe(second)
+    expect(node(2)).toEqual(second)
   })
 })

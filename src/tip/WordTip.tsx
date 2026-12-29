@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { lengthOf } from '../styles/lengthOf'
 import { placeTip, sideAnchor } from './placeTip'
@@ -7,7 +7,7 @@ import './TipLayer.css'
 
 type WordTipProps = {
   id: string
-  hint: string
+  hint: ReactNode // 한 줄. Events 의 줄만 여럿이다(메시지와 풀이)
   anchor: RefObject<Element | null> // 포커스로 떴을 때 옆에 놓일 것
 }
 

@@ -22,11 +22,15 @@ export type EventsStore = {
   read(regionId: string, subject?: EventSubject): readonly EventLine[]
 }
 
+// 읽은 것을 기억하는 수. 고르는 것마다(노드는 번호가 늘 새것이다) 남기면 오래 켜 둔 동안 앞의 줄들을 붙들고 는다. 오래 읽지 않은 것부터 잊는다
+// 한꺼번에 읽는 곳(지금은 카드 하나)보다 넉넉해야 한다: 읽는 중인 것을 잊으면 줄이 그대로여도 새 배열이 된다
+const MAX_PICKS = 16
+
 const NO_LINES: readonly EventLine[] = []
 
 export function createEventsStore(loop: SimLoop): EventsStore {
   let lines = new Map<string, readonly EventLine[]>() // 리전마다
-  let picks = new Map<string, Pick>() // 리전과 고른 것마다 마지막으로 읽은 것
+  const picks = new Map<string, Pick>() // 리전과 고른 것마다 마지막으로 읽은 것. 오래전에 구한 것부터
   let nextId = 1
   let changed = false
   let last = loop.getResult().time // 앞 알림의 시각
@@ -47,7 +51,7 @@ export function createEventsStore(loop: SimLoop): EventsStore {
     const { time } = loop.getResult()
     if (time < last && lines.size > 0) {
       lines = new Map()
-      picks = new Map()
+      picks.clear()
       changed = true
     }
     last = time
@@ -70,7 +74,9 @@ export function createEventsStore(loop: SimLoop): EventsStore {
       const wanted = keyOf(subject)
       const found = all.filter((line) => keyOf(line.subject) === wanted)
       const picked = before !== undefined && sameLines(before.picked, found) ? before.picked : found
+      picks.delete(key)
       picks.set(key, { from: all, picked })
+      for (const oldest of [...picks.keys()].slice(0, -MAX_PICKS)) picks.delete(oldest)
       return picked
     },
   }

@@ -195,7 +195,7 @@ export function SwitchField({ label, aside, checked, onChange }: SwitchFieldProp
 
 // 접는 묶음의 펼침과 요약(SPEC-008). 펼침 상태는 갖지 않고 받는다
 export type GroupFold = {
-  summary: string // 접혔을 때 제목 아래 한 줄("사용률 70% · 15초마다")
+  summary: ReactNode // 접혔을 때 제목 아래 한 줄("사용률 70% · 15초마다"). 색으로 가를 말이 있을 때만 글자가 아니다(Events 의 "Warning 2")
   open: boolean
   onToggle(): void
 }

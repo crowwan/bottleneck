@@ -2,7 +2,7 @@
 
 // 글자를 담은 것: 단추면 단추 하나(이름 메뉴의 줄은 이름과 설명이 같이 뜬다), 아니면 말줄임하는 칸
 export function holderOf(target: EventTarget | null): Element | null {
-  if (!(target instanceof Element) || target.closest('.element-block, .frame-word') !== null) return null // 블록의 정보와 틀의 뜻이 전체 이름을 같이 띄운다
+  if (!(target instanceof Element) || target.closest('.element-block, .frame-word, .event-line') !== null) return null // 블록의 정보와 틀의 뜻, Events 의 줄이 전체 글자를 같이 띄운다
   const button = target.closest('button')
   if (button !== null) return button
   for (let box: Element | null = target; box !== null; box = box.parentElement) if (shortens(box)) return box

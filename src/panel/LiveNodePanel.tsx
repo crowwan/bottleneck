@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { createClusterReader } from '../cluster/clusterView'
 import { clusterArchitecturesOf } from '../display/shownCluster'
 import type { EntryId } from '../learn/entries'
@@ -11,6 +11,7 @@ type LiveNodePanelProps = {
   loop: SimLoop
   region: string // 어느 리전(id)의 클러스터인가
   number: number
+  events?: ReactNode // 묶음 "Events"(LiveEventsGroup)
   folds: GroupFolds
   onPickCluster(): void
   onLearn(id: EntryId): void

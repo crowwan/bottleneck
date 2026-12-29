@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTipHandlers } from './TipContext'
 import { createTipController } from './tipController'
 
@@ -12,6 +12,14 @@ export function useWordTip<Anchor extends Element>() {
   const id = useId()
   const anchor = useRef<Anchor>(null)
   const { handlers, describedBy } = useTipHandlers({ tips: wordTips, tipId: id }, id)
+
+  // 떠 있는 채로 말이 화면에서 빠지면(Events 의 줄이 비워짐) 벗어났다는 알림이 오지 않는다. 남은 대상이 말줄임된 글자의 설명(CutTextTip)을 막지 않게 닫는다
+  useEffect(
+    () => () => {
+      if (wordTips.getTarget()?.id === id) wordTips.clear()
+    },
+    [id],
+  )
 
   const { onFocus, onBlur, ...pointer } = handlers
   return { id, anchor, pointer, focus: { onFocus, onBlur }, describedBy }

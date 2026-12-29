@@ -1,0 +1,101 @@
+/* 카드의 묶음 "Events"(SPEC-023). 글자는 클러스터 칸의 말과 같은 작은 크기: 카드의 폭에 시각 · reason · 오브젝트가 한 줄로 들어간다 */
+
+/* 접힌 한 줄의 Warning 의 수 */
+.event-warnings {
+  color: var(--color-warn-ink);
+}
+
+/* 노드의 이름: 노드의 카드에서 "노드 2" 의 아래 */
+.panel-node-name {
+  overflow: hidden;
+  color: var(--color-ink-sub);
+  font-family: var(--font-code);
+  font-size: var(--text-canvas-sub);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-list {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-canvas-sub);
+  line-height: var(--leading-normal);
+  list-style: none;
+}
+
+/* 위아래의 빈 곳에 포커스 링(앱의 것 그대로, 줄의 바깥)이 들어가 옆 줄의 글자를 덮지 않는다 */
+.event-line {
+  padding: var(--space-stack-tight) 0;
+  cursor: help;
+}
+
+.event-line + .event-line {
+  border-top: var(--border-w-thin) solid var(--color-line);
+}
+
+.event-line:hover {
+  background: var(--color-canvas);
+}
+
+/* 시각과 "×4"는 줄지 않는다. 오브젝트가 먼저 말줄임되고, 그래도 모자라면 reason 이 줄어든다 */
+.event-head {
+  display: flex;
+  gap: var(--space-stack-tight);
+  white-space: nowrap;
+}
+
+.event-time,
+.event-times {
+  flex: none;
+  color: var(--color-ink-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-reason {
+  overflow: hidden;
+  font-weight: var(--weight-bold);
+  text-overflow: ellipsis;
+}
+
+.event-line[data-warning] .event-reason {
+  color: var(--color-down-ink);
+}
+
+.event-object {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-ink-sub);
+  text-overflow: ellipsis;
+}
+
+.event-message {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 올리면 뜨는 것: reason · 오브젝트 · 메시지는 쿠버네티스의 글자라 고정폭, 풀이는 그 아래 앱의 글자 */
+.word-tip:has(> .event-tip-text) {
+  max-width: min(var(--tip-event-w), calc(100vw - 2 * var(--tip-edge)));
+}
+
+.word-tip > :is(.event-tip-head, .event-tip-message, .event-tip-text) {
+  display: block;
+}
+
+.event-tip-head,
+.event-tip-message {
+  font-family: var(--font-code);
+  font-size: var(--text-canvas-sub);
+}
+
+.event-tip-head {
+  color: var(--color-ink-sub);
+}
+
+.event-tip-text {
+  margin-top: var(--space-stack-tight);
+}

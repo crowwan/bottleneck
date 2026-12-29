@@ -235,8 +235,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     // 처리(머리·하나당 동시 처리 수·자기 일 시간)·요청량(머리·requests.cpu·requests.memory),
     // 파드 확장(머리·자동 확장·HPA 알아보기·방식·minReplicas·maxReplicas·기준 사용률·확인 주기·한 번에 늘리기·줄이기 전 기다림),
     // 파드의 한살이(머리·파드의 한살이 알아보기·파드가 뜨는 시간·준비 확인 알아보기·준비까지·끝나는 시간),
-    // 클러스터 설정, 알아보기
-    expect(visited).toBe(33)
+    // 클러스터 설정, Events(접힌 묶음의 머리, SPEC-023 #411), 알아보기
+    expect(visited).toBe(34)
   })
 
   test('SPEC-010 AC-35 키보드로 "클러스터 설정"을 누르면 클러스터의 패널 제목이 포커스를 받고, 이어지는 칸마다 이름이 있고 포커스 링이 보인다', async ({ page }) => {
@@ -251,8 +251,8 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
     await page.keyboard.press('Tab') // 카드의 몸(스크롤)
     await page.keyboard.press('Tab')
     await expect(panelOf(page).getByRole('button', { name: '클러스터', exact: true })).toBeFocused()
-    // 클러스터(머리·안으로 들어가기)·인스턴스 종류·노드 확장·알아보기(접힌 묶음의 머리와 늘 보이는 칸)
-    expect(await walkWithTab(page, panelOf(page))).toBe(5)
+    // 클러스터(머리·안으로 들어가기)·인스턴스 종류·노드 확장·Events(SPEC-023 #411)·알아보기(접힌 묶음의 머리와 늘 보이는 칸)
+    expect(await walkWithTab(page, panelOf(page))).toBe(6)
   })
 
   test('SPEC-010 AC-42 키보드만으로 틀의 머리에 가서 클러스터를 고르고 노드 설정을 바꾸면, 틀의 노드 수가 따라 바뀐다. "클러스터 설정" 단추로 가도 같다', async ({ page }) => {
@@ -324,7 +324,9 @@ test.describe('SPEC-003 놓고 잇기 — 키보드', () => {
       await expect(field).not.toHaveAttribute('aria-invalid')
       await page.keyboard.press('Tab')
     }
-    // 묶음 다음은 "알아보기"(SPEC-011)이고 그것이 패널의 끝이다(클러스터에는 지우기가 없다)
+    // 묶음 다음은 접힌 "Events"(SPEC-023)와 "알아보기"(SPEC-011)이고 그것이 패널의 끝이다(클러스터에는 지우기가 없다)
+    await expect(panelOf(page).getByRole('button', { name: 'Events', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(panelOf(page).getByRole('button', { name: '알아보기', exact: true })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(panelOf(page).locator(':focus')).toHaveCount(0)
