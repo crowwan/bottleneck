@@ -328,6 +328,23 @@
   grid-row: 2;
 }
 
+/* 영어는 말이 셋보다 많으면(SPEC-022) 폭 390 의 셋째 칸에 "Bottom bar: Memory" 가 들지 않는다. 칸을 나누지 않고 말을 차례대로 감고, 막대 둘의 이름은 그 아래 한 줄이다. 줄은 그대로 셋이다 */
+.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4)) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-stack);
+}
+
+.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4))::after {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+}
+
+.cluster:not([data-in-card]) > .cluster-legend:lang(en):has(> .cluster-word:nth-child(4)) > .cluster-usage-key {
+  order: 2;
+}
+
 /* 카드의 묶음 안(SPEC-014): 폭은 카드의 안쪽 그대로, 높이는 내용만큼이다. 노드가 많으면 가운데만 스크롤해 Pending 줄과 범례가 멀어지지 않는다 */
 .cluster[data-in-card] {
   gap: var(--space-stack-tight);
