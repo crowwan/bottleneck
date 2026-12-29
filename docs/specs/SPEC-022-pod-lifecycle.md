@@ -1,7 +1,7 @@
 ---
 id: SPEC-022
 title: 파드의 한살이 — 준비됨과 Terminating
-status: in-progress
+status: done
 milestone: v0.7
 issue: "#406"
 prototype: https://claude.ai/artifact/AYwKkuMYGbRjJAwRhVw5Ry
