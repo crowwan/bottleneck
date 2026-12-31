@@ -48,6 +48,14 @@ Questions like "can't we just add more pods?", "when does a node actually come u
 - Several Deployments share the nodes of one cluster. `requests.cpu`, `requests.memory`, and the instance type decide how many pods fit on a node
 - Press `E` on the cluster frame to go inside. Nodes and pods sit over three Availability Zone bands, and waiting pods (`Pending`) float with the reason written beside them
 
+### Pod lifecycle, Events, and rollouts
+
+![The API server selected during a rollout. Fewer pods are receiving, so the incoming path overflows, and the card graph shades the rollout period](docs/readme/en/rollout.png)
+
+- Five pod states: `Pending`, `ContainerCreating`, `Running 0/1`, `Running 1/1`, and `Terminating`. A pod receives no requests until it passes its readiness probe, and a deleted pod keeps its place on the node until it is gone
+- What happens in the cluster is recorded as Events. The text is what `kubectl` shows (`FailedScheduling`, `SuccessfulRescale`), and hovering a line explains it. Markers on the graph's time axis show when
+- Roll out a new version of a Deployment. Change `maxSurge` and `maxUnavailable` to compare how many pods keep receiving during the rollout and how long it takes
+
 ### Multiple regions and outages
 
 ![A diagram with an outage in the Seoul Region. Seoul's frame is red, and the path from Route 53 to Seoul thins out as traffic fails over to N. Virginia](docs/readme/en/regions.png)
