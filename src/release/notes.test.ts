@@ -84,6 +84,16 @@ describe('SPEC-021 영어로 보기 — 새로운 기능의 글', () => {
   })
 })
 
+describe('SPEC-024 롤링 배포 — 새로운 기능의 글', () => {
+  it.each([
+    ['ko', ['파드의 상태 다섯', 'Events', '배포']],
+    ['en', ['Five pod states', 'Events', 'Rollout']],
+  ] as const)('AC-27 v0.7 의 글에 파드의 상태 · Events · 롤링 배포가 있다 (%s)', (language, titles) => {
+    const note = notesIn(language).find(({ version }) => version === '0.7')
+    expect(note?.features.map(({ title }) => title)).toEqual(expect.arrayContaining([...titles]))
+  })
+})
+
 describe('SPEC-007 새로운 기능 보기 — 처음 글', () => {
   it('AC-26 v0.1 의 글이 스펙의 것과 같다', () => {
     // docs/specs/SPEC-007-whats-new.md "글" 의 v0.1 을 옮겨 적었다

@@ -21,7 +21,10 @@ const SCREENS = {
     enterCluster: '클러스터 안으로 들어가기',
     cluster: /^EKS 클러스터\. /,
     learn: '알아보기',
-    examples: { autoscale: '자동 확장하는 API', sharedNodes: '노드를 나눠 쓰는 API 와 워커', outage: '리전 하나가 죽는 서비스' },
+    examples: { autoscale: '자동 확장하는 API', sharedNodes: '노드를 나눠 쓰는 API 와 워커', outage: '리전 하나가 죽는 서비스', rollout: '배포하는 동안의 서비스' },
+    apiServer: 'API 서버',
+    card: '고른 것',
+    clusterGroup: '클러스터',
   },
   en: {
     locale: 'en-US',
@@ -37,7 +40,10 @@ const SCREENS = {
     enterCluster: 'Enter cluster',
     cluster: /^EKS cluster\. /,
     learn: 'Learn',
-    examples: { autoscale: 'Autoscaling API', sharedNodes: 'API and worker sharing nodes', outage: 'Service that loses a region' },
+    examples: { autoscale: 'Autoscaling API', sharedNodes: 'API and worker sharing nodes', outage: 'Service that loses a region', rollout: 'Service during a rollout' },
+    apiServer: 'API server',
+    card: 'Selection',
+    clusterGroup: 'Cluster',
   },
 }
 
@@ -119,6 +125,17 @@ const shoot = async (page, name) => {
   const page = await open(screen.examples.outage)
   await stopAt(page, 180)
   await shoot(page, 'regions')
+  await page.close()
+}
+{ // 6. 배포하는 동안(1:00 ~ 2:05) 받는 파드가 줄어 넘치는 API 서버. 못 받아 실패하는 것은 1:36 부터라 그 뒤에 멈춘다(그래프의 "Rollout"이 지금 선에 걸리지 않는 때)
+  const page = await open(screen.examples.rollout)
+  await stopAt(page, 117)
+  await blockNamed(page, screen.apiServer).click()
+  // 새 버전의 띠가 있는 파드 칸과 배포의 구간이 깔린 그래프가 한 화면에 들게 묶음 "클러스터"를 펴서 카드의 위로 민다
+  const cluster = page.getByRole('region', { name: screen.card }).getByRole('button', { name: screen.clusterGroup, exact: true })
+  await cluster.click()
+  await cluster.evaluate((head) => head.scrollIntoView({ block: 'start' }))
+  await shoot(page, 'rollout')
   await page.close()
 }
 await browser.close()

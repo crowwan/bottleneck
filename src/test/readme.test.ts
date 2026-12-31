@@ -27,9 +27,9 @@ describe('SPEC-021 영어로 보기 — README', () => {
     expect(firstLineOf(english)).toBe('[한국어](README.md) · **English**')
   })
 
-  it('AC-22 영어 README 의 그림은 한국어 README 와 같은 다섯 장이고 모두 영어 화면의 폴더에 있다', () => {
+  it('AC-22 영어 README 의 그림은 한국어 README 와 같은 여섯 장이고 모두 영어 화면의 폴더에 있다', () => {
     const images = imagesOf(english)
-    expect(images).toHaveLength(5)
+    expect(images).toHaveLength(6)
     expect(images).toEqual(imagesOf(korean).map((path) => path.replace('docs/readme/', 'docs/readme/en/')))
     expect(missingIn(images)).toEqual([])
   })
