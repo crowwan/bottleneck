@@ -3,8 +3,9 @@ import { exampleById } from '../src/sim/examples'
 import { serializeArchitecture } from '../src/sim/format'
 import { regionOutage, twoRegions } from '../src/test/architectures'
 import { blockNamed, boxOf, canvasOf, cardBodyOf, cardOf, enterButtonOf, importFile, insideOf, noticeOf, opened, openFromMenu } from './docPage'
+import { louder } from './englishPage'
 import { ROLLOUT_START, rollingOut } from './rolloutPage'
-import { BEFORE_PICK, countText, expectWithin, FRAMES, PICKED, TWO_REGIONS, TWO_REGIONS_DOWN, TWO_REGIONS_FULL, TWO_REGIONS_MOVED, TWO_REGIONS_OUTAGE, type Limits } from './typeCount'
+import { BEFORE_PICK, countText, expectWithin, FIRST_EXAMPLE, FIRST_EXAMPLE_DOWN, FIRST_EXAMPLE_ROLLING, FRAMES, PICKED, TWO_REGIONS, TWO_REGIONS_DOWN, TWO_REGIONS_FULL, TWO_REGIONS_MOVED, TWO_REGIONS_OUTAGE, type Limits } from './typeCount'
 
 // SPEC-014 "글자의 위계와 되풀이": 화면의 글자가 다시 늘면 실패한다. 상한은 스펙의 숫자이고, 넘으면 글자를 줄인다.
 // 시계를 멈춰 두고 손으로 넘겨 늘 같은 시각에서 잰다
@@ -67,6 +68,19 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
     expectWithin(await countText(page), BEFORE_PICK, '무너진 뒤')
     await pickApi(page)
     expectWithin(await countText(page), PICKED, '무너진 뒤 API 서버를 고른 때')
+  })
+
+  // 기본 요청량에서는 버티는 예시라 다섯 배로 올려 무너뜨린다. 자동 확장이 없어 노드는 늘지 않고, 무너진 뒤로 글자의 수가 바뀌지 않는다(3분까지 초마다 세어 봄)
+  test('AC-42 처음 열리는 예시 "큐로 나눈 비동기 작업"의 처음 화면과 먼저 무너진 곳이 생긴 뒤가 이 예시의 상한(글자 조각 61 · 굵은 글씨 12, 무너진 뒤 67 · 13, 가리는 넓이 12%)을 넘지 않는다', async ({ page }) => {
+    await openExample(page, '큐로 나눈 비동기 작업')
+    expectWithin(await countText(page), FIRST_EXAMPLE, '첫 예시의 처음 화면')
+    const { name, architecture } = louder(exampleById('asyncQueue'))
+    await importFile(page, { name: '다섯 배.json', text: serializeArchitecture(architecture, name) })
+    await page.mouse.move(640, 640)
+    await page.clock.runFor(10_000)
+    await expect(noticeOf(page)).toBeEmpty()
+    await expect(page.getByRole('region', { name: '요약' }).getByRole('status')).toHaveText('먼저 무너진 곳 DB')
+    expectWithin(await countText(page), FIRST_EXAMPLE_DOWN, '첫 예시가 무너진 뒤')
   })
 
   test('SPEC-019 AC-16 리전이 둘인 "두 리전에 나눈 서비스"의 처음 화면과, 장애 조치로 바꿔 주 리전이 무너진 뒤가 리전 둘의 상한을 넘지 않는다', async ({ page }) => {
@@ -274,25 +288,25 @@ test.describe('SPEC-014 글자의 위계와 되풀이', () => {
       const { name, architecture } = rollingOut(exampleById(id))
       await openExample(page, '자동 확장하는 API')
       await importFile(page, { name: '배포.json', text: serializeArchitecture(architecture, name) })
-      const count = async (limits: Limits | null, when: string): Promise<number> => {
+      const count = async (limits: Limits, when: string): Promise<number> => {
         await page.mouse.move(640, 640)
         await page.clock.runFor(100)
         await expect(page.getByRole('tooltip')).toHaveCount(0)
         const { pieces, covered } = await countText(page)
         const counted = pieces.filter(({ region }) => region !== FRAMES)
         test.info().annotations.push({ type: when, description: `글자 조각 ${counted.length} · 굵은 글씨 ${counted.filter(({ bold }) => bold).length}` })
-        if (limits !== null) expectWithin({ pieces, covered }, limits, when)
+        expectWithin({ pieces, covered }, limits, when)
         return counted.length
       }
-      // "큐로 나눈 비동기 작업"은 배포와 상관없이 처음 화면이 60 을 넘어(61), 상한이 아니라 배포 앞뒤를 견준다
-      const beforePick = id === 'autoscaleApi' ? BEFORE_PICK : null
+      // "큐로 나눈 비동기 작업"은 블록이 여덟이라 제 상한과 견준다(SPEC-014 AC-42)
+      const [beforePick, rolling] = id === 'autoscaleApi' ? [BEFORE_PICK, BEFORE_PICK] : [FIRST_EXAMPLE, FIRST_EXAMPLE_ROLLING]
       await page.clock.runFor(5000) // 알림이 사라진 뒤에 처음부터
       await expect(noticeOf(page)).toBeEmpty()
       await page.getByRole('button', { name: '처음부터' }).click()
       const before = await count(beforePick, '배포 전의 처음 화면')
       await page.clock.runFor((ROLLOUT_START + 5) * 1000)
       await expect(blockNamed(page, 'API 서버').getByText('배포 중')).toBeVisible()
-      expect(await count(beforePick, '배포 중의 처음 화면')).toBeLessThanOrEqual(before + 2)
+      expect(await count(rolling, '배포 중의 처음 화면')).toBeLessThanOrEqual(before + 2)
       await pickApi(page)
       await expect(cardOf(page).getByRole('button', { name: '배포', exact: true })).toHaveAccessibleDescription(/^배포 중 · 새 버전 /)
       await count(PICKED, '배포 중에 API 서버를 고른 뒤')
