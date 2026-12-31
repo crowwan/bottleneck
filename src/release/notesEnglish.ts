@@ -4,6 +4,43 @@ import type { ReleaseNote } from './notes'
 /** 새 버전부터 */
 export const ENGLISH: readonly ReleaseNote[] = [
   {
+    version: '0.7',
+    name: 'Pod lifecycle and rollouts',
+    date: '2026-12-31',
+    lead: 'You can now watch pods start, become ready, and terminate inside the cluster. What happens along the way is recorded as Events, and you can roll out a new version of a Deployment to see what it does to the service.',
+    features: [
+      {
+        title: 'Five pod states',
+        text: 'Pods now show five states: Pending, ContainerCreating, Running 0/1, Running 1/1, and Terminating. A pod whose container has started but has not passed its readiness probe (Running 0/1) receives no requests, and a deleted pod (Terminating) keeps its place on the node until it is gone. In the cluster view and inside the cluster, the states differ by shape (hatching, an empty box, a dashed outline), so they read without color. The Service label in the diagram shows how many pods are receiving, as in "Service 6/8".',
+      },
+      {
+        title: 'Pod lifecycle',
+        text: 'The Deployment card has a new group, "Pod lifecycle". It sets Pod startup time (20 s), Readiness delay (10 s), and Termination time (5 s). A longer readiness delay means new pods take longer to start receiving requests; a longer termination time means nodes free up later after pods are scaled down.',
+      },
+      {
+        title: 'Events',
+        text: 'The Deployment, node, and cluster cards have a new group, "Events". It lists what happened and when, newest first: the HPA raised replicas, the scheduler could not place a pod, Karpenter requested a node, the node became ready. The text is what kubectl shows (SuccessfulRescale, FailedScheduling, ScalingReplicaSet). Hover a line or move to it with the up and down arrow keys to see the full message and a one-line explanation. The node card now shows the node name that appears in Events.',
+      },
+      {
+        title: 'Event markers on the graph',
+        text: 'On the time axis of the graph panel (G), a small triangle marks each moment an event was recorded. Markers that include a Warning are red. Hover one to see what happened then; click it to select that cluster and open Events in its card.',
+      },
+      {
+        title: 'Rollout',
+        text: 'The Deployment card has a new group, "Rollout". Turn on the switch to schedule a start time, or press "Roll out now" while the test is running. A few new pods start, and as they become ready a few old pods are deleted, over and over; maxSurge and maxUnavailable (25% by default) set how many at a time. During a rollout, new-version pods carry a bold band and the card graph shades the rollout period. The block shows "Rolling out", unless it is near capacity or overloaded, which is shown first. When it ends, the card keeps how long it took, as in "Rollout took 1 min 5 s", and how many requests failed meanwhile, if any did.',
+      },
+      {
+        title: 'Service during a rollout',
+        text: 'This is the tenth example. An API server with 8 pods is rolled out at 1:00. Run as is, the pods receiving requests drop to 6 and requests overflow during the rollout. Set maxUnavailable to 0% and run it again: nothing overflows, but the rollout takes longer.',
+      },
+      {
+        title: 'Four new Learn articles',
+        text: '"Pod lifecycle", "Readiness probe", "Events", and "Rolling update" bring the total to 31. They open from the buttons on the group headers and next to the fields in the card.',
+      },
+    ],
+    also: 'Documents made in earlier versions open as before with the same results (Readiness delay and Termination time open as 0 s). Examples and newly added Deployments use the new defaults, so nodes free up about 5 s later when pods scale down. "Pod startup time" moved from the "Pod scaling" group to "Pod lifecycle". Files exported from v0.7 do not open in earlier versions. Events are not saved: they are cleared by "Restart" or a reload.',
+  },
+  {
     version: '0.6',
     name: 'In English',
     date: '2026-12-29',

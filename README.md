@@ -48,6 +48,14 @@
 - Deployment 여럿이 클러스터 하나의 노드를 나눠 씁니다. `requests.cpu` · `requests.memory` 와 인스턴스 종류로 노드 하나에 파드가 몇 개 놓이는지 정해집니다
 - 클러스터 틀에서 `E` 를 누르면 안으로 들어갑니다. 가용 영역 셋의 띠 위에 노드와 파드가 놓이고, 기다리는 파드(`Pending`)는 떠 있으며 곁에 까닭이 적힙니다
 
+### 파드의 한살이 · Events · 배포
+
+![배포 중인 API 서버를 고른 화면. 받는 파드가 줄어 들어오는 길이 넘치고, 카드의 그래프에 배포의 구간이 깔려 있다](docs/readme/rollout.png)
+
+- 파드의 상태 다섯: `Pending` · `ContainerCreating` · `Running 0/1` · `Running 1/1` · `Terminating`. 준비 확인을 지나기 전에는 요청을 받지 않고, 지워진 파드는 끝날 때까지 노드의 자리를 쥡니다
+- 클러스터에 일어난 일이 Events 로 남습니다. 글자는 `kubectl` 에서 보는 그대로이고(`FailedScheduling` · `SuccessfulRescale`), 줄에 올리면 풀이가 뜹니다. 그래프의 시각 축에는 표식이 섭니다
+- Deployment 를 새 버전으로 배포합니다. `maxSurge` · `maxUnavailable` 을 바꿔, 배포하는 동안 받는 파드의 수와 걸리는 시간이 어떻게 달라지는지 견줍니다
+
 ### 여러 리전과 장애
 
 ![서울 리전에 장애가 난 구성도. 서울의 틀이 빨갛고 Route 53 에서 서울로 가는 길이 가늘어지며 버지니아로 넘어가는 중이다](docs/readme/regions.png)
